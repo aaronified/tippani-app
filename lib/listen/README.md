@@ -36,7 +36,7 @@ Playback is native Kotlin (`android/app/src/main/kotlin/io/github/aaronified/tip
 
 `itemId`, `title`, `author`, `coverUrl`, `playing`, `buffering`, `positionSeconds` (double), `durationSeconds` (double), `chapterIndex` (int, -1 when the book has no chapters), `chapters` (`[{title, start, end}]` in seconds, empty with no chapters), `speed`, `sleepRemainingSeconds` (int or null), `sleepEndOfChapter`, `syncFailed` (two failed syncs in a row), `playMethod` (`direct`, `transcode` or `local`), `error` (null, `unauthorised`, `network`, `server` or `other`) and `bookmarkedNow` (a bookmark exists at the current second).
 
-A refused refresh sets `error` to `unauthorised`; a network failure never does. Not part of this version: clips, transcription, widgets, the four-tab Android Auto tree. `downloaded` (bool) is also in the state map: the loaded book is complete on disk.
+A refused refresh sets `error` to `unauthorised`; a network failure never does. Clips and transcription are described under "Bookmark clips and transcription" below. Not part of this version: widgets. `downloaded` (bool) is also in the state map: the loaded book is complete on disk.
 
 ## Downloads
 
@@ -53,3 +53,23 @@ Offline audio, native (`listen/Download*.kt`, `LocalSessions.kt`). The calls are
 **EventChannel `io.github.aaronified.tippani/listen_downloads`.** The full list on every change, at most once a second. Each map: `itemId`, `title`, `author`, `state` (`queued`, `downloading`, `done`, `failed`, `paused`), `bytesDone`, `bytesTotal`, `tracks` (file count), `error` (null, `storage`, `network`, `unauthorised`, `wifi` or `other`), `errorDetail` (with `storage`: `ceiling` for the storage limit, `disk` for a full phone, else null) and `coverPath` (absolute path or null).
 
 Rules: one book at a time; a file is complete only when its length equals the size the server reported; nothing is evicted. `paused` with `wifi` means waiting for an unmetered network and starts by itself when one returns. Only a complete book plays from disk (`playMethod: "local"`, no server session); one still downloading streams. Progress made offline is kept as a local session and sent with `POST /api/session/local`, once by id, deleted when the server answers 200.
+
+## Bookmark clips and transcription
+
+Native (`listen/clips/`, see its README). Pressing Bookmark (the in-app button, Android Auto's action, the notification) writes a row first, then the Audiobookshelf bookmark as before, then keeps a clip of the audio around the press and, later, its words. Dart reads the rows and queues the one-quote file; native never uploads to Tippani.
+
+**Row states.** `pending` (row written, no clip yet), `clipped` (an AAC clip is stored), `transcribed` (the text is on the row), `queued` (Dart queued the one-quote file; the text is kept), `titled` (the ABS title is now the text's first words). A row that is `queued` and has had its ABS title sent stays `queued`. A failure never goes back a state or loses the clip: the row keeps its state and `transcribeError`.
+
+| Method | Arguments | Returns |
+|---|---|---|
+| `bookmarks` | `state?` (one of the five) | `List<Map>`: `uuid`, `itemId`, `bookTitle`, `author`, `isbn?`, `asin?`, `language?`, `positionSeconds` (double), `chapterTitle?`, `createdAt` (ms), `state`, `transcript?`, `hasClip`, `transcribeError?`, `absSynced`. Error `bad_args` for an unknown state. |
+| `transcribePending` | none | `{done: int, left: int, refused: null, "battery", "playing", "thermal" or "no_engine"}`. Call it when Pending imports opens. It runs on demand (no charger needed) until nothing is left or a gate refuses. The reply comes when the run ends, which can take minutes; it is cancelled, answering `playing`, if playback starts. |
+| `transcribeNow` | `uuid` | The same map, for that one row. A `pending` row with no clip (a press the tap missed) gets one sliced from the downloaded book. Error `not_found`. |
+| `markQueued` | `uuid` | `true`. Sets `queued` and keeps the transcript. Errors `not_found` and `no_transcript`. |
+| `deleteClip` | `uuid` | `true`. Deletes the clip, the transcript **and the row**. The ABS bookmark stays on the server, and a press still waiting in the send queue is still sent. Dart keeps the quote file it already queued. |
+| `speechAvailability` | none | `"ondevice"`, `"online_only"` or `"none"`: what the phone's speech service will do. `online_only` means only the default recogniser exists, which may send audio to a server, and it is used only when `allowOnlineSpeech` is on. `none` includes Android 12 and older, which cannot take file audio. |
+| `setSettings` | adds `bookmarkWindowBeforeSeconds` (default 90), `bookmarkWindowAfterSeconds` (default 30), both 10 to 180; `allowOnlineSpeech` (default false); `minBatteryPercent` (default 15, never below 10) | `true`. Keys left out keep their stored value. |
+
+**EventChannel `io.github.aaronified.tippani/listen_bookmarks`.** The full list of the maps above, on listen and on every change of any row.
+
+Rules: the clip is `filesDir/listen/clips/<uuid>.m4a` (AAC, about 32 kbps mono 16 kHz) and is left out of Android's backup, as are the rows. Transcription is a WorkManager job that needs a charger and a battery that is not low, and it also checks before every clip that playback is not active, the battery is at least `minBatteryPercent` (even on a charger) and the phone is not hot; starting playback cancels it, and it is queued again when playback pauses or the app starts. The phone's on-device recogniser is used, with the book's language (English if unknown); Whisper is not built. A phone whose recogniser will not take file audio leaves the clip `clipped` with `transcribeError` (`unsupported`, `permission`, `no_speech`, `language`, `network`, `no_recogniser`, `online_not_allowed`, `timeout`, `decode`, `too_short` or `recogniser_<code>`); `no_audio` means there was no clip to make. Reading the transcript is for the person's own library; nothing logs it.

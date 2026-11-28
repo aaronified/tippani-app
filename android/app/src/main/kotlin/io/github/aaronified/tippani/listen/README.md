@@ -27,7 +27,9 @@ A book that is complete on disk plays from its files (`playMethod: "local"`) wit
 
 Strings for the notification and Android Auto are in `res/values/strings.xml` and `res/values-bn/strings.xml`. The unit tests are in `android/app/src/test/kotlin/.../listen/`.
 
-Nothing here logs a token, a password or a header. Not built yet: the rolling buffer, the PCM tap, clips, Whisper, widgets and the four-tab Android Auto tree.
+`clips/` holds the bookmark clips, the PCM tap and the transcription pipeline (see its README). The engine builds ExoPlayer with `TapRenderersFactory`, writes a bookmark row before anything else on a press, and feeds the recorder from its half-second ticker.
+
+Nothing here logs a token, a password or a header. Not built yet: Whisper and widgets.
 ## The browse tree
 
 The root has four tabs, in this order: **Continue** (items in progress, most recent first), **Recent** (the "recently added" shelf of each book library, newest first), **Libraries** and **Downloads**. There is no Bookmarks tab. Under Libraries there is one folder per book library (podcast libraries are skipped), and in it Authors, Series, Collections and Discovery.

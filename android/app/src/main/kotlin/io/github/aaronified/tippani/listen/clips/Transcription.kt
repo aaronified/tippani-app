@@ -1,0 +1,213 @@
+package io.github.aaronified.tippani.listen.clips
+
+import io.github.aaronified.tippani.listen.AbsError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+/// Turns a clip into words. The first implementation is the phone's own speech service; Whisper is a later
+/// fallback and exists only as a stub that says it is unavailable.
+interface Transcriber {
+    /// Why the last [transcribe] returned null: a short code, never audio or text. Null before any failure.
+    val lastError: String?
+
+    /// True when this engine can run now.
+    fun available(): Boolean
+
+    /// The text of the clip in [language] (a BCP-47 tag, or null for English), or null when it cannot.
+    suspend fun transcribe(clip: File, language: String?): String?
+
+    suspend fun transcribe(clip: File): String? = transcribe(clip, null)
+}
+
+/// Whisper, later. It reports itself unavailable so nothing is chosen that cannot run.
+class WhisperTranscriber : Transcriber {
+    override val lastError: String? = "unavailable"
+    override fun available(): Boolean = false
+    override suspend fun transcribe(clip: File, language: String?): String? = null
+}
+
+/// Tries the engines in order and uses the first that is available. The phone's speech service goes first.
+class TranscriberChain(private val engines: List<Transcriber>) : Transcriber {
+    private var used: Transcriber? = null
+    override val lastError: String? get() = used?.lastError ?: engines.lastOrNull()?.lastError
+    override fun available(): Boolean = engines.any { it.available() }
+
+    override suspend fun transcribe(clip: File, language: String?): String? {
+        val e = engines.firstOrNull { it.available() }
+        used = e
+        return e?.transcribe(clip, language)
+    }
+}
+
+/// What the phone can do with a clip, as Dart is told it.
+enum class SpeechAvailability(val code: String) {
+    ONDEVICE("ondevice"),
+    ONLINE_ONLY("online_only"),
+    NONE("none"),
+}
+
+object SpeechChoice {
+    /// On-device always; the phone's default recogniser only when the person allowed online speech; else none.
+    fun mayRun(avail: SpeechAvailability, allowOnline: Boolean): Boolean =
+        avail == SpeechAvailability.ONDEVICE || (avail == SpeechAvailability.ONLINE_ONLY && allowOnline)
+}
+
+/// The conditions a clip waits for. Each is read before every clip.
+interface Gates {
+    fun batteryPercent(): Int
+    fun playing(): Boolean
+    fun thermalOk(): Boolean
+}
+
+/// Why a run stopped early. The codes are what `transcribePending` returns.
+enum class Refusal(val code: String) {
+    BATTERY("battery"),
+    PLAYING("playing"),
+    THERMAL("thermal"),
+    NO_ENGINE("no_engine"),
+}
+
+class RunResult(val done: Int, val left: Int, val refused: Refusal?) {
+    fun toMap(): Map<String, Any?> = mapOf("done" to done, "left" to left, "refused" to refused?.code)
+}
+
+object GateRules {
+    /// The first gate that says no, in the order they are cheapest to explain: playback, battery, heat.
+    fun check(g: Gates, minBattery: Int): Refusal? = when {
+        g.playing() -> Refusal.PLAYING
+        g.batteryPercent() < minBattery -> Refusal.BATTERY
+        !g.thermalOk() -> Refusal.THERMAL
+        else -> null
+    }
+}
+
+/// Moves clipped bookmarks to transcribed and titled, one clip at a time, with every gate checked before each.
+///
+/// It is idempotent: a row that already has a transcript is never transcribed again, and the title is only sent
+/// once it has a bookmark on the server to change. Everything it needs from Android is passed in, so a JVM test
+/// drives it.
+class TranscriptionRunner(
+    private val rows: BookmarkStore,
+    private val gates: Gates,
+    private val transcriber: Transcriber,
+    private val minBattery: () -> Int,
+    /// Makes a clip for a row that has none (slicing the downloaded file). False when it cannot.
+    private val makeClip: suspend (BookmarkRow) -> Boolean,
+    /// True while the tap is still capturing that row, so it is not yet waiting.
+    private val capturing: (String) -> Boolean,
+    /// Sends the ABS title. Throws [AbsError] when it cannot.
+    private val sendTitle: suspend (itemId: String, time: Int, title: String) -> Unit,
+    /// Sends queued ABS bookmarks first, so a title never races a create.
+    private val flushBookmarks: suspend () -> Unit = {},
+    private val onFinished: () -> Unit = {},
+) {
+    private val mutex = Mutex()
+
+    /// Rows still to transcribe: clipped with no words, plus pending ones that could get a clip.
+    fun waiting(): Int = rows.all().count { needsText(it) }
+
+    /// A pending row that had no audio to slice ("no_audio") is not retried by a general run, only when asked for
+    /// by name ([force]), for instance after the book was downloaded.
+    private fun needsText(r: BookmarkRow, force: Boolean = false): Boolean =
+        r.transcript == null && (
+            r.state == BookmarkState.CLIPPED ||
+                (r.state == BookmarkState.PENDING && !capturing(r.uuid) && (force || r.transcribeError != "no_audio"))
+            )
+
+    /// Runs until nothing is left or a gate says no. [only] limits it to one row (the "Transcribe" action).
+    suspend fun run(only: String? = null): RunResult = mutex.withLock {
+        var done = 0
+        val tried = HashSet<String>()
+        try {
+            titleAll()
+            while (true) {
+                val next = rows.all().firstOrNull { needsText(it, only != null) && it.uuid !in tried && (only == null || it.uuid == only) } ?: break
+                GateRules.check(gates, minBattery())?.let { return@withLock RunResult(done, waiting(), it) }
+                if (!transcriber.available()) return@withLock RunResult(done, waiting(), Refusal.NO_ENGINE)
+                tried.add(next.uuid)
+                if (transcribeOne(next)) done++
+            }
+            RunResult(done, waiting(), null)
+        } finally {
+            onFinished()
+        }
+    }
+
+    private suspend fun transcribeOne(first: BookmarkRow): Boolean {
+        var row = first
+        if (row.clipPath == null || !File(row.clipPath).isFile) {
+            val made = try {
+                makeClip(row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            row = rows.get(row.uuid) ?: return false
+            if (!made || row.clipPath == null) {
+                rows.update(row.uuid) { it.copy(transcribeError = "no_audio") }
+                return false
+            }
+        }
+        val path = row.clipPath ?: return false
+        val text = try {
+            transcriber.transcribe(File(path), LanguageTag.of(row.language))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (text.isNullOrBlank()) {
+            val why = if (text == null) (transcriber.lastError ?: "failed") else "empty"
+            rows.update(row.uuid) { it.copy(transcribeError = why) }
+            return false
+        }
+        val saved = rows.update(row.uuid) {
+            // Only a clipped row moves forward; a row that moved on already (queued by Dart) keeps its state.
+            it.copy(
+                transcript = text.trim(),
+                transcribeError = null,
+                state = if (it.state == BookmarkState.CLIPPED || it.state == BookmarkState.PENDING) BookmarkState.TRANSCRIBED else it.state,
+            )
+        }
+        if (saved != null) title(saved)
+        return saved != null
+    }
+
+    private suspend fun titleAll() {
+        val todo = rows.all().filter { it.transcript != null && !it.titleSent }
+        if (todo.isEmpty()) return
+        try {
+            flushBookmarks()
+        } catch (e: AbsError) {
+        }
+        for (r in todo) rows.get(r.uuid)?.let { title(it) }
+    }
+
+    /// Sends the title, once the ABS bookmark exists. Offline or refused leaves the row as it is for next time.
+    private suspend fun title(r: BookmarkRow) {
+        if (r.titleSent || r.transcript == null) return
+        val excerpt = TitleExcerpt.of(r.transcript)
+        if (excerpt.isEmpty()) return
+        var fresh = rows.get(r.uuid) ?: return
+        if (!fresh.absSynced) {
+            // The create may still be queued: send it first, so the title cannot race it.
+            try {
+                flushBookmarks()
+            } catch (e: AbsError) {
+            }
+            fresh = rows.get(r.uuid) ?: return
+            if (!fresh.absSynced) return
+        }
+        try {
+            sendTitle(fresh.itemId, fresh.time, excerpt)
+        } catch (e: AbsError) {
+            return
+        }
+        rows.update(r.uuid) {
+            it.copy(titleSent = true, state = if (it.state == BookmarkState.TRANSCRIBED) BookmarkState.TITLED else it.state)
+        }
+    }
+}
