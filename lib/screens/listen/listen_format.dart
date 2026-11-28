@@ -61,3 +61,17 @@ int chapterAt(List<({double start, double end})> chapters, double position) {
   }
   return position >= chapters.last.end ? chapters.length - 1 : 0;
 }
+
+/// A size as people read it: `640 KB`, `12.4 MB`, `1.2 GB`.
+String bytesLabel(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  var v = bytes / 1024;
+  var i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  final text = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  return '$text ${units[i]}';
+}

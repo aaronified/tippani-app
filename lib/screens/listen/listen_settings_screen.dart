@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/l10n.dart';
+import '../../listen/listen_kit.dart';
+import '../../listen/player/listen_prefs.dart';
+import '../../theme/material_surface.dart';
+import 'listen_format.dart';
+
+/// Settings > Libraries > Listening: what the player and the downloads do. The player's own sheet holds the same
+/// jump and bar choices for use mid-book; these are the ones that are not for mid-book.
+class ListenSettingsScreen extends StatelessWidget {
+  const ListenSettingsScreen({super.key, required this.kit});
+
+  final ListenKit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = kit.prefs;
+    return Scaffold(
+      appBar: ShellAppBar(title: Text(context.tr('app.listen.settings_title'))),
+      body: ListenableBuilder(
+        listenable: p,
+        builder: (context, _) => ListView(
+          children: [
+            _Heading(context.tr('app.listen.settings_playing')),
+            _Jump(
+              title: context.tr('app.listen.jump_back_time'),
+              value: p.jumpBack,
+              onChanged: p.setJumpBack,
+            ),
+            _Jump(
+              title: context.tr('app.listen.jump_forward_time'),
+              value: p.jumpForward,
+              onChanged: p.setJumpForward,
+            ),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.disable_auto_rewind')),
+              value: p.disableAutoRewind,
+              onChanged: p.setDisableAutoRewind,
+            ),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.disable_fade')),
+              value: p.disableFade,
+              onChanged: p.setDisableFade,
+            ),
+            _Heading(context.tr('app.listen.settings_downloads')),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.wifi_only')),
+              subtitle: Text(context.tr('app.listen.wifi_only_note')),
+              value: p.wifiOnly,
+              onChanged: p.setWifiOnly,
+            ),
+            ListTile(
+              title: Text(context.tr('app.listen.storage_limit')),
+              subtitle: Text(context.tr('app.listen.storage_limit_note')),
+              trailing: DropdownButton<int>(
+                value: ListenPrefs.storageChoices.contains(p.storageGb)
+                    ? p.storageGb
+                    : 5,
+                underline: const SizedBox.shrink(),
+                items: [
+                  for (final g in ListenPrefs.storageChoices)
+                    DropdownMenuItem(
+                      value: g,
+                      child: Text(bytesLabel(g * 1024 * 1024 * 1024)),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) p.setStorageGb(v);
+                },
+              ),
+            ),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.delete_after_finishing')),
+              subtitle: Text(
+                context.tr('app.listen.delete_after_finishing_note'),
+              ),
+              value: p.deleteAfterFinishing,
+              onChanged: p.setDeleteAfterFinishing,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
+}
+
+class _Jump extends StatelessWidget {
+  const _Jump({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+  final String title;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    trailing: DropdownButton<int>(
+      value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final s in ListenPrefs.jumpChoices)
+          DropdownMenuItem(value: s, child: Text(jumpLabel(s))),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    ),
+  );
+}

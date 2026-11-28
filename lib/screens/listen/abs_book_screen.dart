@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
+import '../../listen/player/download_state.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
@@ -38,6 +39,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
   Object? _error;
   bool _loading = true;
   bool _wholeDescription = false;
+  bool _canDownload = true;
 
   @override
   void initState() {
@@ -76,6 +78,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
           for (final b in me.bookmarks)
             if (b.itemId == widget.itemId) b,
         ]..sort((a, b) => a.time.compareTo(b.time));
+        _canDownload = me.canDownload;
         _loading = false;
       });
     } on Object catch (e) {
@@ -158,6 +161,13 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
                   listenable: widget.kit.player,
                   builder: (context, _) => _playButton(context, b),
                 ),
+                if (_canDownload) ...[
+                  const SizedBox(height: 8),
+                  ListenableBuilder(
+                    listenable: widget.kit.player,
+                    builder: (context, _) => _downloadButton(context, b),
+                  ),
+                ],
                 if (_loading) ...[
                   const SizedBox(height: 24),
                   const Center(child: CircularProgressIndicator()),
@@ -231,6 +241,42 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       onPressed: () => _play(from: finished && !here ? 0 : null),
       icon: Icon(here && s.playing ? Icons.graphic_eq : Icons.play_arrow),
       label: Text(label),
+    );
+  }
+
+  Widget _downloadButton(BuildContext context, AbsBook b) {
+    final player = widget.kit.player;
+    final d = player.downloadOf(b.id);
+    if (d == null || d.stage == DownloadStage.failed) {
+      return OutlinedButton.icon(
+        onPressed: () => player.download(b.id),
+        icon: const Icon(Ti.download),
+        label: Text(
+          d?.problem == null
+              ? context.tr('app.listen.download')
+              : context.tr('app.listen.download_again'),
+        ),
+      );
+    }
+    if (d.isDone) {
+      return OutlinedButton.icon(
+        onPressed: () => player.deleteDownload(b.id),
+        icon: const Icon(Ti.circleCheck),
+        label: Text(
+          context.tr('app.listen.downloaded_remove', {
+            'size': bytesLabel(d.bytesTotal),
+          }),
+        ),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: () => player.cancelDownload(b.id),
+      icon: const Icon(Ti.x),
+      label: Text(
+        context.tr('app.listen.dl_progress_cancel', {
+          'percent': (d.fraction * 100).round(),
+        }),
+      ),
     );
   }
 

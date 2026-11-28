@@ -27,6 +27,9 @@ class FakeAbs {
   /// When false the server answers `/status` like some other program would.
   bool isAbs = true;
   List<String> authMethods = ['local', 'openid'];
+
+  /// Whether `/api/me` says this user may download.
+  bool canDownload = true;
   String user = 'test', password = '1234', userId = 'u-test';
 
   /// Failed logins allowed before the server answers 429.
@@ -286,6 +289,7 @@ class FakeAbs {
       return _json({
         'id': userId,
         'username': user,
+        'permissions': {'download': canDownload},
         'bookmarks': bookmarks.values.toList(),
         'mediaProgress': [
           {

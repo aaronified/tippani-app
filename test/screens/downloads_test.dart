@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/listen/abs/abs_account.dart';
+import 'package:tippani/listen/abs/abs_flow.dart';
+import 'package:tippani/listen/abs/abs_token_store.dart';
+import 'package:tippani/listen/listen_kit.dart';
+import 'package:tippani/listen/player/download_state.dart';
+import 'package:tippani/listen/player/listen_controller.dart';
+import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/listen/abs_book_screen.dart';
+import 'package:tippani/screens/listen/downloads_screen.dart';
+import 'package:tippani/screens/listen/listen_format.dart';
+import 'package:tippani/screens/listen/listen_settings_screen.dart';
+import 'package:tippani/settings/preference_scope.dart';
+
+import '../support/fake_abs.dart';
+import '../support/fake_listen.dart';
+
+Map<String, Object?> dl({
+  String id = 'li-1',
+  String state = 'done',
+  int done = 9463408,
+  int total = 9463408,
+  String? error,
+}) => {
+  'itemId': id,
+  'title': 'Sapiens',
+  'author': 'Yuval Noah Harari',
+  'state': state,
+  'bytesDone': done,
+  'bytesTotal': total,
+  'tracks': 1,
+  'error': error,
+  'coverPath': null,
+};
+
+void main() {
+  late FakeAbs server;
+  late FakeListenBackend backend;
+  late ListenKit kit;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    server = FakeAbs();
+    backend = FakeListenBackend();
+    final abs = AbsAccount(
+      tokens: MemoryAbsTokenStore(),
+      pending: MemoryAbsPendingStore(),
+      account: () => 'phone',
+      httpClient: server.client,
+    );
+    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final player = ListenController(backend);
+    final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
+    await prefs.load();
+    kit = ListenKit(abs: abs, player: player, prefs: prefs);
+    backend.calls.clear();
+  });
+
+  Future<void> show(WidgetTester t, Widget screen) async {
+    await t.binding.setSurfaceSize(const Size(800, 2200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      L10nScope(
+        l10n: L10n(deviceLanguage: 'en'),
+        child: MaterialApp(home: screen),
+      ),
+    );
+  }
+
+  Future<void> pushDownloads(WidgetTester t, List<Object?> list) async {
+    backend.pushDownloads(list);
+    await t.pump();
+    await t.pump();
+  }
+
+  group('what the native side sends', () {
+    test('is read into downloads', () {
+      final d = DownloadItem.fromMap(
+        dl(state: 'downloading', done: 50, total: 200),
+      )!;
+      expect(d.stage, DownloadStage.downloading);
+      expect(d.fraction, 0.25);
+      expect(d.isActive, isTrue);
+      final f = DownloadItem.fromMap(dl(state: 'failed', error: 'storage'))!;
+      expect(f.problem, DownloadProblem.storage);
+      expect(DownloadItem.fromMap({'itemId': ''}), isNull);
+      expect(DownloadItem.listFrom('nope'), isEmpty);
+      expect(DownloadItem.listFrom([dl(), 'junk', dl(id: 'x')]), hasLength(2));
+    });
+
+    test('an unknown size is no progress, not a division by zero', () {
+      expect(DownloadItem.fromMap(dl(done: 5, total: 0))!.fraction, 0);
+    });
+
+    testWidgets('the controller keeps the latest list', (t) async {
+      await pushDownloads(t, [dl()]);
+      expect(kit.player.downloads.single.isDone, isTrue);
+      expect(kit.player.downloadOf('li-1'), isNotNull);
+      expect(kit.player.downloadOf('nope'), isNull);
+    });
+
+    test('the buttons send their calls', () async {
+      await kit.player.download('li-1');
+      await kit.player.cancelDownload('li-1');
+      await kit.player.deleteDownload('li-1');
+      expect(backend.methods, ['download', 'cancelDownload', 'deleteDownload']);
+      expect(backend.calls.first.$2, {'itemId': 'li-1'});
+    });
+  });
+
+  group('the Downloads page', () {
+    testWidgets('says so when there is nothing', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      expect(find.text('Downloads (0)'), findsOneWidget);
+      expect(find.textContaining('No books on this phone yet'), findsOneWidget);
+    });
+
+    testWidgets('lists a finished book with its size and the total', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl()]);
+      expect(find.text('Downloads (1)'), findsOneWidget);
+      expect(find.text('Sapiens'), findsOneWidget);
+      expect(find.text('1 files, 9.0 MB'), findsOneWidget);
+      expect(find.text('Total on this phone: 9.0 MB'), findsOneWidget);
+    });
+
+    testWidgets('a running download shows its percentage and can be stopped', (
+      t,
+    ) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
+      expect(find.text('Downloading... 25%'), findsOneWidget);
+      await t.tap(find.byTooltip('Stop the download'));
+      expect(backend.methods.last, 'cancelDownload');
+    });
+
+    testWidgets('a failed download says why', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'failed', error: 'wifi', done: 0)]);
+      expect(find.textContaining('Waiting for Wi-Fi'), findsOneWidget);
+    });
+
+    testWidgets('deleting asks first and names the size', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl()]);
+      await t.tap(find.byTooltip('Delete download'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('That frees 9.0 MB'), findsOneWidget);
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(backend.methods.last, 'deleteDownload');
+    });
+
+    testWidgets('cancelling the question deletes nothing', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl()]);
+      await t.tap(find.byTooltip('Delete download'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
+    });
+
+    test('every problem has words', () {
+      for (final p in DownloadProblem.values) {
+        expect(downloadProblemToken(p), startsWith('app.listen.'));
+      }
+    });
+  });
+
+  group('the Download button on a book', () {
+    Future<void> openBook(WidgetTester t) async {
+      await show(t, AbsBookScreen(kit: kit, itemId: 'li-1'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('starts a download', (t) async {
+      await openBook(t);
+      await t.tap(find.text('Download'));
+      expect(backend.methods.last, 'download');
+    });
+
+    testWidgets('shows progress and stops it', (t) async {
+      await openBook(t);
+      await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
+      expect(find.textContaining('Downloading... 50%'), findsOneWidget);
+      await t.tap(find.textContaining('Downloading... 50%'));
+      expect(backend.methods.last, 'cancelDownload');
+    });
+
+    testWidgets('a finished one offers to delete', (t) async {
+      await openBook(t);
+      await pushDownloads(t, [dl()]);
+      expect(find.textContaining('Downloaded (9.0 MB)'), findsOneWidget);
+      await t.tap(find.textContaining('Downloaded (9.0 MB)'));
+      expect(backend.methods.last, 'deleteDownload');
+    });
+
+    testWidgets('is not offered to a user the server forbids', (t) async {
+      server.canDownload = false;
+      await openBook(t);
+      expect(find.text('Download'), findsNothing);
+    });
+  });
+
+  group('Listening settings', () {
+    testWidgets('Wi-Fi only starts on and is sent to the native side', (
+      t,
+    ) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.wifiOnly, isTrue);
+      await t.tap(find.text('Download on Wi-Fi only'));
+      await t.pumpAndSettle();
+      expect(kit.prefs.wifiOnly, isFalse);
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['wifiOnly'], isFalse);
+      expect(sent['storageCeilingBytes'], 5 * 1024 * 1024 * 1024);
+    });
+
+    testWidgets('delete after finishing is off until chosen', (t) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.deleteAfterFinishing, isFalse);
+      await t.tap(find.text('Delete a book after finishing it'));
+      await t.pumpAndSettle();
+      expect(kit.prefs.deleteAfterFinishing, isTrue);
+    });
+
+    test('sizes read as people read them', () {
+      expect(bytesLabel(512), '512 B');
+      expect(bytesLabel(2048), '2.0 KB');
+      expect(bytesLabel(9463408), '9.0 MB');
+      expect(bytesLabel(5 * 1024 * 1024 * 1024), '5.0 GB');
+      expect(bytesLabel(150 * 1024 * 1024), '150 MB');
+    });
+  });
+}
