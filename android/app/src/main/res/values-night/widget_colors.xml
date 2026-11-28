@@ -8,4 +8,7 @@
     <color name="widget_on_button">#FFE8DEF8</color>
     <color name="widget_accent">#FFD0BCFF</color>
     <color name="widget_on_accent">#FF381E72</color>
+    <!-- The strip widget (like the Audiobookshelf app's): one accent block, dark or light marks on it. -->
+    <color name="widget_strip_bg">#FF4A4458</color>
+    <color name="widget_strip_on">#FFE8DEF8</color>
 </resources>

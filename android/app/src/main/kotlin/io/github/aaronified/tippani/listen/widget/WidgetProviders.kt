@@ -18,7 +18,7 @@ class NowPlayingWidgetProvider : AppWidgetProvider() {
         WidgetUpdater.refresh(context)
     }
 
-    /// A resize can cross the breakpoint between the wide and the compact layout.
+    /// A resize changes the width the strip is drawn at: draw it again.
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
         WidgetUpdater.refresh(context)
     }

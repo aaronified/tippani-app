@@ -197,6 +197,8 @@ object ListenChannel {
                 // Applies to a running engine; with none, the service reads the stored settings when it starts.
                 result.success(true)
                 ListenHub.withEngineIfRunning { it.setSettings(s) }
+                // The widget style may have changed.
+                io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(app)
                 // Wi-Fi only may have changed under a waiting download.
                 if (DownloadGraph.manager(app).hasWork()) DownloadJobs.schedule(app)
             }

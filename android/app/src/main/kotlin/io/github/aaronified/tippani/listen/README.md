@@ -51,4 +51,4 @@ Nothing here logs a token, a password or a header. Not built yet: the PCM tap, c
 
 ## Widgets
 
-The home-screen widgets (now playing, and a 1x1 bookmark button) live in `widget/`; see its README. They draw from the engine's snapshot or the native store, and their buttons reach the engine through `ListenHub`. `ListenService` calls `WidgetUpdater.onSnapshot` from the emitter and `WidgetUpdater.refresh` from `onDestroy`; nothing else in this folder knows about them.
+The home-screen widgets (now playing strip, and a 4x2 bookmark widget) live in `widget/`; see its README. They draw from the engine's snapshot or the native store, and their buttons reach the engine through `ListenHub`. `ListenService` calls `WidgetUpdater.onSnapshot` from the emitter and `WidgetUpdater.refresh` from `onDestroy`; nothing else in this folder knows about them.

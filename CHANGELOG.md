@@ -7,6 +7,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The Now playing widget looks like the Audiobookshelf app's: a 4x1 strip on one accent block with the cover on the left, the author and title, and jump back, play or pause and jump forward under them, with the app's small mark in the corner. It also goes on the lock screen. Ours adds the chapter next to the author and a Bookmark button. The old two-size layout is gone.
+
+- The Bookmark widget is now 4x2 instead of 1x1: the book, one big Bookmark button, and your last bookmark (where it is, and its words once they are ready). A 1x1 Bookmark widget already on your home screen becomes this one.
+- Widgets can be transparent and monochrome: Settings, Listening, Widgets, Transparent monochrome widgets. They then have no background and white marks; the cover stays in colour.
+
 ### Fixed
 
 - The app opens again: version 0.11.0 closed the moment it opened on every phone, because the shrinking step of the release build removed a piece the transcription job needs to start. A rule now keeps it, and the release is checked for it before it is published.
