@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/l10n.dart';
+import '../../listen/listen_kit.dart';
+import '../../listen/abs/abs_client.dart';
+import '../../listen/abs/abs_models.dart';
+import '../../theme/material_surface.dart';
+import '../../theme/tabler.dart';
+import 'abs_browse_screen.dart' show AbsProblem;
+import 'abs_cover.dart';
+import 'listen_format.dart';
+import 'player_screen.dart';
+
+/// One audiobook: its cover and details, Play or Resume, the chapters and the bookmarks. A chapter or a
+/// bookmark starts the book from there.
+class AbsBookScreen extends StatefulWidget {
+  const AbsBookScreen({
+    super.key,
+    required this.kit,
+    required this.itemId,
+    this.known,
+  });
+
+  final ListenKit kit;
+  final String itemId;
+
+  /// What the list already knew, shown while the rest loads.
+  final AbsBook? known;
+
+  @override
+  State<AbsBookScreen> createState() => _AbsBookScreenState();
+}
+
+class _AbsBookScreenState extends State<AbsBookScreen> {
+  AbsClient? _client;
+  AbsBookDetail? _detail;
+  List<AbsBookmark> _bookmarks = const [];
+  Object? _error;
+  bool _loading = true;
+  bool _wholeDescription = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _client?.close();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final c = widget.kit.abs.client();
+    if (c == null) {
+      setState(() {
+        _loading = false;
+        _error = const AbsException(AbsFailure.unauthorised);
+      });
+      return;
+    }
+    _client?.close();
+    _client = c;
+    try {
+      final d = await c.book(widget.itemId);
+      final me = await c.me();
+      if (!mounted) return;
+      setState(() {
+        _detail = d;
+        _bookmarks = [
+          for (final b in me.bookmarks)
+            if (b.itemId == widget.itemId) b,
+        ]..sort((a, b) => a.time.compareTo(b.time));
+        _loading = false;
+      });
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e;
+        });
+      }
+    }
+  }
+
+  AbsBook? get _book => _detail?.book ?? widget.known;
+
+  Future<void> _play({double? from}) async {
+    final b = _book;
+    final c = _client;
+    if (b == null || c == null) return;
+    final loaded = widget.kit.player.state?.itemId == b.id;
+    if (!loaded || from != null) {
+      await widget.kit.player.play(
+        itemId: b.id,
+        title: b.title,
+        author: b.author,
+        coverUrl: c.coverUri(b.id, width: 600, stamp: b.updatedAt).toString(),
+        startSeconds: from,
+      );
+    } else if (!widget.kit.player.playing) {
+      await widget.kit.player.resume();
+    }
+    if (!mounted) return;
+    await openPlayer(context, widget.kit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _book;
+    final c = _client;
+    return Scaffold(
+      appBar: ShellAppBar(title: Text(b?.title ?? '')),
+      body: _error != null && b == null
+          ? AbsProblem(error: _error!, onRetry: _load)
+          : b == null || c == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                Center(
+                  child: AbsCover(
+                    uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
+                    size: 220,
+                    radius: 12,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  b.title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                if (b.subtitle.isNotEmpty)
+                  Text(
+                    b.subtitle,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                if (b.author.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      b.author,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                _facts(context, b),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: widget.kit.player,
+                  builder: (context, _) => _playButton(context, b),
+                ),
+                if (_loading) ...[
+                  const SizedBox(height: 24),
+                  const Center(child: CircularProgressIndicator()),
+                ],
+                if (_error != null && _detail == null) ...[
+                  const SizedBox(height: 16),
+                  AbsProblem(error: _error!, onRetry: _load),
+                ],
+                if (_detail != null) ..._more(context, _detail!),
+              ],
+            ),
+    );
+  }
+
+  Widget _facts(BuildContext context, AbsBook b) {
+    final len = hoursMinutes(b.duration);
+    final rows = <(String, String)>[
+      if (b.narrator.isNotEmpty)
+        (context.tr('app.listen.narrated_by'), b.narrator),
+      if (b.series.isNotEmpty) (context.tr('app.listen.series'), b.series),
+      if (b.year.isNotEmpty) (context.tr('app.listen.published'), b.year),
+      if (b.duration > 0)
+        (
+          context.tr('app.listen.duration'),
+          context.tr('app.listen.length', {
+            'hours': len.hours,
+            'minutes': len.minutes,
+          }),
+        ),
+    ];
+    return Column(
+      children: [
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 110,
+                  child: Text(
+                    r.$1,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(child: Text(r.$2)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _playButton(BuildContext context, AbsBook b) {
+    final s = widget.kit.player.state;
+    final here = s != null && s.itemId == b.id;
+    final p = _detail?.progress;
+    final started = (p?.currentTime ?? 0) > 5;
+    final finished = p?.finished ?? false;
+    final label = here
+        ? (s.playing
+              ? context.tr('app.listen.open_player')
+              : context.tr('app.listen.resume'))
+        : finished
+        ? context.tr('app.listen.play_again')
+        : started
+        ? context.tr('app.listen.resume_at', {'time': clock(p!.currentTime)})
+        : context.tr('app.listen.play');
+    return FilledButton.icon(
+      onPressed: () => _play(from: finished && !here ? 0 : null),
+      icon: Icon(here && s.playing ? Icons.graphic_eq : Icons.play_arrow),
+      label: Text(label),
+    );
+  }
+
+  List<Widget> _more(BuildContext context, AbsBookDetail d) {
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      if (d.description.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        Text(
+          context.tr('app.listen.about'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        GestureDetector(
+          onTap: () => setState(() => _wholeDescription = !_wholeDescription),
+          child: Text(
+            _stripTags(d.description),
+            maxLines: _wholeDescription ? null : 5,
+            overflow: _wholeDescription ? null : TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+      if (_bookmarks.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        Text(
+          context.tr('app.listen.your_bookmarks'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        for (final m in _bookmarks)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Ti.bookmark, color: scheme.primary),
+            title: Text(m.title),
+            trailing: Text(clock(m.time.toDouble())),
+            onTap: () => _play(from: m.time.toDouble()),
+          ),
+      ],
+      if (d.chapters.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        Text(
+          context.tr('app.listen.chapters_count', {'n': d.chapters.length}),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        for (final ch in d.chapters)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(ch.title),
+            trailing: Text(clock(ch.end - ch.start)),
+            onTap: () => _play(from: ch.start),
+          ),
+      ],
+    ];
+  }
+
+  /// ABS descriptions can carry HTML; the words are what is shown.
+  static String _stripTags(String html) => html
+      .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}

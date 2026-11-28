@@ -507,14 +507,14 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (harness.abs != null)
+                  if (harness.listen != null)
                     ListTile(
                       leading: const Icon(Ti.books),
                       title: Text(context.tr('app.listen.libraries')),
                       subtitle: Text(context.tr('app.listen.libraries_note')),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => LibrariesScreen(abs: harness.abs!),
+                          builder: (_) => LibrariesScreen(kit: harness.listen!),
                         ),
                       ),
                     ),

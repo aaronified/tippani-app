@@ -1,0 +1,75 @@
+import 'dart:async';
+
+import 'package:tippani/listen/player/listen_backend.dart';
+
+/// The native player, in memory: records every call, answers a few, and lets a test push snapshots.
+class FakeListenBackend implements ListenBackend {
+  final calls = <(String, Map<String, Object?>?)>[];
+  final _states = StreamController<Object?>.broadcast();
+
+  /// What `snapshot` answers.
+  Object? snapshot;
+
+  /// What `addBookmark` answers.
+  Map<String, Object?> bookmark = {
+    'time': 31,
+    'title': 'Marked',
+    'createdAt': 1,
+  };
+
+  /// What `refreshTokens` answers (the vault JSON).
+  String? refreshed;
+
+  @override
+  Future<Object?> call(String method, [Map<String, Object?>? args]) async {
+    calls.add((method, args));
+    switch (method) {
+      case 'snapshot':
+        return snapshot;
+      case 'addBookmark':
+        return bookmark;
+      case 'refreshTokens':
+        return refreshed;
+    }
+    return true;
+  }
+
+  void push(Object? state) => _states.add(state);
+
+  List<String> get methods => [for (final c in calls) c.$1];
+
+  @override
+  Stream<Object?> get states => _states.stream;
+}
+
+/// A snapshot as the native side would send it.
+Map<String, Object?> snapshotOf({
+  String itemId = 'li-1',
+  bool playing = true,
+  double position = 30.5,
+  double duration = 1147.6,
+  int chapterIndex = 0,
+  double speed = 1,
+  bool bookmarkedNow = false,
+}) => {
+  'itemId': itemId,
+  'title': 'Sapiens',
+  'author': 'Yuval Noah Harari',
+  'coverUrl': '',
+  'playing': playing,
+  'buffering': false,
+  'positionSeconds': position,
+  'durationSeconds': duration,
+  'chapterIndex': chapterIndex,
+  'chapters': [
+    {'title': 'One', 'start': 0.0, 'end': 600.5},
+    {'title': 'Two', 'start': 600.5, 'end': 1147.6},
+  ],
+  'speed': speed,
+  'sleepRemainingSeconds': null,
+  'sleepEndOfChapter': false,
+  'syncFailed': false,
+  'playMethod': 'direct',
+  'error': null,
+  'bookmarkedNow': bookmarkedNow,
+};

@@ -236,10 +236,19 @@ class AbsBookDetail {
     required this.book,
     required this.chapters,
     required this.tracks,
+    this.description = '',
+    this.publisher = '',
+    this.genres = const [],
+    this.progress,
   });
   final AbsBook book;
   final List<AbsChapter> chapters;
   final List<AbsTrack> tracks;
+  final String description, publisher;
+  final List<String> genres;
+
+  /// How far this user is in the book, when the server said (`include=progress`).
+  final AbsProgress? progress;
 
   static AbsBookDetail fromJson(Object? j) {
     final m = _map(j);
@@ -247,12 +256,18 @@ class AbsBookDetail {
     final tracks = [
       for (final t in _list(media['tracks'])) AbsTrack.fromJson(t),
     ];
+    final meta = _map(media['metadata']);
+    final prog = m['userMediaProgress'];
     return AbsBookDetail(
       book: AbsBook.fromJson(m),
       chapters: [
         for (final c in _list(media['chapters'])) AbsChapter.fromJson(c),
       ],
       tracks: tracks,
+      description: _s(meta['description']),
+      publisher: _s(meta['publisher']),
+      genres: [for (final g in _list(meta['genres'])) _s(g)],
+      progress: prog is Map ? AbsProgress.fromJson(prog) : null,
     );
   }
 }
@@ -358,6 +373,59 @@ class AbsPlaySession {
       duration: _dbl(m['duration']),
       chapters: [for (final c in _list(m['chapters'])) AbsChapter.fromJson(c)],
       tracks: [for (final t in _list(m['audioTracks'])) AbsTrack.fromJson(t)],
+    );
+  }
+}
+
+/// A series and the books of it a library page carries.
+class AbsSeries {
+  const AbsSeries({
+    required this.id,
+    required this.name,
+    required this.books,
+    this.total = 0,
+  });
+
+  final String id, name;
+  final List<AbsBook> books;
+
+  /// How many books the series has (the page may carry fewer).
+  final int total;
+
+  static AbsSeries fromJson(Object? j) {
+    final m = _map(j);
+    final books = [for (final b in _list(m['books'])) AbsBook.fromJson(b)];
+    return AbsSeries(
+      id: _s(m['id']),
+      name: _s(m['name']),
+      books: books,
+      total: books.length,
+    );
+  }
+}
+
+/// What a search found in one library.
+class AbsSearchResult {
+  const AbsSearchResult({this.books = const [], this.series = const []});
+  final List<AbsBook> books;
+  final List<AbsSeries> series;
+
+  bool get isEmpty => books.isEmpty && series.isEmpty;
+
+  static AbsSearchResult fromJson(Object? j) {
+    final m = _map(j);
+    return AbsSearchResult(
+      books: [
+        for (final r in _list(m['book']))
+          AbsBook.fromJson(_map(r)['libraryItem']),
+      ],
+      series: [
+        for (final r in _list(m['series']))
+          AbsSeries.fromJson({
+            ..._map(_map(r)['series']),
+            'books': _map(r)['books'],
+          }),
+      ],
     );
   }
 }

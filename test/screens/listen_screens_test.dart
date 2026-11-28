@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/listen/abs/abs_account.dart';
+import 'package:tippani/listen/abs/abs_flow.dart';
+import 'package:tippani/listen/abs/abs_token_store.dart';
+import 'package:tippani/listen/listen_kit.dart';
+import 'package:tippani/listen/player/listen_controller.dart';
+import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/listen/abs_browse_screen.dart';
+import 'package:tippani/screens/listen/continue_row.dart';
+import 'package:tippani/screens/listen/mini_player.dart';
+import 'package:tippani/screens/listen/player_screen.dart';
+import 'package:tippani/settings/preference_scope.dart';
+
+import '../support/fake_abs.dart';
+import '../support/fake_listen.dart';
+
+void main() {
+  late FakeAbs server;
+  late FakeListenBackend backend;
+  late ListenKit kit;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    server = FakeAbs();
+    backend = FakeListenBackend();
+    final abs = AbsAccount(
+      tokens: MemoryAbsTokenStore(),
+      pending: MemoryAbsPendingStore(),
+      account: () => 'phone',
+      httpClient: server.client,
+    );
+    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final player = ListenController(backend);
+    final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
+    await prefs.load();
+    kit = ListenKit(abs: abs, player: player, prefs: prefs);
+    // loading the settings told the player; the tests look at what the screens send
+    backend.calls.clear();
+  });
+
+  Future<void> show(WidgetTester t, Widget screen) async {
+    // tall, so the whole screen is built: a list builds only what is in view
+    await t.binding.setSurfaceSize(const Size(800, 2200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      L10nScope(
+        l10n: L10n(deviceLanguage: 'en'),
+        child: MaterialApp(home: screen),
+      ),
+    );
+    // the screens run a timer while they play: take them down before the test ends
+    addTearDown(() => t.pumpWidget(const SizedBox()));
+  }
+
+  Future<void> loaded(WidgetTester t, {Object? snapshot}) async {
+    backend.push(snapshot ?? snapshotOf());
+    await t.pump();
+    await t.pump();
+  }
+
+  group('the full player', () {
+    testWidgets('shows the chapter, the author and the five controls', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      expect(find.text('One'), findsOneWidget);
+      expect(find.text('Yuval Noah Harari'), findsOneWidget);
+      expect(find.byTooltip('Previous chapter'), findsOneWidget);
+      expect(find.byTooltip('Jump back'), findsOneWidget);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      expect(find.byTooltip('Jump forward'), findsOneWidget);
+      expect(find.byTooltip('Next chapter'), findsOneWidget);
+      expect(find.text('10s'), findsNWidgets(2));
+      expect(find.text('Direct'), findsOneWidget);
+      expect(find.text('1x'), findsOneWidget);
+    });
+
+    testWidgets('pause, jump and chapter buttons drive the native player', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Pause'));
+      await t.tap(find.byTooltip('Jump back'));
+      await t.tap(find.byTooltip('Jump forward'));
+      await t.tap(find.byTooltip('Next chapter'));
+      await t.tap(find.byTooltip('Previous chapter'));
+      await t.pump();
+      expect(backend.methods, [
+        'pause',
+        'jump',
+        'jump',
+        'skipChapter',
+        'skipChapter',
+      ]);
+      expect(backend.calls[1].$2!['seconds'], -10);
+      expect(backend.calls[2].$2!['seconds'], 10);
+      expect(backend.calls[3].$2!['direction'], 1);
+      expect(backend.calls[4].$2!['direction'], -1);
+    });
+
+    testWidgets('a paused book offers Play', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: snapshotOf(playing: false));
+      await t.tap(find.byTooltip('Play'));
+      expect(backend.methods, ['resume']);
+    });
+
+    testWidgets('dragging the bar seeks on release, not while dragging', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      final slider = find.byType(Slider);
+      final gesture = await t.startGesture(t.getCenter(slider));
+      await gesture.moveBy(const Offset(100, 0));
+      await t.pump();
+      expect(backend.methods.where((m) => m == 'seek'), isEmpty);
+      await gesture.up();
+      await t.pump();
+      expect(backend.methods.where((m) => m == 'seek'), hasLength(1));
+    });
+
+    testWidgets('the speed sheet sets a preset and steps by a tenth', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.text('1x'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('1.5x'));
+      await t.pump();
+      expect(backend.calls.last.$1, 'setSpeed');
+      expect(backend.calls.last.$2!['speed'], 1.5);
+      await t.tap(find.byTooltip('+0.1'));
+      await t.pump();
+      expect(backend.calls.last.$2!['speed'], 1.1);
+    });
+
+    testWidgets('the sleep timer sheet starts a timer', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Sleep timer'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('15 minutes'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'setSleepTimer');
+      expect(backend.calls.last.$2!['minutes'], 15);
+    });
+
+    testWidgets('a running sleep timer can be cancelled', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(), 'sleepRemainingSeconds': 600},
+      );
+      expect(find.text('10m'), findsOneWidget);
+      await t.tap(find.byTooltip('Sleep timer'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel the timer'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'cancelSleepTimer');
+    });
+
+    testWidgets('the chapters sheet goes to a chapter', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Chapters'));
+      await t.pumpAndSettle();
+      expect(find.text('2 chapters'), findsOneWidget);
+      await t.tap(find.text('Two'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'seek');
+      expect(backend.calls.last.$2!['seconds'], 600.5);
+    });
+
+    testWidgets('a bookmark is made with a note that starts as the date', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Your bookmarks'));
+      await t.pumpAndSettle();
+      expect(find.text('No bookmarks yet.'), findsOneWidget);
+      await t.tap(find.textContaining('Create bookmark at'));
+      await t.pumpAndSettle();
+      // the note field starts with the date and time
+      final field = t.widget<TextField>(find.byType(TextField).last);
+      expect(
+        field.controller!.text,
+        matches(RegExp(r'^[A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d$')),
+      );
+      await t.enterText(find.byType(TextField).last, 'Marked');
+      await t.tap(find.widgetWithText(FilledButton, 'Create bookmark'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'addBookmark');
+      expect(backend.calls.last.$2!['title'], 'Marked');
+      // it shows in the list at once
+      expect(find.text('Marked'), findsOneWidget);
+    });
+
+    testWidgets(
+      'earlier bookmarks come from the server and open at their time',
+      (t) async {
+        server.bookmarks[100] = {
+          'libraryItemId': 'li-1',
+          'time': 100,
+          'title': 'Great line',
+          'createdAt': 1,
+        };
+        await show(t, PlayerScreen(kit: kit));
+        await loaded(t);
+        await t.tap(find.byTooltip('Your bookmarks'));
+        await t.pumpAndSettle();
+        expect(find.text('Great line'), findsOneWidget);
+        await t.tap(find.text('Great line'));
+        await t.pumpAndSettle();
+        expect(backend.calls.last.$1, 'seek');
+        expect(backend.calls.last.$2!['seconds'], 100);
+      },
+    );
+
+    testWidgets('a sync that failed twice shows the red icon with its reason', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
+      await t.tap(find.byTooltip('Progress sync failed'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('kept on this phone'), findsOneWidget);
+    });
+
+    testWidgets('settings: the two bars and the jump amount', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Player settings'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Chapter track'));
+      await t.pumpAndSettle();
+      expect(kit.prefs.chapterTrack, isTrue);
+      expect(kit.prefs.totalTrack, isTrue);
+      await t.tap(find.text('Total track'));
+      await t.pumpAndSettle();
+      expect(kit.prefs.totalTrack, isFalse);
+      expect(kit.prefs.chapterTrack, isTrue);
+      // the native player is told
+      expect(
+        backend.calls
+            .where((c) => c.$1 == 'setSettings')
+            .last
+            .$2!['chapterTrack'],
+        isTrue,
+      );
+    });
+
+    testWidgets('closing the player stops it', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.tap(find.byTooltip('Player settings'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Close the player'));
+      await t.pumpAndSettle();
+      expect(backend.methods.last, 'stop');
+    });
+  });
+
+  group('the mini player', () {
+    testWidgets('is nothing until a book is loaded, then shows it', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      expect(find.byType(InkWell), findsNothing);
+      await loaded(t);
+      expect(find.text('Sapiens | One'), findsOneWidget);
+      await t.tap(find.byTooltip('Pause'));
+      expect(backend.methods.last, 'pause');
+    });
+  });
+
+  group('Home', () {
+    testWidgets('Continue listening shows what is in progress and opens it', (
+      t,
+    ) async {
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      expect(find.text('Continue listening'), findsOneWidget);
+      expect(find.text('Sapiens'), findsOneWidget);
+      await t.tap(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      expect(find.text('Resume at 0:30'), findsOneWidget);
+    });
+
+    testWidgets('is nothing when signed out', (t) async {
+      await kit.abs.signOut();
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      expect(find.text('Continue listening'), findsNothing);
+    });
+  });
+
+  group('browsing the library', () {
+    testWidgets('lists the books with their progress and opens one', (t) async {
+      await show(t, AbsBrowseScreen(kit: kit));
+      await t.pumpAndSettle();
+      // the Continue tab shows what is in progress
+      expect(find.text('Sapiens'), findsOneWidget);
+      await t.tap(find.text('Library'));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+      expect(find.text('Yuval Noah Harari'), findsOneWidget);
+      await t.tap(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      // the book page
+      expect(find.text('Resume at 0:30'), findsOneWidget);
+      expect(find.text('Derek Perkins'), findsOneWidget);
+      expect(find.text('2 chapters'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Play starts the book where the server left it and opens the player',
+      (t) async {
+        await show(t, AbsBrowseScreen(kit: kit));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Sapiens'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Resume at 0:30'));
+        await t.pumpAndSettle();
+        final play = backend.calls.firstWhere((c) => c.$1 == 'play');
+        expect(play.$2!['itemId'], 'li-1');
+        // no start given: the native side uses the server's own position
+        expect(play.$2!.containsKey('startSeconds'), isFalse);
+      },
+    );
+
+    testWidgets('a chapter starts the book from its start', (t) async {
+      await show(t, AbsBrowseScreen(kit: kit));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Two'));
+      await t.tap(find.text('Two'));
+      await t.pumpAndSettle();
+      final play = backend.calls.firstWhere((c) => c.$1 == 'play');
+      expect(play.$2!['startSeconds'], 600.5);
+    });
+
+    testWidgets('search finds a title and says when there is none', (t) async {
+      await show(t, AbsBrowseScreen(kit: kit));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Library'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'sapi');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'zzz');
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing found.'), findsOneWidget);
+    });
+
+    testWidgets('the series tab lists series and their books', (t) async {
+      await show(t, AbsBrowseScreen(kit: kit));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Series'));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens cycle'), findsOneWidget);
+      await t.tap(find.text('Sapiens cycle'));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+    });
+
+    testWidgets('a signed-out account is told to sign in again', (t) async {
+      await kit.abs.signOut();
+      await show(t, AbsBrowseScreen(kit: kit));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Sign in again'), findsOneWidget);
+    });
+  });
+}

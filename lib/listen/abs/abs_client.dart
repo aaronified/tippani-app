@@ -51,6 +51,7 @@ class AbsClient {
     http.Client? client,
     this._tokens,
     this.onTokens,
+    this.refresher,
     this.timeout = const Duration(seconds: 20),
     this.clientName = 'Tippani',
   }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
@@ -62,6 +63,12 @@ class AbsClient {
 
   /// Called with every new token pair, so the caller can keep it. Never called with a null.
   final Future<void> Function(AbsTokens tokens)? onTokens;
+
+  /// Where a refresh is done when something else owns it. On the phone the native player service refreshes,
+  /// because it must do so with no Dart running, and a refresh token works once: a second refresher would
+  /// spend it. The function gets the pair that was refused and returns the fresh one, or throws an
+  /// [AbsException]. With none, this client refreshes itself.
+  final Future<AbsTokens> Function(AbsTokens stale)? refresher;
 
   final http.Client _http;
   AbsTokens? _tokens;
@@ -234,6 +241,21 @@ class AbsClient {
     if (t == null || t.refresh.isEmpty) {
       return Future.error(const AbsException(AbsFailure.unauthorised));
     }
+    final other = refresher;
+    if (other != null) {
+      final f = () async {
+        try {
+          final fresh = await other(t);
+          _tokens = fresh;
+          return fresh;
+        } on AbsException catch (e) {
+          if (e.failure == AbsFailure.unauthorised) _tokens = null;
+          rethrow;
+        }
+      }();
+      _refreshing = f;
+      return f.whenComplete(() => _refreshing = null);
+    }
     final f = () async {
       final r = await _send(
         'POST',
@@ -319,11 +341,51 @@ class AbsClient {
     final j = await _authed(
       'GET',
       '/api/items/$itemId',
-      query: {'expanded': '1'},
+      query: {'expanded': '1', 'include': 'progress'},
     );
     if (j is! Map) _fail(AbsFailure.badResponse, 'no item');
     return AbsBookDetail.fromJson(j);
   }
+
+  /// What the user is partway through, most recent first.
+  Future<List<AbsBook>> inProgress() async {
+    final j = await _authed('GET', '/api/me/items-in-progress');
+    final list = j is Map ? j['libraryItems'] : null;
+    if (list is! List) return const [];
+    return [for (final b in list) AbsBook.fromJson(b)];
+  }
+
+  /// The series of a library, each with the books of it that fit the page.
+  Future<List<AbsSeries>> series(
+    String libraryId, {
+    int page = 0,
+    int limit = 100,
+  }) async {
+    final j = await _authed(
+      'GET',
+      '/api/libraries/$libraryId/series',
+      query: {'limit': '$limit', 'page': '$page', 'sort': 'name'},
+    );
+    final list = j is Map ? j['results'] : null;
+    if (list is! List) return const [];
+    return [for (final s in list) AbsSeries.fromJson(s)];
+  }
+
+  /// Titles and series matching [query] in one library.
+  Future<AbsSearchResult> search(String libraryId, String query) async {
+    final j = await _authed(
+      'GET',
+      '/api/libraries/$libraryId/search',
+      query: {'q': query, 'limit': '25'},
+    );
+    return AbsSearchResult.fromJson(j);
+  }
+
+  /// A book's cover. ABS needs no credential for it, so an image widget can load it with no header.
+  Uri coverUri(String itemId, {int width = 400, int? stamp}) => _uri(
+    '/api/items/$itemId/cover',
+    {'width': '$width', 'format': 'webp', if (stamp != null) 'ts': '$stamp'},
+  );
 
   Future<AbsMe> me() async {
     final j = await _authed('GET', '/api/me');

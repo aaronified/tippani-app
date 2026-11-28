@@ -21,6 +21,9 @@ class PrefKeys {
   static const shareSignature = 'share_signature';
   static const shareFace = 'share_face_kind';
 
+  /// The listening player's choices (jump seconds, chapter bar, auto rewind...), each `listen_<name>`.
+  static String listen(String name) => 'listen_$name';
+
   /// The library screens keep a sort, a grouping, a filter and a layout each, under a name that carries the
   /// section: `library_<section>_<choice>`.
   static String library(String section, String choice) =>
@@ -46,7 +49,9 @@ class PrefKeys {
   /// Whether [bare] is one of the phone's own preferences, as opposed to a fact about the phone or its server
   /// (the address, the token, the version last shown, the sync's own bookkeeping).
   static bool isPreference(String bare) =>
-      _exact.contains(bare) || bare.startsWith('library_');
+      _exact.contains(bare) ||
+      bare.startsWith('library_') ||
+      bare.startsWith('listen_');
 }
 
 /// Whose preferences are in use: the account this phone is paired as, or the phone's own set while it is not

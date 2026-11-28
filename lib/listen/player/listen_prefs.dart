@@ -1,0 +1,112 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../settings/preference_scope.dart';
+import 'listen_controller.dart';
+
+/// The player's own settings, kept for the account in use (ADR-0034), with the defaults the Audiobookshelf app
+/// has. Changing one tells the native player, which applies the jump amounts, the rewind and the fade.
+class ListenPrefs extends ChangeNotifier {
+  ListenPrefs({this._prefs, PreferenceScope? scope, this._player})
+    : _scope = scope ?? PreferenceScope.instance;
+
+  /// The jump amounts the official app offers, in seconds.
+  static const jumpChoices = [5, 10, 15, 30, 60, 120, 300];
+
+  SharedPreferences? _prefs;
+  final PreferenceScope _scope;
+  final ListenController? _player;
+
+  int jumpBack = 10;
+  int jumpForward = 10;
+  bool chapterTrack = false;
+  bool totalTrack = true;
+  bool scaleBySpeed = true;
+  bool disableAutoRewind = false;
+  bool disableFade = false;
+
+  String _k(String name) => _scope.key(PrefKeys.listen(name));
+
+  /// Reads the settings of the account in use. Call again when the account changes.
+  Future<void> load() async {
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    jumpBack = p.getInt(_k('jump_back')) ?? 10;
+    jumpForward = p.getInt(_k('jump_forward')) ?? 10;
+    chapterTrack = p.getBool(_k('chapter_track')) ?? false;
+    totalTrack = p.getBool(_k('total_track')) ?? true;
+    scaleBySpeed = p.getBool(_k('scale_by_speed')) ?? true;
+    disableAutoRewind = p.getBool(_k('disable_auto_rewind')) ?? false;
+    disableFade = p.getBool(_k('disable_fade')) ?? false;
+    notifyListeners();
+    await _push();
+  }
+
+  Future<void> _push() => _player?.setSettings(native()) ?? Future.value();
+
+  /// What the native player is told.
+  Map<String, Object?> native() => {
+    'jumpBackSeconds': jumpBack,
+    'jumpForwardSeconds': jumpForward,
+    'disableAutoRewind': disableAutoRewind,
+    'disableFade': disableFade,
+    'chapterTrack': chapterTrack,
+  };
+
+  Future<void> _save(String name, Object value) async {
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    switch (value) {
+      case final int i:
+        await p.setInt(_k(name), i);
+      case final bool b:
+        await p.setBool(_k(name), b);
+    }
+    notifyListeners();
+    await _push();
+  }
+
+  Future<void> setJumpBack(int s) {
+    jumpBack = s;
+    return _save('jump_back', s);
+  }
+
+  Future<void> setJumpForward(int s) {
+    jumpForward = s;
+    return _save('jump_forward', s);
+  }
+
+  /// The two bars: at least one stays on, as in the official app.
+  Future<void> setChapterTrack(bool on) {
+    chapterTrack = on;
+    if (!on && !totalTrack) totalTrack = true;
+    return _saveBars();
+  }
+
+  Future<void> setTotalTrack(bool on) {
+    totalTrack = on;
+    if (!on && !chapterTrack) chapterTrack = true;
+    return _saveBars();
+  }
+
+  Future<void> _saveBars() async {
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    await p.setBool(_k('chapter_track'), chapterTrack);
+    await p.setBool(_k('total_track'), totalTrack);
+    notifyListeners();
+    await _push();
+  }
+
+  Future<void> setScaleBySpeed(bool on) {
+    scaleBySpeed = on;
+    return _save('scale_by_speed', on);
+  }
+
+  Future<void> setDisableAutoRewind(bool on) {
+    disableAutoRewind = on;
+    return _save('disable_auto_rewind', on);
+  }
+
+  Future<void> setDisableFade(bool on) {
+    disableFade = on;
+    return _save('disable_fade', on);
+  }
+}
