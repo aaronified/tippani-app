@@ -8,7 +8,6 @@ import android.os.Looper
 import android.view.KeyEvent
 import androidx.core.content.IntentCompat
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
@@ -19,6 +18,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import io.github.aaronified.tippani.R
 
 /// Single, double and triple presses of a headset or steering-wheel button, the official app's way:
@@ -49,11 +49,13 @@ class ListenService : MediaLibraryService() {
     private lateinit var engine: ListenEngine
     private var session: MediaLibrarySession? = null
     private lateinit var presses: MediaButtonPresses
+    private lateinit var browse: BrowseHost
 
     override fun onCreate() {
         super.onCreate()
         val store = ListenGraph.store(this)
         engine = ListenEngine(this, store, ListenGraph.net(this))
+        browse = BrowseHost(this, engine, store)
         presses = MediaButtonPresses(Handler(Looper.getMainLooper())) { n -> onPresses(n) }
         val s = MediaLibrarySession.Builder(this, engine.player, callback).build()
         session = s
@@ -75,6 +77,7 @@ class ListenService : MediaLibraryService() {
 
     override fun onDestroy() {
         ListenHub.detach(engine)
+        browse.release()
         session?.release()
         session = null
         engine.release()
@@ -213,40 +216,32 @@ class ListenService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val first = mediaItems.firstOrNull()
-            if (first != null && first.mediaId.startsWith(BOOK_PREFIX)) {
-                val last = ListenGraph.store(this@ListenService).lastBook
-                if (last != null && first.mediaId == BOOK_PREFIX + last.itemId && engine.restoreLast()) {
-                    val r = engine.resumptionItems()
-                    if (r != null) return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(r.first, r.second, r.third))
-                }
-                return Futures.immediateFailedFuture(UnsupportedOperationException("not available"))
-            }
+            // A tapped book or a voice request starts that book at the server's position (see BrowseHost);
+            // anything else, such as the playing book's chapters, takes Media3's default path.
+            if (browse.isOurs(mediaItems)) return browse.resolve(mediaItems)
             return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            if (!browse.isOurs(mediaItems)) return super.onAddMediaItems(mediaSession, controller, mediaItems)
+            return Futures.transform(browse.resolve(mediaItems), { r -> r!!.mediaItems.toMutableList() }, MoreExecutors.directExecutor())
         }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: MediaLibraryService.LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT_ID, getString(R.string.listen_root)), params))
+        ): ListenableFuture<LibraryResult<MediaItem>> = browse.root(params)
 
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             mediaId: String,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val item = when {
-                mediaId == ROOT_ID -> folder(ROOT_ID, getString(R.string.listen_root))
-                mediaId == CONTINUE_ID -> folder(CONTINUE_ID, getString(R.string.listen_continue))
-                mediaId.startsWith(BOOK_PREFIX) -> lastItem()?.takeIf { it.mediaId == mediaId }
-                else -> null
-            }
-            return Futures.immediateFuture(
-                if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE),
-            )
-        }
+        ): ListenableFuture<LibraryResult<MediaItem>> = browse.item(mediaId)
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -255,33 +250,23 @@ class ListenService : MediaLibraryService() {
             page: Int,
             pageSize: Int,
             params: MediaLibraryService.LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val children: List<MediaItem> = when (parentId) {
-                ROOT_ID -> listOf(folder(CONTINUE_ID, getString(R.string.listen_continue)))
-                CONTINUE_ID -> listOfNotNull(lastItem())
-                else -> emptyList()
-            }
-            val from = (page * pageSize).coerceAtMost(children.size)
-            val to = (from + pageSize).coerceAtMost(children.size)
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(children.subList(from, to)), params))
-        }
-    }
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = browse.children(parentId, page, pageSize, params)
 
-    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
-        .setMediaId(id)
-        .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS).build(),
-        )
-        .build()
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = browse.search(session, browser, query, params)
 
-    /// The last-played book as one playable item, from local data.
-    private fun lastItem(): MediaItem? {
-        val lb = ListenGraph.store(this).lastBook ?: return null
-        val meta = MediaMetadata.Builder().setTitle(lb.title).setArtist(lb.author).setSubtitle(lb.author)
-            .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
-        if (!lb.coverUrl.isNullOrEmpty()) meta.setArtworkUri(android.net.Uri.parse(lb.coverUrl))
-        return MediaItem.Builder().setMediaId(BOOK_PREFIX + lb.itemId).setMediaMetadata(meta.build()).build()
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = browse.searchResult(query, page, pageSize, params)
     }
 
     companion object {

@@ -9,10 +9,30 @@ The native half of audiobook playback. It plays with no Flutter engine running, 
 | `ListenStore.kt` | The small native store (SharedPreferences): active account, settings, the last book with its chapters and files (so the service can resume with no network), and the queue of bookmarks that could not be sent yet. |
 | `ChapterPlayer.kt` | A Media3 `SimpleBasePlayer` around the real ExoPlayer. The session sees one chapter at a time, so the car's seek bar is chapter-wise. `PlayableBook` holds a book's chapters and file offsets. |
 | `ListenEngine.kt` | Loads a book, owns the ExoPlayer, keeps ABS informed (sync every 15 s, 60 s on a metered network), applies auto-rewind, the sleep timer and the speed, queues and sends bookmarks, and builds the state snapshot Dart reads. |
-| `ListenService.kt` | The `MediaLibraryService`: media session, notification, custom actions (jump back, jump forward, speed, bookmark), headset buttons, resumption and the browse root with one "Continue" folder. |
+| `ListenService.kt` | The `MediaLibraryService`: media session, notification, custom actions (jump back, jump forward, speed, bookmark), headset buttons and resumption. Browsing, search and tapped or spoken books are handed to `BrowseHost`. |
+| `BrowseNodes.kt` | The tree's plain types: `Node` (a row: folder, book or info line), `BrowseLabels`, `BrowseSettings` (drawdown limit, series order), `BrowseIds`, `pageOf`, and the `DownloadedBooksSource` interface with `DownloadedBooks.source` for the Downloads tab. |
+| `BrowseTree.kt` | The Android Auto browse tree, with no Android types. See "The browse tree" below. |
+| `BrowseCache.kt` | The last good listings, in memory and in `files/browse/` (one JSON file per listing). |
+| `BrowseHost.kt` | The service side: answers Media3's browse and search callbacks from `BrowseTree`, maps a `Node` to a `MediaItem` (cover, author, played bar), and starts a tapped or spoken book through `ListenEngine.play`. |
 | `ListenGraph.kt` | The process-wide store and one `AbsNet`, so the service and the channel share one refresh mutex. |
 | `ListenChannel.kt` | The Flutter channels and `ListenHub`, which starts the service when a call arrives with none running. The contract is in `lib/listen/README.md`, "The native player". |
 
 Strings for the notification and Android Auto are in `res/values/strings.xml` and `res/values-bn/strings.xml`. The unit tests are in `android/app/src/test/kotlin/.../listen/`.
 
-Nothing here logs a token, a password or a header. Not built yet: downloads, the PCM tap, clips, Whisper, widgets and the four-tab Android Auto tree.
+## The browse tree
+
+The root has four tabs, in this order: **Continue** (items in progress, most recent first), **Recent** (the "recently added" shelf of each book library, newest first), **Libraries** and **Downloads**. There is no Bookmarks tab. Under Libraries there is one folder per book library (podcast libraries are skipped), and in it Authors, Series, Collections and Discovery.
+
+- **Books.** A book is a playable `MediaItem` whose `mediaId` is the bare library item id. It shows the author as subtitle, the cover (`/api/items/{id}/cover?width=400&format=webp`, no token in the address) and the played share as Android Auto's completion extras. A folder is browsable and not playable. A chapter of the playing book has the id `itemId#n` and is not part of the tree.
+- **Long lists.** Authors, series, collections and an author's books are sorted by title. Above the drawdown limit (default 100) they are shown as first-letter folders (`A`, `B`, ..., `#`), each with its count. Continue, Recent, Discovery and a series are never grouped, because their order matters.
+- **Series.** Books are in sequence order, ascending by default, titled "N. Title" (`1.5. Title` for a half step). The sequence is read from `seriesSequence`, the series entry of the metadata, or the "#3" after the series name; a book with no sequence goes last. Both settings (`auto.drawdownLimit`, `auto.seriesAscending`) are read from the native store with the official app's defaults; nothing in Dart sets them yet.
+- **Paging.** `onGetChildren` pages one listing. The listing is held for 30 seconds, so the pages of one browse make one request.
+- **Search.** `onSearch` and `onGetSearchResult` search each book library (titles first, then series, 20 each) and ignore authors. A voice request arrives as a `MediaItem` with a search query and no id; the first title containing the query plays, else the first result, and a blank query plays the most recent book in progress.
+- **Playing.** A tapped or spoken book goes through `ListenEngine.play`, so it starts at the server's position. With no network the last book still resumes from local data. Browsing never plays: nothing starts until a controller sets a book. Media3 binds the service for a browser without making it a foreground service; the service goes foreground by itself when audio starts, and this code does not change that.
+- **No Flutter, locked phone.** Everything reads the active account's connection from the vault through `ListenStore.account` and `AbsNet`, the one place that refreshes tokens (one refresh on a 401). With no account, or when the sign-in is refused, the root is a single row, "Sign in on your phone".
+- **Offline.** Each listing that loads is kept in memory and on disk, keyed by account, server and listing. When the server cannot be reached the last copy answers, and its age is not shown. With no copy the answer is one info row ("Can't reach Audiobookshelf", with the hint "Check the phone's connection"), never an error. A "recent" root request (`LibraryParams.isRecent`) answers the last book from local data.
+- **Downloads.** The tab lists `DownloadedBooks.source.books()`, empty until the download manager registers a source. Ids must be library item ids, so a tap plays through the same path.
+
+Strings are `listen_tab_*`, `listen_authors` and the like in `res/values` and `res/values-bn`. Routes used: `/api/libraries`, `/api/libraries/{id}/items`, `/series`, `/authors`, `/collections`, `/personalized`, `/search`, `/api/collections/{id}`, `/api/me`, `/api/me/items-in-progress` and `/api/items/{id}`.
+
+Nothing here logs a token, a password or a header. Not built yet: the PCM tap, clips, Whisper and widgets.
