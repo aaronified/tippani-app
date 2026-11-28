@@ -12,6 +12,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -36,7 +37,8 @@ class ListenEngine(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val exo: ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(net.streamClient())))
+        // Downloaded books are file: addresses; the default source reads those and hands http ones to OkHttp.
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(net.streamClient()))))
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
             /* handleAudioFocus = */ true,
@@ -75,10 +77,18 @@ class ListenEngine(
     private var lastBookmarked = false
     private var flushing = false
 
+    // Offline playback: the downloaded files, and the session kept for ABS while playing them.
+    private val downloads get() = DownloadGraph.manager(context)
+    private val sessions get() = DownloadGraph.sessions(context)
+    private var localId: String? = null
+
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            main.post { flushBookmarks() }
+            main.post {
+                flushBookmarks()
+                flushLocalSessions()
+            }
         }
     }
 
@@ -115,6 +125,10 @@ class ListenEngine(
                     finished = true
                     book?.let { remember(it.duration) }
                     syncNow(atEnd = true)
+                    val ended = book
+                    if (ended != null && ended.playMethod == "local" && store.settings.deleteAfterFinishing) {
+                        main.post { finishAndDelete(ended.itemId) }
+                    }
                 } else if (state == Player.STATE_READY) {
                     error = null
                 }
@@ -135,6 +149,8 @@ class ListenEngine(
         } catch (e: Exception) {
             // Without it a pending bookmark waits for the next play instead of the network.
         }
+        // Service start is an event: send the sessions an earlier run left.
+        flushLocalSessions()
     }
 
     fun release() {
@@ -144,6 +160,12 @@ class ListenEngine(
         } catch (e: Exception) {
         }
         remember()
+        // A local session ends with the service, so the next run can send it.
+        localId?.let { id ->
+            book?.let { sessions.update(id, it.position(exo), listenedMs / 1000.0) }
+            sessions.end(id)
+            localId = null
+        }
         scope.cancel()
         player.release()
         exo.release()
@@ -168,6 +190,30 @@ class ListenEngine(
         }
         // A different book was playing: finish it properly first.
         closeCurrent()
+        // The next play is an event: send finished local sessions.
+        flushLocalSessions()
+        val local = downloads.localBook(itemId)
+        if (local != null) {
+            // Complete on disk: play the files, open no server session, keep progress here.
+            val tracks = local.tracks.map {
+                AbsTrackInfo(it.index, android.net.Uri.fromFile(downloads.file(itemId, it)).toString(), it.mimeType, it.offset, it.duration)
+            }
+            val b = PlayableBook(itemId, title.ifEmpty { local.title }, author.ifEmpty { local.author }, coverUrl, local.duration, local.chapters, tracks, "local")
+            val stored = store.lastBook?.takeIf { it.itemId == itemId }?.position
+            val from = SyncRules.startPosition(start ?: stored ?: 0.0, local.duration)
+            try {
+                attach(b, null, from)
+            } catch (e: AbsError) {
+                done(e.failure.code)
+                return
+            }
+            error = null
+            store.lastBook = LastBook(itemId, b.title, b.author, coverUrl, from, local.duration, local.chapters, tracks, "local")
+            player.play()
+            flushBookmarks()
+            done(null)
+            return
+        }
         opening = true
         scope.launch {
             try {
@@ -310,7 +356,34 @@ class ListenEngine(
             "playMethod" to b.playMethod,
             "error" to error,
             "bookmarkedNow" to isBookmarked(pos),
+            "downloaded" to downloads.isDownloaded(b.itemId),
         )
+    }
+
+    /// Stops [itemId] and lets go of its files, so they can be deleted. Nothing happens if it is not loaded.
+    fun unload(itemId: String) {
+        if (book?.itemId != itemId) return
+        exo.pause()
+        closeCurrent()
+        emit()
+    }
+
+    private fun finishAndDelete(itemId: String) {
+        if (book?.itemId != itemId) return
+        unload(itemId)
+        val lb = store.lastBook
+        if (lb != null && lb.itemId == itemId && lb.playMethod == "local") store.lastBook = null
+        downloads.delete(itemId)
+    }
+
+    /// Sends the local sessions that have ended. Never blocks the main thread; failures leave them queued.
+    private fun flushLocalSessions() {
+        scope.launch {
+            try {
+                DownloadGraph.uploadSessions(context)
+            } catch (e: Exception) {
+            }
+        }
     }
 
     fun isBookmarkedNow(): Boolean = book?.let { isBookmarked(it.position(exo)) } ?: false
@@ -340,16 +413,18 @@ class ListenEngine(
     // ---- loading
 
     private fun trackItem(serverUrl: String, t: AbsTrackInfo, itemId: String): MediaItem {
-        val url = if (t.contentUrl.startsWith("http")) t.contentUrl else serverUrl + t.contentUrl
+        val url = if (t.contentUrl.startsWith("http") || t.contentUrl.startsWith("file:")) t.contentUrl else serverUrl + t.contentUrl
         val b = MediaItem.Builder().setUri(url).setMediaId("$itemId/${t.index}")
         if (url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8) else if (t.mimeType.isNotEmpty()) b.setMimeType(t.mimeType)
         return b.build()
     }
 
     private fun attach(b: PlayableBook, session: String?, startSeconds: Double) {
-        val server = net.serverUrl() ?: throw AbsError(AbsFailure.UNAUTHORISED)
+        // A downloaded book needs no server, so no sign-in either.
+        val server = net.serverUrl() ?: if (b.playMethod == "local") "" else throw AbsError(AbsFailure.UNAUTHORISED)
         book = b
         sessionId = session
+        localId = if (b.playMethod == "local") sessions.begin(b.itemId, b.title, b.author, startSeconds, b.duration) else null
         finished = false
         syncFailed = false
         failures = 0
@@ -378,6 +453,11 @@ class ListenEngine(
 
     private fun reopenSession() {
         val b = book ?: return
+        if (b.playMethod == "local") {
+            // No server session for a downloaded book; a new local one after a stop.
+            if (localId == null) localId = sessions.begin(b.itemId, b.title, b.author, b.position(exo), b.duration)
+            return
+        }
         if (opening) return
         opening = true
         scope.launch {
@@ -398,7 +478,10 @@ class ListenEngine(
     fun restoreLast(): Boolean {
         val lb = store.lastBook ?: return false
         if (book?.itemId == lb.itemId) return true
-        if (net.serverUrl() == null) return false
+        val local = lb.playMethod == "local"
+        // A downloaded book needs its files, not the server.
+        if (local && downloads.localBook(lb.itemId) == null) return false
+        if (!local && net.serverUrl() == null) return false
         val b = PlayableBook(lb.itemId, lb.title, lb.author, lb.coverUrl, lb.duration, lb.chapters, lb.tracks, lb.playMethod)
         return try {
             attach(b, null, SyncRules.startPosition(lb.position, lb.duration))
@@ -476,6 +559,12 @@ class ListenEngine(
         listenedMs = 0
         remember(pos)
         sessionId = null
+        localId?.let {
+            sessions.update(it, pos, listened)
+            sessions.end(it)
+            localId = null
+            flushLocalSessions()
+        }
         if (id != null) {
             scope.launch {
                 try {
@@ -501,6 +590,17 @@ class ListenEngine(
 
     fun syncNow(atEnd: Boolean = false) {
         val b = book ?: return
+        if (b.playMethod == "local") {
+            // A write to the phone's own store, no request.
+            val lid = localId ?: return
+            val at = if (atEnd) b.duration else b.position(exo)
+            val heard = listenedMs / 1000.0
+            listenedMs = 0
+            lastSyncAt = SystemClock.elapsedRealtime()
+            remember(at)
+            sessions.update(lid, at, heard)
+            return
+        }
         val id = sessionId ?: return
         if (syncing) return
         syncing = true

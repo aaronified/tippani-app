@@ -36,4 +36,20 @@ Playback is native Kotlin (`android/app/src/main/kotlin/io/github/aaronified/tip
 
 `itemId`, `title`, `author`, `coverUrl`, `playing`, `buffering`, `positionSeconds` (double), `durationSeconds` (double), `chapterIndex` (int, -1 when the book has no chapters), `chapters` (`[{title, start, end}]` in seconds, empty with no chapters), `speed`, `sleepRemainingSeconds` (int or null), `sleepEndOfChapter`, `syncFailed` (two failed syncs in a row), `playMethod` (`direct`, `transcode` or `local`), `error` (null, `unauthorised`, `network`, `server` or `other`) and `bookmarkedNow` (a bookmark exists at the current second).
 
-A refused refresh sets `error` to `unauthorised`; a network failure never does. Not part of this version: downloads and offline files, clips, transcription, widgets, the four-tab Android Auto tree.
+A refused refresh sets `error` to `unauthorised`; a network failure never does. Not part of this version: clips, transcription, widgets, the four-tab Android Auto tree. `downloaded` (bool) is also in the state map: the loaded book is complete on disk.
+
+## Downloads
+
+Offline audio, native (`listen/Download*.kt`, `LocalSessions.kt`). The calls are on the same MethodChannel; the list is a second EventChannel.
+
+| Method | Arguments | Returns |
+|---|---|---|
+| `download` | `itemId`, `title?`, `author?` | `true`. Queues the book; the native side fetches the expanded item itself. Calling it again for a failed or paused one resumes it from the `.part` length. A book already complete is left alone. |
+| `cancelDownload`, `deleteDownload` | `itemId` | `true`. Both remove the files and the record. A book playing from them stops first and is no longer the last book. |
+| `downloads` | none | `List<Map>`, the same maps as the stream. |
+| `uploadLocalSessions` | none | The number sent. Call it when the app opens; the service also does it on start, when the network returns and on the next play. |
+| `setSettings` | adds `wifiOnly` (default true), `storageCeilingBytes` (default 5 GB; 0 or less means none), `deleteAfterFinishing` | `true`. Keys left out keep their stored value. |
+
+**EventChannel `io.github.aaronified.tippani/listen_downloads`.** The full list on every change, at most once a second. Each map: `itemId`, `title`, `author`, `state` (`queued`, `downloading`, `done`, `failed`, `paused`), `bytesDone`, `bytesTotal`, `tracks` (file count), `error` (null, `storage`, `network`, `unauthorised`, `wifi` or `other`), `errorDetail` (with `storage`: `ceiling` for the storage limit, `disk` for a full phone, else null) and `coverPath` (absolute path or null).
+
+Rules: one book at a time; a file is complete only when its length equals the size the server reported; nothing is evicted. `paused` with `wifi` means waiting for an unmetered network and starts by itself when one returns. Only a complete book plays from disk (`playMethod: "local"`, no server session); one still downloading streams. Progress made offline is kept as a local session and sent with `POST /api/session/local`, once by id, deleted when the server answers 200.
