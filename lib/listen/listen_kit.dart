@@ -1,4 +1,5 @@
 import 'abs/abs_account.dart';
+import 'mirror/mirror_controller.dart';
 import 'player/listen_controller.dart';
 import 'player/listen_prefs.dart';
 
@@ -9,9 +10,13 @@ class ListenKit {
     required this.abs,
     required this.player,
     required this.prefs,
+    this.mirror,
   });
 
   final AbsAccount abs;
   final ListenController player;
   final ListenPrefs prefs;
+
+  /// Mirrors the chosen libraries into the library; null where there is no library to mirror into (a test).
+  final MirrorController? mirror;
 }

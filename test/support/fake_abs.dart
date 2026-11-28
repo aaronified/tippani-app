@@ -55,6 +55,33 @@ class FakeAbs {
   final bookmarks = <int, Map<String, Object?>>{};
   final sessions = <String, Map<String, Object?>>{};
 
+  /// More books in `lib-1` after [book]. With none, the list is the one book and says it has 143.
+  final moreBooks = <Map<String, Object?>>[];
+
+  /// A book for [moreBooks].
+  static Map<String, Object?> makeBook(
+    String id,
+    String title,
+    String author, {
+    String year = '2020',
+  }) => {
+    'id': id,
+    'libraryId': 'lib-1',
+    'size': 1,
+    'addedAt': 1,
+    'updatedAt': 2,
+    'media': {
+      'duration': 3600,
+      'numChapters': 0,
+      'metadata': {
+        'title': title,
+        'authorName': author,
+        'language': 'English',
+        'publishedYear': year,
+      },
+    },
+  };
+
   final book = <String, Object?>{
     'id': 'li-1',
     'libraryId': 'lib-1',
@@ -194,10 +221,20 @@ class FakeAbs {
       });
     }
     if (path == '/api/libraries/lib-1/items') {
+      final page = int.parse(req.url.queryParameters['page'] ?? '0');
+      final limit = int.parse(req.url.queryParameters['limit'] ?? '100');
+      if (moreBooks.isEmpty) {
+        return _json({
+          'results': [book],
+          'total': 143,
+          'page': page,
+        });
+      }
+      final all = [book, ...moreBooks];
       return _json({
-        'results': [book],
-        'total': 143,
-        'page': int.parse(req.url.queryParameters['page'] ?? '0'),
+        'results': all.skip(page * limit).take(limit).toList(),
+        'total': all.length,
+        'page': page,
       });
     }
     if (path == '/api/me/items-in-progress') {

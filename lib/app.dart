@@ -7,6 +7,7 @@ import 'account/account_service.dart';
 import 'account/preferences.dart';
 import 'app_controller.dart';
 import 'listen/abs/abs_client.dart';
+import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
 import 'harness/harness.dart';
 import 'library/cover_cache.dart';
@@ -147,7 +148,12 @@ class _TippaniAppState extends State<TippaniApp> {
                                                         child: WorkEditScope(
                                                           service:
                                                               harness.workEdit,
-                                                          child: child!,
+                                                          child: ListenScope(
+                                                            kit: harness.listen,
+                                                            editions: harness
+                                                                .editions,
+                                                            child: child!,
+                                                          ),
                                                         ),
                                                       ),
                                                     ),

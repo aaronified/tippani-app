@@ -7,6 +7,7 @@ import 'app_controller.dart';
 import 'harness/app_log.dart';
 import 'harness/harness.dart';
 import 'library/library_store.dart';
+import 'listen/mirror/edition_store.dart';
 import 'settings/settings_store.dart';
 import 'theme/tabler_licence.dart';
 
@@ -20,7 +21,16 @@ Future<void> main() async {
   final library = await SqliteLibraryStore.open(
     '${await getDatabasesPath()}/library.db',
   );
-  final harness = Harness.open(settings, controller, library: library);
+  // THE FORMS OF EACH WORK (audiobook, file) in a file of their own beside the library
+  final editions = await SqliteEditionStore.open(
+    '${await getDatabasesPath()}/editions.db',
+  );
+  final harness = Harness.open(
+    settings,
+    controller,
+    library: library,
+    editions: editions,
+  );
   await harness.start();
   registerTablerLicence();
   runApp(TippaniApp(controller: controller, harness: harness));
