@@ -11,4 +11,23 @@
     <string name="listen_download_channel_name">Audiobook downloads</string>
     <string name="listen_download_title">Downloading audiobooks</string>
     <string name="listen_download_waiting">Getting ready</string>
+    <!-- The Android Auto browse tree (BrowseTree). -->
+    <string name="listen_tab_recent">Recent</string>
+    <string name="listen_tab_libraries">Libraries</string>
+    <string name="listen_tab_downloads">Downloads</string>
+    <string name="listen_authors">Authors</string>
+    <string name="listen_series">Series</string>
+    <string name="listen_collections">Collections</string>
+    <string name="listen_discovery">Discovery</string>
+    <string name="listen_sign_in_on_phone">Sign in on your phone</string>
+    <string name="listen_unreachable">Can\'t reach Audiobookshelf</string>
+    <string name="listen_unreachable_hint">Check the phone\'s connection</string>
+    <plurals name="listen_books_count">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="listen_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

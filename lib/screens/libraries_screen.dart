@@ -6,6 +6,8 @@ import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import 'abs_screen.dart';
 import 'listen/abs_browse_screen.dart';
+import 'listen/downloads_screen.dart';
+import 'listen/listen_settings_screen.dart';
 
 /// Settings > Libraries: the places the app listens to, reads from and watches. Audiobookshelf is the first.
 class LibrariesScreen extends StatelessWidget {
@@ -49,6 +51,33 @@ class LibrariesScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            ListenableBuilder(
+              listenable: kit.player,
+              builder: (context, _) => ListTile(
+                leading: const Icon(Ti.cloudDownload),
+                title: Text(
+                  context.tr('app.listen.downloads_count', {
+                    'n': kit.player.downloads.length,
+                  }),
+                ),
+                subtitle: Text(context.tr('app.listen.downloads_note')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DownloadsScreen(kit: kit),
+                  ),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Ti.settings),
+              title: Text(context.tr('app.listen.settings_title')),
+              subtitle: Text(context.tr('app.listen.settings_note')),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ListenSettingsScreen(kit: kit),
+                ),
+              ),
+            ),
             if (kit.abs.signedIn)
               ListTile(
                 leading: const Icon(Ti.book2),

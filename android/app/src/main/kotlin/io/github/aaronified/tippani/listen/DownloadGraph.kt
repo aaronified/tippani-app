@@ -18,6 +18,26 @@ object DownloadGraph {
             managerInstance ?: build(context.applicationContext).also { managerInstance = it }
         }
 
+    /// Tells the Android Auto browse tree which books are on the phone, so its Downloads tab lists them. The
+    /// service calls this when it starts, so a cold car connection sees the books with no app running.
+    fun installBrowseSource(context: Context) {
+        val app = context.applicationContext
+        DownloadedBooks.source = object : DownloadedBooksSource {
+            override fun books(): List<BrowseBook> {
+                val m = manager(app)
+                return m.records().filter { it.state == DlState.DONE }.map { r ->
+                    BrowseBook(
+                        id = r.itemId,
+                        title = r.title,
+                        author = r.author,
+                        coverUrl = m.coverFile(r.itemId)?.let { android.net.Uri.fromFile(it).toString() },
+                        durationSeconds = r.duration.takeIf { it > 0 },
+                    )
+                }
+            }
+        }
+    }
+
     fun sessions(context: Context): LocalSessions =
         sessionsInstance ?: synchronized(this) {
             sessionsInstance ?: LocalSessions(ListenGraph.store(context).kv).also { sessionsInstance = it }

@@ -149,6 +149,9 @@ class DownloadManager(
 
     fun coverFile(itemId: String): File? = File(files.itemDir(itemId), COVER).takeIf { it.isFile && it.length() > 0 }
 
+    /// Every download record, for the browse tree's Downloads tab.
+    fun records(): List<DlRecord> = store.all()
+
     fun hasWork(): Boolean = store.all().any { it.state == DlState.QUEUED || it.state == DlState.PAUSED }
 
     fun snapshot(): List<Map<String, Any?>> = store.all().map { r ->

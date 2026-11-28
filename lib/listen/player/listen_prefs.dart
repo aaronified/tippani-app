@@ -25,6 +25,15 @@ class ListenPrefs extends ChangeNotifier {
   bool disableAutoRewind = false;
   bool disableFade = false;
 
+  /// Downloads: only on an unmetered network (default), the most storage books may take, and whether a book is
+  /// deleted from the phone once it is finished.
+  bool wifiOnly = true;
+  int storageGb = 5;
+  bool deleteAfterFinishing = false;
+
+  /// The ceilings the settings offer, in gigabytes.
+  static const storageChoices = [1, 2, 5, 10, 20, 50];
+
   String _k(String name) => _scope.key(PrefKeys.listen(name));
 
   /// Reads the settings of the account in use. Call again when the account changes.
@@ -37,6 +46,9 @@ class ListenPrefs extends ChangeNotifier {
     scaleBySpeed = p.getBool(_k('scale_by_speed')) ?? true;
     disableAutoRewind = p.getBool(_k('disable_auto_rewind')) ?? false;
     disableFade = p.getBool(_k('disable_fade')) ?? false;
+    wifiOnly = p.getBool(_k('wifi_only')) ?? true;
+    storageGb = p.getInt(_k('storage_gb')) ?? 5;
+    deleteAfterFinishing = p.getBool(_k('delete_after_finishing')) ?? false;
     notifyListeners();
     await _push();
   }
@@ -50,6 +62,9 @@ class ListenPrefs extends ChangeNotifier {
     'disableAutoRewind': disableAutoRewind,
     'disableFade': disableFade,
     'chapterTrack': chapterTrack,
+    'wifiOnly': wifiOnly,
+    'storageCeilingBytes': storageGb * 1024 * 1024 * 1024,
+    'deleteAfterFinishing': deleteAfterFinishing,
   };
 
   Future<void> _save(String name, Object value) async {
@@ -108,5 +123,20 @@ class ListenPrefs extends ChangeNotifier {
   Future<void> setDisableFade(bool on) {
     disableFade = on;
     return _save('disable_fade', on);
+  }
+
+  Future<void> setWifiOnly(bool on) {
+    wifiOnly = on;
+    return _save('wifi_only', on);
+  }
+
+  Future<void> setStorageGb(int gb) {
+    storageGb = gb;
+    return _save('storage_gb', gb);
+  }
+
+  Future<void> setDeleteAfterFinishing(bool on) {
+    deleteAfterFinishing = on;
+    return _save('delete_after_finishing', on);
   }
 }

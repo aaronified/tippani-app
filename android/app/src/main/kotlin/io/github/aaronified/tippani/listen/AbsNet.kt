@@ -235,6 +235,8 @@ class AbsNet(
     suspend fun uploadLocalSession(session: JSONObject) {
         authed("POST", "/api/session/local", session)
     }
+    /// An authorised GET answered as text, for the browse tree (a 401 refreshes once, as for every call).
+    suspend fun get(path: String): String = authed("GET", path)
 
     // ---- streaming
 

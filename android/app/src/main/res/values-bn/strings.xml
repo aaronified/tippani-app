@@ -10,4 +10,22 @@
     <string name="listen_download_channel_name">অডিওবুক ডাউনলোড</string>
     <string name="listen_download_title">অডিওবুক ডাউনলোড হচ্ছে</string>
     <string name="listen_download_waiting">প্রস্তুত হচ্ছে</string>
+    <string name="listen_tab_recent">সাম্প্রতিক</string>
+    <string name="listen_tab_libraries">লাইব্রেরি</string>
+    <string name="listen_tab_downloads">ডাউনলোড</string>
+    <string name="listen_authors">লেখক</string>
+    <string name="listen_series">ধারাবাহিক</string>
+    <string name="listen_collections">সংগ্রহ</string>
+    <string name="listen_discovery">নতুন কিছু খুঁজুন</string>
+    <string name="listen_sign_in_on_phone">ফোনে সাইন ইন করুন</string>
+    <string name="listen_unreachable">অডিওবুকশেলফে পৌঁছানো যাচ্ছে না</string>
+    <string name="listen_unreachable_hint">ফোনের সংযোগ দেখে নিন</string>
+    <plurals name="listen_books_count">
+        <item quantity="one">%1$dটি বই</item>
+        <item quantity="other">%1$dটি বই</item>
+    </plurals>
+    <plurals name="listen_items_count">
+        <item quantity="one">%1$dটি</item>
+        <item quantity="other">%1$dটি</item>
+    </plurals>
 </resources>
