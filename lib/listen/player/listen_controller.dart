@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../abs/abs_client.dart';
 import '../abs/abs_token_store.dart';
+import 'download_state.dart';
 import 'listen_backend.dart';
 import 'player_state.dart';
 
@@ -17,11 +18,17 @@ class ListenController extends ChangeNotifier {
   ListenController(this._backend, {DateTime Function()? now})
     : _now = now ?? DateTime.now {
     _sub = _backend.states.listen(_onState, onError: (_) {});
+    _downloadSub = _backend.downloadStates.listen(
+      _onDownloads,
+      onError: (_) {},
+    );
   }
 
   final ListenBackend _backend;
   final DateTime Function() _now;
   StreamSubscription<Object?>? _sub;
+  StreamSubscription<Object?>? _downloadSub;
+  List<DownloadItem> _downloads = const [];
   PlayerState? _state;
   bool _disposed = false;
 
@@ -32,6 +39,23 @@ class ListenController extends ChangeNotifier {
 
   /// The position in the whole book right now, in seconds.
   double get position => _state?.positionAt(_now()) ?? 0;
+
+  /// The books on this phone for offline listening, finished or not.
+  List<DownloadItem> get downloads => _downloads;
+
+  /// The download of [itemId], or null when there is none.
+  DownloadItem? downloadOf(String itemId) {
+    for (final d in _downloads) {
+      if (d.itemId == itemId) return d;
+    }
+    return null;
+  }
+
+  void _onDownloads(Object? raw) {
+    if (_disposed) return;
+    _downloads = DownloadItem.listFrom(raw);
+    notifyListeners();
+  }
 
   void _onState(Object? raw) {
     if (_disposed) return;
@@ -60,6 +84,23 @@ class ListenController extends ChangeNotifier {
       // nothing to drive
     }
   }
+
+  /// Asks the native side for the downloads now (the app opened while some run).
+  Future<void> refreshDownloads() async {
+    try {
+      _onDownloads(await _backend.call('downloads'));
+    } on PlatformException {
+      // none
+    } on MissingPluginException {
+      // a test, or a build without downloads
+    }
+  }
+
+  Future<void> download(String itemId) => _do('download', {'itemId': itemId});
+  Future<void> cancelDownload(String itemId) =>
+      _do('cancelDownload', {'itemId': itemId});
+  Future<void> deleteDownload(String itemId) =>
+      _do('deleteDownload', {'itemId': itemId});
 
   Future<void> setAccount(String account) =>
       _do('setAccount', {'account': account});
@@ -153,6 +194,7 @@ class ListenController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _sub?.cancel();
+    _downloadSub?.cancel();
     super.dispose();
   }
 }

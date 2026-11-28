@@ -322,4 +322,6 @@ class _Throwing implements ListenBackend {
       Future.error(PlatformException(code: code));
   @override
   Stream<Object?> get states => const Stream.empty();
+  @override
+  Stream<Object?> get downloadStates => const Stream.empty();
 }

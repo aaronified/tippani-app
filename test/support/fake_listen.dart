@@ -6,6 +6,10 @@ import 'package:tippani/listen/player/listen_backend.dart';
 class FakeListenBackend implements ListenBackend {
   final calls = <(String, Map<String, Object?>?)>[];
   final _states = StreamController<Object?>.broadcast();
+  final _downloads = StreamController<Object?>.broadcast();
+
+  /// What `downloads` answers.
+  Object? downloadList;
 
   /// What `snapshot` answers.
   Object? snapshot;
@@ -26,6 +30,8 @@ class FakeListenBackend implements ListenBackend {
     switch (method) {
       case 'snapshot':
         return snapshot;
+      case 'downloads':
+        return downloadList;
       case 'addBookmark':
         return bookmark;
       case 'refreshTokens':
@@ -35,11 +41,15 @@ class FakeListenBackend implements ListenBackend {
   }
 
   void push(Object? state) => _states.add(state);
+  void pushDownloads(Object? list) => _downloads.add(list);
 
   List<String> get methods => [for (final c in calls) c.$1];
 
   @override
   Stream<Object?> get states => _states.stream;
+
+  @override
+  Stream<Object?> get downloadStates => _downloads.stream;
 }
 
 /// A snapshot as the native side would send it.

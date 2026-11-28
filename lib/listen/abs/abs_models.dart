@@ -329,8 +329,12 @@ class AbsMe {
     required this.username,
     required this.bookmarks,
     required this.progress,
+    this.canDownload = true,
   });
   final String id, username;
+
+  /// Whether the server lets this user download. The Download button follows it.
+  final bool canDownload;
   final List<AbsBookmark> bookmarks;
   final List<AbsProgress> progress;
 
@@ -345,6 +349,10 @@ class AbsMe {
       progress: [
         for (final p in _list(m['mediaProgress'])) AbsProgress.fromJson(p),
       ],
+      // a root user may do everything; a field that is missing counts as allowed
+      canDownload:
+          _s(m['type']) == 'root' ||
+          _map(m['permissions'])['download'] != false,
     );
   }
 }
