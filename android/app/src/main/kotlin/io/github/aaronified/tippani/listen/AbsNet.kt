@@ -1,0 +1,303 @@
+package io.github.aaronified.tippani.listen
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/// Why a call to Audiobookshelf failed. The names are what the channel reports in `state.error`.
+enum class AbsFailure(val code: String) {
+    /// The refresh token was refused while online: the person has to sign in again.
+    UNAUTHORISED("unauthorised"),
+
+    /// No answer. Never a sign-out.
+    NETWORK("network"),
+
+    /// The server failed or answered something unexpected.
+    SERVER("server"),
+    OTHER("other"),
+}
+
+class AbsError(val failure: AbsFailure, val status: Int = 0) : Exception(failure.code)
+
+/// Where the connection JSON lives. In the app it is the Keystore vault entry of the active account; a test
+/// uses a map. The JSON is what Dart's AbsConnection wrote: {"serverUrl", "tokens": {access, refresh, ...}}.
+interface ConnectionStore {
+    fun read(): String?
+    fun write(json: String)
+}
+
+data class AbsTokens(val access: String, val refresh: String)
+
+data class AbsConnection(val serverUrl: String, val tokens: AbsTokens, val raw: JSONObject)
+
+data class AbsTrackInfo(val index: Int, val contentUrl: String, val mimeType: String, val offset: Double, val duration: Double)
+
+data class AbsPlay(
+    val sessionId: String,
+    val itemId: String,
+    val startTime: Double,
+    val duration: Double,
+    val playMethod: String,
+    val chapters: List<Chapter>,
+    val tracks: List<AbsTrackInfo>,
+)
+
+data class AbsBookmarkInfo(val itemId: String, val time: Int, val title: String, val createdAt: Long)
+
+/// The native Audiobookshelf client: the calls the player makes, and the one place that refreshes tokens.
+///
+/// The Dart client in lib/listen/abs/abs_client.dart is the tested reference and this follows it. Refresh
+/// tokens rotate, so exactly one refresh runs at a time (a mutex), the new pair is written to the store
+/// before anything else uses it, and a caller that finds the stored access token already changed uses that
+/// one instead of refreshing again. Nothing here logs a token, a header or a body.
+class AbsNet(
+    private val store: ConnectionStore,
+    baseClient: OkHttpClient = OkHttpClient(),
+) {
+    private val mutex = Mutex()
+
+    /// Calls that are short: the connect and read limits match the Dart client's 20 s.
+    private val client: OkHttpClient = baseClient.newBuilder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    fun connection(): AbsConnection? {
+        val text = store.read() ?: return null
+        return try {
+            val j = JSONObject(text)
+            val t = j.optJSONObject("tokens") ?: return null
+            val access = t.optString("access")
+            val url = j.optString("serverUrl").trimEnd('/')
+            if (access.isEmpty() || url.isEmpty()) null else AbsConnection(url, AbsTokens(access, t.optString("refresh")), j)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /// The vault JSON as it stands now (what `refreshTokens` returns to Dart).
+    fun rawConnection(): String? = store.read()
+
+    fun serverUrl(): String? = connection()?.serverUrl
+
+    /// Refreshes the pair unless the stored access token is no longer [stale], in which case another caller
+    /// already did and the stored one is returned with no request. Throws [AbsError].
+    suspend fun refreshAfter(stale: String): AbsTokens = mutex.withLock {
+        val c = connection() ?: throw AbsError(AbsFailure.UNAUTHORISED)
+        if (c.tokens.access != stale) return@withLock c.tokens
+        if (c.tokens.refresh.isEmpty()) throw AbsError(AbsFailure.UNAUTHORISED)
+        val req = Request.Builder()
+            .url(c.serverUrl + "/auth/refresh")
+            .header("x-refresh-token", c.tokens.refresh)
+            .post(ByteArray(0).toRequestBody(null))
+            .build()
+        val response = try {
+            withContext(Dispatchers.IO) { client.newCall(req).execute() }
+        } catch (e: IOException) {
+            throw AbsError(AbsFailure.NETWORK)
+        }
+        response.use { r ->
+            if (r.code == 401 || r.code == 403) throw AbsError(AbsFailure.UNAUTHORISED, r.code)
+            if (r.code != 200) throw AbsError(AbsFailure.SERVER, r.code)
+            val body = try {
+                r.body?.string().orEmpty()
+            } catch (e: IOException) {
+                throw AbsError(AbsFailure.NETWORK)
+            }
+            val root = try {
+                JSONObject(body)
+            } catch (e: Exception) {
+                throw AbsError(AbsFailure.SERVER, r.code)
+            }
+            val user = root.optJSONObject("user") ?: root
+            val access = user.optString("accessToken")
+            if (access.isEmpty()) throw AbsError(AbsFailure.SERVER, r.code)
+            val refresh = user.optString("refreshToken").ifEmpty { c.tokens.refresh }
+            val next = AbsTokens(access, refresh)
+            // Written before it is returned, so a crash after this line cannot lose the rotated token.
+            val raw = JSONObject(c.raw.toString())
+            val tokens = raw.optJSONObject("tokens") ?: JSONObject().also { raw.put("tokens", it) }
+            tokens.put("access", access)
+            tokens.put("refresh", refresh)
+            store.write(raw.toString())
+            next
+        }
+    }
+
+    // ---- plumbing
+
+    private class Reply(val status: Int, val body: String)
+
+    private val json = "application/json".toMediaType()
+
+    private suspend fun send(method: String, path: String, body: JSONObject?, access: String, serverUrl: String): Reply {
+        val rb = if (body != null) body.toString().toRequestBody(json) else if (method == "POST") ByteArray(0).toRequestBody(null) else null
+        val req = Request.Builder()
+            .url(serverUrl + path)
+            .header("Authorization", "Bearer $access")
+            .method(method, rb)
+            .build()
+        return try {
+            withContext(Dispatchers.IO) {
+                client.newCall(req).execute().use { r -> Reply(r.code, r.body?.string().orEmpty()) }
+            }
+        } catch (e: IOException) {
+            throw AbsError(AbsFailure.NETWORK)
+        }
+    }
+
+    /// An authorised call. A 401 refreshes once (under the mutex) and the call is retried once.
+    private suspend fun authed(method: String, path: String, body: JSONObject? = null): String {
+        val c = connection() ?: throw AbsError(AbsFailure.UNAUTHORISED)
+        var r = send(method, path, body, c.tokens.access, c.serverUrl)
+        if (r.status == 401) {
+            val fresh = refreshAfter(c.tokens.access)
+            r = send(method, path, body, fresh.access, c.serverUrl)
+        }
+        if (r.status == 401 || r.status == 403) throw AbsError(AbsFailure.UNAUTHORISED, r.status)
+        if (r.status !in 200..299) throw AbsError(AbsFailure.SERVER, r.status)
+        return r.body
+    }
+
+    /// ABS answers many writes with a bare `OK`, so a body that is not JSON is null.
+    private fun obj(text: String): JSONObject? = try {
+        JSONObject(text)
+    } catch (e: Exception) {
+        null
+    }
+
+    // ---- the calls
+
+    suspend fun openPlaySession(itemId: String, deviceId: String): AbsPlay {
+        val body = JSONObject()
+            .put("deviceInfo", JSONObject().put("clientName", "Tippani").put("deviceId", deviceId))
+            .put("mediaPlayer", "Tippani")
+            .put("forceDirectPlay", true)
+            .put("forceTranscode", false)
+            .put("supportedMimeTypes", JSONArray(MIME_TYPES))
+        val j = obj(authed("POST", "/api/items/$itemId/play", body)) ?: throw AbsError(AbsFailure.SERVER)
+        return parsePlay(j)
+    }
+
+    suspend fun sync(sessionId: String, currentTime: Double, listened: Double, duration: Double) {
+        authed(
+            "POST", "/api/session/$sessionId/sync",
+            JSONObject().put("currentTime", currentTime).put("timeListened", listened).put("duration", duration),
+        )
+    }
+
+    suspend fun close(sessionId: String, currentTime: Double, listened: Double) {
+        authed(
+            "POST", "/api/session/$sessionId/close",
+            JSONObject().put("currentTime", currentTime).put("timeListened", listened),
+        )
+    }
+
+    suspend fun createBookmark(itemId: String, time: Int, title: String) {
+        authed("POST", "/api/me/item/$itemId/bookmark", JSONObject().put("time", time).put("title", title))
+    }
+
+    /// The user's bookmarks for one item, from `GET /api/me`.
+    suspend fun bookmarks(itemId: String): List<AbsBookmarkInfo> {
+        val j = obj(authed("GET", "/api/me")) ?: return emptyList()
+        val list = j.optJSONArray("bookmarks") ?: return emptyList()
+        val out = ArrayList<AbsBookmarkInfo>()
+        for (i in 0 until list.length()) {
+            val b = list.optJSONObject(i) ?: continue
+            if (b.optString("libraryItemId") != itemId) continue
+            out.add(AbsBookmarkInfo(itemId, b.optInt("time"), b.optString("title"), b.optLong("createdAt")))
+        }
+        return out
+    }
+
+    // ---- streaming
+
+    /// A client for ExoPlayer: every request to the server carries the current access token in a header
+    /// (never in the address), and a 401 refreshes once through [refreshAfter] and retries once.
+    fun streamClient(): OkHttpClient {
+        fun host() = serverUrl()?.toHttpUrlOrNull()?.host
+        return client.newBuilder()
+            .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(Interceptor { chain ->
+                val req = chain.request()
+                val c = connection()
+                if (c != null && req.url.host == host() && req.header("Authorization") == null) {
+                    chain.proceed(req.newBuilder().header("Authorization", "Bearer ${c.tokens.access}").build())
+                } else {
+                    chain.proceed(req)
+                }
+            })
+            .authenticator(object : Authenticator {
+                override fun authenticate(route: Route?, response: Response): okhttp3.Request? {
+                    if (response.request.url.host != host()) return null
+                    if (response.priorResponse != null) return null
+                    val used = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+                    val fresh = try {
+                        runBlocking { refreshAfter(used) }
+                    } catch (e: AbsError) {
+                        return null
+                    }
+                    return response.request.newBuilder().header("Authorization", "Bearer ${fresh.access}").build()
+                }
+            })
+            .build()
+    }
+
+    companion object {
+        val MIME_TYPES = listOf("audio/flac", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/aac", "audio/x-m4a", "audio/webm", "audio/opus")
+
+        fun parsePlay(j: JSONObject): AbsPlay {
+            val chapters = ArrayList<Chapter>()
+            j.optJSONArray("chapters")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val c = a.optJSONObject(i) ?: continue
+                    chapters.add(Chapter(c.optString("title"), c.optDouble("start", 0.0), c.optDouble("end", 0.0)))
+                }
+            }
+            val tracks = ArrayList<AbsTrackInfo>()
+            j.optJSONArray("audioTracks")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val t = a.optJSONObject(i) ?: continue
+                    tracks.add(
+                        AbsTrackInfo(
+                            t.optInt("index", i), t.optString("contentUrl"), t.optString("mimeType"),
+                            t.optDouble("startOffset", 0.0), t.optDouble("duration", 0.0),
+                        ),
+                    )
+                }
+            }
+            tracks.sortBy { it.offset }
+            // ABS: 0 direct play, 1 direct stream, 2 transcode, 3 local.
+            val method = when (j.optInt("playMethod", 0)) {
+                2 -> "transcode"
+                3 -> "local"
+                else -> "direct"
+            }
+            return AbsPlay(
+                sessionId = j.optString("id"),
+                itemId = j.optString("libraryItemId"),
+                startTime = j.optDouble("startTime", 0.0),
+                duration = j.optDouble("duration", 0.0),
+                playMethod = method,
+                chapters = chapters,
+                tracks = tracks,
+            )
+        }
+    }
+}

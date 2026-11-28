@@ -1,0 +1,605 @@
+package io.github.aaronified.tippani.listen
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.floor
+
+/// Plays one book and keeps ABS informed. Everything here runs on the main thread; network calls hop to
+/// coroutines and come back. It has no UI and needs no Flutter engine: the service owns it.
+class ListenEngine(
+    private val context: Context,
+    private val store: ListenStore,
+    private val net: AbsNet,
+) : ChapterPlayerHooks {
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val exo: ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(net.streamClient())))
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+            /* handleAudioFocus = */ true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build()
+
+    val player = ChapterPlayer(Looper.getMainLooper(), exo, this)
+
+    /// Called with a snapshot on every change and once a second while playing.
+    var emitter: ((Map<String, Any?>) -> Unit)? = null
+
+    /// Called when the bookmark button's state, the speed or the jump amounts changed, so the buttons are rebuilt.
+    var onButtonsChanged: (() -> Unit)? = null
+
+    private var book: PlayableBook? = null
+    private var sessionId: String? = null
+    private var opening = false
+    private var error: String? = null
+    private var syncFailed = false
+    private var failures = 0
+    private var syncing = false
+    private var listenedMs = 0L
+    private var lastTickAt = 0L
+    private var lastSyncAt = 0L
+    private var lastEmitAt = 0L
+    private var pausedAt = 0L
+    private var finished = false
+
+    private var sleepRemainingMs: Long? = null
+    private var sleepEndOfChapter = false
+    private var sleepTargetSec: Double? = null
+
+    private val bookmarkTimes = HashSet<Int>()
+    private var lastBookmarked = false
+    private var flushing = false
+
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            main.post { flushBookmarks() }
+        }
+    }
+
+    init {
+        exo.addListener(object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) {
+                player.refresh()
+                if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) || events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    onButtonsChanged?.invoke()
+                }
+                emit()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    lastTickAt = SystemClock.elapsedRealtime()
+                    lastSyncAt = lastTickAt
+                    main.removeCallbacks(ticker)
+                    main.postDelayed(ticker, TICK_MS)
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) {
+                    pausedAt = SystemClock.elapsedRealtime()
+                    exo.volume = 1f
+                    remember()
+                    syncNow()
+                }
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) {
+                    finished = true
+                    book?.let { remember(it.duration) }
+                    syncNow(atEnd = true)
+                } else if (state == Player.STATE_READY) {
+                    error = null
+                }
+            }
+
+            override fun onPlayerError(e: PlaybackException) {
+                error = when (e.errorCode) {
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "network"
+                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "server"
+                    else -> "other"
+                }
+                emit()
+            }
+        })
+        try {
+            connectivity.registerDefaultNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            // Without it a pending bookmark waits for the next play instead of the network.
+        }
+    }
+
+    fun release() {
+        main.removeCallbacksAndMessages(null)
+        try {
+            connectivity.unregisterNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+        }
+        remember()
+        scope.cancel()
+        player.release()
+        exo.release()
+    }
+
+    // ---- the channel's methods
+
+    fun loaded(): PlayableBook? = book
+
+    fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, done: (String?) -> Unit) {
+        val current = book
+        if (current != null && current.itemId == itemId) {
+            if (sessionId == null) reopenSession()
+            player.play()
+            flushBookmarks()
+            done(null)
+            return
+        }
+        if (opening) {
+            done("other")
+            return
+        }
+        // A different book was playing: finish it properly first.
+        closeCurrent()
+        opening = true
+        scope.launch {
+            try {
+                val p = net.openPlaySession(itemId, store.deviceId())
+                val b = PlayableBook(itemId, title, author, coverUrl, p.duration, p.chapters, p.tracks, p.playMethod)
+                val from = SyncRules.startPosition(start ?: p.startTime, p.duration)
+                attach(b, p.sessionId, from)
+                error = null
+                store.lastBook = LastBook(itemId, title, author, coverUrl, from, p.duration, p.chapters, p.tracks, p.playMethod)
+                player.play()
+                flushBookmarks()
+                loadBookmarks(itemId)
+                done(null)
+            } catch (e: AbsError) {
+                error = e.failure.code
+                emit()
+                done(e.failure.code)
+            } finally {
+                opening = false
+            }
+        }
+    }
+
+    fun pause() = player.pause()
+
+    fun resume() = player.play()
+
+    /// Stops: a last sync, the session closed. The book stays loaded and paused so it can be resumed.
+    fun stop() {
+        exo.pause()
+        closeCurrent(keepBook = true)
+        exo.stop()
+        emit()
+    }
+
+    fun seek(seconds: Double) {
+        val b = book ?: return
+        b.seek(exo, seconds)
+    }
+
+    fun jump(deltaSeconds: Double) {
+        val b = book ?: return
+        b.seek(exo, ChapterMath.clamp(b.position(exo) + deltaSeconds, 0.0, b.duration))
+    }
+
+    fun jumpBack() = jump(-store.settings.jumpBackSeconds.toDouble())
+
+    fun jumpForward() = jump(store.settings.jumpForwardSeconds.toDouble())
+
+    fun skipChapter(direction: Int) {
+        val b = book ?: return
+        if (b.chapterless) return
+        ChapterMath.skipTarget(b.chapters, b.position(exo), direction)?.let { b.seek(exo, it) }
+    }
+
+    fun setSpeed(speed: Double) {
+        player.setPlaybackSpeed(speed.coerceIn(0.5, 10.0).toFloat())
+    }
+
+    fun cycleSpeed() {
+        val cur = exo.playbackParameters.speed
+        val next = SPEEDS.firstOrNull { it > cur + 0.001f } ?: SPEEDS.first()
+        setSpeed(next.toDouble())
+    }
+
+    fun setSleepTimer(minutes: Int?, endOfChapter: Boolean) {
+        val b = book
+        if (endOfChapter && b != null && !b.chapterless) {
+            sleepEndOfChapter = true
+            sleepRemainingMs = null
+            sleepTargetSec = SleepMath.endOfChapterTarget(b.chapters, b.position(exo))
+        } else if (minutes != null && minutes > 0) {
+            sleepEndOfChapter = false
+            sleepTargetSec = null
+            sleepRemainingMs = minutes * 60_000L
+        }
+        emit()
+    }
+
+    fun adjustSleepTimer(deltaMinutes: Int) {
+        val r = sleepRemainingMs ?: return
+        sleepRemainingMs = SleepMath.adjust((r / 1000).toInt(), deltaMinutes) * 1000L
+        emit()
+    }
+
+    fun cancelSleepTimer() {
+        sleepRemainingMs = null
+        sleepEndOfChapter = false
+        sleepTargetSec = null
+        exo.volume = 1f
+        emit()
+    }
+
+    fun setSettings(s: ListenSettings) {
+        store.settings = s
+        player.refresh()
+        onButtonsChanged?.invoke()
+        emit()
+    }
+
+    /// Writes the bookmark to the local queue first, then tries to send it. Idempotent by whole second.
+    fun addBookmark(title: String?, done: (Map<String, Any?>?) -> Unit) {
+        val b = book
+        if (b == null) {
+            done(null)
+            return
+        }
+        val time = floor(b.position(exo)).toInt()
+        val name = title?.takeIf { it.isNotBlank() } ?: SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.ENGLISH).format(Date())
+        val created = System.currentTimeMillis()
+        store.bookmarks.add(PendingBookmark(b.itemId, time, name, created))
+        bookmarkTimes.add(time)
+        emit()
+        flushBookmarks()
+        done(mapOf("time" to time, "title" to name, "createdAt" to created))
+    }
+
+    fun toggleBookmark() = addBookmark(null) {}
+
+    fun snapshot(): Map<String, Any?>? {
+        val b = book ?: return null
+        val pos = b.position(exo)
+        return mapOf(
+            "itemId" to b.itemId,
+            "title" to b.title,
+            "author" to b.author,
+            "coverUrl" to b.coverUrl,
+            "playing" to exo.isPlaying,
+            "buffering" to (exo.playbackState == Player.STATE_BUFFERING && exo.playWhenReady),
+            "positionSeconds" to pos,
+            "durationSeconds" to b.duration,
+            "chapterIndex" to if (b.chapterless) -1 else ChapterMath.indexAt(b.chapters, pos),
+            "chapters" to if (b.chapterless) emptyList<Map<String, Any?>>() else b.chapters.map {
+                mapOf("title" to it.title, "start" to it.start, "end" to it.end)
+            },
+            "speed" to exo.playbackParameters.speed.toDouble(),
+            "sleepRemainingSeconds" to sleepRemainingSeconds(b, pos),
+            "sleepEndOfChapter" to sleepEndOfChapter,
+            "syncFailed" to syncFailed,
+            "playMethod" to b.playMethod,
+            "error" to error,
+            "bookmarkedNow" to isBookmarked(pos),
+        )
+    }
+
+    fun isBookmarkedNow(): Boolean = book?.let { isBookmarked(it.position(exo)) } ?: false
+
+    private fun isBookmarked(pos: Double) = bookmarkTimes.contains(floor(pos).toInt())
+
+    private fun sleepRemainingSeconds(b: PlayableBook, pos: Double): Int? {
+        sleepRemainingMs?.let { return ((it + 999) / 1000).toInt() }
+        if (sleepEndOfChapter) {
+            val t = sleepTargetSec ?: return null
+            return (((t - pos) / exo.playbackParameters.speed.coerceAtLeast(0.1f)).coerceAtLeast(0.0)).toInt()
+        }
+        return null
+    }
+
+    fun emit() {
+        val s = snapshot() ?: return
+        lastEmitAt = SystemClock.elapsedRealtime()
+        val marked = s["bookmarkedNow"] as Boolean
+        if (marked != lastBookmarked) {
+            lastBookmarked = marked
+            onButtonsChanged?.invoke()
+        }
+        emitter?.invoke(s)
+    }
+
+    // ---- loading
+
+    private fun trackItem(serverUrl: String, t: AbsTrackInfo, itemId: String): MediaItem {
+        val url = if (t.contentUrl.startsWith("http")) t.contentUrl else serverUrl + t.contentUrl
+        val b = MediaItem.Builder().setUri(url).setMediaId("$itemId/${t.index}")
+        if (url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8) else if (t.mimeType.isNotEmpty()) b.setMimeType(t.mimeType)
+        return b.build()
+    }
+
+    private fun attach(b: PlayableBook, session: String?, startSeconds: Double) {
+        val server = net.serverUrl() ?: throw AbsError(AbsFailure.UNAUTHORISED)
+        book = b
+        sessionId = session
+        finished = false
+        syncFailed = false
+        failures = 0
+        listenedMs = 0
+        pausedAt = 0
+        bookmarkTimes.clear()
+        store.bookmarks.all().filter { it.itemId == b.itemId }.forEach { bookmarkTimes.add(it.time) }
+        player.setBook(b)
+        exo.setMediaItems(b.tracks.map { trackItem(server, it, b.itemId) }, false)
+        exo.prepare()
+        b.seek(exo, startSeconds)
+        exo.volume = 1f
+        emit()
+    }
+
+    /// Best effort: the bookmarks already on the server, so the button shows which seconds have one.
+    private fun loadBookmarks(itemId: String) {
+        scope.launch {
+            try {
+                net.bookmarks(itemId).forEach { bookmarkTimes.add(it.time) }
+                emit()
+            } catch (e: AbsError) {
+            }
+        }
+    }
+
+    private fun reopenSession() {
+        val b = book ?: return
+        if (opening) return
+        opening = true
+        scope.launch {
+            try {
+                val p = net.openPlaySession(b.itemId, store.deviceId())
+                if (book === b) sessionId = p.sessionId
+                error = null
+            } catch (e: AbsError) {
+                // Playing goes on without a session; progress is kept here and sent when one opens.
+                if (e.failure == AbsFailure.UNAUTHORISED) error = e.failure.code
+            } finally {
+                opening = false
+            }
+        }
+    }
+
+    /// Restores the last book from the local store with no network, paused. Returns false when there is none.
+    fun restoreLast(): Boolean {
+        val lb = store.lastBook ?: return false
+        if (book?.itemId == lb.itemId) return true
+        if (net.serverUrl() == null) return false
+        val b = PlayableBook(lb.itemId, lb.title, lb.author, lb.coverUrl, lb.duration, lb.chapters, lb.tracks, lb.playMethod)
+        return try {
+            attach(b, null, SyncRules.startPosition(lb.position, lb.duration))
+            exo.pause()
+            true
+        } catch (e: AbsError) {
+            false
+        }
+    }
+
+    // ---- hooks from ChapterPlayer
+
+    override fun beforePlay() {
+        val b = book ?: return
+        if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
+        if (finished && exo.playbackState == Player.STATE_ENDED) {
+            b.seek(exo, 0.0)
+            finished = false
+        }
+        if (pausedAt > 0 && !store.settings.disableAutoRewind) {
+            val pos = b.position(exo)
+            val chapter = b.chapters[ChapterMath.indexAt(b.chapters, pos)]
+            val target = AutoRewind.resumeFrom(pos, SystemClock.elapsedRealtime() - pausedAt, chapter.start)
+            if (target < pos) b.seek(exo, target)
+        }
+        pausedAt = 0
+        exo.volume = 1f
+        if (sessionId == null) reopenSession()
+        flushBookmarks()
+    }
+
+    override fun onStop() {
+        closeCurrent(keepBook = true)
+        exo.stop()
+    }
+
+    override fun onSetItems(startIndex: Int, startPositionMs: Long) {
+        if (!restoreLast()) return
+        val b = book ?: return
+        // No position given: keep the stored one.
+        if (startPositionMs == C.TIME_UNSET || startPositionMs < 0) return
+        val i = startIndex.coerceIn(0, b.chapters.size - 1)
+        val off = startPositionMs / 1000.0
+        b.seek(exo, ChapterMath.toBook(b.chapters[i], off))
+    }
+
+    override fun canRestore(): Boolean = book == null && store.lastBook != null
+
+    override fun settings(): ListenSettings = store.settings
+
+    /// The chapters of the last book as items, with the index and position (chapter-relative, ms) to start
+    /// at. For `onPlaybackResumption` and the browse tree: local data only.
+    fun resumptionItems(): Triple<List<MediaItem>, Int, Long>? {
+        val lb = store.lastBook ?: return null
+        val b = PlayableBook(lb.itemId, lb.title, lb.author, lb.coverUrl, lb.duration, lb.chapters, lb.tracks, lb.playMethod)
+        val i = ChapterMath.indexAt(b.chapters, lb.position)
+        val rel = ((lb.position - b.chapters[i].start).coerceAtLeast(0.0) * 1000).toLong()
+        return Triple(b.chapters.indices.map { b.chapterItem(it) }, i, rel)
+    }
+
+    // ---- progress
+
+    private fun remember(position: Double? = null) {
+        val b = book ?: return
+        val lb = store.lastBook ?: return
+        if (lb.itemId != b.itemId) return
+        store.lastBook = lb.copy(position = position ?: b.position(exo))
+    }
+
+    private fun closeCurrent(keepBook: Boolean = false) {
+        val b = book ?: return
+        val id = sessionId
+        val pos = b.position(exo)
+        val listened = listenedMs / 1000.0
+        listenedMs = 0
+        remember(pos)
+        sessionId = null
+        if (id != null) {
+            scope.launch {
+                try {
+                    net.close(id, pos, listened)
+                } catch (e: AbsError) {
+                    if (e.failure == AbsFailure.UNAUTHORISED) error = e.failure.code
+                }
+            }
+        }
+        if (!keepBook) {
+            book = null
+            player.setBook(null)
+            exo.stop()
+            exo.clearMediaItems()
+        }
+    }
+
+    private fun metered() = try {
+        connectivity.isActiveNetworkMetered
+    } catch (e: Exception) {
+        false
+    }
+
+    fun syncNow(atEnd: Boolean = false) {
+        val b = book ?: return
+        val id = sessionId ?: return
+        if (syncing) return
+        syncing = true
+        val pos = if (atEnd) b.duration else b.position(exo)
+        val listened = listenedMs / 1000.0
+        listenedMs = 0
+        lastSyncAt = SystemClock.elapsedRealtime()
+        remember(pos)
+        scope.launch {
+            try {
+                net.sync(id, pos, listened, b.duration)
+                failures = 0
+                syncFailed = false
+                if (error == "unauthorised" || error == "network") error = null
+            } catch (e: AbsError) {
+                listenedMs += (listened * 1000).toLong()
+                failures++
+                if (failures >= SyncRules.FAILURES_BEFORE_ERROR) syncFailed = true
+                if (e.failure == AbsFailure.UNAUTHORISED) error = e.failure.code
+            } finally {
+                syncing = false
+                emit()
+            }
+        }
+    }
+
+    fun flushBookmarks() {
+        if (flushing) return
+        val pending = store.bookmarks.all()
+        if (pending.isEmpty()) return
+        flushing = true
+        scope.launch {
+            try {
+                for (p in pending) {
+                    try {
+                        net.createBookmark(p.itemId, p.time, p.title)
+                        store.bookmarks.remove(p)
+                    } catch (e: AbsError) {
+                        // Offline or failing: it stays queued for the next play, resume or network event.
+                        break
+                    }
+                }
+            } finally {
+                flushing = false
+            }
+        }
+    }
+
+    // ---- the clock
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            val dt = now - lastTickAt
+            lastTickAt = now
+            val b = book
+            if (b != null && exo.isPlaying) {
+                listenedMs += dt
+                tickSleep(b, dt)
+                if (now - lastSyncAt >= SyncRules.intervalMs(metered())) syncNow()
+                if (now - lastEmitAt >= 1000) emit()
+            }
+            if (exo.isPlaying) main.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun tickSleep(b: PlayableBook, dt: Long) {
+        val fadeOff = store.settings.disableFade
+        sleepRemainingMs?.let { r ->
+            val left = r - dt
+            if (left <= 0) {
+                expireSleep()
+            } else {
+                sleepRemainingMs = left
+                exo.volume = SleepMath.volume(left / 1000.0, fadeOff)
+            }
+            return
+        }
+        if (sleepEndOfChapter) {
+            val t = sleepTargetSec ?: return
+            val remaining = (t - b.position(exo)) / exo.playbackParameters.speed.coerceAtLeast(0.1f)
+            if (remaining <= TICK_MS / 1000.0) {
+                expireSleep()
+            } else {
+                exo.volume = SleepMath.volume(remaining, fadeOff)
+            }
+        }
+    }
+
+    private fun expireSleep() {
+        sleepRemainingMs = null
+        sleepEndOfChapter = false
+        sleepTargetSec = null
+        exo.pause()
+        exo.volume = 1f
+    }
+
+    private companion object {
+        const val TICK_MS = 500L
+        val SPEEDS = listOf(0.5f, 1f, 1.2f, 1.5f, 2f, 3f)
+    }
+}

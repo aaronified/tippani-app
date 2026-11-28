@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="listen_channel_name">অডিওবুক চালানো</string>
+    <string name="listen_root">টিপ্পণী</string>
+    <string name="listen_continue">চালিয়ে যান</string>
+    <string name="listen_jump_back">%1$d সেকেন্ড পিছনে</string>
+    <string name="listen_jump_forward">%1$d সেকেন্ড সামনে</string>
+    <string name="listen_speed">চালানোর গতি বদলান</string>
+    <string name="listen_bookmark">বুকমার্ক</string>
+</resources>
