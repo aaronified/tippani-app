@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 1x1 bookmark widget: one button. WidgetUpdater swaps the icon to the filled bookmark for about two seconds. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_bookmark_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:padding="8dp">
+
+    <ImageButton
+        android:id="@+id/widget_bookmark_button"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_play_bg"
+        android:contentDescription="@string/listen_bookmark"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_bookmark"
+        android:tint="@color/widget_on_accent" />
+</FrameLayout>

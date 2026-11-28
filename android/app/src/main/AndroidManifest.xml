@@ -97,6 +97,33 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- Home-screen widgets (listen/widget). The providers take only the system's update broadcast; the
+             action receiver takes the widgets' own pending intents and nothing from other apps. -->
+        <receiver
+            android:name=".listen.widget.NowPlayingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_now_playing_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing_info" />
+        </receiver>
+        <receiver
+            android:name=".listen.widget.BookmarkWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bookmark_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bookmark_info" />
+        </receiver>
+        <receiver
+            android:name=".listen.widget.WidgetActionReceiver"
+            android:exported="false" />
         <!-- Lets Android's installer read the update ota_update downloaded (res/xml/ota_update_paths.xml). -->
         <!-- Lets an app that pastes a copied quote picture read it (res/xml/clip_paths.xml). -->
         <provider

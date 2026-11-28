@@ -1,0 +1,102 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../settings/preference_scope.dart';
+import '../abs/abs_account.dart';
+import '../abs/abs_client.dart';
+import 'abs_mirror.dart';
+import 'edition_store.dart';
+
+/// Which Audiobookshelf libraries are mirrored into the library, for the account in use, and the runs.
+///
+/// Nothing is mirrored until the person ticks a library. A run happens on events only (a library ticked, the app
+/// opening, the Refresh press), never on a timer.
+class MirrorController extends ChangeNotifier {
+  MirrorController({
+    required this.abs,
+    required this.mirror,
+    required this.editions,
+    this._prefs,
+    PreferenceScope? scope,
+  }) : _scope = scope ?? PreferenceScope.instance;
+
+  final AbsAccount abs;
+  final AbsMirror mirror;
+  final EditionStore editions;
+  SharedPreferences? _prefs;
+  final PreferenceScope _scope;
+
+  List<String> _chosen = const [];
+  bool _running = false;
+  int _seen = 0;
+  MirrorReport? _last;
+  Object? _error;
+
+  /// The ids of the libraries to mirror.
+  List<String> get chosen => _chosen;
+  bool get running => _running;
+
+  /// How many books the running run has gone through.
+  int get seen => _seen;
+
+  /// What the last run in this session did.
+  MirrorReport? get lastReport => _last;
+  Object? get error => _error;
+
+  String get _key => _scope.key(PrefKeys.listen('mirror_libraries'));
+
+  Future<void> load() async {
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    _chosen = p.getStringList(_key) ?? const [];
+    notifyListeners();
+  }
+
+  Future<void> choose(String libraryId, bool on) async {
+    final next = [..._chosen.where((i) => i != libraryId), if (on) libraryId];
+    _chosen = next;
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    await p.setStringList(_key, next);
+    notifyListeners();
+  }
+
+  /// The last run that has not been undone, for the Undo button.
+  Future<MirrorBatch?> lastBatch() => editions.lastBatch(mirror.sourceId);
+
+  /// Mirrors the chosen libraries now. Quiet when none is chosen or the person is not signed in; a run already
+  /// going is not started twice.
+  Future<void> run() async {
+    if (_running || _chosen.isEmpty) return;
+    final client = abs.client();
+    if (client == null) return;
+    _running = true;
+    _seen = 0;
+    _error = null;
+    notifyListeners();
+    try {
+      _last = await mirror.run(
+        client,
+        _chosen,
+        onProgress: (n) {
+          _seen = n;
+          notifyListeners();
+        },
+      );
+    } on AbsException catch (e) {
+      _error = e;
+    } finally {
+      client.close();
+      _running = false;
+      notifyListeners();
+    }
+  }
+
+  /// Takes back the last run; returns the titles it left because the reader had touched them.
+  Future<List<String>> undoLast() async {
+    final b = await lastBatch();
+    if (b == null) return const [];
+    final left = await mirror.undo(b.id);
+    _last = null;
+    notifyListeners();
+    return left;
+  }
+}

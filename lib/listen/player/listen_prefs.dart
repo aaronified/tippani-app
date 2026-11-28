@@ -31,6 +31,15 @@ class ListenPrefs extends ChangeNotifier {
   int storageGb = 5;
   bool deleteAfterFinishing = false;
 
+  /// Bookmarks: how much of the book around a press is kept (seconds), and whether the phone's speech service may
+  /// send audio away when it has no on-device recogniser (off unless chosen).
+  int windowBefore = 90;
+  int windowAfter = 30;
+  bool allowOnlineSpeech = false;
+
+  /// The windows the settings offer, in seconds.
+  static const windowChoices = [10, 30, 60, 90, 120, 180];
+
   /// The ceilings the settings offer, in gigabytes.
   static const storageChoices = [1, 2, 5, 10, 20, 50];
 
@@ -49,6 +58,9 @@ class ListenPrefs extends ChangeNotifier {
     wifiOnly = p.getBool(_k('wifi_only')) ?? true;
     storageGb = p.getInt(_k('storage_gb')) ?? 5;
     deleteAfterFinishing = p.getBool(_k('delete_after_finishing')) ?? false;
+    windowBefore = p.getInt(_k('window_before')) ?? 90;
+    windowAfter = p.getInt(_k('window_after')) ?? 30;
+    allowOnlineSpeech = p.getBool(_k('allow_online_speech')) ?? false;
     notifyListeners();
     await _push();
   }
@@ -65,6 +77,9 @@ class ListenPrefs extends ChangeNotifier {
     'wifiOnly': wifiOnly,
     'storageCeilingBytes': storageGb * 1024 * 1024 * 1024,
     'deleteAfterFinishing': deleteAfterFinishing,
+    'bookmarkWindowBeforeSeconds': windowBefore,
+    'bookmarkWindowAfterSeconds': windowAfter,
+    'allowOnlineSpeech': allowOnlineSpeech,
   };
 
   Future<void> _save(String name, Object value) async {
@@ -138,5 +153,20 @@ class ListenPrefs extends ChangeNotifier {
   Future<void> setDeleteAfterFinishing(bool on) {
     deleteAfterFinishing = on;
     return _save('delete_after_finishing', on);
+  }
+
+  Future<void> setWindowBefore(int s) {
+    windowBefore = s;
+    return _save('window_before', s);
+  }
+
+  Future<void> setWindowAfter(int s) {
+    windowAfter = s;
+    return _save('window_after', s);
+  }
+
+  Future<void> setAllowOnlineSpeech(bool on) {
+    allowOnlineSpeech = on;
+    return _save('allow_online_speech', on);
   }
 }

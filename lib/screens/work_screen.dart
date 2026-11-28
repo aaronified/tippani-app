@@ -1,3 +1,5 @@
+import 'listen/edition_strip.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -714,6 +716,7 @@ class _WorkScreenState extends State<WorkScreen> {
                         ].join(' · '),
                         style: text.bodySmall,
                       ),
+                      EditionStrip(workId: w.id),
                       if (_quotes.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Wrap(

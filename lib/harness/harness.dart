@@ -10,6 +10,10 @@ import '../listen/abs/abs_account.dart';
 import '../listen/abs/abs_flow.dart';
 import '../listen/abs/abs_token_store.dart';
 import '../listen/listen_kit.dart';
+import '../listen/mirror/abs_mirror.dart';
+import '../listen/mirror/edition_store.dart';
+import '../listen/mirror/mirror_controller.dart';
+import '../listen/player/bookmark_pipeline.dart';
 import '../listen/player/listen_backend.dart';
 import '../listen/player/listen_controller.dart';
 import '../listen/player/listen_prefs.dart';
@@ -157,6 +161,7 @@ class Harness {
     this.tour,
     this.abs,
     this.listen,
+    this.editions,
     this.links,
     Future<List<ChangelogEntry>> Function()? changelogLoader,
     this.showWhatsNew = true,
@@ -169,6 +174,9 @@ class Harness {
 
   /// The listening player with its sign-in and settings; null where there is no native player (a test).
   final ListenKit? listen;
+
+  /// The forms of each work that a source holds (an audiobook, a file); null in a test about something else.
+  final EditionStore? editions;
   final DeepLinks? links;
 
   final AppFiles files;
@@ -317,6 +325,7 @@ class Harness {
     SettingsStore settings,
     AppController controller, {
     LibraryStore? library,
+    EditionStore? editions,
   }) {
     const files = ChannelAppFiles();
     final push = library == null
@@ -404,10 +413,34 @@ class Harness {
       refresh: player.refreshTokens,
     );
     final listenPrefs = ListenPrefs(player: player);
+    final mirror = library == null || editions == null
+        ? null
+        : MirrorController(
+            abs: abs,
+            mirror: AbsMirror(library: library, editions: editions),
+            editions: editions,
+          );
+    final importService = PairedImportService(controller);
+    final bookmarkPipeline = BookmarkPipeline(
+      player: player,
+      imports: importService,
+      workOf: library == null || editions == null
+          ? null
+          : (itemId) async {
+              final e = await editions.byRemote('abs', itemId);
+              final w = e == null ? null : await library.work(e.workId);
+              return w == null ? null : (title: w.title, author: w.creator);
+            },
+    );
     Future<void> follow() async {
       await abs.load();
       await player.setAccount(abs.account);
       await listenPrefs.load();
+      if (mirror != null) {
+        await mirror.load();
+        // the app opening is one of the events a mirror run happens on
+        await mirror.run();
+      }
     }
 
     controller.preferences.addListener(follow);
@@ -415,7 +448,14 @@ class Harness {
     player.refresh();
     return Harness(
       abs: abs,
-      listen: ListenKit(abs: abs, player: player, prefs: listenPrefs),
+      listen: ListenKit(
+        abs: abs,
+        player: player,
+        prefs: listenPrefs,
+        mirror: mirror,
+        bookmarks: bookmarkPipeline,
+      ),
+      editions: editions,
       links: DeepLinks(),
       files: files,
       log: appLog,
@@ -447,7 +487,7 @@ class Harness {
       covers: covers,
       people: PairedSharePeople(controller, directory),
       directory: directory,
-      imports: PairedImportService(controller),
+      imports: importService,
       checks: PairedChecksService(controller),
       prefs: prefs,
       l10n: l10n,

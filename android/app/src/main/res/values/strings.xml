@@ -30,4 +30,21 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <!-- Home-screen widgets (listen/widget). -->
+    <string name="widget_now_playing_label">Now playing</string>
+    <string name="widget_now_playing_description">The audiobook you are listening to, with play, jump and bookmark buttons</string>
+    <string name="widget_bookmark_label">Bookmark</string>
+    <string name="widget_bookmark_description">Bookmarks the place you have reached in your audiobook</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_jump_back">Jump back</string>
+    <string name="widget_jump_forward">Jump forward</string>
+    <string name="widget_cover">Book cover</string>
+    <string name="widget_sign_in">Open Tippani to sign in</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_pick_a_book">Pick a book in Tippani</string>
+    <string name="widget_bookmarked_at">Bookmarked at %1$s</string>
+    <string name="widget_nothing_to_bookmark">Nothing is playing to bookmark</string>
+    <string name="widget_preview_title">The Hobbit</string>
+    <string name="widget_preview_subtitle">Chapter 3 · J. R. R. Tolkien</string>
 </resources>

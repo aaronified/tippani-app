@@ -20,6 +20,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import io.github.aaronified.tippani.R
+import io.github.aaronified.tippani.listen.widget.WidgetUpdater
 
 /// Single, double and triple presses of a headset or steering-wheel button, the official app's way:
 /// one toggles, two jump back and play, three or more jump forward and play.
@@ -65,7 +66,10 @@ class ListenService : MediaLibraryService() {
         )
         engine.onButtonsChanged = { updateButtons() }
         updateButtons()
-        engine.emitter = { ListenHub.emit(it) }
+        engine.emitter = {
+            ListenHub.emit(it)
+            WidgetUpdater.onSnapshot(applicationContext, it)
+        }
         ListenHub.attach(engine)
     }
 
@@ -82,6 +86,7 @@ class ListenService : MediaLibraryService() {
         session?.release()
         session = null
         engine.release()
+        WidgetUpdater.refresh(applicationContext)
         super.onDestroy()
     }
 

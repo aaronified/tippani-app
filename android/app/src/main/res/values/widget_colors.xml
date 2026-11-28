@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget colours, light. Below Android 12 these fixed colours are used; values-v31 swaps in
+         the system's dynamic ones and values-night / values-night-v31 do the same for the dark theme. -->
+    <color name="widget_bg">#FFF4F0FA</color>
+    <color name="widget_on_bg">#FF1D1B20</color>
+    <color name="widget_on_bg_variant">#FF49454F</color>
+    <color name="widget_button">#FFE8DEF8</color>
+    <color name="widget_on_button">#FF1D192B</color>
+    <color name="widget_accent">#FF6750A4</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+</resources>

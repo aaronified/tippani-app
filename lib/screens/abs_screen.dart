@@ -5,7 +5,9 @@ import '../l10n/l10n.dart';
 import '../listen/abs/abs_account.dart';
 import '../listen/abs/abs_client.dart';
 import '../listen/abs/abs_models.dart';
+import '../listen/listen_kit.dart';
 import '../theme/material_surface.dart';
+import 'listen/mirror_section.dart';
 
 /// The token of the sentence that says what went wrong with an Audiobookshelf call. Pure, so the words are
 /// tested.
@@ -36,9 +38,12 @@ Future<bool> _openInBrowser(Uri url) =>
 
 /// The Audiobookshelf server: the address and how the person signs in, or who is signed in.
 class AbsScreen extends StatefulWidget {
-  const AbsScreen({super.key, required this.abs, this.openBrowser});
+  const AbsScreen({super.key, required this.abs, this.openBrowser, this.kit});
 
   final AbsAccount abs;
+
+  /// The listening kit, for the mirror section; null leaves it out.
+  final ListenKit? kit;
 
   /// Opens the identity provider's page; the system browser unless a test says otherwise.
   final Future<bool> Function(Uri url)? openBrowser;
@@ -169,6 +174,7 @@ class _AbsScreenState extends State<AbsScreen> {
       onPressed: abs.busy ? null : abs.signOut,
       child: Text(context.tr('app.listen.sign_out')),
     ),
+    if (widget.kit?.mirror != null) MirrorSection(kit: widget.kit!),
   ];
 
   List<Widget> _signIn(BuildContext context) {

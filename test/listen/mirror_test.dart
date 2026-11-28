@@ -1,0 +1,237 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:tippani/library/models.dart';
+import 'package:tippani/listen/abs/abs_client.dart';
+import 'package:tippani/listen/mirror/abs_mirror.dart';
+import 'package:tippani/listen/mirror/edition_store.dart';
+import 'package:tippani/listen/mirror/match.dart';
+
+import '../support/fake_abs.dart';
+import '../support/memory_library.dart';
+
+void main() {
+  group('matching', () {
+    test(
+      'titles compare without case, punctuation, accents or a leading article',
+      () {
+        expect(normalise('The Hobbit!'), 'hobbit');
+        expect(normalise('  Café  Society '), 'cafe society');
+        expect(normalise('A Tale of Two Cities'), 'tale of two cities');
+      },
+    );
+
+    test('the first author is compared, in any word order', () {
+      expect(firstCreator('Harari, Yuval Noah'), firstCreator('Harari'));
+      expect(
+        firstCreator('Yuval Harari & Someone'),
+        firstCreator('Harari Yuval'),
+      );
+      expect(firstCreator(''), '');
+    });
+
+    test('same title and author is strong, a missing author is weak, another author is none', () {
+      MatchStrength m(String t, String c, String ot, String oc) =>
+          matchOf(title: t, creator: c, otherTitle: ot, otherCreator: oc);
+      expect(
+        m('Dune', 'Frank Herbert', 'dune', 'Herbert Frank'),
+        MatchStrength.strong,
+      );
+      expect(m('Dune', '', 'Dune', 'Frank Herbert'), MatchStrength.weak);
+      expect(
+        m('Dune', 'Someone Else', 'Dune', 'Frank Herbert'),
+        MatchStrength.none,
+      );
+      expect(
+        m('Dune', 'Frank Herbert', 'Emma', 'Jane Austen'),
+        MatchStrength.none,
+      );
+      expect(m('', '', '', ''), MatchStrength.none);
+    });
+  });
+
+  group('the mirror', () {
+    late FakeAbs server;
+    late AbsClient client;
+    late MemoryLibrary library;
+    late MemoryEditionStore editions;
+    late AbsMirror mirror;
+
+    setUp(() async {
+      server = FakeAbs();
+      client = AbsClient('https://abs.example', client: server.client);
+      await client.loginWithPassword('test', '1234');
+      library = MemoryLibrary();
+      editions = MemoryEditionStore();
+      mirror = AbsMirror(library: library, editions: editions, pageSize: 2);
+    });
+
+    test('a book becomes a work with an audio edition', () async {
+      final r = await mirror.run(client, ['lib-1']);
+      // the fake says it has 143 and serves its one book
+      expect(r.created, 1);
+      final works = await library.works();
+      expect(works.single.title, 'Sapiens');
+      expect(works.single.creator, 'Yuval Noah Harari');
+      expect(works.single.year, 2015);
+      final e = (await editions.editionsOf(works.single.id)).single;
+      expect(e.type, EditionType.audio);
+      expect(e.remoteId, 'li-1');
+      expect(e.matchedBy, 'created');
+    });
+
+    test('a second run creates nothing new', () async {
+      await mirror.run(client, ['lib-1']);
+      final again = await mirror.run(client, ['lib-1']);
+      expect(again.created, 0);
+      expect(again.alreadyThere, 1);
+      expect((await library.works()), hasLength(1));
+    });
+
+    test('a book joins the work the phone already has, silently', () async {
+      final mine = await library.addWork(
+        const WorkDraft(title: 'sapiens', creator: 'Harari Yuval Noah'),
+      );
+      final r = await mirror.run(client, ['lib-1']);
+      expect(r.linked, 1);
+      expect(r.created, 0);
+      final e = (await editions.editionsOf(mine.id)).single;
+      expect(e.matchedBy, 'title_creator');
+      expect(await library.works(), hasLength(1));
+    });
+
+    test('a same-titled book by someone else is a different work', () async {
+      await library.addWork(
+        const WorkDraft(title: 'Sapiens', creator: 'Not Harari'),
+      );
+      final r = await mirror.run(client, ['lib-1']);
+      expect(r.created, 1);
+      expect(await library.works(), hasLength(2));
+    });
+
+    test(
+      'with no author to compare it is made, and named as a possible duplicate',
+      () async {
+        await library.addWork(const WorkDraft(title: 'Sapiens'));
+        final r = await mirror.run(client, ['lib-1']);
+        expect(r.created, 1);
+        expect(r.possibleDuplicates, ['Sapiens']);
+      },
+    );
+
+    test('several pages are all read', () async {
+      server.moreBooks.addAll([
+        FakeAbs.makeBook('b2', 'Dune', 'Frank Herbert'),
+        FakeAbs.makeBook('b3', 'Emma', 'Jane Austen'),
+        FakeAbs.makeBook('b4', 'Ulysses', 'James Joyce'),
+      ]);
+      var seen = 0;
+      final r = await mirror.run(client, [
+        'lib-1',
+      ], onProgress: (n) => seen = n);
+      expect(r.created, 4);
+      expect(seen, 4);
+      expect(await library.works(), hasLength(4));
+    });
+
+    test(
+      'a book the source no longer lists is marked missing, and its work stays',
+      () async {
+        server.moreBooks.add(FakeAbs.makeBook('b2', 'Dune', 'Frank Herbert'));
+        await mirror.run(client, ['lib-1']);
+        server.moreBooks.clear();
+        final r = await mirror.run(client, ['lib-1']);
+        expect(r.missing, 1);
+        final e = await editions.byRemote('abs', 'b2');
+        expect(e!.state, EditionState.missing);
+        expect(await library.works(), hasLength(2));
+        // and it comes back when the source lists it again
+        server.moreBooks.add(FakeAbs.makeBook('b2', 'Dune', 'Frank Herbert'));
+        await mirror.run(client, ['lib-1']);
+        expect(
+          (await editions.byRemote('abs', 'b2'))!.state,
+          EditionState.linked,
+        );
+      },
+    );
+
+    test('the preview counts what a run would see', () async {
+      expect(await mirror.count(client, ['lib-1']), 143);
+    });
+
+    test('undo removes the works of a run that nobody touched', () async {
+      final r = await mirror.run(client, ['lib-1']);
+      final left = await mirror.undo(r.batchId);
+      expect(left, isEmpty);
+      expect(await library.works(), isEmpty);
+      expect(await editions.byRemote('abs', 'li-1'), isNull);
+      expect((await editions.batch(r.batchId))!.undone, isTrue);
+      expect(await editions.lastBatch('abs'), isNull);
+    });
+
+    test('undo leaves a work that has a quote, and says so', () async {
+      final r = await mirror.run(client, ['lib-1']);
+      final w = (await library.works()).single;
+      await library.addQuote(QuoteDraft(text: 'A line', workId: w.id));
+      final left = await mirror.undo(r.batchId);
+      expect(left, ['Sapiens']);
+      expect(await library.works(), hasLength(1));
+    });
+
+    test(
+      'undo unlinks a silent link but keeps the reader\'s own work',
+      () async {
+        final mine = await library.addWork(
+          const WorkDraft(title: 'Sapiens', creator: 'Yuval Noah Harari'),
+        );
+        final r = await mirror.run(client, ['lib-1']);
+        await mirror.undo(r.batchId);
+        expect(await library.work(mine.id), isNotNull);
+        expect(await editions.editionsOf(mine.id), isEmpty);
+      },
+    );
+  });
+
+  group('the edition store on real SQLite', () {
+    setUpAll(sqfliteFfiInit);
+
+    test('keeps editions and batches, and finds by remote id', () async {
+      databaseFactory = databaseFactoryFfi;
+      final s = await SqliteEditionStore.open(
+        inMemoryDatabasePath,
+        singleInstance: false,
+      );
+      final id = await s.startBatch('abs', DateTime(2026, 11, 28));
+      await s.put(
+        Edition(
+          workId: 7,
+          type: EditionType.audio,
+          sourceId: 'abs',
+          remoteId: 'li-1',
+          batchId: id,
+        ),
+      );
+      expect((await s.byRemote('abs', 'li-1'))!.workId, 7);
+      expect(await s.byRemote('abs', 'nope'), isNull);
+      expect(await s.workIdsWith(EditionType.audio), {7});
+      expect(await s.inBatch(id), hasLength(1));
+      await s.put(
+        (await s.byRemote(
+          'abs',
+          'li-1',
+        ))!.copyWith(state: EditionState.missing),
+      );
+      expect((await s.forSource('abs')).single.state, EditionState.missing);
+      await s.finishBatch(
+        id,
+        now: DateTime(2026, 11, 28, 1),
+        created: 1,
+        linked: 0,
+      );
+      expect((await s.lastBatch('abs'))!.created, 1);
+      await s.markUndone(id);
+      expect(await s.lastBatch('abs'), isNull);
+      await s.remove('abs', 'li-1');
+      expect(await s.editionsOf(7), isEmpty);
+    });
+  });
+}

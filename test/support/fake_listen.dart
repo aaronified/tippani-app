@@ -7,6 +7,16 @@ class FakeListenBackend implements ListenBackend {
   final calls = <(String, Map<String, Object?>?)>[];
   final _states = StreamController<Object?>.broadcast();
   final _downloads = StreamController<Object?>.broadcast();
+  final _bookmarks = StreamController<Object?>.broadcast();
+
+  /// What `bookmarks` answers.
+  Object? bookmarkList;
+
+  /// What `transcribePending` answers.
+  Object? transcribeResult = {'done': 0, 'left': 0, 'refused': null};
+
+  /// What `speechAvailability` answers.
+  String speech = 'ondevice';
 
   /// What `downloads` answers.
   Object? downloadList;
@@ -32,6 +42,12 @@ class FakeListenBackend implements ListenBackend {
         return snapshot;
       case 'downloads':
         return downloadList;
+      case 'bookmarks':
+        return bookmarkList;
+      case 'transcribePending':
+        return transcribeResult;
+      case 'speechAvailability':
+        return speech;
       case 'addBookmark':
         return bookmark;
       case 'refreshTokens':
@@ -42,6 +58,7 @@ class FakeListenBackend implements ListenBackend {
 
   void push(Object? state) => _states.add(state);
   void pushDownloads(Object? list) => _downloads.add(list);
+  void pushBookmarks(Object? list) => _bookmarks.add(list);
 
   List<String> get methods => [for (final c in calls) c.$1];
 
@@ -50,6 +67,9 @@ class FakeListenBackend implements ListenBackend {
 
   @override
   Stream<Object?> get downloadStates => _downloads.stream;
+
+  @override
+  Stream<Object?> get bookmarkStates => _bookmarks.stream;
 }
 
 /// A snapshot as the native side would send it.
