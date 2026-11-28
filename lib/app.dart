@@ -23,6 +23,7 @@ import 'screens/home_screen.dart';
 import 'screens/checks_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/listen/mini_player.dart';
+import 'screens/server_tab.dart';
 import 'screens/settings_screen.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
@@ -431,10 +432,9 @@ class _ShellState extends State<Shell> {
         ),
       // the server: the connection, sync, the library on the server, administration
       (
-        screen: SettingsScreen(
+        screen: ServerTab(
           controller: widget.controller,
           harness: widget.harness,
-          part: SettingsPart.server,
         ),
         destination: NavigationDestination(
           key: _tourKeys.server,

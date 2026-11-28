@@ -6,7 +6,7 @@ import '../../listen/player/listen_prefs.dart';
 import '../../theme/material_surface.dart';
 import 'listen_format.dart';
 
-/// Settings > Libraries > Listening: what the player and the downloads do. The player's own sheet holds the same
+/// Server tab > Audiobookshelf > Listening: what the player and the downloads do. The player's own sheet holds the same
 /// jump and bar choices for use mid-book; these are the ones that are not for mid-book.
 class ListenSettingsScreen extends StatelessWidget {
   const ListenSettingsScreen({super.key, required this.kit});

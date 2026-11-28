@@ -16,7 +16,7 @@ String bookmarkStageToken(BookmarkStage s) => switch (s) {
   BookmarkStage.titled => 'app.listen.bm_titled',
 };
 
-/// Settings > Libraries > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what
+/// Server tab > Audiobookshelf > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what
 /// is left to do for each. A transcript is text of a book, so each has Delete clip and words.
 class BookmarksScreen extends StatelessWidget {
   const BookmarksScreen({super.key, required this.kit});
