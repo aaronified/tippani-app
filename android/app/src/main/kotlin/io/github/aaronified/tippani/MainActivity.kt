@@ -26,9 +26,39 @@ import java.security.MessageDigest
 ///  - the downloaded update and the opening of Android's installer on it.
 /// No plugin and no permission beyond the manifest's INTERNET.
 class MainActivity : FlutterActivity() {
+    /// The `tippani://` link the app was opened with, kept until Dart asks for it once.
+    private var launchLink: String? = null
+    private var links: MethodChannel? = null
+
+    /// A `tippani://` address from an intent, or null. Only that scheme is passed on: the manifest lets
+    /// no other address reach this activity, and this is the second check.
+    private fun linkOf(intent: Intent?): String? =
+        intent?.takeIf { it.action == Intent.ACTION_VIEW }
+            ?.data?.takeIf { it.scheme == "tippani" }
+            ?.toString()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        linkOf(intent)?.let { links?.invokeMethod("link", it) }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AbsVault.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        launchLink = linkOf(intent)
+        links = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/links",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "initialLink") {
+                    result.success(launchLink)
+                    launchLink = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.github.aaronified.tippani/files",
