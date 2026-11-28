@@ -1,5 +1,6 @@
 package io.github.aaronified.tippani
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -7,6 +8,7 @@ import android.content.Context
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -38,6 +40,31 @@ class MainActivity : FlutterActivity() {
             ?.data?.takeIf { it.scheme == "tippani" }
             ?.toString()
 
+    /// The reply owed to a pending notification-permission question (Android 13 and later).
+    private var notifyReply: MethodChannel.Result? = null
+
+    /// Asks for permission to show notifications, once, when a book first plays. Playback and Android Auto work
+    /// without it; only the notification is hidden. Answers true when it is granted (or not needed).
+    private fun askForNotifications(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        notifyReply?.success(false)
+        notifyReply = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4711)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4711) {
+            notifyReply?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            notifyReply = null
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         linkOf(intent)?.let { links?.invokeMethod("link", it) }
@@ -47,6 +74,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         AbsVault.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         ListenChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/permissions",
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "notifications") askForNotifications(result) else result.notImplemented()
+        }
         launchLink = linkOf(intent)
         links = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

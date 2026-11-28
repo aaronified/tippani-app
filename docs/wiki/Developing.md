@@ -343,3 +343,29 @@ unless two variables are set, so `flutter test` stays offline.
 Start from an empty data folder each time: the two tests share the server, and anything left from an earlier run comes down on the next.
 The first run of this test (7 November 2026) found that the server's own names differ from the guesses the fake server was built on in only
 small ways (`quote` for a quote's words; case in tags is kept), and that the bodies the sync sends are accepted.
+
+## Listening (Audiobookshelf)
+
+The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [ADR-0036](ADR-0036-Listening-Is-Native-And-The-Audiobookshelf-Sign-In-Lives-In-The-Keystore-Vault.md). Every folder has a README that names its files; this is the map.
+
+| Where | What |
+|---|---|
+| `lib/listen/abs/` | The Audiobookshelf client, models, PKCE, the sign-in (`AbsAccount`), the pending browser flow, and the vault store |
+| `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into Pending imports |
+| `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
+| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
+| `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
+| `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault |
+
+**Running it.** `flutter test` covers the Dart side against `test/support/fake_abs.dart` (an in-memory Audiobookshelf with rotating refresh tokens) and `test/support/fake_listen.dart` (an in-memory native player). The Kotlin side has JVM tests: `gradle -p android :app:testDebugUnitTest` (the wrapper script is not in the repository, so use a Gradle 9 install with `JAVA_HOME` set to the Android Studio JDK). Nothing here is tested on a device by CI: the owner-run checks are listed in the pull requests (head unit, Keystore, download job, speech service, widgets).
+
+**When something does not work.**
+
+| Sign | Likely cause |
+|---|---|
+| Browser sign-in answers "would not start a browser sign-in" | `tippani://oauth/abs` is not in Audiobookshelf's allowed mobile redirects (Settings, Authentication) |
+| "Sign in again" after weeks | The refresh token was refused while online: it lasts 30 days from its last use. Signing in again fixes it |
+| Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
+| Downloads wait | Wi-Fi only is on (the default) and the network is metered |
+| Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the Pending imports row says which |
+| No notification | The notification permission was refused; playback and Android Auto still work |
