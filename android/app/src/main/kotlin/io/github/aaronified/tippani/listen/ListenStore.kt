@@ -11,8 +11,10 @@ interface KeyValue {
     fun remove(key: String)
 }
 
-class PrefsKeyValue(context: Context) : KeyValue {
-    private val prefs = context.applicationContext.getSharedPreferences("listen_native", Context.MODE_PRIVATE)
+/// [name] is the preferences file. The bookmark rows use their own (`listen_bookmarks`) so the backup rules can
+/// name that file.
+class PrefsKeyValue(context: Context, name: String = "listen_native") : KeyValue {
+    private val prefs = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
     override fun get(key: String): String? = prefs.getString(key, null)
     override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
     override fun remove(key: String) = prefs.edit().remove(key).apply()
@@ -75,8 +77,19 @@ data class ListenSettings(
     val storageCeilingBytes: Long = 5L * 1024 * 1024 * 1024,
     /// A downloaded book is deleted when it has been listened to the end.
     val deleteAfterFinishing: Boolean = false,
+    /// Seconds of audio kept before and after a bookmark press (10 to 180).
+    val bookmarkWindowBeforeSeconds: Int = 90,
+    val bookmarkWindowAfterSeconds: Int = 30,
+    /// Let the phone's default speech service transcribe a clip when it has no on-device recogniser. It may
+    /// send the audio to a server, so it is off until the person turns it on.
+    val allowOnlineSpeech: Boolean = false,
+    /// Transcription refuses below this battery level, even on a charger. 10 is the lowest it can be set.
+    val minBatteryPercent: Int = 15,
 ) {
     fun toJson(): JSONObject = JSONObject()
+        .put("bookmarkWindowBeforeSeconds", bookmarkWindowBeforeSeconds)
+        .put("bookmarkWindowAfterSeconds", bookmarkWindowAfterSeconds)
+        .put("allowOnlineSpeech", allowOnlineSpeech).put("minBatteryPercent", minBatteryPercent)
         .put("jumpBackSeconds", jumpBackSeconds).put("jumpForwardSeconds", jumpForwardSeconds)
         .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
         .put("chapterTrack", chapterTrack)
@@ -95,6 +108,10 @@ data class ListenSettings(
                 wifiOnly = j.optBoolean("wifiOnly", d.wifiOnly),
                 storageCeilingBytes = j.optLong("storageCeilingBytes", d.storageCeilingBytes),
                 deleteAfterFinishing = j.optBoolean("deleteAfterFinishing", d.deleteAfterFinishing),
+                bookmarkWindowBeforeSeconds = j.optInt("bookmarkWindowBeforeSeconds", d.bookmarkWindowBeforeSeconds).coerceIn(10, 180),
+                bookmarkWindowAfterSeconds = j.optInt("bookmarkWindowAfterSeconds", d.bookmarkWindowAfterSeconds).coerceIn(10, 180),
+                allowOnlineSpeech = j.optBoolean("allowOnlineSpeech", d.allowOnlineSpeech),
+                minBatteryPercent = j.optInt("minBatteryPercent", d.minBatteryPercent).coerceIn(10, 100),
             )
         }
     }

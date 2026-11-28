@@ -27,6 +27,9 @@ A book that is complete on disk plays from its files (`playMethod: "local"`) wit
 
 Strings for the notification and Android Auto are in `res/values/strings.xml` and `res/values-bn/strings.xml`. The unit tests are in `android/app/src/test/kotlin/.../listen/`.
 
+`clips/` holds the bookmark clips, the PCM tap and the transcription pipeline (see its README). The engine builds ExoPlayer with `TapRenderersFactory`, writes a bookmark row before anything else on a press, and feeds the recorder from its half-second ticker.
+
+Nothing here logs a token, a password or a header. Not built yet: Whisper and widgets.
 Nothing here logs a token, a password or a header. Not built yet: the rolling buffer, the PCM tap, clips and Whisper.
 ## The browse tree
 

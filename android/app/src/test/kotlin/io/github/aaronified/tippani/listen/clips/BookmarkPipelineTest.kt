@@ -1,0 +1,650 @@
+package io.github.aaronified.tippani.listen.clips
+
+import io.github.aaronified.tippani.listen.AbsError
+import io.github.aaronified.tippani.listen.AbsFailure
+import io.github.aaronified.tippani.listen.BookmarkQueue
+import io.github.aaronified.tippani.listen.ListenSettings
+import io.github.aaronified.tippani.listen.MapKeyValue
+import io.github.aaronified.tippani.listen.PendingBookmark
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/// Audiobookshelf as the pipeline sees it: bookmarks keyed by (item, time), upserted. Survives a "kill".
+private class FakeAbs {
+    val bookmarks = LinkedHashMap<String, String>()
+    var online = true
+    var creates = 0
+    var titles = 0
+
+    private fun key(item: String, time: Int) = "$item:$time"
+
+    suspend fun create(item: String, time: Int, title: String) {
+        if (!online) throw AbsError(AbsFailure.NETWORK)
+        creates++
+        bookmarks[key(item, time)] = title
+    }
+
+    suspend fun retitle(item: String, time: Int, title: String) {
+        if (!online) throw AbsError(AbsFailure.NETWORK)
+        titles++
+        if (key(item, time) !in bookmarks) fail("title sent for a bookmark the server does not have")
+        bookmarks[key(item, time)] = title
+    }
+}
+
+private class FakeGates(var battery: Int = 80, var playing: Boolean = false, var thermal: Boolean = true) : Gates {
+    override fun batteryPercent() = battery
+    override fun playing() = playing
+    override fun thermalOk() = thermal
+}
+
+private class FakeTranscriber(var text: String? = "Call me Ishmael. Some years ago, never mind how long precisely, having little money") : Transcriber {
+    var calls = 0
+    var isAvailable = true
+    var onCall: () -> Unit = {}
+    override var lastError: String? = null
+    override fun available() = isAvailable
+    override suspend fun transcribe(clip: File, language: String?): String? {
+        calls++
+        onCall()
+        if (text == null) lastError = "unsupported"
+        return text
+    }
+}
+
+class BookmarkStoreTest {
+    private val meta = ItemMeta("978-1", "B00X", "English")
+
+    private fun press(s: BookmarkStore, pos: Double, item: String = "li-1", now: Long = 1L) =
+        s.press(item, "Moby-Dick", "H. Melville", meta, pos, "Chapter 1", now)
+
+    @Test
+    fun aPressWritesTheRowWithEverythingKnown() {
+        val s = BookmarkStore(MapKeyValue()) { "u-1" }
+        val (row, isNew) = press(s, 12.75)
+        assertTrue(isNew)
+        assertEquals("u-1", row.uuid)
+        assertEquals(BookmarkState.PENDING, row.state)
+        assertEquals(12, row.time)
+        assertEquals("978-1", row.isbn)
+        assertEquals("Chapter 1", row.chapterTitle)
+        assertFalse(row.absSynced)
+        assertNull(row.clipPath)
+    }
+
+    @Test
+    fun twoPressesWithinASecondShareOneRowAndMoreThanASecondApartAreTwo() {
+        var n = 0
+        val s = BookmarkStore(MapKeyValue()) { "u-${++n}" }
+        val a = press(s, 100.0)
+        val b = press(s, 100.9)
+        assertFalse(b.second)
+        assertEquals(a.first.uuid, b.first.uuid)
+        val c = press(s, 101.5)
+        assertTrue(c.second)
+        assertNotEquals(a.first.uuid, c.first.uuid)
+        assertEquals(2, s.all().size)
+        // Another book at the same time is its own row.
+        assertTrue(press(s, 100.0, item = "li-2").second)
+        assertEquals(3, s.all().size)
+    }
+
+    @Test
+    fun addIsIdempotentByUuid() {
+        val s = BookmarkStore(MapKeyValue())
+        val row = BookmarkRow("u", "i", "t", "a", positionSeconds = 1.0, createdAt = 1)
+        s.add(row)
+        s.add(row.copy(bookTitle = "changed"))
+        assertEquals(1, s.all().size)
+        assertEquals("t", s.get("u")!!.bookTitle)
+    }
+
+    @Test
+    fun rowsSurviveARebuildWithEveryFieldIntact() {
+        val kv = MapKeyValue()
+        val s = BookmarkStore(kv) { "u" }
+        press(s, 5.5)
+        s.update("u") {
+            it.copy(
+                state = BookmarkState.TRANSCRIBED, clipPath = "/x/u.m4a", transcript = "words", transcribeError = "e",
+                absSynced = true, titleSent = true,
+            )
+        }
+        val again = BookmarkStore(kv).get("u")!!
+        assertEquals(s.get("u"), again)
+    }
+
+    @Test
+    fun aDamagedStoreIsEmptyNotACrash() {
+        val kv = MapKeyValue()
+        kv.put("bookmarks.rows", "not json")
+        assertTrue(BookmarkStore(kv).all().isEmpty())
+    }
+
+    @Test
+    fun theListenerHearsEveryChangeAndNoNonChange() {
+        val s = BookmarkStore(MapKeyValue()) { "u" }
+        var heard = 0
+        s.listener = { heard++ }
+        press(s, 1.0)
+        s.update("u") { it.copy(state = BookmarkState.CLIPPED) }
+        s.update("u") { it }
+        s.markAbsSynced("li-1", 1)
+        s.markAbsSynced("li-1", 1)
+        s.remove("u")
+        assertEquals(4, heard)
+    }
+
+    @Test
+    fun theMapIsWhatDartReads() {
+        val s = BookmarkStore(MapKeyValue()) { "u" }
+        press(s, 61.25, now = 99)
+        val m = s.snapshot().single()
+        assertEquals(
+            setOf(
+                "uuid", "itemId", "bookTitle", "author", "isbn", "asin", "language", "positionSeconds", "chapterTitle", "createdAt",
+                "state", "transcript", "hasClip", "transcribeError", "absSynced",
+            ),
+            m.keys,
+        )
+        assertEquals(61.25, m["positionSeconds"])
+        assertEquals("pending", m["state"])
+        assertEquals(false, m["hasClip"])
+        assertEquals(99L, m["createdAt"])
+    }
+
+    @Test
+    fun theStateFilterSelects() {
+        var n = 0
+        val s = BookmarkStore(MapKeyValue()) { "u-${++n}" }
+        press(s, 1.0)
+        press(s, 50.0)
+        s.update("u-2") { it.copy(state = BookmarkState.CLIPPED) }
+        assertEquals(listOf("u-2"), s.snapshot(BookmarkState.CLIPPED).map { it["uuid"] })
+        assertEquals(2, s.snapshot(null).size)
+    }
+
+    @Test
+    fun itemMetaIsKeptPerItem() {
+        val kv = MapKeyValue()
+        ItemMetaStore(kv).put("a", ItemMeta("1", "2", "fr"))
+        ItemMetaStore(kv).put("b", ItemMeta("", "", ""))
+        assertEquals(ItemMeta("1", "2", "fr"), ItemMetaStore(kv).get("a"))
+        assertEquals(ItemMeta(), ItemMetaStore(kv).get("b"))
+    }
+}
+
+class SettingsTest {
+    @Test
+    fun theClipSettingsHaveTheirDefaults() {
+        val s = ListenSettings()
+        assertEquals(90, s.bookmarkWindowBeforeSeconds)
+        assertEquals(30, s.bookmarkWindowAfterSeconds)
+        assertFalse(s.allowOnlineSpeech)
+        assertEquals(15, s.minBatteryPercent)
+    }
+
+    @Test
+    fun theyAreClampedWhenRead() {
+        val s = ListenSettings.fromJson(
+            JSONObject().put("bookmarkWindowBeforeSeconds", 3).put("bookmarkWindowAfterSeconds", 999)
+                .put("minBatteryPercent", 2).put("allowOnlineSpeech", true),
+        )
+        assertEquals(10, s.bookmarkWindowBeforeSeconds)
+        assertEquals(180, s.bookmarkWindowAfterSeconds)
+        assertEquals(10, s.minBatteryPercent)
+        assertTrue(s.allowOnlineSpeech)
+    }
+
+    @Test
+    fun theyRoundTripAndMergeLikeTheOtherSettings() {
+        val stored = ListenSettings(bookmarkWindowBeforeSeconds = 60, minBatteryPercent = 25)
+        val j = stored.toJson()
+        // Dart sends only one key: the rest keep their stored value.
+        j.put("bookmarkWindowAfterSeconds", 45)
+        val merged = ListenSettings.fromJson(j)
+        assertEquals(60, merged.bookmarkWindowBeforeSeconds)
+        assertEquals(45, merged.bookmarkWindowAfterSeconds)
+        assertEquals(25, merged.minBatteryPercent)
+    }
+}
+
+class SpeechChoiceTest {
+    @Test
+    fun onDeviceAlwaysRunsOnlineOnlyWhenAllowed() {
+        assertTrue(SpeechChoice.mayRun(SpeechAvailability.ONDEVICE, false))
+        assertFalse(SpeechChoice.mayRun(SpeechAvailability.ONLINE_ONLY, false))
+        assertTrue(SpeechChoice.mayRun(SpeechAvailability.ONLINE_ONLY, true))
+        assertFalse(SpeechChoice.mayRun(SpeechAvailability.NONE, true))
+    }
+
+    @Test
+    fun theCodesAreWhatDartIsTold() {
+        assertEquals(listOf("ondevice", "online_only", "none"), SpeechAvailability.values().map { it.code })
+    }
+
+    @Test
+    fun whisperIsAStubThatSaysItIsUnavailable() = runBlocking {
+        val w = WhisperTranscriber()
+        assertFalse(w.available())
+        assertNull(w.transcribe(File("x")))
+    }
+
+    @Test
+    fun theChainUsesTheFirstEngineThatCanRun() = runBlocking {
+        val first = FakeTranscriber("one").also { it.isAvailable = false }
+        val second = FakeTranscriber("two")
+        val chain = TranscriberChain(listOf(first, second, WhisperTranscriber()))
+        assertTrue(chain.available())
+        assertEquals("two", chain.transcribe(File("x")))
+        assertEquals(0, first.calls)
+        assertFalse(TranscriberChain(listOf(first, WhisperTranscriber())).available())
+    }
+}
+
+class TranscriptionRunnerTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val rowsKv = MapKeyValue()
+    private val queueKv = MapKeyValue()
+    private val abs = FakeAbs()
+    private val gates = FakeGates()
+    private val transcriber = FakeTranscriber()
+    private var minBattery = 15
+    private var capturingNow = emptySet<String>()
+    private var makeClipWorks = false
+    private var finishedCalls = 0
+
+    private fun rows() = BookmarkStore(rowsKv) { "u-1" }
+
+    private fun runner(rows: BookmarkStore = rows()) = TranscriptionRunner(
+        rows = rows, gates = gates, transcriber = transcriber, minBattery = { minBattery },
+        makeClip = { r ->
+            if (!makeClipWorks) false else {
+                val f = tmp.newFile("made-${r.uuid}.m4a")
+                rows.update(r.uuid) { it.copy(clipPath = f.path) }
+                true
+            }
+        },
+        capturing = { it in capturingNow },
+        sendTitle = { i, t, title -> abs.retitle(i, t, title) },
+        flushBookmarks = { BookmarkFlusher(BookmarkQueue(queueKv), rows) { i, t, n -> abs.create(i, t, n) }.flush() },
+        onFinished = { finishedCalls++ },
+    )
+
+    private fun clipped(s: BookmarkStore, pos: Double = 10.0, synced: Boolean = true): BookmarkRow {
+        val f = tmp.newFile()
+        val (row, _) = s.press("li-1", "Moby-Dick", "H. Melville", ItemMeta(), pos, "", 1)
+        return s.update(row.uuid) {
+            it.copy(clipPath = f.path, state = BookmarkState.CLIPPED, absSynced = synced)
+        }!!.also { if (synced) abs.bookmarks["li-1:${it.time}"] = "placeholder" }
+    }
+
+    @Test
+    fun aClippedRowBecomesTranscribedAndTitled() = runBlocking {
+        val s = rows()
+        clipped(s)
+        val r = runner(s).run()
+        assertEquals(1, r.done)
+        assertEquals(0, r.left)
+        assertNull(r.refused)
+        val row = s.get("u-1")!!
+        assertEquals(BookmarkState.TITLED, row.state)
+        assertTrue(row.transcript!!.startsWith("Call me Ishmael"))
+        assertTrue(row.titleSent)
+        assertEquals("Call me Ishmael. Some years ago, never mind how long…", abs.bookmarks["li-1:10"])
+        assertTrue(finishedCalls > 0)
+    }
+
+    @Test
+    fun belowTheBatteryFloorNothingRunsEvenOnACharger() = runBlocking {
+        val s = rows()
+        clipped(s)
+        gates.battery = 14
+        val r = runner(s).run()
+        assertEquals("battery", r.refused!!.code)
+        assertEquals(0, r.done)
+        assertEquals(1, r.left)
+        assertEquals(0, transcriber.calls)
+        assertEquals(BookmarkState.CLIPPED, s.get("u-1")!!.state)
+        gates.battery = 15
+        assertEquals(1, runner(s).run().done)
+    }
+
+    @Test
+    fun theFloorIsTheSettingAndTheDefaultIsFifteen() = runBlocking {
+        val s = rows()
+        clipped(s)
+        minBattery = 30
+        gates.battery = 29
+        assertEquals("battery", runner(s).run().refused!!.code)
+        gates.battery = 30
+        assertNull(runner(s).run().refused)
+    }
+
+    @Test
+    fun nothingRunsWhilePlaybackIsActive() = runBlocking {
+        val s = rows()
+        clipped(s)
+        gates.playing = true
+        val r = runner(s).run()
+        assertEquals("playing", r.refused!!.code)
+        assertEquals(0, transcriber.calls)
+    }
+
+    @Test
+    fun aHotPhoneIsRefused() = runBlocking {
+        val s = rows()
+        clipped(s)
+        gates.thermal = false
+        assertEquals("thermal", runner(s).run().refused!!.code)
+        assertEquals(0, transcriber.calls)
+    }
+
+    @Test
+    fun noEngineIsReportedAndTheClipStays() = runBlocking {
+        val s = rows()
+        clipped(s)
+        transcriber.isAvailable = false
+        val r = runner(s).run()
+        assertEquals("no_engine", r.refused!!.code)
+        assertEquals(1, r.left)
+        assertNotNull(s.get("u-1")!!.clipPath)
+    }
+
+    @Test
+    fun everyGateIsCheckedBeforeEveryClip() = runBlocking {
+        var n = 0
+        val s = BookmarkStore(rowsKv) { "u-${++n}" }
+        clipped(s, 10.0)
+        clipped(s, 500.0)
+        // The first clip drains the battery below the floor: the second must not start.
+        transcriber.onCall = { gates.battery = 14 }
+        val r = runner(s).run()
+        assertEquals(1, r.done)
+        assertEquals(1, r.left)
+        assertEquals("battery", r.refused!!.code)
+        assertEquals(1, transcriber.calls)
+    }
+
+    @Test
+    fun aRunIsIdempotent() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runner(s).run()
+        val second = runner(s).run()
+        assertEquals(0, second.done)
+        assertEquals(1, transcriber.calls)
+        assertEquals(1, abs.titles)
+    }
+
+    @Test
+    fun aFailedClipKeepsItsClipAndItsErrorAndIsTriedAgainNextRun() = runBlocking {
+        val s = rows()
+        val before = clipped(s)
+        transcriber.text = null
+        val r = runner(s).run()
+        assertEquals(0, r.done)
+        assertEquals(1, transcriber.calls)
+        val row = s.get("u-1")!!
+        assertEquals(BookmarkState.CLIPPED, row.state)
+        assertEquals("unsupported", row.transcribeError)
+        assertEquals(before.clipPath, row.clipPath)
+        assertTrue(File(row.clipPath!!).isFile)
+        transcriber.text = "now it works"
+        assertEquals(1, runner(s).run().done)
+        assertNull(s.get("u-1")!!.transcribeError)
+    }
+
+    @Test
+    fun anEmptyResultIsAnErrorNotATranscript() = runBlocking {
+        val s = rows()
+        clipped(s)
+        transcriber.text = "   "
+        runner(s).run()
+        assertEquals("empty", s.get("u-1")!!.transcribeError)
+        assertNull(s.get("u-1")!!.transcript)
+    }
+
+    @Test
+    fun cancellationLeavesTheRowAsItWas() {
+        val s = rows()
+        clipped(s)
+        transcriber.onCall = { throw CancellationException("playback started") }
+        try {
+            runBlocking { runner(s).run() }
+            fail("expected cancellation")
+        } catch (e: CancellationException) {
+        }
+        assertEquals(BookmarkState.CLIPPED, s.get("u-1")!!.state)
+        assertNull(s.get("u-1")!!.transcribeError)
+    }
+
+    @Test
+    fun theTitleWaitsForOfflineAndForTheServerToHaveTheBookmark() = runBlocking {
+        val s = rows()
+        clipped(s)
+        abs.online = false
+        runner(s).run()
+        assertEquals(BookmarkState.TRANSCRIBED, s.get("u-1")!!.state)
+        assertFalse(s.get("u-1")!!.titleSent)
+        abs.online = true
+        runner(s).run()
+        assertEquals(BookmarkState.TITLED, s.get("u-1")!!.state)
+        assertEquals(1, transcriber.calls)
+    }
+
+    @Test
+    fun aRowWhoseAbsBookmarkIsStillQueuedIsFlushedThenTitled() = runBlocking {
+        val s = rows()
+        clipped(s, synced = false)
+        BookmarkQueue(queueKv).add(PendingBookmark("li-1", 10, "placeholder", 1))
+        runner(s).run()
+        assertEquals(1, abs.creates)
+        assertTrue(s.get("u-1")!!.absSynced)
+        assertEquals(BookmarkState.TITLED, s.get("u-1")!!.state)
+        assertTrue(BookmarkQueue(queueKv).all().isEmpty())
+    }
+
+    @Test
+    fun aQueuedRowKeepsItsStateWhenTheTitleIsSent() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runner(s).run()
+        // Dart queued the quote after the title: a later change of state is allowed and the title stays sent.
+        s.update("u-1") { it.copy(state = BookmarkState.QUEUED) }
+        runner(s).run()
+        assertEquals(BookmarkState.QUEUED, s.get("u-1")!!.state)
+        assertTrue(s.get("u-1")!!.titleSent)
+        assertEquals(1, abs.titles)
+    }
+
+    @Test
+    fun aPendingRowWithNoClipGetsOneMadeFromTheFile() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        makeClipWorks = true
+        val r = runner(s).run()
+        assertEquals(1, r.done)
+        assertEquals(BookmarkState.TRANSCRIBED, s.get("u-1")!!.state)
+    }
+
+    @Test
+    fun aPendingRowThatIsStillBeingCapturedIsNotWaitingYet() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        capturingNow = setOf("u-1")
+        val r = runner(s).run()
+        assertEquals(0, r.done)
+        assertEquals(0, r.left)
+        assertEquals(0, transcriber.calls)
+    }
+
+    @Test
+    fun aRowWithNoAudioToSliceIsMarkedAndLeftAloneUntilAskedForByName() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        val r = runner(s).run()
+        assertEquals(0, r.done)
+        assertEquals("no_audio", s.get("u-1")!!.transcribeError)
+        assertEquals(0, runner(s).waiting())
+        // The book got downloaded: asking by name tries again.
+        makeClipWorks = true
+        assertEquals(1, runner(s).run("u-1").done)
+        assertNull(s.get("u-1")!!.transcribeError)
+    }
+
+    @Test
+    fun runningOneRowLeavesTheOthers() = runBlocking {
+        var n = 0
+        val s = BookmarkStore(rowsKv) { "u-${++n}" }
+        clipped(s, 10.0)
+        clipped(s, 500.0)
+        val r = runner(s).run("u-2")
+        assertEquals(1, r.done)
+        assertEquals(1, r.left)
+        assertNull(s.get("u-1")!!.transcript)
+        assertNotNull(s.get("u-2")!!.transcript)
+    }
+
+    private fun assertNotNull(x: Any?) = assertTrue(x != null)
+}
+
+/// "Kill the process after each step": every step ends by rebuilding every object from what was persisted, and
+/// the server must hold exactly one bookmark and the store exactly one row at every point.
+class KillAfterEachStepTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val rowsKv = MapKeyValue()
+    private val queueKv = MapKeyValue()
+    private val abs = FakeAbs()
+    private val gates = FakeGates()
+    private val transcriber = FakeTranscriber()
+
+    private class Kill : RuntimeException("process killed")
+
+    private class World(
+        val rows: BookmarkStore,
+        val queue: BookmarkQueue,
+    )
+
+    /// A fresh "process": everything rebuilt from the persisted key-value maps.
+    private fun boot() = World(BookmarkStore(rowsKv) { "u-1" }, BookmarkQueue(queueKv))
+
+    private fun flusher(w: World, killAfterSend: Boolean = false) = BookmarkFlusher(w.queue, w.rows) { i, t, n ->
+        abs.create(i, t, n)
+        if (killAfterSend) throw Kill()
+    }
+
+    private fun runner(w: World, killBeforeTitle: Boolean = false) = TranscriptionRunner(
+        rows = w.rows, gates = gates, transcriber = transcriber, minBattery = { 15 },
+        makeClip = { false }, capturing = { false },
+        sendTitle = { i, t, title ->
+            if (killBeforeTitle) throw Kill()
+            abs.retitle(i, t, title)
+        },
+        flushBookmarks = { flusher(w).flush() },
+    )
+
+    private fun check(w: World, rows: Int = 1) {
+        assertEquals(rows, w.rows.all().size)
+        assertTrue("ABS holds at most one bookmark", abs.bookmarks.size <= 1)
+    }
+
+    @Test
+    fun oneBookmarkAndOneRowSurviveAKillAfterEveryStep() = runBlocking {
+        // Step 1: the row is written first.
+        var w = boot()
+        val (row, _) = w.rows.press("li-1", "Moby-Dick", "H. Melville", ItemMeta(), 600.4, "Ch 1", 1)
+        w = boot()
+        check(w)
+        assertEquals(BookmarkState.PENDING, w.rows.get(row.uuid)!!.state)
+
+        // Step 2: the ABS bookmark is queued.
+        w.queue.add(PendingBookmark("li-1", row.time, "Jan 01", 1))
+        w = boot()
+        check(w)
+        assertEquals(1, w.queue.all().size)
+
+        // Step 3: sent, killed before the queue entry is removed. The next boot sends it again to the same key.
+        try {
+            flusher(w, killAfterSend = true).flush()
+            fail("expected the kill")
+        } catch (e: Kill) {
+        }
+        w = boot()
+        check(w)
+        assertEquals(1, w.queue.all().size)
+        flusher(w).flush()
+        w = boot()
+        check(w)
+        assertEquals(2, abs.creates)
+        assertEquals(1, abs.bookmarks.size)
+        assertTrue(w.queue.all().isEmpty())
+        assertTrue(w.rows.get(row.uuid)!!.absSynced)
+
+        // Step 4: the clip is saved.
+        val clip = tmp.newFile("u-1.m4a")
+        w.rows.update(row.uuid) { it.copy(clipPath = clip.path, state = BookmarkState.CLIPPED) }
+        w = boot()
+        check(w)
+        assertEquals(BookmarkState.CLIPPED, w.rows.get(row.uuid)!!.state)
+
+        // Step 5: transcribed, killed before the title is sent.
+        try {
+            runner(w, killBeforeTitle = true).run()
+            fail("expected the kill")
+        } catch (e: Kill) {
+        }
+        w = boot()
+        check(w)
+        assertEquals(BookmarkState.TRANSCRIBED, w.rows.get(row.uuid)!!.state)
+        assertEquals(1, transcriber.calls)
+
+        // Step 6: the next run sends the title and does not transcribe again.
+        runner(w).run()
+        w = boot()
+        check(w)
+        assertEquals(BookmarkState.TITLED, w.rows.get(row.uuid)!!.state)
+        assertEquals(1, transcriber.calls)
+        assertEquals(1, abs.titles)
+        assertEquals(1, abs.bookmarks.size)
+        assertEquals(1, w.rows.all().size)
+        assertTrue(File(w.rows.get(row.uuid)!!.clipPath!!).isFile)
+    }
+
+    @Test
+    fun aKillBetweenThePressAndTheQueueStillLeavesTheRow() {
+        var w = boot()
+        w.rows.press("li-1", "B", "A", ItemMeta(), 1.0, "", 1)
+        // Killed before the queue entry: the row exists, the server has nothing, and nothing was lost that matters.
+        w = boot()
+        assertEquals(1, w.rows.all().size)
+        assertTrue(w.queue.all().isEmpty())
+        assertTrue(abs.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun aRepeatedPressAfterARebootDoesNotMakeASecondRow() {
+        var w = boot()
+        val a = w.rows.press("li-1", "B", "A", ItemMeta(), 100.2, "", 1)
+        w = boot()
+        val b = w.rows.press("li-1", "B", "A", ItemMeta(), 100.7, "", 2)
+        assertEquals(a.first.uuid, b.first.uuid)
+        assertFalse(b.second)
+        assertEquals(1, w.rows.all().size)
+    }
+}

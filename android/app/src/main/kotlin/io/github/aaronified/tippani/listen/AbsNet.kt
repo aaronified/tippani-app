@@ -55,6 +55,10 @@ data class AbsPlay(
     val playMethod: String,
     val chapters: List<Chapter>,
     val tracks: List<AbsTrackInfo>,
+    /// From the session's `mediaMetadata`, when the server sends it. Empty when unknown.
+    val isbn: String = "",
+    val asin: String = "",
+    val language: String = "",
 )
 
 data class AbsBookmarkInfo(val itemId: String, val time: Int, val title: String, val createdAt: Long)
@@ -213,6 +217,25 @@ class AbsNet(
         authed("POST", "/api/me/item/$itemId/bookmark", JSONObject().put("time", time).put("title", title))
     }
 
+    /// Changes the title of the bookmark at [time]. ABS 2.38 has `PATCH /api/me/item/{id}/bookmark`; a server
+    /// that answers 404 or 405 to it gets a delete and a create at the same time key instead, which is how ABS
+    /// "updates" a bookmark on older versions. Either way the result is one bookmark at [time] with [title], so a
+    /// repeat after a lost answer is harmless.
+    suspend fun updateBookmarkTitle(itemId: String, time: Int, title: String) {
+        try {
+            authed("PATCH", "/api/me/item/$itemId/bookmark", JSONObject().put("time", time).put("title", title))
+        } catch (e: AbsError) {
+            if (e.failure != AbsFailure.SERVER || (e.status != 404 && e.status != 405)) throw e
+            try {
+                authed("DELETE", "/api/me/item/$itemId/bookmark/$time")
+            } catch (d: AbsError) {
+                // Already gone is fine; the create below puts it back.
+                if (d.failure != AbsFailure.SERVER || d.status != 404) throw d
+            }
+            createBookmark(itemId, time, title)
+        }
+    }
+
     /// The user's bookmarks for one item, from `GET /api/me`.
     suspend fun bookmarks(itemId: String): List<AbsBookmarkInfo> {
         val j = obj(authed("GET", "/api/me")) ?: return emptyList()
@@ -301,7 +324,11 @@ class AbsNet(
                 3 -> "local"
                 else -> "direct"
             }
+            val meta = j.optJSONObject("mediaMetadata")
             return AbsPlay(
+                isbn = meta?.optString("isbn").orEmpty().let { if (it == "null") "" else it },
+                asin = meta?.optString("asin").orEmpty().let { if (it == "null") "" else it },
+                language = meta?.optString("language").orEmpty().let { if (it == "null") "" else it },
                 sessionId = j.optString("id"),
                 itemId = j.optString("libraryItemId"),
                 startTime = j.optDouble("startTime", 0.0),

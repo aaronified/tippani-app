@@ -8,4 +8,6 @@ JVM unit tests for the native player (run with `android\gradlew.bat -p android :
 - `LocalSessionsTest.kt`: a local session is sent once to `/api/session/local` and removed after a 200, kept after a failure, not sent while it is the one playing, and dropped if nothing was played.
 - `DownloadSettingsTest.kt`: the download settings, their merge with stored ones, and the one-a-second throttle.
 - `BrowseTreeTest.kt`: against a MockWebServer. The four tabs and their order, the sign-in row with no account, letter grouping at 100 and 101, series order and "N. Title", paging, the offline fallback (memory and disk), the info row when there is no copy, a 401 refreshing once, search, voice matching and ids.
+- `AbsBookmarkTitleTest.kt`: changing a bookmark's title (PATCH, or delete and create) and the play-session metadata.
+- `clips/`: the clip pipeline's tests, see its README.
 - `BookmarkQueueTest.kt`: the offline bookmark queue (idempotent by second), the last-book store and the settings.

@@ -1,0 +1,74 @@
+package io.github.aaronified.tippani.listen.clips
+
+import android.content.Context
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+/// The bookmark half of the Flutter channel. The calls are on the player's MethodChannel (`ListenChannel`); the
+/// rows are a second EventChannel, `listen_bookmarks`, which sends the full list on every change. The contract
+/// is in lib/listen/README.md. Nothing here logs a transcript, a path or an argument.
+object ClipChannel {
+    const val EVENTS = "io.github.aaronified.tippani/listen_bookmarks"
+
+    fun register(messenger: BinaryMessenger, app: Context) {
+        EventChannel(messenger, EVENTS).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                BookmarkHub.setSink(events)
+                events?.success(ClipGraph.store(app).snapshot())
+            }
+
+            override fun onCancel(arguments: Any?) {
+                BookmarkHub.setSink(null)
+            }
+        })
+        // A kill can leave clips waiting; ask for the job again whenever the app starts.
+        TranscriptionJobs.schedule(app)
+    }
+
+    /// Returns false when [call] is not a bookmark call.
+    fun handle(app: Context, call: MethodCall, result: MethodChannel.Result): Boolean {
+        val rows = ClipGraph.store(app)
+        when (call.method) {
+            "bookmarks" -> {
+                val state = call.argument<String>("state")?.let { code -> BookmarkState.values().firstOrNull { it.code == code } }
+                if (call.argument<String>("state") != null && state == null) {
+                    result.error("bad_args", "unknown state", null)
+                } else {
+                    result.success(rows.snapshot(state))
+                }
+            }
+            "transcribePending" -> TranscriptionHub.run(app, null) { result.success(it.toMap()) }
+            "transcribeNow" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                if (rows.get(uuid) == null) return result.error("not_found", "no such bookmark", null).let { true }
+                TranscriptionHub.run(app, uuid) { result.success(it.toMap()) }
+            }
+            "markQueued" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                val row = rows.get(uuid) ?: return result.error("not_found", "no such bookmark", null).let { true }
+                if (row.transcript == null) return result.error("no_transcript", "nothing to queue", null).let { true }
+                rows.update(uuid) { it.copy(state = BookmarkState.QUEUED) }
+                result.success(true)
+            }
+            "deleteClip" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                // The row goes with the clip and the words. The ABS bookmark stays, and a press still waiting in the
+                // send queue is still sent.
+                ClipGraph.recorder?.cancel(uuid)
+                val gone = rows.remove(uuid)
+                gone?.clipPath?.let { File(it).delete() }
+                File(ClipGraph.clipFile(app, uuid).path + ".part").delete()
+                result.success(true)
+            }
+            "speechAvailability" -> result.success(speechAvailable(app).code)
+            else -> return false
+        }
+        return true
+    }
+}

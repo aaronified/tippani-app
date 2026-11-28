@@ -16,6 +16,15 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import io.github.aaronified.tippani.listen.clips.BookmarkRow
+import io.github.aaronified.tippani.listen.clips.ClipGraph
+import io.github.aaronified.tippani.listen.clips.ClipRecorder
+import io.github.aaronified.tippani.listen.clips.ItemMeta
+import io.github.aaronified.tippani.listen.clips.PcmTap
+import io.github.aaronified.tippani.listen.clips.PlaybackFlag
+import io.github.aaronified.tippani.listen.clips.TapRenderersFactory
+import io.github.aaronified.tippani.listen.clips.TranscriptionHub
+import io.github.aaronified.tippani.listen.clips.TranscriptionJobs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +45,13 @@ class ListenEngine(
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /// Hears the audio at 1x on its way to the speaker, for bookmark clips (see clips/README.md).
+    private val tap = PcmTap()
+    private val recorder = ClipRecorder(tap.ring, tap.heard, ClipGraph.finisher(context)) { SystemClock.elapsedRealtime() }
+    private val bookmarkRows get() = ClipGraph.store(context)
+
     val exo: ExoPlayer = ExoPlayer.Builder(context)
+        .setRenderersFactory(TapRenderersFactory(context, tap))
         // Downloaded books are file: addresses; the default source reads those and hands http ones to OkHttp.
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(net.streamClient()))))
         .setAudioAttributes(
@@ -96,6 +111,7 @@ class ListenEngine(
         exo.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
                 player.refresh()
+                trackPlayback()
                 if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) || events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                     onButtonsChanged?.invoke()
                 }
@@ -151,9 +167,26 @@ class ListenEngine(
         }
         // Service start is an event: send the sessions an earlier run left.
         flushLocalSessions()
+        ClipGraph.recorder = recorder
+        // Clips a kill left waiting get their job back.
+        TranscriptionJobs.schedule(context)
+    }
+
+    /// Keeps the "playing" flag the transcription gates read, finishes clips on a pause, and sets the transcription
+    /// job and the playback cancel going.
+    private fun trackPlayback() {
+        val state = exo.playbackState
+        val active = exo.playWhenReady && state != Player.STATE_IDLE && state != Player.STATE_ENDED
+        recorder.poll(active)
+        if (active == PlaybackFlag.active) return
+        PlaybackFlag.active = active
+        if (active) TranscriptionHub.playbackStarted(context) else TranscriptionJobs.schedule(context)
     }
 
     fun release() {
+        recorder.finishAll()
+        if (ClipGraph.recorder === recorder) ClipGraph.recorder = null
+        PlaybackFlag.active = false
         main.removeCallbacksAndMessages(null)
         try {
             connectivity.unregisterNetworkCallback(networkCallback)
@@ -218,6 +251,7 @@ class ListenEngine(
         scope.launch {
             try {
                 val p = net.openPlaySession(itemId, store.deviceId())
+                ClipGraph.meta(context).put(itemId, ItemMeta(p.isbn, p.asin, p.language))
                 val b = PlayableBook(itemId, title, author, coverUrl, p.duration, p.chapters, p.tracks, p.playMethod)
                 val from = SyncRules.startPosition(start ?: p.startTime, p.duration)
                 attach(b, p.sessionId, from)
@@ -321,10 +355,15 @@ class ListenEngine(
             done(null)
             return
         }
-        val time = floor(b.position(exo)).toInt()
+        val pos = b.position(exo)
+        val time = floor(pos).toInt()
         val name = title?.takeIf { it.isNotBlank() } ?: SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.ENGLISH).format(Date())
         val created = System.currentTimeMillis()
+        // The row first, before the ABS bookmark and before any audio: a kill after this line loses nothing.
+        val chapter = if (b.chapterless) "" else b.chapters[ChapterMath.indexAt(b.chapters, pos)].title
+        val (row, isNew) = bookmarkRows.press(b.itemId, b.title, b.author, ClipGraph.meta(context).get(b.itemId), pos, chapter, created)
         store.bookmarks.add(PendingBookmark(b.itemId, time, name, created))
+        if (isNew) startClip(row, pos)
         bookmarkTimes.add(time)
         emit()
         flushBookmarks()
@@ -332,6 +371,19 @@ class ListenEngine(
     }
 
     fun toggleBookmark() = addBookmark(null) {}
+
+    /// Starts the clip for a new row from the tap; with nothing in the ring (just after a seek, or a start), the
+    /// downloaded file is sliced instead when the book is on the phone. A streamed book with an empty ring keeps
+    /// its row pending.
+    private fun startClip(row: BookmarkRow, pos: Double) {
+        val s = store.settings
+        val started = recorder.begin(
+            row.uuid, s.bookmarkWindowBeforeSeconds, s.bookmarkWindowAfterSeconds, pos, exo.isPlaying, exo.playbackParameters.speed,
+        )
+        if (!started && downloads.isDownloaded(row.itemId)) ClipGraph.finisher(context).sliceAndSaveAsync(row)
+    }
+
+    private fun flusher() = ClipGraph.flusher(context)
 
     fun snapshot(): Map<String, Any?>? {
         val b = book ?: return null
@@ -553,6 +605,8 @@ class ListenEngine(
 
     private fun closeCurrent(keepBook: Boolean = false) {
         val b = book ?: return
+        // Stopping or switching books ends any clip still being captured, with what it has.
+        recorder.finishAll()
         val id = sessionId
         val pos = b.position(exo)
         val listened = listenedMs / 1000.0
@@ -634,15 +688,9 @@ class ListenEngine(
         flushing = true
         scope.launch {
             try {
-                for (p in pending) {
-                    try {
-                        net.createBookmark(p.itemId, p.time, p.title)
-                        store.bookmarks.remove(p)
-                    } catch (e: AbsError) {
-                        // Offline or failing: it stays queued for the next play, resume or network event.
-                        break
-                    }
-                }
+                // Offline or failing: what is left stays queued for the next play, resume or network event. A sent
+                // bookmark also marks its row as synced.
+                flusher().flush()
             } finally {
                 flushing = false
             }
@@ -659,6 +707,7 @@ class ListenEngine(
             val b = book
             if (b != null && exo.isPlaying) {
                 listenedMs += dt
+                recorder.poll(true)
                 tickSleep(b, dt)
                 if (now - lastSyncAt >= SyncRules.intervalMs(metered())) syncNow()
                 if (now - lastEmitAt >= 1000) emit()

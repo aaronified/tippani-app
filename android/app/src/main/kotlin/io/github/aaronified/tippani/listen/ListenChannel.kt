@@ -7,6 +7,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.aaronified.tippani.listen.clips.ClipChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +90,7 @@ object ListenChannel {
             }
         })
         DownloadChannel.register(messenger, app)
+        ClipChannel.register(messenger, app)
         MethodChannel(messenger, METHODS).setMethodCallHandler { call, result ->
             try {
                 handle(app, call, result)
@@ -199,7 +201,7 @@ object ListenChannel {
                 if (DownloadGraph.manager(app).hasWork()) DownloadJobs.schedule(app)
             }
             "snapshot" -> result.success(ListenHub.snapshot())
-            else -> if (!DownloadChannel.handle(app, call, result)) result.notImplemented()
+            else -> if (!DownloadChannel.handle(app, call, result) && !ClipChannel.handle(app, call, result)) result.notImplemented()
         }
     }
 

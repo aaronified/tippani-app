@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and later (android:dataExtractionRules): the same exclusions for cloud backup and for a
-     device-to-device transfer. Everything else is copied as before. -->
+     device-to-device transfer. Everything else is copied as before. Clips (files/listen/clips) and the bookmark
+     rows (listen_bookmarks.xml) are left out; the app's own backup carries bookmarks and transcripts as text. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="listen" />
+        <exclude domain="file" path="listen/clips" />
         <exclude domain="sharedpref" path="listen_native.xml" />
+        <exclude domain="sharedpref" path="listen_bookmarks.xml" />
         <exclude domain="sharedpref" path="abs_vault.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="listen" />
+        <exclude domain="file" path="listen/clips" />
         <exclude domain="sharedpref" path="listen_native.xml" />
+        <exclude domain="sharedpref" path="listen_bookmarks.xml" />
         <exclude domain="sharedpref" path="abs_vault.xml" />
     </device-transfer>
 </data-extraction-rules>
