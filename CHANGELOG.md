@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Audiobookshelf sign-in: Settings has a new Libraries page. Enter your Audiobookshelf address, check it, and sign in with your username and password or through your browser (for example with Authelia). The sign-in is kept encrypted on this phone, separately for each account, and signing out forgets it. Listening comes in the next updates. For the browser sign-in, add `tippani://oauth/abs` to Audiobookshelf's allowed mobile redirects (Settings, Authentication).
+
 ## [0.10.4] - 2026-11-28
 
 ### Added

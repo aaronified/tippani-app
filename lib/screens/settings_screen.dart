@@ -1,4 +1,5 @@
 import 'admin_jobs_screen.dart';
+import 'libraries_screen.dart';
 import 'admin_screen.dart';
 import 'checks_entry.dart';
 import 'metadata_tools_screen.dart';
@@ -503,6 +504,17 @@ class SettingsScreen extends StatelessWidget {
                             service: harness.tags,
                             anthologies: harness.anthologies,
                           ),
+                        ),
+                      ),
+                    ),
+                  if (harness.abs != null)
+                    ListTile(
+                      leading: const Icon(Ti.books),
+                      title: Text(context.tr('app.listen.libraries')),
+                      subtitle: Text(context.tr('app.listen.libraries_note')),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => LibrariesScreen(abs: harness.abs!),
                         ),
                       ),
                     ),

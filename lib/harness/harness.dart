@@ -6,6 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../admin/admin_service.dart';
+import '../listen/abs/abs_account.dart';
+import '../listen/abs/abs_flow.dart';
+import '../listen/abs/abs_token_store.dart';
+import '../listen/deep_links.dart';
 import '../admin/server_files.dart';
 import '../checks/checks_service.dart';
 import '../imports/import_picker.dart';
@@ -147,10 +151,17 @@ class Harness {
     this.lookup,
     this.boards,
     this.tour,
+    this.abs,
+    this.links,
     Future<List<ChangelogEntry>> Function()? changelogLoader,
     this.showWhatsNew = true,
     this.freshInstall = false,
   }) : _changelogLoader = changelogLoader ?? loadChangelog;
+
+  /// The Audiobookshelf sign-in for the account in use, and the `tippani://` links that finish it. Null in a
+  /// test about something else.
+  final AbsAccount? abs;
+  final DeepLinks? links;
 
   final AppFiles files;
   final AppLog log;
@@ -374,7 +385,17 @@ class Harness {
     prefs.addListener(queued);
     // a queue left by the last run is sent at this one's start too
     queued();
+    // THE AUDIOBOOKSHELF SIGN-IN follows the account in use: switching account reads that account's entry.
+    final abs = AbsAccount(
+      tokens: VaultAbsTokenStore(),
+      pending: VaultAbsPendingStore(),
+      account: () => controller.preferences.owner ?? 'phone',
+    );
+    controller.preferences.addListener(abs.load);
+    abs.load();
     return Harness(
+      abs: abs,
+      links: DeepLinks(),
       files: files,
       log: appLog,
       updates: UpdateController(
