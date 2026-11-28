@@ -43,6 +43,23 @@ class ListenSettingsScreen extends StatelessWidget {
               value: p.disableFade,
               onChanged: p.setDisableFade,
             ),
+            _Heading(context.tr('app.listen.settings_bookmarks')),
+            _Window(
+              title: context.tr('app.listen.window_before'),
+              value: p.windowBefore,
+              onChanged: p.setWindowBefore,
+            ),
+            _Window(
+              title: context.tr('app.listen.window_after'),
+              value: p.windowAfter,
+              onChanged: p.setWindowAfter,
+            ),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.allow_online_speech')),
+              subtitle: Text(context.tr('app.listen.allow_online_speech_note')),
+              value: p.allowOnlineSpeech,
+              onChanged: p.setAllowOnlineSpeech,
+            ),
             _Heading(context.tr('app.listen.settings_downloads')),
             SwitchListTile(
               title: Text(context.tr('app.listen.wifi_only')),
@@ -119,6 +136,36 @@ class _Jump extends StatelessWidget {
       items: [
         for (final s in ListenPrefs.jumpChoices)
           DropdownMenuItem(value: s, child: Text(jumpLabel(s))),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    ),
+  );
+}
+
+class _Window extends StatelessWidget {
+  const _Window({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+  final String title;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    trailing: DropdownButton<int>(
+      value: ListenPrefs.windowChoices.contains(value) ? value : 90,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final s in ListenPrefs.windowChoices)
+          DropdownMenuItem(
+            value: s,
+            child: Text(context.tr('app.listen.seconds_short', {'n': s})),
+          ),
       ],
       onChanged: (v) {
         if (v != null) onChanged(v);

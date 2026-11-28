@@ -13,6 +13,7 @@ import '../listen/listen_kit.dart';
 import '../listen/mirror/abs_mirror.dart';
 import '../listen/mirror/edition_store.dart';
 import '../listen/mirror/mirror_controller.dart';
+import '../listen/player/bookmark_pipeline.dart';
 import '../listen/player/listen_backend.dart';
 import '../listen/player/listen_controller.dart';
 import '../listen/player/listen_prefs.dart';
@@ -419,6 +420,18 @@ class Harness {
             mirror: AbsMirror(library: library, editions: editions),
             editions: editions,
           );
+    final importService = PairedImportService(controller);
+    final bookmarkPipeline = BookmarkPipeline(
+      player: player,
+      imports: importService,
+      workOf: library == null || editions == null
+          ? null
+          : (itemId) async {
+              final e = await editions.byRemote('abs', itemId);
+              final w = e == null ? null : await library.work(e.workId);
+              return w == null ? null : (title: w.title, author: w.creator);
+            },
+    );
     Future<void> follow() async {
       await abs.load();
       await player.setAccount(abs.account);
@@ -440,6 +453,7 @@ class Harness {
         player: player,
         prefs: listenPrefs,
         mirror: mirror,
+        bookmarks: bookmarkPipeline,
       ),
       editions: editions,
       links: DeepLinks(),
@@ -473,7 +487,7 @@ class Harness {
       covers: covers,
       people: PairedSharePeople(controller, directory),
       directory: directory,
-      imports: PairedImportService(controller),
+      imports: importService,
       checks: PairedChecksService(controller),
       prefs: prefs,
       l10n: l10n,

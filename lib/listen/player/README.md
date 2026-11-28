@@ -7,3 +7,6 @@ The Dart side of the native player. The player itself is a Kotlin service (`andr
 - `listen_controller.dart`: `ListenController`, what the screens use. Every button is one call. It also carries `refreshTokens`, which asks the native side to refresh the Audiobookshelf sign-in: a refresh token works once, so exactly one side refreshes, and it is the service.
 - `listen_prefs.dart`: the player's settings (jump amounts, which bars, scaling by speed, auto rewind, fade), kept for the account in use and sent to the native side whenever they change. Defaults are the Audiobookshelf app's.
 - `download_state.dart`: `DownloadItem`, the native side's list of books kept for offline listening (stage, bytes, problem, cover).
+- `bookmark_clip.dart`: `BookmarkClip`, an audiobook bookmark as the native side keeps it (moment, chapter, stage from pending to titled, clip, words), and `TranscribeOutcome`.
+- `bookmark_pipeline.dart`: the step Dart owns. A clip with its words becomes one quote on its book: a one-quote Markdown file named `bookmark-<uuid>.md` (so a retry never queues it twice) goes to Pending imports, naming the book the way the library does so the server joins it to the book already there. Then the native side is told it is queued.
+

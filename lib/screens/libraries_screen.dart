@@ -6,6 +6,7 @@ import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import 'abs_screen.dart';
 import 'listen/abs_browse_screen.dart';
+import 'listen/bookmarks_screen.dart';
 import 'listen/downloads_screen.dart';
 import 'listen/listen_settings_screen.dart';
 
@@ -64,6 +65,23 @@ class LibrariesScreen extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => DownloadsScreen(kit: kit),
+                  ),
+                ),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: kit.player,
+              builder: (context, _) => ListTile(
+                leading: const Icon(Ti.bookmark),
+                title: Text(
+                  context.tr('app.listen.bookmarks_count', {
+                    'n': kit.player.bookmarks.length,
+                  }),
+                ),
+                subtitle: Text(context.tr('app.listen.bookmarks_note')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BookmarksScreen(kit: kit),
                   ),
                 ),
               ),

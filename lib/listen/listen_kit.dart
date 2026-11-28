@@ -1,5 +1,6 @@
 import 'abs/abs_account.dart';
 import 'mirror/mirror_controller.dart';
+import 'player/bookmark_pipeline.dart';
 import 'player/listen_controller.dart';
 import 'player/listen_prefs.dart';
 
@@ -11,6 +12,7 @@ class ListenKit {
     required this.player,
     required this.prefs,
     this.mirror,
+    this.bookmarks,
   });
 
   final AbsAccount abs;
@@ -19,4 +21,7 @@ class ListenKit {
 
   /// Mirrors the chosen libraries into the library; null where there is no library to mirror into (a test).
   final MirrorController? mirror;
+
+  /// Queues finished bookmark clips in Pending imports; null where the app has no import service (a test).
+  final BookmarkPipeline? bookmarks;
 }

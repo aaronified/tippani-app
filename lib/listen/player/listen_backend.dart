@@ -11,6 +11,9 @@ abstract class ListenBackend {
 
   /// The list of downloads, as the native side sends it on every change.
   Stream<Object?> get downloadStates;
+
+  /// The list of audiobook bookmarks (clips and their words), as the native side sends it on every change.
+  Stream<Object?> get bookmarkStates;
 }
 
 class ChannelListenBackend implements ListenBackend {
@@ -18,6 +21,7 @@ class ChannelListenBackend implements ListenBackend {
     MethodChannel? method,
     EventChannel? events,
     EventChannel? downloads,
+    EventChannel? bookmarks,
   }) : _method =
            method ?? const MethodChannel('io.github.aaronified.tippani/listen'),
        _events =
@@ -25,11 +29,15 @@ class ChannelListenBackend implements ListenBackend {
            const EventChannel('io.github.aaronified.tippani/listen_state'),
        _downloads =
            downloads ??
-           const EventChannel('io.github.aaronified.tippani/listen_downloads');
+           const EventChannel('io.github.aaronified.tippani/listen_downloads'),
+       _bookmarks =
+           bookmarks ??
+           const EventChannel('io.github.aaronified.tippani/listen_bookmarks');
 
   final MethodChannel _method;
   final EventChannel _events;
   final EventChannel _downloads;
+  final EventChannel _bookmarks;
 
   @override
   Future<Object?> call(String method, [Map<String, Object?>? args]) =>
@@ -40,4 +48,7 @@ class ChannelListenBackend implements ListenBackend {
 
   @override
   Stream<Object?> get downloadStates => _downloads.receiveBroadcastStream();
+
+  @override
+  Stream<Object?> get bookmarkStates => _bookmarks.receiveBroadcastStream();
 }

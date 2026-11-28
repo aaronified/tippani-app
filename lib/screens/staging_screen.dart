@@ -1,3 +1,5 @@
+import 'listen/bookmarks_waiting_row.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
@@ -310,6 +312,14 @@ class _StagingScreenState extends State<StagingScreen> {
     if (r != null) await _edit(sel, r, 'Shifted');
   }
 
+  /// The row about audiobook bookmarks waiting for their words sits above the queue, even when the queue is empty.
+  Widget _withBookmarks(Widget body) => Column(
+    children: [
+      BookmarksWaitingRow(onQueued: _load),
+      Expanded(child: body),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -380,130 +390,132 @@ class _StagingScreenState extends State<StagingScreen> {
               )
             : null,
       ),
-      body: _problem != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_problem!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _load,
-                      child: Text(context.tr('common.source.retry')),
-                    ),
-                  ],
+      body: _withBookmarks(
+        _problem != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_problem!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _load,
+                        child: Text(context.tr('common.source.retry')),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            )
-          : _loading
-          ? const Center(child: CircularProgressIndicator())
-          : pending == 0 && groups.isEmpty
-          ? EmptyState(
-              icon: Ti.inbox,
-              title: context.tr('app.staging.nothing_waiting'),
-              hint: context.tr('app.staging.an_import_lands_here_first_and'),
-            )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, hasSelection ? 96 : 32),
-              children: [
-                if (batches.length > 1)
-                  SizedBox(
-                    height: 48,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(
-                              context.tr('app.staging.all_files_pending', {
-                                'pending': pending,
-                              }),
-                            ),
-                            selected: _batch == 0,
-                            onSelected: (_) {
-                              _batch = 0;
-                              _picked.clear();
-                              _load();
-                            },
-                          ),
-                        ),
-                        for (final b in batches)
+              )
+            : _loading
+            ? const Center(child: CircularProgressIndicator())
+            : pending == 0 && groups.isEmpty
+            ? EmptyState(
+                icon: Ti.inbox,
+                title: context.tr('app.staging.nothing_waiting'),
+                hint: context.tr('app.staging.an_import_lands_here_first_and'),
+              )
+            : ListView(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, hasSelection ? 96 : 32),
+                children: [
+                  if (batches.length > 1)
+                    SizedBox(
+                      height: 48,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
                               label: Text(
-                                context.tr('app.staging.filename_quotes', {
-                                  'filename': b.filename.isEmpty
-                                      ? sourceName(b.source)
-                                      : b.filename,
-                                  'quotes': b.quotes,
+                                context.tr('app.staging.all_files_pending', {
+                                  'pending': pending,
                                 }),
                               ),
-                              selected: _batch == b.id,
+                              selected: _batch == 0,
                               onSelected: (_) {
-                                _batch = b.id;
+                                _batch = 0;
                                 _picked.clear();
                                 _load();
                               },
                             ),
                           ),
-                      ],
+                          for (final b in batches)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  context.tr('app.staging.filename_quotes', {
+                                    'filename': b.filename.isEmpty
+                                        ? sourceName(b.source)
+                                        : b.filename,
+                                    'quotes': b.quotes,
+                                  }),
+                                ),
+                                selected: _batch == b.id,
+                                onSelected: (_) {
+                                  _batch = b.id;
+                                  _picked.clear();
+                                  _load();
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    pending == 1
-                        ? '1 quote waiting'
-                        : '$pending quotes waiting',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                for (final w in groups)
-                  _GroupCard(
-                    work: w,
-                    quotes: byWork[w.id] ?? const [],
-                    picked: _picked,
-                    onToggle: (id) => setState(
-                      () => _picked.contains(id)
-                          ? _picked.remove(id)
-                          : _picked.add(id),
-                    ),
-                    onToggleGroup: (on) => setState(() {
-                      final ids = (byWork[w.id] ?? const []).map((q) => q.id);
-                      on ? _picked.addAll(ids) : _picked.removeAll(ids);
-                    }),
-                    onTapQuote: _editQuote,
-                    onApprove: () => _approve(StagedSelector.works([w.id])),
-                    onDiscard: () =>
-                        _discard(StagedSelector.works([w.id]), w.quotes),
-                    onMove: () {
-                      _picked
-                        ..clear()
-                        ..addAll((byWork[w.id] ?? const []).map((q) => q.id));
-                      _move(StagedSelector.works([w.id]));
-                    },
-                  ),
-                if (shown < _staging.total)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton(
-                      onPressed: () => _load(more: true),
-                      child: Text(
-                        context.tr('app.staging.show_more_shown_of_total', {
-                          'shown': shown,
-                          'total': _staging.total,
-                        }),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      pending == 1
+                          ? '1 quote waiting'
+                          : '$pending quotes waiting',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-              ],
-            ),
+                  for (final w in groups)
+                    _GroupCard(
+                      work: w,
+                      quotes: byWork[w.id] ?? const [],
+                      picked: _picked,
+                      onToggle: (id) => setState(
+                        () => _picked.contains(id)
+                            ? _picked.remove(id)
+                            : _picked.add(id),
+                      ),
+                      onToggleGroup: (on) => setState(() {
+                        final ids = (byWork[w.id] ?? const []).map((q) => q.id);
+                        on ? _picked.addAll(ids) : _picked.removeAll(ids);
+                      }),
+                      onTapQuote: _editQuote,
+                      onApprove: () => _approve(StagedSelector.works([w.id])),
+                      onDiscard: () =>
+                          _discard(StagedSelector.works([w.id]), w.quotes),
+                      onMove: () {
+                        _picked
+                          ..clear()
+                          ..addAll((byWork[w.id] ?? const []).map((q) => q.id));
+                        _move(StagedSelector.works([w.id]));
+                      },
+                    ),
+                  if (shown < _staging.total)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton(
+                        onPressed: () => _load(more: true),
+                        child: Text(
+                          context.tr('app.staging.show_more_shown_of_total', {
+                            'shown': shown,
+                            'total': _staging.total,
+                          }),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
       bottomSheet: hasSelection
           ? _SelectionBar(
               count: _picked.length,

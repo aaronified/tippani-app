@@ -324,4 +324,6 @@ class _Throwing implements ListenBackend {
   Stream<Object?> get states => const Stream.empty();
   @override
   Stream<Object?> get downloadStates => const Stream.empty();
+  @override
+  Stream<Object?> get bookmarkStates => const Stream.empty();
 }
