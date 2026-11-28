@@ -109,6 +109,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<String> _knownTags = const [];
   List<Quote> _quotes = const [];
   List<Work> _works = const [];
+  Map<int, int> _quoteCounts = const {};
 
   /// The quotes (or, in the works list, the works) the reader has selected, by id. Empty: not selecting.
   final _picked = <int>{};
@@ -164,6 +165,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final me = ++_request;
     final all = await widget.store.works();
     final counts = await widget.store.counts();
+    final quoteCounts = await widget.store.quoteCounts();
     // suggestions only: a store that cannot list its tags just suggests none
     var knownTags = <String>[];
     try {
@@ -214,6 +216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _knownTags = knownTags;
       _boards = boards;
       _counts = counts;
+      _quoteCounts = quoteCounts;
       _quotes = quotes;
       _works = works;
       _loaded = true;
@@ -817,6 +820,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (_mode == _Mode.works) {
       return WorksView(
         works: _works,
+        quoteCounts: _quoteCounts,
         selected: _picked,
         onLongPress: (w) => _toggle(w.id),
         onOpen: (w) => _selecting ? _toggle(w.id) : _openWork(w),

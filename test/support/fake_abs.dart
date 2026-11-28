@@ -58,6 +58,9 @@ class FakeAbs {
   /// More books in `lib-1` after [book]. With none, the list is the one book and says it has 143.
   final moreBooks = <Map<String, Object?>>[];
 
+  /// The cover route answers 404, as for a book with no picture.
+  bool coverMissing = false;
+
   /// A book for [moreBooks].
   static Map<String, Object?> makeBook(
     String id,
@@ -199,6 +202,15 @@ class FakeAbs {
       return _minted();
     }
 
+    // A cover needs no token, as on the real server.
+    if (path == '/api/items/li-1/cover') {
+      if (coverMissing) return http.Response('', 404);
+      return http.Response.bytes(
+        const [0x52, 0x49, 0x46, 0x46],
+        200,
+        headers: const {'content-type': 'image/webp'},
+      );
+    }
     // Everything below needs the current access token.
     final bearer = (req.headers['Authorization'] ?? '').replaceFirst(
       'Bearer ',

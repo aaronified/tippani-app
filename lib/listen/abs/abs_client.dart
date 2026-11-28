@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -386,6 +387,20 @@ class AbsClient {
     '/api/items/$itemId/cover',
     {'width': '$width', 'format': 'webp', if (stamp != null) 'ts': '$stamp'},
   );
+
+  /// A book's cover as bytes, or null when it has none or the server did not answer. The app keeps these as the
+  /// cover of the book it mirrored, so the library shows a picture with no further call.
+  Future<Uint8List?> coverBytes(String itemId, {int width = 400}) async {
+    try {
+      final r = await _http
+          .get(coverUri(itemId, width: width))
+          .timeout(timeout);
+      if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) return r.bodyBytes;
+    } on Object {
+      // no cover this time: the next opening asks again
+    }
+    return null;
+  }
 
   Future<AbsMe> me() async {
     final j = await _authed('GET', '/api/me');

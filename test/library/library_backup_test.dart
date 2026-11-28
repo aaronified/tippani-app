@@ -83,6 +83,9 @@ class _MemoryLibrary implements LibraryStore {
       const LibraryCounts(works: 0, quotes: 0, favourites: 0, tags: 0);
 
   @override
+  Future<Map<int, int>> quoteCounts() async => const {};
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
 }

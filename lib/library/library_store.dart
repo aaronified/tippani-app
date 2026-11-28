@@ -53,6 +53,9 @@ abstract interface class LibraryStore {
   Future<List<String>> tags();
   Future<LibraryCounts> counts();
 
+  /// How many quotes each work has, by work id (a work with none is not in the map).
+  Future<Map<int, int>> quoteCounts();
+
   /// What the paired server has never been given: works and quotes whose `server_id` is empty, oldest first.
   Future<List<Work>> unsyncedWorks();
   Future<List<Quote>> unsyncedQuotes();
@@ -783,6 +786,14 @@ class SqliteLibraryStore implements LibraryStore {
   }
 
   @override
+  Future<Map<int, int>> quoteCounts() async => {
+    for (final r in await _db.rawQuery(
+      'SELECT work_id, COUNT(*) AS n FROM quotes WHERE work_id IS NOT NULL GROUP BY work_id',
+    ))
+      r['work_id'] as int: r['n'] as int,
+  };
+
+  @override
   Future<LibraryCounts> counts() async {
     Future<int> n(String sql) async =>
         Sqflite.firstIntValue(await _db.rawQuery(sql)) ?? 0;
@@ -1061,7 +1072,16 @@ class SqliteLibraryStore implements LibraryStore {
       where: 'id = ?',
       whereArgs: [id],
     );
+    // Many covers can arrive in a row (a mirror fetching a library's): the screens are told once, shortly after the
+    // last. A debounce, not a retry.
+    _coverChanged?.cancel();
+    _coverChanged = Timer(const Duration(milliseconds: 400), () {
+      _coverChanged = null;
+      _changes.add(null);
+    });
   }
+
+  Timer? _coverChanged;
 
   @override
   Future<void> markWorkSynced(int id, String hash) async {

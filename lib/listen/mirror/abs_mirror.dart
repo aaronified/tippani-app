@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import '../../library/library_store.dart';
 import '../../library/models.dart';
 import '../abs/abs_client.dart';
+import '../abs/abs_models.dart';
 import 'edition_store.dart';
 import 'match.dart';
 
@@ -174,6 +177,81 @@ class AbsMirror {
       alreadyThere: already,
       missing: missing,
       possibleDuplicates: dupes,
+    );
+  }
+
+  /// What Audiobookshelf knows about the books this mirror added, put on their works: the cover (kept on the phone
+  /// through [keepPicture]) and the details (description, genres, publisher, ISBN, subtitle, series and narrator).
+  /// Only what the work has not got: a cover or details that came from the Tippani server are never replaced.
+  ///
+  /// At most [limit] books a call, so opening the app does not spend minutes on a large library; each call takes
+  /// the next ones, and [onProgress] hears how many are done. Returns how many books still need a look.
+  Future<int> fillMetadata(
+    AbsClient client, {
+    required Future<String> Function(Uint8List bytes, String fileName)
+    keepPicture,
+    int limit = 40,
+    void Function(int done)? onProgress,
+  }) async {
+    var done = 0;
+    var left = 0;
+    for (final e in await editions.forSource(sourceId)) {
+      if (e.state == EditionState.missing) continue;
+      final w = await library.work(e.workId);
+      if (w == null) continue;
+      final needsCover = w.cover.isEmpty;
+      final needsDetails = w.details.isEmpty;
+      if (!needsCover && !needsDetails) continue;
+      // asked once a session: a book with no cover there would take a place in every call otherwise
+      if (_tried.contains(e.remoteId)) continue;
+      if (done >= limit) {
+        left++;
+        continue;
+      }
+      done++;
+      _tried.add(e.remoteId);
+      if (needsDetails) {
+        try {
+          final d = await client.book(e.remoteId);
+          await library.setWorkDetails(w.id, _detailsOf(d));
+        } on AbsException {
+          // the details of the next opening
+        }
+      }
+      if (needsCover) {
+        final bytes = await client.coverBytes(e.remoteId);
+        if (bytes != null) {
+          await library.setWorkCover(
+            w.id,
+            await keepPicture(bytes, 'cover.webp'),
+          );
+        }
+      }
+      onProgress?.call(done);
+    }
+    return left;
+  }
+
+  final _tried = <String>{};
+
+  static WorkDetails _detailsOf(AbsBookDetail d) {
+    final b = d.book;
+    final series = b.series.isEmpty
+        ? ''
+        : b.seriesSequence.isEmpty
+        ? b.series
+        : '${b.series} #${b.seriesSequence}';
+    return WorkDetails(
+      description: d.description,
+      genres: d.genres,
+      publisher: d.publisher,
+      isbn: b.isbn,
+      subtitle: b.subtitle,
+      series: series,
+      cast: [
+        if (b.narrator.isNotEmpty)
+          CastMember(character: 'Narrator', actor: b.narrator),
+      ],
     );
   }
 

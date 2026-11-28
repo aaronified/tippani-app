@@ -6,6 +6,8 @@ import '../settings/preference_scope.dart';
 import '../l10n/l10n.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../listen/listen_scope.dart';
+import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
 import 'shelf_card.dart';
 import '../theme/tabler.dart';
@@ -180,6 +182,7 @@ class WorksView extends StatefulWidget {
     required this.works,
     required this.onOpen,
     required this.sectionKey,
+    this.quoteCounts = const {},
     this.prefs,
     this.selected = const {},
     this.onLongPress,
@@ -187,6 +190,9 @@ class WorksView extends StatefulWidget {
 
   final List<Work> works;
   final ValueChanged<Work> onOpen;
+
+  /// How many quotes each work has, by id: shown on its row.
+  final Map<int, int> quoteCounts;
 
   /// The ids picked while selecting many, shown marked; [onLongPress] starts or extends that.
   final Set<int> selected;
@@ -209,6 +215,43 @@ class _WorksViewState extends State<WorksView> {
   bool _grid = false;
   int _columns = 3;
   SharedPreferences? _p;
+
+  /// The works that have an audiobook, a book file or a video on a source, read from the edition store.
+  Set<int> _audio = const {};
+  Set<int> _file = const {};
+  Set<int> _video = const {};
+  EditionStore? _editions;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = ListenScope.of(context)?.editions;
+    if (store != _editions) {
+      _editions = store;
+      _readEditions();
+    }
+  }
+
+  @override
+  void didUpdateWidget(WorksView old) {
+    super.didUpdateWidget(old);
+    // a run of the mirror changes the library, which brings new works to this widget
+    if (old.works.length != widget.works.length) _readEditions();
+  }
+
+  Future<void> _readEditions() async {
+    final store = _editions;
+    if (store == null) return;
+    final audio = await store.workIdsWith(EditionType.audio);
+    final file = await store.workIdsWith(EditionType.file);
+    final video = await store.workIdsWith(EditionType.video);
+    if (!mounted) return;
+    setState(() {
+      _audio = audio;
+      _file = file;
+      _video = video;
+    });
+  }
 
   String _k(String name) =>
       PreferenceScope.instance.key(PrefKeys.library(widget.sectionKey, name));
@@ -469,6 +512,12 @@ class _WorksViewState extends State<WorksView> {
             for (final w in g.works)
               WorkTile(
                 work: w,
+                forms: WorkForms(
+                  quotes: widget.quoteCounts[w.id] ?? 0,
+                  audio: _audio.contains(w.id),
+                  file: _file.contains(w.id),
+                  video: _video.contains(w.id),
+                ),
                 selected: widget.selected.contains(w.id),
                 onLongPress: widget.onLongPress == null
                     ? null

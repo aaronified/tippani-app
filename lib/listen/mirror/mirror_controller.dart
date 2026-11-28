@@ -16,6 +16,7 @@ class MirrorController extends ChangeNotifier {
     required this.abs,
     required this.mirror,
     required this.editions,
+    this.keepPicture,
     this._prefs,
     PreferenceScope? scope,
   }) : _scope = scope ?? PreferenceScope.instance;
@@ -23,6 +24,9 @@ class MirrorController extends ChangeNotifier {
   final AbsAccount abs;
   final AbsMirror mirror;
   final EditionStore editions;
+
+  /// Keeps a cover on the phone and names it; with none, covers are not fetched.
+  final Future<String> Function(Uint8List bytes, String fileName)? keepPicture;
   SharedPreferences? _prefs;
   final PreferenceScope _scope;
 
@@ -81,6 +85,16 @@ class MirrorController extends ChangeNotifier {
           notifyListeners();
         },
       );
+      // what the books are called, who wrote them and what they look like comes after the list, so the list is there
+      // first; a call takes the next few dozen, and the next opening takes the rest
+      final keep = keepPicture;
+      if (keep != null) {
+        var left = 1;
+        var rounds = 0;
+        while (left > 0 && rounds++ < 20) {
+          left = await mirror.fillMetadata(client, keepPicture: keep);
+        }
+      }
     } on AbsException catch (e) {
       _error = e;
     } finally {

@@ -125,13 +125,22 @@ class QuoteTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: SurfaceCard(
-        color: selected ? scheme.secondaryContainer : null,
+        // On a plain look (no material in the card slot) the card is a step lighter than the page and has an edge,
+        // so it reads as a card; where the account has a material, that is the card's face.
+        color: selected
+            ? scheme.secondaryContainer
+            : materialLookOf(context).drawn('card')
+            ? null
+            : scheme.surfaceContainerHigh,
         shape: selected
             ? RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: scheme.primary, width: 2),
               )
-            : null,
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
@@ -334,6 +343,82 @@ class _CardActions extends StatelessWidget {
   }
 }
 
+/// Which forms of a work the reader has: an audiobook or a video on a source, a book file, and how many quotes.
+/// What the row's chips say; null on a row that does not show them.
+class WorkForms {
+  const WorkForms({
+    this.quotes = 0,
+    this.audio = false,
+    this.file = false,
+    this.video = false,
+  });
+
+  final int quotes;
+  final bool audio, file, video;
+}
+
+/// The chips under a work's title: for a book, Audiobook and Book file where it has them and Quotes with the number;
+/// for a film or show, whether the video is on Jellyfin or the entry is only quotes. Words, not colours alone.
+class WorkFormsRow extends StatelessWidget {
+  const WorkFormsRow({super.key, required this.work, required this.forms});
+
+  final Work work;
+  final WorkForms forms;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <(IconData, String)>[
+      if (forms.audio)
+        (Icons.headphones, context.tr('app.library.form_audiobook')),
+      if (forms.file) (Ti.book2, context.tr('app.library.form_file')),
+      if (forms.video) (Ti.movie, context.tr('app.library.form_video')),
+      if (work.kind != WorkKind.book && !forms.video)
+        (
+          Ti.quote,
+          forms.quotes > 0
+              ? context.tr('app.library.form_quotes_only_n', {
+                  'n': forms.quotes,
+                })
+              : context.tr('app.library.form_quotes_only'),
+        )
+      else
+        (
+          Ti.quote,
+          forms.quotes > 0
+              ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
+              : context.tr('app.library.form_no_quotes'),
+        ),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: scheme.onSecondaryContainer);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final c in chips)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(c.$1, size: 14, color: scheme.onSecondaryContainer),
+                  const SizedBox(width: 4),
+                  Text(c.$2, style: style),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A work in a list: its cover (or a monogram on a colour taken from its title, where it has none), the title,
 /// who made it and what kind it is.
 class WorkTile extends StatelessWidget {
@@ -343,10 +428,14 @@ class WorkTile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.forms,
   });
 
   final Work work;
   final VoidCallback onTap;
+
+  /// What forms of it the reader has, as chips under the title; null leaves them out.
+  final WorkForms? forms;
 
   /// Starts selecting this work.
   final VoidCallback? onLongPress;
@@ -420,6 +509,10 @@ class WorkTile extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
+                      if (forms != null) ...[
+                        WorkFormsRow(work: work, forms: forms!),
+                        const SizedBox(height: 6),
+                      ],
                       Text(
                         workKindLabel(work.kind).toUpperCase(),
                         style: theme.textTheme.labelSmall?.copyWith(
