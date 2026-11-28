@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-28
+
 ### Added
 
 - The player asks to show its notification: the first time a book plays on Android 13 or newer, the app asks for permission to show the player on the lock screen and in the shade. Playing and Android Auto work if you say no; only the notification is hidden.
