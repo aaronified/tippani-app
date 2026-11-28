@@ -16,9 +16,18 @@ The native half of audiobook playback. It plays with no Flutter engine running, 
 | `BrowseHost.kt` | The service side: answers Media3's browse and search callbacks from `BrowseTree`, maps a `Node` to a `MediaItem` (cover, author, played bar), and starts a tapped or spoken book through `ListenEngine.play`. |
 | `ListenGraph.kt` | The process-wide store and one `AbsNet`, so the service and the channel share one refresh mutex. |
 | `ListenChannel.kt` | The Flutter channels and `ListenHub`, which starts the service when a call arrives with none running. The contract is in `lib/listen/README.md`, "The native player". |
+| `DownloadModels.kt` | A download's records (`DlRecord`, `DlTrack`), `DownloadPlan.parse` (reads `GET /api/items/{id}?expanded=1`) and `DownloadStore`, which keeps them in the same SharedPreferences as the rest. |
+| `DownloadManager.kt` | The transfer loop: one book at a time into `filesDir/listen/abs/<itemId>/<index>.<ext>`, each file as `.part` until its length equals the reported size, resumed with `Range`, never evicted. Honours Wi-Fi only, the storage ceiling and a full disk. It knows nothing of Android: the HTTP transport, the disk and the network state are interfaces, so the tests drive it with a MockWebServer and a temp folder. |
+| `DownloadJobService.kt` | `DownloadJobs.schedule` and the `JobService` that runs the queue. On Android 14 and later it is a user-initiated data transfer job with its notification, not a foreground service; if the system refuses that (the app is not visible), an ordinary job with the same network rule. |
+| `DownloadGraph.kt` | The one `DownloadManager` and `LocalSessions` for the process, and `SendThrottle` (at most one list a second). |
+| `DownloadChannel.kt` | The download methods on the player's MethodChannel and the `listen_downloads` EventChannel. |
+| `LocalSessions.kt` | The sessions made while playing downloaded files: kept on the phone, sent with `POST /api/session/local` on events only, once each by id, deleted when ABS answers 200. |
+
+A book that is complete on disk plays from its files (`playMethod: "local"`) with no server session; `ListenEngine` writes its progress to the native store and to a local session. Only a complete book plays locally; a download in progress streams.
 
 Strings for the notification and Android Auto are in `res/values/strings.xml` and `res/values-bn/strings.xml`. The unit tests are in `android/app/src/test/kotlin/.../listen/`.
 
+Nothing here logs a token, a password or a header. Not built yet: the rolling buffer, the PCM tap, clips, Whisper, widgets and the four-tab Android Auto tree.
 ## The browse tree
 
 The root has four tabs, in this order: **Continue** (items in progress, most recent first), **Recent** (the "recently added" shelf of each book library, newest first), **Libraries** and **Downloads**. There is no Bookmarks tab. Under Libraries there is one folder per book library (podcast libraries are skipped), and in it Authors, Series, Collections and Discovery.

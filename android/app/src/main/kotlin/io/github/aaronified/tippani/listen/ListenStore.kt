@@ -69,11 +69,19 @@ data class ListenSettings(
     val disableAutoRewind: Boolean = false,
     val disableFade: Boolean = false,
     val chapterTrack: Boolean = false,
+    /// Downloads wait for an unmetered network.
+    val wifiOnly: Boolean = true,
+    /// A download that would take all downloads above this many bytes is refused. 0 or less: no ceiling.
+    val storageCeilingBytes: Long = 5L * 1024 * 1024 * 1024,
+    /// A downloaded book is deleted when it has been listened to the end.
+    val deleteAfterFinishing: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("jumpBackSeconds", jumpBackSeconds).put("jumpForwardSeconds", jumpForwardSeconds)
         .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
         .put("chapterTrack", chapterTrack)
+        .put("wifiOnly", wifiOnly).put("storageCeilingBytes", storageCeilingBytes)
+        .put("deleteAfterFinishing", deleteAfterFinishing)
 
     companion object {
         fun fromJson(j: JSONObject): ListenSettings {
@@ -84,6 +92,9 @@ data class ListenSettings(
                 disableAutoRewind = j.optBoolean("disableAutoRewind", d.disableAutoRewind),
                 disableFade = j.optBoolean("disableFade", d.disableFade),
                 chapterTrack = j.optBoolean("chapterTrack", d.chapterTrack),
+                wifiOnly = j.optBoolean("wifiOnly", d.wifiOnly),
+                storageCeilingBytes = j.optLong("storageCeilingBytes", d.storageCeilingBytes),
+                deleteAfterFinishing = j.optBoolean("deleteAfterFinishing", d.deleteAfterFinishing),
             )
         }
     }

@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- A manual audiobook download is a user-initiated data transfer job (Android 14 and later), not a service. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <!-- No storage permission: backups and the log live in the app's own storage, the Downloads copy goes
          through MediaStore, and an update downloads into the app's own storage. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
@@ -20,6 +22,8 @@
          http address that is not on a private network (lib/settings/server_url.dart, isRiskyCleartext). -->
     <application
         android:usesCleartextTraffic="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:label="Tippani"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -80,6 +84,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- Runs the audiobook download queue (listen/DownloadJobService). Only the system binds to it. -->
+        <service
+            android:name=".listen.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Headset and steering-wheel buttons reach the service through this when the app is not running. -->
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"

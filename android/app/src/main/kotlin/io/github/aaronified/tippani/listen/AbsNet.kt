@@ -226,6 +226,15 @@ class AbsNet(
         return out
     }
 
+    /// `GET /api/items/{id}?expanded=1`: the item with its tracks, audio files and chapters, for a download.
+    suspend fun expandedItem(itemId: String): JSONObject =
+        obj(authed("GET", "/api/items/$itemId?expanded=1")) ?: throw AbsError(AbsFailure.SERVER)
+
+    /// Sends a listening session made from files on the phone. ABS answers a bare `OK` with 200; anything
+    /// else throws, and the caller keeps the session.
+    suspend fun uploadLocalSession(session: JSONObject) {
+        authed("POST", "/api/session/local", session)
+    }
     /// An authorised GET answered as text, for the browse tree (a 401 refreshes once, as for every call).
     suspend fun get(path: String): String = authed("GET", path)
 

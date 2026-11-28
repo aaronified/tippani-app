@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6 to 11 (android:fullBackupContent). Everything is backed up as before except what is listed:
+     downloaded audiobooks, the listen preference file, and the Keystore-wrapped Audiobookshelf sign-in, which is
+     useless on another phone. -->
+<full-backup-content>
+    <exclude domain="file" path="listen" />
+    <exclude domain="sharedpref" path="listen_native.xml" />
+    <exclude domain="sharedpref" path="abs_vault.xml" />
+</full-backup-content>

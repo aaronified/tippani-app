@@ -56,6 +56,7 @@ class ListenService : MediaLibraryService() {
         val store = ListenGraph.store(this)
         engine = ListenEngine(this, store, ListenGraph.net(this))
         browse = BrowseHost(this, engine, store)
+        DownloadGraph.installBrowseSource(this)
         presses = MediaButtonPresses(Handler(Looper.getMainLooper())) { n -> onPresses(n) }
         val s = MediaLibrarySession.Builder(this, engine.player, callback).build()
         session = s

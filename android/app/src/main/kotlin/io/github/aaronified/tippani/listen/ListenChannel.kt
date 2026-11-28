@@ -88,6 +88,7 @@ object ListenChannel {
                 ListenHub.setSink(null)
             }
         })
+        DownloadChannel.register(messenger, app)
         MethodChannel(messenger, METHODS).setMethodCallHandler { call, result ->
             try {
                 handle(app, call, result)
@@ -186,16 +187,19 @@ object ListenChannel {
             }
             "setSettings" -> {
                 val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
-                val j = JSONObject()
+                // Keys Dart leaves out keep their stored value (the download settings come separately).
+                val j = store.settings.toJson()
                 for ((k, v) in args) if (k is String && v != null) j.put(k, v)
                 val s = ListenSettings.fromJson(j)
                 store.settings = s
                 // Applies to a running engine; with none, the service reads the stored settings when it starts.
                 result.success(true)
                 ListenHub.withEngineIfRunning { it.setSettings(s) }
+                // Wi-Fi only may have changed under a waiting download.
+                if (DownloadGraph.manager(app).hasWork()) DownloadJobs.schedule(app)
             }
             "snapshot" -> result.success(ListenHub.snapshot())
-            else -> result.notImplemented()
+            else -> if (!DownloadChannel.handle(app, call, result)) result.notImplemented()
         }
     }
 
