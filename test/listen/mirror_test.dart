@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tippani/library/models.dart';
@@ -77,6 +79,62 @@ void main() {
       expect(e.type, EditionType.audio);
       expect(e.remoteId, 'li-1');
       expect(e.matchedBy, 'created');
+    });
+
+    test(
+      'fills in the cover and the details from Audiobookshelf, once',
+      () async {
+        await mirror.run(client, ['lib-1']);
+        final kept = <String>[];
+        Future<String> keep(Uint8List bytes, String name) async {
+          kept.add('$name:${bytes.length}');
+          return 'aaaaaaaaaaaaaaaa.webp';
+        }
+
+        final left = await mirror.fillMetadata(client, keepPicture: keep);
+        expect(left, 0);
+        final w = (await library.works()).single;
+        expect(w.cover, 'aaaaaaaaaaaaaaaa.webp');
+        expect(kept, ['cover.webp:4']);
+        expect(w.details.isEmpty, isFalse);
+        // asked once a session: the second call has nothing to do
+        await mirror.fillMetadata(client, keepPicture: keep);
+        expect(kept, hasLength(1));
+      },
+    );
+
+    test(
+      'a book with no cover on the server keeps the details and no cover',
+      () async {
+        server.coverMissing = true;
+        await mirror.run(client, ['lib-1']);
+        var asked = 0;
+        await mirror.fillMetadata(
+          client,
+          keepPicture: (b, n) async {
+            asked++;
+            return 'bbbbbbbbbbbbbbbb.webp';
+          },
+        );
+        expect(asked, 0);
+        expect((await library.works()).single.cover, '');
+      },
+    );
+
+    test('a cover the work already has is not replaced', () async {
+      await mirror.run(client, ['lib-1']);
+      final w = (await library.works()).single;
+      await library.setWorkCover(w.id, 'cccccccccccccccc.jpg');
+      var asked = 0;
+      await mirror.fillMetadata(
+        client,
+        keepPicture: (b, n) async {
+          asked++;
+          return 'x';
+        },
+      );
+      expect(asked, 0);
+      expect((await library.work(w.id))!.cover, 'cccccccccccccccc.jpg');
     });
 
     test('a second run creates nothing new', () async {

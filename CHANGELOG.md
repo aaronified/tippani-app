@@ -11,6 +11,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Audiobookshelf books get their pictures and details: a book the app adds from Audiobookshelf now gets its cover and its description, genres, publisher, ISBN, subtitle, series and narrator from Audiobookshelf, a few dozen at a time each time the app opens, so a large library fills in over a few openings. A cover or details that came from your Tippani server are never replaced.
+- Each book, film and show in the Library says which forms you have: Audiobook where there is one on Audiobookshelf, Book file where there is one, Video on Jellyfin for a film or show whose video file is there, Quotes with how many, and Quotes only for a film or show that is only quotes.
+- The Library's cards can be seen on the plain look too: a step lighter than the page with an edge. With a material chosen under Server, Materials, the card keeps that material.
 - The Server tab has tabs, one per server: Tippani, and Audiobookshelf beside it. The Audiobookshelf tab holds the address and sign-in (with the browser sign-in), then opening your library, downloads, bookmarks and listening settings. It replaces Settings, Libraries, which is gone. Grimmory and Jellyfin will be tabs beside it.
 - The Now playing widget looks like the Audiobookshelf app's: a 4x1 strip on one accent block with the cover on the left, the author and title, and jump back, play or pause and jump forward under them, with the app's small mark in the corner. It also goes on the lock screen. Ours adds the chapter next to the author and a Bookmark button. The old two-size layout is gone.
 - The Bookmark widget is now 4x2 instead of 1x1: the book, one big Bookmark button, and your last bookmark (where it is, and its words once they are ready). A 1x1 Bookmark widget already on your home screen becomes this one.

@@ -419,6 +419,7 @@ class Harness {
             abs: abs,
             mirror: AbsMirror(library: library, editions: editions),
             editions: editions,
+            keepPicture: covers.keepLocal,
           );
     final importService = PairedImportService(controller);
     final bookmarkPipeline = BookmarkPipeline(

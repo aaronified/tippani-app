@@ -307,6 +307,16 @@ class MemoryLibrary implements LibraryStore {
   }
 
   @override
+  Future<Map<int, int>> quoteCounts() async {
+    final m = <int, int>{};
+    for (final q in _quotes.values) {
+      final w = q.workId;
+      if (w != null) m[w] = (m[w] ?? 0) + 1;
+    }
+    return m;
+  }
+
+  @override
   Future<LibraryCounts> counts() async => LibraryCounts(
     works: _works.length,
     quotes: _quotes.length,
