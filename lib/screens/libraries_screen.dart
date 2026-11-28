@@ -34,7 +34,7 @@ class LibrariesScreen extends StatelessWidget {
               ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => AbsScreen(abs: kit.abs),
+                  builder: (_) => AbsScreen(abs: kit.abs, kit: kit),
                 ),
               ),
             ),
