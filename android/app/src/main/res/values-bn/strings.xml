@@ -28,4 +28,20 @@
         <item quantity="one">%1$dটি</item>
         <item quantity="other">%1$dটি</item>
     </plurals>
+    <string name="widget_now_playing_label">এখন চলছে</string>
+    <string name="widget_now_playing_description">যে অডিওবুক শুনছেন, সঙ্গে চালানো, পিছনে-সামনে যাওয়া আর বুকমার্কের বোতাম</string>
+    <string name="widget_bookmark_label">বুকমার্ক</string>
+    <string name="widget_bookmark_description">অডিওবুকে যেখানে পৌঁছেছেন সেই জায়গা বুকমার্ক করে</string>
+    <string name="widget_play">চালান</string>
+    <string name="widget_pause">থামান</string>
+    <string name="widget_jump_back">পিছনে যান</string>
+    <string name="widget_jump_forward">সামনে যান</string>
+    <string name="widget_cover">বইয়ের প্রচ্ছদ</string>
+    <string name="widget_sign_in">সাইন ইন করতে টিপ্পণী খুলুন</string>
+    <string name="widget_nothing_playing">কিছু চলছে না</string>
+    <string name="widget_pick_a_book">টিপ্পণীতে একটি বই বেছে নিন</string>
+    <string name="widget_bookmarked_at">%1$s-এ বুকমার্ক করা হয়েছে</string>
+    <string name="widget_nothing_to_bookmark">বুকমার্ক করার মতো কিছু চলছে না</string>
+    <string name="widget_preview_title">The Hobbit</string>
+    <string name="widget_preview_subtitle">Chapter 3 · J. R. R. Tolkien</string>
 </resources>
