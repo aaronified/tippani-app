@@ -226,6 +226,9 @@ class AbsNet(
         return out
     }
 
+    /// An authorised GET answered as text, for the browse tree (a 401 refreshes once, as for every call).
+    suspend fun get(path: String): String = authed("GET", path)
+
     // ---- streaming
 
     /// A client for ExoPlayer: every request to the server carries the current access token in a header
