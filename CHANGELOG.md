@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The app opens again: version 0.11.0 closed the moment it opened on every phone, because the shrinking step of the release build removed a piece the transcription job needs to start. A rule now keeps it, and the release is checked for it before it is published.
+
 ## [0.11.0] - 2026-11-28
 
 ### Added

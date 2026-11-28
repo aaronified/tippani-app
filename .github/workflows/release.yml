@@ -258,6 +258,19 @@ jobs:
             --build-name="${TAG#app-v}" \
             --build-number=${{ github.run_number }}
 
+      # R8 shrinks the release build, and a debug build (the one CI runs) is not shrunk, so a keep rule that is
+      # missing only shows in a release APK, as an app that closes the moment it opens (0.11.0: WorkManager's
+      # database constructor was removed). R8 lists everything it removed in usage.txt, so check that the
+      # constructor is not in it.
+      - name: Check R8 kept the WorkManager database
+        run: |
+          usage=build/app/outputs/mapping/release/usage.txt
+          test -f "$usage" || { echo "no R8 usage report: was the build shrunk?"; exit 1; }
+          if awk '/^androidx\.work\.impl\.WorkDatabase_Impl:/{f=1;next} /^[a-z]/{f=0} f' "$usage" | grep -q '<init>()'; then
+            echo "R8 removed WorkDatabase_Impl's constructor: the app would crash on opening (android/app/proguard-rules.pro)"
+            exit 1
+          fi
+
       # If AGP ever ignored the injected properties, the build above would still succeed, quietly signed with the
       # debug key. An APK like that cannot upgrade an installed release, and whoever installs it cannot upgrade
       # to the next one. So compare certificates before publishing.
