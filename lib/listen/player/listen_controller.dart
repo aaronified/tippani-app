@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../abs/abs_client.dart';
 import '../abs/abs_token_store.dart';
+import 'bookmark_clip.dart';
 import 'download_state.dart';
 import 'listen_backend.dart';
 import 'player_state.dart';
@@ -22,12 +23,18 @@ class ListenController extends ChangeNotifier {
       _onDownloads,
       onError: (_) {},
     );
+    _bookmarkSub = _backend.bookmarkStates.listen(
+      _onBookmarks,
+      onError: (_) {},
+    );
   }
 
   final ListenBackend _backend;
   final DateTime Function() _now;
   StreamSubscription<Object?>? _sub;
   StreamSubscription<Object?>? _downloadSub;
+  StreamSubscription<Object?>? _bookmarkSub;
+  List<BookmarkClip> _bookmarks = const [];
   List<DownloadItem> _downloads = const [];
   PlayerState? _state;
   bool _disposed = false;
@@ -49,6 +56,63 @@ class ListenController extends ChangeNotifier {
       if (d.itemId == itemId) return d;
     }
     return null;
+  }
+
+  /// The audiobook bookmarks on this phone, with their clips and words.
+  List<BookmarkClip> get bookmarks => _bookmarks;
+
+  /// How many are still waiting for their words.
+  int get waitingForWords => _bookmarks.where((b) => b.waitingForWords).length;
+
+  void _onBookmarks(Object? raw) {
+    if (_disposed) return;
+    _bookmarks = BookmarkClip.listFrom(raw);
+    notifyListeners();
+  }
+
+  Future<void> refreshBookmarks() async {
+    try {
+      _onBookmarks(await _backend.call('bookmarks'));
+    } on PlatformException {
+      // none
+    } on MissingPluginException {
+      // a test, or a build without clips
+    }
+  }
+
+  /// Asks the native side to put words to the waiting clips now, under its own gates (battery, playback,
+  /// heat). Says how many it did and why it stopped.
+  Future<TranscribeOutcome> transcribePending() async {
+    try {
+      return TranscribeOutcome.fromMap(
+        await _backend.call('transcribePending'),
+      );
+    } on PlatformException {
+      return const TranscribeOutcome(refused: 'no_engine');
+    } on MissingPluginException {
+      return const TranscribeOutcome(refused: 'no_engine');
+    }
+  }
+
+  Future<void> transcribeNow(String uuid) =>
+      _do('transcribeNow', {'uuid': uuid});
+
+  /// Tells the native side the one-quote file for [uuid] is in Pending imports.
+  Future<void> markQueued(String uuid) => _do('markQueued', {'uuid': uuid});
+
+  /// Deletes the clip and its words. The Audiobookshelf bookmark stays.
+  Future<void> deleteClip(String uuid) => _do('deleteClip', {'uuid': uuid});
+
+  /// What the phone can do about words: `ondevice`, `online_only` or `none`.
+  Future<String> speechAvailability() async {
+    try {
+      final r = await _backend.call('speechAvailability');
+      return r is String ? r : 'none';
+    } on PlatformException {
+      return 'none';
+    } on MissingPluginException {
+      return 'none';
+    }
   }
 
   void _onDownloads(Object? raw) {
@@ -195,6 +259,7 @@ class ListenController extends ChangeNotifier {
     _disposed = true;
     _sub?.cancel();
     _downloadSub?.cancel();
+    _bookmarkSub?.cancel();
     super.dispose();
   }
 }

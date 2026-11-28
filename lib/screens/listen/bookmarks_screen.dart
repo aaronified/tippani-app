@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/l10n.dart';
+import '../../listen/listen_kit.dart';
+import '../../listen/player/bookmark_clip.dart';
+import '../../theme/material_surface.dart';
+import '../../theme/tabler.dart';
+import 'listen_format.dart';
+
+/// The words for where a bookmark has got to. Pure, so each is tested.
+String bookmarkStageToken(BookmarkStage s) => switch (s) {
+  BookmarkStage.pending => 'app.listen.bm_pending',
+  BookmarkStage.clipped => 'app.listen.bm_clipped',
+  BookmarkStage.transcribed => 'app.listen.bm_transcribed',
+  BookmarkStage.queued => 'app.listen.bm_queued',
+  BookmarkStage.titled => 'app.listen.bm_titled',
+};
+
+/// Settings > Libraries > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what
+/// is left to do for each. A transcript is text of a book, so each has Delete clip and words.
+class BookmarksScreen extends StatelessWidget {
+  const BookmarksScreen({super.key, required this.kit});
+
+  final ListenKit kit;
+
+  Future<void> _delete(BuildContext context, BookmarkClip b) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('app.listen.bm_delete')),
+        content: Text(context.tr('app.listen.bm_delete_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.tr('common.action.cancel.label')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.tr('app.listen.remove')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await kit.player.deleteClip(b.uuid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: kit.player,
+      builder: (context, _) {
+        final list = kit.player.bookmarks;
+        return Scaffold(
+          appBar: ShellAppBar(
+            title: Text(
+              context.tr('app.listen.bookmarks_count', {'n': list.length}),
+            ),
+          ),
+          body: list.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      context.tr('app.listen.bm_none'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : ListView(
+                  children: [
+                    for (final b in list)
+                      ListTile(
+                        leading: const Icon(Ti.bookmark),
+                        title: Text(
+                          b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${clock(b.position)}'
+                              '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
+                            ),
+                            Text(context.tr(bookmarkStageToken(b.stage))),
+                            if (b.hasWords)
+                              Text(
+                                b.transcript,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            if (b.transcribeError != null && b.waitingForWords)
+                              Text(
+                                context.tr('app.listen.bm_error'),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                          ],
+                        ),
+                        isThreeLine: true,
+                        trailing: b.hasClip || b.hasWords
+                            ? IconButton(
+                                tooltip: context.tr('app.listen.bm_delete'),
+                                icon: const Icon(Ti.trash),
+                                onPressed: () => _delete(context, b),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
