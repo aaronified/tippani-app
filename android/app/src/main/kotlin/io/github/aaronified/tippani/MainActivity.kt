@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import io.github.aaronified.tippani.listen.ListenChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -45,6 +46,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AbsVault.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        ListenChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         launchLink = linkOf(intent)
         links = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

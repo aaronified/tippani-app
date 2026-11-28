@@ -1,0 +1,161 @@
+package io.github.aaronified.tippani.listen
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/// A string key-value store. SharedPreferences in the app, a map in a test.
+interface KeyValue {
+    fun get(key: String): String?
+    fun put(key: String, value: String)
+    fun remove(key: String)
+}
+
+class PrefsKeyValue(context: Context) : KeyValue {
+    private val prefs = context.applicationContext.getSharedPreferences("listen_native", Context.MODE_PRIVATE)
+    override fun get(key: String): String? = prefs.getString(key, null)
+    override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    override fun remove(key: String) = prefs.edit().remove(key).apply()
+}
+
+/// A bookmark waiting to be sent. Identified by (itemId, time): a second press in the same second replaces it.
+data class PendingBookmark(val itemId: String, val time: Int, val title: String, val createdAt: Long)
+
+/// Bookmarks pressed while offline or while ABS failed, kept until they are sent. Idempotent by time, because
+/// ABS keys a bookmark by it.
+class BookmarkQueue(private val kv: KeyValue) {
+    @Synchronized
+    fun all(): List<PendingBookmark> {
+        val text = kv.get(KEY) ?: return emptyList()
+        return try {
+            val a = JSONArray(text)
+            (0 until a.length()).mapNotNull { i ->
+                a.optJSONObject(i)?.let {
+                    PendingBookmark(it.optString("itemId"), it.optInt("time"), it.optString("title"), it.optLong("createdAt"))
+                }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    @Synchronized
+    fun add(b: PendingBookmark) {
+        save(all().filterNot { it.itemId == b.itemId && it.time == b.time } + b)
+    }
+
+    @Synchronized
+    fun remove(b: PendingBookmark) {
+        save(all().filterNot { it.itemId == b.itemId && it.time == b.time })
+    }
+
+    private fun save(list: List<PendingBookmark>) {
+        val a = JSONArray()
+        for (b in list) {
+            a.put(JSONObject().put("itemId", b.itemId).put("time", b.time).put("title", b.title).put("createdAt", b.createdAt))
+        }
+        kv.put(KEY, a.toString())
+    }
+
+    private companion object {
+        const val KEY = "bookmarks.pending"
+    }
+}
+
+/// The player settings Dart pushes with `setSettings`.
+data class ListenSettings(
+    val jumpBackSeconds: Int = 10,
+    val jumpForwardSeconds: Int = 10,
+    val disableAutoRewind: Boolean = false,
+    val disableFade: Boolean = false,
+    val chapterTrack: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("jumpBackSeconds", jumpBackSeconds).put("jumpForwardSeconds", jumpForwardSeconds)
+        .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
+        .put("chapterTrack", chapterTrack)
+
+    companion object {
+        fun fromJson(j: JSONObject): ListenSettings {
+            val d = ListenSettings()
+            return ListenSettings(
+                jumpBackSeconds = j.optInt("jumpBackSeconds", d.jumpBackSeconds).coerceIn(1, 600),
+                jumpForwardSeconds = j.optInt("jumpForwardSeconds", d.jumpForwardSeconds).coerceIn(1, 600),
+                disableAutoRewind = j.optBoolean("disableAutoRewind", d.disableAutoRewind),
+                disableFade = j.optBoolean("disableFade", d.disableFade),
+                chapterTrack = j.optBoolean("chapterTrack", d.chapterTrack),
+            )
+        }
+    }
+}
+
+/// What the service needs to start with no network and no Dart: the last book, with its chapters and files.
+data class LastBook(
+    val itemId: String,
+    val title: String,
+    val author: String,
+    val coverUrl: String?,
+    val position: Double,
+    val duration: Double,
+    val chapters: List<Chapter>,
+    val tracks: List<AbsTrackInfo>,
+    val playMethod: String,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("itemId", itemId).put("title", title).put("author", author).put("coverUrl", coverUrl ?: JSONObject.NULL)
+        .put("position", position).put("duration", duration).put("playMethod", playMethod)
+        .put("chapters", JSONArray().also { a ->
+            chapters.forEach { a.put(JSONObject().put("title", it.title).put("start", it.start).put("end", it.end)) }
+        })
+        .put("tracks", JSONArray().also { a ->
+            tracks.forEach {
+                a.put(
+                    JSONObject().put("index", it.index).put("contentUrl", it.contentUrl).put("mimeType", it.mimeType)
+                        .put("offset", it.offset).put("duration", it.duration),
+                )
+            }
+        })
+
+    companion object {
+        fun fromJson(j: JSONObject): LastBook {
+            val chapters = j.optJSONArray("chapters")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONObject(i)?.let { Chapter(it.optString("title"), it.optDouble("start"), it.optDouble("end")) }
+                }
+            } ?: emptyList()
+            val tracks = j.optJSONArray("tracks")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONObject(i)?.let {
+                        AbsTrackInfo(it.optInt("index"), it.optString("contentUrl"), it.optString("mimeType"), it.optDouble("offset"), it.optDouble("duration"))
+                    }
+                }
+            } ?: emptyList()
+            return LastBook(
+                j.optString("itemId"), j.optString("title"), j.optString("author"),
+                if (j.isNull("coverUrl")) null else j.optString("coverUrl").ifEmpty { null },
+                j.optDouble("position", 0.0), j.optDouble("duration", 0.0), chapters, tracks, j.optString("playMethod", "direct"),
+            )
+        }
+    }
+}
+
+/// The small native store: active account, settings, last book, the pending-bookmark queue.
+class ListenStore(val kv: KeyValue) {
+    val bookmarks = BookmarkQueue(kv)
+
+    var account: String?
+        get() = kv.get("account")?.ifEmpty { null }
+        set(v) = if (v == null) kv.remove("account") else kv.put("account", v)
+
+    var settings: ListenSettings
+        get() = kv.get("settings")?.let { runCatching { ListenSettings.fromJson(JSONObject(it)) }.getOrNull() } ?: ListenSettings()
+        set(v) = kv.put("settings", v.toJson().toString())
+
+    var lastBook: LastBook?
+        get() = kv.get("lastBook")?.let { runCatching { LastBook.fromJson(JSONObject(it)) }.getOrNull() }
+        set(v) = if (v == null) kv.remove("lastBook") else kv.put("lastBook", v.toJson().toString())
+
+    /// A stable id for this install, sent to ABS as the device id.
+    fun deviceId(): String =
+        kv.get("deviceId") ?: java.util.UUID.randomUUID().toString().also { kv.put("deviceId", it) }
+}

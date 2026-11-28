@@ -4,6 +4,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only to say a quote (Say a quote): the phone's speech service listens; the app keeps no recording. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The audiobook player (listen/ListenService): a foreground media service, a wake lock while it streams,
+         the network state to pick the sync rate and to send waiting bookmarks, and the notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- No storage permission: backups and the log live in the app's own storage, the Downloads copy goes
          through MediaStore, and an update downloads into the app's own storage. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
@@ -57,6 +64,30 @@
         <meta-data
             android:name="flutter_deeplinking_enabled"
             android:value="false" />
+        <!-- Android Auto lists this app as a media app (res/xml/automotive_app_desc.xml). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- The audiobook player. Exported so Android Auto and the system can bind to it; Media3 checks who
+             connects. -->
+        <service
+            android:name=".listen.ListenService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- Headset and steering-wheel buttons reach the service through this when the app is not running. -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <!-- Lets Android's installer read the update ota_update downloaded (res/xml/ota_update_paths.xml). -->
         <!-- Lets an app that pastes a copied quote picture read it (res/xml/clip_paths.xml). -->
         <provider
