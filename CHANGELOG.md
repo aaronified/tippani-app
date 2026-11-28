@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
 ### Changed
 
 - Audiobookshelf books get their pictures and details: a book the app adds from Audiobookshelf now gets its cover and its description, genres, publisher, ISBN, subtitle, series and narrator from Audiobookshelf, a few dozen at a time each time the app opens, so a large library fills in over a few openings. A cover or details that came from your Tippani server are never replaced.
