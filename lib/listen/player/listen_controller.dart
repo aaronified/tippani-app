@@ -8,6 +8,7 @@ import '../abs/abs_token_store.dart';
 import 'bookmark_clip.dart';
 import 'download_state.dart';
 import 'listen_backend.dart';
+import 'notification_permission.dart';
 import 'player_state.dart';
 
 /// What the player screens use: the native player's state, and the buttons that drive it.
@@ -16,8 +17,12 @@ import 'player_state.dart';
 /// Android Auto needs). This object only mirrors its snapshots and sends commands, so it holds no playback
 /// logic of its own.
 class ListenController extends ChangeNotifier {
-  ListenController(this._backend, {DateTime Function()? now})
-    : _now = now ?? DateTime.now {
+  ListenController(
+    this._backend, {
+    DateTime Function()? now,
+    NotificationPermission? notifications,
+  }) : _now = now ?? DateTime.now,
+       _notifications = notifications ?? NotificationPermission() {
     _sub = _backend.states.listen(_onState, onError: (_) {});
     _downloadSub = _backend.downloadStates.listen(
       _onDownloads,
@@ -30,6 +35,7 @@ class ListenController extends ChangeNotifier {
   }
 
   final ListenBackend _backend;
+  final NotificationPermission _notifications;
   final DateTime Function() _now;
   StreamSubscription<Object?>? _sub;
   StreamSubscription<Object?>? _downloadSub;
@@ -176,13 +182,17 @@ class ListenController extends ChangeNotifier {
     required String author,
     String? coverUrl,
     double? startSeconds,
-  }) => _do('play', {
-    'itemId': itemId,
-    'title': title,
-    'author': author,
-    'coverUrl': ?coverUrl,
-    'startSeconds': ?startSeconds,
-  });
+  }) async {
+    // the first play asks to show the notification; the book does not wait for the answer
+    unawaited(_notifications.ensure());
+    await _do('play', {
+      'itemId': itemId,
+      'title': title,
+      'author': author,
+      'coverUrl': ?coverUrl,
+      'startSeconds': ?startSeconds,
+    });
+  }
 
   Future<void> pause() => _do('pause');
   Future<void> resume() => _do('resume');

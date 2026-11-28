@@ -138,6 +138,25 @@ void main() {
       expect(backend.calls[10].$2, {'endOfChapter': true});
     });
 
+    test('the first play asks to show the notification, once, and plays whatever the answer', () async {
+      const channel = MethodChannel('io.github.aaronified.tippani/permissions');
+      var asked = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            asked++;
+            return false;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      await c.play(itemId: 'li-1', title: 'T', author: 'A');
+      await c.play(itemId: 'li-2', title: 'T', author: 'A');
+      await Future<void>.delayed(Duration.zero);
+      expect(asked, 1);
+      expect(backend.methods.where((m) => m == 'play'), hasLength(2));
+    });
+
     test('toggle pauses what plays and resumes what is paused', () async {
       backend.push(snapshotOf(playing: true));
       await Future<void>.delayed(Duration.zero);
