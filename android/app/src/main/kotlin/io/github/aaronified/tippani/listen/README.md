@@ -27,7 +27,7 @@ A book that is complete on disk plays from its files (`playMethod: "local"`) wit
 
 Strings for the notification and Android Auto are in `res/values/strings.xml` and `res/values-bn/strings.xml`. The unit tests are in `android/app/src/test/kotlin/.../listen/`.
 
-Nothing here logs a token, a password or a header. Not built yet: the rolling buffer, the PCM tap, clips, Whisper, widgets and the four-tab Android Auto tree.
+Nothing here logs a token, a password or a header. Not built yet: the rolling buffer, the PCM tap, clips and Whisper.
 ## The browse tree
 
 The root has four tabs, in this order: **Continue** (items in progress, most recent first), **Recent** (the "recently added" shelf of each book library, newest first), **Libraries** and **Downloads**. There is no Bookmarks tab. Under Libraries there is one folder per book library (podcast libraries are skipped), and in it Authors, Series, Collections and Discovery.
@@ -44,4 +44,8 @@ The root has four tabs, in this order: **Continue** (items in progress, most rec
 
 Strings are `listen_tab_*`, `listen_authors` and the like in `res/values` and `res/values-bn`. Routes used: `/api/libraries`, `/api/libraries/{id}/items`, `/series`, `/authors`, `/collections`, `/personalized`, `/search`, `/api/collections/{id}`, `/api/me`, `/api/me/items-in-progress` and `/api/items/{id}`.
 
-Nothing here logs a token, a password or a header. Not built yet: the PCM tap, clips, Whisper and widgets.
+Nothing here logs a token, a password or a header. Not built yet: the PCM tap, clips and Whisper.
+
+## Widgets
+
+The home-screen widgets (now playing, and a 1x1 bookmark button) live in `widget/`; see its README. They draw from the engine's snapshot or the native store, and their buttons reach the engine through `ListenHub`. `ListenService` calls `WidgetUpdater.onSnapshot` from the emitter and `WidgetUpdater.refresh` from `onDestroy`; nothing else in this folder knows about them.

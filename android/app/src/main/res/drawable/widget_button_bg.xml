@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A round, tonal button with a press ripple. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33808080">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_button" />
+        </shape>
+    </item>
+</ripple>

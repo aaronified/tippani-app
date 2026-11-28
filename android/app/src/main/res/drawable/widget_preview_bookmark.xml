@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The static preview of the bookmark widget (previewImage) for launchers before Android 12. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#FFF4F0FA"
+        android:pathData="M16,0h40a16,16 0 0 1 16,16v40a16,16 0 0 1 -16,16h-40a16,16 0 0 1 -16,-16v-40a16,16 0 0 1 16,-16z" />
+    <path
+        android:fillColor="#FF6750A4"
+        android:pathData="M36,36m-28,0a28,28 0 1,1 56,0a28,28 0 1,1 -56,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44,24h-16c-1.1,0 -2,0.9 -2,2v22l10,-4.5l10,4.5v-22c0,-1.1 -0.9,-2 -2,-2z" />
+</vector>
