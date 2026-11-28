@@ -181,6 +181,7 @@ class AbsBook {
     required this.author,
     this.narrator = '',
     this.series = '',
+    this.seriesSequence = '',
     this.subtitle = '',
     this.asin = '',
     this.isbn = '',
@@ -194,6 +195,9 @@ class AbsBook {
   });
 
   final String id, libraryId, title, author, narrator, series, subtitle;
+
+  /// Place in its series ("1", "2.5"), when the server's answer carries one (a series filter does).
+  final String seriesSequence;
   final String asin, isbn, language, year;
   final double duration;
   final int numChapters, size, addedAt, updatedAt;
@@ -209,7 +213,10 @@ class AbsBook {
       subtitle: _s(meta['subtitle']),
       author: _s(meta['authorName']),
       narrator: _s(meta['narratorName']),
-      series: _s(meta['seriesName']),
+      series: _s(meta['seriesName']).isNotEmpty
+          ? _s(meta['seriesName'])
+          : _s(_map(meta['series'])['name']),
+      seriesSequence: _s(_map(meta['series'])['sequence']),
       asin: _s(meta['asin']),
       isbn: _s(meta['isbn']),
       language: _s(meta['language']),
