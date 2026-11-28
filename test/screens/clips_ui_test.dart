@@ -298,6 +298,20 @@ void main() {
     });
   });
 
+  group('widget settings', () {
+    testWidgets('start in colour, and the monochrome choice is sent', (
+      t,
+    ) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.widgetMonochrome, isFalse);
+      await t.tap(find.text('Transparent monochrome widgets'));
+      await t.pumpAndSettle();
+      expect(kit.prefs.widgetMonochrome, isTrue);
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['widgetMonochrome'], isTrue);
+    });
+  });
+
   group('bookmark settings', () {
     testWidgets(
       'start at 90 s before, 30 s after, online speech off, and are sent',

@@ -1667,3 +1667,6 @@ app.listen.window_after = Keep after the press
 app.listen.seconds_short = {n} s
 app.listen.allow_online_speech = Allow online speech recognition
 app.listen.allow_online_speech_note = Only used when the phone cannot do it on the phone itself. The clip is then sent to the phone's speech service.
+app.listen.settings_widgets = Widgets
+app.listen.widget_mono = Transparent monochrome widgets
+app.listen.widget_mono_note = No background and white marks, so they sit on your wallpaper. The cover stays in colour.

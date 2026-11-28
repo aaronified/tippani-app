@@ -1664,3 +1664,6 @@ app.listen.window_after = চাপার পরে যতটা রাখা �
 app.listen.seconds_short = {n} সে.
 app.listen.allow_online_speech = অনলাইন কণ্ঠ শনাক্তকরণ অনুমতি দিন
 app.listen.allow_online_speech_note = শুধু তখনই ব্যবহার হয় যখন ফোনে নিজেই এটা করা যায় না। তখন ক্লিপটি ফোনের স্পিচ সার্ভিসে যায়।
+app.listen.settings_widgets = উইজেট
+app.listen.widget_mono = স্বচ্ছ একরঙা উইজেট
+app.listen.widget_mono_note = পেছনে কোনো রং নেই, চিহ্নগুলো সাদা, তাই ওয়ালপেপারের ওপরেই বসে। কভার রঙিনই থাকে।

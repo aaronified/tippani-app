@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The big Bookmark button on the 4x2 widget: a pill a shade darker than what is behind it, with a press ripple. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#44808080">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#33808080" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</ripple>

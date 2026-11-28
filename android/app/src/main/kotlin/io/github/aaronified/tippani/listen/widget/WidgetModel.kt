@@ -2,24 +2,13 @@ package io.github.aaronified.tippani.listen.widget
 
 import io.github.aaronified.tippani.listen.LastBook
 
-/// The pure parts of the widgets: which layout fits a size, what the lines say, what a tap does, how often
+/// The pure parts of the widgets: what the lines say, what a tap does, how often
 /// the widget may redraw. No Android types, so a JVM test covers them.
-
-enum class WidgetLayout { WIDE, COMPACT }
-
-object WidgetSizing {
-    /// Below this width or height (in dp) the widget is about 2x2 cells and gets the compact layout. The
-    /// default size is 250x110, which is wide.
-    const val WIDE_MIN_WIDTH_DP = 200
-    const val WIDE_MIN_HEIGHT_DP = 90
-
-    fun layoutFor(widthDp: Int, heightDp: Int): WidgetLayout =
-        if (widthDp >= WIDE_MIN_WIDTH_DP && heightDp >= WIDE_MIN_HEIGHT_DP) WidgetLayout.WIDE else WidgetLayout.COMPACT
-}
 
 object WidgetText {
     const val MAX_TITLE = 60
     const val MAX_SUBTITLE = 60
+    const val MAX_LAST = 110
     private const val SEPARATOR = " · "
 
     /// [s] cut to [max] characters, with an ellipsis when it was cut. Never splits a surrogate pair.
@@ -35,6 +24,15 @@ object WidgetText {
     fun subtitle(chapterTitle: String?, author: String?): String {
         val parts = listOfNotNull(chapterTitle?.trim()?.ifEmpty { null }, author?.trim()?.ifEmpty { null })
         return truncate(parts.joinToString(SEPARATOR), MAX_SUBTITLE)
+    }
+
+    /// The Bookmark widget's last line: "3:42:10 · Chapter 14", then the words said there when the clip has been
+    /// turned into words. Blank when there is no bookmark.
+    fun lastBookmark(positionSeconds: Int?, chapterTitle: String?, words: String?): String {
+        if (positionSeconds == null) return ""
+        val where = listOfNotNull(clock(positionSeconds), chapterTitle?.trim()?.ifEmpty { null }).joinToString(SEPARATOR)
+        val said = words?.trim()?.replace(Regex("\\s+"), " ")?.ifEmpty { null } ?: return truncate(where, MAX_SUBTITLE)
+        return truncate("$where: \u201C$said\u201D", MAX_LAST)
     }
 
     /// The time of a bookmark for the confirmation: "4:07" or "1:02:03".

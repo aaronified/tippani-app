@@ -31,7 +31,7 @@
     <string name="widget_now_playing_label">এখন চলছে</string>
     <string name="widget_now_playing_description">যে অডিওবুক শুনছেন, সঙ্গে চালানো, পিছনে-সামনে যাওয়া আর বুকমার্কের বোতাম</string>
     <string name="widget_bookmark_label">বুকমার্ক</string>
-    <string name="widget_bookmark_description">অডিওবুকে যেখানে পৌঁছেছেন সেই জায়গা বুকমার্ক করে</string>
+    <string name="widget_bookmark_description">অডিওবুকে যেখানে পৌঁছেছেন সেই জায়গা বুকমার্ক করে, আর শেষ বুকমার্কটি দেখায়</string>
     <string name="widget_play">চালান</string>
     <string name="widget_pause">থামান</string>
     <string name="widget_jump_back">পিছনে যান</string>
@@ -44,4 +44,5 @@
     <string name="widget_nothing_to_bookmark">বুকমার্ক করার মতো কিছু চলছে না</string>
     <string name="widget_preview_title">The Hobbit</string>
     <string name="widget_preview_subtitle">Chapter 3 · J. R. R. Tolkien</string>
+    <string name="widget_preview_last_bookmark">৩:৪২:১০ · অধ্যায় ১৪: “সেটা ছিল সেরা সময়।”</string>
 </resources>

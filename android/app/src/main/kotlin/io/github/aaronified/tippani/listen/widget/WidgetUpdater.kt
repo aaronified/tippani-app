@@ -8,20 +8,20 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
 import io.github.aaronified.tippani.MainActivity
 import io.github.aaronified.tippani.R
 import io.github.aaronified.tippani.listen.ListenGraph
 import io.github.aaronified.tippani.listen.ListenHub
+import io.github.aaronified.tippani.listen.clips.ClipGraph
 
 /// Draws both widgets. Main thread only: it reads the engine's snapshot, and the callers (the service's emit
 /// hook, the providers, the action receiver) already run there. Nothing here polls: a redraw happens when the
 /// engine's state changes, when Android asks, or when a cover has loaded. Redraws are at most one a second;
 /// one that comes sooner is held for the rest of that second and then drawn once (a single wait, not a retry).
 object WidgetUpdater {
-    private const val DEFAULT_WIDTH_DP = 250
-    private const val DEFAULT_HEIGHT_DP = 110
     private const val CONFIRM_MS = 2000L
 
     private val main = Handler(Looper.getMainLooper())
@@ -70,18 +70,15 @@ object WidgetUpdater {
         val store = ListenGraph.store(context)
         val state = WidgetStateFactory.from(ListenHub.snapshot(), store.lastBook, store.account != null)
         lastState = state
-        val cover = if (nowPlayingIds.isEmpty()) null else WidgetCovers.get(context, state.coverUrl) { refresh(context) }
+        val mono = store.settings.widgetMonochrome
+        val cover = if (nowPlayingIds.isEmpty() && bookmarkIds.isEmpty()) null else WidgetCovers.get(context, state.coverUrl) { refresh(context) }
         for (id in nowPlayingIds) {
-            val o = mgr.getAppWidgetOptions(id)
-            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
-            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP
-            val layout = WidgetSizing.layoutFor(w, h)
             try {
-                mgr.updateAppWidget(id, nowPlaying(context, state, layout, cover))
+                mgr.updateAppWidget(id, nowPlaying(context, state, cover, mono))
             } catch (e: RuntimeException) {
                 // Too large for the binder, or the host went away: draw once more with no cover.
                 try {
-                    mgr.updateAppWidget(id, nowPlaying(context, state, layout, null))
+                    mgr.updateAppWidget(id, nowPlaying(context, state, null, mono))
                 } catch (e2: RuntimeException) {
                     // The next change draws again.
                 }
@@ -89,18 +86,15 @@ object WidgetUpdater {
         }
         for (id in bookmarkIds) {
             try {
-                mgr.updateAppWidget(id, bookmark(context))
+                mgr.updateAppWidget(id, bookmark(context, state, cover, mono))
             } catch (e: RuntimeException) {
                 // The next change draws again.
             }
         }
     }
 
-    private fun nowPlaying(context: Context, state: WidgetState, layout: WidgetLayout, cover: android.graphics.Bitmap?): RemoteViews {
-        val rv = RemoteViews(
-            context.packageName,
-            if (layout == WidgetLayout.WIDE) R.layout.widget_now_playing else R.layout.widget_now_playing_compact,
-        )
+    private fun nowPlaying(context: Context, state: WidgetState, cover: android.graphics.Bitmap?, mono: Boolean): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.widget_now_playing)
         val title: String
         val subtitle: String
         when (state.kind) {
@@ -123,7 +117,7 @@ object WidgetUpdater {
         if (cover != null && (state.kind == WidgetKind.BOOK || state.kind == WidgetKind.LAST_BOOK)) {
             rv.setImageViewBitmap(R.id.widget_cover, cover)
         } else {
-            rv.setImageViewResource(R.id.widget_cover, R.drawable.ic_widget_book)
+            rv.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
         }
         val hasBook = state.kind == WidgetKind.BOOK || state.kind == WidgetKind.LAST_BOOK
         rv.setViewVisibility(R.id.widget_play, if (hasBook) View.VISIBLE else View.GONE)
@@ -148,18 +142,74 @@ object WidgetUpdater {
         rv.setOnClickPendingIntent(R.id.widget_root, open)
         rv.setOnClickPendingIntent(R.id.widget_cover, open)
         rv.setOnClickPendingIntent(R.id.widget_text, open)
+        rv.setOnClickPendingIntent(R.id.widget_corner, open)
+        style(
+            context, rv, mono, R.id.widget_root,
+            texts = listOf(R.id.widget_title, R.id.widget_subtitle),
+            icons = listOf(R.id.widget_back, R.id.widget_play, R.id.widget_forward, R.id.widget_bookmark, R.id.widget_corner),
+        )
         return rv
     }
 
-    private fun bookmark(context: Context): RemoteViews {
+    /// The 4x2 bookmark widget: the book, one big button, and the last bookmark made (from the local store, so it
+    /// shows with the app closed).
+    private fun bookmark(context: Context, state: WidgetState, cover: android.graphics.Bitmap?, mono: Boolean): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_bookmark)
+        val hasBook = state.kind == WidgetKind.BOOK || state.kind == WidgetKind.LAST_BOOK
+        val title = when (state.kind) {
+            WidgetKind.SIGNED_OUT -> context.getString(R.string.widget_sign_in)
+            WidgetKind.NOTHING -> context.getString(R.string.widget_nothing_playing)
+            else -> state.title
+        }
+        rv.setTextViewText(R.id.widget_bm_title, title)
+        val subtitle = if (state.kind == WidgetKind.NOTHING) context.getString(R.string.widget_pick_a_book) else if (hasBook) state.subtitle else ""
+        rv.setTextViewText(R.id.widget_bm_subtitle, subtitle)
+        rv.setViewVisibility(R.id.widget_bm_subtitle, if (subtitle.isEmpty()) View.GONE else View.VISIBLE)
+        if (cover != null && hasBook) rv.setImageViewBitmap(R.id.widget_bm_cover, cover) else rv.setImageViewResource(R.id.widget_bm_cover, R.mipmap.ic_launcher)
         rv.setImageViewResource(
-            R.id.widget_bookmark_button,
-            if (confirming()) R.drawable.ic_widget_bookmark_filled else R.drawable.ic_widget_bookmark,
+            R.id.widget_bm_button_icon,
+            if (state.bookmarked || confirming()) R.drawable.ic_widget_bookmark_filled else R.drawable.ic_widget_bookmark,
         )
-        rv.setContentDescription(R.id.widget_bookmark_button, context.getString(R.string.listen_bookmark))
-        rv.setOnClickPendingIntent(R.id.widget_bookmark_button, actionIntent(context, WidgetAction.BOOKMARK))
+        val last = lastBookmark(context)
+        rv.setTextViewText(R.id.widget_bm_last, last)
+        rv.setViewVisibility(R.id.widget_bm_last, if (last.isEmpty()) View.INVISIBLE else View.VISIBLE)
+        rv.setContentDescription(R.id.widget_bm_button, context.getString(R.string.listen_bookmark))
+        rv.setOnClickPendingIntent(R.id.widget_bm_button, actionIntent(context, WidgetAction.BOOKMARK))
+        val open = openAppIntent(context)
+        rv.setOnClickPendingIntent(R.id.widget_bm_root, open)
+        rv.setOnClickPendingIntent(R.id.widget_bm_cover, open)
+        rv.setOnClickPendingIntent(R.id.widget_bm_text, open)
+        rv.setOnClickPendingIntent(R.id.widget_bm_corner, open)
+        style(
+            context, rv, mono, R.id.widget_bm_root,
+            texts = listOf(R.id.widget_bm_title, R.id.widget_bm_subtitle, R.id.widget_bm_button_label, R.id.widget_bm_last),
+            icons = listOf(R.id.widget_bm_button_icon, R.id.widget_bm_corner),
+        )
         return rv
+    }
+
+    /// "3:42:10 · Chapter 14: “words”" for the newest bookmark on this phone, or blank.
+    private fun lastBookmark(context: Context): String {
+        val newest = try {
+            ClipGraph.store(context).snapshot().maxByOrNull { (it["createdAt"] as? Number)?.toLong() ?: 0L }
+        } catch (e: RuntimeException) {
+            null
+        } ?: return ""
+        return WidgetText.lastBookmark(
+            (newest["positionSeconds"] as? Number)?.toInt(),
+            newest["chapterTitle"] as? String,
+            newest["transcript"] as? String,
+        )
+    }
+
+    /// The two looks, for both widgets: an accent block with dark (or, in the dark theme, light) marks, or no
+    /// background and white marks that carry a faint shadow so they read on any wallpaper. The cover is never
+    /// tinted. The marks' colour is set here, not in the layouts, so both looks use one path.
+    private fun style(context: Context, rv: RemoteViews, mono: Boolean, root: Int, texts: List<Int>, icons: List<Int>) {
+        val ink = if (mono) Color.WHITE else context.getColor(R.color.widget_strip_on)
+        rv.setInt(root, "setBackgroundResource", if (mono) R.drawable.widget_transparent else R.drawable.widget_strip_background)
+        for (id in texts) rv.setTextColor(id, ink)
+        for (id in icons) rv.setInt(id, "setColorFilter", ink)
     }
 
     /// An explicit, immutable broadcast to [WidgetActionReceiver].

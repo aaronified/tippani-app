@@ -6,28 +6,26 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class WidgetSizingTest {
-    @Test
-    fun theDefaultSizeIsWide() {
-        assertEquals(WidgetLayout.WIDE, WidgetSizing.layoutFor(250, 110))
-    }
-
-    @Test
-    fun aTwoByTwoIsCompact() {
-        assertEquals(WidgetLayout.COMPACT, WidgetSizing.layoutFor(110, 110))
-        assertEquals(WidgetLayout.COMPACT, WidgetSizing.layoutFor(180, 180))
-    }
-
-    @Test
-    fun theBreakpointsAreInclusiveAndEitherSideForcesCompact() {
-        assertEquals(WidgetLayout.WIDE, WidgetSizing.layoutFor(200, 90))
-        assertEquals(WidgetLayout.COMPACT, WidgetSizing.layoutFor(199, 90))
-        assertEquals(WidgetLayout.COMPACT, WidgetSizing.layoutFor(200, 89))
-        assertEquals(WidgetLayout.COMPACT, WidgetSizing.layoutFor(400, 60))
-    }
-}
-
 class WidgetTextTest {
+    @Test
+    fun lastBookmarkIsBlankWithNone() {
+        assertEquals("", WidgetText.lastBookmark(null, "Chapter 1", "words"))
+    }
+
+    @Test
+    fun lastBookmarkNamesTheMomentAndTheChapter() {
+        assertEquals("3:42:10 \u00B7 Chapter 14", WidgetText.lastBookmark(13330, " Chapter 14 ", null))
+        assertEquals("0:05", WidgetText.lastBookmark(5, null, "  "))
+    }
+
+    @Test
+    fun lastBookmarkQuotesTheWordsInOneLineAndCutsThem() {
+        assertEquals("1:35: \u201CIt was\nthe best\u201D".replace("\n", " "), WidgetText.lastBookmark(95, null, "It was\nthe   best"))
+        val long = WidgetText.lastBookmark(95, null, "x".repeat(300))
+        assertTrue(long.length <= WidgetText.MAX_LAST)
+        assertTrue(long.endsWith("\u2026"))
+    }
+
     @Test
     fun shortTextIsKept() {
         assertEquals("Dune", WidgetText.truncate("  Dune ", 60))

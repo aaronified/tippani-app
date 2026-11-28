@@ -37,6 +37,9 @@ class ListenPrefs extends ChangeNotifier {
   int windowAfter = 30;
   bool allowOnlineSpeech = false;
 
+  /// The home-screen widgets with no background and white marks (the cover stays in colour).
+  bool widgetMonochrome = false;
+
   /// The windows the settings offer, in seconds.
   static const windowChoices = [10, 30, 60, 90, 120, 180];
 
@@ -61,6 +64,7 @@ class ListenPrefs extends ChangeNotifier {
     windowBefore = p.getInt(_k('window_before')) ?? 90;
     windowAfter = p.getInt(_k('window_after')) ?? 30;
     allowOnlineSpeech = p.getBool(_k('allow_online_speech')) ?? false;
+    widgetMonochrome = p.getBool(_k('widget_monochrome')) ?? false;
     notifyListeners();
     await _push();
   }
@@ -80,6 +84,7 @@ class ListenPrefs extends ChangeNotifier {
     'bookmarkWindowBeforeSeconds': windowBefore,
     'bookmarkWindowAfterSeconds': windowAfter,
     'allowOnlineSpeech': allowOnlineSpeech,
+    'widgetMonochrome': widgetMonochrome,
   };
 
   Future<void> _save(String name, Object value) async {
@@ -168,5 +173,10 @@ class ListenPrefs extends ChangeNotifier {
   Future<void> setAllowOnlineSpeech(bool on) {
     allowOnlineSpeech = on;
     return _save('allow_online_speech', on);
+  }
+
+  Future<void> setWidgetMonochrome(bool on) {
+    widgetMonochrome = on;
+    return _save('widget_monochrome', on);
   }
 }

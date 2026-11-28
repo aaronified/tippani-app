@@ -8,4 +8,7 @@
     <color name="widget_on_button">@android:color/system_accent2_900</color>
     <color name="widget_accent">@android:color/system_accent1_600</color>
     <color name="widget_on_accent">@android:color/system_accent1_0</color>
+    <!-- The strip widget (like the Audiobookshelf app's): one accent block, dark or light marks on it. -->
+    <color name="widget_strip_bg">@android:color/system_accent1_100</color>
+    <color name="widget_strip_on">@android:color/system_accent1_900</color>
 </resources>

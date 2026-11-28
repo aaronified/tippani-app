@@ -60,6 +60,13 @@ class ListenSettingsScreen extends StatelessWidget {
               value: p.allowOnlineSpeech,
               onChanged: p.setAllowOnlineSpeech,
             ),
+            _Heading(context.tr('app.listen.settings_widgets')),
+            SwitchListTile(
+              title: Text(context.tr('app.listen.widget_mono')),
+              subtitle: Text(context.tr('app.listen.widget_mono_note')),
+              value: p.widgetMonochrome,
+              onChanged: p.setWidgetMonochrome,
+            ),
             _Heading(context.tr('app.listen.settings_downloads')),
             SwitchListTile(
               title: Text(context.tr('app.listen.wifi_only')),

@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The now playing widget. No update period: it redraws when playback changes (listen/widget/WidgetUpdater). -->
+<!-- The now playing widget: a 4x1 strip like the Audiobookshelf app's, on the home screen and the lock screen. No
+     update period: it redraws when playback changes (listen/widget/WidgetUpdater). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_now_playing_description"
+    android:initialKeyguardLayout="@layout/widget_now_playing"
     android:initialLayout="@layout/widget_now_playing"
-    android:minWidth="250dp"
-    android:minHeight="110dp"
-    android:minResizeWidth="110dp"
-    android:minResizeHeight="110dp"
+    android:minWidth="275dp"
+    android:minHeight="50dp"
+    android:minResizeWidth="180dp"
     android:previewImage="@drawable/widget_preview_now_playing"
     android:previewLayout="@layout/widget_now_playing_preview"
-    android:resizeMode="horizontal|vertical"
+    android:resizeMode="horizontal"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="1"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />

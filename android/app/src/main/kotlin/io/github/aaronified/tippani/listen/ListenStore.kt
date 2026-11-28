@@ -85,6 +85,8 @@ data class ListenSettings(
     val allowOnlineSpeech: Boolean = false,
     /// Transcription refuses below this battery level, even on a charger. 10 is the lowest it can be set.
     val minBatteryPercent: Int = 15,
+    /// The widgets are drawn with no background and white marks (the cover stays in colour) instead of on an accent block.
+    val widgetMonochrome: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("bookmarkWindowBeforeSeconds", bookmarkWindowBeforeSeconds)
@@ -94,7 +96,7 @@ data class ListenSettings(
         .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
         .put("chapterTrack", chapterTrack)
         .put("wifiOnly", wifiOnly).put("storageCeilingBytes", storageCeilingBytes)
-        .put("deleteAfterFinishing", deleteAfterFinishing)
+        .put("deleteAfterFinishing", deleteAfterFinishing).put("widgetMonochrome", widgetMonochrome)
 
     companion object {
         fun fromJson(j: JSONObject): ListenSettings {
@@ -112,6 +114,7 @@ data class ListenSettings(
                 bookmarkWindowAfterSeconds = j.optInt("bookmarkWindowAfterSeconds", d.bookmarkWindowAfterSeconds).coerceIn(10, 180),
                 allowOnlineSpeech = j.optBoolean("allowOnlineSpeech", d.allowOnlineSpeech),
                 minBatteryPercent = j.optInt("minBatteryPercent", d.minBatteryPercent).coerceIn(10, 100),
+                widgetMonochrome = j.optBoolean("widgetMonochrome", d.widgetMonochrome),
             )
         }
     }
