@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-11-28
+
 ### Changed
 
 - The Now playing widget looks like the Audiobookshelf app's: a 4x1 strip on one accent block with the cover on the left, the author and title, and jump back, play or pause and jump forward under them, with the app's small mark in the corner. It also goes on the lock screen. Ours adds the chapter next to the author and a Bookmark button. The old two-size layout is gone.
