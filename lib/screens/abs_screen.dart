@@ -38,12 +38,23 @@ Future<bool> _openInBrowser(Uri url) =>
 
 /// The Audiobookshelf server: the address and how the person signs in, or who is signed in.
 class AbsScreen extends StatefulWidget {
-  const AbsScreen({super.key, required this.abs, this.openBrowser, this.kit});
+  const AbsScreen({
+    super.key,
+    required this.abs,
+    this.openBrowser,
+    this.kit,
+    this.embedded = false,
+    this.footer = const [],
+  });
 
   final AbsAccount abs;
 
   /// The listening kit, for the mirror section; null leaves it out.
   final ListenKit? kit;
+
+  /// Drawn as a tab of the Server screen: no bar of its own, and [footer] under the sign-in.
+  final bool embedded;
+  final List<Widget> footer;
 
   /// Opens the identity provider's page; the system browser unless a test says otherwise.
   final Future<bool> Function(Uri url)? openBrowser;
@@ -144,18 +155,21 @@ class _AbsScreenState extends State<AbsScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final list = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (abs.signedIn) ..._signedIn(context) else ..._signIn(context),
+        if (_problem != null) ...[
+          const SizedBox(height: 16),
+          Text(context.tr(_problem!), style: TextStyle(color: scheme.error)),
+        ],
+        ...widget.footer,
+      ],
+    );
+    if (widget.embedded) return list;
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.abs_title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (abs.signedIn) ..._signedIn(context) else ..._signIn(context),
-          if (_problem != null) ...[
-            const SizedBox(height: 16),
-            Text(context.tr(_problem!), style: TextStyle(color: scheme.error)),
-          ],
-        ],
-      ),
+      body: list,
     );
   }
 

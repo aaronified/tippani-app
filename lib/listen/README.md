@@ -5,7 +5,7 @@ Listening to audiobooks from a self-hosted Audiobookshelf (ABS) server. The fold
 - [abs/](abs/README.md): the client for one ABS server, the shapes it answers with, the sign-in and where it is kept.
 - `deep_links.dart`: the `tippani://` links Android hands the app, over a channel of MainActivity's own (the manifest turns Flutter's deep-link route handling off, because that would push the link as a page nobody defined). It is how a browser sign-in comes back.
 
-The screens are `lib/screens/libraries_screen.dart` (Settings > Libraries) and `lib/screens/abs_screen.dart` (the address, the sign-in and sign-out).
+The screens are `lib/screens/server_tab.dart` (the Server tab: Tippani and Audiobookshelf as tabs) and `lib/screens/libraries_screen.dart` (its Audiobookshelf tab) and `lib/screens/abs_screen.dart` (the address, the sign-in and sign-out).
 
 The plan is the wiki's `Plan-Listen`. Offline audio, widgets and the full Android Auto tree come after playback and are not built yet.
 

@@ -119,12 +119,17 @@ void main() {
     expect(find.text('Check the server'), findsOneWidget);
   });
 
-  testWidgets('the libraries list names who is signed in', (t) async {
-    await show(t, LibrariesScreen(kit: kit));
-    expect(find.text('Not signed in'), findsOneWidget);
+  testWidgets('the Audiobookshelf tab asks to sign in, then lists what to do', (
+    t,
+  ) async {
+    await show(t, Scaffold(body: AbsTab(kit: kit)));
+    expect(find.text('Check the server'), findsOneWidget);
+    expect(find.textContaining('Downloads'), findsOneWidget);
+    expect(find.textContaining('Bookmarks'), findsOneWidget);
     await abs.signInWithPassword('https://abs.example', 'test', '1234');
-    await t.pump();
-    expect(find.textContaining('test on https://abs.example'), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(find.text('Signed in as test'), findsOneWidget);
+    expect(find.text('Open your library'), findsOneWidget);
   });
 
   test('every failure has words', () {
