@@ -21,6 +21,7 @@ import 'screens/server_link.dart';
 import 'screens/home_screen.dart';
 import 'screens/checks_screen.dart';
 import 'screens/library_screen.dart';
+import 'screens/listen/mini_player.dart';
 import 'screens/settings_screen.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
@@ -454,11 +455,21 @@ class _ShellState extends State<Shell> {
     return UpdateHost(
       harness: widget.harness,
       child: Scaffold(
-        body: SafeArea(
-          child: IndexedStack(
-            index: _index.clamp(0, tabs.length - 1),
-            children: [for (final t in tabs) t.screen],
-          ),
+        body: Column(
+          children: [
+            Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: IndexedStack(
+                  index: _index.clamp(0, tabs.length - 1),
+                  children: [for (final t in tabs) t.screen],
+                ),
+              ),
+            ),
+            // the book that is loaded, above the tabs
+            if (widget.harness.listen != null)
+              MiniPlayer(kit: widget.harness.listen!),
+          ],
         ),
         bottomNavigationBar: MaterialSurface(
           slot: 'shell',

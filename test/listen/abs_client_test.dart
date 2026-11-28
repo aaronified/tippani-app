@@ -269,6 +269,81 @@ void main() {
     });
   });
 
+  group('browsing', () {
+    test('what the user is partway through', () async {
+      final c = await signedIn();
+      final list = await c.inProgress();
+      expect(list.single.title, 'Sapiens');
+    });
+
+    test('series carry their books', () async {
+      final c = await signedIn();
+      final s = (await c.series('lib-1')).single;
+      expect(s.name, 'Sapiens cycle');
+      expect(s.books.single.id, 'li-1');
+    });
+
+    test(
+      'a search finds titles and series, and nothing for nonsense',
+      () async {
+        final c = await signedIn();
+        final hit = await c.search('lib-1', 'sapi');
+        expect(hit.books.single.author, 'Yuval Noah Harari');
+        expect(hit.series.single.name, 'Sapiens cycle');
+        expect((await c.search('lib-1', 'zzz')).isEmpty, isTrue);
+      },
+    );
+
+    test('a book carries how far the user is in it', () async {
+      final c = await signedIn();
+      final d = await c.book('li-1');
+      expect(d.progress!.currentTime, 30.5);
+    });
+
+    test('a cover address needs no credential', () {
+      final u = make().coverUri('li-1', width: 300, stamp: 7);
+      expect(u.path, '/api/items/li-1/cover');
+      expect(u.queryParameters['width'], '300');
+      expect(u.queryParameters['ts'], '7');
+    });
+  });
+
+  group('a refresh done by someone else', () {
+    test('is asked for, and its answer is used', () async {
+      final c = await signedIn();
+      var asked = 0;
+      final other = AbsClient(
+        'https://abs.example',
+        client: abs.client,
+        tokens: c.tokens,
+        refresher: (stale) async {
+          asked++;
+          // the native service would refresh; here the same pair is minted by a login
+          final m = make();
+          await m.loginWithPassword('test', '1234');
+          return m.tokens!;
+        },
+      );
+      abs.expireAccess = true;
+      await other.libraries();
+      expect(asked, 1);
+    });
+
+    test('a refused refresh signs the client out', () async {
+      final c = await signedIn();
+      final other = AbsClient(
+        'https://abs.example',
+        client: abs.client,
+        tokens: c.tokens,
+        refresher: (stale) async =>
+            throw const AbsException(AbsFailure.unauthorised),
+      );
+      abs.expireAccess = true;
+      await expectLater(other.libraries(), throwsA(isA<AbsException>()));
+      expect(other.signedIn, isFalse);
+    });
+  });
+
   group('playing', () {
     test('opens a session, syncs it and closes it', () async {
       final c = await signedIn();

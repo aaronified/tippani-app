@@ -5,14 +5,19 @@ import 'package:tippani/listen/abs/abs_account.dart';
 import 'package:tippani/listen/abs/abs_client.dart';
 import 'package:tippani/listen/abs/abs_flow.dart';
 import 'package:tippani/listen/abs/abs_token_store.dart';
+import 'package:tippani/listen/listen_kit.dart';
+import 'package:tippani/listen/player/listen_controller.dart';
+import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/abs_screen.dart';
 import 'package:tippani/screens/libraries_screen.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_listen.dart';
 
 void main() {
   late FakeAbs server;
   late AbsAccount abs;
+  late ListenKit kit;
 
   setUp(() {
     server = FakeAbs();
@@ -21,6 +26,11 @@ void main() {
       pending: MemoryAbsPendingStore(),
       account: () => 'phone',
       httpClient: server.client,
+    );
+    kit = ListenKit(
+      abs: abs,
+      player: ListenController(FakeListenBackend()),
+      prefs: ListenPrefs(),
     );
   });
 
@@ -110,7 +120,7 @@ void main() {
   });
 
   testWidgets('the libraries list names who is signed in', (t) async {
-    await show(t, LibrariesScreen(abs: abs));
+    await show(t, LibrariesScreen(kit: kit));
     expect(find.text('Not signed in'), findsOneWidget);
     await abs.signInWithPassword('https://abs.example', 'test', '1234');
     await t.pump();

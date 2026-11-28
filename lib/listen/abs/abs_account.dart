@@ -35,6 +35,7 @@ class AbsAccount extends ChangeNotifier {
     required this._tokens,
     required this._pending,
     required this._account,
+    this.refresh,
     http.Client? httpClient,
     DateTime Function()? now,
     Pkce Function()? pkce,
@@ -44,6 +45,10 @@ class AbsAccount extends ChangeNotifier {
 
   /// The address ABS is told to send the person back to. Only ABS's allowed-redirect list needs it.
   static const redirectUri = 'tippani://oauth/abs';
+
+  /// Where a refresh is done when the native player service owns it (the account, and the access token that
+  /// was refused). With none, the client refreshes for itself and writes the pair to the vault.
+  final Future<AbsConnection> Function(String account, String stale)? refresh;
 
   final AbsTokenStore _tokens;
   final AbsPendingStore _pending;
@@ -97,7 +102,19 @@ class AbsAccount extends ChangeNotifier {
   /// A client for the server the account is signed in to, or null when it is not.
   AbsClient? client() {
     final c = _connection;
-    return c == null ? null : _client(c.serverUrl, tokens: c.tokens);
+    if (c == null) return null;
+    final owner = refresh;
+    if (owner == null) return _client(c.serverUrl, tokens: c.tokens);
+    return AbsClient(
+      c.serverUrl,
+      client: _http,
+      tokens: c.tokens,
+      refresher: (stale) async {
+        final fresh = await owner(account, stale.access);
+        _connection = fresh;
+        return fresh.tokens;
+      },
+    );
   }
 
   /// The address as the app will use it. Throws [AbsRefused] for one it will not talk to.

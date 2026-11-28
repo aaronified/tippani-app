@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../abs/abs_client.dart';
+import '../abs/abs_token_store.dart';
+import 'listen_backend.dart';
+import 'player_state.dart';
+
+/// What the player screens use: the native player's state, and the buttons that drive it.
+///
+/// The player itself is native (a service that outlives the app and runs with no Flutter engine, which is what
+/// Android Auto needs). This object only mirrors its snapshots and sends commands, so it holds no playback
+/// logic of its own.
+class ListenController extends ChangeNotifier {
+  ListenController(this._backend, {DateTime Function()? now})
+    : _now = now ?? DateTime.now {
+    _sub = _backend.states.listen(_onState, onError: (_) {});
+  }
+
+  final ListenBackend _backend;
+  final DateTime Function() _now;
+  StreamSubscription<Object?>? _sub;
+  PlayerState? _state;
+  bool _disposed = false;
+
+  /// The item the player holds, or null when nothing is loaded.
+  PlayerState? get state => _state;
+  bool get hasItem => _state != null;
+  bool get playing => _state?.playing ?? false;
+
+  /// The position in the whole book right now, in seconds.
+  double get position => _state?.positionAt(_now()) ?? 0;
+
+  void _onState(Object? raw) {
+    if (_disposed) return;
+    final s = PlayerState.fromMap(raw);
+    _state = s?.stamped(_now());
+    notifyListeners();
+  }
+
+  /// Asks the native side for what it is doing now (the app opened while it plays).
+  Future<void> refresh() async {
+    try {
+      _onState(await _backend.call('snapshot'));
+    } on PlatformException {
+      // no native player: nothing is loaded
+    } on MissingPluginException {
+      // a test, or a build without the player
+    }
+  }
+
+  Future<void> _do(String method, [Map<String, Object?>? args]) async {
+    try {
+      await _backend.call(method, args);
+    } on PlatformException {
+      // the native side says why in the next snapshot's error field
+    } on MissingPluginException {
+      // nothing to drive
+    }
+  }
+
+  Future<void> setAccount(String account) =>
+      _do('setAccount', {'account': account});
+
+  /// Starts [itemId], at [startSeconds] when given, otherwise where the server last left it.
+  Future<void> play({
+    required String itemId,
+    required String title,
+    required String author,
+    String? coverUrl,
+    double? startSeconds,
+  }) => _do('play', {
+    'itemId': itemId,
+    'title': title,
+    'author': author,
+    'coverUrl': ?coverUrl,
+    'startSeconds': ?startSeconds,
+  });
+
+  Future<void> pause() => _do('pause');
+  Future<void> resume() => _do('resume');
+  Future<void> toggle() => playing ? pause() : resume();
+  Future<void> stop() async {
+    await _do('stop');
+    _state = null;
+    notifyListeners();
+  }
+
+  /// Moves to [seconds] in the whole book.
+  Future<void> seek(double seconds) => _do('seek', {'seconds': seconds});
+
+  /// Moves by [seconds], back when negative.
+  Future<void> jump(double seconds) => _do('jump', {'seconds': seconds});
+
+  /// To the next chapter ([direction] 1) or the previous ([direction] -1). The native side applies the
+  /// "within four seconds of the start goes to the previous chapter" rule.
+  Future<void> skipChapter(int direction) =>
+      _do('skipChapter', {'direction': direction});
+
+  Future<void> setSpeed(double speed) => _do('setSpeed', {'speed': speed});
+
+  Future<void> setSleepTimer({int? minutes, bool endOfChapter = false}) =>
+      _do('setSleepTimer', {'minutes': ?minutes, 'endOfChapter': endOfChapter});
+
+  Future<void> adjustSleepTimer(int deltaMinutes) =>
+      _do('adjustSleepTimer', {'deltaMinutes': deltaMinutes});
+
+  Future<void> cancelSleepTimer() => _do('cancelSleepTimer');
+
+  Future<void> setSettings(Map<String, Object?> settings) =>
+      _do('setSettings', settings);
+
+  /// Adds a bookmark at the current second. Kept on the phone first and sent when the server can be reached.
+  /// Returns the second it was made at and its title, or null when nothing is loaded.
+  Future<({int time, String title})?> addBookmark([String? title]) async {
+    try {
+      final r = await _backend.call('addBookmark', {'title': ?title});
+      if (r is Map && r['time'] is num) {
+        return (time: (r['time'] as num).toInt(), title: '${r['title'] ?? ''}');
+      }
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    return null;
+  }
+
+  /// A fresh token pair for the account, refreshed by the native side (which owns the refresh), or an
+  /// [AbsException] saying why not. Used as an [AbsClient]'s `refresher`.
+  Future<AbsConnection> refreshTokens(String account, String stale) async {
+    try {
+      final r = await _backend.call('refreshTokens', {
+        'account': account,
+        'stale': stale,
+      });
+      final c = AbsConnection.fromJson(r is String ? r : null);
+      if (c == null) throw const AbsException(AbsFailure.badResponse);
+      return c;
+    } on PlatformException catch (e) {
+      throw AbsException(
+        e.code == 'unauthorised' ? AbsFailure.unauthorised : AbsFailure.network,
+        e.code,
+      );
+    } on MissingPluginException {
+      throw const AbsException(AbsFailure.network, 'no player');
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _sub?.cancel();
+    super.dispose();
+  }
+}

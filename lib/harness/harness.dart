@@ -9,6 +9,10 @@ import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
 import '../listen/abs/abs_flow.dart';
 import '../listen/abs/abs_token_store.dart';
+import '../listen/listen_kit.dart';
+import '../listen/player/listen_backend.dart';
+import '../listen/player/listen_controller.dart';
+import '../listen/player/listen_prefs.dart';
 import '../listen/deep_links.dart';
 import '../admin/server_files.dart';
 import '../checks/checks_service.dart';
@@ -152,6 +156,7 @@ class Harness {
     this.boards,
     this.tour,
     this.abs,
+    this.listen,
     this.links,
     Future<List<ChangelogEntry>> Function()? changelogLoader,
     this.showWhatsNew = true,
@@ -161,6 +166,9 @@ class Harness {
   /// The Audiobookshelf sign-in for the account in use, and the `tippani://` links that finish it. Null in a
   /// test about something else.
   final AbsAccount? abs;
+
+  /// The listening player with its sign-in and settings; null where there is no native player (a test).
+  final ListenKit? listen;
   final DeepLinks? links;
 
   final AppFiles files;
@@ -386,15 +394,28 @@ class Harness {
     // a queue left by the last run is sent at this one's start too
     queued();
     // THE AUDIOBOOKSHELF SIGN-IN follows the account in use: switching account reads that account's entry.
+    final player = ListenController(ChannelListenBackend());
     final abs = AbsAccount(
       tokens: VaultAbsTokenStore(),
       pending: VaultAbsPendingStore(),
       account: () => controller.preferences.owner ?? 'phone',
+      // the native player service refreshes the tokens: a refresh token works once, and the service has to
+      // do it with the app closed
+      refresh: player.refreshTokens,
     );
-    controller.preferences.addListener(abs.load);
-    abs.load();
+    final listenPrefs = ListenPrefs(player: player);
+    Future<void> follow() async {
+      await abs.load();
+      await player.setAccount(abs.account);
+      await listenPrefs.load();
+    }
+
+    controller.preferences.addListener(follow);
+    follow();
+    player.refresh();
     return Harness(
       abs: abs,
+      listen: ListenKit(abs: abs, player: player, prefs: listenPrefs),
       links: DeepLinks(),
       files: files,
       log: appLog,

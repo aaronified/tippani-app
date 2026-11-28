@@ -197,7 +197,54 @@ class FakeAbs {
         'page': int.parse(req.url.queryParameters['page'] ?? '0'),
       });
     }
-    if (path == '/api/items/li-1') return _json(book);
+    if (path == '/api/me/items-in-progress') {
+      return _json({
+        'libraryItems': [book],
+      });
+    }
+    if (path == '/api/libraries/lib-1/series') {
+      return _json({
+        'results': [
+          {
+            'id': 'se-1',
+            'name': 'Sapiens cycle',
+            'books': [book],
+          },
+        ],
+        'total': 1,
+      });
+    }
+    if (path == '/api/libraries/lib-1/search') {
+      final q = (req.url.queryParameters['q'] ?? '').toLowerCase();
+      final hit = 'sapiens'.contains(q) && q.isNotEmpty;
+      return _json({
+        'book': hit
+            ? [
+                {'libraryItem': book},
+              ]
+            : <Object?>[],
+        'series': hit
+            ? [
+                {
+                  'series': {'id': 'se-1', 'name': 'Sapiens cycle'},
+                  'books': [book],
+                },
+              ]
+            : <Object?>[],
+      });
+    }
+    if (path == '/api/items/li-1') {
+      return _json({
+        ...book,
+        'userMediaProgress': {
+          'libraryItemId': 'li-1',
+          'currentTime': 30.5,
+          'duration': 1147.6,
+          'isFinished': false,
+          'lastUpdate': 99,
+        },
+      });
+    }
     if (path == '/api/me') {
       return _json({
         'id': userId,
