@@ -72,6 +72,6 @@ String bytesLabel(int bytes) {
     v /= 1024;
     i++;
   }
-  final text = v >= 100 || i == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  final text = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
   return '$text ${units[i]}';
 }
