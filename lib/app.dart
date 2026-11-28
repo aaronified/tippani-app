@@ -383,6 +383,7 @@ class _ShellState extends State<Shell> {
               onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
               imports: widget.harness.imports,
               onOpenImports: () => _openImports(context),
+              listen: widget.harness.listen,
             ),
           ),
           destination: NavigationDestination(

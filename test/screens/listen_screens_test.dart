@@ -9,6 +9,7 @@ import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
+import 'package:tippani/screens/listen/continue_row.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
@@ -275,6 +276,27 @@ void main() {
       expect(find.text('Sapiens | One'), findsOneWidget);
       await t.tap(find.byTooltip('Pause'));
       expect(backend.methods.last, 'pause');
+    });
+  });
+
+  group('Home', () {
+    testWidgets('Continue listening shows what is in progress and opens it', (
+      t,
+    ) async {
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      expect(find.text('Continue listening'), findsOneWidget);
+      expect(find.text('Sapiens'), findsOneWidget);
+      await t.tap(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      expect(find.text('Resume at 0:30'), findsOneWidget);
+    });
+
+    testWidgets('is nothing when signed out', (t) async {
+      await kit.abs.signOut();
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      expect(find.text('Continue listening'), findsNothing);
     });
   });
 

@@ -1031,6 +1031,7 @@ const Map<String, String> englishTokens = {
   'app.listen.check': 'Check the server',
   'app.listen.close_player': 'Close the player',
   'app.listen.collapse': 'Close the player',
+  'app.listen.continue_listening': 'Continue listening',
   'app.listen.create_bookmark': 'Create bookmark',
   'app.listen.create_bookmark_at': 'Create bookmark at {time}',
   'app.listen.disable_auto_rewind': 'Turn off auto rewind',

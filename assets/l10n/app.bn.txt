@@ -1599,3 +1599,4 @@ app.listen.jump_forward_time = সামনে যাওয়ার সময�
 app.listen.disable_auto_rewind = স্বয়ংক্রিয় পেছানো বন্ধ করুন
 app.listen.disable_fade = ঘুমের আগে আওয়াজ কমানো বন্ধ করুন
 app.listen.close_player = প্লেয়ার বন্ধ করুন
+app.listen.continue_listening = শোনা চালিয়ে যান

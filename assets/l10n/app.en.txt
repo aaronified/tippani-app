@@ -1602,3 +1602,4 @@ app.listen.jump_forward_time = Jump forward time
 app.listen.disable_auto_rewind = Turn off auto rewind
 app.listen.disable_fade = Turn off the fade before sleep
 app.listen.close_player = Close the player
+app.listen.continue_listening = Continue listening

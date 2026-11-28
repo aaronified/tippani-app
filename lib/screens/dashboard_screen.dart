@@ -1,3 +1,6 @@
+import '../listen/listen_kit.dart';
+import 'listen/continue_row.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -113,6 +116,7 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenCatalogue,
     this.imports,
     this.onOpenImports,
+    this.listen,
     this.clock,
     this.random,
   });
@@ -131,6 +135,9 @@ class DashboardScreen extends StatefulWidget {
   /// Where imported quotes wait for approval, and the way to look at them; null leaves the card out.
   final ImportService? imports;
   final VoidCallback? onOpenImports;
+
+  /// The listening player and Audiobookshelf sign-in, for the Continue listening row; null leaves the row out.
+  final ListenKit? listen;
 
   /// The time and the dice, so a test can fix them.
   final DateTime Function()? clock;
@@ -404,6 +411,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           _tiles(context),
+          if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
           if (_pendingImports > 0 && widget.onOpenImports != null)
             _importsCard(context),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
