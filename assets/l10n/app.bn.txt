@@ -992,15 +992,11 @@ app.search.filter = ফিল্টার
 app.search.n_titles = {n}টি শিরোনাম
 app.search.name = #{name}
 app.search.nothing_matches = কিছু মিলছে না।
-app.search.on_the_server_only_sync_to = শুধু সার্ভারে আছে। এখানে আনতে সিঙ্ক করুন।
 app.search.said_by = বলেছেন
 app.search.search_words_names_tags_and_titles = শব্দ, নাম, ট্যাগ আর শিরোনাম খুঁজুন
 app.search.search_your_library = আপনার গ্রন্থাগারে খুঁজুন
-app.search.searching_this_phone_exact_words_pair = এই ফোনে খোঁজা হচ্ছে · হুবহু শব্দ। বানানের ভুল ধরতে সার্ভারের সঙ্গে যুক্ত করুন।
-app.search.searching_your_server_forgives_typos = আপনার সার্ভারে খোঁজা হচ্ছে · বানানের ভুল ধরে নেয়
+app.search.searching_this_phone = এই ফোনে খোঁজা হচ্ছে · প্রতিটি শব্দ মিলতে হবে, কিছু না পেলে বানানের ভুল শুধরে নেওয়া হয়।
 app.search.showing_results_for = এর ফলাফল দেখানো হচ্ছে
-app.search.that_is_on_the_server_only = সেটি শুধু সার্ভারে আছে। এখানে আনতে সিঙ্ক করুন।
-app.search.the_server_could_not_be_reached = সার্ভারে পৌঁছানো গেল না, তাই ফোনে খোঁজা হয়েছে।
 app.search.try_fewer_words_or_take_a = কম শব্দ চেষ্টা করুন, নয়তো একটি ফিল্টার সরান।
 app.search.words_from_a_quote_a_title = উক্তির শব্দ, শিরোনাম, নাম বা ট্যাগ। ফিল্টার দিয়ে ছোট করুন, বা author:, tag: কিংবা colour: লিখুন।
 

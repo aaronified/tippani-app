@@ -6,10 +6,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/quote_screen.dart';
 import 'package:tippani/screens/search_screen.dart';
-import 'package:tippani/search/search_models.dart';
-import 'package:tippani/search/search_service.dart';
 
-import '../support/fake_search.dart';
 import '../support/memory_library.dart';
 
 class _Picker implements BackupPicker {
@@ -20,37 +17,36 @@ class _Picker implements BackupPicker {
   Future<PickedFile?> pick() async => null;
 }
 
-const _server = SearchResults(
-  fromServer: true,
-  corrected: 'anarchic',
-  works: [
-    WorkHit(serverId: 3, title: 'The Dispossessed', creator: 'Ursula Le Guin'),
-  ],
-  people: [PersonGroup(name: 'Ursula Le Guin', role: 'author')],
-  tags: [TagGroup(name: 'garden', count: 2)],
-  quotes: [
-    QuoteHit(
-      serverId: 11,
+/// A small library: a book with a tagged highlight and an untagged one, and a standalone quote.
+Future<void> _seed(MemoryLibrary lib) async {
+  final w = await lib.addWork(
+    const WorkDraft(title: 'The Dispossessed', creator: 'Ursula Le Guin'),
+  );
+  await lib.addQuote(
+    QuoteDraft(
       text: 'There is nothing so wholly anarchic as the unknown.',
-      workTitle: 'The Dispossessed',
-      speaker: 'Shevek',
+      workId: w.id,
+      tags: const ['garden'],
     ),
-  ],
-);
+  );
+  await lib.addQuote(
+    QuoteDraft(text: 'The only way out is through.', workId: w.id),
+  );
+  await lib.addQuote(const QuoteDraft(text: 'Simplify, simplify.'));
+}
 
 Future<MemoryLibrary> _open(
-  WidgetTester tester,
-  ServerSearch? server, {
+  WidgetTester tester, {
   Future<void> Function(MemoryLibrary lib)? seed,
 }) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final lib = MemoryLibrary();
-  if (seed != null) await seed(lib);
+  await (seed ?? _seed)(lib);
   await tester.pumpWidget(
     MaterialApp(
-      home: SearchScreen(store: lib, picker: _Picker(), server: server),
+      home: SearchScreen(store: lib, picker: _Picker()),
     ),
   );
   await tester.pumpAndSettle();
@@ -63,59 +59,72 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Finder _quote(String part) => find.textContaining(part, findRichText: true);
+
 void main() {
-  testWidgets('asks the server, says so, and shows every section', (
+  testWidgets('searches the phone, says so, and shows the sections', (
     tester,
   ) async {
-    final server = FakeSearch(results: _server);
-    await _open(tester, server);
+    await _open(tester);
     expect(find.text('Search your library'), findsOneWidget);
-    expect(find.text('Searching your server · forgives typos'), findsOneWidget);
+    expect(find.textContaining('Searching this phone'), findsOneWidget);
 
+    await _type(tester, 'dispossessed');
+    expect(find.text('Titles'), findsOneWidget);
+    expect(find.text('The Dispossessed'), findsWidgets);
+    expect(find.textContaining('Showing results for'), findsNothing);
+
+    await _type(tester, 'gar');
+    expect(find.text('Tags'), findsOneWidget);
+    expect(find.text('#garden'), findsOneWidget);
+  });
+
+  testWidgets('every word must match, in any order', (tester) async {
+    await _open(tester);
+    await _type(tester, 'unknown anarc');
+    expect(_quote('nothing so wholly anarchic'), findsOneWidget);
+    expect(_quote('only way out'), findsNothing);
+
+    await _type(tester, 'unknown through');
+    expect(find.text('Nothing matches.'), findsOneWidget);
+  });
+
+  testWidgets('a misspelt word is corrected, and the page says so', (
+    tester,
+  ) async {
+    await _open(tester);
     await _type(tester, 'anarchy');
-    expect(server.asked.last.words, 'anarchy');
-    expect(server.asked.last.scope, SearchScope.all);
     expect(
       find.textContaining('Showing results for anarchic', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('Titles'), findsOneWidget);
-    expect(find.text('People'), findsOneWidget);
-    expect(find.text('Tags'), findsOneWidget);
-    expect(find.text('Quotes'), findsWidgets);
-    expect(find.text('The Dispossessed'), findsWidgets);
-    expect(find.text('Ursula Le Guin'), findsWidgets);
-    expect(find.text('#garden'), findsOneWidget);
+    expect(_quote('nothing so wholly anarchic'), findsOneWidget);
   });
 
-  testWidgets('a scope chip asks again with that scope', (tester) async {
-    final server = FakeSearch(results: _server);
-    await _open(tester, server);
-    await _type(tester, 'anarchy');
+  testWidgets('a scope chip searches again within that scope', (tester) async {
+    await _open(tester);
+    await _type(tester, 'simplify');
+    expect(_quote('Simplify, simplify.'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Books'));
     await tester.pumpAndSettle();
-    expect(server.asked.last.scope, SearchScope.books);
+    expect(find.text('Nothing matches.'), findsOneWidget);
   });
 
   testWidgets('a filter chosen from a suggestion narrows the search', (
     tester,
   ) async {
-    final server = FakeSearch(
-      results: _server,
-      vocab: const SearchVocabulary({
-        'tag': ['garden', 'war'],
-        'author': ['Voltaire'],
-      }),
-    );
-    await _open(tester, server);
+    await _open(tester);
+    await _type(tester, 'the');
+    expect(_quote('only way out'), findsOneWidget);
+    expect(_quote('nothing so wholly anarchic'), findsOneWidget);
     await _type(tester, 'gar');
     await tester.tap(find.widgetWithText(ActionChip, 'Tag: garden'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(InputChip, 'Tag: garden'), findsOneWidget);
-    expect(server.asked.last.facets, [const SearchFacet('tag', 'garden')]);
-    expect(find.byType(TextField).first, findsOneWidget);
+    expect(_quote('nothing so wholly anarchic'), findsOneWidget);
+    expect(_quote('only way out'), findsNothing);
 
-    // taking the chip off asks again without it
+    // taking the chip off searches again without it
     await tester.tap(
       find
           .descendant(
@@ -129,108 +138,49 @@ void main() {
   });
 
   testWidgets('a field typed in the box is a filter too', (tester) async {
-    final server = FakeSearch(results: _server);
-    await _open(tester, server);
-    await _type(tester, 'anarchy author:"Le Guin"');
-    expect(server.asked.last.words, 'anarchy');
-    expect(server.asked.last.facets, [const SearchFacet('author', 'Le Guin')]);
+    await _open(tester);
+    await _type(tester, 'the author:"Ursula Le Guin"');
+    expect(_quote('only way out'), findsOneWidget);
+    expect(_quote('Simplify'), findsNothing);
   });
 
-  testWidgets(
-    'when the server cannot be reached the phone is searched, and it says so',
-    (tester) async {
-      final server = FakeSearch(results: _server)..fail = true;
-      await _open(
-        tester,
-        server,
-        seed: (lib) async {
-          await lib.addQuote(const QuoteDraft(text: 'A local anarchic line'));
-        },
-      );
-      await _type(tester, 'anarchic');
-      expect(
-        find.text(
-          'The server could not be reached, so this searched the phone.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('A local anarchic line'), findsOneWidget);
-    },
-  );
-
-  testWidgets('with no server it searches the phone and says that', (
-    tester,
-  ) async {
+  testWidgets('a genre typed in the box is a filter', (tester) async {
     await _open(
       tester,
-      FakeSearch(available: false),
       seed: (lib) async {
-        await lib.addQuote(const QuoteDraft(text: 'Simplify, simplify.'));
+        final a = await lib.addWork(const WorkDraft(title: 'Dune'));
+        await lib.setWorkDetails(
+          a.id,
+          const WorkDetails(genres: ['Science fiction']),
+        );
+        await lib.addWork(const WorkDraft(title: 'Walden'));
       },
     );
-    expect(
-      find.textContaining('Searching this phone · exact words'),
-      findsOneWidget,
-    );
+    await _type(tester, 'genre:"Science fiction"');
+    expect(find.text('Dune'), findsWidgets);
+    expect(find.text('Walden'), findsNothing);
+  });
+
+  testWidgets('the words are marked in a quote', (tester) async {
+    await _open(tester);
     await _type(tester, 'simplify');
-    expect(find.text('Quotes'), findsWidgets);
-    // the matched word is drawn marked
     final rich = tester.widgetList<RichText>(find.byType(RichText)).where((r) {
-      final t = r.text.toPlainText();
-      return t == 'Simplify, simplify.';
+      return r.text.toPlainText() == 'Simplify, simplify.';
     });
     expect(rich, isNotEmpty);
   });
 
   testWidgets('nothing found says so', (tester) async {
-    await _open(tester, FakeSearch(available: false));
+    await _open(tester);
     await _type(tester, 'zzzz');
     expect(find.text('Nothing matches.'), findsOneWidget);
   });
 
-  testWidgets('a quote hit opens the quote that is on the phone', (
-    tester,
-  ) async {
-    final server = FakeSearch(results: _server);
-    late Quote local;
-    await _open(
-      tester,
-      server,
-      seed: (lib) async {
-        final w = await lib.addWork(
-          const WorkDraft(title: 'The Dispossessed', creator: 'Ursula Le Guin'),
-        );
-        local = await lib.addQuote(
-          QuoteDraft(
-            text: 'There is nothing so wholly anarchic as the unknown.',
-            workId: w.id,
-          ),
-        );
-        await lib.setQuoteServerId(local.id, 11);
-      },
-    );
-    await _type(tester, 'anarchy');
-    await tester.tap(
-      find.textContaining('nothing so wholly anarchic', findRichText: true),
-    );
+  testWidgets('a quote hit opens the quote', (tester) async {
+    await _open(tester);
+    await _type(tester, 'anarchic');
+    await tester.tap(_quote('nothing so wholly anarchic'));
     await tester.pumpAndSettle();
     expect(find.byType(QuoteScreen), findsOneWidget);
-  });
-
-  testWidgets('a hit that is only on the server is read in a sheet', (
-    tester,
-  ) async {
-    final server = FakeSearch(results: _server);
-    await _open(tester, server);
-    await _type(tester, 'anarchy');
-    await tester.tap(
-      find.textContaining('nothing so wholly anarchic', findRichText: true),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(QuoteScreen), findsNothing);
-    expect(
-      find.text('On the server only. Sync to bring it here.'),
-      findsOneWidget,
-    );
   });
 }

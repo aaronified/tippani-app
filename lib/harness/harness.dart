@@ -45,7 +45,6 @@ import '../tools/context_store.dart';
 import '../tools/quote_context.dart';
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
-import '../search/search_service.dart';
 import '../tags/tag_service.dart';
 import '../tour/tour_store.dart';
 import '../tools/server_tools.dart';
@@ -156,7 +155,6 @@ class Harness {
     this.anthologies,
     this.tools,
     this.tags,
-    this.search,
     this.lookup,
     this.boards,
     this.tour,
@@ -291,9 +289,6 @@ class Harness {
 
   /// The server's tags (their colours and styles) for the Tags page. Null in a test about something else.
   final TagService? tags;
-
-  /// The server's search (it forgives typos). Null in a test about something else: the page then searches the phone.
-  final ServerSearch? search;
 
   /// Finds a work's details through the paired server. Null in a test that is about something else.
   final WorkLookup? lookup;
@@ -516,7 +511,6 @@ class Harness {
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
       tags: PairedTagService(controller, writes: writes),
-      search: PairedSearch(controller),
       lookup: PairedWorkLookup(controller),
       boards: library == null ? null : ServerBoards(controller, library),
     );
@@ -558,7 +552,6 @@ class Harness {
     AnthologyService? anthologies,
     ServerTools? tools,
     TagService? tags,
-    ServerSearch? search,
     WorkLookup? lookup,
     BoardService? boards,
     TourStore? tour,
@@ -626,7 +619,6 @@ class Harness {
       anthologies: anthologies,
       tools: tools,
       tags: tags,
-      search: search,
       lookup: lookup,
       boards: boards,
       tour: tour,

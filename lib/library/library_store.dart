@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../search/search_terms.dart';
 import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
 import 'models.dart';
@@ -19,7 +20,7 @@ abstract interface class LibraryStore {
   /// Deletes a work and every quote that came from it.
   Future<void> deleteWork(int id);
 
-  /// Works, by title, optionally of one kind and matching a query on title or creator.
+  /// Works, by title, optionally of one kind and matching a query word by word (see workMatches).
   Future<List<Work>> works({WorkKind? kind, String query = ''});
 
   Future<Quote> addQuote(QuoteDraft draft);
@@ -34,8 +35,9 @@ abstract interface class LibraryStore {
   Future<bool> undeleteQuote(Quote gone);
   Future<void> setFavorite(int id, bool favorite);
 
-  /// Quotes, newest met first. [query] matches the words, the translation, the note, who said it, the
-  /// work's title and creator, and the tags; [tag] keeps only quotes with that tag.
+  /// Quotes, newest met first. [query] is read word by word: every word, or quoted phrase, must be in the words,
+  /// the translation, the note, who said it, the work's title or creator, or a tag of the quote (each word in any
+  /// one of these). [tag] keeps only quotes with that tag.
   ///
   /// [standalone] keeps only quotes with no work behind them (a line from a speech, a proverb, something a
   /// friend said): the quote board.
@@ -768,8 +770,9 @@ class SqliteLibraryStore implements LibraryStore {
       );
       args.add(tag.trim());
     }
-    if (query.trim().isNotEmpty) {
-      final p = like(query);
+    // every word (or quoted phrase) must be found, each in any one of the quote's fields
+    for (final term in searchTerms(query)) {
+      final p = like(term.text);
       where.add(
         r"""(q.text LIKE ? ESCAPE '\' OR q.translation LIKE ? ESCAPE '\' OR q.note LIKE ? ESCAPE '\' OR q.speaker LIKE ? ESCAPE '\'
           OR q.work_id IN (SELECT w.id FROM works w WHERE w.title LIKE ? ESCAPE '\' OR w.creator LIKE ? ESCAPE '\')

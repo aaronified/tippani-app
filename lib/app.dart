@@ -32,7 +32,6 @@ import 'people/people_directory.dart';
 import 'sync/auto_sync.dart';
 import 'tools/cover_search.dart';
 import 'people/people_service.dart';
-import 'search/search_service.dart';
 import 'tags/tag_service.dart';
 import 'share/share_people.dart';
 import 'theme/app_theme.dart';
@@ -138,23 +137,20 @@ class _TippaniAppState extends State<TippaniApp> {
                                               service: harness.tags,
                                               child: PeopleConsoleScope(
                                                 console: harness.peopleConsole,
-                                                child: ServerSearchScope(
-                                                  service: harness.search,
-                                                  child: CoverSearchScope(
-                                                    search: harness.coverSearch,
-                                                    child: MetadataScope(
-                                                      service: harness.metadata,
-                                                      child: AutoSyncScope(
-                                                        auto: harness.auto,
-                                                        child: WorkEditScope(
-                                                          service:
-                                                              harness.workEdit,
-                                                          child: ListenScope(
-                                                            kit: harness.listen,
-                                                            editions: harness
-                                                                .editions,
-                                                            child: child!,
-                                                          ),
+                                                child: CoverSearchScope(
+                                                  search: harness.coverSearch,
+                                                  child: MetadataScope(
+                                                    service: harness.metadata,
+                                                    child: AutoSyncScope(
+                                                      auto: harness.auto,
+                                                      child: WorkEditScope(
+                                                        service:
+                                                            harness.workEdit,
+                                                        child: ListenScope(
+                                                          kit: harness.listen,
+                                                          editions:
+                                                              harness.editions,
+                                                          child: child!,
                                                         ),
                                                       ),
                                                     ),

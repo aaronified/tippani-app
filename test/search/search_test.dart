@@ -7,132 +7,7 @@ import 'package:tippani/search/search_service.dart';
 
 import '../support/memory_library.dart';
 
-/// What the real server answers for a search (trimmed to the parts the page reads).
-const _serverAnswer = <String, Object?>{
-  'books': [
-    {
-      'id': 3,
-      'title': 'The Dispossessed',
-      'author': 'Ursula Le Guin',
-      'cover_path': '0123456789abcdef.jpg',
-      'published_year': 1974,
-      'genres': ['Science fiction'],
-    },
-  ],
-  'movies': [
-    {
-      'id': 7,
-      'title': 'Casablanca',
-      'director': 'Michael Curtiz',
-      'release_year': 1942,
-      'poster_path': '',
-      'media_type': 'movie',
-    },
-  ],
-  'annotations': [
-    {
-      'id': 11,
-      'book_id': 3,
-      'book_title': 'The Dispossessed',
-      'quote': 'There is nothing so wholly anarchic as the unknown.',
-      'color': 'blue',
-      'character': 'Shevek',
-      'book_author': 'Ursula Le Guin',
-    },
-  ],
-  'dialogues': [
-    {
-      'id': 21,
-      'movie_id': 7,
-      'movie_title': 'Casablanca',
-      'quote': 'Here is looking at you, kid.',
-      'character': 'Rick',
-      'actor': 'Humphrey Bogart',
-      'timestamp': '01:32:00',
-    },
-  ],
-  'quotes': [
-    {
-      'id': 5,
-      'quote': 'We must cultivate our garden.',
-      'speaker': 'Voltaire',
-      'occasion': 'Candide',
-    },
-  ],
-  'authors': [
-    {
-      'name': 'Ursula Le Guin',
-      'books': [
-        {'id': 3, 'title': 'The Dispossessed', 'author': 'Ursula Le Guin'},
-      ],
-    },
-  ],
-  'actors': [
-    {
-      'name': 'Humphrey Bogart',
-      'dialogues': [
-        {'id': 21, 'quote': 'Here is looking at you, kid.'},
-      ],
-    },
-  ],
-  'tags': [
-    {
-      'name': 'garden',
-      'count': 2,
-      'annotations': [
-        {'id': 11, 'quote': 'x'},
-      ],
-    },
-  ],
-  'genres': [
-    {
-      'name': 'Science fiction',
-      'books': [
-        {'id': 3, 'title': 'The Dispossessed'},
-      ],
-    },
-  ],
-  'notes': {
-    'annotations': [
-      {'id': 12, 'quote': 'q', 'note': 'my thoughts on anarchy'},
-    ],
-  },
-  'corrected': 'anarchic',
-};
-
 void main() {
-  group('reading the server answer', () {
-    test('every section of the web page is filled', () {
-      final r = parseServerSearch(_serverAnswer);
-      expect(r.fromServer, isTrue);
-      expect(r.corrected, 'anarchic');
-      expect(r.works.map((w) => w.title), ['The Dispossessed', 'Casablanca']);
-      expect(r.works[0].serverId, 3);
-      expect(r.works[0].cover, '0123456789abcdef.jpg');
-      expect(r.works[1].screen, isTrue);
-      expect(r.people.map((p) => '${p.role}:${p.name}'), [
-        'author:Ursula Le Guin',
-        'actor:Humphrey Bogart',
-      ]);
-      expect(r.tags.single.count, 2);
-      expect(r.genres.single.works.single.title, 'The Dispossessed');
-      expect(r.notes.single.note, 'my thoughts on anarchy');
-      expect(r.quotes.map((q) => q.kind), [
-        QuoteHitKind.highlight,
-        QuoteHitKind.line,
-        QuoteHitKind.standalone,
-      ]);
-      // a film line is credited to the actor, a highlight to the author
-      expect(r.quotes[1].credit, 'Humphrey Bogart');
-      expect(r.quotes[0].credit, 'Ursula Le Guin');
-      expect(r.quotes[0].speaker, 'Shevek');
-    });
-
-    test('a bare answer is empty rather than an error', () {
-      expect(parseServerSearch(const {}).isEmpty, isTrue);
-    });
-  });
-
   group('typing filters', () {
     test('field:value parts are taken out of the words', () {
       final q = parseQuery('anarchy tag:garden author:"Le Guin" colour:blue');
@@ -216,7 +91,6 @@ void main() {
       'words find titles, quotes, notes and the people and tags named',
       () async {
         final r = await search.search('simplify');
-        expect(r.fromServer, isFalse);
         expect(r.quotes.map((q) => q.text), contains('Simplify, simplify.'));
         expect(r.notes.single.workTitle, 'Casablanca');
         final byName = await search.search('thoreau');
