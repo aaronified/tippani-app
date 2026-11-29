@@ -303,7 +303,7 @@ class DownloadManagerTest {
         assertEquals("queued", m.snapshot().single()["state"])
         m.runQueue()
         val s = m.snapshot().single()
-        assertEquals(setOf("itemId", "title", "author", "state", "bytesDone", "bytesTotal", "tracks", "error", "errorDetail", "coverPath"), s.keys)
+        assertEquals(setOf("itemId", "title", "author", "state", "bytesDone", "bytesTotal", "bytesPerSecond", "tracks", "error", "errorDetail", "coverPath"), s.keys)
         assertEquals(3000L, s["bytesDone"])
         assertEquals(3000L, s["bytesTotal"])
         assertEquals(2, s["tracks"])

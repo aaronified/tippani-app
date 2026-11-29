@@ -8,6 +8,7 @@
 
 **Trade-offs.**
 - The player's jump arrows and controls were matched to the Audiobookshelf app's Material glyphs ([ADR-0036](ADR-0036-Listening-Is-Native-And-The-Audiobookshelf-Sign-In-Lives-In-The-Keystore-Vault.md)). They are now Tabler's, in the same places and sizes. The layout still follows that app; the glyph shapes differ a little.
-- Android Auto draws its own icons for the meaning a button carries (previous, next, jump), as before; the phone's notification shows the Tabler ones.
+- Android Auto draws its own icons for the meaning a button carries (previous, next), as before; the custom buttons (rewind, forward, bookmark, speed) carry their own Tabler or numeral drawables, white, which the system tints.
+- The playback-speed icons ("0.5x" to "3x") are numerals, which no icon pack has: they are Inter Bold (the app's own typeface, SIL OFL) drawn as outlines by `tool/gen_speed_icons.py`, so the speed can be read without opening anything.
 - The date picker draws a few arrows and a pen of its own that the app cannot change without replacing the picker. They stay.
 - The launcher icon is the app's own speech bubble, not an icon from the pack.

@@ -14,6 +14,7 @@ class DownloadItem {
     this.stage = DownloadStage.queued,
     this.bytesDone = 0,
     this.bytesTotal = 0,
+    this.bytesPerSecond = 0,
     this.tracks = 0,
     this.problem,
     this.coverPath,
@@ -22,6 +23,9 @@ class DownloadItem {
   final String itemId, title, author;
   final DownloadStage stage;
   final int bytesDone, bytesTotal, tracks;
+
+  /// How fast it is coming in right now, in bytes a second; 0 when it is not downloading.
+  final int bytesPerSecond;
   final DownloadProblem? problem;
   final String? coverPath;
 
@@ -54,6 +58,7 @@ class DownloadItem {
       },
       bytesDone: _i(raw['bytesDone']),
       bytesTotal: _i(raw['bytesTotal']),
+      bytesPerSecond: _i(raw['bytesPerSecond']),
       tracks: _i(raw['tracks']),
       problem: switch (_s(raw['error'])) {
         '' => null,

@@ -4,6 +4,25 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
+/// The playback speeds the speed button steps through, and the one its picture shows. Keep the list in step with
+/// tool/gen_speed_icons.py, which draws one icon for each.
+object SpeedSteps {
+    val ALL = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+
+    /// The step closest to [speed]: the picture for a speed that is not exactly one of them (the app's own speed
+    /// control takes any value).
+    fun nearest(speed: Double): Double = ALL.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0
+
+    /// The step after [speed], going round to the first after the last.
+    fun next(speed: Double): Double = ALL.firstOrNull { it > speed + 0.001 } ?: ALL.first()
+
+    /// "1x", "1.25x", "0.5x": the speed as it is written, with no trailing zeros.
+    fun label(speed: Double): String {
+        val t = String.format(java.util.Locale.ROOT, "%.2f", speed).trimEnd('0').trimEnd('.')
+        return t + "x"
+    }
+}
+
 /// A chapter, in seconds from the start of the whole book.
 data class Chapter(val title: String, val start: Double, val end: Double) {
     val length: Double get() = max(0.0, end - start)

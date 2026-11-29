@@ -75,3 +75,9 @@ String bytesLabel(int bytes) {
   final text = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
   return '$text ${units[i]}';
 }
+
+/// A download's speed in megabytes a second ("12.4 MB/s", "0.78 MB/s").
+String rateLabel(int bytesPerSecond) {
+  final mb = bytesPerSecond / (1024 * 1024);
+  return '${mb >= 10 ? mb.toStringAsFixed(1) : mb.toStringAsFixed(2)} MB/s';
+}

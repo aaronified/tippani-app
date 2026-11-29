@@ -106,6 +106,19 @@ class DownloadsScreen extends StatelessWidget {
                                         ? context.tr(
                                             downloadProblemToken(d.problem!),
                                           )
+                                        : d.stage ==
+                                                  DownloadStage.downloading &&
+                                              d.bytesPerSecond > 0
+                                        ? context.tr(
+                                            'app.listen.dl_progress_rate',
+                                            {
+                                              'percent': (d.fraction * 100)
+                                                  .round(),
+                                              'rate': rateLabel(
+                                                d.bytesPerSecond,
+                                              ),
+                                            },
+                                          )
                                         : context.tr('app.listen.dl_progress', {
                                             'percent': (d.fraction * 100)
                                                 .round(),
