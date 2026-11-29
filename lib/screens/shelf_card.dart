@@ -6,7 +6,6 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../tools/work_details_source.dart';
 import '../theme/tabler.dart';
-import '../theme/material_surface.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -52,7 +51,9 @@ class _ShelfCardState extends State<ShelfCard> {
   bool _busy = false;
   double? _dragging;
 
-  WorkDetails get _d => widget.work.details;
+  /// What the server last answered, so the sheet shows a change at once, before the page has read it again.
+  WorkDetails? _fresh;
+  WorkDetails get _d => _fresh ?? widget.work.details;
 
   Future<void> _set(String status, {int progress = 0}) async {
     final source = DetailsScope.of(context);
@@ -62,6 +63,7 @@ class _ShelfCardState extends State<ShelfCard> {
     try {
       final d = await source.setStatus(widget.work, status, progress: progress);
       if (d != null) {
+        _fresh = d;
         await widget.store.setWorkDetails(widget.work.id, d);
         widget.onChanged();
       }
@@ -111,116 +113,153 @@ class _ShelfCardState extends State<ShelfCard> {
     final times = _d.timesFinished;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(Ti.bookmark, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      status.isEmpty
-                          ? context.tr('common.action.shelf.label')
-                          : '${context.tr('common.action.shelf.label')} · ${_label(status)}',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                  if (status.isNotEmpty && canSet)
-                    TextButton(
-                      onPressed: _busy ? null : () => _set(''),
-                      child: Text(
-                        context.tr('common.selection.shelf.clear.label'),
-                      ),
-                    ),
-                ],
+              Icon(Ti.bookmark, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  status.isEmpty
+                      ? context.tr('common.action.shelf.label')
+                      : '${context.tr('common.action.shelf.label')} · ${_label(status)}',
+                  style: theme.textTheme.titleSmall,
+                ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final o in options)
-                    ChoiceChip(
-                      key: ValueKey('shelf-$o'),
-                      label: Text(_label(o)),
-                      selected: status == o,
-                      onSelected: canSet && !_busy
-                          ? (_) => _set(
-                              o,
-                              progress: o == 'completed' ? 100 : _d.progress,
-                            )
-                          : null,
-                    ),
-                ],
-              ),
-              if (inProgress) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Slider(
-                        value: (_dragging ?? _d.progress).toDouble(),
-                        max: 100,
-                        divisions: 20,
-                        label: context.tr('app.shelf.round', {
-                          'round': (_dragging ?? _d.progress).round(),
-                        }),
-                        onChanged: canSet && !_busy
-                            ? (v) => setState(() => _dragging = v)
-                            : null,
-                        onChangeEnd: canSet && !_busy
-                            ? (v) => _set(status, progress: v.round())
-                            : null,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        context.tr('app.shelf.round', {
-                          'round': (_dragging ?? _d.progress).round(),
-                        }),
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.labelLarge,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (!canSet)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    context.tr('app.shelf.the_shelf_is_kept_on_your'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              if (times > 0) ...[
-                const SizedBox(height: 8),
-                Text(
-                  times == 1
-                      ? context.tr('app.shelf.finished_once')
-                      : context.tr('app.shelf.finished_n_times', {'n': times}),
-                  style: theme.textTheme.labelLarge,
-                ),
-              ],
-              for (final r in reads.reversed.take(4))
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    _when(r),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+              if (status.isNotEmpty && canSet)
+                TextButton(
+                  onPressed: _busy ? null : () => _set(''),
+                  child: Text(context.tr('common.selection.shelf.clear.label')),
                 ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final o in options)
+                ChoiceChip(
+                  key: ValueKey('shelf-$o'),
+                  label: Text(_label(o)),
+                  selected: status == o,
+                  onSelected: canSet && !_busy
+                      ? (_) => _set(
+                          o,
+                          progress: o == 'completed' ? 100 : _d.progress,
+                        )
+                      : null,
+                ),
+            ],
+          ),
+          if (inProgress) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: (_dragging ?? _d.progress).toDouble(),
+                    max: 100,
+                    divisions: 20,
+                    label: context.tr('app.shelf.round', {
+                      'round': (_dragging ?? _d.progress).round(),
+                    }),
+                    onChanged: canSet && !_busy
+                        ? (v) => setState(() => _dragging = v)
+                        : null,
+                    onChangeEnd: canSet && !_busy
+                        ? (v) => _set(status, progress: v.round())
+                        : null,
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    context.tr('app.shelf.round', {
+                      'round': (_dragging ?? _d.progress).round(),
+                    }),
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (!canSet)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                context.tr('app.shelf.the_shelf_is_kept_on_your'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (times > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              times == 1
+                  ? context.tr('app.shelf.finished_once')
+                  : context.tr('app.shelf.finished_n_times', {'n': times}),
+              style: theme.textTheme.labelLarge,
+            ),
+          ],
+          for (final r in reads.reversed.take(4))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                _when(r),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The shelf status as one button: it says where the reader is with the work ("Reading · 40%") and opens a sheet
+/// with the choices, the progress bar and the times it was finished.
+class ShelfButton extends StatelessWidget {
+  const ShelfButton({
+    super.key,
+    required this.work,
+    required this.store,
+    required this.onChanged,
+  });
+
+  final Work work;
+  final LibraryStore store;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = work.details;
+    final label = d.status.isEmpty
+        ? context.tr('common.action.shelf.label')
+        : d.progress > 0 && d.status != 'completed'
+        ? '${shelfStatusLabel(context, d.status)} · ${d.progress}%'
+        : shelfStatusLabel(context, d.status);
+    final source = DetailsScope.of(context);
+    return FilledButton.tonalIcon(
+      key: const ValueKey('shelf-button'),
+      icon: const Icon(Ti.bookmark),
+      label: Text(label),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (sheet) => DetailsScope(
+          source: source,
+          child: SafeArea(
+            child: SingleChildScrollView(
+              child: ShelfCard(work: work, store: store, onChanged: onChanged),
+            ),
           ),
         ),
       ),

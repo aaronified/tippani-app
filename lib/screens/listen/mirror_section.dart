@@ -201,6 +201,24 @@ class _MirrorSectionState extends State<MirrorSection> {
                   }),
                 ),
               ),
+            if (m.filling)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.tr('app.listen.fetching_metadata', {'n': m.toFetch}),
+                ),
+              )
+            else if (m.fetchFailed > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  context.tr('app.listen.fetch_failed', {
+                    'n': m.fetchFailed,
+                    'why': m.fetchFailure,
+                  }),
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -210,6 +228,11 @@ class _MirrorSectionState extends State<MirrorSection> {
                     onPressed: m.running ? null : m.run,
                     child: Text(context.tr('app.listen.mirror_refresh')),
                   ),
+                OutlinedButton(
+                  key: const ValueKey('fetch-metadata'),
+                  onPressed: m.running || m.filling ? null : m.fetchMetadata,
+                  child: Text(context.tr('app.listen.fetch_metadata')),
+                ),
                 if (_batch != null && !m.running)
                   OutlinedButton(
                     onPressed: _undo,

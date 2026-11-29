@@ -210,21 +210,32 @@ class AbsMirror {
       }
       done++;
       _tried.add(e.remoteId);
+      // One book that fails (a reply the app does not read, a full disk) must not stop the others; the failures are
+      // counted and the last one kept, so the Server tab can say what went wrong.
       if (needsDetails) {
         try {
           final d = await client.book(e.remoteId);
           await library.setWorkDetails(w.id, _detailsOf(d));
-        } on AbsException {
-          // the details of the next opening
+        } on Object catch (x) {
+          failed++;
+          lastFailure = '$x';
         }
       }
       if (needsCover) {
-        final bytes = await client.coverBytes(e.remoteId);
-        if (bytes != null) {
-          await library.setWorkCover(
-            w.id,
-            await keepPicture(bytes, 'cover.webp'),
-          );
+        try {
+          final bytes = await client.coverBytes(e.remoteId);
+          if (bytes == null) {
+            failed++;
+            lastFailure = 'no cover came back for ${e.remoteId}';
+          } else {
+            await library.setWorkCover(
+              w.id,
+              await keepPicture(bytes, 'cover.webp'),
+            );
+          }
+        } on Object catch (x) {
+          failed++;
+          lastFailure = '$x';
         }
       }
       onProgress?.call(done);
@@ -233,6 +244,17 @@ class AbsMirror {
   }
 
   final _tried = <String>{};
+
+  /// How many cover or detail fetches failed since [forgetTried], and what the last failure said.
+  int failed = 0;
+  String lastFailure = '';
+
+  /// Lets every book be looked at again, and clears the failure count: the Fetch button's start.
+  void forgetTried() {
+    _tried.clear();
+    failed = 0;
+    lastFailure = '';
+  }
 
   static WorkDetails _detailsOf(AbsBookDetail d) {
     final b = d.book;
