@@ -54,7 +54,8 @@ class _PosterState extends State<Poster> {
 
   void _resolve() {
     _unlisten();
-    final stream = FileImage(widget.file).resolve(createLocalImageConfiguration(context));
+    final stream = FileImage(widget.file)
+        .resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener((info, _) {
       final w = info.image.width, h = info.image.height;
       if (mounted && h > 0 && w / h != _aspect) setState(() => _aspect = w / h);

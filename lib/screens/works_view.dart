@@ -502,8 +502,7 @@ class _WorksViewState extends State<WorksView> {
             ),
           if (g.title.isNotEmpty && _folded.contains(g.title))
             const SizedBox.shrink()
-          else
-          if (_grid)
+          else if (_grid)
             _CoverGrid(
               works: g.works,
               columns: _columns,
