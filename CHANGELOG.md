@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Icons come in five sizes: every icon in the app is now 16, 20, 24, 32 or 48 dp, where there were 16 different sizes (10, 14, 18, 19, 22, 26, 28, 30, 34, 38, 40 and more), so icons next to each other no longer look bigger or smaller than their neighbours. Icons in buttons are 20, in chips and beside small text 16, in lists and bars 24, the player's top row and controls 32, and empty states 48. In the player the bottom row (bookmark, speed, sleep, chapters) is one size and one colour, the small player's three icons are the same size, and the rating stars match the heart beside them. The menus and drop-downs draw Tabler icons too, where a few still used Android's own (the check mark on a chosen menu entry, the arrow on a drop-down, the three dots on many menus).
 - Search works the same with or without a server: the Search page now always searches this phone, the way the server's search does, and no longer asks the server. Every word you type must match (the start of a word, or inside one) somewhere in the same book, film or quote, in any order, so "shaw red" finds Shawshank Redemption. Words in quotes are one exact phrase. When nothing matches, a slip in a word is corrected against the words in your own library and the page says "Showing results for ...". The Library search box reads words the same way and shows the same line. The genre and series filters now work, and the best match comes first: a word in the title before a word found only in another field.
 
 ### Added
@@ -17,6 +18,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Icons line up with their words: the arrows on the Boards header sit on the board's name instead of 10 dp below it, and the arrow under a Stray marks finding sits on the line of text it belongs to. The cards on the Statistics page are tall enough for their number and label (they were 4.8 dp too short on a narrow phone).
 - Icons sit in the middle of their space: every icon was drawn pressed to the left edge of its box (a chevron up to 8 dp, the three-dots menu 10 dp), so rows of icons looked uneven and none lined up with its neighbours or its text. The icon fonts now place each icon where it was drawn.
 - Audiobook bookmarks you cannot find or finish: a bookmark waiting for its words now shows on the Imports tab of Import and checks, where before the only way in was a card that appears only when imported quotes are waiting to be okayed. A clip that has no words yet now says why (the phone's speech service cannot read saved audio, it can only work online and that is switched off, there is no speech model for the book's language, and so on) instead of one general sentence.
 
