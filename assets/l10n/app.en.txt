@@ -1740,3 +1740,16 @@ app.search_match.speaker = Said by
 app.search_match.subtitle = Subtitle
 app.search_match.tag = Tag
 app.search_match.translation = Translation
+
+# --- why a bookmark's clip has no words yet ---
+app.listen.bm_err_unsupported = This phone's speech service cannot read saved audio. The clip is kept.
+app.listen.bm_err_permission = Speech recognition is not allowed. Allow it for Tippani in Android's settings.
+app.listen.bm_err_no_speech = No speech was heard in the clip.
+app.listen.bm_err_language = The phone has no speech model for this book's language.
+app.listen.bm_err_network = Speech recognition needed the internet and could not reach it. It will be tried again.
+app.listen.bm_err_no_recogniser = This phone has no speech recognition service.
+app.listen.bm_err_online_not_allowed = This phone can only recognise speech online. Turn on Allow online speech recognition in the Bookmarks settings to use it.
+app.listen.bm_err_timeout = The speech service took too long. It will be tried again.
+app.listen.bm_err_decode = The clip could not be read for speech. The clip is kept.
+app.listen.bm_err_too_short = The clip was too short to hold words.
+app.listen.bm_err_no_audio = There was no audio to make a clip from.

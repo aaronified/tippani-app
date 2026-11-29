@@ -1737,3 +1737,16 @@ app.search_match.speaker = বক্তা
 app.search_match.subtitle = উপশিরোনাম
 app.search_match.tag = ট্যাগ
 app.search_match.translation = অনুবাদ
+
+# --- why a bookmark's clip has no words yet ---
+app.listen.bm_err_unsupported = এই ফোনের স্পিচ সেবা সংরক্ষিত অডিও পড়তে পারে না। ক্লিপ রাখা আছে।
+app.listen.bm_err_permission = স্পিচ শনাক্তকরণের অনুমতি নেই। অ্যান্ড্রয়েডের সেটিংসে টিপ্পনীর জন্য অনুমতি দিন।
+app.listen.bm_err_no_speech = ক্লিপে কোনো কথা শোনা যায়নি।
+app.listen.bm_err_language = এই বইয়ের ভাষার জন্য ফোনে স্পিচ মডেল নেই।
+app.listen.bm_err_network = স্পিচ শনাক্তকরণের জন্য ইন্টারনেট লাগত, পাওয়া যায়নি। আবার চেষ্টা হবে।
+app.listen.bm_err_no_recogniser = এই ফোনে স্পিচ শনাক্তকরণ সেবা নেই।
+app.listen.bm_err_online_not_allowed = এই ফোন শুধু অনলাইনে কথা শনাক্ত করতে পারে। ব্যবহার করতে বুকমার্ক সেটিংসে অনলাইন স্পিচ শনাক্তকরণ চালু করুন।
+app.listen.bm_err_timeout = স্পিচ সেবা অনেক সময় নিয়েছে। আবার চেষ্টা হবে।
+app.listen.bm_err_decode = ক্লিপটি স্পিচের জন্য পড়া যায়নি। ক্লিপ রাখা আছে।
+app.listen.bm_err_too_short = কথা ধরার জন্য ক্লিপটি খুব ছোট ছিল।
+app.listen.bm_err_no_audio = ক্লিপ বানানোর মতো অডিও ছিল না।

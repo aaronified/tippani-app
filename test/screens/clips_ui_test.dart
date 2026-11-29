@@ -12,6 +12,7 @@ import 'package:tippani/listen/player/bookmark_clip.dart';
 import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/screens/listen/bookmarks_screen.dart';
 import 'package:tippani/screens/listen/bookmarks_waiting_row.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
@@ -261,6 +262,37 @@ void main() {
     }
   });
 
+  group('Import and checks: the Imports tab', () {
+    testWidgets(
+      'shows the bookmarks waiting for words even when no imported quote waits',
+      (t) async {
+        backend.bookmarkList = [bm()];
+        backend.transcribeResult = {'done': 0, 'left': 1, 'refused': null};
+        await show(
+          t,
+          ChecksScreen(
+            imports: imports,
+            checks: FakeChecks(),
+            library: null,
+            picker: FakePicker(),
+          ),
+        );
+        await push(t, [bm(error: 'no_recogniser')]);
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining('1 audiobook bookmarks waiting'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('no speech recognition service'),
+          findsOneWidget,
+        );
+        // nothing imported waits, so the card for quotes to okay is not there: the bookmark's card is the way in
+        expect(find.textContaining('waiting for you to okay'), findsNothing);
+      },
+    );
+  });
+
   group('the Bookmarks page', () {
     testWidgets('lists each with where it has got to', (t) async {
       await show(t, BookmarksScreen(kit: kit));
@@ -272,6 +304,18 @@ void main() {
       expect(find.text('Clip saved. Waiting for its words.'), findsOneWidget);
       expect(find.text('In Pending imports.'), findsOneWidget);
       expect(find.text('A line from the book'), findsOneWidget);
+    });
+
+    testWidgets('says why a clip has no words, not only that it waits', (
+      t,
+    ) async {
+      await show(t, BookmarksScreen(kit: kit));
+      await push(t, [bm(state: 'clipped', error: 'online_not_allowed')]);
+      expect(
+        find.textContaining('can only recognise speech online'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('could not be made yet'), findsNothing);
     });
 
     testWidgets('deleting the clip and words asks first', (t) async {
