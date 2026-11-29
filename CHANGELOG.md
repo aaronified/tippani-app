@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-11-29
+
 ### Changed
 
 - The player matches the Audiobookshelf app's black theme exactly: a black screen, a square cover above the middle, the title scrolling when it is too long, the whole-book and chapter bars with their times above them, the jump icons and the bottom row at that app's sizes, and a play button in the cover's average colour. The mini player above the tabs is that app's minimised player too: the cover, the title and author, the jump and play buttons, the times and a thin bar.
