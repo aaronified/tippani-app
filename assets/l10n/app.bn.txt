@@ -1722,3 +1722,4 @@ app.works_view.stack_series = সিরিজ একসাথে রাখুন
 app.works_view.n_books = {n}টি বই
 app.works_view.n_episodes = {n}টি পর্ব
 app.works_view.n_finished = {n}টি শেষ
+app.listen.dl_progress_rate = {percent}% · {rate}

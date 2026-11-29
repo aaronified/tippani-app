@@ -7,8 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Android Auto: the small player now shows Rewind and Bookmark, the two buttons it has room for; Fast-forward and the speed button are in the overflow. The speed button's picture is the speed itself (0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x), so the level can be read at a glance, and the button steps through those speeds. The notification and car icons are now white, so they show on a dark car screen.
+- Playback speed stops at 2x: the speed sheet no longer offers 3x and its plus stops at 2x, and nothing else (the car, the notification) can set the player above 2x or below 0.5x.
+
 ### Added
 
+- Download speed: the Downloads page shows how fast each download is going, in MB/s ("Downloading... 40% · 12.4 MB/s"), from the last four seconds.
 - Stacks: episodes of a show always gather into one pile in the library (a pile of posters with a count, such as "3 episodes"), and books of a series gather too while the Stack series button beside Group is on. Press a pile to open its books in series order, with how many are finished. A show with one book stays a normal tile.
 
 ### Fixed

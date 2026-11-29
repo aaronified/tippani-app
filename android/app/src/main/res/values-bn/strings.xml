@@ -6,6 +6,7 @@
     <string name="listen_jump_back">%1$d সেকেন্ড পিছনে</string>
     <string name="listen_jump_forward">%1$d সেকেন্ড সামনে</string>
     <string name="listen_speed">চালানোর গতি বদলান</string>
+    <string name="listen_speed_now">চালানোর গতি %1$s, বদলাতে ছুঁয়ে দিন</string>
     <string name="listen_bookmark">বুকমার্ক</string>
     <string name="listen_download_channel_name">অডিওবুক ডাউনলোড</string>
     <string name="listen_download_title">অডিওবুক ডাউনলোড হচ্ছে</string>

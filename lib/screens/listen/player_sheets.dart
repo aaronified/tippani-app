@@ -16,7 +16,7 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
       builder: builder,
     );
 
-/// Playback speed: the official app's presets and a stepper in tenths, from 0.5 to 10.
+/// Playback speed: presets and a stepper in tenths, from 0.5 to 2.
 Future<void> showSpeedSheet(BuildContext context, ListenKit kit) =>
     _sheet(context, (_) => _SpeedSheet(kit: kit));
 
@@ -24,7 +24,7 @@ class _SpeedSheet extends StatelessWidget {
   const _SpeedSheet({required this.kit});
   final ListenKit kit;
 
-  static const presets = [0.5, 1.0, 1.2, 1.5, 1.7, 2.0, 3.0];
+  static const presets = [0.5, 1.0, 1.2, 1.5, 1.7, 2.0];
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class _SpeedSheet extends StatelessWidget {
       builder: (context, _) {
         final speed = kit.player.state?.speed ?? 1;
         void set(double v) =>
-            kit.player.setSpeed((v.clamp(0.5, 10.0) * 10).round() / 10);
+            kit.player.setSpeed((v.clamp(0.5, 2.0) * 10).round() / 10);
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           child: Column(

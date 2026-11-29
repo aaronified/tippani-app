@@ -245,7 +245,7 @@ class ChapterPlayer(
     }
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
-        real.playbackParameters = PlaybackParameters(min(max(playbackParameters.speed, 0.1f), 10f))
+        real.playbackParameters = PlaybackParameters(min(max(playbackParameters.speed, 0.1f), SpeedSteps.MAX.toFloat()))
         return Futures.immediateVoidFuture()
     }
 

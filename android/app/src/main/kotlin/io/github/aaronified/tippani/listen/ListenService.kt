@@ -118,29 +118,56 @@ class ListenService : MediaLibraryService() {
         return b.build()
     }
 
-    /// The custom buttons. On the phone's notification the jumps take the back and forward slots, as in the
-    /// official app. Android Auto keeps Previous and Next (chapter skips) there, so its jumps go to the overflow.
+    /// The picture for the speed button: the number itself ("1.25x"), so the level can be read without opening
+    /// anything. Media3's own constant is the meaning for the car, the nearest of the few it has.
+    private fun speedButton(speed: Double): CommandButton {
+        val step = SpeedSteps.nearest(speed)
+        val drawable = when (step) {
+            0.5 -> R.drawable.ic_speed_050
+            0.75 -> R.drawable.ic_speed_075
+            1.25 -> R.drawable.ic_speed_125
+            1.5 -> R.drawable.ic_speed_150
+            1.75 -> R.drawable.ic_speed_175
+            2.0 -> R.drawable.ic_speed_200
+            else -> R.drawable.ic_speed_100
+        }
+        val meaning = when {
+            speed < 0.65 -> CommandButton.ICON_PLAYBACK_SPEED_0_5
+            speed < 0.9 -> CommandButton.ICON_PLAYBACK_SPEED_0_8
+            speed < 1.1 -> CommandButton.ICON_PLAYBACK_SPEED_1_0
+            speed < 1.35 -> CommandButton.ICON_PLAYBACK_SPEED_1_2
+            speed < 1.65 -> CommandButton.ICON_PLAYBACK_SPEED_1_5
+            speed < 1.9 -> CommandButton.ICON_PLAYBACK_SPEED_1_8
+            else -> CommandButton.ICON_PLAYBACK_SPEED_2_0
+        }
+        return button(ACTION_SPEED, meaning, drawable, getString(R.string.listen_speed_now, SpeedSteps.label(speed)))
+    }
+
+    /// The custom buttons. The phone's notification puts the two jumps in the back and forward slots, as in the
+    /// official app. Android Auto's small player has room for two: rewind and bookmark take them, and the forward
+    /// jump and the speed go to the overflow.
     private fun buttons(forCar: Boolean): ImmutableList<CommandButton> {
         val s = ListenGraph.store(this).settings
+        val marked = engine.isBookmarkedNow()
         val back = button(
-            ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_widget_replay,
+            ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_notif_replay,
             getString(R.string.listen_jump_back, s.jumpBackSeconds),
-            *(if (forCar) intArrayOf() else intArrayOf(CommandButton.SLOT_BACK)),
+            CommandButton.SLOT_BACK,
         )
         val forward = button(
-            ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_widget_forward,
+            ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_notif_forward,
             getString(R.string.listen_jump_forward, s.jumpForwardSeconds),
             *(if (forCar) intArrayOf() else intArrayOf(CommandButton.SLOT_FORWARD)),
         )
-        val speed = button(ACTION_SPEED, CommandButton.ICON_PLAYBACK_SPEED, R.drawable.ic_stat_speed, getString(R.string.listen_speed))
-        val marked = engine.isBookmarkedNow()
+        val speed = speedButton(engine.speedNow())
         val bookmark = button(
             ACTION_BOOKMARK,
             if (marked) CommandButton.ICON_BOOKMARK_FILLED else CommandButton.ICON_BOOKMARK_UNFILLED,
-            if (marked) R.drawable.ic_widget_bookmark_filled else R.drawable.ic_widget_bookmark,
+            if (marked) R.drawable.ic_notif_bookmark_filled else R.drawable.ic_notif_bookmark,
             getString(R.string.listen_bookmark),
+            *(if (forCar) intArrayOf(CommandButton.SLOT_FORWARD) else intArrayOf()),
         )
-        return ImmutableList.of(back, forward, speed, bookmark)
+        return if (forCar) ImmutableList.of(back, bookmark, forward, speed) else ImmutableList.of(back, forward, speed, bookmark)
     }
 
     private fun isCar(s: MediaSession, c: MediaSession.ControllerInfo) = s.isAutomotiveController(c) || s.isAutoCompanionController(c)

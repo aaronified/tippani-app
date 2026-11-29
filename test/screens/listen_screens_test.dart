@@ -179,6 +179,20 @@ void main() {
       expect(backend.calls.last.$2!['speed'], 1.1);
     });
 
+    testWidgets('the speed stops at 2x: no 3x preset, and plus stays at 2', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: snapshotOf(speed: 2));
+      await t.tap(find.text('2x'));
+      await t.pumpAndSettle();
+      expect(find.text('3x'), findsNothing);
+      await t.tap(find.byTooltip('+0.1'));
+      await t.pump();
+      expect(backend.calls.last.$1, 'setSpeed');
+      expect(backend.calls.last.$2!['speed'], 2.0);
+    });
+
     testWidgets('the sleep timer sheet starts a timer', (t) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);

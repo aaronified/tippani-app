@@ -68,6 +68,50 @@ class OkHttpTransport(private val client: OkHttpClient, private val serverUrl: (
     }
 }
 
+/// How fast a download is going: the bytes of the last few seconds over those seconds. Bytes are gathered in
+/// quarter-second buckets, so a long download keeps a short list. Pure, so a test drives it with a made-up clock.
+class RateMeter(private val windowMs: Long = 4000, private val bucketMs: Long = 250) {
+    private val starts = ArrayDeque<Long>()
+    private val sizes = ArrayDeque<Long>()
+    private var since = 0L
+
+    @Synchronized
+    fun reset() {
+        starts.clear()
+        sizes.clear()
+        since = 0L
+    }
+
+    @Synchronized
+    fun add(bytes: Int, nowMs: Long) {
+        if (since == 0L) since = nowMs
+        val bucket = nowMs - nowMs % bucketMs
+        if (starts.isNotEmpty() && starts.last() == bucket) sizes[sizes.size - 1] = sizes.last() + bytes
+        else {
+            starts.addLast(bucket)
+            sizes.addLast(bytes.toLong())
+        }
+        trim(nowMs)
+    }
+
+    /// Bytes a second over the last [windowMs] (or over the time since the start, when that is shorter, but at
+    /// least a second so the first chunk does not read as a burst). Zero when nothing arrived in the window.
+    @Synchronized
+    fun perSecond(nowMs: Long): Long {
+        trim(nowMs)
+        if (sizes.isEmpty()) return 0L
+        val span = (nowMs - maxOf(since, nowMs - windowMs)).coerceAtLeast(1000L)
+        return sizes.sum() * 1000L / span
+    }
+
+    private fun trim(nowMs: Long) {
+        while (starts.isNotEmpty() && starts.first() + bucketMs <= nowMs - windowMs) {
+            starts.removeFirst()
+            sizes.removeFirst()
+        }
+    }
+}
+
 /// A failure with its reason. Never carries a token or an address.
 class DlFailure(val error: DlError, val detail: String? = null) : Exception(error.code)
 
@@ -90,7 +134,12 @@ class DownloadManager(
     private val onChange: () -> Unit = {},
     /// Called when a queued download needs a runner.
     private val onWork: () -> Unit = {},
+    /// The clock, in milliseconds, that the speed is read against.
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
+    /// How fast the download going now is moving, for the Downloads screen.
+    private val rate = RateMeter()
+
     private val running = AtomicBoolean(false)
 
     @Volatile
@@ -162,6 +211,7 @@ class DownloadManager(
             "state" to r.state.code,
             "bytesDone" to if (r.state == DlState.DONE) r.bytesTotal else r.bytesDone,
             "bytesTotal" to r.bytesTotal,
+            "bytesPerSecond" to if (r.state == DlState.DOWNLOADING) rate.perSecond(nowMs()) else 0L,
             "tracks" to r.tracks.size,
             "error" to r.error?.code,
             "errorDetail" to r.detail,
@@ -356,6 +406,7 @@ class DownloadManager(
         }
         var written = startAt
         var sinceCheck = 0L
+        rate.reset()
         val buf = ByteArray(64 * 1024)
         out.use { o ->
             while (true) {
@@ -374,6 +425,7 @@ class DownloadManager(
                 }
                 written += n
                 sinceCheck += n
+                rate.add(n, nowMs())
                 store.get(itemId)?.let { store.put(it.copy(bytesDone = bytesBefore + written), persist = false) }
                 onChange()
                 if (sinceCheck >= 512 * 1024) {

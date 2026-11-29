@@ -24,6 +24,7 @@ Map<String, Object?> dl({
   int done = 9463408,
   int total = 9463408,
   String? error,
+  int rate = 0,
 }) => {
   'itemId': id,
   'title': 'Sapiens',
@@ -31,6 +32,7 @@ Map<String, Object?> dl({
   'state': state,
   'bytesDone': done,
   'bytesTotal': total,
+  'bytesPerSecond': rate,
   'tracks': 1,
   'error': error,
   'coverPath': null,
@@ -95,6 +97,18 @@ void main() {
       expect(DownloadItem.fromMap(dl(done: 5, total: 0))!.fraction, 0);
     });
 
+    test('the speed is read from the list, and written in MB/s', () {
+      expect(
+        DownloadItem.fromMap(dl(state: 'downloading', rate: 5242880))!
+            .bytesPerSecond,
+        5242880,
+      );
+      expect(DownloadItem.fromMap(dl())!.bytesPerSecond, 0);
+      expect(rateLabel(5 * 1024 * 1024), '5.00 MB/s');
+      expect(rateLabel(25 * 1024 * 1024), '25.0 MB/s');
+      expect(rateLabel(0), '0.00 MB/s');
+    });
+
     testWidgets('the controller keeps the latest list', (t) async {
       await pushDownloads(t, [dl()]);
       expect(kit.player.downloads.single.isDone, isTrue);
@@ -135,6 +149,22 @@ void main() {
       expect(find.text('Downloading... 25%'), findsOneWidget);
       await t.tap(find.byTooltip('Stop the download'));
       expect(backend.methods.last, 'cancelDownload');
+    });
+
+    testWidgets('a running download shows its speed in MB/s', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [
+        dl(state: 'downloading', done: 25, total: 100, rate: 13 * 1024 * 1024),
+      ]);
+      expect(find.text('Downloading... 25% \u00b7 13.0 MB/s'), findsOneWidget);
+      // a slow one still reads in MB/s, with two decimals
+      await pushDownloads(t, [
+        dl(state: 'downloading', done: 25, total: 100, rate: 800 * 1024),
+      ]);
+      expect(find.text('Downloading... 25% \u00b7 0.78 MB/s'), findsOneWidget);
+      // no speed yet: the percentage alone, as before
+      await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
+      expect(find.text('Downloading... 25%'), findsOneWidget);
     });
 
     testWidgets('a failed download says why', (t) async {

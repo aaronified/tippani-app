@@ -304,14 +304,15 @@ class ListenEngine(
     }
 
     fun setSpeed(speed: Double) {
-        player.setPlaybackSpeed(speed.coerceIn(0.5, 10.0).toFloat())
+        player.setPlaybackSpeed(SpeedSteps.clamp(speed).toFloat())
     }
 
     fun cycleSpeed() {
-        val cur = exo.playbackParameters.speed
-        val next = SPEEDS.firstOrNull { it > cur + 0.001f } ?: SPEEDS.first()
-        setSpeed(next.toDouble())
+        setSpeed(SpeedSteps.next(exo.playbackParameters.speed.toDouble()))
     }
+
+    /// The speed the player is at now, for the speed button's picture.
+    fun speedNow(): Double = exo.playbackParameters.speed.toDouble()
 
     fun setSleepTimer(minutes: Int?, endOfChapter: Boolean) {
         val b = book
@@ -749,6 +750,5 @@ class ListenEngine(
 
     private companion object {
         const val TICK_MS = 500L
-        val SPEEDS = listOf(0.5f, 1f, 1.2f, 1.5f, 2f, 3f)
     }
 }

@@ -1067,6 +1067,7 @@ const Map<String, String> englishTokens = {
   'app.listen.dl_other': 'The download stopped. Try again.',
   'app.listen.dl_progress': 'Downloading... {percent}%',
   'app.listen.dl_progress_cancel': 'Downloading... {percent}%. Press to stop',
+  'app.listen.dl_progress_rate': 'Downloading... {percent}% · {rate}',
   'app.listen.dl_storage': 'Not enough space on this phone, or past your storage limit. Delete a book or raise the limit.',
   'app.listen.dl_total': 'Total on this phone: {size}',
   'app.listen.dl_tracks_size': '{n} files, {size}',

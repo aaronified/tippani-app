@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Playback speed 1x, set in Inter Bold (SIL OFL), made by tool/gen_speed_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.85 9V15H9.62V10.08H9.58L8.21 11.06V9.93L9.53 9ZM11.56 15 13.3 12.22 13.29 13.16 11.64 10.5H12.95L13.35 11.21Q13.55 11.56 13.7 11.9Q13.86 12.24 14.02 12.56H13.56Q13.72 12.24 13.88 11.9Q14.03 11.56 14.23 11.21L14.65 10.5H15.93L14.25 13.17V12.24L16 15H14.7L14.2 14.15Q14 13.8 13.84 13.46Q13.69 13.12 13.52 12.81H13.98Q13.83 13.12 13.68 13.46Q13.53 13.8 13.33 14.15L12.84 15Z" />
+</vector>

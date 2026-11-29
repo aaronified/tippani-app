@@ -7,6 +7,7 @@
     <string name="listen_jump_back">Rewind %1$d seconds</string>
     <string name="listen_jump_forward">Fast-forward %1$d seconds</string>
     <string name="listen_speed">Change playback speed</string>
+    <string name="listen_speed_now">Playback speed %1$s, tap to change</string>
     <string name="listen_bookmark">Bookmark</string>
     <string name="listen_download_channel_name">Audiobook downloads</string>
     <string name="listen_download_title">Downloading audiobooks</string>
