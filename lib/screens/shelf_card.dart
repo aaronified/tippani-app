@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../tools/work_details_source.dart';
+import '../tools/work_edit_service.dart';
 import '../theme/tabler.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
@@ -82,21 +83,6 @@ class _ShelfCardState extends State<ShelfCard> {
   }
 
   String _label(String status) => shelfStatusLabel(context, status);
-
-  String _when(ReadEntry r) {
-    final from = r.startedAt;
-    final to = r.finishedAt;
-    final end = switch (r.outcome) {
-      'abandoned' => context.tr('common.read-log.outcome.abandoned.label'),
-      'open' => context.tr('app.shelf.in_progress'),
-      _ => context.tr('common.read-log.outcome.finished.label'),
-    };
-    if (from.isEmpty && to.isEmpty) return end;
-    return [
-      if (from.isNotEmpty) from,
-      if (to.isNotEmpty) '$end $to' else end,
-    ].join(' · ');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,16 +193,16 @@ class _ShelfCardState extends State<ShelfCard> {
               style: theme.textTheme.labelLarge,
             ),
           ],
-          for (final r in reads.reversed.take(4))
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                _when(r),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          _ReadsEditor(
+            work: w,
+            reads: reads,
+            fresh: (d) {
+              _fresh = d;
+              widget.onChanged();
+              if (mounted) setState(() {});
+            },
+            store: widget.store,
+          ),
         ],
       ),
     );
@@ -246,22 +232,314 @@ class ShelfButton extends StatelessWidget {
         ? '${shelfStatusLabel(context, d.status)} · ${d.progress}%'
         : shelfStatusLabel(context, d.status);
     final source = DetailsScope.of(context);
+    final edit = WorkEditScope.of(context);
     return FilledButton.tonalIcon(
       key: const ValueKey('shelf-button'),
       icon: const Icon(Ti.bookmark),
-      label: Text(label),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
         builder: (sheet) => DetailsScope(
           source: source,
-          child: SafeArea(
-            child: SingleChildScrollView(
-              child: ShelfCard(work: work, store: store, onChanged: onChanged),
+          child: WorkEditScope(
+            service: edit,
+            child: SafeArea(
+              child: SingleChildScrollView(
+                child: ShelfCard(
+                  work: work,
+                  store: store,
+                  onChanged: onChanged,
+                ),
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String _shown(String date) => date.isEmpty ? '—' : date;
+
+/// The past reads of a work, each one changeable: its dates (a tap opens the date picker), how it ended, and a
+/// button to take it out; and "Add a read" for one that was never logged. The read in progress is the shelf
+/// status's, so it is listed and not editable. Written through to the server, which keeps the log; with no server
+/// the reads are only shown.
+class _ReadsEditor extends StatefulWidget {
+  const _ReadsEditor({
+    required this.work,
+    required this.reads,
+    required this.fresh,
+    required this.store,
+  });
+
+  final Work work;
+  final List<ReadEntry> reads;
+  final LibraryStore store;
+
+  /// Told the work's record as the server now holds it, after a change.
+  final ValueChanged<WorkDetails> fresh;
+
+  @override
+  State<_ReadsEditor> createState() => _ReadsEditorState();
+}
+
+class _ReadsEditorState extends State<_ReadsEditor> {
+  bool _busy = false;
+
+  Future<void> _do(Future<void> Function(WorkEditService svc) change) async {
+    final svc = WorkEditScope.of(context);
+    final source = DetailsScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (svc == null || source == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await change(svc);
+      final d = await source.fetch(widget.work);
+      if (d != null) {
+        await widget.store.setWorkDetails(widget.work.id, d);
+        widget.fresh(d);
+      }
+    } on ServerException catch (e) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static DateTime? _parse(String s) {
+    final m = RegExp(r'^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$').firstMatch(s);
+    if (m == null) return null;
+    return DateTime(
+      int.parse(m[1]!),
+      int.tryParse(m[2] ?? '') ?? 1,
+      int.tryParse(m[3] ?? '') ?? 1,
+    );
+  }
+
+  static String _iso(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<String?> _pick(String current) => showDatePicker(
+    context: context,
+    initialDate: _parse(current) ?? DateTime.now(),
+    firstDate: DateTime(1900),
+    lastDate: DateTime.now().add(const Duration(days: 1)),
+  ).then((d) => d == null ? null : _iso(d));
+
+  Future<void> _changeDate(ReadEntry r, {required bool start}) async {
+    final picked = await _pick(start ? r.startedAt : r.finishedAt);
+    if (picked == null || !mounted) return;
+    await _do(
+      (svc) => svc.updateRead(
+        r.id,
+        startedAt: start ? picked : r.startedAt,
+        finishedAt: start ? r.finishedAt : picked,
+        outcome: r.outcome,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final svc = WorkEditScope.of(context);
+    final canEdit =
+        svc != null && svc.available && widget.work.serverId != null;
+    final past = [
+      for (final r in widget.reads)
+        if (r.outcome != 'open') r,
+    ];
+    final open = [
+      for (final r in widget.reads)
+        if (r.outcome == 'open') r,
+    ];
+    if (widget.reads.isEmpty && !canEdit) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr('app.shelf.reads'),
+            style: theme.textTheme.titleSmall,
+          ),
+          if (canEdit && past.isNotEmpty)
+            Text(
+              context.tr('app.shelf.reads_hint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          const SizedBox(height: 8),
+          for (final r in open)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                '${_shown(r.startedAt)} → ${context.tr('app.shelf.reading_now')}',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          for (final r in past.reversed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                  child: Row(
+                    children: [
+                      _DateField(
+                        label: context.tr('app.shelf.started'),
+                        value: _shown(r.startedAt),
+                        onTap: canEdit && r.id > 0 && !_busy
+                            ? () => _changeDate(r, start: true)
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      _DateField(
+                        label: context.tr('app.shelf.ended'),
+                        value: _shown(r.finishedAt),
+                        onTap: canEdit && r.id > 0 && !_busy
+                            ? () => _changeDate(r, start: false)
+                            : null,
+                      ),
+                      const Spacer(),
+                      PopupMenuButton<String>(
+                        key: ValueKey('read-outcome-${r.id}'),
+                        enabled: canEdit && r.id > 0 && !_busy,
+                        tooltip: context.tr('app.shelf.how_it_ended'),
+                        initialValue: r.outcome,
+                        onSelected: (v) => _do(
+                          (s) => s.updateRead(
+                            r.id,
+                            startedAt: r.startedAt,
+                            finishedAt: r.finishedAt,
+                            outcome: v,
+                          ),
+                        ),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'finished',
+                            key: const ValueKey('read-outcome-finished'),
+                            child: Text(
+                              _cap(
+                                context.tr(
+                                  'common.read-log.outcome.finished.label',
+                                ),
+                              ),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'abandoned',
+                            key: const ValueKey('read-outcome-abandoned'),
+                            child: Text(
+                              _cap(
+                                context.tr(
+                                  'common.read-log.outcome.abandoned.label',
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _cap(
+                                  r.outcome == 'abandoned'
+                                      ? context.tr(
+                                          'common.read-log.outcome.abandoned.label',
+                                        )
+                                      : context.tr(
+                                          'common.read-log.outcome.finished.label',
+                                        ),
+                                ),
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: theme.colorScheme.tertiary,
+                                ),
+                              ),
+                              const Icon(Icons.arrow_drop_down, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.tr('common.action.delete.label'),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                        onPressed: canEdit && r.id > 0 && !_busy
+                            ? () => _do((s) => s.deleteRead(r.id))
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (canEdit)
+            TextButton.icon(
+              key: const ValueKey('add-read'),
+              onPressed: _busy
+                  ? null
+                  : () => _do(
+                      (s) => s.addRead(
+                        widget.work,
+                        startedAt: '',
+                        finishedAt: _iso(DateTime.now()),
+                        outcome: 'finished',
+                      ),
+                    ),
+              icon: const Icon(Icons.add),
+              label: Text(context.tr('app.shelf.add_read')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({required this.label, required this.value, this.onTap});
+
+  final String label, value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              letterSpacing: 0.6,
+            ),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              decoration: onTap == null ? null : TextDecoration.underline,
+              decorationColor: theme.colorScheme.outline,
+            ),
+          ),
+        ],
       ),
     );
   }

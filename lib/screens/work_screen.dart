@@ -38,6 +38,7 @@ import 'cover_search_screen.dart';
 import 'quote_screen.dart';
 import 'metadata_tools_screen.dart' show ReverifyReviewScreen;
 import '../tools/cover_search.dart';
+import 'rating_stars.dart';
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
@@ -78,7 +79,9 @@ class _WorkScreenState extends State<WorkScreen> {
   List<Quote> _quotes = const [];
   bool _loaded = false;
   bool _onlyFavourites = false;
-  QuoteOrder _order = QuoteOrder.reading;
+  // Position (the order in the work) or Saved (the date taken), and which way. The arrow flips it.
+  bool _byPosition = true;
+  bool _reverse = false;
   QuoteGroup _group = QuoteGroup.chapter;
 
   /// The quotes selected (by id); empty: not selecting.
@@ -406,6 +409,39 @@ class _WorkScreenState extends State<WorkScreen> {
     await _load();
   }
 
+  /// Hearts the work, or takes the heart off, on the server (which owns it). The heart changes at once and goes
+  /// back, with the server's words, if the server refuses.
+  Future<void> _toggleFavourite() async {
+    final w = _work;
+    final svc = WorkEditScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (w == null || svc == null || !svc.available || w.serverId == null) {
+      return;
+    }
+    final on = !w.details.favorite;
+    await widget.store.setWorkDetails(w.id, w.details.copyWith(favorite: on));
+    await _load();
+    try {
+      await svc.setFavorite(w, on);
+    } on ServerException catch (e) {
+      await widget.store.setWorkDetails(
+        w.id,
+        w.details.copyWith(favorite: !on),
+      );
+      await _load();
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _rate(int halves) async {
+    final w = _work;
+    if (w == null) return;
+    await widget.store.setWorkRating(w.id, halves);
+    await _load();
+  }
+
   void _read() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -513,15 +549,80 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
     ],
     child: Chip(
-      label: Text(
-        context.tr('app.works_view.title_x', {
-          'title': title,
-          'x': label(value),
-        }),
-      ),
+      label: Text(label(value)),
       visualDensity: VisualDensity.compact,
     ),
   );
+
+  /// The sort: its word (Position or Saved, a menu) and an arrow that flips the direction. No icon: the word and
+  /// the arrow say it.
+  Widget _sortPill(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PopupMenuButton<bool>(
+            key: const ValueKey('work-order'),
+            tooltip: context.tr('app.work.order'),
+            onSelected: (v) => setState(() {
+              _byPosition = v;
+              _reverse = false;
+            }),
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(
+                value: true,
+                checked: _byPosition,
+                child: Text(context.tr('app.work.sort_position')),
+              ),
+              CheckedPopupMenuItem(
+                value: false,
+                checked: !_byPosition,
+                child: Text(context.tr('app.work.sort_saved')),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14, right: 6),
+              child: Text(
+                _byPosition
+                    ? context.tr('app.work.sort_position')
+                    : context.tr('app.work.sort_saved'),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('work-reverse'),
+            tooltip: context.tr('app.work.reverse_order'),
+            visualDensity: VisualDensity.compact,
+            iconSize: 18,
+            onPressed: () => setState(() => _reverse = !_reverse),
+            icon: Icon(_reverse ? Icons.arrow_upward : Icons.arrow_downward),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The work's heart: filled when it is a favourite. It is the server's, so it works when the work is on the
+  /// server and the phone is paired; otherwise it shows and does nothing.
+  Widget _heart(BuildContext context, Work w) {
+    final scheme = Theme.of(context).colorScheme;
+    final svc = WorkEditScope.of(context);
+    final can = svc != null && svc.available && w.serverId != null;
+    final on = w.details.favorite;
+    return IconButton.filledTonal(
+      key: const ValueKey('work-heart'),
+      tooltip: context.tr('app.work.favourite'),
+      onPressed: can ? _toggleFavourite : null,
+      icon: Icon(
+        on ? Icons.favorite : Icons.favorite_border,
+        color: on ? scheme.primary : null,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -553,7 +654,11 @@ class _WorkScreenState extends State<WorkScreen> {
     final shown = _onlyFavourites
         ? _quotes.where((q) => q.favorite).toList()
         : _quotes;
-    final ordered = orderQuotes(shown, _order);
+    final ordered = _byPosition
+        ? (_reverse
+              ? orderQuotes(shown, QuoteOrder.reading).reversed.toList()
+              : orderQuotes(shown, QuoteOrder.reading))
+        : orderQuotes(shown, _reverse ? QuoteOrder.oldest : QuoteOrder.newest);
     final sections = sectionQuotes(ordered, _group);
     final chosen = [
       for (final q in _quotes)
@@ -661,10 +766,19 @@ class _WorkScreenState extends State<WorkScreen> {
             ),
       floatingActionButton: w == null || _selecting
           ? null
-          : FloatingActionButton.extended(
-              onPressed: _addQuote,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('app.work.add_a_quote')),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                WorkPlayButton(work: w),
+                const SizedBox(height: 10),
+                FloatingActionButton.extended(
+                  heroTag: 'work-add-quote',
+                  onPressed: _addQuote,
+                  icon: const Icon(Ti.plus),
+                  label: Text(context.tr('app.work.add_a_quote')),
+                ),
+              ],
             ),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
@@ -709,31 +823,34 @@ class _WorkScreenState extends State<WorkScreen> {
                                     onTap: (f) => Navigator.of(context).pop(f),
                                   ),
                                 ],
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    RatingStars(
+                                      halves: w.details.rating,
+                                      onChanged: _rate,
+                                    ),
+                                    const Spacer(),
+                                    _heart(context, w),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      WorkFormats(work: w, quotes: _quotes.length),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                      Row(
                         children: [
-                          ShelfButton(
-                            work: w,
-                            store: widget.store,
-                            onChanged: _load,
-                          ),
-                          if (_quotes.isNotEmpty)
-                            FilledButton.tonalIcon(
-                              onPressed: _read,
-                              icon: const Icon(Ti.book2),
-                              label: Text(
-                                context.tr('anthologies.reader.label'),
-                              ),
+                          Flexible(
+                            child: ShelfButton(
+                              work: w,
+                              store: widget.store,
+                              onChanged: _load,
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          WorkFormats(work: w, quotes: _quotes.length),
                         ],
                       ),
                     ],
@@ -759,25 +876,53 @@ class _WorkScreenState extends State<WorkScreen> {
                           style: text.titleSmall,
                         ),
                         const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
+                      ],
+                    ),
+                  ),
+                if (_quotes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (r) => const LinearGradient(
+                        colors: [
+                          Color(0x00FFFFFF),
+                          Color(0xFFFFFFFF),
+                          Color(0xFFFFFFFF),
+                          Color(0x00FFFFFF),
+                        ],
+                        stops: [0, 0.05, 0.93, 1],
+                      ).createShader(r),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
                           children: [
+                            ActionChip(
+                              key: const ValueKey('work-read-quotes'),
+                              avatar: const Icon(Icons.notes, size: 18),
+                              label: Text(context.tr('app.work.read_quotes')),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: _read,
+                            ),
+                            const SizedBox(width: 8),
                             FilterChip(
-                              label: Text(
-                                context.tr('stats.overview.favourites.label'),
+                              avatar: const Icon(
+                                Icons.favorite_border,
+                                size: 18,
                               ),
+                              label: Text('$favourites'),
+                              tooltip: context.tr(
+                                'stats.overview.favourites.label',
+                              ),
+                              visualDensity: VisualDensity.compact,
                               selected: _onlyFavourites,
                               onSelected: (v) =>
                                   setState(() => _onlyFavourites = v),
                             ),
-                            _menuChip<QuoteOrder>(
-                              key: const ValueKey('work-order'),
-                              title: context.tr('app.work.order'),
-                              values: QuoteOrder.values,
-                              value: _order,
-                              label: (v) => context.tr(v.label),
-                              onPicked: (v) => setState(() => _order = v),
-                            ),
+                            const SizedBox(width: 8),
+                            _sortPill(context),
+                            const SizedBox(width: 8),
                             _menuChip<QuoteGroup>(
                               key: const ValueKey('work-group'),
                               title: context.tr('app.board.group'),
@@ -786,16 +931,20 @@ class _WorkScreenState extends State<WorkScreen> {
                               label: (v) => context.tr(v.label),
                               onPicked: (v) => setState(() => _group = v),
                             ),
+                            const SizedBox(width: 16),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 if (_quotes.isEmpty)
                   Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      context.tr('app.work_read.no_quotes_from_this_work_yet'),
+                      context.tr('app.work.no_quotes_saved'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 if (_quotes.isNotEmpty && ordered.isEmpty)

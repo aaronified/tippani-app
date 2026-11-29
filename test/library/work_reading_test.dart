@@ -184,6 +184,26 @@ void main() {
       );
     });
 
+    testWidgets('the arrow turns the order round, and Saved is the other key', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('work-group')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No grouping').last);
+      await tester.pumpAndSettle();
+      double top(String t) => tester.getTopLeft(find.text(t)).dy;
+      expect(top('early one'), lessThan(top('late one')));
+      await tester.tap(find.byKey(const ValueKey('work-reverse')));
+      await tester.pumpAndSettle();
+      expect(top('late one'), lessThan(top('early one')));
+      await tester.tap(find.byKey(const ValueKey('work-order')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Saved'), findsOneWidget);
+    });
+
     testWidgets('choosing no grouping drops the headings', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('work-group')));
@@ -195,7 +215,7 @@ void main() {
 
     testWidgets('the favourites chip hides the rest', (tester) async {
       await open(tester);
-      await tester.tap(find.text('Favourites'));
+      await tester.tap(find.byTooltip('Favourites'));
       await tester.pumpAndSettle();
       expect(find.text('early one'), findsOneWidget);
       expect(find.text('late one'), findsNothing);
@@ -205,7 +225,7 @@ void main() {
       'Read opens the document with translations on and notes off; the toggles work; share all sends the text',
       (tester) async {
         await open(tester);
-        await tester.tap(find.text('Read'));
+        await tester.tap(find.text('Read quotes'));
         await tester.pumpAndSettle();
         expect(find.byType(WorkReadScreen), findsOneWidget);
         expect(find.text('pehla'), findsOneWidget);
@@ -233,7 +253,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await tester.tap(find.text('Read'));
+      await tester.tap(find.text('Read quotes'));
       await tester.pumpAndSettle();
       double size() => tester
           .widget<SelectableText>(

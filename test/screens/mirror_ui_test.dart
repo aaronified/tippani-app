@@ -143,10 +143,9 @@ void main() {
       );
       await show(t, Scaffold(body: WorkFormats(work: w, quotes: 4)));
       await t.pumpAndSettle();
-      expect(find.text('Audiobook'), findsOneWidget);
-      expect(find.text('Stream only'), findsOneWidget);
-      expect(find.text('Quotes 4'), findsOneWidget);
-      await t.tap(find.text('Audiobook'));
+      expect(find.byTooltip('Audiobook · Stream only'), findsOneWidget);
+      expect(find.byTooltip('Quotes 4 · Offline'), findsOneWidget);
+      await t.tap(find.byTooltip('Audiobook · Stream only'));
       await t.pumpAndSettle();
       expect(find.text('Resume at 0:30'), findsOneWidget);
     });
@@ -164,16 +163,15 @@ void main() {
       );
       await show(t, Scaffold(body: WorkFormats(work: w, quotes: 4)));
       await t.pumpAndSettle();
-      expect(find.text('Not on server'), findsOneWidget);
+      expect(find.byTooltip('Audiobook · Not on server'), findsOneWidget);
     });
 
     testWidgets('a work with no edition shows only its quotes', (t) async {
       final w = await library.addWork(const WorkDraft(title: 'Plain'));
       await show(t, Scaffold(body: WorkFormats(work: w, quotes: 4)));
       await t.pumpAndSettle();
-      expect(find.text('Audiobook'), findsNothing);
-      expect(find.text('Quotes 4'), findsOneWidget);
-      expect(find.text('Offline'), findsOneWidget);
+      expect(find.byTooltip('Audiobook · Stream only'), findsNothing);
+      expect(find.byTooltip('Quotes 4 · Offline'), findsOneWidget);
     });
   });
 }

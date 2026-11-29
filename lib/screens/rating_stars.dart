@@ -1,0 +1,90 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../l10n/l10n.dart';
+
+/// The rating of a work as five stars, in half stars, as Letterboxd does it. Press the stars and drag left or
+/// right to set it; let go to keep it. A tap sets the star under the finger; dragging past the left end clears it.
+/// There is no number: the stars say it.
+class RatingStars extends StatefulWidget {
+  const RatingStars({
+    super.key,
+    required this.halves,
+    required this.onChanged,
+    this.size = 26,
+  });
+
+  /// 0 (none) to 10 (five stars).
+  final int halves;
+
+  /// Called once, when the finger lifts, with the new rating (0 to 10). Not called when it did not change.
+  final ValueChanged<int> onChanged;
+  final double size;
+
+  @override
+  State<RatingStars> createState() => _RatingStarsState();
+}
+
+class _RatingStarsState extends State<RatingStars> {
+  /// The rating under the finger while it is down.
+  int? _live;
+
+  int _at(double dx) {
+    final width = widget.size * 5;
+    final f = (dx / width).clamp(0.0, 1.0);
+    // half a star is a tenth of the width; the left edge (inside the first half) is "none"
+    return math.max(0, (f * 10).round());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shown = _live ?? widget.halves;
+    return Semantics(
+      label: context.tr('app.work.rating_label', {'stars': shown / 2}),
+      child: GestureDetector(
+        key: const ValueKey('rating-stars'),
+        behavior: HitTestBehavior.opaque,
+        onPanDown: (d) => setState(() => _live = _at(d.localPosition.dx)),
+        onPanUpdate: (d) => setState(() => _live = _at(d.localPosition.dx)),
+        onPanEnd: (_) => _finish(),
+        onPanCancel: () => setState(() => _live = null),
+        // a tap lifts without a drag: it sets the star it landed on
+        onTapUp: (d) {
+          _live = _at(d.localPosition.dx);
+          _finish();
+        },
+        child: SizedBox(
+          width: widget.size * 5,
+          height: widget.size + 12,
+          child: Row(
+            children: [
+              for (var i = 0; i < 5; i++)
+                SizedBox.square(
+                  dimension: widget.size,
+                  child: Icon(
+                    shown >= (i + 1) * 2
+                        ? Icons.star_rounded
+                        : shown == i * 2 + 1
+                        ? Icons.star_half_rounded
+                        : Icons.star_outline_rounded,
+                    size: widget.size,
+                    color: shown >= i * 2 + 1
+                        ? scheme.tertiary
+                        : scheme.outlineVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _finish() {
+    final v = _live;
+    setState(() => _live = null);
+    if (v != null && v != widget.halves) widget.onChanged(v);
+  }
+}

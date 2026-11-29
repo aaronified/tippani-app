@@ -99,6 +99,10 @@ abstract interface class LibraryStore {
   /// Keeps what the server knows about a work (see [WorkDetails]). Changes nothing else, not even `updated_at`.
   Future<void> setWorkDetails(int id, WorkDetails details);
 
+  /// Sets the rating of a work in half stars (0 to 10; 0 clears it). The phone's own: a fetch of the work's record
+  /// from the server leaves it as it is.
+  Future<void> setWorkRating(int id, int halves);
+
   /// The boards, by name, each with how many quotes are on it.
   Future<List<Board>> boards();
 
@@ -1056,12 +1060,45 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setWorkDetails(int id, WorkDetails details) async {
+    // what the server says never carries the phone's rating, so the one kept stays
+    final kept = await _ratingOf(id);
+    final next = details.copyWith(rating: kept);
     await _db.update(
       'works',
-      {'details': details.isEmpty ? '' : jsonEncode(details.toJson())},
+      {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  Future<int> _ratingOf(int id) async {
+    final rows = await _db.query(
+      'works',
+      columns: ['details'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    return rows.isEmpty ? 0 : _details(rows.first['details']).rating;
+  }
+
+  @override
+  Future<void> setWorkRating(int id, int halves) async {
+    final rows = await _db.query(
+      'works',
+      columns: ['details'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (rows.isEmpty) return;
+    final next = _details(rows.first['details'])
+        .copyWith(rating: halves.clamp(0, 10));
+    await _db.update(
+      'works',
+      {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _changes.add(null);
   }
 
   @override

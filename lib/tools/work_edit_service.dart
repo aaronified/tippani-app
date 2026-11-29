@@ -49,6 +49,29 @@ abstract class WorkEditService {
   /// Takes the work's cover off on the server.
   Future<void> clearCover(Work work);
 
+  /// Marks the work a favourite, or not, on the server, which owns the heart.
+  Future<void> setFavorite(Work work, bool on);
+
+  /// Records a read that already happened ([outcome] is 'finished' or 'abandoned'; the dates may be a year, a
+  /// month or a day). The reads of the work in progress are the shelf status's, not these.
+  Future<void> addRead(
+    Work work, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  });
+
+  /// Changes one past read, by the id the server gave it.
+  Future<void> updateRead(
+    int readId, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  });
+
+  /// Takes one past read out of the log.
+  Future<void> deleteRead(int readId);
+
   /// What the server's catalogues (Google Books and Open Library, or TMDB, TheTVDB and IGDB) say [work] might be,
   /// found by its title, creator, year and ISBN.
   Future<List<SourceCandidate>> findSources(Work work);
@@ -222,6 +245,44 @@ class PairedWorkEdit implements WorkEditService {
         final cur = asMap(await c.getJsonLive(path));
         final answer = await c.putJson(path, {...cur, ...over});
         return answer is Map ? Map<String, Object?>.from(answer) : {};
+      });
+
+  @override
+  Future<void> setFavorite(Work work, bool on) =>
+      _overlay(work, {'favorite': on});
+
+  @override
+  Future<void> addRead(
+    Work work, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  }) => serverCall<void>(_controller, (c) async {
+    await c.postJson('${_route(work)}/${_id(work)}/reads', {
+      'started_at': startedAt,
+      'finished_at': finishedAt,
+      'outcome': outcome,
+    });
+  });
+
+  @override
+  Future<void> updateRead(
+    int readId, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  }) => serverCall<void>(_controller, (c) async {
+    await c.putJson('/reads/$readId', {
+      'started_at': startedAt,
+      'finished_at': finishedAt,
+      'outcome': outcome,
+    });
+  });
+
+  @override
+  Future<void> deleteRead(int readId) =>
+      serverCall<void>(_controller, (c) async {
+        await c.delete('/reads/$readId');
       });
 
   @override
