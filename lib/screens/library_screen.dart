@@ -614,7 +614,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   : context.tr('app.metadata_tools.search_titles_and_creators'),
               sources: _searchSources,
               onSubmitted: (_) => _load(),
-              // the same words, widened to the server's results too
+              // the same words, in the full search page
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

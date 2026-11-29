@@ -41,7 +41,7 @@
 
 **Not converted, and why.**
 
-- **Reads that are not a display of the server's state.** Sync's own reads (`pull_sync`, `push_sync`, `board_sync`) must treat "the server answered" as fact; they never use the kept copy and never will. Search results and the quote lookups are a question put to the server with each keystroke. `/auth/me` is how the app learns it was unpaired.
+- **Reads that are not a display of the server's state.** Sync's own reads (`pull_sync`, `push_sync`, `board_sync`) must treat "the server answered" as fact; they never use the kept copy and never will. The quote lookups are a question put to the server with each keystroke; search is not (the phone searches itself, ADR-0043). `/auth/me` is how the app learns it was unpaired.
 - **Jobs and import progress** poll a thing that is changing; an old answer drawn first is wrong, not merely old.
 - **Forms that fill their fields from the server** (the Account page, notification and widget-key settings, the context rules, a person's or character's own page, a work's details form) are edited in place: drawing a copy and then replacing it under a reader who has started typing is a different problem, and they already show the last answer through `getJsonKept` when the server cannot be reached.
 - **The quiz** starts a session from a deck; a session that begins on a copy and is then replaced is not one session. The deck has its own queue (ADR-0022).

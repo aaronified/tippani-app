@@ -22,7 +22,7 @@
 | Show where it comes from (context) | no | **added**, only with a server to ask and a quote that is on it |
 | Delete | no | **added**, last, below a divider; asks first and offers Undo |
 
-**The same menu everywhere the card is drawn:** the library, a work's page, a board, a filtered list (a tag or a name) and Home. A search result is a different widget that draws no buttons, so it gets a "More for this quote" button of its own, for a hit that is on the phone, and its menu holds all of the above including the four the card has as buttons (the menu is given the set of buttons its card draws, `quoteCardButtons`, and leaves those out; a row with none leaves out nothing). A hit that is on the server only has nothing to act on and no menu.
+**The same menu everywhere the card is drawn:** the library, a work's page, a board, a filtered list (a tag or a name) and Home. A search result is a different widget that draws no buttons, so it gets a "More for this quote" button of its own, for a hit that is on the phone, and its menu holds all of the above including the four the card has as buttons (the menu is given the set of buttons its card draws, `quoteCardButtons`, and leaves those out; a row with none leaves out nothing). Every hit is on the phone (ADR-0043), so every hit has the menu.
 
 **Left as it is.** A long press still selects where a screen can select, and adds to an anthology where it cannot. "Set one field" and "Take a tag off many" are bulk-only: Edit is the one-quote form for the fields. The picture options live on the share screen (ADR-0031), reached by Share, so "Save picture" is not a menu item of its own.
 

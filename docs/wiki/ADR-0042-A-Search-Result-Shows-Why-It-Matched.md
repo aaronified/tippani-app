@@ -10,6 +10,6 @@
 4. The phone's search for works is widened from title and maker to the subtitle, the series, the cast (character and actor), the genres, the publisher and the ISBN. Quotes already matched on their words, translation, note, speaker, work title, maker and tags; that does not change. The works are filtered in Dart, because those fields sit in the work's details, not in columns.
 5. While a search is on, works are not stacked, so each match is seen on its own tile.
 
-**Not done.** The server's own search (the globe button) is not touched: it already forgives typos and reads credits and tags, and its result screen does not mark matches yet. Whether the two searches become one is the owner's open question; the marking is written as plain functions (`lib/library/search_match.dart`) so either can use it.
+**Not done.** (Settled by [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md): the globe button now searches the phone with the same rules the server uses, and marks matches.)
 
 **Costs.** The widened works search reads every work's details in Dart for each search, which is fine for a library of thousands and would not be for a hundred thousand. A match inside a long quote past 160 characters is named in a line even when five lines of a narrow card might have shown it; the line is cheap and never wrong.

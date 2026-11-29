@@ -71,5 +71,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0040](ADR-0040-Episodes-Always-Stack-And-Series-Stack-On-A-Toggle.md): Episodes always stack, and series stack on a toggle
 - [ADR-0041](ADR-0041-List-Actions-Never-Lock-The-Screen.md): A list action never locks the screen
 - [ADR-0042](ADR-0042-A-Search-Result-Shows-Why-It-Matched.md): A search result shows why it matched
+- [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md): The phone search does what the server's does, so the phone never asks the server to search
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
