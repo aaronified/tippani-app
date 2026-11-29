@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -25,6 +26,9 @@ class _Tags implements TagService {
   final List<ServerTag> rows;
   final calls = <String>[];
   ServerException? fail;
+
+  /// While set, a delete waits for it: a call that is still out.
+  Completer<void>? hold;
 
   @override
   bool get available => true;
@@ -76,6 +80,7 @@ class _Tags implements TagService {
 
   @override
   Future<void> delete(ServerTag tag) async {
+    await hold?.future;
     _check();
     calls.add('delete ${tag.id}');
     rows.removeWhere((r) => r.id == tag.id);
@@ -226,6 +231,39 @@ void main() {
       expect(quotes.any((q) => q.tags.contains('life')), isFalse);
     },
   );
+
+  testWidgets('a delete goes at once and the other tag stays usable', (
+    tester,
+  ) async {
+    svc.hold = Completer<void>();
+    await open(tester);
+    await menu(tester, 'life', 'Delete');
+    await tester.tap(find.text('Delete').last);
+    await tester.pump();
+    // gone from the list with the server's answer still out; no spinner took the page
+    expect(find.text('#life'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(svc.calls, isEmpty);
+    // the other tag can be worked on straight away
+    final row = find.ancestor(
+      of: find.text('#craft'),
+      matching: find.byType(ListTile),
+    );
+    final actions = find.descendant(
+      of: row,
+      matching: find.byTooltip('Tag actions'),
+    );
+    // the thin progress line is animating while the call is out, so settle by time
+    await tester.tap(actions);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Rename'), findsOneWidget);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pump(const Duration(milliseconds: 400));
+    svc.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(svc.calls, ['delete 1']);
+    expect(find.text('#life'), findsNothing);
+  });
 
   testWidgets('cancelling a delete changes nothing', (tester) async {
     await open(tester);

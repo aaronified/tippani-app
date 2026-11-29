@@ -14,6 +14,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import 'background_queue.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -56,7 +57,12 @@ class _TagsScreenState extends State<TagsScreen> {
   _Sort _sort = _Sort.name;
   String _query = '';
   final _picked = <String>{};
-  bool _busy = false;
+
+  /// Changes the reader has asked for, sent one at a time behind the screen; the tags are read again, quietly, when
+  /// it empties. Nothing here waits for the server.
+  late final BackgroundQueue _queue = BackgroundQueue(
+    resync: () => _load(live: true),
+  )..addListener(() => mounted ? setState(() {}) : null);
 
   TagService? get _svc {
     final s = widget.service;
@@ -67,6 +73,12 @@ class _TagsScreenState extends State<TagsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _queue.dispose();
+    super.dispose();
   }
 
   final _read = CachedRead();
@@ -133,28 +145,35 @@ class _TagsScreenState extends State<TagsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
 
   /// Runs [server] against the server (when there is one), then [local] on the phone. Returns what to tell the
-  /// reader when the server could not be asked, or null.
+  /// reader when the server could not be asked, or null. Called from a queued job: it takes no lock and reads
+  /// nothing; the queue reads the tags once it is empty.
   Future<String?> _both(
     Future<void> Function(TagService svc)? server,
     Future<int> Function() local,
   ) async {
-    setState(() => _busy = true);
     String? failed;
-    try {
-      final svc = _svc;
-      if (svc != null && server != null) {
-        try {
-          await server(svc);
-        } on ServerException catch (e) {
-          failed = e.message;
-        }
+    final svc = _svc;
+    if (svc != null && server != null) {
+      try {
+        await server(svc);
+      } on ServerException catch (e) {
+        failed = e.message;
       }
-      await local();
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
-    await _load(live: true);
+    await local();
     return failed;
+  }
+
+  /// Takes [names] out of the list now, before the change reaches the server.
+  void _hide(Iterable<String> names) {
+    final gone = {for (final n in names) foldTag(n)};
+    setState(() {
+      _rows = [
+        for (final r in _rows ?? const <_Row>[])
+          if (!gone.contains(foldTag(r.name))) r,
+      ];
+      _picked.removeWhere((n) => gone.contains(foldTag(n)));
+    });
   }
 
   Future<String?> _ask(
@@ -200,21 +219,34 @@ class _TagsScreenState extends State<TagsScreen> {
     final into = _rows!
         .where((o) => o != r && foldTag(o.name) == foldTag(got))
         .firstOrNull;
-    final failed = await _both((svc) async {
-      final mine = r.server;
-      if (mine == null) return;
-      final other = into?.server;
-      if (other != null) {
-        await svc.merge(other, [mine]);
-      } else {
-        await svc.save(mine, name: got);
-      }
-    }, () => renameTagLocal(widget.store, r.name, into?.name ?? got));
-    _say(
-      failed == null
-          ? (into == null ? 'Renamed to #$got.' : 'Merged into #${into.name}.')
-          : '$failed Changed on this phone only.',
-    );
+    // the new name shows at once (or the old one goes, when it joins another); the server catches up behind it
+    setState(() {
+      final rows = _rows ?? <_Row>[];
+      rows.removeWhere((o) => o == r);
+      if (into == null) rows.add(_Row(got, r.local, r.server));
+      _rows = rows;
+      _picked.remove(r.name);
+    });
+    _queue.add(() async {
+      final failed = await _both((svc) async {
+        final mine = r.server;
+        if (mine == null) return;
+        final other = into?.server;
+        if (other != null) {
+          await svc.merge(other, [mine]);
+        } else {
+          await svc.save(mine, name: got);
+        }
+      }, () => renameTagLocal(widget.store, r.name, into?.name ?? got));
+      if (!mounted) return;
+      _say(
+        failed == null
+            ? (into == null
+                  ? 'Renamed to #$got.'
+                  : 'Merged into #${into.name}.')
+            : '$failed Changed on this phone only.',
+      );
+    });
   }
 
   Future<void> _look(_Row r) async {
@@ -340,16 +372,19 @@ class _TagsScreenState extends State<TagsScreen> {
       ),
     );
     if (sure != true) return;
-    String? failed;
-    for (final r in rows) {
-      final f = await _both((svc) async {
-        final t = r.server;
-        if (t != null) await svc.delete(t);
-      }, () => deleteTagLocal(widget.store, r.name));
-      failed ??= f;
-    }
-    _picked.clear();
-    _say(failed == null ? 'Deleted.' : '$failed Changed on this phone only.');
+    _hide([for (final r in rows) r.name]);
+    _queue.add(() async {
+      String? failed;
+      for (final r in rows) {
+        final f = await _both((svc) async {
+          final t = r.server;
+          if (t != null) await svc.delete(t);
+        }, () => deleteTagLocal(widget.store, r.name));
+        failed ??= f;
+      }
+      if (!mounted) return;
+      _say(failed == null ? 'Deleted.' : '$failed Changed on this phone only.');
+    });
   }
 
   Future<void> _merge(List<_Row> rows) async {
@@ -394,25 +429,28 @@ class _TagsScreenState extends State<TagsScreen> {
       for (final r in rows)
         if (r != chosen) r,
     ];
-    final failed = await _both(
-      (svc) async {
-        final k = chosen.server;
-        final d = [
-          for (final r in drops)
-            if (r.server != null) r.server!,
-        ];
-        if (k != null && d.isNotEmpty) await svc.merge(k, d);
-      },
-      () => mergeTagsLocal(widget.store, chosen.name, [
-        for (final r in drops) r.name,
-      ]),
-    );
-    _picked.clear();
-    _say(
-      failed == null
-          ? 'Merged into #${chosen.name}.'
-          : '$failed Changed on this phone only.',
-    );
+    _hide([for (final r in drops) r.name]);
+    _queue.add(() async {
+      final failed = await _both(
+        (svc) async {
+          final k = chosen.server;
+          final d = [
+            for (final r in drops)
+              if (r.server != null) r.server!,
+          ];
+          if (k != null && d.isNotEmpty) await svc.merge(k, d);
+        },
+        () => mergeTagsLocal(widget.store, chosen.name, [
+          for (final r in drops) r.name,
+        ]),
+      );
+      if (!mounted) return;
+      _say(
+        failed == null
+            ? 'Merged into #${chosen.name}.'
+            : '$failed Changed on this phone only.',
+      );
+    });
   }
 
   Future<void> _create() async {
@@ -474,14 +512,12 @@ class _TagsScreenState extends State<TagsScreen> {
             IconButton(
               tooltip: context.tr('staging.move.merge.button.label'),
               icon: const Icon(Ti.arrowsJoin),
-              onPressed: picked.length < 2 || _busy
-                  ? null
-                  : () => _merge(picked),
+              onPressed: picked.length < 2 ? null : () => _merge(picked),
             ),
             IconButton(
               tooltip: context.tr('common.action.delete.label'),
               icon: const Icon(Ti.trash),
-              onPressed: _busy ? null : () => _delete(picked),
+              onPressed: () => _delete(picked),
             ),
           ] else
             PopupMenuButton<_Sort>(
@@ -520,7 +556,7 @@ class _TagsScreenState extends State<TagsScreen> {
             )
           : Column(
               children: [
-                if (_busy) const LinearProgressIndicator(),
+                if (_queue.working) const LinearProgressIndicator(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: TextField(
