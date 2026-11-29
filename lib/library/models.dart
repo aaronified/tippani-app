@@ -191,16 +191,20 @@ class CastMember {
 /// (dates, possibly only a year or a month), and how it ended: 'open', 'finished' or 'abandoned'.
 class ReadEntry {
   const ReadEntry({
+    this.id = 0,
     this.startedAt = '',
     this.finishedAt = '',
     this.outcome = '',
   });
 
+  /// The server's id for this read, 0 when it is not known (a read kept before ids were).
+  final int id;
   final String startedAt;
   final String finishedAt;
   final String outcome;
 
   Map<String, Object?> toJson() => {
+    'id': id,
     'started_at': startedAt,
     'finished_at': finishedAt,
     'outcome': outcome,
@@ -210,6 +214,7 @@ class ReadEntry {
     if (j is! Map) return null;
     String s(String k) => j[k] is String ? (j[k] as String).trim() : '';
     return ReadEntry(
+      id: j['id'] is int ? j['id'] as int : 0,
       startedAt: s('started_at'),
       finishedAt: s('finished_at'),
       outcome: s('outcome'),
@@ -230,8 +235,17 @@ class WorkDetails {
     this.status = '',
     this.progress = 0,
     this.reads = const [],
+    this.favorite = false,
+    this.rating = 0,
     this.fetchedAt,
   });
+
+  /// Whether the work is a favourite. Owned by the server (the web's heart); changed through it.
+  final bool favorite;
+
+  /// The reader's rating in half stars, 0 (none) to 10 (five stars). Kept on this phone for now: the server has no
+  /// rating field yet (ADR-0037), and fetching a work's record never touches it.
+  final int rating;
 
   /// Where the reader is with the work: '' (not started), 'reading' / 'watching' / 'playing', 'paused',
   /// 'abandoned' or 'completed'. Owned by the server (the web's shelf), read here and changed through it.
@@ -268,7 +282,9 @@ class WorkDetails {
       series.isEmpty &&
       cast.isEmpty &&
       status.isEmpty &&
-      reads.isEmpty;
+      reads.isEmpty &&
+      !favorite &&
+      rating == 0;
 
   WorkDetails copyWith({
     List<CastMember>? cast,
@@ -277,6 +293,8 @@ class WorkDetails {
     int? progress,
     List<ReadEntry>? reads,
     List<String>? genres,
+    bool? favorite,
+    int? rating,
   }) => WorkDetails(
     description: description,
     genres: genres ?? this.genres,
@@ -289,6 +307,8 @@ class WorkDetails {
     status: status ?? this.status,
     progress: progress ?? this.progress,
     reads: reads ?? this.reads,
+    favorite: favorite ?? this.favorite,
+    rating: rating ?? this.rating,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
 
@@ -304,6 +324,8 @@ class WorkDetails {
     'status': status,
     'progress': progress,
     'reads': [for (final r in reads) r.toJson()],
+    'favorite': favorite,
+    'rating': rating,
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
   };
 
@@ -317,6 +339,8 @@ class WorkDetails {
     final at = j['fetched_at'];
     final rd = j['reads'];
     return WorkDetails(
+      favorite: j['favorite'] == true,
+      rating: j['rating'] is int ? (j['rating'] as int).clamp(0, 10) : 0,
       status: s('status'),
       progress: j['progress'] is int ? (j['progress'] as int).clamp(0, 100) : 0,
       reads: [

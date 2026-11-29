@@ -7,6 +7,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/shelf_card.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/tools/work_details_source.dart';
+import 'package:tippani/tools/work_edit_service.dart';
 
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
@@ -58,6 +59,36 @@ class _Shelf implements WorkDetailsSource {
       ],
     );
   }
+}
+
+/// The edit service as far as the read log goes: it notes what it was asked.
+class _Edit implements WorkEditService {
+  final calls = <String>[];
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<void> addRead(
+    Work work, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  }) async => calls.add('add $outcome');
+
+  @override
+  Future<void> updateRead(
+    int readId, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  }) async => calls.add('update $readId $outcome');
+
+  @override
+  Future<void> deleteRead(int readId) async => calls.add('delete $readId');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -297,6 +328,74 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('shelf-paused')));
       await tester.pumpAndSettle();
       expect(shelf.puts.single.$1, 'paused');
+    });
+  });
+
+  group('the reads in the sheet', () {
+    Future<_Edit> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final edit = _Edit();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailsScope(
+            source: _Shelf(),
+            child: WorkEditScope(
+              service: edit,
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: ShelfCard(
+                    work: _work(
+                      details: const WorkDetails(
+                        status: 'completed',
+                        reads: [
+                          ReadEntry(
+                            id: 11,
+                            startedAt: '2016-01-03',
+                            finishedAt: '2016-01-28',
+                            outcome: 'finished',
+                          ),
+                        ],
+                      ),
+                    ),
+                    store: MemoryLibrary(),
+                    onChanged: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return edit;
+    }
+
+    testWidgets('a past read shows its dates and can be taken out', (
+      tester,
+    ) async {
+      final edit = await open(tester);
+      expect(find.text('2016-01-03'), findsOneWidget);
+      expect(find.text('2016-01-28'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete'));
+      await tester.pumpAndSettle();
+      expect(edit.calls, ['delete 11']);
+    });
+
+    testWidgets('how it ended can be changed', (tester) async {
+      final edit = await open(tester);
+      await tester.tap(find.byKey(const ValueKey('read-outcome-11')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('read-outcome-abandoned')));
+      await tester.pumpAndSettle();
+      expect(edit.calls, ['update 11 abandoned']);
+    });
+
+    testWidgets('Add a read logs one finished today', (tester) async {
+      final edit = await open(tester);
+      await tester.tap(find.byKey(const ValueKey('add-read')));
+      await tester.pumpAndSettle();
+      expect(edit.calls, ['add finished']);
     });
   });
 }

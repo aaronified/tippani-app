@@ -356,7 +356,7 @@ void main() {
       expect(find.text('Thoreau · 1854'), findsOneWidget);
       expect(find.text('BOOK'), findsOneWidget);
       await tapText(tester, 'Walden');
-      expect(find.text('No quotes from this work yet.'), findsOneWidget);
+      expect(find.text('No quotes saved'), findsOneWidget);
       await tapText(tester, 'Add a quote');
       await tester.enterText(field('The words'), 'Simplify.');
       await tapText(tester, 'Save');

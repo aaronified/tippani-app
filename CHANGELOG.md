@@ -10,12 +10,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Changed
 
 - The player looks like the Audiobookshelf app's: the screen takes the cover's average colour under a fade to dark, the cover sits above the middle with the title and author under it, the bars show their times above them in a monospace face, the five controls and the bottom row use that app's icons and sizes, and the play button takes the cover's colour. It has Audiobookshelf's own greys instead of the phone's colours, and the Direct play label is in capitals. The bar has no buffered stretch yet. A title too long for one line is cut with dots where that app scrolls it.
-- A work's page is more compact: the cover sits beside the title, the author and the year, and under them one chip per form you have (Audiobook, Book file, Video on Jellyfin, Quotes) each saying in words whether it is Offline, Stream only, Downloading, or On server. The same page serves books, audiobooks, films, shows and games.
-- Shelf status is one button: it says where you are ("Reading · 40%") and opens a sheet with the choices, the progress bar and the times you finished it.
-- Order and Group sit with the quotes: under the count of quotes, where the list starts, with the Favourites filter.
+- A work's page is more compact, for books, audiobooks, films, shows and games alike: the cover sits beside the title, the year and the author, with your stars and the heart under the author. The shelf button and the forms you have sit on one row under it. The forms are small icon tiles (audiobook, book file, video, quotes with how many), each with a tick in the corner when it is on this phone or a cloud when it needs the server; press and hold a tile for its name.
+- Shelf status is one button: it says where you are ("Reading · 40%") and opens a sheet with the choices, the progress bar and your reads.
+- The quotes area shows only when the work has quotes, with a count, then one row that scrolls and fades at its ends: Read quotes (the quotes as one page of text, renamed from Reader), the favourite quotes filter, Position or Saved with an arrow that turns the order round, and Group. With no quotes it says "No quotes saved". Position is the order in the work; Saved is the date you took the quote. Newest and oldest first are now the arrow.
 
 ### Added
 
+- Stars: rate a work from half a star to five by pressing the stars and dragging left or right; lift your finger to keep it. There is no number, the stars say it. The rating is kept on this phone for now, because the server has no place for it yet.
+- A heart for the whole work, beside the stars. It is the server's favourite, the same heart as on the web, so it needs the phone paired.
+- Reads you can change: in the shelf sheet, tap a past read's dates to change them, change how it ended, take it out, or add a read. They are written to the server's read log.
+- A floating Listen button above Add a quote on a work that has an audiobook on Audiobookshelf.
 - Fetch covers and details: a button on the Server tab, under Audiobookshelf, that fetches the covers and details of your Audiobookshelf books now, says how many are left, and says what went wrong when something did.
 
 ### Fixed

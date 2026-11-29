@@ -12,3 +12,4 @@ The listening screens, copied from the Audiobookshelf app's layout and drawn in 
 - `listen_format.dart`: how times are written (clock, time scaled by speed, jump and speed labels, the default bookmark note, which chapter holds a position). Pure, with tests.
 
 Tests: `test/screens/listen_screens_test.dart` and `test/listen/player_test.dart`, against the in-memory ABS (`test/support/fake_abs.dart`) and the in-memory native player (`test/support/fake_listen.dart`).
+- `work_formats.dart`: on a work's page, `WorkFormats` (one small icon tile per form the work is held in, beside the shelf button: audiobook, book file, video, quotes with their count; a tick in the corner when it is on this phone, a cloud when it needs the server; press and hold for the name and state) and `WorkPlayButton` (the floating Listen button above Add a quote, for a work with an audiobook on Audiobookshelf).

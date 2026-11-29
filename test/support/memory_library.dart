@@ -541,7 +541,19 @@ class MemoryLibrary implements LibraryStore {
   @override
   Future<void> setWorkDetails(int id, WorkDetails details) async {
     final w = _works[id];
-    if (w != null) _works[id] = w.withDetails(details);
+    if (w != null) {
+      _works[id] = w.withDetails(details.copyWith(rating: w.details.rating));
+    }
+  }
+
+  @override
+  Future<void> setWorkRating(int id, int halves) async {
+    final w = _works[id];
+    if (w != null) {
+      _works[id] = w.withDetails(
+        w.details.copyWith(rating: halves.clamp(0, 10)),
+      );
+    }
   }
 
   @override
