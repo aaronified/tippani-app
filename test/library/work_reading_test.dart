@@ -204,6 +204,20 @@ void main() {
       expect(find.text('Saved'), findsOneWidget);
     });
 
+    testWidgets('a chapter heading folds its quotes shut and open again', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('early one'), findsOneWidget);
+      await tester.tap(heading('Ch 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('early one'), findsNothing);
+      expect(heading('Ch 2'), findsOneWidget);
+      await tester.tap(heading('Ch 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('early one'), findsOneWidget);
+    });
+
     testWidgets('choosing no grouping drops the headings', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('work-group')));

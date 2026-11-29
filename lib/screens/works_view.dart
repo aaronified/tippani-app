@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../settings/preference_scope.dart';
 
 import '../l10n/l10n.dart';
+import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
 import '../listen/listen_scope.dart';
@@ -213,6 +214,9 @@ class _WorksViewState extends State<WorksView> {
   WorkGroup _group = WorkGroup.none;
   WorkShelfFilter _filter = WorkShelfFilter.all;
   bool _grid = false;
+
+  /// The groups folded shut, by heading; cleared when the grouping changes.
+  final _folded = <String>{};
   int _columns = 3;
   SharedPreferences? _p;
 
@@ -392,7 +396,10 @@ class _WorksViewState extends State<WorksView> {
                   value: _group,
                   label: (v) => context.tr(v.label),
                   onPicked: (v) {
-                    setState(() => _group = v);
+                    setState(() {
+                      _group = v;
+                      _folded.clear();
+                    });
                     _keep('group', v);
                   },
                 ),
@@ -484,22 +491,18 @@ class _WorksViewState extends State<WorksView> {
           ),
         for (final g in groups) ...[
           if (g.title.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(g.title, style: theme.textTheme.titleMedium),
-                  ),
-                  Text(
-                    '${g.works.length}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+            GroupHeader(
+              key: ValueKey('works-group-${g.title}'),
+              title: g.title,
+              count: g.works.length,
+              collapsed: _folded.contains(g.title),
+              onToggle: () => setState(() {
+                if (!_folded.remove(g.title)) _folded.add(g.title);
+              }),
             ),
+          if (g.title.isNotEmpty && _folded.contains(g.title))
+            const SizedBox.shrink()
+          else
           if (_grid)
             _CoverGrid(
               works: g.works,
