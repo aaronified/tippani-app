@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-11-29
+
 ### Changed
 
 - The player looks like the Audiobookshelf app's: the screen takes the cover's average colour under a fade to dark, the cover sits above the middle with the title and author under it, the bars show their times above them in a monospace face, the five controls and the bottom row use that app's icons and sizes, and the play button takes the cover's colour. It has Audiobookshelf's own greys instead of the phone's colours, and the Direct play label is in capitals. The bar has no buffered stretch yet. A title too long for one line is cut with dots where that app scrolls it.
