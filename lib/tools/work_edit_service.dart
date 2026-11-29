@@ -59,6 +59,7 @@ abstract class WorkEditService {
     required String startedAt,
     required String finishedAt,
     required String outcome,
+    String format = 'text',
   });
 
   /// Changes one past read, by the id the server gave it.
@@ -257,11 +258,13 @@ class PairedWorkEdit implements WorkEditService {
     required String startedAt,
     required String finishedAt,
     required String outcome,
+    String format = 'text',
   }) => serverCall<void>(_controller, (c) async {
     await c.postJson('${_route(work)}/${_id(work)}/reads', {
       'started_at': startedAt,
       'finished_at': finishedAt,
       'outcome': outcome,
+      if (format == 'audio') 'format': 'audio',
     });
   });
 

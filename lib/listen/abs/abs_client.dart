@@ -433,6 +433,27 @@ class AbsClient {
     await _authed('DELETE', '/api/me/progress/$progressId');
   }
 
+  /// Sets where the user is in a book: [finished] marks it finished or not, and [currentTime] (with [duration]) says
+  /// how far in. Only what is given is sent.
+  Future<void> setProgress(
+    String itemId, {
+    bool? finished,
+    double? currentTime,
+    double? duration,
+  }) async {
+    await _authed(
+      'PATCH',
+      '/api/me/progress/$itemId',
+      body: {
+        'isFinished': ?finished,
+        'currentTime': ?currentTime,
+        'duration': ?duration,
+        if (currentTime != null && duration != null && duration > 0)
+          'progress': currentTime / duration,
+      },
+    );
+  }
+
   /// The play history, newest first, a page at a time.
   Future<AbsSessionPage> listeningSessions({
     int page = 0,

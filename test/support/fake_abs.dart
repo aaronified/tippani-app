@@ -55,6 +55,13 @@ class FakeAbs {
   /// Set when the listener took the book off Continue listening, or reset its progress.
   bool hiddenFromContinue = false, progressReset = false;
 
+  /// The listener's progress on the one book: finished or not, how far in, and whether there is a record at all.
+  /// A PATCH to it is kept in [patches].
+  bool absFinished = false, absNoProgress = false;
+  double absTime = 30.5;
+  int absStartedAt = 0, absFinishedAt = 0;
+  final patches = <Map<String, Object?>>[];
+
   final bookmarks = <int, Map<String, Object?>>{};
   final sessions = <String, Map<String, Object?>>{};
 
@@ -268,7 +275,18 @@ class FakeAbs {
     if (path == '/api/me/progress/pr-1' && req.method == 'DELETE') {
       progressReset = true;
       hiddenFromContinue = true;
+      absNoProgress = true;
       return http.Response('OK', 200);
+    }
+    if (path == '/api/me/progress/li-1' && req.method == 'PATCH') {
+      final b = Map<String, Object?>.from(jsonDecode(body) as Map);
+      patches.add(b);
+      absNoProgress = false;
+      if (b['isFinished'] is bool) absFinished = b['isFinished'] as bool;
+      if (b['currentTime'] is num) {
+        absTime = (b['currentTime'] as num).toDouble();
+      }
+      return http.Response('{}', 200);
     }
     if (path == '/api/me/listening-sessions') {
       return _json({
@@ -346,14 +364,17 @@ class FakeAbs {
         'permissions': {'download': canDownload},
         'bookmarks': bookmarks.values.toList(),
         'mediaProgress': [
-          {
-            'id': 'pr-1',
-            'libraryItemId': 'li-1',
-            'currentTime': 30.5,
-            'duration': 1147.6,
-            'isFinished': false,
-            'lastUpdate': 99,
-          },
+          if (!absNoProgress)
+            {
+              'id': 'pr-1',
+              'libraryItemId': 'li-1',
+              'currentTime': absFinished ? 1147.6 : absTime,
+              'duration': 1147.6,
+              'isFinished': absFinished,
+              'lastUpdate': 99,
+              'startedAt': absStartedAt,
+              'finishedAt': absFinishedAt,
+            },
         ],
       });
     }

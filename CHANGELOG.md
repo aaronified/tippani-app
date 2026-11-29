@@ -14,6 +14,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- A status for the book and one for the audiobook: a book with an audiobook has a Book / Audiobook switch in the Shelf sheet, each with its own status, progress and reads ("Add a listen"). Everything you have marked Finished so far stays the book's. This needs the Tippani server with the audiobook state (the build after 3.10.1); on an older server the audiobook side is not offered.
+- Audiobookshelf progress goes both ways for every audiobook, finished ones too, not only the one you are listening to: finishing or progress there lands on the audiobook side of the shelf, and Finished, a cleared status or a new percent set on the shelf goes back to Audiobookshelf. If both changed, Audiobookshelf wins. A finish from Audiobookshelf gets the day it was finished there.
 - Groups fold shut: once Boards or a work's quotes are grouped, press a heading to fold its works or quotes away and press it again to open them. The arrow beside the count shows which. Changing the grouping opens them all again.
 
 ## [0.12.2] - 2026-11-29

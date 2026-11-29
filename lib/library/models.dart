@@ -195,7 +195,11 @@ class ReadEntry {
     this.startedAt = '',
     this.finishedAt = '',
     this.outcome = '',
+    this.format = 'text',
   });
+
+  /// 'text' (the book, ebook or paper) or 'audio' (the audiobook): each form keeps its own reads.
+  final String format;
 
   /// The server's id for this read, 0 when it is not known (a read kept before ids were).
   final int id;
@@ -208,6 +212,7 @@ class ReadEntry {
     'started_at': startedAt,
     'finished_at': finishedAt,
     'outcome': outcome,
+    'format': format,
   };
 
   static ReadEntry? fromJson(Object? j) {
@@ -218,6 +223,7 @@ class ReadEntry {
       startedAt: s('started_at'),
       finishedAt: s('finished_at'),
       outcome: s('outcome'),
+      format: s('format') == 'audio' ? 'audio' : 'text',
     );
   }
 }
@@ -237,6 +243,8 @@ class WorkDetails {
     this.reads = const [],
     this.favorite = false,
     this.rating = 0,
+    this.audioStatus = '',
+    this.audioProgress = 0,
     this.fetchedAt,
   });
 
@@ -257,8 +265,29 @@ class WorkDetails {
   /// The read log: every time it was started, and how each ended.
   final List<ReadEntry> reads;
 
-  /// How many times it was finished.
-  int get timesFinished => reads.where((r) => r.outcome == 'finished').length;
+  /// Where the reader is with the audiobook of the work, in the same words as [status]: '' (not started),
+  /// 'reading' (listening), 'paused', 'abandoned' or 'completed'. Kept apart from [status], which is the book
+  /// (ebook or paper). Owned by the server; Audiobookshelf's progress is carried into it both ways.
+  final String audioStatus;
+
+  /// How far along the audiobook is, 0 to 100.
+  final int audioProgress;
+
+  /// The reads of the book form, and of the audiobook.
+  List<ReadEntry> get textReads => [
+    for (final r in reads)
+      if (r.format != 'audio') r,
+  ];
+  List<ReadEntry> get audioReads => [
+    for (final r in reads)
+      if (r.format == 'audio') r,
+  ];
+
+  /// How many times the book was finished, and how many times the audiobook was.
+  int get timesFinished =>
+      textReads.where((r) => r.outcome == 'finished').length;
+  int get audioTimesFinished =>
+      audioReads.where((r) => r.outcome == 'finished').length;
 
   final String description;
   final List<String> genres;
@@ -282,6 +311,7 @@ class WorkDetails {
       series.isEmpty &&
       cast.isEmpty &&
       status.isEmpty &&
+      audioStatus.isEmpty &&
       reads.isEmpty &&
       !favorite &&
       rating == 0;
@@ -295,6 +325,8 @@ class WorkDetails {
     List<String>? genres,
     bool? favorite,
     int? rating,
+    String? audioStatus,
+    int? audioProgress,
   }) => WorkDetails(
     description: description,
     genres: genres ?? this.genres,
@@ -309,6 +341,8 @@ class WorkDetails {
     reads: reads ?? this.reads,
     favorite: favorite ?? this.favorite,
     rating: rating ?? this.rating,
+    audioStatus: audioStatus ?? this.audioStatus,
+    audioProgress: audioProgress ?? this.audioProgress,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
 
@@ -326,6 +360,8 @@ class WorkDetails {
     'reads': [for (final r in reads) r.toJson()],
     'favorite': favorite,
     'rating': rating,
+    'audio_status': audioStatus,
+    'audio_progress': audioProgress,
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
   };
 
@@ -342,6 +378,10 @@ class WorkDetails {
       favorite: j['favorite'] == true,
       rating: j['rating'] is int ? (j['rating'] as int).clamp(0, 10) : 0,
       status: s('status'),
+      audioStatus: s('audio_status'),
+      audioProgress: j['audio_progress'] is int
+          ? (j['audio_progress'] as int).clamp(0, 100)
+          : 0,
       progress: j['progress'] is int ? (j['progress'] as int).clamp(0, 100) : 0,
       reads: [
         if (rd is List)

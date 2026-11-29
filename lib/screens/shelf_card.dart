@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
+import '../listen/listen_scope.dart';
+import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../tools/work_details_source.dart';
@@ -36,10 +38,14 @@ class ShelfCard extends StatefulWidget {
     required this.work,
     required this.store,
     required this.onChanged,
+    this.hasAudio = false,
   });
 
   final Work work;
   final LibraryStore store;
+
+  /// True when the work has an audiobook on a source: the sheet then has a Book / Audiobook switch.
+  final bool hasAudio;
 
   /// Called after the phone has kept a new status, so the page can read it again.
   final VoidCallback onChanged;
@@ -50,11 +56,19 @@ class ShelfCard extends StatefulWidget {
 
 class _ShelfCardState extends State<ShelfCard> {
   bool _busy = false;
+
+  /// The form being shown: 'text' (the book) or 'audio' (the audiobook).
+  late String _format = shelfFormatFirst(widget.work.details, widget.hasAudio);
+  bool get _audio => _format == 'audio';
   double? _dragging;
 
   /// What the server last answered, so the sheet shows a change at once, before the page has read it again.
   WorkDetails? _fresh;
   WorkDetails get _d => _fresh ?? widget.work.details;
+  String get _statusNow => _audio ? _d.audioStatus : _d.status;
+  int get _progressNow => _audio ? _d.audioProgress : _d.progress;
+  bool get _twoForms =>
+      widget.hasAudio || _d.audioStatus.isNotEmpty || _d.audioReads.isNotEmpty;
 
   Future<void> _set(String status, {int progress = 0}) async {
     final source = DetailsScope.of(context);
@@ -62,7 +76,12 @@ class _ShelfCardState extends State<ShelfCard> {
     if (source == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final d = await source.setStatus(widget.work, status, progress: progress);
+      final d = await source.setStatus(
+        widget.work,
+        status,
+        progress: progress,
+        format: _format,
+      );
       if (d != null) {
         _fresh = d;
         await widget.store.setWorkDetails(widget.work.id, d);
@@ -82,7 +101,9 @@ class _ShelfCardState extends State<ShelfCard> {
     }
   }
 
-  String _label(String status) => shelfStatusLabel(context, status);
+  String _label(String status) => _audio && status == 'reading'
+      ? context.tr('app.shelf.listening')
+      : shelfStatusLabel(context, status);
 
   @override
   Widget build(BuildContext context) {
@@ -92,17 +113,44 @@ class _ShelfCardState extends State<ShelfCard> {
     final source = DetailsScope.of(context);
     final canSet = source != null && w.serverId != null;
     final active = activeStatusOf(w.kind);
-    final status = _d.status;
+    final status = _statusNow;
     final inProgress = status == active || status == 'paused';
     final options = [active, 'paused', 'abandoned', 'completed'];
-    final reads = [for (final r in _d.reads) r];
-    final times = _d.timesFinished;
+    final reads = _audio ? _d.audioReads : _d.textReads;
+    final times = _audio ? _d.audioTimesFinished : _d.timesFinished;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_twoForms) ...[
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                key: const ValueKey('shelf-format'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: 'text',
+                    icon: const Icon(Ti.book),
+                    label: Text(context.tr('app.shelf.book')),
+                  ),
+                  ButtonSegment(
+                    value: 'audio',
+                    icon: const Icon(Ti.headphones),
+                    label: Text(context.tr('app.shelf.audiobook')),
+                  ),
+                ],
+                selected: {_format},
+                onSelectionChanged: (v) => setState(() {
+                  _format = v.first;
+                  _dragging = null;
+                }),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Icon(Ti.bookmark, color: scheme.primary),
@@ -135,7 +183,7 @@ class _ShelfCardState extends State<ShelfCard> {
                   onSelected: canSet && !_busy
                       ? (_) => _set(
                           o,
-                          progress: o == 'completed' ? 100 : _d.progress,
+                          progress: o == 'completed' ? 100 : _progressNow,
                         )
                       : null,
                 ),
@@ -147,11 +195,11 @@ class _ShelfCardState extends State<ShelfCard> {
               children: [
                 Expanded(
                   child: Slider(
-                    value: (_dragging ?? _d.progress).toDouble(),
+                    value: (_dragging ?? _progressNow).toDouble(),
                     max: 100,
                     divisions: 20,
                     label: context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _d.progress).round(),
+                      'round': (_dragging ?? _progressNow).round(),
                     }),
                     onChanged: canSet && !_busy
                         ? (v) => setState(() => _dragging = v)
@@ -165,7 +213,7 @@ class _ShelfCardState extends State<ShelfCard> {
                   width: 44,
                   child: Text(
                     context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _d.progress).round(),
+                      'round': (_dragging ?? _progressNow).round(),
                     }),
                     textAlign: TextAlign.end,
                     style: theme.textTheme.labelLarge,
@@ -188,13 +236,24 @@ class _ShelfCardState extends State<ShelfCard> {
             const SizedBox(height: 8),
             Text(
               times == 1
-                  ? context.tr('app.shelf.finished_once')
-                  : context.tr('app.shelf.finished_n_times', {'n': times}),
+                  ? context.tr(
+                      _audio
+                          ? 'app.shelf.listened_once'
+                          : 'app.shelf.finished_once',
+                    )
+                  : context.tr(
+                      _audio
+                          ? 'app.shelf.listened_n_times'
+                          : 'app.shelf.finished_n_times',
+                      {'n': times},
+                    ),
               style: theme.textTheme.labelLarge,
             ),
           ],
           _ReadsEditor(
+            key: ValueKey('reads-$_format'),
             work: w,
+            format: _format,
             reads: reads,
             fresh: (d) {
               _fresh = d;
@@ -225,17 +284,37 @@ class ShelfButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final editions = ListenScope.of(context)?.editions;
+    if (editions == null) return _button(context, false);
+    return FutureBuilder<List<Edition>>(
+      future: editions.editionsOf(work.id),
+      builder: (context, snap) => _button(
+        context,
+        (snap.data ?? const <Edition>[]).any(
+          (e) => e.type == EditionType.audio && e.state != EditionState.missing,
+        ),
+      ),
+    );
+  }
+
+  Widget _button(BuildContext context, bool hasAudio) {
     final d = work.details;
-    final label = d.status.isEmpty
+    final audio = shelfFormatFirst(d, hasAudio) == 'audio';
+    final status = audio ? d.audioStatus : d.status;
+    final progress = audio ? d.audioProgress : d.progress;
+    String name(String s) => audio && s == 'reading'
+        ? context.tr('app.shelf.listening')
+        : shelfStatusLabel(context, s);
+    final label = status.isEmpty
         ? context.tr('common.action.shelf.label')
-        : d.progress > 0 && d.status != 'completed'
-        ? '${shelfStatusLabel(context, d.status)} · ${d.progress}%'
-        : shelfStatusLabel(context, d.status);
+        : progress > 0 && status != 'completed'
+        ? '${name(status)} · $progress%'
+        : name(status);
     final source = DetailsScope.of(context);
     final edit = WorkEditScope.of(context);
     return FilledButton.tonalIcon(
       key: const ValueKey('shelf-button'),
-      icon: const Icon(Ti.bookmark),
+      icon: Icon(audio ? Ti.headphones : Ti.bookmark),
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
@@ -251,6 +330,7 @@ class ShelfButton extends StatelessWidget {
                   work: work,
                   store: store,
                   onChanged: onChanged,
+                  hasAudio: hasAudio,
                 ),
               ),
             ),
@@ -259,6 +339,17 @@ class ShelfButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Which form the shelf shows first: the audiobook when it is the one being listened to (or the only one with a
+/// status), the book otherwise.
+String shelfFormatFirst(WorkDetails d, bool hasAudio) {
+  if (d.audioStatus.isEmpty) return 'text';
+  if (d.status.isEmpty) return 'audio';
+  final live = d.audioStatus == 'reading' || d.audioStatus == 'paused';
+  return live && d.status != 'reading' && d.status != 'paused'
+      ? 'audio'
+      : 'text';
 }
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -271,13 +362,18 @@ String _shown(String date) => date.isEmpty ? '—' : date;
 /// the reads are only shown.
 class _ReadsEditor extends StatefulWidget {
   const _ReadsEditor({
+    super.key,
     required this.work,
+    required this.format,
     required this.reads,
     required this.fresh,
     required this.store,
   });
 
   final Work work;
+
+  /// 'text' or 'audio': whose reads these are.
+  final String format;
   final List<ReadEntry> reads;
   final LibraryStore store;
 
@@ -367,7 +463,11 @@ class _ReadsEditorState extends State<_ReadsEditor> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr('app.shelf.reads'),
+            context.tr(
+              widget.format == 'audio'
+                  ? 'app.shelf.listens'
+                  : 'app.shelf.reads',
+            ),
             style: theme.textTheme.titleSmall,
           ),
           if (canEdit && past.isNotEmpty)
@@ -382,7 +482,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                '${_shown(r.startedAt)} → ${context.tr('app.shelf.reading_now')}',
+                '${_shown(r.startedAt)} → ${context.tr(widget.format == 'audio' ? 'app.shelf.listening_now' : 'app.shelf.reading_now')}',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -499,10 +599,17 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                         startedAt: '',
                         finishedAt: _iso(DateTime.now()),
                         outcome: 'finished',
+                        format: widget.format,
                       ),
                     ),
               icon: const Icon(Ti.plus),
-              label: Text(context.tr('app.shelf.add_read')),
+              label: Text(
+                context.tr(
+                  widget.format == 'audio'
+                      ? 'app.shelf.add_listen'
+                      : 'app.shelf.add_read',
+                ),
+              ),
             ),
         ],
       ),
