@@ -188,4 +188,46 @@ void main() {
       );
     });
   });
+
+  group('several words', () {
+    test('a work needs every word, each in any of its fields', () {
+      final w = work(
+        'Dune',
+        'Frank Herbert',
+        d: const WorkDetails(
+          series: 'Dune Chronicles',
+          genres: ['Science fiction'],
+        ),
+      );
+      expect(workMatches(w, 'herb dune'), isTrue);
+      expect(workMatches(w, 'science chronicles'), isTrue);
+      expect(workMatches(w, 'dune walden'), isFalse);
+      expect(workMatches(w, '"frank herbert"'), isTrue);
+      expect(workMatches(w, '"herbert frank"'), isFalse);
+    });
+
+    test('every word is marked, wherever it is', () {
+      final spans = highlighted(
+        'Moby Dick by Melville',
+        'dick moby',
+        null,
+        const TextStyle(fontWeight: FontWeight.bold),
+      );
+      final marked = [
+        for (final s in spans.cast<TextSpan>())
+          if (s.style?.fontWeight == FontWeight.bold) s.text,
+      ];
+      expect(marked, ['Moby', 'Dick']);
+    });
+
+    test('the series is named when it is where a word was found', () {
+      final w = work(
+        'Arrakis',
+        'X',
+        d: const WorkDetails(series: 'Dune Chronicles'),
+      );
+      expect(hiddenWorkMatch(w, 'arrakis'), isNull, reason: 'the title shows');
+      expect(hiddenWorkMatch(w, 'chron')?.field, MatchField.series);
+    });
+  });
 }
