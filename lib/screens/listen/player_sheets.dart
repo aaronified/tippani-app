@@ -623,6 +623,7 @@ class _JumpTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
     trailing: DropdownButton<int>(
+      icon: const Icon(Ti.chevronDown),
       value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
       underline: const SizedBox.shrink(),
       items: [

@@ -369,7 +369,7 @@ class WorkFormsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final chips = <(IconData, String)>[
       if (forms.audio)
-        (Icons.headphones, context.tr('app.library.form_audiobook')),
+        (Ti.headphones, context.tr('app.library.form_audiobook')),
       if (forms.file) (Ti.book2, context.tr('app.library.form_file')),
       if (forms.video) (Ti.movie, context.tr('app.library.form_video')),
       if (work.kind != WorkKind.book && !forms.video)

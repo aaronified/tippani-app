@@ -539,6 +539,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: InputChip(
                       label: Text(context.tr(f.label)),
+                      deleteIcon: const Icon(Ti.x, size: 18),
                       onDeleted: () => _removeFacet(f),
                     ),
                   ),

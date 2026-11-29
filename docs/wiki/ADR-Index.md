@@ -66,5 +66,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0035](ADR-0035-A-Waiting-Quotes-Words-Are-Edited-On-Its-Own-Door-And-A-Bookmark-Is-Queued-As-One-File.md): A waiting quote's words are edited on their own door, a bookmark is queued as one file, and dictated quotes say so
 - [ADR-0036](ADR-0036-Listening-Is-Native-And-The-Audiobookshelf-Sign-In-Lives-In-The-Keystore-Vault.md): Listening is native, and the Audiobookshelf sign-in lives in the Keystore vault
 - [ADR-0037](ADR-0037-Works-Are-Rated-In-Half-Stars-And-Hearted-As-A-Whole.md): Works are rated in half stars, and hearted as a whole
+- [ADR-0038](ADR-0038-Every-Symbol-Comes-From-Tabler-Icons.md): Every symbol comes from Tabler Icons
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

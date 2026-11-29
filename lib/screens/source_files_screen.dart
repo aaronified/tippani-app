@@ -567,6 +567,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                 if (mounts.length > 1)
                   Expanded(
                     child: DropdownButton<String>(
+                      icon: const Icon(Ti.chevronDown),
                       isExpanded: true,
                       value: _mount,
                       items: [

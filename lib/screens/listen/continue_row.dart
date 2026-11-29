@@ -8,6 +8,7 @@ import 'abs_book_screen.dart';
 import 'abs_cover.dart';
 import 'player_screen.dart';
 import 'progress_actions.dart';
+import '../../theme/tabler.dart';
 
 /// Home's "Continue listening": the books the listener is partway through, as a row of covers. It is there only
 /// while an Audiobookshelf sign-in exists, and says nothing when the server cannot be reached or nothing is
@@ -79,17 +80,17 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.play_arrow),
+              leading: const Icon(Ti.playerPlayFilled),
               title: Text(context.tr('app.listen.resume')),
               onTap: () => Navigator.pop(context, 'resume'),
             ),
             ListTile(
-              leading: const Icon(Icons.playlist_remove),
+              leading: const Icon(Ti.playlistX),
               title: Text(context.tr('app.listen.remove_from_continue')),
               onTap: () => Navigator.pop(context, 'remove'),
             ),
             ListTile(
-              leading: const Icon(Icons.restart_alt),
+              leading: const Icon(Ti.restore),
               title: Text(context.tr('app.listen.reset_progress')),
               onTap: () => Navigator.pop(context, 'reset'),
             ),

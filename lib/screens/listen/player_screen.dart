@@ -10,6 +10,7 @@ import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_sheets.dart';
+import '../../theme/tabler.dart';
 
 /// Opens the full-screen player over whatever is showing.
 Future<void> openPlayer(BuildContext context, ListenKit kit) =>
@@ -152,11 +153,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onTap: () => Navigator.of(context).pop(),
                 child: Tooltip(
                   message: context.tr('app.listen.collapse'),
-                  child: const Icon(
-                    Icons.keyboard_arrow_down,
-                    size: 48,
-                    color: absFg,
-                  ),
+                  child: const Icon(Ti.chevronDown, size: 48, color: absFg),
                 ),
               ),
             ),
@@ -181,7 +178,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onTap: () => showPlayerSettingsSheet(context, widget.kit),
                 child: Tooltip(
                   message: context.tr('app.listen.player_settings'),
-                  child: const Icon(Icons.more_vert, size: 30, color: absFg),
+                  child: const Icon(Ti.dotsVertical, size: 30, color: absFg),
                 ),
               ),
             ),
@@ -226,7 +223,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     child: Center(
                       child: Icon(
-                        Icons.error,
+                        Ti.alertCircle,
                         size: 30,
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -479,13 +476,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               chapterButton(
-                Icons.first_page,
+                Ti.playerTrackPrev,
                 context.tr('app.listen.previous_chapter'),
                 hasCh,
                 () => kit.player.skipChapter(-1),
               ),
               jump(
-                const Icon(Icons.replay, size: 35, color: absFg),
+                const Icon(Ti.rotate, size: 35, color: absFg),
                 prefs.jumpBack,
                 () => kit.player.jump(-prefs.jumpBack.toDouble()),
                 context.tr('app.listen.jump_back'),
@@ -499,7 +496,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: PlayDisc(
                     colour: _cover,
                     size: 65,
-                    icon: s.playing ? Icons.pause : Icons.play_arrow,
+                    icon: s.playing
+                        ? Ti.playerPauseFilled
+                        : Ti.playerPlayFilled,
                     iconSize: 33.6,
                     loading: s.buffering,
                     margin: 16,
@@ -509,14 +508,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
               jump(
                 Transform.flip(
                   flipX: true,
-                  child: const Icon(Icons.replay, size: 35, color: absFg),
+                  child: const Icon(Ti.rotate, size: 35, color: absFg),
                 ),
                 prefs.jumpForward,
                 () => kit.player.jump(prefs.jumpForward.toDouble()),
                 context.tr('app.listen.jump_forward'),
               ),
               chapterButton(
-                Icons.last_page,
+                Ti.playerTrackNext,
                 context.tr('app.listen.next_chapter'),
                 hasNext,
                 () => kit.player.skipChapter(1),
@@ -551,8 +550,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               cell(
                 Icon(
                   !kit.player.bookmarks.any((b) => b.itemId == s.itemId)
-                      ? Icons.bookmark_border
-                      : Icons.bookmark,
+                      ? Ti.bookmark
+                      : Ti.bookmarkFilled,
                   size: 30,
                   color: absFgMuted,
                 ),
@@ -597,11 +596,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               cell(
                 Opacity(
                   opacity: s.hasChapters ? 0.75 : 0.1,
-                  child: const Icon(
-                    Icons.format_list_bulleted,
-                    size: 30,
-                    color: absFg,
-                  ),
+                  child: const Icon(Ti.list, size: 30, color: absFg),
                 ),
                 context.tr('app.listen.chapters'),
                 s.hasChapters ? () => showChaptersSheet(context, kit) : () {},

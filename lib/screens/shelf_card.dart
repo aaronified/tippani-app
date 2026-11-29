@@ -470,7 +470,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                                   color: theme.colorScheme.tertiary,
                                 ),
                               ),
-                              const Icon(Icons.arrow_drop_down, size: 20),
+                              const Icon(Ti.chevronDown, size: 20),
                             ],
                           ),
                         ),
@@ -478,7 +478,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                       IconButton(
                         tooltip: context.tr('common.action.delete.label'),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.delete_outline, size: 20),
+                        icon: const Icon(Ti.trash, size: 20),
                         onPressed: canEdit && r.id > 0 && !_busy
                             ? () => _do((s) => s.deleteRead(r.id))
                             : null,
@@ -501,7 +501,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                         outcome: 'finished',
                       ),
                     ),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Ti.plus),
               label: Text(context.tr('app.shelf.add_read')),
             ),
         ],

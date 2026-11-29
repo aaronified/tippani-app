@@ -268,7 +268,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
         : context.tr('app.listen.play');
     return FilledButton.icon(
       onPressed: () => _play(from: finished && !here ? 0 : null),
-      icon: Icon(here && s.playing ? Icons.graphic_eq : Icons.play_arrow),
+      icon: Icon(here && s.playing ? Ti.activity : Ti.playerPlayFilled),
       label: Text(label),
     );
   }

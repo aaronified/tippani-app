@@ -5,6 +5,7 @@ import '../../listen/listen_kit.dart';
 import '../../listen/player/listen_prefs.dart';
 import '../../theme/material_surface.dart';
 import 'listen_format.dart';
+import '../../theme/tabler.dart';
 
 /// Server tab > Audiobookshelf > Listening: what the player and the downloads do. The player's own sheet holds the same
 /// jump and bar choices for use mid-book; these are the ones that are not for mid-book.
@@ -78,6 +79,7 @@ class ListenSettingsScreen extends StatelessWidget {
               title: Text(context.tr('app.listen.storage_limit')),
               subtitle: Text(context.tr('app.listen.storage_limit_note')),
               trailing: DropdownButton<int>(
+                icon: const Icon(Ti.chevronDown),
                 value: ListenPrefs.storageChoices.contains(p.storageGb)
                     ? p.storageGb
                     : 5,
@@ -138,6 +140,7 @@ class _Jump extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
     trailing: DropdownButton<int>(
+      icon: const Icon(Ti.chevronDown),
       value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
       underline: const SizedBox.shrink(),
       items: [
@@ -165,6 +168,7 @@ class _Window extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
     trailing: DropdownButton<int>(
+      icon: const Icon(Ti.chevronDown),
       value: ListenPrefs.windowChoices.contains(value) ? value : 90,
       underline: const SizedBox.shrink(),
       items: [

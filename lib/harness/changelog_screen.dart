@@ -50,6 +50,7 @@ class ChangelogScreen extends StatelessWidget {
             children: [
               for (final e in entries)
                 ExpansionTile(
+                  trailing: const Icon(Ti.chevronDown),
                   initiallyExpanded: e.version == appVersion,
                   title: Text(e.isUnreleased ? 'Unreleased' : e.version),
                   subtitle: e.date == null ? null : Text(e.date!),

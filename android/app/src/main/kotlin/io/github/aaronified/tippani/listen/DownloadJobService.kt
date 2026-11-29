@@ -102,7 +102,7 @@ class DownloadJobService : JobService() {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
         val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(getString(R.string.listen_download_title))
             .setContentText(if (title.isEmpty()) getString(R.string.listen_download_waiting) else title)
             .setOngoing(true)

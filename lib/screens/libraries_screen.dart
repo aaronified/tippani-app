@@ -43,7 +43,7 @@ class AbsTab extends StatelessWidget {
           if (kit.abs.signedIn)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.history),
+              leading: const Icon(Ti.history),
               title: Text(context.tr('app.listen.history')),
               subtitle: Text(context.tr('app.listen.history_note')),
               onTap: () => Navigator.of(context).push(
