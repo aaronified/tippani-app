@@ -15,7 +15,15 @@ abstract class WorkDetailsSource {
   /// Moves [work] on the shelf (to [status], at [progress] per cent) on the server, which owns the shelf and
   /// keeps the read log. Returns the work's record as the server now holds it, or null when the work is not on the
   /// server (or no server is paired). A refusal throws a [ServerException] with the server's words.
-  Future<WorkDetails?> setStatus(Work work, String status, {int progress = 0});
+  ///
+  /// [format] is 'audio' for the audiobook's own status (a book only; it needs a server that has `audiobook-state`),
+  /// and 'text' for the book, ebook or paper.
+  Future<WorkDetails?> setStatus(
+    Work work,
+    String status, {
+    int progress = 0,
+    String format = 'text',
+  });
 }
 
 /// How long fetched details are trusted before a work's page asks again.
@@ -65,6 +73,7 @@ class PairedWorkDetails implements WorkDetailsSource {
     Work work,
     String status, {
     int progress = 0,
+    String format = 'text',
   }) async {
     final id = work.serverId;
     if (id == null || !_controller.paired) return null;
@@ -74,6 +83,7 @@ class PairedWorkDetails implements WorkDetailsSource {
       final row = await c.putJson('$route/$id/status', {
         'status': status,
         'progress': progress,
+        if (format == 'audio') 'format': 'audio',
       });
       if (row is! Map) return null;
       // the answer is the whole record; the cast is kept as it was

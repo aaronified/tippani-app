@@ -13,6 +13,7 @@ import '../listen/listen_kit.dart';
 import '../listen/mirror/abs_mirror.dart';
 import '../listen/mirror/edition_store.dart';
 import '../listen/mirror/mirror_controller.dart';
+import '../listen/mirror/progress_sync.dart';
 import '../listen/player/bookmark_pipeline.dart';
 import '../listen/player/listen_backend.dart';
 import '../listen/player/listen_controller.dart';
@@ -420,6 +421,12 @@ class Harness {
             mirror: AbsMirror(library: library, editions: editions),
             editions: editions,
             keepPicture: covers.keepLocal,
+            progressSync: ProgressSync(
+              library: library,
+              editions: editions,
+              details: workDetails,
+              edit: PairedWorkEdit(controller),
+            ),
           );
     final importService = PairedImportService(controller);
     final bookmarkPipeline = BookmarkPipeline(

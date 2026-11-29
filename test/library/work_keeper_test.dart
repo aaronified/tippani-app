@@ -37,6 +37,7 @@ class _Details implements WorkDetailsSource {
     Work work,
     String status, {
     int progress = 0,
+    String format = 'text',
   }) async => null;
 }
 

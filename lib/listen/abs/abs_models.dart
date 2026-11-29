@@ -313,6 +313,8 @@ class AbsProgress {
     required this.finished,
     this.lastUpdate = 0,
     this.hidden = false,
+    this.startedAt = 0,
+    this.finishedAt = 0,
   });
 
   /// The server's id for this progress record: what removing it from Continue listening, or resetting it, names.
@@ -321,6 +323,9 @@ class AbsProgress {
   final double currentTime, duration;
   final bool finished;
   final int lastUpdate;
+
+  /// When the listener started and finished the book, in milliseconds since 1970 (0 when not known).
+  final int startedAt, finishedAt;
 
   /// True when the listener took the book off Continue listening.
   final bool hidden;
@@ -335,6 +340,8 @@ class AbsProgress {
       duration: _dbl(m['duration']),
       finished: m['isFinished'] == true,
       lastUpdate: _int(m['lastUpdate']),
+      startedAt: _int(m['startedAt']),
+      finishedAt: _int(m['finishedAt']),
     );
   }
 }

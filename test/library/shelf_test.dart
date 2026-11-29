@@ -32,6 +32,7 @@ Work _work({
 /// A source that answers like the server: it moves the status and keeps a read log.
 class _Shelf implements WorkDetailsSource {
   final puts = <(String, int)>[];
+  final formats = <String>[];
   String? refuse;
 
   @override
@@ -42,9 +43,17 @@ class _Shelf implements WorkDetailsSource {
     Work work,
     String status, {
     int progress = 0,
+    String format = 'text',
   }) async {
+    formats.add(format);
     if (refuse != null) throw ServerException(refuse!);
     puts.add((status, progress));
+    if (format == 'audio') {
+      return work.details.copyWith(
+        audioStatus: status,
+        audioProgress: progress,
+      );
+    }
     return work.details.copyWith(
       status: status,
       progress: progress,
@@ -74,7 +83,8 @@ class _Edit implements WorkEditService {
     required String startedAt,
     required String finishedAt,
     required String outcome,
-  }) async => calls.add('add $outcome');
+    String format = 'text',
+  }) async => calls.add('add $outcome $format');
 
   @override
   Future<void> updateRead(
@@ -228,6 +238,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(shelf.puts.single.$1, 'reading');
       expect(changed, 1);
+    });
+
+    testWidgets('a book with an audiobook has a Book / Audiobook switch', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        w: _work().withDetails(
+          const WorkDetails(
+            status: 'completed',
+            audioStatus: 'reading',
+            audioProgress: 40,
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('shelf-format')), findsOneWidget);
+      // a finished book yields to the audiobook being listened to, so the audiobook is shown first
+      expect(find.text('Listening'), findsWidgets);
+      await tester.tap(find.text('Book'));
+      await tester.pumpAndSettle();
+      expect(find.text('Listening'), findsNothing);
+      await tester.tap(find.text('Audiobook'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shelf-completed')));
+      await tester.pumpAndSettle();
+      expect(shelf.formats.last, 'audio');
+      expect(shelf.puts.last.$1, 'completed');
+    });
+
+    testWidgets('no audiobook, no switch: the book alone, as before', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.byKey(const ValueKey('shelf-format')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('shelf-reading')));
+      await tester.pumpAndSettle();
+      expect(shelf.formats.single, 'text');
     });
 
     testWidgets('a film says Watching, a game Playing', (tester) async {
@@ -395,7 +442,7 @@ void main() {
       final edit = await open(tester);
       await tester.tap(find.byKey(const ValueKey('add-read')));
       await tester.pumpAndSettle();
-      expect(edit.calls, ['add finished']);
+      expect(edit.calls, ['add finished text']);
     });
   });
 }

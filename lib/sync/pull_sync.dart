@@ -404,6 +404,12 @@ class PullSync {
     final progress = row['progress'] is int
         ? (row['progress'] as int).clamp(0, 100)
         : 0;
+    final audioStatus = row['audio_status'] is String
+        ? (row['audio_status'] as String)
+        : '';
+    final audioProgress = row['audio_progress'] is int
+        ? (row['audio_progress'] as int).clamp(0, 100)
+        : 0;
     final g = row['genres'];
     final genres = [
       if (g is List)
@@ -418,12 +424,20 @@ class PullSync {
         ].every((b) => b);
     if (w.details.status == status &&
         w.details.progress == progress &&
+        w.details.audioStatus == audioStatus &&
+        w.details.audioProgress == audioProgress &&
         sameGenres) {
       return;
     }
     await _store.setWorkDetails(
       w.id,
-      w.details.copyWith(status: status, progress: progress, genres: genres),
+      w.details.copyWith(
+        status: status,
+        progress: progress,
+        audioStatus: audioStatus,
+        audioProgress: audioProgress,
+        genres: genres,
+      ),
     );
   }
 
