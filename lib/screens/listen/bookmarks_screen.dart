@@ -16,6 +16,23 @@ String bookmarkStageToken(BookmarkStage s) => switch (s) {
   BookmarkStage.titled => 'app.listen.bm_titled',
 };
 
+/// The words for why a clip has no words yet, from the code the phone's speech service gave. An unknown code (and the
+/// service's own `recogniser_<n>` ones) gets the general sentence. Pure, so each is tested.
+String bookmarkErrorToken(String? code) => switch (code) {
+  'unsupported' => 'app.listen.bm_err_unsupported',
+  'permission' => 'app.listen.bm_err_permission',
+  'no_speech' => 'app.listen.bm_err_no_speech',
+  'language' => 'app.listen.bm_err_language',
+  'network' => 'app.listen.bm_err_network',
+  'no_recogniser' => 'app.listen.bm_err_no_recogniser',
+  'online_not_allowed' => 'app.listen.bm_err_online_not_allowed',
+  'timeout' => 'app.listen.bm_err_timeout',
+  'decode' => 'app.listen.bm_err_decode',
+  'too_short' => 'app.listen.bm_err_too_short',
+  'no_audio' => 'app.listen.bm_err_no_audio',
+  _ => 'app.listen.bm_error',
+};
+
 /// Server tab > Audiobookshelf > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what
 /// is left to do for each. A transcript is text of a book, so each has Delete clip and words.
 class BookmarksScreen extends StatelessWidget {
@@ -93,7 +110,9 @@ class BookmarksScreen extends StatelessWidget {
                               ),
                             if (b.transcribeError != null && b.waitingForWords)
                               Text(
-                                context.tr('app.listen.bm_error'),
+                                context.tr(
+                                  bookmarkErrorToken(b.transcribeError),
+                                ),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),

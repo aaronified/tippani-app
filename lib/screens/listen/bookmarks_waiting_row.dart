@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../listen/listen_kit.dart' show ListenKit;
 import '../../listen/listen_scope.dart';
+import 'bookmarks_screen.dart' show bookmarkErrorToken;
 
 /// At the top of Pending imports: audiobook bookmarks that are waiting for their words, and the words that are
 /// ready to be queued. Opening the screen puts words to the waiting clips (the native side refuses below 15%
@@ -60,6 +62,16 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
     }
   }
 
+  /// The reason the first waiting clip has no words yet, when the phone has tried and failed.
+  String? _stuckBecause(ListenKit kit) {
+    for (final b in kit.player.bookmarks) {
+      if (b.waitingForWords && b.transcribeError != null) {
+        return b.transcribeError;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final kit = ListenScope.of(context)?.kit;
@@ -89,6 +101,10 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
                 if (_refused != null && !_working) ...[
                   const SizedBox(height: 4),
                   Text(context.tr(transcribeRefusalToken(_refused!))),
+                ] else if (!_working && _stuckBecause(kit) != null) ...[
+                  // the phone tried and could not: say why, in words, not only that it is waiting
+                  const SizedBox(height: 4),
+                  Text(context.tr(bookmarkErrorToken(_stuckBecause(kit)))),
                 ],
                 if (!_working)
                   Align(
