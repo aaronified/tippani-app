@@ -84,10 +84,10 @@ class SearchPill extends StatelessWidget {
   }
 }
 
-/// The search page. Searches the paired server when there is one (it forgives typos and reads the credit and tag
-/// columns) and the phone's own library otherwise, and says which it did. Results come in the web's sections:
-/// titles, people, characters, tags, genres, notes and quotes, with the matched words marked. A name, a tag or a
-/// colour can be set as a filter (a chip, or typed as `tag:life`).
+/// The search page. Searches the phone's own library, the way the server's search does: every word must match,
+/// a quoted run is one exact phrase, a slip in a word is corrected when nothing is found, and the best match comes
+/// first. Results come in sections: titles, people, characters, tags, genres, notes and quotes, with the matched
+/// words marked. A name, a tag or a colour can be set as a filter (a chip, or typed as `tag:life`).
 class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
@@ -95,7 +95,6 @@ class SearchScreen extends StatefulWidget {
     required this.picker,
     this.anthologies,
     this.lookup,
-    this.server,
     this.initial = '',
     this.initialFacets = const [],
   });
@@ -104,9 +103,6 @@ class SearchScreen extends StatefulWidget {
   final BackupPicker picker;
   final AnthologyService? anthologies;
   final WorkLookup? lookup;
-
-  /// The server's search; null takes it from the app (see [ServerSearchScope]).
-  final ServerSearch? server;
 
   /// What the box starts with, and the filters already set.
   final String initial;
@@ -126,17 +122,15 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _busy = false;
   Timer? _debounce;
   int _request = 0;
-  ServerSearch? _server;
   late final _local = LocalSearch(widget.store);
 
-  /// Everything on the phone, to turn a hit into the row that is here (a hit knows the server's id).
+  /// Everything on the phone, to turn a hit into the row that is here.
   List<Work> _works = const [];
   List<Quote> _quotes = const [];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _server ??= widget.server ?? ServerSearchScope.of(context);
     if (_vocab.byField.isEmpty && !_loadingVocab) _loadVocab();
   }
 
@@ -144,14 +138,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _loadVocab() async {
     _loadingVocab = true;
-    SearchVocabulary v;
-    try {
-      v = _server?.available == true
-          ? await _server!.vocabulary()
-          : await _local.vocabulary();
-    } on Object {
-      v = await _local.vocabulary();
-    }
+    final v = await _local.vocabulary();
     if (mounted) setState(() => _vocab = v);
     if (_text.text.trim().isNotEmpty || _facets.isNotEmpty) _run();
   }
@@ -211,21 +198,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     final me = ++_request;
     setState(() => _busy = true);
-    SearchResults r;
-    final server = _server;
-    if (server != null && server.available) {
-      try {
-        r = await server.search(q.words, scope: _scope, facets: q.facets);
-      } on Object {
-        r = (await _local.search(
-          q.words,
-          scope: _scope,
-          facets: q.facets,
-        )).withFallback();
-      }
-    } else {
-      r = await _local.search(q.words, scope: _scope, facets: q.facets);
-    }
+    final r = await _local.search(q.words, scope: _scope, facets: q.facets);
     if (!mounted || me != _request) return;
     setState(() {
       _results = r;
@@ -248,37 +221,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // ---- finding what a hit is on the phone ----
 
-  Work? _workFor(WorkHit h) {
-    if (h.localId != null) {
-      return _works.where((w) => w.id == h.localId).firstOrNull;
-    }
-    bool screen(Work w) =>
-        w.kind == WorkKind.film ||
-        w.kind == WorkKind.show ||
-        w.kind == WorkKind.game;
-    return _works
-        .where((w) => w.serverId == h.serverId && screen(w) == h.screen)
-        .firstOrNull;
-  }
+  Work? _workFor(WorkHit h) =>
+      _works.where((w) => w.id == h.localId).firstOrNull;
 
-  Quote? _quoteFor(QuoteHit h) {
-    if (h.localId != null) {
-      return _quotes.where((q) => q.id == h.localId).firstOrNull;
-    }
-    final byId = {for (final w in _works) w.id: w};
-    return _quotes.where((q) {
-      if (q.serverId != h.serverId) return false;
-      final w = byId[q.workId];
-      final kind = w == null
-          ? QuoteHitKind.standalone
-          : (w.kind == WorkKind.film ||
-                w.kind == WorkKind.show ||
-                w.kind == WorkKind.game)
-          ? QuoteHitKind.line
-          : QuoteHitKind.highlight;
-      return kind == h.kind;
-    }).firstOrNull;
-  }
+  Quote? _quoteFor(QuoteHit h) =>
+      _quotes.where((q) => q.id == h.localId).firstOrNull;
 
   Future<void> _afterOpen(Object? result) async {
     if (result is ChipFilter) {
@@ -290,10 +237,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _openWork(WorkHit h) async {
     final w = _workFor(h);
-    if (w == null) {
-      _say(context.tr('app.search.that_is_on_the_server_only'));
-      return;
-    }
+    if (w == null) return;
     final result = await Navigator.of(context).push<Object?>(
       MaterialPageRoute(
         builder: (_) => WorkScreen(
@@ -310,40 +254,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _openQuote(QuoteHit h) async {
     final q = _quoteFor(h);
-    if (q == null) {
-      // not on the phone yet: read it here
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (context) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(h.text, style: quoteStyle(context, size: 18)),
-                const SizedBox(height: 12),
-                Text(
-                  [
-                    if (h.speaker.isNotEmpty) h.speaker,
-                    if (h.workTitle.isNotEmpty) h.workTitle,
-                    if (h.place.isNotEmpty) h.place,
-                  ].join(' · '),
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr('app.search.on_the_server_only_sync_to'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      return;
-    }
+    if (q == null) return;
     final result = await Navigator.of(context).push<Object?>(
       MaterialPageRoute(
         builder: (_) => QuoteScreen(
@@ -371,12 +282,6 @@ class _SearchScreenState extends State<SearchScreen> {
         _addFacet(SearchFacet(field, f.name), replaceText: '');
       },
     );
-  }
-
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   // ---- pieces ----
@@ -451,26 +356,18 @@ class _SearchScreenState extends State<SearchScreen> {
     _addFacet(f, replaceText: replaced);
   }
 
-  Widget _banner(BuildContext context, SearchResults? r) {
+  Widget _banner(BuildContext context) {
     final theme = Theme.of(context);
-    final server = _server?.available == true;
-    final IconData icon;
-    final String text;
-    if (r != null && r.fellBack) {
-      icon = Ti.cloudOff;
-      text = context.tr('app.search.the_server_could_not_be_reached');
-    } else if (server) {
-      icon = Ti.cloudCheck;
-      text = context.tr('app.search.searching_your_server_forgives_typos');
-    } else {
-      icon = Ti.deviceMobile;
-      text = context.tr('app.search.searching_this_phone_exact_words_pair');
-    }
+    final text = context.tr('app.search.searching_this_phone');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Ti.deviceMobile,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -527,7 +424,7 @@ class _SearchScreenState extends State<SearchScreen> {
       body: Column(
         children: [
           if (_busy) const LinearProgressIndicator(minHeight: 2),
-          _banner(context, r),
+          _banner(context),
           SizedBox(
             height: 44,
             child: ListView(

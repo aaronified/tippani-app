@@ -374,6 +374,29 @@ void main() {
         'Half of it, 50% of it',
       ]);
     });
+
+    test('a search needs every word, each in any field of the quote', () async {
+      final w = await walden();
+      await store.addQuote(
+        QuoteDraft(
+          text: 'Simplify, simplify.',
+          workId: w.id,
+          tags: const ['life'],
+        ),
+      );
+      await store.addQuote(const QuoteDraft(text: 'Simplify it'));
+      Future<List<String>> found(String q) async => [
+        for (final x in await store.quotes(query: q)) x.text,
+      ];
+      // a word of the quote, a word of its work, a word of its tag
+      expect(await found('simpl walden life'), ['Simplify, simplify.']);
+      expect(await found('life it'), isEmpty);
+      expect(await found('"simplify, simplify"'), ['Simplify, simplify.']);
+      expect(await found('"simplify it"'), ['Simplify it']);
+      expect(await found('"it simplify"'), isEmpty);
+      // % is still the character inside a word
+      expect(await found('50% simplify'), isEmpty);
+    });
   });
 
   test('counts say how much the library holds', () async {

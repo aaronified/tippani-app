@@ -1,16 +1,16 @@
 import '../l10n/l10n.dart';
+import 'search_terms.dart';
 
-/// Which part of the library a search covers. Each is a value of the server's `scope` parameter.
+/// Which part of the library a search covers.
 enum SearchScope {
-  all('all', 'Everything'),
-  books('books', 'library.group.none.label'),
-  movies('movies', 'app.search_models.films_and_shows'),
-  highlights('annotations', 'bin.kind.annotation.plural'),
-  lines('dialogues', 'bin.kind.dialogue.plural'),
-  quotes('quotes', 'nav.tab.quotes.label');
+  all('Everything'),
+  books('library.group.none.label'),
+  movies('app.search_models.films_and_shows'),
+  highlights('bin.kind.annotation.plural'),
+  lines('bin.kind.dialogue.plural'),
+  quotes('nav.tab.quotes.label');
 
-  const SearchScope(this.param, this.label);
-  final String param;
+  const SearchScope(this.label);
   final String label;
 
   bool get inBooks => this == all || this == SearchScope.books;
@@ -20,7 +20,7 @@ enum SearchScope {
   bool get inStandalone => this == all || this == SearchScope.quotes;
 }
 
-/// A narrowing of a search: a [field] (the server's facet name) and the [value] it must have.
+/// A narrowing of a search: a [field] (the facet name) and the [value] it must have.
 class SearchFacet {
   const SearchFacet(this.field, this.value);
   final String field;
@@ -52,11 +52,9 @@ class SearchFacet {
   int get hashCode => Object.hash(field, value.toLowerCase());
 }
 
-/// A book, film, show or game found. [serverId] is its id on the server (null for a hit of the phone's own search,
-/// which has [localId] instead).
+/// A book, film, show or game found, by its id on the phone.
 class WorkHit {
   const WorkHit({
-    this.serverId,
     this.localId,
     required this.title,
     this.creator = '',
@@ -67,13 +65,12 @@ class WorkHit {
     this.genres = const [],
   });
 
-  final int? serverId;
   final int? localId;
   final String title;
   final String creator;
   final int? year;
 
-  /// The cover or poster file on the server, or ''.
+  /// The cover or poster file, or ''.
   final String cover;
   final bool screen;
 
@@ -85,7 +82,6 @@ class WorkHit {
 /// A quote found: a highlight of a book, a line of a film or show, or a standalone quote.
 class QuoteHit {
   const QuoteHit({
-    this.serverId,
     this.localId,
     required this.text,
     this.translation = '',
@@ -98,7 +94,6 @@ class QuoteHit {
     this.kind = QuoteHitKind.highlight,
   });
 
-  final int? serverId;
   final int? localId;
   final String text;
   final String translation;
@@ -117,8 +112,7 @@ class QuoteHit {
   final QuoteHitKind kind;
 
   /// The hit's own identity, so the same quote is not listed twice in a page.
-  String get key =>
-      '${kind.name}:${serverId ?? 'l${localId ?? text.hashCode}'}';
+  String get key => '${kind.name}:l${localId ?? text.hashCode}';
 }
 
 enum QuoteHitKind { highlight, line, standalone }
@@ -170,8 +164,6 @@ class SearchResults {
     this.notes = const [],
     this.quotes = const [],
     this.corrected = '',
-    this.fromServer = false,
-    this.fellBack = false,
   });
 
   /// Titles (and series) that matched.
@@ -194,12 +186,6 @@ class SearchResults {
   /// The typo-corrected query these came from, when the words as typed found nothing.
   final String corrected;
 
-  /// Whether the server answered (and so forgave typos), or this is what the phone found alone.
-  final bool fromServer;
-
-  /// The server was to be asked but could not be reached, so the phone searched instead.
-  final bool fellBack;
-
   int get total =>
       works.length +
       people.length +
@@ -211,7 +197,7 @@ class SearchResults {
 
   bool get isEmpty => total == 0;
 
-  SearchResults withFallback() => SearchResults(
+  SearchResults withCorrected(String words) => SearchResults(
     works: works,
     people: people,
     characters: characters,
@@ -219,13 +205,11 @@ class SearchResults {
     genres: genres,
     notes: notes,
     quotes: quotes,
-    corrected: corrected,
-    fromServer: false,
-    fellBack: true,
+    corrected: words,
   );
 }
 
-/// What a facet can be, from the reader's own library: the server's `/search/vocabulary` (or the phone's own lists).
+/// What a facet can be, from the reader's own library.
 class SearchVocabulary {
   const SearchVocabulary(this.byField);
 
@@ -257,10 +241,10 @@ class SearchVocabulary {
   }
 }
 
-/// The words of a query, lower-cased, for marking where they match.
+/// The words of a query, lower-cased, for marking where they match. A quoted phrase is one entry.
 List<String> queryWords(String q) => [
-  for (final w in q.toLowerCase().split(RegExp(r'[\s,;]+')))
-    if (w.trim().length >= 2) w.trim(),
+  for (final t in searchTerms(q))
+    if (t.text.length >= 2) t.text,
 ];
 
 /// A query with `field:value` parts taken out: what is left of the words, and the facets found. A value with spaces

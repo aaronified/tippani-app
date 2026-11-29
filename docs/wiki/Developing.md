@@ -87,7 +87,7 @@ reads and writes; `SqliteLibraryStore` is SQLite through `sqflite`, with the dat
   translation, language, who said it, chapter, location, a note, a colour, a favourite flag, when it was met, and where it came from
   (`manual`, `capture`, `import`). A quote with no work is a standalone one. Deleting a work deletes its quotes (foreign keys are on).
 - **Tags** are case-insensitive and shared; a tag nothing uses is dropped.
-- **Search** is `LIKE`, not full text: Android's SQLite does not promise FTS5, and a personal library is small. A `%` or `_` typed in
+- **Search** is `LIKE` for quotes and Dart for works, not full text: Android's SQLite does not promise FTS5, and a personal library is small. The box is read word by word (every word must match, a quoted run is a phrase, [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md)). A `%` or `_` typed in
   a search is the character, not a wildcard. It matches the words, translation, note, speaker, the work's title and creator, and tags.
 - **Every id also has a `server_id`**, empty until a paired server has the row. That is where sync will hang.
 - **Backup.** `LibraryBackup` is a `BackupContributor`. Restoring REPLACES the library. Every section of a backup is checked before

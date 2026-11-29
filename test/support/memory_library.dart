@@ -1,4 +1,5 @@
 import 'package:tippani/library/search_match.dart' show workMatches;
+import 'package:tippani/search/search_terms.dart';
 
 import 'dart:async';
 
@@ -11,7 +12,7 @@ import 'package:tippani/sync/fingerprint.dart';
 /// clock (its futures never complete), so the screens are tested against this and the store itself against
 /// real SQLite in `library_store_test.dart`. It mirrors the real store's rules that a screen shows (a title or
 /// words are required, a quote's tags are trimmed and de-duplicated, a deleted work takes its quotes) but
-/// searches with a plain contains.
+/// searches word by word, as the store does.
 class MemoryLibrary implements LibraryStore {
   MemoryLibrary({DateTime Function()? clock})
     : _clock = clock ?? (() => DateTime.utc(2026, 11, 6, 8));
@@ -266,7 +267,7 @@ class MemoryLibrary implements LibraryStore {
     int limit = 200,
     int offset = 0,
   }) async {
-    final needle = query.trim().toLowerCase();
+    final terms = searchTerms(query);
     bool matches(Quote q) {
       if (workId != null && q.workId != workId) return false;
       if (standalone && q.workId != null) return false;
@@ -277,9 +278,8 @@ class MemoryLibrary implements LibraryStore {
           !q.tags.any((t) => t.toLowerCase() == tag.trim().toLowerCase())) {
         return false;
       }
-      if (needle.isEmpty) return true;
       final w = q.workId == null ? null : _works[q.workId];
-      return [
+      return allTermsIn([
         q.text,
         q.translation,
         q.note,
@@ -287,7 +287,7 @@ class MemoryLibrary implements LibraryStore {
         w?.title ?? '',
         w?.creator ?? '',
         ...q.tags,
-      ].any((s) => s.toLowerCase().contains(needle));
+      ], terms);
     }
 
     final all = _quotes.values.where(matches).toList()

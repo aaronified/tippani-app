@@ -146,7 +146,7 @@ class TokenSearchField extends StatefulWidget {
   final VoidCallback? onChanged;
   final ValueChanged<String>? onSubmitted;
 
-  /// Buttons at the end of the pill (widening to the server's results, say).
+  /// Buttons at the end of the pill (opening the full search page, say).
   final Widget? trailing;
   final bool readOnly;
   final VoidCallback? onTap;

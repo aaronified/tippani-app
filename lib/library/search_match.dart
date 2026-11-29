@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import '../search/search_terms.dart';
 import 'models.dart';
 import 'quote_chips.dart' show creditNames;
 
@@ -82,95 +83,129 @@ String snippetAround(
   return '${from > 0 ? '…' : ''}${clean.substring(from, to).trim()}${to < clean.length ? '…' : ''}';
 }
 
-/// [text] as spans with every occurrence of [query] marked by [mark] (ignoring case). With no query, or none in
-/// the text, it is one plain span.
+/// [text] as spans with every occurrence of each word of [query] marked by [mark] (ignoring case). With no query,
+/// or none in the text, it is one plain span.
 List<InlineSpan> highlighted(
   String text,
   String query,
   TextStyle? base,
   TextStyle mark,
 ) {
-  final q = query.trim().toLowerCase();
+  final terms = [for (final t in searchTerms(query)) t.text];
   final lower = text.toLowerCase();
   // Lower-casing can change a text's length (a few letters), which would put the marks in the wrong places.
-  if (q.isEmpty || lower.length != text.length || !lower.contains(q)) {
+  if (terms.isEmpty || lower.length != text.length) {
     return [TextSpan(text: text, style: base)];
   }
+  final marked = List<bool>.filled(text.length, false);
+  var any = false;
+  for (final q in terms) {
+    var from = 0;
+    while (true) {
+      final at = lower.indexOf(q, from);
+      if (at < 0) break;
+      for (var i = at; i < at + q.length; i++) {
+        marked[i] = true;
+      }
+      any = true;
+      from = at + 1;
+    }
+  }
+  if (!any) return [TextSpan(text: text, style: base)];
   final spans = <InlineSpan>[];
-  var from = 0;
-  while (true) {
-    final at = lower.indexOf(q, from);
-    if (at < 0) break;
-    if (at > from) {
-      spans.add(TextSpan(text: text.substring(from, at), style: base));
+  var i = 0;
+  while (i < text.length) {
+    var j = i;
+    while (j < text.length && marked[j] == marked[i]) {
+      j++;
     }
     spans.add(
       TextSpan(
-        text: text.substring(at, at + q.length),
-        style: (base ?? const TextStyle()).merge(mark),
+        text: text.substring(i, j),
+        style: marked[i] ? (base ?? const TextStyle()).merge(mark) : base,
       ),
     );
-    from = at + q.length;
-  }
-  if (from < text.length) {
-    spans.add(TextSpan(text: text.substring(from), style: base));
+    i = j;
   }
   return spans;
 }
 
-bool _has(String text, String query) => matchIndex(text, query) >= 0;
+/// The first word of [terms] found in [text], or null.
+String? _hit(String text, List<SearchTerm> terms) {
+  for (final t in terms) {
+    if (termIn(text, t)) return t.text;
+  }
+  return null;
+}
 
-/// Whether [query] is in any field the library search reads on a work: the title, who made it, the subtitle, the
-/// series, the cast (character and actor), the genres, the publisher and the ISBN.
+bool _any(String text, List<SearchTerm> terms) => _hit(text, terms) != null;
+
+List<String> _workFields(Work w) => [
+  w.title,
+  w.creator,
+  w.details.subtitle,
+  w.details.series,
+  for (final c in w.details.cast) ...[c.character, c.actor],
+  ...w.details.genres,
+  w.details.publisher,
+  w.details.isbn,
+];
+
+/// Whether every word of [query] (and every quoted phrase, as written) is in some field the library search reads
+/// on a work: the title, who made it, the subtitle, the series, the cast (character and actor), the genres, the
+/// publisher and the ISBN. The words may be in different fields. A blank query matches every work.
 bool workMatches(Work w, String query) =>
-    _has(w.title, query) ||
-    _has(w.creator, query) ||
-    _has(w.details.subtitle, query) ||
-    _has(w.details.series, query) ||
-    w.details.cast.any(
-      (c) => _has(c.character, query) || _has(c.actor, query),
-    ) ||
-    w.details.genres.any((g) => _has(g, query)) ||
-    _has(w.details.publisher, query) ||
-    _has(w.details.isbn, query);
+    allTermsIn(_workFields(w), searchTerms(query));
+
+/// How well a work fits [terms], lower is better, or null when it does not match. A word in the title counts before
+/// one only in another field; a whole word before the start of a word before the inside of one.
+int? workScore(Work w, List<SearchTerm> terms) =>
+    matchScore(terms, [w.title], _workFields(w).skip(1));
+
+/// How well a quote fits [terms], lower is better, or null when it does not match. Its words and translation count
+/// before its note, speaker, tags and the title and maker of its work.
+int? quoteScore(Quote q, Work? work, List<SearchTerm> terms) => matchScore(
+  terms,
+  [q.text, q.translation],
+  [q.note, q.speaker, ...q.tags, work?.title ?? '', work?.creator ?? ''],
+);
 
 /// The line to show under a work, or null when the card already shows the match: in the title, or in the first
 /// name of the credit. A match in a later name of a long credit, or in a field the card does not draw, is named.
 MatchLine? hiddenWorkMatch(Work w, String query) {
-  if (query.trim().isEmpty) return null;
-  if (_has(w.title, query)) return null;
-  if (_has(w.creator, query)) {
+  final terms = searchTerms(query);
+  if (terms.isEmpty) return null;
+  if (_any(w.title, terms)) return null;
+  if (_any(w.creator, terms)) {
     final names = creditNames(w.creator);
-    final i = names.indexWhere((n) => _has(n, query));
+    final i = names.indexWhere((n) => _any(n, terms));
     if (i <= 0) return null;
-    return MatchLine(MatchField.author, snippetAround(names[i], query));
-  }
-  if (_has(w.details.subtitle, query)) {
     return MatchLine(
-      MatchField.subtitle,
-      snippetAround(w.details.subtitle, query),
+      MatchField.author,
+      snippetAround(names[i], _hit(names[i], terms)!),
     );
   }
-  if (_has(w.details.series, query)) {
-    return MatchLine(MatchField.series, snippetAround(w.details.series, query));
+  String? snippet(String text) {
+    final h = _hit(text, terms);
+    return h == null ? null : snippetAround(text, h);
   }
+
+  final subtitle = snippet(w.details.subtitle);
+  if (subtitle != null) return MatchLine(MatchField.subtitle, subtitle);
+  final series = snippet(w.details.series);
+  if (series != null) return MatchLine(MatchField.series, series);
   for (final c in w.details.cast) {
     for (final name in [c.actor, c.character]) {
-      if (_has(name, query)) {
-        return MatchLine(MatchField.cast, snippetAround(name, query));
-      }
+      final s = snippet(name);
+      if (s != null) return MatchLine(MatchField.cast, s);
     }
   }
   for (final g in w.details.genres) {
-    if (_has(g, query)) return MatchLine(MatchField.genre, g);
+    if (_any(g, terms)) return MatchLine(MatchField.genre, g);
   }
-  if (_has(w.details.publisher, query)) {
-    return MatchLine(
-      MatchField.publisher,
-      snippetAround(w.details.publisher, query),
-    );
-  }
-  if (_has(w.details.isbn, query)) {
+  final publisher = snippet(w.details.publisher);
+  if (publisher != null) return MatchLine(MatchField.publisher, publisher);
+  if (_any(w.details.isbn, terms)) {
     return MatchLine(MatchField.isbn, w.details.isbn);
   }
   return null;
@@ -183,30 +218,39 @@ const _visibleWordsReach = 160;
 /// words, in the title or the maker of its work (the card's header). A match in the rest of a long quote, the
 /// translation, the note, who said it or a tag is named.
 MatchLine? hiddenQuoteMatch(Quote q, Work? work, String query) {
-  if (query.trim().isEmpty) return null;
-  final at = matchIndex(q.text, query);
-  if (at >= 0) {
+  final terms = searchTerms(query);
+  if (terms.isEmpty) return null;
+  final inText = [
+    for (final t in terms)
+      if (termIn(q.text, t)) matchIndex(q.text, t.text),
+  ];
+  if (inText.isNotEmpty) {
+    final at = inText.reduce((a, b) => a < b ? a : b);
     return at < _visibleWordsReach
         ? null
-        : MatchLine(MatchField.quote, snippetAround(q.text, query));
+        : MatchLine(
+            MatchField.quote,
+            snippetAround(q.text, _hit(q.text, terms)!),
+          );
   }
-  if (work != null && (_has(work.title, query) || _has(work.creator, query))) {
+  if (work != null && (_any(work.title, terms) || _any(work.creator, terms))) {
     return null;
   }
-  if (_has(q.translation, query)) {
-    return MatchLine(
-      MatchField.translation,
-      snippetAround(q.translation, query),
-    );
+  String? snippet(String text) {
+    final h = _hit(text, terms);
+    return h == null ? null : snippetAround(text, h);
   }
-  if (_has(q.note, query)) {
-    return MatchLine(MatchField.note, snippetAround(q.note, query));
+
+  final translation = snippet(q.translation);
+  if (translation != null) {
+    return MatchLine(MatchField.translation, translation);
   }
-  if (_has(q.speaker, query)) {
-    return MatchLine(MatchField.speaker, snippetAround(q.speaker, query));
-  }
+  final note = snippet(q.note);
+  if (note != null) return MatchLine(MatchField.note, note);
+  final speaker = snippet(q.speaker);
+  if (speaker != null) return MatchLine(MatchField.speaker, speaker);
   for (final t in q.tags) {
-    if (_has(t, query)) return MatchLine(MatchField.tag, '#$t');
+    if (_any(t, terms)) return MatchLine(MatchField.tag, '#$t');
   }
   return null;
 }

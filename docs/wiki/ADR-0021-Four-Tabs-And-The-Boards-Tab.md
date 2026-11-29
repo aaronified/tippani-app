@@ -13,7 +13,7 @@
 - **Settings** holds the app's own: colours, language and text size, sections, tags, reading aloud, updates, what's new, backup, the app's log and the
   licences.
 - **One search bar**, on Home and on each board: a pill that suggests tokens (`tag:`, `by:`, `in:`) and then their values as you type. On a board it filters that
-  board; a button widens the same words to the server's results. On Home, pressing Search opens the full search.
+  board; a button opens the same words in the full search page (which searches the phone, [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md)). On Home, pressing Search opens the full search.
 - **Home has an Add button** that offers every kind of quote the app and the server keep: a line from a book, a line from a film, show or game, a
   standalone quote, a scanned page, spoken words, and a file import.
 

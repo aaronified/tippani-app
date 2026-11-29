@@ -20,6 +20,7 @@ import '../people/people_directory.dart';
 import '../widgets/token_search.dart';
 import 'tags_screen.dart';
 import 'quote_screen.dart';
+import '../search/search_service.dart' show LocalSearch;
 import 'search_screen.dart';
 import 'work_form_screen.dart';
 import 'work_screen.dart';
@@ -114,6 +115,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// What the lists on screen were searched for, to mark in them.
   String _highlight = '';
 
+  /// The words the lists were searched for instead, when what was typed found nothing and its typos were
+  /// corrected; '' otherwise.
+  String _corrected = '';
+
   /// The quotes (or, in the works list, the works) the reader has selected, by id. Empty: not selecting.
   final _picked = <int>{};
   bool get _selecting => _picked.isNotEmpty;
@@ -194,9 +199,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
               )
               .map((w) => w.id)
               .firstOrNull;
-    final quotes = _mode == _Mode.quotes
-        ? await widget.store.quotes(
-            query: byWord,
+    Future<List<Quote>> findQuotes(String words) => _mode == _Mode.quotes
+        ? widget.store.quotes(
+            query: words,
             workId: sq.inWork != null ? (inWork ?? -1) : null,
             favouritesOnly: _favourites,
             tag: sq.tag ?? _tag,
@@ -206,13 +211,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
             unfiled: _boardFilter == _noBoard,
             standalone: widget.section == LibrarySection.quotes,
           )
-        : const <Quote>[];
-    final works = _mode == _Mode.works
+        : Future.value(const <Quote>[]);
+    Future<List<Work>> findWorks(String words) async => _mode == _Mode.works
         ? [
-            for (final w in await widget.store.works(query: byWord))
+            for (final w in await widget.store.works(query: words))
               if (_inSection(w)) w,
           ]
         : const <Work>[];
+    var quotes = await findQuotes(byWord);
+    var works = await findWorks(byWord);
+    // nothing found: try once more with the typos in the words corrected, and say so
+    var shown = byWord;
+    var corrected = '';
+    if (quotes.isEmpty && works.isEmpty && byWord.isNotEmpty) {
+      final fixed = await LocalSearch(widget.store).correctedWords(byWord);
+      if (fixed != null) {
+        final q2 = await findQuotes(fixed);
+        final w2 = await findWorks(fixed);
+        if (q2.isNotEmpty || w2.isNotEmpty) {
+          quotes = q2;
+          works = w2;
+          shown = fixed;
+          corrected = fixed;
+        }
+      }
+    }
     if (!mounted || me != _request) return;
     setState(() {
       _byId = {for (final w in all) w.id: w};
@@ -222,7 +245,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _quoteCounts = quoteCounts;
       _quotes = quotes;
       _works = works;
-      _highlight = byWord;
+      _highlight = shown;
+      _corrected = corrected;
       _loaded = true;
     });
   }
@@ -590,7 +614,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   : context.tr('app.metadata_tools.search_titles_and_creators'),
               sources: _searchSources,
               onSubmitted: (_) => _load(),
-              // the same words, widened to the server's results too
+              // the same words, in the full search page
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -824,6 +848,35 @@ class _LibraryScreenState extends State<LibraryScreen> {
             : context.tr('app.library.add_one_with_the_button_below'),
       );
     }
+    final list = _resultList();
+    if (_corrected.isEmpty) return list;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${context.tr('app.search.showing_results_for')} ',
+                  ),
+                  TextSpan(
+                    text: _corrected,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: list),
+      ],
+    );
+  }
+
+  Widget _resultList() {
     if (_mode == _Mode.works) {
       return WorksView(
         works: _works,
