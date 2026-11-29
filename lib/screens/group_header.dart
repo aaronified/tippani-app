@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/tabler.dart';
+
 /// The heading of a group of works or quotes: its title, how many are in it, and a chevron that turns when it is
 /// folded. A tap folds or unfolds the group; the caller keeps which groups are folded and hides their rows.
 class GroupHeader extends StatelessWidget {
@@ -43,7 +45,7 @@ class GroupHeader extends StatelessWidget {
               turns: collapsed ? -0.25 : 0,
               duration: const Duration(milliseconds: 150),
               child: Icon(
-                Icons.expand_more,
+                Ti.chevronDown,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),

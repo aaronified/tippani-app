@@ -351,6 +351,7 @@ class _ImportsTabState extends State<ImportsTab> {
         const SizedBox(height: 8),
         SurfaceCard(
           child: ExpansionTile(
+            trailing: const Icon(Ti.chevronDown),
             shape: const Border(),
             collapsedShape: const Border(),
             leading: const Icon(Ti.helpCircle),
@@ -358,6 +359,7 @@ class _ImportsTabState extends State<ImportsTab> {
             children: [
               for (final s in importSources)
                 ExpansionTile(
+                  trailing: const Icon(Ti.chevronDown),
                   shape: const Border(),
                   collapsedShape: const Border(),
                   title: Text(s.title),

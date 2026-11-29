@@ -107,8 +107,11 @@ class ListenService : MediaLibraryService() {
 
     // ---- buttons
 
-    private fun button(command: String, icon: Int, label: String, vararg slots: Int): CommandButton {
+    private fun button(command: String, icon: Int, drawable: Int, label: String, vararg slots: Int): CommandButton {
+        // [icon] is the meaning, which Android Auto draws in its own style; [drawable] is the Tabler picture the
+        // phone's notification shows
         val b = CommandButton.Builder(icon)
+            .setCustomIconResId(drawable)
             .setSessionCommand(SessionCommand(command, Bundle.EMPTY))
             .setDisplayName(label)
         if (slots.isNotEmpty()) b.setSlots(*slots)
@@ -120,20 +123,21 @@ class ListenService : MediaLibraryService() {
     private fun buttons(forCar: Boolean): ImmutableList<CommandButton> {
         val s = ListenGraph.store(this).settings
         val back = button(
-            ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10,
+            ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_widget_replay,
             getString(R.string.listen_jump_back, s.jumpBackSeconds),
             *(if (forCar) intArrayOf() else intArrayOf(CommandButton.SLOT_BACK)),
         )
         val forward = button(
-            ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10,
+            ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_widget_forward,
             getString(R.string.listen_jump_forward, s.jumpForwardSeconds),
             *(if (forCar) intArrayOf() else intArrayOf(CommandButton.SLOT_FORWARD)),
         )
-        val speed = button(ACTION_SPEED, CommandButton.ICON_PLAYBACK_SPEED, getString(R.string.listen_speed))
+        val speed = button(ACTION_SPEED, CommandButton.ICON_PLAYBACK_SPEED, R.drawable.ic_stat_speed, getString(R.string.listen_speed))
         val marked = engine.isBookmarkedNow()
         val bookmark = button(
             ACTION_BOOKMARK,
             if (marked) CommandButton.ICON_BOOKMARK_FILLED else CommandButton.ICON_BOOKMARK_UNFILLED,
+            if (marked) R.drawable.ic_widget_bookmark_filled else R.drawable.ic_widget_bookmark,
             getString(R.string.listen_bookmark),
         )
         return ImmutableList.of(back, forward, speed, bookmark)

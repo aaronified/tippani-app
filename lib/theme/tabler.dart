@@ -1,11 +1,15 @@
 // GENERATED from the Tabler Icons set (MIT, https://tabler.io/icons): see assets/fonts/tabler/LICENSE.
-// Only the icons the app draws are in the two fonts (subset), so adding one means regenerating them.
+// Only the icons the app draws are in the two fonts (subset), so adding one means regenerating them:
+// add its name to tool/tabler_icons.txt and run tool/gen_tabler.py (its header says how).
 import 'package:flutter/widgets.dart';
 
 /// The app's icons: Tabler Icons. `Ti.search` and so on; names are Tabler's, in camelCase.
 abstract final class Ti {
   static const _o = 'Tabler';
   static const _f = 'TablerFilled';
+
+  /// ti-activity
+  static const IconData activity = IconData(0xed23, fontFamily: _o);
 
   /// ti-alert-circle
   static const IconData alertCircle = IconData(0xea05, fontFamily: _o);
@@ -52,11 +56,17 @@ abstract final class Ti {
   /// ti-bolt
   static const IconData bolt = IconData(0xea38, fontFamily: _o);
 
+  /// ti-book
+  static const IconData book = IconData(0xea39, fontFamily: _o);
+
   /// ti-book-2
   static const IconData book2 = IconData(0xefc5, fontFamily: _o);
 
   /// ti-bookmark
   static const IconData bookmark = IconData(0xea3a, fontFamily: _o);
+
+  /// ti-bookmark-filled
+  static const IconData bookmarkFilled = IconData(0xfa88, fontFamily: _f);
 
   /// ti-books
   static const IconData books = IconData(0xeff2, fontFamily: _o);
@@ -193,6 +203,9 @@ abstract final class Ti {
   /// ti-folder-star
   static const IconData folderStar = IconData(0xf91a, fontFamily: _o);
 
+  /// ti-headphones
+  static const IconData headphones = IconData(0xeabd, fontFamily: _o);
+
   /// ti-heart
   static const IconData heart = IconData(0xeabe, fontFamily: _o);
 
@@ -301,6 +314,9 @@ abstract final class Ti {
   /// ti-photo-scan
   static const IconData photoScan = IconData(0xfca8, fontFamily: _o);
 
+  /// ti-player-pause-filled
+  static const IconData playerPauseFilled = IconData(0xf690, fontFamily: _f);
+
   /// ti-player-play-filled
   static const IconData playerPlayFilled = IconData(0xf691, fontFamily: _f);
 
@@ -309,6 +325,15 @@ abstract final class Ti {
 
   /// ti-player-stop-filled
   static const IconData playerStopFilled = IconData(0xf695, fontFamily: _f);
+
+  /// ti-player-track-next
+  static const IconData playerTrackNext = IconData(0xed4b, fontFamily: _o);
+
+  /// ti-player-track-prev
+  static const IconData playerTrackPrev = IconData(0xed4c, fontFamily: _o);
+
+  /// ti-playlist-x
+  static const IconData playlistX = IconData(0xf009, fontFamily: _o);
 
   /// ti-plus
   static const IconData plus = IconData(0xeb0b, fontFamily: _o);
@@ -327,6 +352,9 @@ abstract final class Ti {
 
   /// ti-reload
   static const IconData reload = IconData(0xf3ae, fontFamily: _o);
+
+  /// ti-restore
+  static const IconData restore = IconData(0xfafd, fontFamily: _o);
 
   /// ti-rotate
   static const IconData rotate = IconData(0xeb16, fontFamily: _o);
@@ -390,6 +418,12 @@ abstract final class Ti {
 
   /// ti-star-filled
   static const IconData starFilled = IconData(0xf6a6, fontFamily: _f);
+
+  /// ti-star-half
+  static const IconData starHalf = IconData(0xed19, fontFamily: _o);
+
+  /// ti-star-half-filled
+  static const IconData starHalfFilled = IconData(0xf6a7, fontFamily: _f);
 
   /// ti-tag
   static const IconData tag = IconData(0x10096, fontFamily: _o);

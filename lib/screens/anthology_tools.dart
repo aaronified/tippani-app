@@ -1022,6 +1022,8 @@ class _FillScreenState extends State<FillScreen> {
             const SizedBox(height: 16),
             if (_source.field != null)
               DropdownMenu<String>(
+                trailingIcon: const Icon(Ti.chevronDown),
+                selectedTrailingIcon: const Icon(Ti.chevronUp),
                 key: ValueKey(_source),
                 expandedInsets: EdgeInsets.zero,
                 enableFilter: true,

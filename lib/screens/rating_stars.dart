@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../theme/tabler.dart';
 
 /// The rating of a work as five stars, in half stars, as Letterboxd does it. Press the stars and drag left or
 /// right to set it; let go to keep it. A tap sets the star under the finger; dragging past the left end clears it.
@@ -65,10 +66,10 @@ class _RatingStarsState extends State<RatingStars> {
                   dimension: widget.size,
                   child: Icon(
                     shown >= (i + 1) * 2
-                        ? Icons.star_rounded
+                        ? Ti.starFilled
                         : shown == i * 2 + 1
-                        ? Icons.star_half_rounded
-                        : Icons.star_outline_rounded,
+                        ? Ti.starHalfFilled
+                        : Ti.star,
                     size: widget.size,
                     color: shown >= i * 2 + 1
                         ? scheme.tertiary

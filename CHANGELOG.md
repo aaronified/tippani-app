@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- One icon pack for every symbol: the player, the mini player, the work page, the library and its lists, the arrows of dropdowns and expanding rows, the home-screen widgets and Android's notifications now all draw Tabler Icons, where some were Android's own. The player's jump and chapter buttons keep their places and sizes with Tabler's shapes.
 - Square covers keep their whole picture: an Audiobookshelf cover in a library list, a grid or a work page is no longer cropped to the tall poster shape. It sits whole in the middle, and above and below it the cover's own top and bottom edges are mirrored outward and blurred.
 
 ### Added

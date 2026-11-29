@@ -62,7 +62,7 @@ List<_Format> _formatsOf(
     final name = context.tr('app.library.form_audiobook');
     if (audio.state == EditionState.missing) {
       out.add(
-        _Format(Icons.headphones, name, context.tr('app.work.fmt_gone'), false),
+        _Format(Ti.headphones, name, context.tr('app.work.fmt_gone'), false),
       );
     } else {
       final d = kit.player.downloadOf(audio.remoteId);
@@ -79,7 +79,7 @@ List<_Format> _formatsOf(
           : context.tr('app.work.fmt_stream');
       out.add(
         _Format(
-          Icons.headphones,
+          Ti.headphones,
           name,
           status,
           d != null && d.stage == DownloadStage.done,
@@ -92,7 +92,7 @@ List<_Format> _formatsOf(
   if (file != null) {
     out.add(
       _Format(
-        Ti.book2,
+        Ti.book,
         context.tr('app.library.form_file'),
         context.tr('app.work.fmt_on_server'),
         false,
@@ -206,10 +206,10 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final badge = f.busy
-        ? Icons.downloading
+        ? Ti.download
         : f.offline
-        ? Icons.check
-        : Icons.cloud;
+        ? Ti.check
+        : Ti.cloud;
     return Tooltip(
       message: '${f.name} · ${f.status}',
       child: Semantics(
@@ -290,7 +290,7 @@ class WorkPlayButton extends StatelessWidget {
             key: const ValueKey('work-play'),
             heroTag: 'work-play',
             onPressed: () => _openBook(context, kit, e),
-            icon: const Icon(Icons.headphones),
+            icon: const Icon(Ti.headphones),
             label: Text(context.tr('app.listen.edition_listen')),
           );
         }

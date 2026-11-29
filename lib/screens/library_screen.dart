@@ -660,6 +660,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       label: Text(_tag == null ? 'Tag' : '#$_tag'),
                       selected: _tag != null,
                       onPressed: _pickTag,
+                      deleteIcon: const Icon(Ti.x, size: 18),
                       onDeleted: _tag == null
                           ? null
                           : () {
@@ -681,6 +682,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       selected: _boardFilter != null,
                       onPressed: _pickBoard,
+                      deleteIcon: const Icon(Ti.x, size: 18),
                       onDeleted: _boardFilter == null
                           ? null
                           : () {

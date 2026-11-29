@@ -6,6 +6,7 @@ import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
+import '../../theme/tabler.dart';
 
 /// The bar above the tabs while a book is loaded, laid out and sized as the Audiobookshelf app's minimised player in
 /// its black theme: a 120-high block with the cover, the title ("title | chapter", scrolling when it is long) and the
@@ -145,7 +146,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             padding: EdgeInsets.all(6),
                             child: Opacity(
                               opacity: 0.75,
-                              child: Icon(Icons.replay, size: 29, color: absFg),
+                              child: Icon(Ti.rotate, size: 29, color: absFg),
                             ),
                           ),
                         ),
@@ -159,7 +160,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           child: PlayDisc(
                             colour: _cover,
                             size: 40,
-                            icon: s.playing ? Icons.pause : Icons.play_arrow,
+                            icon: s.playing
+                                ? Ti.playerPauseFilled
+                                : Ti.playerPlayFilled,
                             iconSize: 24,
                             loading: s.buffering,
                             margin: 1,
@@ -179,7 +182,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               child: Transform.flip(
                                 flipX: true,
                                 child: const Icon(
-                                  Icons.replay,
+                                  Ti.rotate,
                                   size: 29,
                                   color: absFg,
                                 ),

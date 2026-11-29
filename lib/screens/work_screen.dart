@@ -603,7 +603,7 @@ class _WorkScreenState extends State<WorkScreen> {
             visualDensity: VisualDensity.compact,
             iconSize: 18,
             onPressed: () => setState(() => _reverse = !_reverse),
-            icon: Icon(_reverse ? Icons.arrow_upward : Icons.arrow_downward),
+            icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
           ),
         ],
       ),
@@ -622,7 +622,7 @@ class _WorkScreenState extends State<WorkScreen> {
       tooltip: context.tr('app.work.favourite'),
       onPressed: can ? _toggleFavourite : null,
       icon: Icon(
-        on ? Icons.favorite : Icons.favorite_border,
+        on ? Ti.heartFilled : Ti.heart,
         color: on ? scheme.primary : null,
       ),
     );
@@ -904,17 +904,14 @@ class _WorkScreenState extends State<WorkScreen> {
                           children: [
                             ActionChip(
                               key: const ValueKey('work-read-quotes'),
-                              avatar: const Icon(Icons.notes, size: 18),
+                              avatar: const Icon(Ti.notes, size: 18),
                               label: Text(context.tr('app.work.read_quotes')),
                               visualDensity: VisualDensity.compact,
                               onPressed: _read,
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
-                              avatar: const Icon(
-                                Icons.favorite_border,
-                                size: 18,
-                              ),
+                              avatar: const Icon(Ti.heart, size: 18),
                               label: Text('$favourites'),
                               tooltip: context.tr(
                                 'stats.overview.favourites.label',
