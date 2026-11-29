@@ -87,19 +87,59 @@ class MirrorController extends ChangeNotifier {
       );
       // what the books are called, who wrote them and what they look like comes after the list, so the list is there
       // first; a call takes the next few dozen, and the next opening takes the rest
-      final keep = keepPicture;
-      if (keep != null) {
-        var left = 1;
-        var rounds = 0;
-        while (left > 0 && rounds++ < 20) {
-          left = await mirror.fillMetadata(client, keepPicture: keep);
-        }
-      }
+      await _fill(client);
     } on AbsException catch (e) {
       _error = e;
     } finally {
       client.close();
       _running = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _fill(AbsClient client) async {
+    final keep = keepPicture;
+    if (keep == null) return;
+    _filling = true;
+    notifyListeners();
+    try {
+      var left = 1;
+      var rounds = 0;
+      while (left > 0 && rounds++ < 20) {
+        left = await mirror.fillMetadata(client, keepPicture: keep);
+        _toFetch = left;
+        notifyListeners();
+      }
+    } finally {
+      _filling = false;
+    }
+  }
+
+  bool _filling = false;
+  int _toFetch = 0;
+
+  /// Whether covers and details are being fetched.
+  bool get filling => _filling;
+
+  /// How many books still wait for their cover or details, as of the last round.
+  int get toFetch => _toFetch;
+
+  /// How many fetches failed this session, and what the last failure said (empty when none).
+  int get fetchFailed => mirror.failed;
+  String get fetchFailure => mirror.lastFailure;
+
+  /// Fetches the covers and details of the mirrored books now, every one again, whatever was tried this session.
+  Future<void> fetchMetadata() async {
+    if (_running || _filling) return;
+    final client = abs.client();
+    if (client == null) return;
+    mirror.forgetTried();
+    try {
+      await _fill(client);
+    } on AbsException catch (e) {
+      _error = e;
+    } finally {
+      client.close();
       notifyListeners();
     }
   }

@@ -7,6 +7,20 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- A work's page is more compact: the cover sits beside the title, the author and the year, and under them one chip per form you have (Audiobook, Book file, Video on Jellyfin, Quotes) each saying in words whether it is Offline, Stream only, Downloading, or On server. The same page serves books, audiobooks, films, shows and games.
+- Shelf status is one button: it says where you are ("Reading · 40%") and opens a sheet with the choices, the progress bar and the times you finished it.
+- Order and Group sit with the quotes: under the count of quotes, where the list starts, with the Favourites filter.
+
+### Added
+
+- Fetch covers and details: a button on the Server tab, under Audiobookshelf, that fetches the covers and details of your Audiobookshelf books now, says how many are left, and says what went wrong when something did.
+
+### Fixed
+
+- Audiobookshelf covers and details: one book that cannot be fetched no longer stops the rest.
+
 ## [0.12.0] - 2026-11-28
 
 ### Changed

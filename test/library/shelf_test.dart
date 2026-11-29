@@ -269,5 +269,34 @@ void main() {
         expect(find.textContaining('kept on your server'), findsOneWidget);
       },
     );
+
+    testWidgets('the button says where the reader is, and opens the choices', (
+      tester,
+    ) async {
+      final shelf = _Shelf();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DetailsScope(
+            source: shelf,
+            child: Scaffold(
+              body: ShelfButton(
+                work: _work(
+                  details: const WorkDetails(status: 'reading', progress: 40),
+                ),
+                store: MemoryLibrary(),
+                onChanged: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Reading · 40%'), findsOneWidget);
+      expect(find.byKey(const ValueKey('shelf-paused')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('shelf-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shelf-paused')));
+      await tester.pumpAndSettle();
+      expect(shelf.puts.single.$1, 'paused');
+    });
   });
 }

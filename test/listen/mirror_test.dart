@@ -121,6 +121,22 @@ void main() {
       },
     );
 
+    test(
+      'a picture that cannot be kept is counted and the details stay',
+      () async {
+        await mirror.run(client, ['lib-1']);
+        await mirror.fillMetadata(
+          client,
+          keepPicture: (b, n) async => throw const FormatException('disk full'),
+        );
+        expect(mirror.failed, 1);
+        expect(mirror.lastFailure, contains('disk full'));
+        expect((await library.works()).single.details.isEmpty, isFalse);
+        mirror.forgetTried();
+        expect(mirror.failed, 0);
+      },
+    );
+
     test('a cover the work already has is not replaced', () async {
       await mirror.run(client, ['lib-1']);
       final w = (await library.works()).single;

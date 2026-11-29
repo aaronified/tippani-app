@@ -1,4 +1,4 @@
-import 'listen/edition_strip.dart';
+import 'listen/work_formats.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -671,57 +671,62 @@ class _WorkScreenState extends State<WorkScreen> {
           : ListView(
               padding: const EdgeInsets.only(bottom: 88),
               children: [
-                if (w!.cover.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: WorkCover(
-                        work: w,
-                        width: 120,
-                        height: 180,
-                        fallback: const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(w.title, style: text.headlineSmall),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          workKindLabel(w.kind),
-                          if (w.creator.isNotEmpty) w.creator,
-                          if (w.year != null) '${w.year}',
-                          if (w.language.isNotEmpty) w.language,
-                        ].join(' · '),
-                        style: text.bodyMedium,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (w!.cover.isNotEmpty) ...[
+                            WorkCover(
+                              work: w,
+                              width: 96,
+                              height: 144,
+                              fallback: const SizedBox.shrink(),
+                            ),
+                            const SizedBox(width: 14),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(w.title, style: text.titleLarge),
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    workKindLabel(w.kind),
+                                    if (w.year != null) '${w.year}',
+                                    if (w.language.isNotEmpty) w.language,
+                                  ].join(' · '),
+                                  style: text.bodyMedium,
+                                ),
+                                if (w.creator.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  CreatorPills(
+                                    names: creditNames(w.creator),
+                                    onTap: (f) => Navigator.of(context).pop(f),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      if (w.creator.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        CreatorPills(
-                          names: creditNames(w.creator),
-                          onTap: (f) => Navigator.of(context).pop(f),
-                        ),
-                      ],
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          countWords('quote', _quotes.length),
-                          if (chapters > 0) countWords('chapter', chapters),
-                          countWords('favourite', favourites),
-                        ].join(' · '),
-                        style: text.bodySmall,
-                      ),
-                      EditionStrip(workId: w.id),
-                      if (_quotes.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          children: [
+                      const SizedBox(height: 12),
+                      WorkFormats(work: w, quotes: _quotes.length),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          ShelfButton(
+                            work: w,
+                            store: widget.store,
+                            onChanged: _load,
+                          ),
+                          if (_quotes.isNotEmpty)
                             FilledButton.tonalIcon(
                               onPressed: _read,
                               icon: const Icon(Ti.book2),
@@ -729,6 +734,34 @@ class _WorkScreenState extends State<WorkScreen> {
                                 context.tr('anthologies.reader.label'),
                               ),
                             ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                WorkDetailsSection(
+                  work: w,
+                  onFilter: (f) => Navigator.of(context).pop(f),
+                  onChanged: _refetchDetails,
+                ),
+                if (_quotes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          [
+                            countWords('quote', _quotes.length),
+                            if (chapters > 0) countWords('chapter', chapters),
+                            countWords('favourite', favourites),
+                          ].join(' · '),
+                          style: text.titleSmall,
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          children: [
                             FilterChip(
                               label: Text(
                                 context.tr('stats.overview.favourites.label'),
@@ -756,15 +789,8 @@ class _WorkScreenState extends State<WorkScreen> {
                           ],
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                ShelfCard(work: w, store: widget.store, onChanged: _load),
-                WorkDetailsSection(
-                  work: w,
-                  onFilter: (f) => Navigator.of(context).pop(f),
-                  onChanged: _refetchDetails,
-                ),
                 if (_quotes.isEmpty)
                   Padding(
                     padding: EdgeInsets.all(16),
