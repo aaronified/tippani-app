@@ -19,6 +19,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- App icon: it is the speech bubble alone on a transparent background, with no cream square behind it.
 - Audiobookshelf covers and details: one book that cannot be fetched no longer stops the rest.
 
 ## [0.12.0] - 2026-11-28
