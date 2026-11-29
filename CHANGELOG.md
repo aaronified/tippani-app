@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-29
+
 ### Changed
 
 - Icons come in five sizes: every icon in the app is now 16, 20, 24, 32 or 48 dp, where there were 16 different sizes (10, 14, 18, 19, 22, 26, 28, 30, 34, 38, 40 and more), so icons next to each other no longer look bigger or smaller than their neighbours. Icons in buttons are 20, in chips and beside small text 16, in lists and bars 24, the player's top row and controls 32, and empty states 48. In the player the bottom row (bookmark, speed, sleep, chapters) is one size and one colour, the small player's three icons are the same size, and the rating stars match the heart beside them. The menus and drop-downs draw Tabler icons too, where a few still used Android's own (the check mark on a chosen menu entry, the arrow on a drop-down, the three dots on many menus).
