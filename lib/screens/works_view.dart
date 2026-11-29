@@ -1,3 +1,6 @@
+import 'match_text.dart';
+import '../library/search_match.dart' show hiddenWorkMatch;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -189,9 +192,14 @@ class WorksView extends StatefulWidget {
     this.prefs,
     this.selected = const {},
     this.onLongPress,
+    this.highlight = '',
   });
 
   final List<Work> works;
+
+  /// What the reader searched for: marked in each title and maker, with a line under a work whose match is
+  /// somewhere the tile does not show. Works are not stacked while it is set, so every match is seen on its own.
+  final String highlight;
   final ValueChanged<Work> onOpen;
 
   /// How many quotes each work has, by id: shown on its row.
@@ -367,7 +375,8 @@ class _WorksViewState extends State<WorksView> {
 
   /// [works] with the books that belong together gathered into piles. While works are being picked for a bulk change
   /// every work stands on its own, so the choice is exact.
-  List<ShelfItem> _itemsOf(List<Work> works) => widget.selected.isNotEmpty
+  List<ShelfItem> _itemsOf(List<Work> works) =>
+      widget.selected.isNotEmpty || widget.highlight.trim().isNotEmpty
       ? [for (final w in works) SingleWork(w)]
       : stackWorks(works, series: _stackSeries);
 
@@ -379,6 +388,7 @@ class _WorksViewState extends State<WorksView> {
       file: _file.contains(w.id),
       video: _video.contains(w.id),
     ),
+    highlight: widget.highlight,
     selected: widget.selected.contains(w.id),
     onLongPress: widget.onLongPress == null
         ? null
@@ -562,6 +572,7 @@ class _WorksViewState extends State<WorksView> {
               onOpenStack: _openStack,
               selected: widget.selected,
               onLongPress: widget.onLongPress,
+              highlight: widget.highlight,
             )
           else
             for (final item in _itemsOf(g.works))
@@ -587,8 +598,10 @@ class _CoverGrid extends StatelessWidget {
     required this.onOpenStack,
     required this.selected,
     required this.onLongPress,
+    this.highlight = '',
   });
 
+  final String highlight;
   final List<ShelfItem> items;
   final int columns;
   final ValueChanged<Work> onOpen;
@@ -707,19 +720,32 @@ class _CoverGrid extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text(
+                            matchText(
+                              context,
                               work.title,
+                              highlight,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelLarge,
                             ),
                             if (work.creator.isNotEmpty)
-                              Text(
+                              matchText(
+                                context,
                                 work.creator,
+                                highlight,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            if (hiddenWorkMatch(work, highlight)
+                                case final line?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: MatchLineText(
+                                  line: line,
+                                  query: highlight,
                                 ),
                               ),
                           ],

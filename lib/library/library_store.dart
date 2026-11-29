@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
 import 'models.dart';
+import 'search_match.dart' show workMatches;
 
 /// The app's own library of works and quotes, kept on the phone. It is what lets the app work with no
 /// server: capture, browse, search, edit, tag and the quiz all read and write this and nothing else.
@@ -504,17 +505,19 @@ class SqliteLibraryStore implements LibraryStore {
       where.add('kind = ?');
       args.add(kind.name);
     }
-    if (query.trim().isNotEmpty) {
-      where.add(r"(title LIKE ? ESCAPE '\' OR creator LIKE ? ESCAPE '\')");
-      args.addAll([like(query), like(query)]);
-    }
     final rows = await _db.query(
       'works',
       where: where.isEmpty ? null : where.join(' AND '),
       whereArgs: args,
       orderBy: 'title COLLATE NOCASE, id',
     );
-    return [for (final r in rows) _work(r)];
+    final all = [for (final r in rows) _work(r)];
+    // read in Dart, not SQL: the series, cast, genres and the rest sit in the work's details, not in columns
+    if (query.trim().isEmpty) return all;
+    return [
+      for (final w in all)
+        if (workMatches(w, query)) w,
+    ];
   }
 
   // ---- quotes -------------------------------------------------------------------------------------

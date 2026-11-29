@@ -1726,3 +1726,17 @@ app.works_view.n_books = {n} books
 app.works_view.n_episodes = {n} episodes
 app.works_view.n_finished = {n} finished
 app.listen.dl_progress_rate = Downloading... {percent}% · {rate}
+
+# --- search match: the field a result matched in, when its card does not show that field ---
+app.search_match.author = Author
+app.search_match.cast = Cast
+app.search_match.genre = Genre
+app.search_match.isbn = ISBN
+app.search_match.note = Note
+app.search_match.publisher = Publisher
+app.search_match.quote = Quote
+app.search_match.series = Series
+app.search_match.speaker = Said by
+app.search_match.subtitle = Subtitle
+app.search_match.tag = Tag
+app.search_match.translation = Translation

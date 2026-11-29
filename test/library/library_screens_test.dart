@@ -239,6 +239,85 @@ void main() {
     );
 
     testWidgets(
+      'a quote found by its note says so under the card, and the words are marked',
+      (tester) async {
+        await open(
+          tester,
+          seed: (lib) async {
+            await lib.addQuote(const QuoteDraft(text: 'Trojans fell.'));
+            await lib.addQuote(
+              const QuoteDraft(
+                text: 'We are what we repeatedly do.',
+                note: 'a troublesome misattribution',
+              ),
+            );
+          },
+        );
+        await tester.enterText(find.byType(TextField).first, 'tro');
+        await tester.pumpAndSettle();
+        // the first matched in its words, which the card shows: no line of its own
+        expect(
+          find.textContaining('Trojans fell.', findRichText: true),
+          findsOneWidget,
+        );
+        // the second matched in a note it does not show: one line, the field and the piece around the match
+        expect(
+          find.textContaining(
+            'Note a troublesome misattribution',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Note ', findRichText: true),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'a work found by its series says so under the tile; one found by its title does not',
+      (tester) async {
+        await open(
+          tester,
+          seed: (lib) async {
+            final a = await lib.addWork(
+              const WorkDraft(title: 'Sapiens', creator: 'Yuval Noah Harari'),
+            );
+            await lib.setWorkDetails(
+              a.id,
+              const WorkDetails(series: 'Trojan Cycle'),
+            );
+            await lib.addWork(
+              const WorkDraft(title: 'Troy', creator: 'Stephen Fry'),
+            );
+            await lib.addWork(
+              const WorkDraft(title: 'Dune', creator: 'Frank Herbert'),
+            );
+          },
+        );
+        await tapText(tester, 'Works 3');
+        await tester.enterText(find.byType(TextField).first, 'tro');
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Sapiens', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Troy', findRichText: true), findsOneWidget);
+        expect(find.textContaining('Dune', findRichText: true), findsNothing);
+        // only the work matched through a field the tile does not draw gets a line, and it is that field alone
+        expect(
+          find.textContaining('Series Trojan Cycle', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Series ', findRichText: true),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
       'a slow search that finishes late does not overwrite a newer one',
       (tester) async {
         final slow = SlowLibrary();

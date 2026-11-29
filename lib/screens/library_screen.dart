@@ -111,6 +111,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<Work> _works = const [];
   Map<int, int> _quoteCounts = const {};
 
+  /// What the lists on screen were searched for, to mark in them.
+  String _highlight = '';
+
   /// The quotes (or, in the works list, the works) the reader has selected, by id. Empty: not selecting.
   final _picked = <int>{};
   bool get _selecting => _picked.isNotEmpty;
@@ -219,6 +222,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _quoteCounts = quoteCounts;
       _quotes = quotes;
       _works = works;
+      _highlight = byWord;
       _loaded = true;
     });
   }
@@ -714,6 +718,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Widget _quoteTile(Quote q) => QuoteTile(
     quote: q,
+    highlight: _highlight,
     work: _byId[q.workId],
     onChip: (f) {
       _applyChip(f);
@@ -824,6 +829,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         works: _works,
         quoteCounts: _quoteCounts,
         selected: _picked,
+        highlight: _highlight,
         onLongPress: (w) => _toggle(w.id),
         onOpen: (w) => _selecting ? _toggle(w.id) : _openWork(w),
         sectionKey: widget.section == LibrarySection.catalogue

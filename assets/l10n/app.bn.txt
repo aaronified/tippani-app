@@ -1723,3 +1723,17 @@ app.works_view.n_books = {n}টি বই
 app.works_view.n_episodes = {n}টি পর্ব
 app.works_view.n_finished = {n}টি শেষ
 app.listen.dl_progress_rate = {percent}% · {rate}
+
+# --- search match: the field a result matched in, when its card does not show that field ---
+app.search_match.author = লেখক
+app.search_match.cast = অভিনেতা
+app.search_match.genre = ধরন
+app.search_match.isbn = আইএসবিএন
+app.search_match.note = নোট
+app.search_match.publisher = প্রকাশক
+app.search_match.quote = উদ্ধৃতি
+app.search_match.series = সিরিজ
+app.search_match.speaker = বক্তা
+app.search_match.subtitle = উপশিরোনাম
+app.search_match.tag = ট্যাগ
+app.search_match.translation = অনুবাদ

@@ -70,5 +70,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0039](ADR-0039-A-Book-Keeps-One-Status-For-The-Book-And-One-For-The-Audiobook.md): A book keeps one status for the book and one for the audiobook
 - [ADR-0040](ADR-0040-Episodes-Always-Stack-And-Series-Stack-On-A-Toggle.md): Episodes always stack, and series stack on a toggle
 - [ADR-0041](ADR-0041-List-Actions-Never-Lock-The-Screen.md): A list action never locks the screen
+- [ADR-0042](ADR-0042-A-Search-Result-Shows-Why-It-Matched.md): A search result shows why it matched
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
