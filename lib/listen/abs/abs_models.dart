@@ -306,20 +306,30 @@ class AbsBookmark {
 /// Where a listener is in a book.
 class AbsProgress {
   const AbsProgress({
+    this.id = '',
     required this.itemId,
     required this.currentTime,
     required this.duration,
     required this.finished,
     this.lastUpdate = 0,
+    this.hidden = false,
   });
+
+  /// The server's id for this progress record: what removing it from Continue listening, or resetting it, names.
+  final String id;
   final String itemId;
   final double currentTime, duration;
   final bool finished;
   final int lastUpdate;
 
+  /// True when the listener took the book off Continue listening.
+  final bool hidden;
+
   static AbsProgress fromJson(Object? j) {
     final m = _map(j);
     return AbsProgress(
+      id: _s(m['id']),
+      hidden: m['hideFromContinueListening'] == true,
       itemId: _s(m['libraryItemId']),
       currentTime: _dbl(m['currentTime']),
       duration: _dbl(m['duration']),
@@ -441,6 +451,67 @@ class AbsSearchResult {
             'books': _map(r)['books'],
           }),
       ],
+    );
+  }
+}
+
+/// One listening session as the server keeps them: what was listened to, when, for how long, and from where to
+/// where in the book. The play history.
+class AbsSession {
+  const AbsSession({
+    required this.id,
+    required this.itemId,
+    required this.title,
+    required this.author,
+    required this.startedAt,
+    required this.listened,
+    required this.from,
+    required this.to,
+    this.device = '',
+  });
+
+  final String id, itemId, title, author, device;
+
+  /// Milliseconds since 1970, when it began.
+  final int startedAt;
+
+  /// Seconds actually listened.
+  final double listened;
+
+  /// Where in the book it began and ended, in seconds.
+  final double from, to;
+
+  static AbsSession fromJson(Object? j) {
+    final m = _map(j);
+    final dev = _map(m['deviceInfo']);
+    return AbsSession(
+      id: _s(m['id']),
+      itemId: _s(m['libraryItemId']),
+      title: _s(m['displayTitle']),
+      author: _s(m['displayAuthor']),
+      startedAt: _int(m['startedAt']),
+      listened: _dbl(m['timeListening']),
+      from: _dbl(m['startTime']),
+      to: _dbl(m['currentTime']),
+      device: _s(dev['clientName']).isNotEmpty
+          ? _s(dev['clientName'])
+          : _s(dev['deviceName']),
+    );
+  }
+}
+
+/// A page of the play history.
+class AbsSessionPage {
+  const AbsSessionPage({required this.sessions, required this.total});
+
+  final List<AbsSession> sessions;
+  final int total;
+
+  static AbsSessionPage fromJson(Object? j) {
+    final m = _map(j);
+    return AbsSessionPage(
+      sessions: [for (final s in _list(m['sessions'])) AbsSession.fromJson(s)],
+      total: _int(m['total']),
     );
   }
 }

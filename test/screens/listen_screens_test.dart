@@ -8,10 +8,13 @@ import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/continue_row.dart';
+import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
+import 'package:tippani/screens/listen/progress_actions.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
@@ -276,6 +279,74 @@ void main() {
       expect(find.text('Sapiens | One'), findsOneWidget);
       await t.tap(find.byTooltip('Pause'));
       expect(backend.methods.last, 'pause');
+    });
+  });
+
+  group('where you are in a book', () {
+    testWidgets('a long press on Home offers Resume, Remove and Reset', (
+      t,
+    ) async {
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      await t.longPress(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      expect(find.text('Resume'), findsOneWidget);
+      expect(find.text('Remove from currently playing'), findsOneWidget);
+      expect(find.text('Reset progress'), findsOneWidget);
+    });
+
+    testWidgets('Remove takes it off Continue listening on the server', (
+      t,
+    ) async {
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      await t.longPress(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove from currently playing'));
+      await t.pumpAndSettle();
+      expect(server.hiddenFromContinue, isTrue);
+      expect(server.progressReset, isFalse);
+      // the shelf is read again, and the book is not on it
+      expect(find.text('Sapiens'), findsNothing);
+    });
+
+    testWidgets('Reset asks first, then deletes the progress', (t) async {
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      await t.longPress(find.text('Sapiens'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Reset progress'));
+      await t.pumpAndSettle();
+      expect(server.progressReset, isFalse, reason: 'it asks first');
+      await t.tap(find.widgetWithText(FilledButton, 'Reset progress'));
+      await t.pumpAndSettle();
+      expect(server.progressReset, isTrue);
+      expect(find.text('Sapiens'), findsNothing);
+    });
+
+    testWidgets('the book page has the same two in its menu', (t) async {
+      await show(t, AbsBookScreen(kit: kit, itemId: 'li-1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byType(PopupMenuButton<ProgressAction>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove from currently playing'));
+      await t.pumpAndSettle();
+      expect(server.hiddenFromContinue, isTrue);
+    });
+
+    testWidgets('the chapters say where they start and how long they are', (
+      t,
+    ) async {
+      await show(t, AbsBookScreen(kit: kit, itemId: 'li-1'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Start 0:00 · Length'), findsWidgets);
+    });
+
+    testWidgets('the history lists the sessions the server keeps', (t) async {
+      await show(t, HistoryScreen(kit: kit));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+      expect(find.textContaining('25:00 listened'), findsOneWidget);
     });
   });
 

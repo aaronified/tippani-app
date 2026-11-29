@@ -274,10 +274,14 @@ class _ChaptersSheet extends StatelessWidget {
                     child: ListTile(
                       title: Text(c.title),
                       subtitle: Text(
-                        clock(atSpeed(c.start, s.speed, scale: scale)),
-                      ),
-                      trailing: Text(
-                        clock(atSpeed(c.length, s.speed, scale: scale)),
+                        context.tr('app.listen.chapter_start_length', {
+                          'start': clock(
+                            atSpeed(c.start, s.speed, scale: scale),
+                          ),
+                          'length': clock(
+                            atSpeed(c.length, s.speed, scale: scale),
+                          ),
+                        }),
                       ),
                       onTap: () {
                         kit.player.seek(c.start);

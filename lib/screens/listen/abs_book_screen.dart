@@ -11,6 +11,7 @@ import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
+import 'progress_actions.dart';
 
 /// One audiobook: its cover and details, Play or Resume, the chapters and the bookmarks. A chapter or a
 /// bookmark starts the book from there.
@@ -118,7 +119,35 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final b = _book;
     final c = _client;
     return Scaffold(
-      appBar: ShellAppBar(title: Text(b?.title ?? '')),
+      appBar: ShellAppBar(
+        title: Text(b?.title ?? ''),
+        actions: [
+          if (b != null && c != null && (_detail?.progress != null))
+            PopupMenuButton<ProgressAction>(
+              tooltip: context.tr('app.listen.player_settings'),
+              onSelected: (a) async {
+                final done = await runProgressAction(
+                  context,
+                  widget.kit,
+                  c,
+                  b.id,
+                  a,
+                );
+                if (done) await _load();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: ProgressAction.removeFromContinue,
+                  child: Text(context.tr('app.listen.remove_from_continue')),
+                ),
+                PopupMenuItem(
+                  value: ProgressAction.reset,
+                  child: Text(context.tr('app.listen.reset_progress')),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: _error != null && b == null
           ? AbsProblem(error: _error!, onRetry: _load)
           : b == null || c == null
@@ -324,7 +353,12 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(ch.title),
-            trailing: Text(clock(ch.end - ch.start)),
+            subtitle: Text(
+              context.tr('app.listen.chapter_start_length', {
+                'start': clock(ch.start),
+                'length': clock(ch.end - ch.start),
+              }),
+            ),
             onTap: () => _play(from: ch.start),
           ),
       ],

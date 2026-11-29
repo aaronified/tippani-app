@@ -348,8 +348,24 @@ class AbsClient {
     return AbsBookDetail.fromJson(j);
   }
 
-  /// What the user is partway through, most recent first.
+  /// What the user is partway through, most recent first: the server's own Continue listening shelf, which leaves
+  /// out what the listener took off it. A server that will not give the shelf is asked for everything in progress.
   Future<List<AbsBook>> inProgress() async {
+    try {
+      for (final l in await libraries()) {
+        if (l.mediaType != 'book') continue;
+        final j = await _authed('GET', '/api/libraries/${l.id}/personalized');
+        if (j is! List) continue;
+        for (final shelf in j) {
+          if (shelf is Map && shelf['id'] == 'continue-listening') {
+            final es = shelf['entities'];
+            if (es is List) return [for (final e in es) AbsBook.fromJson(e)];
+          }
+        }
+      }
+    } on AbsException {
+      // fall back to everything in progress
+    }
     final j = await _authed('GET', '/api/me/items-in-progress');
     final list = j is Map ? j['libraryItems'] : null;
     if (list is! List) return const [];
@@ -400,6 +416,34 @@ class AbsClient {
       // no cover this time: the next opening asks again
     }
     return null;
+  }
+
+  /// Takes a book off Continue listening. The progress stays; the book simply stops being offered. [progressId]
+  /// is the server's id for the progress record.
+  Future<void> removeFromContinueListening(String progressId) async {
+    await _authed(
+      'GET',
+      '/api/me/progress/$progressId/remove-from-continue-listening',
+    );
+  }
+
+  /// Resets a book's progress: the record is deleted, so the book is unstarted and is no longer on Continue
+  /// listening.
+  Future<void> resetProgress(String progressId) async {
+    await _authed('DELETE', '/api/me/progress/$progressId');
+  }
+
+  /// The play history, newest first, a page at a time.
+  Future<AbsSessionPage> listeningSessions({
+    int page = 0,
+    int perPage = 20,
+  }) async {
+    final j = await _authed(
+      'GET',
+      '/api/me/listening-sessions',
+      query: {'itemsPerPage': '$perPage', 'page': '$page'},
+    );
+    return AbsSessionPage.fromJson(j);
   }
 
   Future<AbsMe> me() async {

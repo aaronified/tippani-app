@@ -6,6 +6,8 @@ import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import 'abs_book_screen.dart';
 import 'abs_cover.dart';
+import 'player_screen.dart';
+import 'progress_actions.dart';
 
 /// Home's "Continue listening": the books the listener is partway through, as a row of covers. It is there only
 /// while an Audiobookshelf sign-in exists, and says nothing when the server cannot be reached or nothing is
@@ -55,6 +57,69 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     }
   }
 
+  /// A long press on a book: pick it up where it was left, take it off Continue listening, or reset where
+  /// the listener is in it. The last two are done on the Audiobookshelf server.
+  Future<void> _menu(BuildContext context, AbsBook b) async {
+    final c = _client;
+    if (c == null) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                b.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.play_arrow),
+              title: Text(context.tr('app.listen.resume')),
+              onTap: () => Navigator.pop(context, 'resume'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_remove),
+              title: Text(context.tr('app.listen.remove_from_continue')),
+              onTap: () => Navigator.pop(context, 'remove'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.restart_alt),
+              title: Text(context.tr('app.listen.reset_progress')),
+              onTap: () => Navigator.pop(context, 'reset'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice == 'resume') {
+      await widget.kit.player.play(
+        itemId: b.id,
+        title: b.title,
+        author: b.author,
+        coverUrl: c.coverUri(b.id, width: 600, stamp: b.updatedAt).toString(),
+      );
+      if (context.mounted) await openPlayer(context, widget.kit);
+      return;
+    }
+    final done = await runProgressAction(
+      context,
+      widget.kit,
+      c,
+      b.id,
+      choice == 'reset'
+          ? ProgressAction.reset
+          : ProgressAction.removeFromContinue,
+    );
+    if (done) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _client;
@@ -81,6 +146,7 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
               final b = _books[i];
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
+                onLongPress: () => _menu(context, b),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) =>

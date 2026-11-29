@@ -7,6 +7,7 @@ import 'abs_screen.dart';
 import 'listen/abs_browse_screen.dart';
 import 'listen/bookmarks_screen.dart';
 import 'listen/downloads_screen.dart';
+import 'listen/history_screen.dart';
 import 'listen/listen_settings_screen.dart';
 
 /// The Audiobookshelf tab of the Server screen: the address and the sign-in (or who is signed in, and the mirror),
@@ -36,6 +37,18 @@ class AbsTab extends StatelessWidget {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => AbsBrowseScreen(kit: kit),
+                ),
+              ),
+            ),
+          if (kit.abs.signedIn)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history),
+              title: Text(context.tr('app.listen.history')),
+              subtitle: Text(context.tr('app.listen.history_note')),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HistoryScreen(kit: kit),
                 ),
               ),
             ),
