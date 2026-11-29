@@ -342,6 +342,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           trailing: _picked.isNotEmpty
               ? null
               : PopupMenuButton<String>(
+                  icon: const Icon(Ti.dotsVertical),
                   tooltip: context.tr(
                     'settings.appearance.contrast.more.label',
                   ),
@@ -568,6 +569,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
           if (!selecting)
             PopupMenuButton<String>(
+              icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
               onSelected: (v) => v == 'fetch' ? _fetch() : _prune(),
               itemBuilder: (_) => [

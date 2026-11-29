@@ -583,6 +583,7 @@ class _ShareScreenState extends State<ShareScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<ShareMaterial>(
+                    icon: const Icon(Ti.chevronDown),
                     initialValue: _material,
                     isExpanded: true,
                     items: [

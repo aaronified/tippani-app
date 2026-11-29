@@ -148,6 +148,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DropdownButtonFormField<String>(
+            icon: const Icon(Ti.chevronDown),
             initialValue: _language,
             decoration: InputDecoration(
               labelText: context.tr('app.capture.language_of_the_page'),

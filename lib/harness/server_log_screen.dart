@@ -6,6 +6,7 @@ import '../app_controller.dart';
 import 'log_screen.dart' show ShareText, shareThroughSheet;
 import 'server_log.dart';
 import '../l10n/l10n.dart';
+import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -168,7 +169,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   tooltip: context.tr('common.help.topbar.search.term'),
-                  icon: const Icon(Ti.search),
+                  icon: const Icon(Ti.search, size: IconSizes.dense),
                   onPressed: () => _apply(_filter.copyWith(query: _query.text)),
                 ),
               ),

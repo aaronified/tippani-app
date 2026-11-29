@@ -649,6 +649,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     );
 
     final menu = PopupMenuButton<String>(
+      icon: const Icon(Ti.dotsVertical),
       tooltip: context.tr('app.anthologies.more_for_this_one'),
       onSelected: (v) async {
         switch (v) {
@@ -967,6 +968,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
               ),
             ),
             PopupMenuButton<_Menu>(
+              icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
               onSelected: _menu,
               itemBuilder: (_) => [

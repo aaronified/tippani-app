@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/offline_cache.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 
 /// Hands the phone's kept answers to every screen below it, so the broken-link mark can say whether the phone is
 /// showing a copy without any screen being given the controller (ADR-0032).
@@ -97,7 +98,7 @@ class ServerLinkBadge extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Icon(
                     Ti.unlink,
-                    size: 14,
+                    size: IconSizes.inline,
                     color: Theme.of(context).colorScheme.error,
                   ),
                 ),

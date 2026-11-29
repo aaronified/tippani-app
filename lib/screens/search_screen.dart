@@ -23,6 +23,7 @@ import 'work_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// Opens the search page over the current screen. [initial] is what the box starts with.
 Future<void> openSearch(
@@ -365,7 +366,7 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           Icon(
             Ti.deviceMobile,
-            size: 16,
+            size: IconSizes.inline,
             color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 6),
@@ -436,14 +437,14 @@ class _SearchScreenState extends State<SearchScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: InputChip(
                       label: Text(context.tr(f.label)),
-                      deleteIcon: const Icon(Ti.x, size: 18),
+                      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
                       onDeleted: () => _removeFacet(f),
                     ),
                   ),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
-                    avatar: const Icon(Ti.filter, size: 18),
+                    avatar: const Icon(Ti.filter, size: IconSizes.inline),
                     label: Text(context.tr('app.search.filter')),
                     onPressed: _vocab.byField.isEmpty ? null : _pickFilter,
                   ),
@@ -485,7 +486,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: ActionChip(
                         avatar: Icon(
                           Ti.plus,
-                          size: 16,
+                          size: IconSizes.inline,
                           color: theme.colorScheme.primary,
                         ),
                         label: Text(context.tr(s.label)),

@@ -18,6 +18,7 @@ import 'quote_context_section.dart';
 import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
+import '../theme/icon_sizes.dart';
 
 /// Everything a quote can be made to do, from anywhere it is drawn. The card shows [quoteCardButtons] as buttons;
 /// the rest are in its menu.
@@ -294,7 +295,7 @@ class QuoteMenuButton extends StatelessWidget {
     padding: EdgeInsets.zero,
     icon: Icon(
       Ti.dotsVertical,
-      size: 20,
+      size: IconSizes.dense,
       color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
     ),
     onSelected: (a) => menu.run(context, a, onOpen: onOpen, onSelect: onSelect),

@@ -24,6 +24,7 @@ import 'search_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -760,7 +761,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         Row(
           children: [
-            Icon(Ti.bolt, color: scheme.primary, size: 20),
+            Icon(Ti.bolt, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
             Text(
               context.tr('app.dashboard.daily_quiz'),
@@ -774,7 +775,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             if (s != null && s.streak > 0)
               Chip(
                 visualDensity: VisualDensity.compact,
-                avatar: const Icon(Ti.flame, size: 18),
+                avatar: const Icon(Ti.flame, size: IconSizes.inline),
                 label: Text(
                   context.tr('app.dashboard.streak_day_streak', {
                     'streak': s.streak,
@@ -800,7 +801,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         Row(
           children: [
-            Icon(Ti.barbell, color: scheme.primary, size: 20),
+            Icon(Ti.barbell, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
             Text(
               context.tr('app.dashboard.practice'),

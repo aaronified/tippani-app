@@ -9,6 +9,7 @@ import '../speech/speaker.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// A work's quotes as one document to read straight through, by chapter, in reading order. The reader sets
 /// the text size and whether translations and their own notes show, and can send the whole thing as text.
@@ -124,7 +125,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Ti.textDecrease, size: 20),
+                      const Icon(Ti.textDecrease, size: IconSizes.dense),
                       Expanded(
                         child: Slider(
                           value: _size,
@@ -141,7 +142,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                           onChanged: (v) => setState(() => _size = v),
                         ),
                       ),
-                      const Icon(Ti.textIncrease, size: 20),
+                      const Icon(Ti.textIncrease, size: IconSizes.dense),
                     ],
                   ),
                   Wrap(

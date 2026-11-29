@@ -7,6 +7,7 @@ import '../people/picture.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -359,7 +360,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                                     alignment: Alignment.center,
                                     child: Icon(
                                       w.isBook ? Ti.book2 : Ti.movie,
-                                      size: 20,
+                                      size: IconSizes.dense,
                                     ),
                                   ),
                                 ),
@@ -503,6 +504,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             )
           else
             PopupMenuButton<String>(
+              icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
               onSelected: (v) {
                 if (v == 'fill') {

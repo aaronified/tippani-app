@@ -11,6 +11,7 @@ import 'library_widgets.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import 'quote_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -237,7 +238,7 @@ class _BoardScreenState extends State<BoardScreen> {
             onSelected: (s) => setState(() => _sort = s),
             itemBuilder: (_) => [
               for (final s in BoardSort.values)
-                CheckedPopupMenuItem(
+                CheckItem(
                   value: s,
                   checked: s == _sort,
                   child: Text(context.tr(s.label)),
@@ -251,7 +252,7 @@ class _BoardScreenState extends State<BoardScreen> {
             onSelected: (g) => setState(() => _group = g),
             itemBuilder: (_) => [
               for (final g in BoardGroup.values)
-                CheckedPopupMenuItem(
+                CheckItem(
                   value: g,
                   checked: g == _group,
                   child: Text(context.tr(g.label)),

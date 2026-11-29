@@ -19,6 +19,7 @@ import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import 'work_details_form_screen.dart';
 import 'work_source_screen.dart';
+import '../widgets/check_item.dart';
 import '../widgets/text_prompt.dart';
 import 'work_details_section.dart';
 
@@ -45,6 +46,7 @@ import 'work_form_screen.dart';
 import 'work_read_screen.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// One work: its details, the quotes taken from it, and what can be done with it (edit, export, delete).
 class WorkScreen extends StatefulWidget {
@@ -546,11 +548,7 @@ class _WorkScreenState extends State<WorkScreen> {
     onSelected: onPicked,
     itemBuilder: (_) => [
       for (final v in values)
-        CheckedPopupMenuItem<T>(
-          value: v,
-          checked: v == value,
-          child: Text(label(v)),
-        ),
+        CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
     ],
     child: Chip(
       label: Text(label(value)),
@@ -576,12 +574,12 @@ class _WorkScreenState extends State<WorkScreen> {
               _reverse = false;
             }),
             itemBuilder: (_) => [
-              CheckedPopupMenuItem(
+              CheckItem(
                 value: true,
                 checked: _byPosition,
                 child: Text(context.tr('app.work.sort_position')),
               ),
-              CheckedPopupMenuItem(
+              CheckItem(
                 value: false,
                 checked: !_byPosition,
                 child: Text(context.tr('app.work.sort_saved')),
@@ -601,7 +599,7 @@ class _WorkScreenState extends State<WorkScreen> {
             key: const ValueKey('work-reverse'),
             tooltip: context.tr('app.work.reverse_order'),
             visualDensity: VisualDensity.compact,
-            iconSize: 18,
+            iconSize: IconSizes.dense,
             onPressed: () => setState(() => _reverse = !_reverse),
             icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
           ),
@@ -695,6 +693,7 @@ class _WorkScreenState extends State<WorkScreen> {
                     onPressed: _edit,
                   ),
                   PopupMenuButton<String>(
+                    icon: const Icon(Ti.dotsVertical),
                     onSelected: (v) {
                       switch (v) {
                         case 'share':
@@ -904,14 +903,20 @@ class _WorkScreenState extends State<WorkScreen> {
                           children: [
                             ActionChip(
                               key: const ValueKey('work-read-quotes'),
-                              avatar: const Icon(Ti.notes, size: 18),
+                              avatar: const Icon(
+                                Ti.notes,
+                                size: IconSizes.inline,
+                              ),
                               label: Text(context.tr('app.work.read_quotes')),
                               visualDensity: VisualDensity.compact,
                               onPressed: _read,
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
-                              avatar: const Icon(Ti.heart, size: 18),
+                              avatar: const Icon(
+                                Ti.heart,
+                                size: IconSizes.inline,
+                              ),
                               label: Text('$favourites'),
                               tooltip: context.tr(
                                 'stats.overview.favourites.label',

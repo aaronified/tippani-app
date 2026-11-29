@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
+import '../theme/icon_sizes.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -141,6 +142,12 @@ Widget markedText(
     maxLines: maxLines,
     overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
   );
+}
+
+/// The height of one line of the default text style, for an icon that sits on the first line of a text.
+double _lineHeight(BuildContext context) {
+  final style = DefaultTextStyle.of(context).style;
+  return (style.fontSize ?? 14) * (style.height ?? 1.2);
 }
 
 /// A snippet the server marked with « and » around the match: drawn with the match highlighted and the marks gone.
@@ -662,10 +669,16 @@ class _FindingRow extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Ti.cornerDownRight,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
+                      // As tall as the text's first line, so the arrow is centred on it.
+                      SizedBox(
+                        height: _lineHeight(context),
+                        child: Center(
+                          child: Icon(
+                            Ti.cornerDownRight,
+                            size: IconSizes.inline,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -1181,7 +1194,7 @@ class _LocatorsTabState extends State<LocatorsTab>
                                 style: theme.textTheme.bodySmall,
                               ),
                             ),
-                            const Icon(Ti.arrowRight, size: 16),
+                            const Icon(Ti.arrowRight, size: IconSizes.inline),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(

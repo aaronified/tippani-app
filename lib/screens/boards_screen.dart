@@ -435,6 +435,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
           ),
           onTap: () => _open(b),
           trailing: PopupMenuButton<String>(
+            icon: const Icon(Ti.dotsVertical),
             tooltip: context.tr('app.boards.more_for_name', {'name': b.name}),
             onSelected: (v) async {
               switch (v) {

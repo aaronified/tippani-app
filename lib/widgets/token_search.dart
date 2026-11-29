@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import 'combo_field.dart';
+import '../theme/icon_sizes.dart';
 
 /// What a search box holds, taken apart: the free words, and the tokens `tag:sea`, `by:"Herman Melville"` and
 /// `in:Walden` (a token's value is one word, or several in quotes).
@@ -241,7 +242,7 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
                         'tag' => Ti.tag,
                         'by' => Ti.user,
                         _ => Ti.book2,
-                      }, size: 20),
+                      }, size: IconSizes.dense),
                       title: Text(
                         o.value ?? '${o.key}:',
                         maxLines: 1,

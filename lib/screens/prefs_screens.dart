@@ -11,6 +11,7 @@ import 'prefs_widgets.dart';
 import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -332,7 +333,7 @@ class ColoursScreen extends StatelessWidget {
                             0xFF000000 | int.parse(hex.substring(1), radix: 16),
                           ),
                           child: p.colourHex(token).toUpperCase() == hex
-                              ? const Icon(Ti.check, size: 20)
+                              ? const Icon(Ti.check, size: IconSizes.dense)
                               : null,
                         ),
                       ),
@@ -1005,6 +1006,7 @@ class _FaceDialogState extends State<_FaceDialog> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
+          icon: const Icon(Ti.chevronDown),
           initialValue: _face,
           decoration: InputDecoration(
             labelText: context.tr('app.prefs.typeface'),

@@ -550,6 +550,7 @@ class _ResultCardState extends State<_ResultCard> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
+                      icon: const Icon(Ti.chevronDown),
                       initialValue: _as,
                       isExpanded: true,
                       decoration: InputDecoration(

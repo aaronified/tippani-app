@@ -124,6 +124,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
         actions: [
           if (b != null && c != null && (_detail?.progress != null))
             PopupMenuButton<ProgressAction>(
+              icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('app.listen.player_settings'),
               onSelected: (a) async {
                 final done = await runProgressAction(

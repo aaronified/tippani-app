@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
+import 'icon_sizes.dart';
 import 'tabler.dart';
 import 'theme_choice.dart';
 
@@ -40,6 +41,10 @@ ThemeData buildTheme(
     scaffoldBackgroundColor: ground ? Colors.transparent : scheme.surface,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
+    iconTheme: const IconThemeData(size: IconSizes.standard),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(iconSize: IconSizes.standard),
+    ),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         TargetPlatform.android: ground
@@ -161,6 +166,7 @@ ThemeData buildTheme(
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        iconSize: IconSizes.dense,
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24),
         textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -168,6 +174,7 @@ ThemeData buildTheme(
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        iconSize: IconSizes.dense,
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24),
         side: BorderSide(color: scheme.outlineVariant),
@@ -176,6 +183,7 @@ ThemeData buildTheme(
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        iconSize: IconSizes.dense,
         textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
@@ -185,6 +193,7 @@ ThemeData buildTheme(
       backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.secondaryContainer,
       labelStyle: text.labelLarge,
+      iconTheme: const IconThemeData(size: IconSizes.inline),
       padding: const EdgeInsets.symmetric(horizontal: 4),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(

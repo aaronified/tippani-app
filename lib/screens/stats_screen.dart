@@ -149,13 +149,9 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       children: [
-                        GridView.count(
-                          crossAxisCount: 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 2.1,
+                        // Two to a row, each row as tall as its text needs: a ratio of the width made a 147 dp wide
+                        // card 70 tall, 4.8 dp too short for its number and label.
+                        _Pairs(
                           children: [
                             big(context.tr('nav.tab.quotes.label'), s.quotes),
                             big(
@@ -339,6 +335,38 @@ class _Titled extends StatelessWidget {
 }
 
 // ---- activity calendar ------------------------------------------------------------------------------------
+
+/// [children] two to a row with 10 dp between, the two of a row the same height, each row as tall as the taller needs.
+class _Pairs extends StatelessWidget {
+  const _Pairs({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < children.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: children[i]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: i + 1 < children.length
+                      ? children[i + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 enum _Stream { saves, quiz, practice }
 

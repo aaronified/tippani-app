@@ -439,6 +439,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int?>(
+            icon: const Icon(Ti.chevronDown),
             initialValue: _offered.any((w) => w.id == _workId) ? _workId : null,
             isExpanded: true,
             decoration: InputDecoration(
@@ -480,6 +481,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           ),
           if (_workId == null && _boards.isNotEmpty) ...[
             DropdownButtonFormField<int?>(
+              icon: const Icon(Ti.chevronDown),
               initialValue: _boards.any((b) => b.id == _boardId)
                   ? _boardId
                   : null,

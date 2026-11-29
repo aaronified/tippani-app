@@ -16,7 +16,9 @@ import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
 import 'work_stack_view.dart';
 import 'shelf_card.dart';
+import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -354,14 +356,10 @@ class _WorksViewState extends State<WorksView> {
       onSelected: onPicked,
       itemBuilder: (_) => [
         for (final v in values)
-          CheckedPopupMenuItem<T>(
-            value: v,
-            checked: v == value,
-            child: Text(label(v)),
-          ),
+          CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
       ],
       child: Chip(
-        avatar: Icon(icon, size: 18),
+        avatar: Icon(icon, size: IconSizes.inline),
         label: Text(
           context.tr('app.works_view.title_x', {
             'title': title,
@@ -503,7 +501,7 @@ class _WorksViewState extends State<WorksView> {
               children: [
                 Icon(
                   Ti.photoScan,
-                  size: 18,
+                  size: IconSizes.inline,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 Expanded(

@@ -187,6 +187,7 @@ class _BoardsTabState extends State<BoardsTab> {
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconButton(
                 key: const ValueKey('board-previous'),
@@ -197,11 +198,17 @@ class _BoardsTabState extends State<BoardsTab> {
               Expanded(
                 child: Column(
                   children: [
-                    Text(
-                      context.tr(boards[at].label),
-                      style: theme.textTheme.titleLarge,
+                    // As tall as the arrow buttons, so the arrows sit on the title's line and not on the
+                    // title with the dots under it.
+                    SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: Text(
+                          context.tr(boards[at].label),
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
