@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -121,9 +122,36 @@ CleanupScan _marks() => const CleanupScan(
   ],
 );
 
-Correction _correction({bool edited = false}) => Correction(
+CleanupScan _twoMarks({int open = 2}) => CleanupScan(
+  rules: const ['double-space'],
+  open: open,
+  ignored: 0,
+  truncated: false,
+  items: [
+    for (final id in [5, 6])
+      CleanupItem(
+        kind: 'book',
+        id: id,
+        workId: 2,
+        workTitle: 'Walden',
+        findings: [
+          CleanupFinding(
+            rule: 'double-space',
+            field: 'quote',
+            snippet: 'Simplify,«  »simplify $id.',
+            afterSnippet: 'Simplify,« »simplify $id.',
+            count: 1,
+            hash: 'h$id',
+            ignored: false,
+          ),
+        ],
+      ),
+  ],
+);
+
+Correction _correction({bool edited = false, int id = 8}) => Correction(
   kind: 'book',
-  id: 8,
+  id: id,
   workId: 2,
   workTitle: 'Walden',
   quote: 'I went to the woods',
@@ -351,6 +379,54 @@ void main() {
       expect(imports.approved.single.ids, [11]);
       expect(pulled, [1]);
       expect(find.text('1 added'), findsOneWidget);
+    });
+
+    testWidgets(
+      'approving does not block: the quotes go at once, the reader carries on',
+      (tester) async {
+        final (imports, pulled) = await open(tester);
+        imports.hold = Completer<void>();
+        await tester.tap(find.byType(Checkbox).at(1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Approve 1'));
+        await tester.pump();
+        // no dialog that cannot be dismissed, and the quote has left the list while the call is out
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Simplify, simplify.'), findsNothing);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        // the rest of the screen answers: another quote can be picked
+        await tester.tap(find.byType(Checkbox).first);
+        await tester.pump();
+        expect(find.textContaining('selected'), findsWidgets);
+        expect(imports.approved, isEmpty);
+        final readsBefore = imports.stagedReads;
+
+        imports.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(imports.approved.single.ids, [11]);
+        expect(pulled, [1]);
+        expect(find.text('1 added'), findsOneWidget);
+        // one quiet read followed
+        expect(imports.stagedReads, readsBefore + 1);
+      },
+    );
+
+    testWidgets('discarding goes at once and sends in the background', (
+      tester,
+    ) async {
+      final (imports, _) = await open(tester);
+      imports.hold = Completer<void>();
+      await tester.tap(find.byType(Checkbox).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.pump();
+      expect(find.text('Simplify, simplify.'), findsNothing);
+      expect(imports.discarded, isEmpty);
+      imports.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(imports.discarded.single.ids, [11]);
     });
 
     testWidgets('a whole group is selected from its checkbox', (tester) async {
@@ -640,6 +716,98 @@ void main() {
     });
   });
 
+  group('answering without waiting', () {
+    testWidgets('a mark goes at once, the others stay usable, one read follows', (
+      tester,
+    ) async {
+      final checks = FakeChecks()
+        ..scan = _twoMarks()
+        ..hold = Completer<void>();
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Stray marks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ignore'), findsNWidgets(2));
+      final readsBefore = checks.cleanupReads;
+
+      // the server will drop what it is told to ignore, once it has taken it
+      checks.onTaken = () =>
+          checks.scan = _twoMarks(open: 0).copyWithoutItems();
+      await tester.tap(find.text('Ignore').first);
+      await tester.pump();
+      // gone at once, with the call still out; no spinner took the list's place
+      expect(find.text('Ignore'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('To look at (1)'), findsOneWidget);
+      // the other row can be answered straight away
+      final other = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Ignore'),
+      );
+      expect(other.onPressed, isNotNull);
+      await tester.tap(find.text('Ignore'));
+      await tester.pump();
+      expect(find.text('Ignore'), findsNothing);
+      expect(checks.ignoredTargets, isEmpty);
+
+      checks.hold!.complete();
+      await tester.pumpAndSettle();
+      // both went, in the order asked, and the list was read once more, quietly
+      expect(checks.ignoredTargets.map((e) => e.$1.single.item.id), [5, 6]);
+      expect(checks.cleanupReads, readsBefore + 1);
+      expect(find.text('No stray marks.'), findsOneWidget);
+    });
+
+    testWidgets('a refused change brings the row back and says why', (
+      tester,
+    ) async {
+      final checks = FakeChecks()
+        ..scan = _twoMarks()
+        ..hold = Completer<void>()
+        ..refuseIgnore = const ServerException('The server said no.');
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Stray marks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ignore').first);
+      await tester.pump();
+      // gone while the call is out
+      expect(find.text('Ignore'), findsOneWidget);
+      checks.hold!.complete();
+      await tester.pumpAndSettle();
+      // refused: the row is back, and the server's words are said
+      expect(find.text('Ignore'), findsNWidgets(2));
+      expect(find.text('The server said no.'), findsOneWidget);
+    });
+
+    testWidgets('corrections: one answered at once while the call is out', (
+      tester,
+    ) async {
+      final checks = FakeChecks()
+        ..corrected = CorrectionsScan(
+          proposals: [_correction(), _correction(id: 9)],
+          wrongFile: const [],
+        )
+        ..hold = Completer<void>();
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Corrections'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ignore'), findsNWidgets(2));
+      final readsBefore = checks.correctionReads;
+      checks.onTaken = () => checks.corrected = CorrectionsScan(
+        proposals: const [],
+        wrongFile: const [],
+      );
+      await tester.tap(find.text('Ignore').first);
+      await tester.pump();
+      expect(find.text('Ignore'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text('Ignore'));
+      await tester.pump();
+      checks.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(checks.correctionsIgnored.map((c) => c.single.id), [8, 9]);
+      expect(checks.correctionReads, readsBefore + 1);
+    });
+  });
+
   group('corrections', () {
     testWidgets('the file’s words are offered and can be used', (tester) async {
       final checks = FakeChecks()
@@ -739,4 +907,15 @@ void main() {
     expect(find.text('Down.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
   });
+}
+
+extension _EmptyScan on CleanupScan {
+  /// The same scan with nothing left in it: what the server answers once it has taken everything.
+  CleanupScan copyWithoutItems() => CleanupScan(
+    rules: rules,
+    items: const [],
+    open: 0,
+    ignored: ignored,
+    truncated: truncated,
+  );
 }

@@ -11,6 +11,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import 'background_queue.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -71,7 +72,15 @@ class _StagingScreenState extends State<StagingScreen> {
   String? _problem;
   int _batch = 0;
   final _picked = <int>{};
-  bool _busy = false;
+
+  /// 0 to 1 while an approval runs and says how far it has got, else null.
+  double? _approving;
+
+  /// What the reader has asked of the server, sent one at a time behind the screen; the list is read again,
+  /// quietly, when it empties.
+  late final BackgroundQueue _queue = BackgroundQueue(
+    resync: () => _load(quiet: true),
+  )..addListener(() => mounted ? setState(() {}) : null);
 
   @override
   void initState() {
@@ -79,8 +88,16 @@ class _StagingScreenState extends State<StagingScreen> {
     _load();
   }
 
-  Future<void> _load({bool more = false}) async {
-    if (!more) setState(() => _loading = true);
+  @override
+  void dispose() {
+    _queue.dispose();
+    super.dispose();
+  }
+
+  /// [quiet]: read the queue again behind the screen, keeping the list as it is until the answer lands (and keeping
+  /// it if the answer does not come).
+  Future<void> _load({bool more = false, bool quiet = false}) async {
+    if (!more && !quiet) setState(() => _loading = true);
     try {
       final s = await widget.service.staged(
         batchId: _batch,
@@ -98,7 +115,10 @@ class _StagingScreenState extends State<StagingScreen> {
       });
       widget.onChanged?.call(s.pending);
     } on ServerException catch (e) {
-      if (mounted) {
+      if (!mounted) return;
+      if (quiet && _staging != Staging.empty) {
+        _say(e.message);
+      } else {
         setState(() {
           _loading = false;
           _problem = e.message;
@@ -113,15 +133,45 @@ class _StagingScreenState extends State<StagingScreen> {
     s.showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Future<void> _run(Future<void> Function() job) async {
-    setState(() => _busy = true);
+  /// Sends a change in the background, in the order it was asked for. Nothing waits for it: the rows it concerns are
+  /// already gone from the list, and the list is read again when the queue is empty.
+  void _enqueue(Future<void> Function() job) => _queue.add(() async {
     try {
       await job();
     } on ServerException catch (e) {
       if (mounted) _say(e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
+  });
+
+  /// Takes what [sel] names out of the list now, before the server has answered; the read that follows puts right
+  /// anything the server did not take.
+  void _dropLocally(StagedSelector sel) {
+    final inBatch = sel.batchId > 0
+        ? {
+            for (final w in _staging.works)
+              if (w.batchId == sel.batchId) w.id,
+          }
+        : const <int>{};
+    final gone = [
+      for (final q in _quotes)
+        if (sel.all ||
+            sel.ids.contains(q.id) ||
+            sel.workIds.contains(q.workId) ||
+            inBatch.contains(q.workId))
+          q.id,
+    ];
+    if (gone.isEmpty) return;
+    setState(() {
+      _quotes.removeWhere((q) => gone.contains(q.id));
+      _picked.removeAll(gone);
+      _staging = Staging(
+        pending: (_staging.pending - gone.length).clamp(0, 1 << 30),
+        total: _staging.total,
+        batches: _staging.batches,
+        works: _staging.works,
+        quotes: _staging.quotes,
+      );
+    });
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
@@ -151,67 +201,45 @@ class _StagingScreenState extends State<StagingScreen> {
       ? StagedSelector.batch(_batch)
       : const StagedSelector.everything();
 
+  /// Sends [sel] to the library in the background. The quotes leave the list at once; a thin bar at the top says how
+  /// far the server has got, and the words say what came of it. The reader can carry on meanwhile.
   Future<void> _approve(StagedSelector sel) async {
-    final progress = ValueNotifier<(int, int)>((0, 0));
-    ApprovalOutcome? out;
-    // a dialog that cannot be dismissed while the server works
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text(context.tr('app.staging.approving')),
-          content: ValueListenableBuilder<(int, int)>(
-            valueListenable: progress,
-            builder: (context, p, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LinearProgressIndicator(value: p.$2 == 0 ? null : p.$1 / p.$2),
-                const SizedBox(height: 12),
-                Text(
-                  p.$2 == 0
-                      ? context.tr('app.staging.waiting_for_the_server')
-                      : tx('app.staging.done_x_of_x2', {'x': p.$1, 'x2': p.$2}),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    String? error;
-    try {
-      out = await widget.service.approve(
-        sel,
-        onProgress: (d, t) => progress.value = (d, t),
-      );
-    } on ServerException catch (e) {
-      error = e.message;
-    }
-    if (mounted) Navigator.of(context, rootNavigator: true).pop();
-    if (!mounted) return;
-    if (error != null || out == null || !out.ok) {
-      _say(
-        error ??
-            out?.message ??
-            context.tr('app.staging.the_server_could_not_add_those'),
-      );
-      await _load();
-      return;
-    }
-    final parts = [
-      if (out.added > 0) '${out.added} added',
-      if (out.enriched > 0) '${out.enriched} enriched',
-      if (out.relinked > 0)
-        '${out.relinked} matched to a quote you already have',
-      if (out.skipped > 0) '${out.skipped} skipped',
-    ];
-    _say(parts.isEmpty ? 'Approved.' : parts.join(' · '));
-    _picked.clear();
-    await _load();
-    await widget.onApproved?.call();
+    _dropLocally(sel);
+    _enqueue(() async {
+      if (mounted) setState(() => _approving = 0);
+      ApprovalOutcome? out;
+      String? error;
+      try {
+        out = await widget.service.approve(
+          sel,
+          onProgress: (d, t) {
+            if (mounted && t > 0) setState(() => _approving = d / t);
+          },
+        );
+      } on ServerException catch (e) {
+        error = e.message;
+      } finally {
+        if (mounted) setState(() => _approving = null);
+      }
+      if (!mounted) return;
+      if (error != null || out == null || !out.ok) {
+        _say(
+          error ??
+              out?.message ??
+              context.tr('app.staging.the_server_could_not_add_those'),
+        );
+        return;
+      }
+      final parts = [
+        if (out.added > 0) '${out.added} added',
+        if (out.enriched > 0) '${out.enriched} enriched',
+        if (out.relinked > 0)
+          '${out.relinked} matched to a quote you already have',
+        if (out.skipped > 0) '${out.skipped} skipped',
+      ];
+      _say(parts.isEmpty ? 'Approved.' : parts.join(' · '));
+      await widget.onApproved?.call();
+    });
   }
 
   Future<void> _discard(StagedSelector sel, int n) async {
@@ -222,20 +250,21 @@ class _StagingScreenState extends State<StagingScreen> {
     )) {
       return;
     }
-    await _run(() async {
+    _dropLocally(sel);
+    _enqueue(() async {
       final gone = await widget.service.discard(sel);
-      _picked.clear();
       if (mounted) _say(tx('app.staging.discarded_gone', {'gone': gone}));
-      await _load();
     });
   }
 
-  Future<void> _edit(StagedSelector sel, StagedEdit change, String said) =>
-      _run(() async {
-        final n = await widget.service.edit(sel, change);
-        if (mounted) _say('$said ($n)');
-        await _load();
-      });
+  Future<void> _edit(
+    StagedSelector sel,
+    StagedEdit change,
+    String said,
+  ) async => _enqueue(() async {
+    final n = await widget.service.edit(sel, change);
+    if (mounted) _say('$said ($n)');
+  });
 
   Future<void> _move(StagedSelector sel) async {
     final others = [
@@ -252,15 +281,14 @@ class _StagingScreenState extends State<StagingScreen> {
       builder: (context) => _MoveSheet(service: widget.service, groups: others),
     );
     if (choice == null) return;
-    await _run(() async {
+    setState(_picked.clear);
+    _enqueue(() async {
       if (choice is WorkChoice) {
         await widget.service.move(sel, onto: choice);
       } else if (choice is StagedWork) {
         await widget.service.move(sel, mergeInto: choice.id);
       }
-      _picked.clear();
       if (mounted) _say('Moved');
-      await _load();
     });
   }
 
@@ -274,22 +302,22 @@ class _StagingScreenState extends State<StagingScreen> {
     );
     if (r == null) return;
     final words = r.text;
-    // The words go first and alone: a clash (409) or a refusal leaves the row as it was, and the fields below are
-    // not sent for a save that was refused.
-    if (words != null && !words.isEmpty) {
-      var sent = false;
-      await _run(() async {
-        await widget.service.editText(q.id, words);
-        sent = true;
-      });
-      if (!sent) return;
-    }
-    if (words == null || r.edit.toJson().isNotEmpty) {
-      await _edit(StagedSelector.quotes([q.id]), r.edit, 'Saved');
-    } else {
-      if (mounted) _say('Saved');
-      await _load();
-    }
+    // The words go first and alone: a clash (409) or a refusal leaves the row as it was, and the fields are not sent
+    // for a save that was refused. All of it goes in the background, in one piece.
+    final sendWords = words != null && !words.isEmpty;
+    final sendFields = words == null || r.edit.toJson().isNotEmpty;
+    _enqueue(() async {
+      if (sendWords) await widget.service.editText(q.id, words);
+      if (sendFields) {
+        final n = await widget.service.edit(
+          StagedSelector.quotes([q.id]),
+          r.edit,
+        );
+        if (mounted) _say('Saved ($n)');
+      } else if (mounted) {
+        _say('Saved');
+      }
+    });
   }
 
   Future<void> _bulkFields(StagedSelector sel, int n) async {
@@ -315,7 +343,7 @@ class _StagingScreenState extends State<StagingScreen> {
   /// The row about audiobook bookmarks waiting for their words sits above the queue, even when the queue is empty.
   Widget _withBookmarks(Widget body) => Column(
     children: [
-      BookmarksWaitingRow(onQueued: _load),
+      BookmarksWaitingRow(onQueued: () => _load(quiet: true)),
       Expanded(child: body),
     ],
   );
@@ -383,10 +411,10 @@ class _StagingScreenState extends State<StagingScreen> {
               ],
             ),
         ],
-        bottom: _busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(3),
-                child: LinearProgressIndicator(),
+        bottom: _queue.working
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(3),
+                child: LinearProgressIndicator(value: _approving),
               )
             : null,
       ),

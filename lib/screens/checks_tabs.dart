@@ -7,6 +7,7 @@ import 'library_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import 'background_queue.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -236,36 +237,43 @@ class StrayMarksTab extends StatefulWidget {
   State<StrayMarksTab> createState() => _StrayMarksTabState();
 }
 
-class _StrayMarksTabState extends State<StrayMarksTab> {
+class _StrayMarksTabState extends State<StrayMarksTab>
+    with QuietActions<StrayMarksTab> {
   bool _ignored = false;
   String _rule = 'all';
   final _picked = <String>{};
-  bool _busy = false;
-  int _nonce = 0;
 
   @override
   Widget build(BuildContext context) {
     if (!widget.service.available) return const _NeedsServer();
     return _Loader<CleanupScan>(
-      key: ValueKey('$_ignored-$_nonce'),
+      key: ValueKey(_ignored),
       load: () => widget.service.cleanup(ignored: _ignored),
-      builder: (context, scan, reload) => _body(context, scan, () async {
-        setState(() => _nonce++);
-      }),
+      builder: (context, scan, reload) {
+        // the quiet re-read after the queue empties: the list stays up while it goes
+        reloadQuietly = reload;
+        return _body(context, scan);
+      },
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    CleanupScan scan,
-    Future<void> Function() reload,
-  ) {
+  Widget _body(BuildContext context, CleanupScan scan) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // rows the reader has answered are gone at once; the server catches up behind them
+    bool shown(CleanupItem it, CleanupFinding f) =>
+        !isHidden(CleanupTarget(it, f).key);
+    final open =
+        scan.open -
+        hiddenTo('fixed') -
+        hiddenTo('ignored') +
+        hiddenTo('restored');
+    final ignoredCount =
+        scan.ignored + hiddenTo('ignored') - hiddenTo('restored');
     final hits = <String, int>{};
     for (final it in scan.items) {
       for (final f in it.findings) {
-        hits[f.rule] = (hits[f.rule] ?? 0) + 1;
+        if (shown(it, f)) hits[f.rule] = (hits[f.rule] ?? 0) + 1;
       }
     }
     final chips = [
@@ -275,12 +283,16 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
     final rule = chips.contains(_rule) ? _rule : 'all';
     final items = [
       for (final it in scan.items)
-        if (rule == 'all' || it.findings.any((f) => f.rule == rule)) it,
+        if (it.findings.any(
+          (f) => shown(it, f) && (rule == 'all' || f.rule == rule),
+        ))
+          it,
     ];
     final targets = <CleanupTarget>[
       for (final it in items)
         for (final f in it.findings)
-          if (rule == 'all' || f.rule == rule) CleanupTarget(it, f),
+          if (shown(it, f) && (rule == 'all' || f.rule == rule))
+            CleanupTarget(it, f),
     ];
     final groups = <String, List<CleanupItem>>{};
     for (final it in items) {
@@ -293,40 +305,45 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
       required bool fix,
       bool? ignore,
     }) async {
-      setState(() => _busy = true);
-      try {
-        var applied = 0, stale = 0, dup = 0;
-        for (final part in _chunks(ts, _batchMax)) {
-          if (fix) {
-            final r = await widget.service.cleanupAccept(part);
-            applied += r.applied;
-            stale += r.stale;
-            dup += r.duplicates;
-          } else {
-            await widget.service.cleanupIgnore(part, ignore: ignore!);
+      final to = fix
+          ? 'fixed'
+          : ignore!
+          ? 'ignored'
+          : 'restored';
+      _picked.clear();
+      act(
+        [for (final t in ts) t.key],
+        to,
+        () async {
+          var applied = 0, stale = 0, dup = 0;
+          for (final part in _chunks(ts, _batchMax)) {
+            if (fix) {
+              final r = await widget.service.cleanupAccept(part);
+              applied += r.applied;
+              stale += r.stale;
+              dup += r.duplicates;
+            } else {
+              await widget.service.cleanupIgnore(part, ignore: ignore!);
+            }
           }
-        }
-        if (!mounted) return;
-        _picked.clear();
-        _say(
-          this.context,
-          fix
-              ? ChangeResult(
-                  applied: applied,
-                  stale: stale,
-                  duplicates: dup,
-                ).words
-              : ignore!
-              ? tx('app.checks_tabs.ignored_n', {'n': ts.length})
-              : tx('app.checks_tabs.restored_n', {'n': ts.length}),
-        );
-        setState(() => _nonce++);
-        if (fix) await widget.onChanged();
-      } on ServerException catch (e) {
-        if (mounted) _say(this.context, e.message);
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
+          if (!mounted) return;
+          _say(
+            this.context,
+            fix
+                ? ChangeResult(
+                    applied: applied,
+                    stale: stale,
+                    duplicates: dup,
+                  ).words
+                : ignore!
+                ? tx('app.checks_tabs.ignored_n', {'n': ts.length})
+                : tx('app.checks_tabs.restored_n', {'n': ts.length}),
+          );
+          if (fix) await widget.onChanged();
+        },
+        errorWords: (e) => e is ServerException ? e.message : null,
+        onError: (m) => _say(this.context, m),
+      );
     }
 
     final fixable = [
@@ -352,7 +369,7 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                         value: false,
                         label: Text(
                           context.tr('app.checks_tabs.to_look_at_open', {
-                            'open': scan.open,
+                            'open': open,
                           }),
                         ),
                       ),
@@ -360,7 +377,7 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                         value: true,
                         label: Text(
                           context.tr('app.checks_tabs.ignored_ignored', {
-                            'ignored': scan.ignored,
+                            'ignored': ignoredCount,
                           }),
                         ),
                       ),
@@ -431,22 +448,20 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            if (await _confirm(
-                              context,
-                              tx('app.checks_tabs.fix_all_n_2', {
-                                'n': fixable.length,
-                              }),
-                              context.tr(
-                                'app.checks_tabs.each_is_rewritten_as_shown_the',
-                              ),
-                              context.tr('app.checks_tabs.fix_all'),
-                            )) {
-                              await answer(fixable, fix: true);
-                            }
-                          },
+                    onPressed: () async {
+                      if (await _confirm(
+                        context,
+                        tx('app.checks_tabs.fix_all_n_2', {
+                          'n': fixable.length,
+                        }),
+                        context.tr(
+                          'app.checks_tabs.each_is_rewritten_as_shown_the',
+                        ),
+                        context.tr('app.checks_tabs.fix_all'),
+                      )) {
+                        await answer(fixable, fix: true);
+                      }
+                    },
                     icon: const Icon(Ti.wand),
                     label: Text(
                       context.tr('app.checks_tabs.fix_all_n', {
@@ -498,14 +513,13 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                           ),
                         ),
                         for (final f in it.findings)
-                          if (rule == 'all' || f.rule == rule)
+                          if (shown(it, f) && (rule == 'all' || f.rule == rule))
                             _FindingRow(
                               item: it,
                               finding: f,
                               selected: _picked.contains(
                                 CleanupTarget(it, f).key,
                               ),
-                              busy: _busy,
                               onSelect: (on) => setState(() {
                                 final k = CleanupTarget(it, f).key;
                                 on ? _picked.add(k) : _picked.remove(k);
@@ -552,10 +566,8 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                         ),
                       ),
                       TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () =>
-                                  answer(chosen, fix: false, ignore: !_ignored),
+                        onPressed: () =>
+                            answer(chosen, fix: false, ignore: !_ignored),
                         child: Text(
                           _ignored
                               ? context.tr('common.action.restore.label')
@@ -564,8 +576,7 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
                       ),
                       if (!_ignored)
                         FilledButton(
-                          onPressed:
-                              _busy || chosen.every((t) => !t.finding.fixable)
+                          onPressed: chosen.every((t) => !t.finding.fixable)
                               ? null
                               : () => answer([
                                   for (final t in chosen)
@@ -579,13 +590,7 @@ class _StrayMarksTabState extends State<StrayMarksTab> {
               ),
             ),
           ),
-        if (_busy)
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: LinearProgressIndicator(),
-          ),
+        _WorkingLine(queue: queue),
       ],
     );
   }
@@ -596,7 +601,6 @@ class _FindingRow extends StatelessWidget {
     required this.item,
     required this.finding,
     required this.selected,
-    required this.busy,
     required this.onSelect,
     required this.onFix,
     required this.onIgnore,
@@ -604,7 +608,7 @@ class _FindingRow extends StatelessWidget {
 
   final CleanupItem item;
   final CleanupFinding finding;
-  final bool selected, busy;
+  final bool selected;
   final ValueChanged<bool> onSelect;
   final VoidCallback onFix;
   final ValueChanged<bool> onIgnore;
@@ -674,11 +678,11 @@ class _FindingRow extends StatelessWidget {
                   children: [
                     if (finding.fixable && !finding.ignored)
                       TextButton(
-                        onPressed: busy ? null : onFix,
+                        onPressed: onFix,
                         child: Text(context.tr('app.checks_tabs.fix')),
                       ),
                     TextButton(
-                      onPressed: busy ? null : () => onIgnore(!finding.ignored),
+                      onPressed: () => onIgnore(!finding.ignored),
                       child: Text(
                         finding.ignored
                             ? context.tr('common.action.restore.label')
@@ -713,10 +717,11 @@ class CorrectionsTab extends StatefulWidget {
   State<CorrectionsTab> createState() => _CorrectionsTabState();
 }
 
-class _CorrectionsTabState extends State<CorrectionsTab> {
+class _CorrectionsTabState extends State<CorrectionsTab>
+    with QuietActions<CorrectionsTab> {
   String _bucket = 'all';
-  bool _busy = false;
-  int _nonce = 0;
+
+  static String _key(Correction p) => '${p.kind}:${p.id}';
 
   Future<void> _answer(
     List<Correction> items, {
@@ -724,45 +729,45 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
     String? bucket,
     bool bulk = false,
   }) async {
-    setState(() => _busy = true);
-    try {
-      var applied = 0, stale = 0, skipped = 0, edited = 0, dup = 0;
-      for (final part in _chunks(items, 5000)) {
-        if (accept) {
-          final r = await widget.service.correctionsAccept(
-            bucket ?? part.first.bucket,
-            part,
-            bulk: bulk,
-          );
-          applied += r.applied;
-          stale += r.stale;
-          skipped += r.skipped;
-          edited += r.skippedEdited;
-          dup += r.duplicates;
-        } else {
-          await widget.service.correctionsIgnore(part);
+    act(
+      [for (final p in items) _key(p)],
+      accept ? 'fixed' : 'ignored',
+      () async {
+        var applied = 0, stale = 0, skipped = 0, edited = 0, dup = 0;
+        for (final part in _chunks(items, 5000)) {
+          if (accept) {
+            final r = await widget.service.correctionsAccept(
+              bucket ?? part.first.bucket,
+              part,
+              bulk: bulk,
+            );
+            applied += r.applied;
+            stale += r.stale;
+            skipped += r.skipped;
+            edited += r.skippedEdited;
+            dup += r.duplicates;
+          } else {
+            await widget.service.correctionsIgnore(part);
+          }
         }
-      }
-      if (!mounted) return;
-      _say(
-        context,
-        accept
-            ? ChangeResult(
-                applied: applied,
-                stale: stale,
-                skipped: skipped,
-                skippedEdited: edited,
-                duplicates: dup,
-              ).words
-            : context.tr('app.checks_tabs.ignored_n', {'n': items.length}),
-      );
-      setState(() => _nonce++);
-      if (accept) await widget.onChanged();
-    } on ServerException catch (e) {
-      if (mounted) _say(context, e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+        if (!mounted) return;
+        _say(
+          context,
+          accept
+              ? ChangeResult(
+                  applied: applied,
+                  stale: stale,
+                  skipped: skipped,
+                  skippedEdited: edited,
+                  duplicates: dup,
+                ).words
+              : context.tr('app.checks_tabs.ignored_n', {'n': items.length}),
+        );
+        if (accept) await widget.onChanged();
+      },
+      errorWords: (e) => e is ServerException ? e.message : null,
+      onError: (m) => _say(context, m),
+    );
   }
 
   @override
@@ -771,10 +776,14 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return _Loader<CorrectionsScan>(
-      key: ValueKey(_nonce),
       load: widget.service.corrections,
       builder: (context, scan, reload) {
-        if (scan.proposals.isEmpty && scan.wrongFile.isEmpty) {
+        reloadQuietly = reload;
+        final proposals = [
+          for (final p in scan.proposals)
+            if (!isHidden(_key(p))) p,
+        ];
+        if (proposals.isEmpty && scan.wrongFile.isEmpty) {
           return EmptyState(
             icon: Ti.circleCheck,
             title: context.tr('app.checks_tabs.nothing_differs'),
@@ -782,7 +791,7 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
           );
         }
         final byBucket = <String, List<Correction>>{};
-        for (final p in scan.proposals) {
+        for (final p in proposals) {
           (byBucket[p.bucket] ??= []).add(p);
         }
         final order = [
@@ -844,7 +853,7 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
                           child: ChoiceChip(
                             label: Text(
                               context.tr('app.checks_tabs.all_n', {
-                                'n': scan.proposals.length,
+                                'n': proposals.length,
                               }),
                             ),
                             selected: bucket == 'all',
@@ -878,29 +887,25 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
                           ),
                         ),
                         TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () async {
-                                  final rows = byBucket[b]!;
-                                  final edited = rows
-                                      .where((r) => r.edited)
-                                      .length;
-                                  if (await _confirm(
-                                    context,
-                                    tx('app.checks_tabs.accept_all_n', {
-                                      'n': rows.length,
-                                    }),
-                                    '${correctionBuckets[b]?.$2 ?? ''}\n\nEach quote takes the file’s words.${edited > 0 ? ' $edited you edited yourself are left alone.' : ''}',
-                                    context.tr('app.checks_tabs.accept_all'),
-                                  )) {
-                                    await _answer(
-                                      rows,
-                                      accept: true,
-                                      bucket: b,
-                                      bulk: true,
-                                    );
-                                  }
-                                },
+                          onPressed: () async {
+                            final rows = byBucket[b]!;
+                            final edited = rows.where((r) => r.edited).length;
+                            if (await _confirm(
+                              context,
+                              tx('app.checks_tabs.accept_all_n', {
+                                'n': rows.length,
+                              }),
+                              '${correctionBuckets[b]?.$2 ?? ''}\n\nEach quote takes the file’s words.${edited > 0 ? ' $edited you edited yourself are left alone.' : ''}',
+                              context.tr('app.checks_tabs.accept_all'),
+                            )) {
+                              await _answer(
+                                rows,
+                                accept: true,
+                                bucket: b,
+                                bulk: true,
+                              );
+                            }
+                          },
                           child: Text(
                             context.tr('found.accept.all', {
                               'n': byBucket[b]!.length,
@@ -962,17 +967,13 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 TextButton(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _answer([p], accept: false),
+                                  onPressed: () => _answer([p], accept: false),
                                   child: Text(
                                     context.tr('cleanup.ignore.label'),
                                   ),
                                 ),
                                 FilledButton.tonal(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _answer([p], accept: true),
+                                  onPressed: () => _answer([p], accept: true),
                                   child: Text(
                                     context.tr(
                                       'app.checks_tabs.use_the_file_s',
@@ -988,13 +989,7 @@ class _CorrectionsTabState extends State<CorrectionsTab> {
                 ],
               ],
             ),
-            if (_busy)
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LinearProgressIndicator(),
-              ),
+            _WorkingLine(queue: queue),
           ],
         );
       },
@@ -1020,46 +1015,46 @@ class LocatorsTab extends StatefulWidget {
   State<LocatorsTab> createState() => _LocatorsTabState();
 }
 
-class _LocatorsTabState extends State<LocatorsTab> {
-  bool _busy = false;
-  int _nonce = 0;
+class _LocatorsTabState extends State<LocatorsTab>
+    with QuietActions<LocatorsTab> {
+  static String _key(LocatorProposal p) => '${p.kind}:${p.id}';
 
   Future<void> _answer(
     List<LocatorProposal> items, {
     required bool accept,
     String bucket = 'exact',
   }) async {
-    setState(() => _busy = true);
-    try {
-      var applied = 0, stale = 0, skipped = 0;
-      for (final part in _chunks(items, 5000)) {
-        if (accept) {
-          final r = await widget.service.locatorsAccept(bucket, part);
-          applied += r.applied;
-          stale += r.stale;
-          skipped += r.skipped;
-        } else {
-          await widget.service.locatorsIgnore(part);
+    act(
+      [for (final p in items) _key(p)],
+      accept ? 'fixed' : 'ignored',
+      () async {
+        var applied = 0, stale = 0, skipped = 0;
+        for (final part in _chunks(items, 5000)) {
+          if (accept) {
+            final r = await widget.service.locatorsAccept(bucket, part);
+            applied += r.applied;
+            stale += r.stale;
+            skipped += r.skipped;
+          } else {
+            await widget.service.locatorsIgnore(part);
+          }
         }
-      }
-      if (!mounted) return;
-      _say(
-        context,
-        accept
-            ? ChangeResult(
-                applied: applied,
-                stale: stale,
-                skipped: skipped,
-              ).words
-            : context.tr('app.checks_tabs.ignored_n', {'n': items.length}),
-      );
-      setState(() => _nonce++);
-      if (accept) await widget.onChanged();
-    } on ServerException catch (e) {
-      if (mounted) _say(context, e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+        if (!mounted) return;
+        _say(
+          context,
+          accept
+              ? ChangeResult(
+                  applied: applied,
+                  stale: stale,
+                  skipped: skipped,
+                ).words
+              : context.tr('app.checks_tabs.ignored_n', {'n': items.length}),
+        );
+        if (accept) await widget.onChanged();
+      },
+      errorWords: (e) => e is ServerException ? e.message : null,
+      onError: (m) => _say(context, m),
+    );
   }
 
   String _where(LocatorProposal p, {required bool proposed}) {
@@ -1079,9 +1074,13 @@ class _LocatorsTabState extends State<LocatorsTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return _Loader<List<LocatorProposal>>(
-      key: ValueKey(_nonce),
       load: widget.service.locators,
-      builder: (context, all, reload) {
+      builder: (context, loaded, reload) {
+        reloadQuietly = reload;
+        final all = [
+          for (final p in loaded)
+            if (!isHidden(_key(p))) p,
+        ];
         if (all.isEmpty) {
           return EmptyState(
             icon: Ti.circleCheck,
@@ -1117,26 +1116,20 @@ class _LocatorsTabState extends State<LocatorsTab> {
                       child: Text(title, style: theme.textTheme.titleSmall),
                     ),
                     TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              if (await _confirm(
-                                context,
-                                tx('app.checks_tabs.accept_all_n', {
-                                  'n': rows.length,
-                                }),
-                                context.tr(
-                                  'app.checks_tabs.each_quote_takes_the_file_s',
-                                ),
-                                context.tr('app.checks_tabs.accept_all'),
-                              )) {
-                                await _answer(
-                                  rows,
-                                  accept: true,
-                                  bucket: bucket,
-                                );
-                              }
-                            },
+                      onPressed: () async {
+                        if (await _confirm(
+                          context,
+                          tx('app.checks_tabs.accept_all_n', {
+                            'n': rows.length,
+                          }),
+                          context.tr(
+                            'app.checks_tabs.each_quote_takes_the_file_s',
+                          ),
+                          context.tr('app.checks_tabs.accept_all'),
+                        )) {
+                          await _answer(rows, accept: true, bucket: bucket);
+                        }
+                      },
                       child: Text(
                         context.tr('found.accept.all', {'n': rows.length}),
                       ),
@@ -1221,19 +1214,12 @@ class _LocatorsTabState extends State<LocatorsTab> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _answer([p], accept: false),
+                              onPressed: () => _answer([p], accept: false),
                               child: Text(context.tr('cleanup.ignore.label')),
                             ),
                             FilledButton.tonal(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _answer(
-                                      [p],
-                                      accept: true,
-                                      bucket: bucket,
-                                    ),
+                              onPressed: () =>
+                                  _answer([p], accept: true, bucket: bucket),
                               child: Text(
                                 p.isBook
                                     ? context.tr(
@@ -1281,13 +1267,7 @@ class _LocatorsTabState extends State<LocatorsTab> {
                 ),
               ],
             ),
-            if (_busy)
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LinearProgressIndicator(),
-              ),
+            _WorkingLine(queue: queue),
           ],
         );
       },
@@ -1303,5 +1283,26 @@ class _NeedsServer extends StatelessWidget {
     icon: Ti.cloudOff,
     title: context.tr('app.checks_tabs.this_needs_your_server'),
     hint: context.tr('app.checks_tabs.pair_this_phone_in_settings_and'),
+  );
+}
+
+/// A thin progress line at the top of a tab while its queued changes are being sent. It only shows; it never blocks.
+class _WorkingLine extends StatelessWidget {
+  const _WorkingLine({required this.queue});
+
+  final BackgroundQueue queue;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    child: IgnorePointer(
+      child: ListenableBuilder(
+        listenable: queue,
+        builder: (context, _) =>
+            queue.working ? const LinearProgressIndicator() : const SizedBox(),
+      ),
+    ),
   );
 }

@@ -11,6 +11,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Android Auto: the small player now shows Rewind and Bookmark, the two buttons it has room for; Fast-forward and the speed button are in the overflow. The speed button's picture is the speed itself (0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x), so the level can be read at a glance, and the button steps through those speeds. The notification and car icons are now white, so they show on a dark car screen.
 - Playback speed stops at 2x: the speed sheet no longer offers 3x and its plus stops at 2x, and nothing else (the car, the notification) can set the player above 2x or below 0.5x.
+- Changes on lists no longer lock the screen: on Stray marks, Corrections, Times and places, Pending imports and Tags, a fix, ignore, approve, discard, merge, rename or delete shows its effect at once and is sent to the server in the background, in order. Nothing greys out and the list is not swapped for a spinner while the page syncs; one quiet refresh follows, and a change the server refuses comes back with the reason. Approving imports no longer opens a dialog you have to wait behind.
 
 ### Added
 

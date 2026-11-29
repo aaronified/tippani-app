@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:tippani/api/server_call.dart';
+
+import 'dart:async';
+
 import 'package:tippani/checks/checks_service.dart';
 import 'package:tippani/imports/import_picker.dart';
 import 'package:tippani/imports/import_service.dart';
@@ -34,6 +37,13 @@ class FakeImports implements ImportService {
     pending: 2,
   );
   final imported = <(String name, String? as)>[];
+
+  /// While set, approve, discard and edit wait for it before they answer: a call that is still out.
+  Completer<void>? hold;
+
+  /// How many times the queue was read.
+  int stagedReads = 0;
+
   final approved = <StagedSelector>[];
   final discarded = <StagedSelector>[];
   final edits = <(StagedSelector, StagedEdit)>[];
@@ -77,6 +87,7 @@ class FakeImports implements ImportService {
     int limit = 0,
     int offset = 0,
   }) async {
+    stagedReads++;
     _check();
     return staging;
   }
@@ -86,6 +97,7 @@ class FakeImports implements ImportService {
     StagedSelector selection, {
     void Function(int done, int total)? onProgress,
   }) async {
+    await hold?.future;
     _check();
     approved.add(selection);
     onProgress?.call(1, 1);
@@ -94,6 +106,7 @@ class FakeImports implements ImportService {
 
   @override
   Future<int> discard(StagedSelector selection) async {
+    await hold?.future;
     _check();
     discarded.add(selection);
     return 1;
@@ -101,6 +114,7 @@ class FakeImports implements ImportService {
 
   @override
   Future<int> edit(StagedSelector selection, StagedEdit change) async {
+    await hold?.future;
     _check();
     edits.add((selection, change));
     return 1;
@@ -153,6 +167,18 @@ class FakeChecks implements ChecksService {
   ServerException? fail;
   ChangeResult result = const ChangeResult(applied: 1);
 
+  /// While set, an ignore is refused with it (after any [hold]).
+  ServerException? refuseIgnore;
+
+  /// While set, a change (ignore, accept) waits for it before it answers: a call that is still out.
+  Completer<void>? hold;
+
+  /// Called when the server takes a change, so the next read can leave the row out.
+  void Function()? onTaken;
+
+  /// How many times each list was read.
+  int cleanupReads = 0, correctionReads = 0;
+
   final accepted = <List<CleanupTarget>>[];
   final ignoredTargets = <(List<CleanupTarget>, bool)>[];
   final correctionsAccepted = <(String, List<Correction>, bool)>[];
@@ -167,6 +193,7 @@ class FakeChecks implements ChecksService {
 
   @override
   Future<CleanupScan> cleanup({bool ignored = false}) async {
+    cleanupReads++;
     _check();
     return scan;
   }
@@ -182,12 +209,17 @@ class FakeChecks implements ChecksService {
     List<CleanupTarget> targets, {
     required bool ignore,
   }) async {
+    await hold?.future;
+    final no = refuseIgnore;
+    if (no != null) throw no;
     ignoredTargets.add((targets, ignore));
+    onTaken?.call();
     return ChangeResult(ignored: targets.length);
   }
 
   @override
   Future<CorrectionsScan> corrections() async {
+    correctionReads++;
     _check();
     return corrected;
   }
@@ -204,7 +236,9 @@ class FakeChecks implements ChecksService {
 
   @override
   Future<ChangeResult> correctionsIgnore(List<Correction> items) async {
+    await hold?.future;
     correctionsIgnored.add(items);
+    onTaken?.call();
     return ChangeResult(ignored: items.length);
   }
 
