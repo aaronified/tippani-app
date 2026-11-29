@@ -129,8 +129,6 @@ class ListenService : MediaLibraryService() {
             1.5 -> R.drawable.ic_speed_150
             1.75 -> R.drawable.ic_speed_175
             2.0 -> R.drawable.ic_speed_200
-            2.5 -> R.drawable.ic_speed_250
-            3.0 -> R.drawable.ic_speed_300
             else -> R.drawable.ic_speed_100
         }
         val meaning = when {

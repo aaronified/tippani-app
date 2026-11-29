@@ -7,7 +7,7 @@ import kotlin.math.min
 /// The playback speeds the speed button steps through, and the one its picture shows. Keep the list in step with
 /// tool/gen_speed_icons.py, which draws one icon for each.
 object SpeedSteps {
-    val ALL = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+    val ALL = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
     /// The step closest to [speed]: the picture for a speed that is not exactly one of them (the app's own speed
     /// control takes any value).

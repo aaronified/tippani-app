@@ -1,5 +1,5 @@
 """Draws the playback-speed icons Android Auto and the notification show: "0.5x", "1x", "1.25x" and so on, as vector
-drawables in android/app/src/main/res/drawable/ (ic_speed_050 ... ic_speed_300).
+drawables in android/app/src/main/res/drawable/ (ic_speed_050 ... ic_speed_200).
 
     python tool/gen_speed_icons.py
 
@@ -16,7 +16,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '1.75', '2', '2.5', '3']
+SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '1.75', '2']
 
 
 def name_of(speed: str) -> str:
