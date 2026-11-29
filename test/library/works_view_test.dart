@@ -18,6 +18,7 @@ Work _w(
   int progress = 0,
   List<String> genres = const [],
   int added = 0,
+  String series = '',
 }) => Work(
   id: ++_n,
   kind: kind,
@@ -27,7 +28,12 @@ Work _w(
   language: language,
   createdAt: DateTime.utc(2026, 1, 1).add(Duration(days: added)),
   updatedAt: DateTime.utc(2026),
-  details: WorkDetails(status: status, progress: progress, genres: genres),
+  details: WorkDetails(
+    status: status,
+    progress: progress,
+    genres: genres,
+    series: series,
+  ),
 );
 
 List<String> _titles(List<Work> ws) => [for (final w in ws) w.title];
@@ -275,6 +281,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WorkTile).evaluate().length, before);
     });
+
+    testWidgets(
+      'episodes stack by themselves, series on the chip, and a pile opens',
+      (tester) async {
+        final opened = <Work>[];
+        final ep1 = _w('Ep. 1: Respect', series: 'Gangs #3');
+        final main = _w('Gangs', series: 'Gangs #3');
+        final a = _w('Mythos', series: 'Mythos #1');
+        final b = _w('Heroes', series: 'Mythos #2');
+        await open(tester, works: [ep1, main, a, b, dune], opened: opened);
+        // episodes are stacked, the Mythos books are not yet
+        expect(find.byKey(const ValueKey('stack-Gangs')), findsOneWidget);
+        expect(find.text('2 episodes'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stack-Mythos')), findsNothing);
+        expect(find.byType(WorkTile), findsNWidgets(3));
+        // the chip gathers the series
+        await tester.tap(find.byKey(const ValueKey('works-stack')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('stack-Mythos')), findsOneWidget);
+        expect(find.byType(WorkTile), findsOneWidget);
+        // a pile opens as its works in series order, and one opens as usual
+        await tester.tap(find.byKey(const ValueKey('stack-Mythos')));
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkTile), findsNWidgets(2));
+        expect(
+          [
+            for (final t in tester.widgetList<WorkTile>(find.byType(WorkTile)))
+              t.work.title,
+          ],
+          ['Mythos', 'Heroes'],
+        );
+        await tester.tap(find.text('Heroes'));
+        await tester.pumpAndSettle();
+        expect(opened.single.title, 'Heroes');
+      },
+    );
+
+    testWidgets(
+      'the grid shows a pile with its count, and the chip is remembered',
+      (tester) async {
+        final a = _w('Mythos', series: 'Mythos #1');
+        final b = _w('Heroes', series: 'Mythos #2');
+        await open(tester, works: [a, b, dune]);
+        await tester.tap(find.byKey(const ValueKey('works-view')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('stack-Mythos')), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('works-stack')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('stack-Mythos')), findsOneWidget);
+        expect(find.text('2 books'), findsOneWidget);
+        final p = await SharedPreferences.getInstance();
+        expect(
+          p.getKeys().any((k) => k.endsWith('stack') && p.getBool(k) == true),
+          isTrue,
+        );
+      },
+    );
 
     testWidgets('covers: the grid shows every work, and one opens', (
       tester,

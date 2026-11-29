@@ -1718,3 +1718,7 @@ app.shelf.listening_now = এখন শুনছেন
 app.shelf.add_listen = একটি শোনা যোগ করুন
 app.shelf.listened_once = অডিওবুক হিসেবে একবার শেষ করা হয়েছে।
 app.shelf.listened_n_times = অডিওবুক হিসেবে {n} বার শেষ করা হয়েছে।
+app.works_view.stack_series = সিরিজ একসাথে রাখুন
+app.works_view.n_books = {n}টি বই
+app.works_view.n_episodes = {n}টি পর্ব
+app.works_view.n_finished = {n}টি শেষ

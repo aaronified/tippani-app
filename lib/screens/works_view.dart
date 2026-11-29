@@ -7,9 +7,11 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/work_stacks.dart';
 import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
+import 'work_stack_view.dart';
 import 'shelf_card.dart';
 import '../theme/tabler.dart';
 
@@ -215,6 +217,9 @@ class _WorksViewState extends State<WorksView> {
   WorkShelfFilter _filter = WorkShelfFilter.all;
   bool _grid = false;
 
+  /// Whether books of one series are gathered into a pile. Episodes of a show always are.
+  bool _stackSeries = false;
+
   /// The groups folded shut, by heading; cleared when the grouping changes.
   final _folded = <String>{};
   int _columns = 3;
@@ -281,6 +286,7 @@ class _WorksViewState extends State<WorksView> {
         _group = pick(WorkGroup.values, 'group', WorkGroup.none);
         _filter = pick(WorkShelfFilter.values, 'filter', WorkShelfFilter.all);
         _grid = p.getBool(_k('grid')) ?? false;
+        _stackSeries = p.getBool(_k('stack')) ?? false;
         _columns = (p.getInt(_k('columns')) ?? 3).clamp(2, 4);
       });
     } on Object {
@@ -359,6 +365,33 @@ class _WorksViewState extends State<WorksView> {
     );
   }
 
+  /// [works] with the books that belong together gathered into piles. While works are being picked for a bulk change
+  /// every work stands on its own, so the choice is exact.
+  List<ShelfItem> _itemsOf(List<Work> works) => widget.selected.isNotEmpty
+      ? [for (final w in works) SingleWork(w)]
+      : stackWorks(works, series: _stackSeries);
+
+  Widget _tile(Work w) => WorkTile(
+    work: w,
+    forms: WorkForms(
+      quotes: widget.quoteCounts[w.id] ?? 0,
+      audio: _audio.contains(w.id),
+      file: _file.contains(w.id),
+      video: _video.contains(w.id),
+    ),
+    selected: widget.selected.contains(w.id),
+    onLongPress: widget.onLongPress == null
+        ? null
+        : () => widget.onLongPress!(w),
+    onTap: () => widget.onOpen(w),
+  );
+
+  void _openStack(WorkStack stack) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WorkStackScreen(stack: stack, tile: _tile),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -401,6 +434,25 @@ class _WorksViewState extends State<WorksView> {
                       _folded.clear();
                     });
                     _keep('group', v);
+                  },
+                ),
+                IconButton.filledTonal(
+                  key: const ValueKey('works-stack'),
+                  tooltip: context.tr('app.works_view.stack_series'),
+                  isSelected: _stackSeries,
+                  icon: const Icon(Ti.stack2),
+                  selectedIcon: const Icon(Ti.stack2),
+                  style: _stackSeries
+                      ? null
+                      : IconButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                  onPressed: () {
+                    setState(() => _stackSeries = !_stackSeries);
+                    _keep('stack', _stackSeries);
                   },
                 ),
                 IconButton.filledTonal(
@@ -504,28 +556,22 @@ class _WorksViewState extends State<WorksView> {
             const SizedBox.shrink()
           else if (_grid)
             _CoverGrid(
-              works: g.works,
+              items: _itemsOf(g.works),
               columns: _columns,
               onOpen: widget.onOpen,
+              onOpenStack: _openStack,
               selected: widget.selected,
               onLongPress: widget.onLongPress,
             )
           else
-            for (final w in g.works)
-              WorkTile(
-                work: w,
-                forms: WorkForms(
-                  quotes: widget.quoteCounts[w.id] ?? 0,
-                  audio: _audio.contains(w.id),
-                  file: _file.contains(w.id),
-                  video: _video.contains(w.id),
+            for (final item in _itemsOf(g.works))
+              switch (item) {
+                SingleWork(:final work) => _tile(work),
+                WorkStack() => StackListTile(
+                  stack: item,
+                  onOpen: () => _openStack(item),
                 ),
-                selected: widget.selected.contains(w.id),
-                onLongPress: widget.onLongPress == null
-                    ? null
-                    : () => widget.onLongPress!(w),
-                onTap: () => widget.onOpen(w),
-              ),
+              },
         ],
       ],
     );
@@ -535,16 +581,18 @@ class _WorksViewState extends State<WorksView> {
 /// A wall of covers, [columns] across, each with its title and maker under it and its shelf status on it.
 class _CoverGrid extends StatelessWidget {
   const _CoverGrid({
-    required this.works,
+    required this.items,
     required this.columns,
     required this.onOpen,
+    required this.onOpenStack,
     required this.selected,
     required this.onLongPress,
   });
 
-  final List<Work> works;
+  final List<ShelfItem> items;
   final int columns;
   final ValueChanged<Work> onOpen;
+  final ValueChanged<WorkStack> onOpenStack;
   final Set<int> selected;
   final ValueChanged<Work>? onLongPress;
 
@@ -563,111 +611,121 @@ class _CoverGrid extends StatelessWidget {
             spacing: gap,
             runSpacing: 14,
             children: [
-              for (final work in works)
-                SizedBox(
-                  width: w,
-                  child: InkWell(
-                    key: ValueKey('cover-${work.id}'),
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => onOpen(work),
-                    onLongPress: onLongPress == null
-                        ? null
-                        : () => onLongPress!(work),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Stack(
+              for (final item in items)
+                if (item is WorkStack)
+                  StackGridCell(
+                    stack: item,
+                    width: w,
+                    height: h,
+                    onOpen: () => onOpenStack(item),
+                  )
+                else
+                  for (final work in [(item as SingleWork).work])
+                    SizedBox(
+                      width: w,
+                      child: InkWell(
+                        key: ValueKey('cover-${work.id}'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => onOpen(work),
+                        onLongPress: onLongPress == null
+                            ? null
+                            : () => onLongPress!(work),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: WorkCover(
-                                work: work,
-                                width: w,
-                                height: h,
-                                fallback: MonogramCover(
-                                  work: work,
-                                  width: w,
-                                  height: h,
-                                ),
-                              ),
-                            ),
-                            if (selected.contains(work.id))
-                              Positioned.fill(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10),
-                                    color: scheme.primary.withValues(
-                                      alpha: 0.28,
-                                    ),
-                                    border: Border.all(
-                                      color: scheme.primary,
-                                      width: 3,
+                            Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: WorkCover(
+                                    work: work,
+                                    width: w,
+                                    height: h,
+                                    fallback: MonogramCover(
+                                      work: work,
+                                      width: w,
+                                      height: h,
                                     ),
                                   ),
-                                  child: Align(
-                                    alignment: Alignment.topRight,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        Ti.circleCheckFilled,
-                                        color: scheme.primary,
+                                ),
+                                if (selected.contains(work.id))
+                                  Positioned.fill(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.28,
+                                        ),
+                                        border: Border.all(
+                                          color: scheme.primary,
+                                          width: 3,
+                                        ),
+                                      ),
+                                      child: Align(
+                                        alignment: Alignment.topRight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            Ti.circleCheckFilled,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            if (work.details.status.isNotEmpty)
-                              Positioned(
-                                left: 6,
-                                bottom: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: scheme.surface.withValues(
-                                      alpha: 0.88,
+                                if (work.details.status.isNotEmpty)
+                                  Positioned(
+                                    left: 6,
+                                    bottom: 6,
+                                    right: 6,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: scheme.surface.withValues(
+                                          alpha: 0.88,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        work.details.progress > 0 &&
+                                                work.details.status !=
+                                                    'completed'
+                                            ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
+                                            : shelfStatusLabel(
+                                                context,
+                                                work.details.status,
+                                              ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall,
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(
-                                    work.details.progress > 0 &&
-                                            work.details.status != 'completed'
-                                        ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                                        : shelfStatusLabel(
-                                            context,
-                                            work.details.status,
-                                          ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall,
-                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              work.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge,
+                            ),
+                            if (work.creator.isNotEmpty)
+                              Text(
+                                work.creator,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          work.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        if (work.creator.isNotEmpty)
-                          Text(
-                            work.creator,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
             ],
           );
         },

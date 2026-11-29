@@ -1721,3 +1721,7 @@ app.shelf.listening_now = listening now
 app.shelf.add_listen = Add a listen
 app.shelf.listened_once = Finished once as an audiobook.
 app.shelf.listened_n_times = Finished {n} times as an audiobook.
+app.works_view.stack_series = Stack series
+app.works_view.n_books = {n} books
+app.works_view.n_episodes = {n} episodes
+app.works_view.n_finished = {n} finished
