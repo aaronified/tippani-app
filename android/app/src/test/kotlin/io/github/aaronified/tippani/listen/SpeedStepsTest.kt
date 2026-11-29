@@ -24,6 +24,14 @@ class SpeedStepsTest {
     }
 
     @Test
+    fun noOneCanAskForMoreThanTwiceOrLessThanHalf() {
+        assertEquals(2.0, SpeedSteps.clamp(3.0), 0.0)
+        assertEquals(2.0, SpeedSteps.clamp(10.0), 0.0)
+        assertEquals(0.5, SpeedSteps.clamp(0.1), 0.0)
+        assertEquals(1.35, SpeedSteps.clamp(1.35), 0.0)
+    }
+
+    @Test
     fun theLabelHasNoTrailingZeros() {
         assertEquals("1x", SpeedSteps.label(1.0))
         assertEquals("1.25x", SpeedSteps.label(1.25))

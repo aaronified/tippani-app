@@ -304,7 +304,7 @@ class ListenEngine(
     }
 
     fun setSpeed(speed: Double) {
-        player.setPlaybackSpeed(speed.coerceIn(0.5, 10.0).toFloat())
+        player.setPlaybackSpeed(SpeedSteps.clamp(speed).toFloat())
     }
 
     fun cycleSpeed() {

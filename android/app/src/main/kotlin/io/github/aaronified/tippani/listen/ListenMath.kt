@@ -9,6 +9,12 @@ import kotlin.math.min
 object SpeedSteps {
     val ALL = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
+    /// The slowest and the fastest the player goes, whoever asks (the app, the notification, a car).
+    const val MIN = 0.5
+    const val MAX = 2.0
+
+    fun clamp(speed: Double): Double = speed.coerceIn(MIN, MAX)
+
     /// The step closest to [speed]: the picture for a speed that is not exactly one of them (the app's own speed
     /// control takes any value).
     fun nearest(speed: Double): Double = ALL.minByOrNull { kotlin.math.abs(it - speed) } ?: 1.0
