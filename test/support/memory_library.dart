@@ -1,3 +1,5 @@
+import 'package:tippani/library/search_match.dart' show workMatches;
+
 import 'dart:async';
 
 import 'package:tippani/library/bulk_ops.dart' show QuoteAsDraft;
@@ -128,13 +130,10 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<List<Work>> works({WorkKind? kind, String query = ''}) async {
-    final q = query.trim().toLowerCase();
     return [
       for (final w in _works.values)
         if ((kind == null || w.kind == kind) &&
-            (q.isEmpty ||
-                w.title.toLowerCase().contains(q) ||
-                w.creator.toLowerCase().contains(q)))
+            (query.trim().isEmpty || workMatches(w, query)))
           w,
     ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
   }

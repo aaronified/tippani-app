@@ -34,6 +34,36 @@ void main() {
   );
 
   group('works', () {
+    test('search reads the series, cast, genres, publisher and ISBN, not only the title and maker', () async {
+      final w = await store.addWork(
+        const WorkDraft(title: 'Sapiens', creator: 'Yuval Noah Harari'),
+      );
+      await store.setWorkDetails(
+        w.id,
+        const WorkDetails(
+          series: 'Trojan Cycle',
+          subtitle: 'A Brief History',
+          genres: ['history'],
+          publisher: 'Harper',
+          isbn: '9780062316097',
+          cast: [CastMember(character: 'Narrator', actor: 'Derek Perkins')],
+        ),
+      );
+      for (final q in [
+        'trojan',
+        'brief',
+        'HISTORY',
+        'harp',
+        '0062316',
+        'perkins',
+      ]) {
+        expect((await store.works(query: q)).map((x) => x.id), [
+          w.id,
+        ], reason: q);
+      }
+      expect(await store.works(query: 'zebra'), isEmpty);
+    });
+
     test('a work is kept with its title, creator, year and kind', () async {
       final w = await store.addWork(
         const WorkDraft(

@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Search shows why a result matched: the letters you typed are marked in titles, makers and quotes, and when the match is somewhere the card does not show (a later author in a long list, a series, a note, a translation, who said it, a tag) one line under the card names that field and the part of it around the match, for example "Series Trojan Cycle". Searching works now also reads the subtitle, series, cast, genres, publisher and ISBN, not only the title and maker. While you search, books of a series are not stacked, so each match shows on its own.
+
 ## [0.14.0] - 2026-11-29
 
 ### Changed

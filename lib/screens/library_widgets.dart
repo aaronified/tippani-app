@@ -1,3 +1,5 @@
+import 'match_text.dart';
+import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
 import '../people/face_stack.dart';
 import 'quote_chips_row.dart';
@@ -38,7 +40,12 @@ class QuoteTile extends StatelessWidget {
     this.omitAuthor = false,
     this.onLongPress,
     this.selected = false,
+    this.highlight = '',
   });
+
+  /// What the reader searched for; marked in the words, the work's title and the line under it, with a line of
+  /// its own for a match in a place the card does not show (the note, the translation, who said it, a tag).
+  final String highlight;
 
   final Quote quote;
   final Work? work;
@@ -111,8 +118,10 @@ class QuoteTile extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: matchText(
+              context,
               quote.text,
+              highlight,
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
               style: quoteStyle(context, size: 17, language: quote.language),
@@ -187,15 +196,19 @@ class QuoteTile extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            matchText(
+                              context,
                               work?.title ?? context.tr('app.quote_card.note'),
+                              highlight,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: text.titleSmall,
                             ),
                             if (where.isNotEmpty)
-                              Text(
+                              matchText(
+                                context,
                                 where,
+                                highlight,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.bodySmall?.copyWith(
@@ -225,6 +238,11 @@ class QuoteTile extends StatelessWidget {
                       ),
                       star,
                     ],
+                  ),
+                if (hiddenQuoteMatch(quote, work, highlight) case final line?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(17, 8, 8, 0),
+                    child: MatchLineText(line: line, query: highlight),
                   ),
                 if (chips)
                   Padding(
@@ -429,7 +447,11 @@ class WorkTile extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.forms,
+    this.highlight = '',
   });
+
+  /// What the reader searched for; marked in the title and the maker, with a line for a match the tile hides.
+  final String highlight;
 
   final Work work;
   final VoidCallback onTap;
@@ -477,8 +499,10 @@ class WorkTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      matchText(
+                        context,
                         work.title,
+                        highlight,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
@@ -497,8 +521,10 @@ class WorkTile extends StatelessWidget {
                               creditNames(work.creator).isNotEmpty)
                             const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
+                            child: matchText(
+                              context,
                               meta,
+                              highlight,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -508,6 +534,11 @@ class WorkTile extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (hiddenWorkMatch(work, highlight) case final line?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: MatchLineText(line: line, query: highlight),
+                        ),
                       const SizedBox(height: 8),
                       if (forms != null) ...[
                         WorkFormsRow(work: work, forms: forms!),
