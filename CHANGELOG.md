@@ -17,6 +17,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Icons sit in the middle of their space: every icon was drawn pressed to the left edge of its box (a chevron up to 8 dp, the three-dots menu 10 dp), so rows of icons looked uneven and none lined up with its neighbours or its text. The icon fonts now place each icon where it was drawn.
 - Audiobook bookmarks you cannot find or finish: a bookmark waiting for its words now shows on the Imports tab of Import and checks, where before the only way in was a card that appears only when imported quotes are waiting to be okayed. A clip that has no words yet now says why (the phone's speech service cannot read saved audio, it can only work online and that is switched off, there is no speech model for the book's language, and so on) instead of one general sentence.
 
 ## [0.14.0] - 2026-11-29

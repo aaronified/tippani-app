@@ -23,6 +23,27 @@ def camel(name: str) -> str:
     return parts[0] + ''.join(p[:1].upper() + p[1:] for p in parts[1:])
 
 
+def fix_bearings(font: TTFont) -> int:
+    """Sets each glyph's left side bearing (hmtx) to where its outline really starts.
+
+    Tabler's glyphs sit centred in a 24 unit box, but the subsetter leaves every left side bearing at 0 while the
+    outlines start 0.03 to 0.41 em in. A renderer places a glyph so its outline starts at the stated bearing, so
+    every icon was drawn flush left in its box (a chevron 8 dp left of centre). Returns how many glyphs changed.
+    """
+    glyf, hmtx = font['glyf'], font['hmtx']
+    changed = 0
+    for name in font.getGlyphOrder():
+        g = glyf[name]
+        if g.numberOfContours == 0:
+            continue
+        g.recalcBounds(glyf)
+        adv, lsb = hmtx[name]
+        if lsb != g.xMin:
+            hmtx[name] = (adv, g.xMin)
+            changed += 1
+    return changed
+
+
 def main() -> None:
     pkg = Path(sys.argv[1])
     fonts = pkg / 'dist' / 'fonts'
@@ -57,6 +78,7 @@ def main() -> None:
         s = subset.Subsetter(opts)
         s.populate(unicodes=cps)
         s.subset(font)
+        fix_bearings(font)
         buf = io.BytesIO()
         font.save(buf)
         dest.write_bytes(buf.getvalue())

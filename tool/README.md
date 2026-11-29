@@ -4,6 +4,7 @@ Scripts the build and the owner run by hand. None of them ships in the app.
 
 - `gen_l10n.dart`: turns the word files in `assets/l10n/` into `lib/l10n/*.g.dart`. Run `dart run tool/gen_l10n.dart` after editing `app.en.txt` or `app.bn.txt`.
 - `gen_tabler.py`: cuts the two small icon fonts in `assets/fonts/tabler/` and writes `lib/theme/tabler.dart` (`Ti`) from the full Tabler Icons set (MIT). Run `python tool/gen_tabler.py <folder of the unpacked @tabler/icons-webfont package>`; the version used is 3.51.0. See [ADR-0038](../docs/wiki/ADR-0038-Every-Symbol-Comes-From-Tabler-Icons.md).
+- `fix_tabler_bearings.py`: sets each icon's left side bearing to where its outline starts, in the two fonts already in `assets/fonts/tabler/`; needs no Tabler package. `gen_tabler.py` does the same on a fresh cut. Without it every icon is drawn flush left in its box. Checked by `tools/test_icon_fonts.py`.
 - `tabler_icons.txt`: the icons the app draws, by Tabler's names (`name`, or `name filled`). Add a line to add an icon.
 - `preview/`: a small app entry point for looking at a screen on its own.
 - `gen_speed_icons.py`: draws the seven playback-speed icons (`ic_speed_050` to `ic_speed_200`, "0.5x" to "2x") as vector drawables from Inter Bold, for the speed button in Android Auto and the notification. Run `python tool/gen_speed_icons.py`; the list of speeds is `SpeedSteps` in `ListenMath.kt`.
