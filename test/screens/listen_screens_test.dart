@@ -82,6 +82,41 @@ void main() {
       expect(find.text('1x'), findsOneWidget);
     });
 
+    testWidgets(
+      'the five controls share one centre line, the labels under it',
+      (t) async {
+        await show(t, PlayerScreen(kit: kit));
+        await loaded(t);
+        double mid(String tip) => t.getCenter(find.byTooltip(tip)).dy;
+        final line = mid('Pause');
+        for (final tip in [
+          'Previous chapter',
+          'Jump back',
+          'Jump forward',
+          'Next chapter',
+        ]) {
+          expect(mid(tip), closeTo(line, 0.5), reason: tip);
+        }
+        // the amount is written below the glyph's centre, and does not move it
+        for (final label in t.widgetList<Text>(find.text('10s'))) {
+          expect(label.data, '10s');
+        }
+        expect(t.getCenter(find.text('10s').first).dy, greaterThan(line + 10));
+      },
+    );
+
+    testWidgets('the top row is one row: collapse, the method and the menu', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      final a = t.getCenter(find.byKey(const ValueKey('player-collapse'))).dy;
+      final b = t.getCenter(find.byKey(const ValueKey('player-method'))).dy;
+      final c = t.getCenter(find.byKey(const ValueKey('player-more'))).dy;
+      expect(b, closeTo(a, 0.5));
+      expect(c, closeTo(a, 0.5));
+    });
+
     testWidgets('pause, jump and chapter buttons drive the native player', (
       t,
     ) async {
@@ -280,6 +315,32 @@ void main() {
       await t.tap(find.byTooltip('Pause'));
       expect(backend.methods.last, 'pause');
     });
+  });
+
+  group('the mini player layout', () {
+    testWidgets(
+      'cover, buttons and play share a line, the title stops short of them',
+      (t) async {
+        await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+        await loaded(t);
+        final cover = t.getCenter(find.byKey(const ValueKey('mini-cover'))).dy;
+        final play = t.getCenter(find.byKey(const ValueKey('mini-play'))).dy;
+        final back = t.getCenter(find.byTooltip('Jump back')).dy;
+        final fwd = t.getCenter(find.byTooltip('Jump forward')).dy;
+        expect(play, closeTo(cover, 0.5));
+        expect(back, closeTo(cover, 0.5));
+        expect(fwd, closeTo(cover, 0.5));
+        // the title area ends before the first button starts
+        final title = t.getRect(find.text('Yuval Noah Harari'));
+        expect(
+          title.right,
+          lessThanOrEqualTo(t.getRect(find.byTooltip('Jump back')).left),
+        );
+        // no dead black under the bar: the block is as tall as its content
+        final block = t.getSize(find.byType(MiniPlayer));
+        expect(block.height, lessThan(120));
+      },
+    );
   });
 
   group('where you are in a book', () {
