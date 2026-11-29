@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/player_state.dart';
+import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_sheets.dart';
@@ -20,20 +20,10 @@ Future<void> openPlayer(BuildContext context, ListenKit kit) =>
       ),
     );
 
-// The Audiobookshelf app's dark theme, value for value (assets/tailwind.css and AudioPlayer.vue in
-// advplyr/audiobookshelf-app). The player does not take the phone's colours: it is that app's, as the owner asked.
-const _fg = Color(0xFFE6EDF3);
-const _fgMuted = Color(0xFF8E9399);
-const _trackBase = Color(0x806B7280); // track at 50%
-const _trackCursor = Color(0xFFE5E7EB);
-const _success = Color(0xFF4CAF50);
-const _shade = Color(0xFF262626);
-const _playIcon = Color(0xFF232323); // --color-primary
-const _mono = 'monospace';
-
-/// The full-screen player, laid out as the Audiobookshelf app's: the screen is the cover's average colour under a
-/// fade to dark; the cover sits above the middle with the title and author under it; then the whole-book bar, the
-/// chapter bar, the five controls and the row of bookmark, speed, sleep timer and chapters. All sizes are that app's.
+/// The full-screen player, laid out and sized as the Audiobookshelf app's, in its black theme: a black screen, the
+/// square cover above the middle with the title and author under it, the whole-book bar when both bars are on, the
+/// chapter bar with its times above it, the five controls (the play button takes the cover's average colour) and the
+/// row of bookmark, speed, sleep timer and chapters.
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.kit});
 
@@ -107,29 +97,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
         _readColour(s.coverUrl);
         return Scaffold(
-          backgroundColor: _cover.color,
+          backgroundColor: absBlack,
           body: GestureDetector(
             // a swipe down of more than 100 px closes it to the mini player
             onVerticalDragEnd: (d) {
               if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
             },
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // --gradient-audio-player: clear at the top, the dark grey from 80% down
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x00000000), _shade],
-                      stops: [0, 0.8],
-                    ),
-                  ),
-                ),
-                SafeArea(child: _screen(context, s)),
-              ],
-            ),
+            child: SafeArea(child: _screen(context, s)),
           ),
         );
       },
@@ -142,23 +116,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final w = box.maxWidth;
         final h = box.maxHeight;
         final landscape = w > h;
-        // the cover: that app's fullscreenBookCoverWidth, with its standard 1:1.6 box
-        const ratio = 1.6;
+        // the cover: that app's fullscreenBookCoverWidth for a square cover; audiobook covers are square here,
+        // while the library and the work pages keep the book's own shape
         double coverW;
         if (!landscape) {
-          final side = 20 + (w - 20) * 0.375;
-          coverW = w - side;
-          if (coverW * ratio > h - 400) coverW = (h - 400) / ratio;
+          coverW = w - 20;
+          if (coverW > h - 400) coverW = h - 400;
         } else {
-          coverW = 190 * ((h - 200) / 651);
+          coverW = 260 * ((h - 200) / 651);
         }
         coverW = math.max(coverW, 60);
-        final coverH = coverW * ratio;
+        final coverH = coverW;
         final x0 = landscape ? w / 2 : 0.0;
         final colW = landscape ? w / 2 : w;
         final prefs = widget.kit.prefs;
-        final light = _cover.isLight;
-        final topInk = light ? const Color(0xBF000000) : _fg;
+        final local = s.playMethod == 'local';
 
         final pad = math.max(0.0, (260 - coverH) / 260 * 40);
         final titleSize = landscape
@@ -168,6 +140,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ? 16.0
             : (coverH / 260 * 16).clamp(9.6, 16.0);
         final ch = s.chapter;
+        final pos = widget.kit.player.position;
 
         return Stack(
           children: [
@@ -179,10 +152,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onTap: () => Navigator.of(context).pop(),
                 child: Tooltip(
                   message: context.tr('app.listen.collapse'),
-                  child: Icon(
+                  child: const Icon(
                     Icons.keyboard_arrow_down,
                     size: 48,
-                    color: topInk,
+                    color: absFg,
                   ),
                 ),
               ),
@@ -197,7 +170,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 style: TextStyle(
                   fontSize: 10,
                   letterSpacing: 1.5,
-                  color: topInk.withValues(alpha: 0.75),
+                  color: absFg.withValues(alpha: 0.75),
                 ),
               ),
             ),
@@ -208,7 +181,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onTap: () => showPlayerSettingsSheet(context, widget.kit),
                 child: Tooltip(
                   message: context.tr('app.listen.player_settings'),
-                  child: Icon(Icons.more_vert, size: 30, color: topInk),
+                  child: const Icon(Icons.more_vert, size: 30, color: absFg),
                 ),
               ),
             ),
@@ -261,7 +234,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
               ),
-            // title and author, under the cover
+            // title and author, under the cover; the title scrolls when it is too long
             Positioned(
               left: landscape ? x0 : w * 0.1,
               width: landscape ? colW : w * 0.8,
@@ -269,15 +242,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    ch?.title.isNotEmpty == true ? ch!.title : s.title,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _fg,
-                      fontSize: titleSize,
-                      height: 1.5,
+                  SizedBox(
+                    height: titleSize * 1.5,
+                    child: AbsMarquee(
+                      text: ch?.title.isNotEmpty == true ? ch!.title : s.title,
+                      style: TextStyle(
+                        color: absFg,
+                        fontSize: titleSize,
+                        height: 1.5,
+                      ),
                     ),
                   ),
                   if (s.author.isNotEmpty)
@@ -287,7 +260,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _fg.withValues(alpha: 0.75),
+                        color: absFg.withValues(alpha: 0.75),
                         fontSize: authorSize,
                         height: 1.2,
                       ),
@@ -303,25 +276,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 bottom: 215,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _timesAndBar(
-                    left: clock(
-                      atSpeed(
-                        widget.kit.player.position,
-                        s.speed,
-                        scale: prefs.scaleBySpeed,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            clock(
+                              atSpeed(pos, s.speed, scale: prefs.scaleBySpeed),
+                            ),
+                            style: absTime,
+                          ),
+                          Text(
+                            '-${clock(atSpeed(s.duration - pos, s.speed, scale: prefs.scaleBySpeed))}',
+                            style: absTime,
+                          ),
+                        ],
                       ),
-                    ),
-                    right:
-                        '-${clock(atSpeed(s.duration - widget.kit.player.position, s.speed, scale: prefs.scaleBySpeed))}',
-                    fraction: (widget.kit.player.position / s.duration).clamp(
-                      0.0,
-                      1.0,
-                    ),
-                    height: 4,
+                      AbsBar(
+                        played: (pos / s.duration).clamp(0.0, 1.0),
+                        ready: local ? 1 : 0,
+                        height: 4,
+                      ),
+                    ],
                   ),
                 ),
               ),
-            // the lower block: chapter bar at its top, then the controls and the bottom row
+            // the lower block: the chapter bar at its top
             Positioned(
               left: x0,
               width: colW,
@@ -329,7 +312,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               height: 200,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: _chapterBar(context, s),
+                child: _chapterBar(context, s, local),
               ),
             ),
             Positioned(
@@ -350,44 +333,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// The times above a rounded bar, as that app draws them: monospace 0.8rem, the bar 4 or 6 high.
-  Widget _timesAndBar({
-    required String left,
-    required String right,
-    required double fraction,
-    required double height,
-  }) {
-    const timeStyle = TextStyle(fontFamily: _mono, fontSize: 12.8, color: _fg);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(left, style: timeStyle),
-            Text(right, style: timeStyle),
-          ],
-        ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(height),
-          child: SizedBox(
-            height: height,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: ColoredBox(color: _trackBase)),
-                FractionallySizedBox(
-                  widthFactor: fraction,
-                  child: const ColoredBox(color: _trackCursor),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _chapterBar(BuildContext context, PlayerState s) {
+  Widget _chapterBar(BuildContext context, PlayerState s, bool local) {
     final kit = widget.kit;
     final prefs = kit.prefs;
     final pos = kit.player.position;
@@ -403,7 +349,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final elapsed = atSpeed(inBar, s.speed, scale: scale);
     final remaining = atSpeed(barLength - inBar, s.speed, scale: scale);
     final fraction = barLength <= 0 ? 0.0 : (inBar / barLength).clamp(0.0, 1.0);
-    const timeStyle = TextStyle(fontFamily: _mono, fontSize: 12.8, color: _fg);
     return Align(
       alignment: Alignment.topCenter,
       child: LayoutBuilder(
@@ -412,77 +357,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
               (dx / box.maxWidth).clamp(0.0, 1.0) * barLength;
           return Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(clock(elapsed), style: timeStyle),
-                  Text('-${clock(remaining)}', style: timeStyle),
+                  Text(clock(elapsed), style: absTime),
+                  Text('-${clock(remaining)}', style: absTime),
                 ],
               ),
-              // the bar is 6 high; its touch target is the 28 the thumb has in that app
-              GestureDetector(
-                key: const ValueKey('player-bar'),
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: barLength <= 0
-                    ? null
-                    : (d) =>
-                          setState(() => _drag = toSeconds(d.localPosition.dx)),
-                onHorizontalDragUpdate: barLength <= 0
-                    ? null
-                    : (d) =>
-                          setState(() => _drag = toSeconds(d.localPosition.dx)),
-                // the book moves on release, not while dragging
-                onHorizontalDragEnd: barLength <= 0
-                    ? null
-                    : (_) {
-                        final to = _drag ?? inBar;
-                        setState(() => _drag = null);
-                        kit.player.seek(barStart + to);
-                      },
-                onTapUp: barLength <= 0
-                    ? null
-                    : (d) => kit.player.seek(
-                        barStart + toSeconds(d.localPosition.dx),
-                      ),
-                child: SizedBox(
-                  height: 28,
-                  child: Stack(
-                    alignment: Alignment.centerLeft,
-                    clipBehavior: Clip.none,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(
-                          height: 6,
-                          child: Stack(
-                            children: [
-                              const Positioned.fill(
-                                child: ColoredBox(color: _trackBase),
-                              ),
-                              FractionallySizedBox(
-                                widthFactor: fraction,
-                                child: const ColoredBox(color: _trackCursor),
-                              ),
-                            ],
-                          ),
+              // the bar is 6 high and sits right under the times; its touch target is the 28 the thumb has in
+              // that app, which reaches 11 above and below it
+              Transform.translate(
+                offset: const Offset(0, -11),
+                child: GestureDetector(
+                  key: const ValueKey('player-bar'),
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: barLength <= 0
+                      ? null
+                      : (d) => setState(
+                          () => _drag = toSeconds(d.localPosition.dx),
                         ),
-                      ),
-                      Positioned(
-                        left: (fraction * box.maxWidth - 7).clamp(
-                          0.0,
-                          math.max(0.0, box.maxWidth - 14),
+                  onHorizontalDragUpdate: barLength <= 0
+                      ? null
+                      : (d) => setState(
+                          () => _drag = toSeconds(d.localPosition.dx),
                         ),
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: const BoxDecoration(
-                            color: _trackCursor,
-                            shape: BoxShape.circle,
-                          ),
+                  // the book moves on release, not while dragging
+                  onHorizontalDragEnd: barLength <= 0
+                      ? null
+                      : (_) {
+                          final to = _drag ?? inBar;
+                          setState(() => _drag = null);
+                          kit.player.seek(barStart + to);
+                        },
+                  onTapUp: barLength <= 0
+                      ? null
+                      : (d) => kit.player.seek(
+                          barStart + toSeconds(d.localPosition.dx),
                         ),
+                  child: SizedBox(
+                    height: 28,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: AbsBar(
+                        played: fraction,
+                        ready: local ? 1 : 0,
+                        thumb: true,
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -497,9 +420,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final kit = widget.kit;
     final prefs = kit.prefs;
     final hasCh = s.hasChapters;
-    final light = _cover.isLight;
     final hasNext = hasCh && (s.chapterIndex + 1 < s.chapters.length);
     final busy = s.buffering;
+    // the icon is 30 wide in its column, as that app sets it, with the glyph drawn a little larger
     Widget jump(Widget icon, int seconds, VoidCallback onTap, String tip) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -511,12 +434,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox.square(dimension: 38.4, child: icon),
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: OverflowBox(
+                      maxWidth: 40,
+                      maxHeight: 40,
+                      child: icon,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     jumpLabel(seconds),
                     style: const TextStyle(
-                      color: _fg,
+                      color: absFg,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       height: 1.25,
@@ -535,7 +466,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             message: tip,
             child: Opacity(
               opacity: on && !busy ? 0.75 : 0.1,
-              child: Icon(icon, size: 32, color: _fg),
+              child: Icon(icon, size: 32, color: absFg),
             ),
           ),
         );
@@ -554,7 +485,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 () => kit.player.skipChapter(-1),
               ),
               jump(
-                const Icon(Icons.replay, size: 38.4, color: _fg),
+                const Icon(Icons.replay, size: 35, color: absFg),
                 prefs.jumpBack,
                 () => kit.player.jump(-prefs.jumpBack.toDouble()),
                 context.tr('app.listen.jump_back'),
@@ -565,48 +496,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     : context.tr('app.listen.play'),
                 child: GestureDetector(
                   onTap: kit.player.toggle,
-                  child: Container(
-                    width: 65,
-                    height: 65,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: _cover.color,
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x0D000000), blurRadius: 2),
-                      ],
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        if (!light)
-                          const Positioned.fill(
-                            child: ColoredBox(color: Color(0x33FFFFFF)),
-                          ),
-                        if (s.buffering)
-                          const SizedBox.square(
-                            dimension: 32,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              color: Colors.white,
-                            ),
-                          )
-                        else
-                          Icon(
-                            s.playing ? Icons.pause : Icons.play_arrow,
-                            size: 33.6,
-                            color: light ? _playIcon : Colors.white,
-                          ),
-                      ],
-                    ),
+                  child: PlayDisc(
+                    colour: _cover,
+                    size: 65,
+                    icon: s.playing ? Icons.pause : Icons.play_arrow,
+                    iconSize: 33.6,
+                    loading: s.buffering,
+                    margin: 16,
                   ),
                 ),
               ),
               jump(
                 Transform.flip(
                   flipX: true,
-                  child: const Icon(Icons.replay, size: 38.4, color: _fg),
+                  child: const Icon(Icons.replay, size: 35, color: absFg),
                 ),
                 prefs.jumpForward,
                 () => kit.player.jump(prefs.jumpForward.toDouble()),
@@ -651,7 +554,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ? Icons.bookmark_border
                       : Icons.bookmark,
                   size: 30,
-                  color: _fgMuted,
+                  color: absFgMuted,
                 ),
                 context.tr('app.listen.your_bookmarks'),
                 () => showBookmarksSheet(context, kit),
@@ -660,9 +563,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 Text(
                   speedLabel(s.speed),
                   style: const TextStyle(
-                    fontFamily: _mono,
+                    fontFamily: absMono,
                     fontSize: 21.6,
-                    color: _fgMuted,
+                    color: absFgMuted,
                   ),
                 ),
                 context.tr('app.listen.speed_title'),
@@ -680,9 +583,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ? '${(sleep / 60).ceil()}m'
                                 : '${sleep}s',
                             style: const TextStyle(
-                              fontFamily: _mono,
+                              fontFamily: absMono,
                               fontSize: 20,
-                              color: _success,
+                              color: absSuccess,
                             ),
                           ),
                         ),
@@ -697,7 +600,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: const Icon(
                     Icons.format_list_bulleted,
                     size: 30,
-                    color: _fg,
+                    color: absFg,
                   ),
                 ),
                 context.tr('app.listen.chapters'),
@@ -711,7 +614,62 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 }
 
-/// A cover in the box that app gives it: its own colour blurred behind, the picture whole in front.
+/// The play button as that app draws it: a disc in the cover's average colour, a 20% white wash on a dark one, the
+/// icon white on a dark disc and black on a light one.
+class PlayDisc extends StatelessWidget {
+  const PlayDisc({
+    super.key,
+    required this.colour,
+    required this.size,
+    required this.icon,
+    required this.iconSize,
+    this.loading = false,
+    this.margin = 0,
+  });
+
+  final CoverColor colour;
+  final double size, iconSize, margin;
+  final IconData icon;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      margin: EdgeInsets.symmetric(horizontal: margin),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colour.color,
+        shape: BoxShape.circle,
+        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2)],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (!colour.isLight)
+            const Positioned.fill(child: ColoredBox(color: Color(0x33FFFFFF))),
+          if (loading)
+            SizedBox.square(
+              dimension: size / 2,
+              child: const CircularProgressIndicator(
+                strokeWidth: 3,
+                color: Colors.white,
+              ),
+            )
+          else
+            Icon(
+              icon,
+              size: iconSize,
+              color: colour.isLight ? absBlack : Colors.white,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A cover in its box: the picture fills the square, as that app draws it.
 class _CoverBox extends StatelessWidget {
   const _CoverBox({
     required this.url,
@@ -725,28 +683,15 @@ class _CoverBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = const ColoredBox(color: Color(0xFF2E2F2F));
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: url.isEmpty
-          ? placeholder
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                  child: Image.network(
-                    url,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => placeholder,
-                  ),
-                ),
-                Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ],
+          ? const ColoredBox(color: Color(0xFF1A1A1A))
+          : Image.network(
+              url,
+              fit: contain ? BoxFit.contain : BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF1A1A1A)),
             ),
     );
   }
@@ -780,7 +725,7 @@ class _Moon extends CustomPainter {
         ..strokeWidth = 2 * k
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = _fgMuted,
+        ..color = absFgMuted,
     );
   }
 

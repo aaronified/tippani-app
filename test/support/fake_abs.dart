@@ -52,6 +52,9 @@ class FakeAbs {
     'tippani://oauth/abs',
   ];
 
+  /// Set when the listener took the book off Continue listening, or reset its progress.
+  bool hiddenFromContinue = false, progressReset = false;
+
   final bookmarks = <int, Map<String, Object?>>{};
   final sessions = <String, Map<String, Object?>>{};
 
@@ -249,6 +252,45 @@ class FakeAbs {
         'page': page,
       });
     }
+    if (path == '/api/libraries/lib-1/personalized') {
+      return _json([
+        {
+          'id': 'continue-listening',
+          'type': 'book',
+          'entities': hiddenFromContinue ? <Object?>[] : [book],
+        },
+      ]);
+    }
+    if (path == '/api/me/progress/pr-1/remove-from-continue-listening') {
+      hiddenFromContinue = true;
+      return http.Response('OK', 200);
+    }
+    if (path == '/api/me/progress/pr-1' && req.method == 'DELETE') {
+      progressReset = true;
+      hiddenFromContinue = true;
+      return http.Response('OK', 200);
+    }
+    if (path == '/api/me/listening-sessions') {
+      return _json({
+        'total': 1,
+        'numPages': 1,
+        'page': 0,
+        'itemsPerPage': 20,
+        'sessions': [
+          {
+            'id': 'ls-1',
+            'libraryItemId': 'li-1',
+            'displayTitle': 'Sapiens',
+            'displayAuthor': 'Yuval Noah Harari',
+            'timeListening': 1500,
+            'startTime': 100,
+            'currentTime': 1600,
+            'startedAt': 1700000000000,
+            'deviceInfo': {'clientName': 'Audiobookshelf'},
+          },
+        ],
+      });
+    }
     if (path == '/api/me/items-in-progress') {
       return _json({
         'libraryItems': [book],
@@ -305,6 +347,7 @@ class FakeAbs {
         'bookmarks': bookmarks.values.toList(),
         'mediaProgress': [
           {
+            'id': 'pr-1',
             'libraryItemId': 'li-1',
             'currentTime': 30.5,
             'duration': 1147.6,

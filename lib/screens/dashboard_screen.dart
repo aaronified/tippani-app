@@ -415,8 +415,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (_pendingImports > 0 && widget.onOpenImports != null)
             _importsCard(context),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
-          _dailyCard(context),
-          _practiceCard(context),
+          _quizCard(context),
           if (_scores != null && _scores!.states.total > 0)
             _states(context, _scores!),
           _shuffleSection(context),
@@ -641,7 +640,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _dailyCard(BuildContext context) {
+  /// One card for both ways of being quizzed: today's quiz on top, then Practice under a rule.
+  Widget _quizCard(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: SurfaceCard(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _dailyPart(context),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Divider(height: 1),
+              ),
+              _practicePart(context),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The inside of the daily part of the quiz card.
+  Widget _dailyPart(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final s = _scores;
@@ -732,116 +755,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       );
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Ti.bolt, color: scheme.primary, size: 20),
-                  const SizedBox(width: 6),
-                  Text(
-                    context.tr('app.dashboard.daily_quiz'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (s != null && s.streak > 0)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Ti.flame, size: 18),
-                      label: Text(
-                        context.tr('app.dashboard.streak_day_streak', {
-                          'streak': s.streak,
-                        }),
-                      ),
-                    ),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Ti.bolt, color: scheme.primary, size: 20),
+            const SizedBox(width: 6),
+            Text(
+              context.tr('app.dashboard.daily_quiz'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
               ),
-              const SizedBox(height: 10),
-              body,
-            ],
-          ),
+            ),
+            const Spacer(),
+            if (s != null && s.streak > 0)
+              Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Ti.flame, size: 18),
+                label: Text(
+                  context.tr('app.dashboard.streak_day_streak', {
+                    'streak': s.streak,
+                  }),
+                ),
+              ),
+          ],
         ),
-      ),
+        const SizedBox(height: 10),
+        body,
+      ],
     );
   }
 
-  Widget _practiceCard(BuildContext context) {
+  /// The inside of the practice part of the quiz card.
+  Widget _practicePart(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final s = _scores;
     final available = widget.quiz.available;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Ti.barbell, color: scheme.primary, size: 20),
-                  const SizedBox(width: 6),
-                  Text(
-                    context.tr('app.dashboard.practice'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    context.tr('home.practice.unlimited.label'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Ti.barbell, color: scheme.primary, size: 20),
+            const SizedBox(width: 6),
+            Text(
+              context.tr('app.dashboard.practice'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
               ),
-              const SizedBox(height: 8),
-              Text(
-                s != null && s.practiceAnswered > 0
-                    ? '${s.practiceGot} of ${s.practiceAnswered} recalled'
-                    : context.tr(
-                        'app.dashboard.go_through_your_library_as_long',
-                      ),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            ),
+            const Spacer(),
+            Text(
+              context.tr('home.practice.unlimited.label'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: available
-                        ? () => _play(QuizMode.practice)
-                        : null,
-                    icon: const Icon(Ti.playerPlayFilled),
-                    label: Text(context.tr('home.practice.start.label')),
-                  ),
-                  if (s != null && s.practiceAnswered > 0) ...[
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: _resetPractice,
-                      child: Text(context.tr('app.dashboard.reset_score')),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          s != null && s.practiceAnswered > 0
+              ? '${s.practiceGot} of ${s.practiceAnswered} recalled'
+              : context.tr('app.dashboard.go_through_your_library_as_long'),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: available ? () => _play(QuizMode.practice) : null,
+              icon: const Icon(Ti.playerPlayFilled),
+              label: Text(context.tr('home.practice.start.label')),
+            ),
+            if (s != null && s.practiceAnswered > 0) ...[
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: _resetPractice,
+                child: Text(context.tr('app.dashboard.reset_score')),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 

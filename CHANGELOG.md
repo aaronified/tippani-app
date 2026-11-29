@@ -11,6 +11,24 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- The player matches the Audiobookshelf app's black theme exactly: a black screen, a square cover above the middle, the title scrolling when it is too long, the whole-book and chapter bars with their times above them, the jump icons and the bottom row at that app's sizes, and a play button in the cover's average colour. The mini player above the tabs is that app's minimised player too: the cover, the title and author, the jump and play buttons, the times and a thin bar.
+- Chapter lists show where each chapter starts and how long it is, both, on the book page and in the player.
+- Daily quiz and Practice are one card on Home: today's quiz on top, Practice under a rule.
+- Home's Continue listening now shows the server's own list, so a book you take off it stays off in every Audiobookshelf app.
+
+### Added
+
+- Remove from currently playing and Reset progress, beside Resume and Play: press and hold a book on Home, or use the menu on the book page. Both are done on your Audiobookshelf server. Reset asks first, and also takes the book off currently playing.
+- Listening history: Server, Audiobookshelf, Listening history lists every session your server has kept, including those from other apps and from before this one, with the day, how long you listened and where in the book it went from and to.
+
+### Fixed
+
+- Audiobookshelf covers no longer go blank again about two seconds after they are fetched. A sync with the Tippani server had been putting the server's "no cover" over the picture the phone had just kept.
+
+## [0.12.1] - 2026-11-29
+
+### Changed
+
 - The player looks like the Audiobookshelf app's: the screen takes the cover's average colour under a fade to dark, the cover sits above the middle with the title and author under it, the bars show their times above them in a monospace face, the five controls and the bottom row use that app's icons and sizes, and the play button takes the cover's colour. It has Audiobookshelf's own greys instead of the phone's colours, and the Direct play label is in capitals. The bar has no buffered stretch yet. A title too long for one line is cut with dots where that app scrolls it.
 - A work's page is more compact, for books, audiobooks, films, shows and games alike: the cover sits beside the title, the year and the author, with your stars and the heart under the author. The shelf button and the forms you have sit on one row under it. The forms are small icon tiles (audiobook, book file, video, quotes with how many), each with a tick in the corner when it is on this phone or a cloud when it needs the server; press and hold a tile for its name.
 - Shelf status is one button: it says where you are ("Reading · 40%") and opens a sheet with the choices, the progress bar and your reads.

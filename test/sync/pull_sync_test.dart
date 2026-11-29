@@ -230,6 +230,21 @@ void main() {
     },
   );
 
+  test(
+    'a cover the phone holds and the server has none for is kept by a pull',
+    () async {
+      final r = await rig();
+      final g = await agreed(r);
+      await r.lib.setWorkCover(g.work.id, '0123456789abcdef.webp');
+      await r.pull.sync();
+      expect(
+        (await r.lib.work(g.work.id))!.cover,
+        '0123456789abcdef.webp',
+        reason: 'the server has no cover for it, which is not a removal',
+      );
+    },
+  );
+
   test('what the phone just pushed is not a conflict, a change or anything: both sides agree', () async {
     final r = await rig();
     await agreed(r);

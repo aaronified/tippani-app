@@ -356,7 +356,12 @@ class PullSync {
           t.worksAdded++;
           continue;
         }
-        if (w.cover != cover) await _store.setWorkCover(w.id, cover);
+        // A cover the phone holds and the server has none for (one fetched from Audiobookshelf, say) is kept: the
+        // server's "no cover" is not a removal, and taking it would blank the picture a moment after it arrived.
+        // A cover the reader removes through the app is cleared on the phone by that very action.
+        if (w.cover != cover && !(cover.isEmpty && w.cover.isNotEmpty)) {
+          await _store.setWorkCover(w.id, cover);
+        }
         await _keepShelf(w, row);
         final lf = workFields(w);
         final lfp = fingerprint(lf);
