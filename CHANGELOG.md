@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-29
+
 ### Changed
 
 - Android Auto: the small player now shows Rewind and Bookmark, the two buttons it has room for; Fast-forward and the speed button are in the overflow. The speed button's picture is the speed itself (0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x), so the level can be read at a glance, and the button steps through those speeds. The notification and car icons are now white, so they show on a dark car screen.
