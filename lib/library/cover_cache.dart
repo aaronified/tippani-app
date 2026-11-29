@@ -9,6 +9,7 @@ import '../api/api_client.dart';
 import '../app_controller.dart';
 import '../sync/fingerprint.dart';
 import 'models.dart';
+import 'poster.dart';
 
 /// Where a work's cover picture comes from. An interface so a test can stand in for the server and the disk.
 abstract class CoverSource {
@@ -225,12 +226,11 @@ class _WorkCoverState extends State<WorkCover> {
         if (file == null) return widget.fallback;
         return ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: Image.file(
-            file,
+          child: Poster(
+            file: file,
             width: widget.width,
             height: widget.height,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => widget.fallback,
+            fallback: widget.fallback,
           ),
         );
       },

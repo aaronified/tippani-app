@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Square covers keep their whole picture: an Audiobookshelf cover in a library list, a grid or a work page is no longer cropped to the tall poster shape. It sits whole in the middle, and above and below it the cover's own top and bottom edges are mirrored outward and blurred.
+
+### Added
+
+- Groups fold shut: once Boards or a work's quotes are grouped, press a heading to fold its works or quotes away and press it again to open them. The arrow beside the count shows which. Changing the grouping opens them all again.
+
 ## [0.12.2] - 2026-11-29
 
 ### Changed

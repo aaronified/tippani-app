@@ -258,6 +258,24 @@ void main() {
       );
     });
 
+    testWidgets('a group folds shut and open again from its heading', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('works-group')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Decade').last);
+      await tester.pumpAndSettle();
+      final before = find.byType(WorkTile).evaluate().length;
+      await tester.tap(find.byKey(const ValueKey('works-group-1960s')));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkTile).evaluate().length, lessThan(before));
+      expect(find.text('1960s'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('works-group-1960s')));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkTile).evaluate().length, before);
+    });
+
     testWidgets('covers: the grid shows every work, and one opens', (
       tester,
     ) async {

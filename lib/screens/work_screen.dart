@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
 import '../sync/auto_sync.dart';
@@ -83,6 +84,9 @@ class _WorkScreenState extends State<WorkScreen> {
   bool _byPosition = true;
   bool _reverse = false;
   QuoteGroup _group = QuoteGroup.chapter;
+
+  /// The quote groups folded shut, by heading key; cleared when the grouping changes.
+  final _folded = <String>{};
 
   /// The quotes selected (by id); empty: not selecting.
   final _picked = <int>{};
@@ -929,7 +933,10 @@ class _WorkScreenState extends State<WorkScreen> {
                               values: QuoteGroup.values,
                               value: _group,
                               label: (v) => context.tr(v.label),
-                              onPicked: (v) => setState(() => _group = v),
+                              onPicked: (v) => setState(() {
+                                _group = v;
+                                _folded.clear();
+                              }),
                             ),
                             const SizedBox(width: 16),
                           ],
@@ -956,29 +963,25 @@ class _WorkScreenState extends State<WorkScreen> {
                   ),
                 for (final s in sections) ...[
                   if (_heading(s.key).isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Row(
-                        children: [
-                          if (_group == QuoteGroup.colour) ...[
-                            CircleAvatar(
+                    GroupHeader(
+                      key: ValueKey('quote-group-${s.key}'),
+                      title: _heading(s.key),
+                      count: _group == QuoteGroup.chapter
+                          ? null
+                          : s.quotes.length,
+                      collapsed: _folded.contains(s.key),
+                      onToggle: () => setState(() {
+                        if (!_folded.remove(s.key)) _folded.add(s.key);
+                      }),
+                      leading: _group == QuoteGroup.colour
+                          ? CircleAvatar(
                               radius: 6,
                               backgroundColor: quoteColour(s.key),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: Text(
-                              _heading(s.key),
-                              style: text.titleMedium,
-                            ),
-                          ),
-                          if (_group != QuoteGroup.chapter)
-                            Text('${s.quotes.length}', style: text.labelMedium),
-                        ],
-                      ),
+                            )
+                          : null,
                     ),
-                  for (final q in s.quotes) _tile(q),
+                  if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
+                    for (final q in s.quotes) _tile(q),
                 ],
               ],
             ),
