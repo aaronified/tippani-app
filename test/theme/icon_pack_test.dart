@@ -11,8 +11,9 @@ void main() {
       for (final m in RegExp(r'\bIcons\.\w+').allMatches(text)) {
         bad.add('${f.path}: ${m.group(0)}');
       }
-      if (text.contains('CupertinoIcons.'))
+      if (text.contains('CupertinoIcons.')) {
         bad.add('${f.path}: CupertinoIcons');
+      }
     }
     expect(bad, isEmpty);
   });
