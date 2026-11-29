@@ -145,41 +145,57 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
         return Stack(
           children: [
-            // collapse, method, more
+            // collapse, method, more: one row, each on its middle line
             Positioned(
               top: 16,
               left: 16,
-              child: GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                child: Tooltip(
-                  message: context.tr('app.listen.collapse'),
-                  child: const Icon(Ti.chevronDown, size: 48, color: absFg),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 16,
-              left: 0,
-              right: 0,
-              child: Text(
-                _methodLabel(context, s.playMethod).toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                  color: absFg.withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 24,
               right: 16,
-              child: GestureDetector(
-                onTap: () => showPlayerSettingsSheet(context, widget.kit),
-                child: Tooltip(
-                  message: context.tr('app.listen.player_settings'),
-                  child: const Icon(Ti.dotsVertical, size: 30, color: absFg),
-                ),
+              height: 48,
+              child: Row(
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Tooltip(
+                      message: context.tr('app.listen.collapse'),
+                      child: const SizedBox(
+                        key: ValueKey('player-collapse'),
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(Ti.chevronDown, size: 40, color: absFg),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _methodLabel(context, s.playMethod).toUpperCase(),
+                      key: const ValueKey('player-method'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        letterSpacing: 1.5,
+                        color: absFg.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showPlayerSettingsSheet(context, widget.kit),
+                    child: Tooltip(
+                      message: context.tr('app.listen.player_settings'),
+                      child: const SizedBox(
+                        key: ValueKey('player-more'),
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(Ti.dotsVertical, size: 30, color: absFg),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             // the cover
@@ -419,7 +435,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final hasCh = s.hasChapters;
     final hasNext = hasCh && (s.chapterIndex + 1 < s.chapters.length);
     final busy = s.buffering;
-    // the icon is 30 wide in its column, as that app sets it, with the glyph drawn a little larger
+    // Every control sits in a box as tall as the play disc, its glyph on the box's middle line, so all five share one
+    // centre line. The jump amount is written under the glyph without moving it.
+    const rowHeight = 65.0;
     Widget jump(Widget icon, int seconds, VoidCallback onTap, String tip) =>
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -428,29 +446,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
             message: tip,
             child: Opacity(
               opacity: busy ? 0.1 : 0.75,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: OverflowBox(
-                      maxWidth: 40,
-                      maxHeight: 40,
-                      child: icon,
+              child: SizedBox(
+                width: 48,
+                height: rowHeight,
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    icon,
+                    Positioned(
+                      top: rowHeight / 2 + 19,
+                      child: Text(
+                        jumpLabel(seconds),
+                        style: const TextStyle(
+                          color: absFg,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    jumpLabel(seconds),
-                    style: const TextStyle(
-                      color: absFg,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      height: 1.25,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -463,7 +480,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
             message: tip,
             child: Opacity(
               opacity: on && !busy ? 0.75 : 0.1,
-              child: Icon(icon, size: 32, color: absFg),
+              child: SizedBox(
+                width: 40,
+                height: rowHeight,
+                child: Center(child: Icon(icon, size: 32, color: absFg)),
+              ),
             ),
           ),
         );
@@ -482,7 +503,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 () => kit.player.skipChapter(-1),
               ),
               jump(
-                const Icon(Ti.rotate, size: 35, color: absFg),
+                const Icon(Ti.rotate, size: 38, color: absFg),
                 prefs.jumpBack,
                 () => kit.player.jump(-prefs.jumpBack.toDouble()),
                 context.tr('app.listen.jump_back'),
@@ -508,7 +529,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               jump(
                 Transform.flip(
                   flipX: true,
-                  child: const Icon(Ti.rotate, size: 35, color: absFg),
+                  child: const Icon(Ti.rotate, size: 38, color: absFg),
                 ),
                 prefs.jumpForward,
                 () => kit.player.jump(prefs.jumpForward.toDouble()),

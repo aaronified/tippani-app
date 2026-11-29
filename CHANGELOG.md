@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Player and mini player alignment: in the player the five controls (chapter back, jump back, play, jump forward, chapter forward) share one centre line, with the jump amount under its arrow, and the top row (collapse, the Direct label, the menu) is one row. The mini player is one block: the cover, title and author and the three buttons on one line, then the times and the bar, with the title no longer running under the buttons and no empty black under the bar.
+
 ## [0.13.0] - 2026-11-29
 
 ### Changed
