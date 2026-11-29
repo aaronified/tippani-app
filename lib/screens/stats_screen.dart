@@ -149,13 +149,18 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                       children: [
-                        GridView.count(
-                          crossAxisCount: 2,
+                        GridView(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 2.1,
+                          // A fixed height: the number and its label need 75 dp, and a ratio of the width gave a
+                          // 147 dp wide card 70.
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                mainAxisExtent: 82,
+                              ),
                           children: [
                             big(context.tr('nav.tab.quotes.label'), s.quotes),
                             big(

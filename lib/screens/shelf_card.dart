@@ -9,6 +9,7 @@ import '../library/models.dart';
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -570,7 +571,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                                   color: theme.colorScheme.tertiary,
                                 ),
                               ),
-                              const Icon(Ti.chevronDown, size: 20),
+                              const Icon(Ti.chevronDown, size: IconSizes.dense),
                             ],
                           ),
                         ),
@@ -578,7 +579,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                       IconButton(
                         tooltip: context.tr('common.action.delete.label'),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Ti.trash, size: 20),
+                        icon: const Icon(Ti.trash, size: IconSizes.dense),
                         onPressed: canEdit && r.id > 0 && !_busy
                             ? () => _do((s) => s.deleteRead(r.id))
                             : null,

@@ -23,6 +23,7 @@ import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// One quote in a list, as a card: the work it is from in a header (cover, title, who made it and where in it), the
 /// words in the serif beside a bar in the quote's colour, the people on it as chips, and a footer with its tags and
@@ -101,6 +102,7 @@ class QuoteTile extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       icon: Icon(
         quote.favorite ? Ti.starFilled : Ti.star,
+        size: IconSizes.dense,
         color: quote.favorite ? scheme.primary : scheme.onSurfaceVariant,
       ),
       onPressed: onFavourite,
@@ -187,7 +189,7 @@ class QuoteTile extends StatelessWidget {
                           ),
                           child: Icon(
                             Ti.notes,
-                            size: 20,
+                            size: IconSizes.dense,
                             color: scheme.onSecondaryContainer,
                           ),
                         ),
@@ -320,7 +322,7 @@ class _CardActions extends StatelessWidget {
     Widget button(String tip, IconData icon, QuoteAction action) => IconButton(
       tooltip: tip,
       visualDensity: VisualDensity.compact,
-      icon: Icon(icon, size: 20, color: muted),
+      icon: Icon(icon, size: IconSizes.dense, color: muted),
       onPressed: () => menu.run(context, action),
     );
     return Row(
@@ -425,7 +427,11 @@ class WorkFormsRow extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(c.$1, size: 14, color: scheme.onSecondaryContainer),
+                  Icon(
+                    c.$1,
+                    size: IconSizes.inline,
+                    color: scheme.onSecondaryContainer,
+                  ),
                   const SizedBox(width: 4),
                   Text(c.$2, style: style),
                 ],
@@ -702,7 +708,11 @@ class EmptyState extends StatelessWidget {
                 color: scheme.secondaryContainer,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 40, color: scheme.onSecondaryContainer),
+              child: Icon(
+                icon,
+                size: IconSizes.empty,
+                color: scheme.onSecondaryContainer,
+              ),
             ),
             const SizedBox(height: 24),
             Text(

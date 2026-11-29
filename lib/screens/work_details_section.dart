@@ -9,6 +9,7 @@ import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme/tabler.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -133,6 +134,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
   }
 
   Widget _castMenu(BuildContext context) => PopupMenuButton<String>(
+    icon: const Icon(Ti.dotsVertical),
     tooltip: context.tr('app.cast.menu'),
     onSelected: (v) {
       switch (v) {
@@ -166,6 +168,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
 
   Widget _rowMenu(BuildContext context, CastMember c) =>
       PopupMenuButton<String>(
+        icon: const Icon(Ti.dotsVertical),
         tooltip: context.tr('app.cast.row_menu'),
         onSelected: (v) {
           switch (v) {

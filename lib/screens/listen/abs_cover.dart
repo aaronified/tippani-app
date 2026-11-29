@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
 
 /// A book's cover from its address, or a plain tile with a book on it while there is none or it will not load.
@@ -17,7 +18,12 @@ class AbsCover extends StatelessWidget {
     final r = BorderRadius.circular(radius ?? size / 12);
     final placeholder = ColoredBox(
       color: scheme.surfaceContainerHighest,
-      child: Icon(Ti.book2, size: size / 2.5, color: scheme.onSurfaceVariant),
+      child: Icon(
+        Ti.book2,
+        // the big cover is placeholder art; a small one is a list icon, on the scale
+        size: size >= 120 ? size / 2.5 : IconSizes.standard,
+        color: scheme.onSurfaceVariant,
+      ),
     );
     return ClipRRect(
       borderRadius: r,

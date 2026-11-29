@@ -207,6 +207,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             )
           else ...[
             DropdownButtonFormField<String>(
+              icon: const Icon(Ti.chevronDown),
               initialValue: _language,
               decoration: InputDecoration(
                 labelText: context.tr('common.field.language.label'),

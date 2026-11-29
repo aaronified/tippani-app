@@ -20,6 +20,7 @@ import 'work_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -313,7 +314,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               children: [
                 Icon(
                   Ti.mapPin,
-                  size: 18,
+                  size: IconSizes.inline,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),

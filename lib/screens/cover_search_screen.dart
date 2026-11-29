@@ -8,6 +8,7 @@ import '../tools/cover_search.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// Finds a cover or poster online: search by title, creator or ISBN (the work's own are filled in), see what the
 /// catalogues and picture suppliers have with the name of each, and press one to use it. Pops the chosen picture's
@@ -86,7 +87,8 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
               child: Image.network(
                 o.url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(Ti.photoOff, size: 48),
+                errorBuilder: (_, _, _) =>
+                    const Icon(Ti.photoOff, size: IconSizes.empty),
               ),
             ),
             const SizedBox(height: 8),

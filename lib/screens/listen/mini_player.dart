@@ -7,6 +7,7 @@ import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
+import '../../theme/icon_sizes.dart';
 
 /// The bar above the tabs while a book is loaded, laid out and sized as the Audiobookshelf app's minimised player in
 /// its black theme: a 120-high block with the cover, the title ("title | chapter", scrolling when it is long) and the
@@ -144,7 +145,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     ),
                     const SizedBox(width: 8),
                     jump(
-                      const Icon(Ti.rotate, size: 28, color: absFg),
+                      const Icon(
+                        Ti.rotate,
+                        size: IconSizes.standard,
+                        color: absFg,
+                      ),
                       context.tr('app.listen.jump_back'),
                       () => kit.player.jump(-prefs.jumpBack.toDouble()),
                     ),
@@ -161,7 +166,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           icon: s.playing
                               ? Ti.playerPauseFilled
                               : Ti.playerPlayFilled,
-                          iconSize: 24,
+                          iconSize: IconSizes.standard,
                           loading: s.buffering,
                           margin: 1,
                         ),
@@ -170,7 +175,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     jump(
                       Transform.flip(
                         flipX: true,
-                        child: const Icon(Ti.rotate, size: 28, color: absFg),
+                        child: const Icon(
+                          Ti.rotate,
+                          size: IconSizes.standard,
+                          color: absFg,
+                        ),
                       ),
                       context.tr('app.listen.jump_forward'),
                       () => kit.player.jump(prefs.jumpForward.toDouble()),

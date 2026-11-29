@@ -94,6 +94,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DropdownButtonFormField<String>(
+            icon: const Icon(Ti.chevronDown),
             initialValue: _locale,
             decoration: InputDecoration(
               labelText: context.tr('app.voice.language_you_will_speak'),

@@ -9,6 +9,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -229,7 +230,11 @@ class _QuizScreenState extends State<QuizScreen> {
       padding: const EdgeInsets.all(24),
       children: [
         const SizedBox(height: 24),
-        Icon(Ti.circleCheckFilled, size: 64, color: scheme.primary),
+        Icon(
+          Ti.circleCheckFilled,
+          size: IconSizes.empty,
+          color: scheme.primary,
+        ),
         const SizedBox(height: 16),
         Text(
           _daily

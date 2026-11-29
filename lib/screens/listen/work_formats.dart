@@ -8,6 +8,7 @@ import '../../listen/mirror/edition_store.dart';
 import '../../listen/player/download_state.dart';
 import '../../theme/tabler.dart';
 import 'abs_book_screen.dart';
+import '../../theme/icon_sizes.dart';
 
 /// One form of a work as a tile: what it is, whether it is on this phone, and how many (for the quotes).
 class _Format {
@@ -234,7 +235,11 @@ class _Tile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(f.icon, size: 19, color: scheme.onSurface),
+                    Icon(
+                      f.icon,
+                      size: IconSizes.dense,
+                      color: scheme.onSurface,
+                    ),
                     if (f.count > 0) ...[
                       const SizedBox(width: 5),
                       Text(
@@ -246,11 +251,11 @@ class _Tile extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: -5,
-                bottom: -5,
+                right: -8,
+                bottom: -8,
                 child: Container(
-                  width: 16,
-                  height: 16,
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
                     color: f.offline ? scheme.tertiary : scheme.outline,
                     shape: BoxShape.circle,
@@ -258,7 +263,7 @@ class _Tile extends StatelessWidget {
                   ),
                   child: Icon(
                     badge,
-                    size: 10,
+                    size: IconSizes.inline,
                     color: f.offline ? scheme.onTertiary : scheme.surface,
                   ),
                 ),

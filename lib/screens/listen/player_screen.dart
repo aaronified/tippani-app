@@ -11,6 +11,7 @@ import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_sheets.dart';
 import '../../theme/tabler.dart';
+import '../../theme/icon_sizes.dart';
 
 /// Opens the full-screen player over whatever is showing.
 Future<void> openPlayer(BuildContext context, ListenKit kit) =>
@@ -163,7 +164,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         width: 48,
                         height: 48,
                         child: Center(
-                          child: Icon(Ti.chevronDown, size: 40, color: absFg),
+                          child: Icon(
+                            Ti.chevronDown,
+                            size: IconSizes.feature,
+                            color: absFg,
+                          ),
                         ),
                       ),
                     ),
@@ -190,7 +195,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         width: 48,
                         height: 48,
                         child: Center(
-                          child: Icon(Ti.dotsVertical, size: 30, color: absFg),
+                          child: Icon(
+                            Ti.dotsVertical,
+                            size: IconSizes.feature,
+                            color: absFg,
+                          ),
                         ),
                       ),
                     ),
@@ -240,7 +249,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: Center(
                       child: Icon(
                         Ti.alertCircle,
-                        size: 30,
+                        size: IconSizes.feature,
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
@@ -455,7 +464,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   children: [
                     icon,
                     Positioned(
-                      top: rowHeight / 2 + 19,
+                      top: rowHeight / 2 + IconSizes.feature / 2,
                       child: Text(
                         jumpLabel(seconds),
                         style: const TextStyle(
@@ -483,7 +492,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: SizedBox(
                 width: 40,
                 height: rowHeight,
-                child: Center(child: Icon(icon, size: 32, color: absFg)),
+                child: Center(
+                  child: Icon(icon, size: IconSizes.feature, color: absFg),
+                ),
               ),
             ),
           ),
@@ -503,7 +514,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 () => kit.player.skipChapter(-1),
               ),
               jump(
-                const Icon(Ti.rotate, size: 38, color: absFg),
+                const Icon(Ti.rotate, size: IconSizes.feature, color: absFg),
                 prefs.jumpBack,
                 () => kit.player.jump(-prefs.jumpBack.toDouble()),
                 context.tr('app.listen.jump_back'),
@@ -520,7 +531,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     icon: s.playing
                         ? Ti.playerPauseFilled
                         : Ti.playerPlayFilled,
-                    iconSize: 33.6,
+                    iconSize: IconSizes.feature,
                     loading: s.buffering,
                     margin: 16,
                   ),
@@ -529,7 +540,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               jump(
                 Transform.flip(
                   flipX: true,
-                  child: const Icon(Ti.rotate, size: 38, color: absFg),
+                  child: const Icon(
+                    Ti.rotate,
+                    size: IconSizes.feature,
+                    color: absFg,
+                  ),
                 ),
                 prefs.jumpForward,
                 () => kit.player.jump(prefs.jumpForward.toDouble()),
@@ -573,7 +588,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   !kit.player.bookmarks.any((b) => b.itemId == s.itemId)
                       ? Ti.bookmark
                       : Ti.bookmarkFilled,
-                  size: 30,
+                  size: IconSizes.standard,
                   color: absFgMuted,
                 ),
                 context.tr('app.listen.your_bookmarks'),
@@ -594,7 +609,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               cell(
                 sleeping
                     ? SizedBox(
-                        height: 28,
+                        height: IconSizes.standard,
                         child: Center(
                           child: Text(
                             s.sleepEndOfChapter && sleep == null
@@ -610,14 +625,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           ),
                         ),
                       )
-                    : const CustomPaint(size: Size(28, 28), painter: _Moon()),
+                    : const CustomPaint(
+                        size: Size(IconSizes.standard, IconSizes.standard),
+                        painter: _Moon(),
+                      ),
                 context.tr('app.listen.sleep_title'),
                 () => showSleepSheet(context, kit),
               ),
               cell(
                 Opacity(
-                  opacity: s.hasChapters ? 0.75 : 0.1,
-                  child: const Icon(Ti.list, size: 30, color: absFg),
+                  opacity: s.hasChapters ? 1 : 0.2,
+                  child: const Icon(
+                    Ti.list,
+                    size: IconSizes.standard,
+                    color: absFgMuted,
+                  ),
                 ),
                 context.tr('app.listen.chapters'),
                 s.hasChapters ? () => showChaptersSheet(context, kit) : () {},

@@ -16,6 +16,7 @@ import '../widgets/edge_fade_row.dart';
 import 'person_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -331,7 +332,11 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
               padding: const EdgeInsets.only(right: 12),
               child: ActionChip(
                 visualDensity: VisualDensity.compact,
-                avatar: Icon(Ti.bookmark, size: 16, color: scheme.primary),
+                avatar: Icon(
+                  Ti.bookmark,
+                  size: IconSizes.inline,
+                  color: scheme.primary,
+                ),
                 label: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 150),
                   child: Text(

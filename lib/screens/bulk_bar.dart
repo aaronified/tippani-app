@@ -115,6 +115,7 @@ class QuoteBulkActions {
         onPressed: () => tag(context, add: true),
       ),
       PopupMenuButton<String>(
+        icon: const Icon(Ti.dotsVertical),
         tooltip: context.tr('settings.appearance.contrast.more.label'),
         onSelected: (v) {
           switch (v) {

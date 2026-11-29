@@ -631,6 +631,7 @@ class _TagsScreenState extends State<TagsScreen> {
           trailing: selecting
               ? null
               : PopupMenuButton<String>(
+                  icon: const Icon(Ti.dotsVertical),
                   tooltip: context.tr('app.tags.tag_actions'),
                   onSelected: (a) => switch (a) {
                     'rename' => _rename(r),

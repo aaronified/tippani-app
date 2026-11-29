@@ -490,6 +490,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                     ].join('\n'),
                   ),
                   trailing: PopupMenuButton<String>(
+                    icon: const Icon(Ti.dotsVertical),
                     tooltip: context.tr(
                       'settings.appearance.contrast.more.label',
                     ),

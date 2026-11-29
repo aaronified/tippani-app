@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
+import '../theme/icon_sizes.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -370,6 +371,7 @@ class _StagingScreenState extends State<StagingScreen> {
         actions: [
           if (pending > 0)
             PopupMenuButton<String>(
+              icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
               onSelected: (v) async {
                 if (v == 'approve') {
@@ -680,6 +682,7 @@ class _GroupCard extends StatelessWidget {
                   ),
                 ),
                 PopupMenuButton<String>(
+                  icon: const Icon(Ti.dotsVertical),
                   tooltip: context.tr('app.staging.this_group'),
                   onSelected: (v) => switch (v) {
                     'approve' => onApprove(),
@@ -834,7 +837,11 @@ class _QuoteRow extends StatelessWidget {
             if (quote.favorite)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Icon(Ti.heartFilled, size: 16, color: scheme.error),
+                child: Icon(
+                  Ti.heartFilled,
+                  size: IconSizes.inline,
+                  color: scheme.error,
+                ),
               ),
           ],
         ),

@@ -28,6 +28,7 @@ import 'works_view.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../theme/icon_sizes.dart';
 
 enum _Mode { quotes, works }
 
@@ -688,7 +689,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       label: Text(_tag == null ? 'Tag' : '#$_tag'),
                       selected: _tag != null,
                       onPressed: _pickTag,
-                      deleteIcon: const Icon(Ti.x, size: 18),
+                      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
                       onDeleted: _tag == null
                           ? null
                           : () {
@@ -710,7 +711,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       selected: _boardFilter != null,
                       onPressed: _pickBoard,
-                      deleteIcon: const Icon(Ti.x, size: 18),
+                      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
                       onDeleted: _boardFilter == null
                           ? null
                           : () {
@@ -725,7 +726,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     if (widget.embedded)
                       ActionChip(
-                        avatar: const Icon(Ti.layoutBoard, size: 18),
+                        avatar: const Icon(
+                          Ti.layoutBoard,
+                          size: IconSizes.inline,
+                        ),
                         label: Text(context.tr('tour.step.boards.name')),
                         onPressed: _manageBoards,
                       ),

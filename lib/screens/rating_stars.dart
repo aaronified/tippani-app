@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 
 /// The rating of a work as five stars, in half stars, as Letterboxd does it. Press the stars and drag left or
 /// right to set it; let go to keep it. A tap sets the star under the finger; dragging past the left end clears it.
@@ -13,7 +14,7 @@ class RatingStars extends StatefulWidget {
     super.key,
     required this.halves,
     required this.onChanged,
-    this.size = 26,
+    this.size = IconSizes.standard,
   });
 
   /// 0 (none) to 10 (five stars).

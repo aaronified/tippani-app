@@ -148,6 +148,7 @@ class _Users extends StatelessWidget {
                       trailing: u.isAdmin && u.username != myName
                           ? null
                           : PopupMenuButton<String>(
+                              icon: const Icon(Ti.dotsVertical),
                               tooltip: context.tr(
                                 'settings.appearance.contrast.more.label',
                               ),
