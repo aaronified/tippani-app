@@ -75,7 +75,7 @@ void main() {
       expect(find.byTooltip('Jump forward'), findsOneWidget);
       expect(find.byTooltip('Next chapter'), findsOneWidget);
       expect(find.text('10s'), findsNWidgets(2));
-      expect(find.text('Direct'), findsOneWidget);
+      expect(find.text('DIRECT'), findsOneWidget);
       expect(find.text('1x'), findsOneWidget);
     });
 
@@ -115,7 +115,7 @@ void main() {
     ) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
-      final slider = find.byType(Slider);
+      final slider = find.byKey(const ValueKey('player-bar'));
       final gesture = await t.startGesture(t.getCenter(slider));
       await gesture.moveBy(const Offset(100, 0));
       await t.pump();
