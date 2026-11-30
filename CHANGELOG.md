@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-11-30
+
 ### Added
 
 - Speech help on the Imports tab: when a bookmark has no words because the phone has no speech model for the book's language, or can only recognise speech online, the card now has a button to allow online speech recognition (one tap, and it tries again at once) and a button that opens the phone's voice settings, where the offline model is downloaded. Before, it only named the problem and the switch was buried in the Bookmarks settings.
