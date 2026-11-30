@@ -291,6 +291,70 @@ void main() {
         expect(find.textContaining('waiting for you to okay'), findsNothing);
       },
     );
+
+    Future<void> showWaiting(WidgetTester t, String error) async {
+      backend.bookmarkList = [bm()];
+      backend.transcribeResult = {'done': 0, 'left': 1, 'refused': null};
+      await show(
+        t,
+        ChecksScreen(
+          imports: imports,
+          checks: FakeChecks(),
+          library: null,
+          picker: FakePicker(),
+        ),
+      );
+      await push(t, [bm(error: error)]);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets(
+      'a missing speech model offers online recognition in one tap, and tries again',
+      (t) async {
+        await showWaiting(t, 'language');
+        expect(find.text('Open voice settings'), findsOneWidget);
+        expect(kit.prefs.allowOnlineSpeech, isFalse);
+        final before = backend.methods
+            .where((m) => m == 'transcribePending')
+            .length;
+        await t.tap(find.text('Allow online speech recognition'));
+        await t.pumpAndSettle();
+        expect(kit.prefs.allowOnlineSpeech, isTrue);
+        final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+        expect(sent['allowOnlineSpeech'], isTrue);
+        expect(
+          backend.methods.where((m) => m == 'transcribePending').length,
+          greaterThan(before),
+        );
+      },
+    );
+
+    testWidgets('the voice settings button opens the phone\'s voice settings', (
+      t,
+    ) async {
+      await showWaiting(t, 'online_not_allowed');
+      await t.tap(find.text('Open voice settings'));
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('openVoiceSettings'));
+    });
+
+    testWidgets(
+      'no speech buttons when the reason is something they cannot fix',
+      (t) async {
+        await showWaiting(t, 'no_speech');
+        expect(find.text('Open voice settings'), findsNothing);
+        expect(find.text('Allow online speech recognition'), findsNothing);
+      },
+    );
+
+    testWidgets('online already allowed: only the voice settings button', (
+      t,
+    ) async {
+      await kit.prefs.setAllowOnlineSpeech(true);
+      await showWaiting(t, 'language');
+      expect(find.text('Open voice settings'), findsOneWidget);
+      expect(find.text('Allow online speech recognition'), findsNothing);
+    });
   });
 
   group('the Bookmarks page', () {

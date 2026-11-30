@@ -7,6 +7,15 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Speech help on the Imports tab: when a bookmark has no words because the phone has no speech model for the book's language, or can only recognise speech online, the card now has a button to allow online speech recognition (one tap, and it tries again at once) and a button that opens the phone's voice settings, where the offline model is downloaded. Before, it only named the problem and the switch was buried in the Bookmarks settings.
+
+### Fixed
+
+- Words for a clip when the offline model is missing: if the phone has an on-device speech service but no model for the book's language, and online speech recognition is allowed, the clip is now sent to the phone's online recogniser. Before, it stopped at "no speech model" even with the switch on.
+- App icon with a black ring: the launcher icon had no background colour, so many launchers painted black around the logo. It now sits on the cream of the logo's quote marks.
+
 ## [0.14.1] - 2026-11-29
 
 ### Changed

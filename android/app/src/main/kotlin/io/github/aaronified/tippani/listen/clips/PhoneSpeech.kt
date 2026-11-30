@@ -66,11 +66,26 @@ class PhoneSpeechTranscriber(
             return null
         }
         val seconds = pcm.size / CLIP_RATE
-        val result = withTimeoutOrNull((60L + seconds * 3L) * 1000L) {
-            withContext(Dispatchers.Main) { recognise(pcm, LanguageTag.of(language), avail == SpeechAvailability.ONDEVICE) }
+        val tag = LanguageTag.of(language)
+        val limit = (60L + seconds * 3L) * 1000L
+        var result = withTimeoutOrNull(limit) {
+            withContext(Dispatchers.Main) { recognise(pcm, tag, avail == SpeechAvailability.ONDEVICE) }
+        }
+        // The on-device recogniser has no model for this language: ask the default one, online, if allowed.
+        if (result == null && SpeechChoice.retryOnline(lastError, avail, allowOnline(), onlineRecogniserExists())) {
+            lastError = null
+            result = withTimeoutOrNull(limit) {
+                withContext(Dispatchers.Main) { recognise(pcm, tag, false) }
+            }
         }
         if (result == null && lastError == null) lastError = "timeout"
         return result
+    }
+
+    private fun onlineRecogniserExists(): Boolean = try {
+        SpeechRecognizer.isRecognitionAvailable(context)
+    } catch (e: Exception) {
+        false
     }
 
     /// Main thread: the recogniser must be created and called there.

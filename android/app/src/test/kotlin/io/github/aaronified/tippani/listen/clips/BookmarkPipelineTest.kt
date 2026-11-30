@@ -230,6 +230,17 @@ class SpeechChoiceTest {
     }
 
     @Test
+    fun aMissingLanguageModelIsRetriedOnlineOnlyWhenAllowedAndPossible() {
+        val on = SpeechAvailability.ONDEVICE
+        assertTrue(SpeechChoice.retryOnline("language", on, true, true))
+        assertFalse(SpeechChoice.retryOnline("language", on, false, true))
+        assertFalse(SpeechChoice.retryOnline("language", on, true, false))
+        assertFalse(SpeechChoice.retryOnline("no_speech", on, true, true))
+        assertFalse(SpeechChoice.retryOnline("language", SpeechAvailability.ONLINE_ONLY, true, true))
+        assertFalse(SpeechChoice.retryOnline(null, on, true, true))
+    }
+
+    @Test
     fun theCodesAreWhatDartIsTold() {
         assertEquals(listOf("ondevice", "online_only", "none"), SpeechAvailability.values().map { it.code })
     }

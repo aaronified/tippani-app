@@ -121,6 +121,17 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  /// Opens the phone's voice settings, where the speech model for a language is downloaded. False when it would not open.
+  Future<bool> openVoiceSettings() async {
+    try {
+      return await _backend.call('openVoiceSettings') == true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   void _onDownloads(Object? raw) {
     if (_disposed) return;
     _downloads = DownloadItem.listFrom(raw);
