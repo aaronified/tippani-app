@@ -52,6 +52,11 @@ object SpeechChoice {
     /// On-device always; the phone's default recogniser only when the person allowed online speech; else none.
     fun mayRun(avail: SpeechAvailability, allowOnline: Boolean): Boolean =
         avail == SpeechAvailability.ONDEVICE || (avail == SpeechAvailability.ONLINE_ONLY && allowOnline)
+
+    /// The on-device recogniser exists but has no model for the language: try the phone's default recogniser
+    /// online, when the person allowed it and there is one.
+    fun retryOnline(error: String?, avail: SpeechAvailability, allowOnline: Boolean, onlineExists: Boolean): Boolean =
+        error == "language" && avail == SpeechAvailability.ONDEVICE && allowOnline && onlineExists
 }
 
 /// The conditions a clip waits for. Each is read before every clip.

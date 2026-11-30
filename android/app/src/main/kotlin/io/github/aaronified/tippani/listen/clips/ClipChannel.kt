@@ -1,6 +1,8 @@
 package io.github.aaronified.tippani.listen.clips
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -26,6 +28,20 @@ object ClipChannel {
         })
         // A kill can leave clips waiting; ask for the job again whenever the app starts.
         TranscriptionJobs.schedule(app)
+    }
+
+    /// Opens the phone's voice input settings (where the speech model for a language is downloaded), or the language
+    /// settings when the phone has no such page. False when neither would open.
+    private fun openVoiceSettings(app: Context): Boolean {
+        for (action in listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_LOCALE_SETTINGS)) {
+            try {
+                app.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) {
+                // no such page on this phone: try the next
+            }
+        }
+        return false
     }
 
     /// Returns false when [call] is not a bookmark call.
@@ -67,6 +83,7 @@ object ClipChannel {
                 result.success(true)
             }
             "speechAvailability" -> result.success(speechAvailable(app).code)
+            "openVoiceSettings" -> result.success(openVoiceSettings(app))
             else -> return false
         }
         return true

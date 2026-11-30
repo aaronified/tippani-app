@@ -68,6 +68,7 @@ Native (`listen/clips/`, see its README). Pressing Bookmark (the in-app button, 
 | `markQueued` | `uuid` | `true`. Sets `queued` and keeps the transcript. Errors `not_found` and `no_transcript`. |
 | `deleteClip` | `uuid` | `true`. Deletes the clip, the transcript **and the row**. The ABS bookmark stays on the server, and a press still waiting in the send queue is still sent. Dart keeps the quote file it already queued. |
 | `speechAvailability` | none | `"ondevice"`, `"online_only"` or `"none"`: what the phone's speech service will do. `online_only` means only the default recogniser exists, which may send audio to a server, and it is used only when `allowOnlineSpeech` is on. `none` includes Android 12 and older, which cannot take file audio. |
+| `openVoiceSettings` | none | `true` when the phone's voice input settings (or, failing that, its language settings) opened, `false` when neither would. That is where the speech model for a language is downloaded. |
 | `setSettings` | adds `bookmarkWindowBeforeSeconds` (default 90), `bookmarkWindowAfterSeconds` (default 30), both 10 to 180; `allowOnlineSpeech` (default false); `minBatteryPercent` (default 15, never below 10) | `true`. Keys left out keep their stored value. |
 
 **EventChannel `io.github.aaronified.tippani/listen_bookmarks`.** The full list of the maps above, on listen and on every change of any row.

@@ -72,6 +72,10 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
     return null;
   }
 
+  /// One tap to allow online recognition, offered when that is what would let the clip get its words.
+  bool _canAllowOnline(ListenKit kit) =>
+      !kit.prefs.allowOnlineSpeech && _voiceSettingsHelp(_stuckBecause(kit));
+
   @override
   Widget build(BuildContext context) {
     final kit = ListenScope.of(context)?.kit;
@@ -107,12 +111,32 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
                   Text(context.tr(bookmarkErrorToken(_stuckBecause(kit)))),
                 ],
                 if (!_working)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _run,
-                      child: Text(context.tr('app.listen.transcribe_now')),
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_canAllowOnline(kit))
+                        TextButton(
+                          onPressed: () async {
+                            await kit.prefs.setAllowOnlineSpeech(true);
+                            if (mounted) await _run();
+                          },
+                          child: Text(
+                            context.tr('app.listen.allow_online_speech'),
+                          ),
+                        ),
+                      if (_voiceSettingsHelp(_stuckBecause(kit)))
+                        TextButton(
+                          onPressed: kit.player.openVoiceSettings,
+                          child: Text(
+                            context.tr('app.listen.open_voice_settings'),
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: _run,
+                        child: Text(context.tr('app.listen.transcribe_now')),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -122,6 +146,10 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
     );
   }
 }
+
+/// Whether the phone's voice settings (the speech model download) or online recognition would fix [error].
+bool _voiceSettingsHelp(String? error) =>
+    error == 'language' || error == 'online_not_allowed';
 
 /// The words for why transcription did not run. Pure, so each is tested.
 String transcribeRefusalToken(String why) => switch (why) {
