@@ -354,6 +354,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       TextField(
         controller: _address,
         keyboardType: TextInputType.url,
+        textCapitalization: TextCapitalization.none,
         autocorrect: false,
         decoration: InputDecoration(
           labelText: context.tr('app.abs_gateway.address'),
@@ -362,6 +363,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       const SizedBox(height: 8),
       TextField(
         controller: _user,
+        textCapitalization: TextCapitalization.none,
         autocorrect: false,
         decoration: InputDecoration(
           labelText: context.tr('app.abs_gateway.username'),
@@ -371,6 +373,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       TextField(
         controller: _password,
         obscureText: true,
+        textCapitalization: TextCapitalization.none,
         autocorrect: false,
         enableSuggestions: false,
         onSubmitted: (_) => _connect(),
