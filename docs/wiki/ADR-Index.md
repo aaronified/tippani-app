@@ -75,5 +75,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0044](ADR-0044-The-App-Icon-Has-No-Shape-Behind-The-Logo.md): The app icon has no shape behind the logo
 - [ADR-0045](ADR-0045-A-Bookmark-Without-Words-Says-What-To-Do-And-Can-Try-Online.md): A bookmark without words says what to do, and can try online speech once
 - [ADR-0047](ADR-0047-The-Player-Keeps-Its-Own-Encrypted-Copy-Of-The-Server-Address-And-Token.md): The player keeps its own encrypted copy of the server address and device token
+- [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md): The phone's own Audiobookshelf sign-in is removed when the switch is done
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
