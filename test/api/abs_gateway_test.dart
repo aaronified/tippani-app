@@ -69,24 +69,27 @@ void main() {
     });
   });
 
-  test('the status says when the saved sign-in is dead and when a sync is running', () async {
-    answers = {
-      'GET /api/integrations/abs': {
-        'connected': true,
-        'needs_login': true,
-        'syncing': true,
-        'linked': 212,
-        'missing': 3,
-        'libraries': ['lib-1'],
-        'last_message': 'done',
-      },
-    };
-    final c = await api().status();
-    expect(c.needsLogin, isTrue);
-    expect(c.syncing, isTrue);
-    expect((c.linked, c.missing), (212, 3));
-    expect(c.libraries, ['lib-1']);
-  });
+  test(
+    'the status says when the saved sign-in is dead and when a sync is running',
+    () async {
+      answers = {
+        'GET /api/integrations/abs': {
+          'connected': true,
+          'needs_login': true,
+          'syncing': true,
+          'linked': 212,
+          'missing': 3,
+          'libraries': ['lib-1'],
+          'last_message': 'done',
+        },
+      };
+      final c = await api().status();
+      expect(c.needsLogin, isTrue);
+      expect(c.syncing, isTrue);
+      expect((c.linked, c.missing), (212, 3));
+      expect(c.libraries, ['lib-1']);
+    },
+  );
 
   test('libraries show which are chosen, and choosing sends the ids', () async {
     answers = {
@@ -100,7 +103,10 @@ void main() {
     };
     final a = api();
     final libs = await a.libraries();
-    expect(libs.map((l) => (l.id, l.chosen)), [('lib-1', true), ('lib-2', false)]);
+    expect(libs.map((l) => (l.id, l.chosen)), [
+      ('lib-1', true),
+      ('lib-2', false),
+    ]);
     await a.chooseLibraries(['lib-2']);
     expect(seen.last, contains('"libraries":["lib-2"]'));
   });
@@ -113,7 +119,9 @@ void main() {
   });
 
   test('disconnect is a DELETE', () async {
-    answers = {'DELETE /api/integrations/abs': {'connected': false}};
+    answers = {
+      'DELETE /api/integrations/abs': {'connected': false},
+    };
     await api().disconnect();
     expect(seen.single, startsWith('DELETE /api/integrations/abs'));
   });
@@ -138,15 +146,20 @@ void main() {
     );
     expect(later.needsRefresh(DateTime.now()), isFalse);
     expect(
-      const AbsGatewayToken(address: 'a', accessToken: 't', expiresAt: null)
-          .needsRefresh(DateTime.now()),
+      const AbsGatewayToken(
+        address: 'a',
+        accessToken: 't',
+        expiresAt: null,
+      ).needsRefresh(DateTime.now()),
       isFalse,
       reason: 'with no known expiry the token is kept until ABS refuses it',
     );
   });
 
   test('an answer without a token is an error, not an empty token', () async {
-    answers = {'GET /api/integrations/abs/token': {'address': 'x'}};
+    answers = {
+      'GET /api/integrations/abs/token': {'address': 'x'},
+    };
     await expectLater(api().token(), throwsFormatException);
   });
 }

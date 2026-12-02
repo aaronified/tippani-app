@@ -173,9 +173,10 @@ class AbsGatewayApi {
     await _client.delete('/integrations/abs');
   }
 
-  Future<List<AbsLibraryChoice>> libraries() async => AbsLibraryChoice.listFromJson(
-    await _client.getJsonLive('/integrations/abs/libraries'),
-  );
+  Future<List<AbsLibraryChoice>> libraries() async =>
+      AbsLibraryChoice.listFromJson(
+        await _client.getJsonLive('/integrations/abs/libraries'),
+      );
 
   /// Chooses the libraries to bring in. Does not start a sync by itself.
   Future<AbsConnection> chooseLibraries(List<String> ids) async {
