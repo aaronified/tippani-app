@@ -62,6 +62,9 @@ dependencies {
     // The transcription job (charging and battery constraints). 2.10.1 is from January 2025.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 
+    // TRIAL: sherpa-onnx 2.0.3 AAR (k2-fsa, Apache-2.0), debug builds only. Set SHERPA_AAR to the downloaded file.
+    debugImplementation(files(System.getenv("SHERPA_AAR") ?: "libs/sherpa-onnx.aar"))
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- TRIAL ONLY: whisper/sherpa-onnx measurement entry, debug builds only. -->
+        <receiver android:name="io.github.aaronified.tippani.trial.WhisperTrialReceiver" android:exported="true"/>
+    </application>
 </manifest>
