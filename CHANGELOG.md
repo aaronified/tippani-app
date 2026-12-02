@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Decision record for bookmark words: a clip's words, time and chapter come from the portion you select, and the app will get its own speech model. Nothing changes in the app yet.
+- Decision record for Android Auto and the player: the player will keep its own encrypted copy of the server address and token so it works with the app closed. Nothing changes in the app yet.
 - The app can now talk to the server about Audiobookshelf: the app has the calls to connect your Audiobookshelf through the Tippani server, choose libraries, sync, and fetch a short-lived token. Nothing uses them yet, so nothing looks different (Tippani ADR-0938).
 - Audiobookshelf can be set up on your server from Settings: Settings > Server has a new Audiobookshelf row. Enter your Audiobookshelf address, username and password once and your Tippani server signs in and keeps your listening progress the same on both; your password is used once and not stored. You can choose which libraries to bring in, sync now, and disconnect (your books and progress stay). If Audiobookshelf stops accepting the saved sign-in, the screen asks for your password again, and a server older than 3.12 says it needs updating. This phone's own Audiobookshelf sign-in is not touched and keeps working (Tippani ADR-0938).
 - Decision records for the icon and the speech help: the two choices from the 0.14.2 work are written down in the project's decision log. Nothing changes in the app.
