@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The app can now talk to the server about Audiobookshelf: the app has the calls to connect your Audiobookshelf through the Tippani server, choose libraries, sync, and fetch a short-lived token. Nothing uses them yet, so nothing looks different (Tippani ADR-0938).
+- Decision records for the icon and the speech help: the two choices from the 0.14.2 work are written down in the project's decision log. Nothing changes in the app.
+
 ### Fixed
 
 - App icon with no patch behind it, and sharper: 0.14.2 put a cream circle behind the logo to get rid of the black one. The app now has a plain transparent logo as its icon instead of an adaptive icon (which always has a filled shape behind it), so there is nothing behind the speech bubble. The logo itself is the same, with the blur and the soft glow taken out of its edges. Some phones' launchers still draw their own plate behind icons like this, and nothing in the app can change that. The tinted icon some phones offer (Android 13 and later) is gone with the adaptive icon.
