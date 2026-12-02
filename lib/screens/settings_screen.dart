@@ -18,6 +18,8 @@ import '../harness/changelog_screen.dart';
 import '../harness/harness.dart';
 import '../harness/log_screen.dart';
 import '../harness/server_log_screen.dart';
+import '../api/abs_gateway.dart';
+import 'abs_gateway_screen.dart';
 import 'devices_screen.dart';
 import 'prefs_entries.dart';
 import 'tags_screen.dart';
@@ -189,6 +191,24 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => DevicesScreen(controller: controller),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Ti.headphones),
+                      title: Text(context.tr('app.abs_gateway.title')),
+                      subtitle: Text(
+                        serverHasAbsGateway(controller.check?.capabilities)
+                            ? context.tr('app.abs_gateway.row_subtitle')
+                            : context.tr('app.abs_gateway.too_old'),
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AbsGatewayScreen(
+                            call: absGatewayCallFor(controller),
+                            capabilities: controller.check?.capabilities,
+                            phone: harness.listen?.abs,
+                          ),
                         ),
                       ),
                     ),

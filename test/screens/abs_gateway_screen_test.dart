@@ -1,0 +1,461 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/api/abs_gateway.dart';
+import 'package:tippani/api/api_client.dart';
+import 'package:tippani/api/capabilities.dart';
+import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/listen/abs/abs_account.dart';
+import 'package:tippani/listen/abs/abs_flow.dart';
+import 'package:tippani/listen/abs/abs_token_store.dart';
+import 'package:tippani/screens/abs_gateway_screen.dart';
+
+import '../support/fake_abs.dart';
+
+/// THE SERVER'S AUDIOBOOKSHELF SETTINGS SCREEN against a stand-in for the server's routes (Tippani ADR-0937,
+/// ADR-0939), answering through a mock HTTP client that records every request.
+class _Gateway {
+  Map<String, Object?> status = {'connected': false};
+  var libraries = <Map<String, Object?>>[
+    {'id': 'lib-1', 'name': 'Audiobooks', 'chosen': true},
+    {'id': 'lib-2', 'name': 'Podcasts of books', 'chosen': false},
+  ];
+  final seen = <String>[];
+
+  /// The next request to this route answers with this refusal.
+  final refuse = <String, (int, String)>{};
+
+  /// A route that waits for this before it answers: a request that is still running.
+  final hold = <String, Completer<void>>{};
+
+  late final client = MockClient((req) async {
+    final key = '${req.method} ${req.url.path.replaceFirst('/api', '')}';
+    seen.add(req.body.isEmpty ? key : '$key ${req.body}');
+    final wait = hold[key];
+    if (wait != null) await wait.future;
+    final no = refuse.remove(key);
+    if (no != null) return _json({'error': no.$2}, no.$1);
+    switch (key) {
+      case 'GET /integrations/abs':
+        return _json(status);
+      case 'PUT /integrations/abs':
+        final b = jsonDecode(req.body) as Map;
+        status = {
+          'connected': true,
+          'address': b['address'],
+          'username': b['username'],
+          'libraries': <String>['lib-1'],
+        };
+        return _json(status);
+      case 'DELETE /integrations/abs':
+        status = {'connected': false};
+        return http.Response('', 204);
+      case 'GET /integrations/abs/libraries':
+        return _json({'libraries': libraries});
+      case 'PUT /integrations/abs/libraries':
+        return _json(status);
+      case 'POST /integrations/abs/sync':
+        return _json({'job_id': 7});
+    }
+    return _json({'error': 'no such route'}, 404);
+  });
+
+  AbsGatewayCall get call =>
+      <T>(Future<T> Function(AbsGatewayApi api) run) => run(
+        AbsGatewayApi(
+          ApiClient(
+            base: Uri.parse('https://tippani.example/api'),
+            token: 'device-token',
+            client: client,
+          ),
+        ),
+      );
+
+  static http.Response _json(Object body, [int code = 200]) => http.Response(
+    jsonEncode(body),
+    code,
+    headers: {'content-type': 'application/json'},
+  );
+}
+
+Capabilities caps(Set<String> features) => Capabilities(
+  version: '3.12.0',
+  apiRevision: 15,
+  minClientRevision: 1,
+  features: features,
+);
+
+void main() {
+  late _Gateway server;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    server = _Gateway();
+  });
+
+  Future<void> show(
+    WidgetTester t, {
+    Set<String> features = const {absGatewayFeature},
+    AbsAccount? phone,
+    DateTime Function()? now,
+  }) async {
+    await t.binding.setSurfaceSize(const Size(800, 2000));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      L10nScope(
+        l10n: L10n(deviceLanguage: 'en'),
+        child: MaterialApp(
+          home: AbsGatewayScreen(
+            call: server.call,
+            capabilities: caps(features),
+            phone: phone,
+            now: now,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.widgetWithText(TextField, label);
+
+  bool enabled(WidgetTester t, Finder button) =>
+      t.widget<ButtonStyleButton>(button).onPressed != null;
+
+  Map<String, Object?> connectedStatus({String lastRunAt = ''}) => {
+    'connected': true,
+    'address': 'https://abs.example.org',
+    'username': 'aro',
+    'libraries': ['lib-1'],
+    'last_run_at': lastRunAt,
+    'last_outcome': 'ok',
+    'linked': 12,
+    'missing': 3,
+  };
+
+  testWidgets('not connected: the words, three fields and Connect', (t) async {
+    await show(t);
+    expect(find.textContaining('Connect your Audiobookshelf once.'), findsOne);
+    expect(find.textContaining('not stored'), findsOneWidget);
+    expect(field('Server address'), findsOneWidget);
+    expect(field('Username'), findsOneWidget);
+    expect(field('Password'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
+    expect(find.text('Sync now'), findsNothing);
+  });
+
+  testWidgets('Connect sends address, username and password, then forgets '
+      'the password and shows the connection', (t) async {
+    await show(t);
+    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'hunter2');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    final put = server.seen.firstWhere(
+      (s) => s.startsWith('PUT /integrations/abs {'),
+    );
+    expect(jsonDecode(put.substring('PUT /integrations/abs '.length)), {
+      'address': 'https://abs.example.org',
+      'username': 'aro',
+      'password': 'hunter2',
+    });
+    // the form is gone with the password, and no widget still holds it
+    expect(find.text('hunter2'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('aro on abs.example.org'), findsOneWidget);
+    expect(field('Password'), findsNothing);
+  });
+
+  testWidgets('a refusal stays under the password in the server\'s words, and '
+      'the password is cleared', (t) async {
+    await show(t);
+    server.refuse['PUT /integrations/abs'] = (
+      401,
+      'Audiobookshelf did not accept that username or password.',
+    );
+    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'wrong');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Audiobookshelf did not accept that username or password.'),
+      findsOneWidget,
+    );
+    expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
+    // nothing times it out
+    await t.pump(const Duration(seconds: 30));
+    expect(
+      find.text('Audiobookshelf did not accept that username or password.'),
+      findsOneWidget,
+    );
+    expect(find.text('Connected'), findsNothing);
+  });
+
+  testWidgets('Connect is not greyed out while the request runs', (t) async {
+    await show(t);
+    final wait = server.hold['PUT /integrations/abs'] = Completer<void>();
+    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pump();
+    expect(enabled(t, find.widgetWithText(FilledButton, 'Connect')), isTrue);
+    // a second tap while it runs sends nothing more
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pump();
+    expect(
+      server.seen.where((s) => s.startsWith('PUT /integrations/abs')),
+      hasLength(1),
+    );
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Connected'), findsOneWidget);
+  });
+
+  testWidgets('connected: status block, libraries as checkboxes, last sync', (
+    t,
+  ) async {
+    final at = DateTime.utc(2026, 12, 2, 10);
+    server.status = connectedStatus(lastRunAt: at.toIso8601String());
+    await show(t, now: () => at.add(const Duration(minutes: 5)));
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('aro on abs.example.org'), findsOneWidget);
+    expect(
+      find.text('Last sync 5 min ago: 12 books linked, 3 missing'),
+      findsOneWidget,
+    );
+    expect(find.text('Libraries to bring in'), findsOneWidget);
+    expect(
+      t
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, 'Audiobooks'),
+          )
+          .value,
+      isTrue,
+    );
+    expect(
+      t
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, 'Podcasts of books'),
+          )
+          .value,
+      isFalse,
+    );
+    expect(find.text('Sync now'), findsOneWidget);
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(
+      find.textContaining('keeps your books and your listening progress'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('choosing a library sends the chosen ids and starts no sync', (
+    t,
+  ) async {
+    server.status = connectedStatus();
+    await show(t);
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Podcasts of books'));
+    await t.pumpAndSettle();
+    final puts = server.seen.where(
+      (s) => s.startsWith('PUT /integrations/abs/libraries'),
+    );
+    expect(puts, hasLength(1));
+    expect(
+      jsonDecode(
+        puts.single.substring('PUT /integrations/abs/libraries '.length),
+      ),
+      {
+        'libraries': ['lib-1', 'lib-2'],
+      },
+    );
+    expect(server.seen.where((s) => s.contains('/sync')), isEmpty);
+  });
+
+  testWidgets('Sync now calls the route, says so, and nothing is locked', (
+    t,
+  ) async {
+    server.status = connectedStatus();
+    await show(t);
+    final wait = server.hold['POST /integrations/abs/sync'] = Completer<void>();
+    await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.pump();
+    // while the call is out, the buttons and the list still answer
+    expect(enabled(t, find.widgetWithText(FilledButton, 'Sync now')), isTrue);
+    expect(
+      enabled(t, find.widgetWithText(OutlinedButton, 'Disconnect')),
+      isTrue,
+    );
+    await t.tap(find.widgetWithText(CheckboxListTile, 'Podcasts of books'));
+    await t.pump();
+    expect(
+      t
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, 'Podcasts of books'),
+          )
+          .value,
+      isTrue,
+    );
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Sync started'), findsOneWidget);
+    // the sync was asked for before the library change, in the order tapped
+    final order = server.seen
+        .where(
+          (s) =>
+              s.contains('/sync') ||
+              s.startsWith('PUT /integrations/abs/libraries'),
+        )
+        .toList();
+    expect(order.first, startsWith('POST /integrations/abs/sync'));
+    expect(order.last, startsWith('PUT /integrations/abs/libraries'));
+    // the message stays
+    await t.pump(const Duration(seconds: 30));
+    expect(find.text('Sync started'), findsOneWidget);
+  });
+
+  testWidgets('a refused Sync now says why and stays on screen', (t) async {
+    server.status = connectedStatus();
+    await show(t);
+    server.refuse['POST /integrations/abs/sync'] = (
+      502,
+      'Audiobookshelf could not be reached.',
+    );
+    await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.pumpAndSettle();
+    expect(find.text('Audiobookshelf could not be reached.'), findsOneWidget);
+    expect(find.text('Sync started'), findsNothing);
+  });
+
+  testWidgets('Disconnect sends DELETE and returns to the form, keeping '
+      'the address and username', (t) async {
+    server.status = connectedStatus();
+    await show(t);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Disconnect'));
+    await t.pumpAndSettle();
+    expect(server.seen, contains('DELETE /integrations/abs'));
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
+    expect(t.widget<TextField>(field('Username')).controller!.text, 'aro');
+  });
+
+  testWidgets('needs signing in again: the warning, prefilled, empty password, '
+      'Sign in', (t) async {
+    server.status = {...connectedStatus(), 'needs_login': true};
+    await show(t);
+    expect(
+      find.textContaining('stopped accepting the saved sign-in'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Books already downloaded still play.'),
+      findsOneWidget,
+    );
+    expect(
+      t.widget<TextField>(field('Server address')).controller!.text,
+      'https://abs.example.org',
+    );
+    expect(t.widget<TextField>(field('Username')).controller!.text, 'aro');
+    expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsNothing);
+  });
+
+  testWidgets('a server too old shows the message and no form, and asks '
+      'nothing', (t) async {
+    await show(t, features: const {});
+    expect(
+      find.text(
+        'Your Tippani server is too old for this. Update it to 3.12 or newer, then come back.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('keeps its direct Audiobookshelf sign-in'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(server.seen, isEmpty);
+  });
+
+  testWidgets('a server that cannot read the connection shows its words and '
+      'can try again', (t) async {
+    server.refuse['GET /integrations/abs'] = (
+      502,
+      'Audiobookshelf refused the connection.',
+    );
+    await show(t);
+    expect(find.text('Audiobookshelf refused the connection.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
+  });
+
+  testWidgets('the server in offline mode says so', (t) async {
+    server.status = {
+      'connected': true,
+      'offline': true,
+      'address': 'https://abs.example.org',
+      'username': 'aro',
+    };
+    await show(t);
+    expect(
+      find.text(
+        'The server is in offline mode, so it will not contact Audiobookshelf until that is turned off.',
+      ),
+      findsOneWidget,
+    );
+    expect(server.seen.where((s) => s.contains('libraries')), isEmpty);
+  });
+
+  group('the phone\'s own sign-in', () {
+    late AbsAccount phone;
+    late MemoryAbsTokenStore tokens;
+
+    setUp(() async {
+      tokens = MemoryAbsTokenStore();
+      phone = AbsAccount(
+        tokens: tokens,
+        pending: MemoryAbsPendingStore(),
+        account: () => 'phone',
+        httpClient: FakeAbs().client,
+      );
+      await phone.signInWithPassword('https://abs.example', 'test', '1234');
+    });
+
+    testWidgets('fills the address and username once, says the password is '
+        'needed, and leaves the phone signed in', (t) async {
+      await show(t, phone: phone);
+      expect(
+        t.widget<TextField>(field('Server address')).controller!.text,
+        'https://abs.example',
+      );
+      expect(t.widget<TextField>(field('Username')).controller!.text, 'test');
+      expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
+      expect(
+        find.textContaining('needs your password one time'),
+        findsOneWidget,
+      );
+      expect(phone.signedIn, isTrue);
+      // nothing from the phone's sign-in went to the server but what was typed
+      expect(
+        server.seen.every((s) => !s.contains('test') || s.startsWith('GET')),
+        isTrue,
+      );
+    });
+
+    testWidgets('is ignored once the server is connected', (t) async {
+      server.status = connectedStatus();
+      await show(t, phone: phone);
+      expect(find.textContaining('needs your password one time'), findsNothing);
+      expect(find.text('aro on abs.example.org'), findsOneWidget);
+    });
+  });
+}
