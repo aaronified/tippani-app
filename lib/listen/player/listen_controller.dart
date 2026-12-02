@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../abs/abs_client.dart';
 import '../abs/abs_token_store.dart';
+import '../speech/speech_check.dart';
 import 'bookmark_clip.dart';
 import 'download_state.dart';
 import 'listen_backend.dart';
@@ -118,6 +119,36 @@ class ListenController extends ChangeNotifier {
       return 'none';
     } on MissingPluginException {
       return 'none';
+    }
+  }
+
+  /// What the phone's speech service and its on-device model for [language] (a BCP-47 tag or ABS's word; English when
+  /// null) look like, for the Speech check screen.
+  Future<PhoneSpeechStatus> speechStatus([String? language]) async {
+    try {
+      return PhoneSpeechStatus.fromMap(
+        await _backend.call('speechStatus', {'language': language}),
+      );
+    } on PlatformException {
+      return PhoneSpeechStatus.unknown;
+    } on MissingPluginException {
+      return PhoneSpeechStatus.unknown;
+    }
+  }
+
+  /// Runs the phone's recogniser on the saved speech sample: [online] false is the on-device route, true the phone's
+  /// default recogniser, online. Never throws; a failure is the outcome's `error`.
+  Future<SpeechTestOutcome> speechTest({required bool online}) async {
+    try {
+      return SpeechTestOutcome.fromMap(
+        await _backend.call('speechTest', {
+          'route': online ? 'online' : 'device',
+        }),
+      );
+    } on PlatformException {
+      return const SpeechTestOutcome(error: 'unsupported');
+    } on MissingPluginException {
+      return const SpeechTestOutcome(error: 'no_recogniser');
     }
   }
 

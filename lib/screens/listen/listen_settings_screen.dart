@@ -5,6 +5,7 @@ import '../../listen/listen_kit.dart';
 import '../../listen/player/listen_prefs.dart';
 import '../../theme/material_surface.dart';
 import 'listen_format.dart';
+import 'speech_check_screen.dart';
 import '../../theme/tabler.dart';
 
 /// Server tab > Audiobookshelf > Listening: what the player and the downloads do. The player's own sheet holds the same
@@ -60,6 +61,17 @@ class ListenSettingsScreen extends StatelessWidget {
               subtitle: Text(context.tr('app.listen.allow_online_speech_note')),
               value: p.allowOnlineSpeech,
               onChanged: p.setAllowOnlineSpeech,
+            ),
+            ListTile(
+              leading: const Icon(Ti.microphone),
+              title: Text(context.tr('app.speech.title')),
+              subtitle: Text(context.tr('app.speech.entry_note')),
+              trailing: const Icon(Ti.chevronRight),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SpeechCheckScreen(kit: kit),
+                ),
+              ),
             ),
             _Heading(context.tr('app.listen.settings_widgets')),
             SwitchListTile(

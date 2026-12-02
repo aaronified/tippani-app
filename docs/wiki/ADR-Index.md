@@ -75,5 +75,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0044](ADR-0044-The-App-Icon-Has-No-Shape-Behind-The-Logo.md): The app icon has no shape behind the logo
 - [ADR-0045](ADR-0045-A-Bookmark-Without-Words-Says-What-To-Do-And-Can-Try-Online.md): A bookmark without words says what to do, and can try online speech once
 - [ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md): The server holds the Audiobookshelf sign-in, and is set up from a settings screen
+- [ADR-0050](ADR-0050-The-Speech-Check-Screen-Tests-Each-Route-With-A-Saved-Sample.md): The Speech check screen tests each route for words with a saved sample, and keeps what it found
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
