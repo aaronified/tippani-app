@@ -74,6 +74,7 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md): The phone search does what the server's does, so the phone never asks the server to search
 - [ADR-0044](ADR-0044-The-App-Icon-Has-No-Shape-Behind-The-Logo.md): The app icon has no shape behind the logo
 - [ADR-0045](ADR-0045-A-Bookmark-Without-Words-Says-What-To-Do-And-Can-Try-Online.md): A bookmark without words says what to do, and can try online speech once
+- [ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md): The server holds the Audiobookshelf sign-in, and is set up from a settings screen
 - [ADR-0047](ADR-0047-The-Player-Keeps-Its-Own-Encrypted-Copy-Of-The-Server-Address-And-Token.md): The player keeps its own encrypted copy of the server address and device token
 - [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md): The phone's own Audiobookshelf sign-in is removed when the switch is done
 - [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md): A bookmark clip gets its words, time and chapter from the selected portion
