@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- The app can now talk to the server about Audiobookshelf: the app has the calls to connect your Audiobookshelf through the Tippani server, choose libraries, sync, and fetch a short-lived token. Nothing uses them yet, so nothing looks different (Tippani ADR-0938).
 - Decision records for the icon and the speech help: the two choices from the 0.14.2 work are written down in the project's decision log. Nothing changes in the app.
 
 ## [0.14.2] - 2026-11-30
