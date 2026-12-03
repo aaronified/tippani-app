@@ -13,6 +13,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Decision record for the speech model: the app will use Whisper tiny.en through sherpa-onnx, with base.en as a bigger download. Nothing changes in the app yet.
 - Decision record for bookmark words: a clip's words, time and chapter come from the portion you select, and the app will get its own speech model. Nothing changes in the app yet.
 - Decision record for Android Auto and the player: the player will keep its own encrypted copy of the server address and token so it works with the app closed. Nothing changes in the app yet.
 - The app can now talk to the server about Audiobookshelf: the app has the calls to connect your Audiobookshelf through the Tippani server, choose libraries, sync, and fetch a short-lived token. Nothing uses them yet, so nothing looks different (Tippani ADR-0938).
