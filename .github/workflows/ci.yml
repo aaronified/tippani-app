@@ -1,6 +1,6 @@
 name: ci
 
-# Every pull request and push to main: dependencies, format, analysis, tests, and a debug build.
+# Every pull request and push to main: dependencies, format, analysis, tests, a debug build and the Kotlin unit tests.
 # Release signing is a separate workflow (release.yml) and reads its keystore from repository secrets;
 # nothing here touches them.
 on:
@@ -35,6 +35,13 @@ jobs:
           channel: stable
           cache: true
 
+      # The sherpa-onnx AAR (52 MB) is downloaded by the fetchSherpaOnnx Gradle task, which checks its SHA-256. Cached so
+      # a run does not fetch it again; the key follows the build file, where the pinned version and sum are.
+      - uses: actions/cache@v4
+        with:
+          path: android/app/libs
+          key: sherpa-onnx-${{ hashFiles('android/app/build.gradle.kts') }}
+
       - name: Release tools and wiki
         run: |
           python3 -m unittest discover -s tools -p 'test_*.py'
@@ -53,3 +60,8 @@ jobs:
 
       - name: Debug build
         run: flutter build apk --debug
+
+      # The Kotlin unit tests (the clip pipeline, the speech sentences). `flutter build` has made android/gradlew.
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest

@@ -400,6 +400,8 @@ A custom `AudioProcessor` is installed by overriding `DefaultRenderersFactory.bu
 
 ## Whisper on the phone
 
+**Superseded on 3 December 2026 by [ADR-0051](ADR-0051-Tippanis-Own-Speech-Model-Is-Whisper-Through-Sherpa-Onnx-Tiny-First.md) and [ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md).** Whisper runs through sherpa-onnx (not whisper.cpp), the models are downloaded from the Tippani server, and Tippani's own model is tried first, then the phone's service, then online. The paragraphs below are the plan as first written.
+
 **Speech engine order (28 November).** The phone's own speech service comes first and Whisper is the fallback, as an optional download. On Android 13 and newer the system recogniser can be given audio from a file or stream (`EXTRA_AUDIO_SOURCE`), and `SpeechRecognizer.isOnDeviceRecognitionAvailable` says whether an on-device one exists. Many phones' speech services do not accept file audio, so the app asks the phone at run time: if it can transcribe a clip, use it and download nothing; if not, offer the Whisper model download and use that. Open until S1 runs on the owner's phone: whether it accepts file audio, its accuracy on a car-noise clip, and whether it sends audio to a server (the plan's privacy line holds only for on-device). The Whisper details below describe the fallback.
 
 | Setting | Default | Options |

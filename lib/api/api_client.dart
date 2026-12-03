@@ -270,6 +270,46 @@ class ApiClient {
       (await _checked(() => _client.get(_uri(path), headers: _headers)))
           .bodyBytes;
 
+  /// GET [path] as a stream of bytes, from byte [from] on (a `Range` request), for a file too big to hold in memory.
+  /// The answer is 206 when the server honours the range and 200 with the whole file when it does not; the caller reads
+  /// the status to know which. Every failure is an [ApiException], as for the other calls. Nothing is cached.
+  Future<http.StreamedResponse> getStream(String path, {int from = 0}) async {
+    if (Zone.current[_modeKey] == ReadMode.keptOnly) {
+      throw const ApiException(ApiFailure.network, 'asked from the phone only');
+    }
+    final request = http.Request('GET', _uri(path))
+      ..headers.addAll({
+        ..._headers,
+        'Accept': '*/*',
+        if (from > 0) 'Range': 'bytes=$from-',
+      });
+    final http.StreamedResponse response;
+    try {
+      response = await _client.send(request).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException(
+        ApiFailure.timeout,
+        'the server did not answer in time',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(ApiFailure.network, e.message);
+    } on HandshakeException catch (e) {
+      throw ApiException(ApiFailure.network, e.message);
+    } on http.ClientException catch (e) {
+      throw ApiException(ApiFailure.network, e.message);
+    }
+    final status = response.statusCode;
+    if (status == 200 || status == 206) return response;
+    final failure = switch (status) {
+      401 => ApiFailure.unauthorised,
+      403 => ApiFailure.forbidden,
+      429 => ApiFailure.rateLimited,
+      _ => ApiFailure.server,
+    };
+    await response.stream.drain<void>();
+    throw ApiException(failure, response.reasonPhrase ?? '', status);
+  }
+
   /// POST one file to [path] as a multipart form, in the form field [field], and decode the JSON answer.
   Future<Object?> postFile(
     String path,

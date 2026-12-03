@@ -9,3 +9,4 @@ How the app talks to the Tippani server.
 - `offline_cache.dart`: the phone's kept copy of server answers.
 - `offline_writes.dart`: writes queued while the server cannot be reached, sent when it can.
 - `server_call.dart`: turns a failed server call into words for the reader (`ServerException`).
+- `speech_models.dart`: the server's routes for Tippani's own speech models (`GET /models/speech`, and the files with `Range`), the `speech-models` capability and the model ids. Never cached ([ADR-0052](../../docs/wiki/ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md)). `ApiClient.getStream` is its way of reading a file too big for memory.

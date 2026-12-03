@@ -1,7 +1,57 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// sherpa-onnx (Apache-2.0) runs Tippani's own speech model (ADR-0051, ADR-0052). Its AAR is 52 MB with four CPU types and is
+// not in git: this task downloads the pinned release into libs/ (git-ignored) and checks its SHA-256, before anything
+// that uses it is built. To move to another release change both lines and measure again.
+val sherpaVersion = "2.0.3"
+val sherpaSha256 = "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50"
+val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").asFile
+
+fun sha256Of(file: File): String =
+    MessageDigest.getInstance("SHA-256").also { md ->
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                md.update(buffer, 0, n)
+            }
+        }
+    }.digest().joinToString("") { "%02x".format(it) }
+
+val fetchSherpaOnnx = tasks.register("fetchSherpaOnnx") {
+    description = "Downloads the pinned sherpa-onnx AAR into android/app/libs and checks its SHA-256."
+    outputs.file(sherpaAar)
+    doLast {
+        if (sherpaAar.isFile && sha256Of(sherpaAar) == sherpaSha256) return@doLast
+        sherpaAar.parentFile.mkdirs()
+        val part = File(sherpaAar.path + ".part")
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+                break
+            } catch (e: java.io.IOException) {
+                if (attempt >= 3) throw GradleException("Could not download $url: ${e.message}", e)
+            }
+        }
+        val got = sha256Of(part)
+        if (got != sherpaSha256) {
+            part.delete()
+            throw GradleException("sherpa-onnx AAR has SHA-256 $got, expected $sherpaSha256")
+        }
+        sherpaAar.delete()
+        part.renameTo(sherpaAar)
+    }
 }
 
 android {
@@ -46,6 +96,16 @@ android {
     }
 }
 
+// The speech engine adds about 33 MB for arm64, more for each other CPU type. The release APK keeps arm64-v8a only: the 32-bit and x86_64 builds of Flutter,
+// sherpa-onnx and the other native libraries are left out (ADR-0052). It is done here, per variant, because Flutter's own plugin
+// resets abiFilters from the --target-platform it is given (all three, for a plain release build). Debug keeps every type the
+// build asks for, so the emulator (x86_64) can run the model.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
@@ -61,6 +121,10 @@ dependencies {
     implementation("com.google.guava:guava:33.4.0-android")
     // The transcription job (charging and battery constraints). 2.10.1 is from January 2025.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+
+    // Tippani's own speech model. The AAR is fetched by fetchSherpaOnnx; it holds the Kotlin classes and the native
+    // libraries (sherpa-onnx and the onnxruntime it bundles).
+    implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")

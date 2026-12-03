@@ -201,4 +201,12 @@ class ListenPrefs extends ChangeNotifier {
     await p.setString(_k('speech_check_${route.name}'), result.toJson());
     notifyListeners();
   }
+
+  /// Forgets the kept result of [route], for a model that was removed: its last "Works" no longer says anything.
+  Future<void> clearSpeechResult(SpeechRoute route) async {
+    if (speechResults.remove(route) == null) return;
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    await p.remove(_k('speech_check_${route.name}'));
+    notifyListeners();
+  }
 }

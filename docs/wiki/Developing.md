@@ -14,6 +14,11 @@ flutter build apk --debug
 
 `flutter test` needs no device and no network: the HTTP client is injected, and the tests give it a fake.
 
+The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-256 checked) into `android/app/libs/`, which is git-ignored: the Gradle task
+`fetchSherpaOnnx` does it before anything that uses the library is built, and a cached copy is reused ([ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md)).
+`flutter build apk --debug --target-platform android-x64` builds for the emulator only, in a few minutes. The Kotlin unit tests run with a JDK 17 or newer
+(`JAVA_HOME`) and `ANDROID_HOME` set: `cd android && ./gradlew :app:testDebugUnitTest` (`flutter build` makes `gradlew` first).
+
 ## Layout
 
 | Path | What it is |
@@ -38,7 +43,7 @@ flutter build apk --debug
 ## What CI runs
 
 `.github/workflows/ci.yml`, on every pull request and push to `main`: the release tools' tests and the wiki check (Python), `flutter pub get`,
-`dart format --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`, and a debug build. `release.yml` runs the same checks before it builds and
+`dart format --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`, a debug build and the Kotlin unit tests (`:app:testDebugUnitTest`). `release.yml` runs the same checks before it builds and
 signs the APK ([Releasing](Releasing.md)); `wiki.yml` mirrors this folder to the GitHub wiki.
 
 ## The harness

@@ -9,6 +9,7 @@ import 'harness/harness.dart';
 import 'library/library_store.dart';
 import 'listen/mirror/edition_store.dart';
 import 'settings/settings_store.dart';
+import 'listen/speech/speech_licences.dart';
 import 'theme/tabler_licence.dart';
 
 Future<void> main() async {
@@ -33,5 +34,6 @@ Future<void> main() async {
   );
   await harness.start();
   registerTablerLicence();
+  registerSpeechLicences();
   runApp(TippaniApp(controller: controller, harness: harness));
 }

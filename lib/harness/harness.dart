@@ -18,6 +18,9 @@ import '../listen/player/bookmark_pipeline.dart';
 import '../listen/player/listen_backend.dart';
 import '../listen/player/listen_controller.dart';
 import '../listen/player/listen_prefs.dart';
+import '../listen/speech/speech_check.dart';
+import '../listen/speech/speech_model_manager.dart';
+import '../api/speech_models.dart';
 import '../listen/deep_links.dart';
 import '../admin/server_files.dart';
 import '../checks/checks_service.dart';
@@ -435,6 +438,27 @@ class Harness {
               return w == null ? null : (title: w.title, author: w.creator);
             },
     );
+    final speechModels = SpeechModelManager(
+      storage: () async {
+        final m = await player.speechModelStorage();
+        final dir = m?['dir'];
+        if (dir is! String) {
+          throw const FileSystemException('no folder for the speech model');
+        }
+        final free = m?['freeBytes'];
+        return SpeechModelStorage(
+          directory: Directory(dir),
+          freeBytes: free is num ? free.toInt() : null,
+        );
+      },
+      api: () {
+        final client = controller.authedClient();
+        return client == null ? null : SpeechModelsApi(client);
+      },
+      capabilities: () => controller.check?.capabilities,
+      runTest: player.ownSpeechTest,
+      onChanged: () => listenPrefs.clearSpeechResult(SpeechRoute.own),
+    );
     Future<void> follow() async {
       await abs.load();
       await player.setAccount(abs.account);
@@ -457,6 +481,7 @@ class Harness {
         prefs: listenPrefs,
         mirror: mirror,
         bookmarks: bookmarkPipeline,
+        speechModels: speechModels,
       ),
       editions: editions,
       links: DeepLinks(),

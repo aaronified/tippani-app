@@ -152,6 +152,32 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  /// Where Tippani's own speech model is kept (`dir`, in the app's private files) and the free bytes there (`freeBytes`).
+  /// Null when the native side does not answer.
+  Future<Map<Object?, Object?>?> speechModelStorage() async {
+    try {
+      final r = await _backend.call('speechModelStorage');
+      return r is Map ? r : null;
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Runs Tippani's own model, [id], on the saved speech sample through the same transcriber a clip uses. Null when the
+  /// native side does not answer; otherwise `text`, `error`, `seconds` (decoding), `loadSeconds`, `peakMb`, `sentences`.
+  Future<Map<Object?, Object?>?> ownSpeechTest(String id) async {
+    try {
+      final r = await _backend.call('ownSpeechTest', {'model': id});
+      return r is Map ? r : null;
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Opens the phone's voice settings, where the speech model for a language is downloaded. False when it would not open.
   Future<bool> openVoiceSettings() async {
     try {
