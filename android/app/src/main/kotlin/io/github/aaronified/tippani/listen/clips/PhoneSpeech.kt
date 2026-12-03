@@ -41,6 +41,9 @@ fun speechAvailable(context: Context): SpeechAvailability {
 class PhoneSpeechTranscriber(
     private val context: Context,
     private val allowOnline: () -> Boolean,
+    /// The Speech check screen's online test: skip the on-device recogniser and use the phone's default one, whatever
+    /// the setting says (the screen has already asked the person). Never set by the clip pipeline.
+    private val forceOnline: Boolean = false,
 ) : Transcriber {
     @Volatile
     override var lastError: String? = null
@@ -51,7 +54,12 @@ class PhoneSpeechTranscriber(
     override suspend fun transcribe(clip: File, language: String?): String? {
         lastError = null
         val avail = speechAvailable(context)
-        if (!SpeechChoice.mayRun(avail, allowOnline())) {
+        if (forceOnline) {
+            if (avail == SpeechAvailability.NONE || !onlineRecogniserExists()) {
+                lastError = "no_recogniser"
+                return null
+            }
+        } else if (!SpeechChoice.mayRun(avail, allowOnline())) {
             lastError = if (avail == SpeechAvailability.NONE) "no_recogniser" else "online_not_allowed"
             return null
         }
@@ -69,10 +77,10 @@ class PhoneSpeechTranscriber(
         val tag = LanguageTag.of(language)
         val limit = (60L + seconds * 3L) * 1000L
         var result = withTimeoutOrNull(limit) {
-            withContext(Dispatchers.Main) { recognise(pcm, tag, avail == SpeechAvailability.ONDEVICE) }
+            withContext(Dispatchers.Main) { recognise(pcm, tag, avail == SpeechAvailability.ONDEVICE && !forceOnline) }
         }
         // The on-device recogniser has no model for this language: ask the default one, online, if allowed.
-        if (result == null && SpeechChoice.retryOnline(lastError, avail, allowOnline(), onlineRecogniserExists())) {
+        if (result == null && !forceOnline && SpeechChoice.retryOnline(lastError, avail, allowOnline(), onlineRecogniserExists())) {
             lastError = null
             result = withTimeoutOrNull(limit) {
                 withContext(Dispatchers.Main) { recognise(pcm, tag, false) }

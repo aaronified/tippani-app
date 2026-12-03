@@ -82,7 +82,7 @@ object ClipGraph {
                 rows = store(app),
                 gates = AndroidGates(app),
                 transcriber = TranscriberChain(
-                    listOf(PhoneSpeechTranscriber(app) { ListenGraph.store(app).settings.allowOnlineSpeech }, WhisperTranscriber()),
+                    listOf(PhoneSpeechTranscriber(app, allowOnline = { ListenGraph.store(app).settings.allowOnlineSpeech }), WhisperTranscriber()),
                 ),
                 minBattery = { ListenGraph.store(app).settings.minBatteryPercent },
                 makeClip = { finisher(app).sliceAndSave(it) },

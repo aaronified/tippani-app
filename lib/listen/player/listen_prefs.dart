@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../settings/preference_scope.dart';
+import '../speech/speech_check.dart';
 import 'listen_controller.dart';
 
 /// The player's own settings, kept for the account in use (ADR-0034), with the defaults the Audiobookshelf app
@@ -37,6 +38,9 @@ class ListenPrefs extends ChangeNotifier {
   int windowAfter = 30;
   bool allowOnlineSpeech = false;
 
+  /// The last test of each speech route, as the Speech check screen shows it on opening.
+  final Map<SpeechRoute, SpeechCheckResult> speechResults = {};
+
   /// The home-screen widgets with no background and white marks (the cover stays in colour).
   bool widgetMonochrome = false;
 
@@ -65,6 +69,13 @@ class ListenPrefs extends ChangeNotifier {
     windowAfter = p.getInt(_k('window_after')) ?? 30;
     allowOnlineSpeech = p.getBool(_k('allow_online_speech')) ?? false;
     widgetMonochrome = p.getBool(_k('widget_monochrome')) ?? false;
+    speechResults.clear();
+    for (final r in SpeechRoute.values) {
+      final kept = SpeechCheckResult.fromJson(
+        p.getString(_k('speech_check_${r.name}')),
+      );
+      if (kept != null) speechResults[r] = kept;
+    }
     notifyListeners();
     await _push();
   }
@@ -178,5 +189,16 @@ class ListenPrefs extends ChangeNotifier {
   Future<void> setWidgetMonochrome(bool on) {
     widgetMonochrome = on;
     return _save('widget_monochrome', on);
+  }
+
+  /// Keeps the result of a test of [route] (replacing the last one) so it shows again after the app is closed.
+  Future<void> setSpeechResult(
+    SpeechRoute route,
+    SpeechCheckResult result,
+  ) async {
+    speechResults[route] = result;
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    await p.setString(_k('speech_check_${route.name}'), result.toJson());
+    notifyListeners();
   }
 }

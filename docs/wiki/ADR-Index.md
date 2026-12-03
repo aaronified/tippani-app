@@ -78,5 +78,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0047](ADR-0047-The-Player-Keeps-Its-Own-Encrypted-Copy-Of-The-Server-Address-And-Token.md): The player keeps its own encrypted copy of the server address and device token
 - [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md): The phone's own Audiobookshelf sign-in is removed when the switch is done
 - [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md): A bookmark clip gets its words, time and chapter from the selected portion
+- [ADR-0050](ADR-0050-The-Speech-Check-Screen-Tests-Each-Route-With-A-Saved-Sample.md): The Speech check screen tests each route for words with a saved sample, and keeps what it found
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
