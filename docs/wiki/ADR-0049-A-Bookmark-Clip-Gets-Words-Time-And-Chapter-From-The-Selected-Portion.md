@@ -17,5 +17,5 @@
 **Costs and risks.**
 
 - **Item 2 changes the owner's Audiobookshelf data without asking each time.** A mistaken portion moves that bookmark. Not decided: showing the move on the card before saving, and keeping the old bookmark time so it can be put back. Both are proposed for the build and need the owner's word.
-- **Item 5 is unmeasured.** Model sizes are estimates, and sentence times from the model are assumed, not tested. If the trial shows the model is too big or too slow, this decision comes back to the owner.
+- **Item 5 is unmeasured.** Model sizes are estimates, and sentence times from the model are assumed, not tested. (Correction, 3 December: the trial found the model gives no times; they come from voice-activity detection, see [ADR-0051](ADR-0051-Tippanis-Own-Speech-Model-Is-Whisper-Through-Sherpa-Onnx-Tiny-First.md).) If the trial shows the model is too big or too slow, this decision comes back to the owner.
 - **Item 7 is a change to both repositories,** and an older server will not have the fields, so "Play from here" needs a fallback for it.
