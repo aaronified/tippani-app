@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Speech check: Settings > Bookmarks > Speech check shows, on one screen, whether this phone can put words to a bookmark clip, whether it can do it online through the phone, and (later) Tippani's own model. Each row says what it found in words, has one button to fix it (open the phone's voice settings, or allow online) and its own Test button, which runs a short saved sample of speech and shows what it heard or why it failed. The last result of each stays on the screen, and a line at the bottom says which route will be used. Tippani's own model is not in this version yet, and its row says so (Tippani ADR-0050). The Bengali words are not reviewed yet.
+
 ### Changed
 
 - Decision record for the speech model: the app will use Whisper tiny.en through sherpa-onnx, with base.en as a bigger download. Nothing changes in the app yet.

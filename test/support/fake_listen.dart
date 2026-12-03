@@ -18,6 +18,21 @@ class FakeListenBackend implements ListenBackend {
   /// What `speechAvailability` answers.
   String speech = 'ondevice';
 
+  /// What `speechStatus` answers.
+  Object? speechStatusMap = {
+    'availability': 'ondevice',
+    'service': 'Google',
+    'language': 'en-US',
+    'modelInstalled': false,
+  };
+
+  /// What `speechTest` answers, by route (`device` or `online`); when [speechGate] is set the answer waits for it.
+  final speechTestMaps = <String, Object?>{
+    'device': {'text': null, 'error': 'no_speech', 'seconds': 1.0},
+    'online': {'text': null, 'error': 'no_speech', 'seconds': 1.0},
+  };
+  Completer<void>? speechGate;
+
   /// What `downloads` answers.
   Object? downloadList;
 
@@ -48,6 +63,11 @@ class FakeListenBackend implements ListenBackend {
         return transcribeResult;
       case 'speechAvailability':
         return speech;
+      case 'speechStatus':
+        return speechStatusMap;
+      case 'speechTest':
+        await speechGate?.future;
+        return speechTestMaps[args?['route']];
       case 'addBookmark':
         return bookmark;
       case 'refreshTokens':

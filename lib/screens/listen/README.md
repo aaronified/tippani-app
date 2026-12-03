@@ -17,3 +17,4 @@ Tests: `test/screens/listen_screens_test.dart` and `test/listen/player_test.dart
 - `mini_player.dart`: the bar above the tabs, that app's minimised player: cover, scrolling title, author, jump and play buttons, times and a thin bar.
 - `progress_actions.dart`: Remove from currently playing and Reset progress, done on the Audiobookshelf server (reset asks first).
 - `history_screen.dart`: the play history the server keeps, newest first, a page at a time.
+- `speech_check_screen.dart`: Settings > Bookmarks > Speech check ([ADR-0050](../../../docs/wiki/ADR-0050-The-Speech-Check-Screen-Tests-Each-Route-With-A-Saved-Sample.md)). Three rows (this phone, online through the phone, Tippani's own model), each with a status pill, words, one fix button and its own Test button, and a Will use line worked from the last test of each. Opened from `listen_settings_screen.dart`. Tests: `test/screens/speech_check_test.dart`.

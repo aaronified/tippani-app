@@ -7,6 +7,10 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 
 /// The bookmark half of the Flutter channel. The calls are on the player's MethodChannel (`ListenChannel`); the
@@ -14,6 +18,9 @@ import java.io.File
 /// is in lib/listen/README.md. Nothing here logs a transcript, a path or an argument.
 object ClipChannel {
     const val EVENTS = "io.github.aaronified.tippani/listen_bookmarks"
+
+    /// Main thread, so the recogniser the Speech check test starts is created where it must be and the reply is sent there.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun register(messenger: BinaryMessenger, app: Context) {
         EventChannel(messenger, EVENTS).setStreamHandler(object : EventChannel.StreamHandler {
@@ -84,6 +91,11 @@ object ClipChannel {
             }
             "speechAvailability" -> result.success(speechAvailable(app).code)
             "openVoiceSettings" -> result.success(openVoiceSettings(app))
+            "speechStatus" -> SpeechCheck.status(app, call.argument<String>("language")) { result.success(it) }
+            "speechTest" -> {
+                val online = call.argument<String>("route") == "online"
+                scope.launch { result.success(SpeechCheck.test(app, online)) }
+            }
             else -> return false
         }
         return true

@@ -7,3 +7,4 @@ JVM unit tests for `listen/clips` (run with `gradle -p android :app:testDebugUni
 - `../AbsBookmarkTitleTest.kt`: `updateBookmarkTitle` against a MockWebServer (PATCH; delete then create on 404 or 405; a 500 is not retried that way) and the session metadata parse.
 
 The codecs (`AacClip`, `PcmDecoder`), the audio sink wrapper and the speech recogniser need a device and are not covered here.
+- `SpeechCheckTest.kt`: `SpeechCheck.hasModel`, which of the installed on-device models count for a language.
