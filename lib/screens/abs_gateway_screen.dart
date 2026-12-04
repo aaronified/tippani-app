@@ -25,6 +25,22 @@ AbsGatewayCall absGatewayCallFor(AppController controller) =>
       return r as T;
     };
 
+/// Opens Settings > Server > Audiobookshelf, the screen that connects the server's own Audiobookshelf (ADR-0046). The
+/// one place that builds it, for Settings and for the prompts that say Audiobookshelf is not available (ADR-0058).
+Future<void> openAbsServerSettings(
+  BuildContext context,
+  AppController controller,
+  AbsAccount? phone,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => AbsGatewayScreen(
+      call: absGatewayCallFor(controller),
+      capabilities: controller.check?.capabilities,
+      phone: phone,
+    ),
+  ),
+);
+
 /// Settings > Server > Audiobookshelf: sets up the reader's Audiobookshelf on the Tippani server (ADR-0046). The
 /// password goes to the server once and is not kept here; every message stays on the screen; nothing here is greyed
 /// out while a request runs (ADR-0041).

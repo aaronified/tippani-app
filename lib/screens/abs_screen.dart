@@ -45,6 +45,7 @@ class AbsScreen extends StatefulWidget {
     this.kit,
     this.embedded = false,
     this.footer = const [],
+    this.openServerSettings,
   });
 
   final AbsAccount abs;
@@ -55,6 +56,10 @@ class AbsScreen extends StatefulWidget {
   /// Drawn as a tab of the Server screen: no bar of its own, and [footer] under the sign-in.
   final bool embedded;
   final List<Widget> footer;
+
+  /// Opens Settings > Server > Audiobookshelf, where the server route is connected (ADR-0058). Null leaves the
+  /// button out.
+  final VoidCallback? openServerSettings;
 
   /// Opens the identity provider's page; the system browser unless a test says otherwise.
   final Future<bool> Function(Uri url)? openBrowser;
@@ -158,7 +163,13 @@ class _AbsScreenState extends State<AbsScreen> {
     final list = ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (abs.signedIn) ..._signedIn(context) else ..._signIn(context),
+        if (abs.signedIn)
+          ..._signedIn(context)
+        else ...[
+          // through the server, or not at all: say which, and point to the server route before the direct sign-in
+          ..._serverRoute(context),
+          ..._signIn(context),
+        ],
         if (_problem != null) ...[
           const SizedBox(height: 16),
           Text(context.tr(_problem!), style: TextStyle(color: scheme.error)),
@@ -171,6 +182,50 @@ class _AbsScreenState extends State<AbsScreen> {
       appBar: ShellAppBar(title: Text(context.tr('app.listen.abs_title'))),
       body: list,
     );
+  }
+
+  /// What stands above the direct sign-in form while this phone has no direct sign-in of its own: that the server is
+  /// connected (with the mirror), or that Audiobookshelf is not connected and where to connect it.
+  List<Widget> _serverRoute(BuildContext context) {
+    final button = widget.openServerSettings == null
+        ? null
+        : FilledButton.tonal(
+            key: const ValueKey('abs-open-server-settings'),
+            onPressed: widget.openServerSettings,
+            child: Text(context.tr('app.listen.open_server_settings')),
+          );
+    if (abs.viaGateway) {
+      return [
+        ListTile(
+          key: const ValueKey('abs-via-server'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.tr('app.listen.via_server')),
+          subtitle: Text(abs.gateway?.address ?? ''),
+        ),
+        if (button != null) ...[const SizedBox(height: 8), button],
+        if (widget.kit?.mirror != null) MirrorSection(kit: widget.kit!),
+        const SizedBox(height: 24),
+        Text(
+          context.tr('app.listen.or_sign_in_here'),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+      ];
+    }
+    return [
+      Text(
+        context.tr('app.listen.connect_via_server'),
+        key: const ValueKey('abs-connect-prompt'),
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      if (button != null) ...[const SizedBox(height: 12), button],
+      const SizedBox(height: 24),
+      Text(
+        context.tr('app.listen.or_sign_in_here'),
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      const SizedBox(height: 8),
+    ];
   }
 
   List<Widget> _signedIn(BuildContext context) => [

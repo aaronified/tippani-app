@@ -1898,3 +1898,7 @@ app.speech_admin.refused = আপনার সার্ভার এটি ক�
 app.speech_admin.cannot_read = আপনার সার্ভার থেকে কথা বোঝার মডেল পড়া যায়নি।
 app.speech_admin.try_again = আবার চেষ্টা করুন
 app.speech_admin.too_old = আপনার টিপ্পনী সার্ভার এর জন্য খুব পুরোনো। এটি ৩.১৩ বা নতুন সংস্করণে হালনাগাদ করে ফিরে আসুন।
+app.listen.via_server = আপনার Tippani সার্ভারের মাধ্যমে যুক্ত
+app.listen.open_server_settings = অডিওবুকশেলফ সেটিংস
+app.listen.connect_via_server = অডিওবুকশেলফ যুক্ত নেই। আপনার Tippani সার্ভারে যুক্ত করুন, তাহলে প্রতিটি ফোনে শোনা যাবে।
+app.listen.or_sign_in_here = অথবা শুধু এই ফোনে সাইন ইন করুন

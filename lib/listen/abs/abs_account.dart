@@ -73,7 +73,15 @@ class AbsAccount extends ChangeNotifier {
   /// A sign-in or a sign-out is under way.
   bool get busy => _busy;
 
+  /// This phone has its own direct Audiobookshelf sign-in. Only the direct sign-in screens and the code that
+  /// handles its tokens ask this; "can Audiobookshelf be used at all" is [available] (ADR-0058).
   bool get signedIn => _connection != null;
+
+  /// Audiobookshelf can be used: the phone has its own direct sign-in ([signedIn]) or the Tippani server's gateway is
+  /// usable ([viaGateway], from the same kept status [client] chooses by). Every screen that shows or hides a
+  /// listening feature asks this, never [signedIn], and rebuilds when this object notifies. It is the notion that
+  /// stays when the phone's own sign-in is removed (ADR-0048).
+  bool get available => signedIn || viaGateway;
   String? get serverUrl => _connection?.serverUrl;
   String? get username => _connection?.tokens.username;
   bool get isRoot => _connection?.tokens.isRoot ?? false;

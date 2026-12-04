@@ -75,7 +75,7 @@ List<_Format> _formatsOf(
           ? context.tr('app.work.fmt_downloading', {
               'n': (d.fraction * 100).round(),
             })
-          : !kit.abs.signedIn
+          : !kit.abs.available
           ? context.tr('app.work.fmt_sign_in')
           : context.tr('app.work.fmt_stream');
       out.add(
@@ -85,7 +85,12 @@ List<_Format> _formatsOf(
           status,
           d != null && d.stage == DownloadStage.done,
           busy: active,
-          onTap: kit.abs.signedIn ? () => _openBook(context, kit, audio) : null,
+          // not available through the server or a direct sign-in: the tile leads to where it is connected
+          onTap: kit.abs.available
+              ? () => _openBook(context, kit, audio)
+              : ListenScope.of(context)?.openAbsSettings == null
+              ? null
+              : () => ListenScope.of(context)!.openAbsSettings!(context),
         ),
       );
     }
@@ -278,7 +283,7 @@ class _Tile extends StatelessWidget {
 
 /// The floating button above Add a quote that plays the work in the form it is held in: Listen for an audiobook.
 /// Watch (Jellyfin), Read (Grimmory) and Play (a game) come with those sources. Nothing for a work with no form to
-/// play, or while the sign-in it needs is missing.
+/// play, or while Audiobookshelf is not available (neither the server route nor a direct sign-in).
 class WorkPlayButton extends StatelessWidget {
   const WorkPlayButton({super.key, required this.work});
 
@@ -288,7 +293,7 @@ class WorkPlayButton extends StatelessWidget {
   Widget build(BuildContext context) => _WithEditions(
     work: work,
     builder: (context, editions, kit) {
-      if (kit == null || !kit.abs.signedIn) return const SizedBox.shrink();
+      if (kit == null || !kit.abs.available) return const SizedBox.shrink();
       for (final e in editions) {
         if (e.type == EditionType.audio && e.state != EditionState.missing) {
           return FloatingActionButton.extended(
