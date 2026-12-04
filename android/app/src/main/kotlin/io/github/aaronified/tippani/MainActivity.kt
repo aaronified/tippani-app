@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import io.github.aaronified.tippani.listen.ListenChannel
+import io.github.aaronified.tippani.listen.ListenGraph
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -74,6 +75,9 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         AbsVault.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         ListenChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        TippaniServer.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext) {
+            ListenGraph.serverChanged(applicationContext)
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "io.github.aaronified.tippani/permissions",

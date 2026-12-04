@@ -8,6 +8,7 @@ import 'harness/app_log.dart';
 import 'harness/harness.dart';
 import 'library/library_store.dart';
 import 'listen/mirror/edition_store.dart';
+import 'settings/server_mirror.dart';
 import 'settings/settings_store.dart';
 import 'listen/speech/speech_licences.dart';
 import 'theme/tabler_licence.dart';
@@ -15,7 +16,11 @@ import 'theme/tabler_licence.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  final settings = SettingsStore(prefs, SecureTokenVault());
+  final settings = SettingsStore(
+    prefs,
+    SecureTokenVault(),
+    mirror: NativeServerMirror(),
+  );
   final controller = AppController(settings, log: appLog);
   // THE PHONE'S OWN LIBRARY, opened before anything else needs it: it is what lets the app work with no
   // server, and a server only ever adds to it.

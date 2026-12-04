@@ -361,8 +361,9 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
 | `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault |
+| `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
 
-**Running it.** `flutter test` covers the Dart side against `test/support/fake_abs.dart` (an in-memory Audiobookshelf with rotating refresh tokens) and `test/support/fake_listen.dart` (an in-memory native player). The Kotlin side has JVM tests: `gradle -p android :app:testDebugUnitTest` (the wrapper script is not in the repository, so use a Gradle 9 install with `JAVA_HOME` set to the Android Studio JDK). Nothing here is tested on a device by CI: the owner-run checks are listed in the pull requests (head unit, Keystore, download job, speech service, widgets).
+**Running it.** `flutter test` covers the Dart side against `test/support/fake_abs.dart` (an in-memory Audiobookshelf with rotating refresh tokens) and `test/support/fake_listen.dart` (an in-memory native player). The Kotlin side has JVM tests: `gradle -p android :app:testDebugUnitTest` (`flutter build apk --debug` makes `android/gradlew`; `JAVA_HOME` must be the Android Studio JDK). Nothing here is tested on a device by CI: the owner-run checks are listed in the pull requests (head unit, Keystore, download job, speech service, widgets).
 
 **When something does not work.**
 
