@@ -6,6 +6,7 @@ import 'abs_client.dart';
 import 'abs_flow.dart';
 import 'abs_models.dart';
 import 'abs_token_store.dart';
+import 'gateway_abs_client.dart';
 import 'pkce.dart';
 
 /// Why the app will not even try to sign in to an address.
@@ -36,6 +37,7 @@ class AbsAccount extends ChangeNotifier {
     required this._pending,
     required this._account,
     this.refresh,
+    this.gateway,
     http.Client? httpClient,
     DateTime Function()? now,
     Pkce Function()? pkce,
@@ -49,6 +51,10 @@ class AbsAccount extends ChangeNotifier {
   /// Where a refresh is done when the native player service owns it (the account, and the access token that
   /// was refused). With none, the client refreshes for itself and writes the pair to the vault.
   final Future<AbsConnection> Function(String account, String stale)? refresh;
+
+  /// The route through the Tippani server (ADR-0053). When it is on, [client] hands out a client that asks the server;
+  /// when it is off, or not given, the phone's own sign-in is used as before.
+  final AbsGateway? gateway;
 
   final AbsTokenStore _tokens;
   final AbsPendingStore _pending;
@@ -84,7 +90,23 @@ class AbsAccount extends ChangeNotifier {
       _connection = null;
     }
     _loaded = true;
+    gateway
+      ?..onChanged = notifyListeners
+      ..reset()
+      ..refresh().ignore();
     notifyListeners();
+  }
+
+  /// Whether calls now go through the Tippani server rather than this phone's own sign-in.
+  bool get viaGateway => gateway?.active ?? false;
+
+  /// The Audiobookshelf settings screen connected or disconnected: choose the route again now, so the change takes
+  /// effect without restarting the app.
+  Future<void> gatewayChanged() async {
+    final g = gateway;
+    if (g == null) return;
+    g.onChanged = notifyListeners;
+    await g.refresh(force: true);
   }
 
   AbsClient _client(String url, {AbsTokens? tokens}) => AbsClient(
@@ -99,8 +121,11 @@ class AbsAccount extends ChangeNotifier {
     },
   );
 
-  /// A client for the server the account is signed in to, or null when it is not.
+  /// A client for the server the account is signed in to, or null when it is not. Through the Tippani server when
+  /// that route is on ([gateway]); otherwise the phone's own sign-in, unchanged.
   AbsClient? client() {
+    final g = gateway?.client();
+    if (g != null) return g;
     final c = _connection;
     if (c == null) return null;
     final owner = refresh;

@@ -197,6 +197,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       );
       if (!mounted) return;
       _password.clear();
+      // calls to Audiobookshelf go through the server from now on, without restarting the app (ADR-0053)
+      widget.phone?.gatewayChanged().ignore();
       setState(() {
         _status = s;
         _prefilled = false;
@@ -218,6 +220,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
     setState(() => _message = null);
     try {
       await widget.call((a) => a.disconnect());
+      widget.phone?.gatewayChanged().ignore();
       if (!mounted) return;
       if (was != null) {
         _address.text = was.address;

@@ -281,7 +281,13 @@ class AbsClient {
   /// Makes the access token fresh now. Used before a long stream, where a 401 mid-stream is awkward.
   Future<AbsTokens> refreshNow() => _refresh();
 
-  Future<Object?> _authed(
+  /// One control call as the signed-in user, answered as JSON (null for ABS's bare `OK`). Every call that
+  /// asks for or changes something goes through here, so a subclass that reaches ABS another way (the Tippani
+  /// server's gateway, see `GatewayAbsClient`) replaces this one method and keeps every parser below.
+  /// One control call as the signed-in user, answered as JSON (null for ABS's bare `OK`). Every call that asks
+  /// for or changes something goes through here, so a subclass that reaches ABS another way (the Tippani
+  /// server's gateway, `GatewayAbsClient`) replaces this one method and keeps every parser below.
+  Future<Object?> authed(
     String method,
     String path, {
     Map<String, String>? query,
@@ -307,7 +313,7 @@ class AbsClient {
   }
 
   Future<List<AbsLibrary>> libraries() async {
-    final j = await _authed('GET', '/api/libraries');
+    final j = await authed('GET', '/api/libraries');
     final list = j is Map ? j['libraries'] : null;
     if (list is! List) _fail(AbsFailure.badResponse, 'no libraries list');
     return [for (final l in list) AbsLibrary.fromJson(l)];
@@ -320,7 +326,7 @@ class AbsClient {
     int limit = 100,
     String sort = 'media.metadata.title',
   }) async {
-    final j = await _authed(
+    final j = await authed(
       'GET',
       '/api/libraries/$libraryId/items',
       query: {
@@ -339,7 +345,7 @@ class AbsClient {
   }
 
   Future<AbsBookDetail> book(String itemId) async {
-    final j = await _authed(
+    final j = await authed(
       'GET',
       '/api/items/$itemId',
       query: {'expanded': '1', 'include': 'progress'},
@@ -354,7 +360,7 @@ class AbsClient {
     try {
       for (final l in await libraries()) {
         if (l.mediaType != 'book') continue;
-        final j = await _authed('GET', '/api/libraries/${l.id}/personalized');
+        final j = await authed('GET', '/api/libraries/${l.id}/personalized');
         if (j is! List) continue;
         for (final shelf in j) {
           if (shelf is Map && shelf['id'] == 'continue-listening') {
@@ -366,7 +372,7 @@ class AbsClient {
     } on AbsException {
       // fall back to everything in progress
     }
-    final j = await _authed('GET', '/api/me/items-in-progress');
+    final j = await authed('GET', '/api/me/items-in-progress');
     final list = j is Map ? j['libraryItems'] : null;
     if (list is! List) return const [];
     return [for (final b in list) AbsBook.fromJson(b)];
@@ -378,7 +384,7 @@ class AbsClient {
     int page = 0,
     int limit = 100,
   }) async {
-    final j = await _authed(
+    final j = await authed(
       'GET',
       '/api/libraries/$libraryId/series',
       query: {'limit': '$limit', 'page': '$page', 'sort': 'name'},
@@ -390,7 +396,7 @@ class AbsClient {
 
   /// Titles and series matching [query] in one library.
   Future<AbsSearchResult> search(String libraryId, String query) async {
-    final j = await _authed(
+    final j = await authed(
       'GET',
       '/api/libraries/$libraryId/search',
       query: {'q': query, 'limit': '25'},
@@ -421,7 +427,7 @@ class AbsClient {
   /// Takes a book off Continue listening. The progress stays; the book simply stops being offered. [progressId]
   /// is the server's id for the progress record.
   Future<void> removeFromContinueListening(String progressId) async {
-    await _authed(
+    await authed(
       'GET',
       '/api/me/progress/$progressId/remove-from-continue-listening',
     );
@@ -430,7 +436,7 @@ class AbsClient {
   /// Resets a book's progress: the record is deleted, so the book is unstarted and is no longer on Continue
   /// listening.
   Future<void> resetProgress(String progressId) async {
-    await _authed('DELETE', '/api/me/progress/$progressId');
+    await authed('DELETE', '/api/me/progress/$progressId');
   }
 
   /// Sets where the user is in a book: [finished] marks it finished or not, and [currentTime] (with [duration]) says
@@ -441,7 +447,7 @@ class AbsClient {
     double? currentTime,
     double? duration,
   }) async {
-    await _authed(
+    await authed(
       'PATCH',
       '/api/me/progress/$itemId',
       body: {
@@ -459,7 +465,7 @@ class AbsClient {
     int page = 0,
     int perPage = 20,
   }) async {
-    final j = await _authed(
+    final j = await authed(
       'GET',
       '/api/me/listening-sessions',
       query: {'itemsPerPage': '$perPage', 'page': '$page'},
@@ -468,7 +474,7 @@ class AbsClient {
   }
 
   Future<AbsMe> me() async {
-    final j = await _authed('GET', '/api/me');
+    final j = await authed('GET', '/api/me');
     if (j is! Map) _fail(AbsFailure.badResponse, 'no user');
     return AbsMe.fromJson(j);
   }
@@ -485,7 +491,7 @@ class AbsClient {
       'audio/aac',
     ],
   }) async {
-    final j = await _authed(
+    final j = await authed(
       'POST',
       '/api/items/$itemId/play',
       body: {
@@ -507,7 +513,7 @@ class AbsClient {
     required double listened,
     required double duration,
   }) async {
-    await _authed(
+    await authed(
       'POST',
       '/api/session/$sessionId/sync',
       body: {
@@ -523,7 +529,7 @@ class AbsClient {
     required double currentTime,
     required double listened,
   }) async {
-    await _authed(
+    await authed(
       'POST',
       '/api/session/$sessionId/close',
       body: {'currentTime': currentTime, 'timeListened': listened},
@@ -532,7 +538,7 @@ class AbsClient {
 
   /// Sends a listening session made offline. [session] is ABS's own session shape.
   Future<void> uploadLocalSession(Map<String, Object?> session) async {
-    await _authed('POST', '/api/session/local', body: session);
+    await authed('POST', '/api/session/local', body: session);
   }
 
   Future<AbsBookmark> createBookmark(
@@ -540,7 +546,7 @@ class AbsClient {
     required int time,
     required String title,
   }) async {
-    final j = await _authed(
+    final j = await authed(
       'POST',
       '/api/me/item/$itemId/bookmark',
       body: {'time': time, 'title': title},
@@ -549,7 +555,7 @@ class AbsClient {
   }
 
   Future<void> deleteBookmark(String itemId, int time) async {
-    await _authed('DELETE', '/api/me/item/$itemId/bookmark/$time');
+    await authed('DELETE', '/api/me/item/$itemId/bookmark/$time');
   }
 
   /// The headers that let a player fetch [contentUrl] from this server.
