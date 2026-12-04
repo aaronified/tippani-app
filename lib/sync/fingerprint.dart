@@ -138,3 +138,7 @@ bool sameWork(String titleA, String creatorA, String titleB, String creatorB) {
 /// Two quotes' words are the same, case and spacing aside.
 bool sameWords(String a, String b) =>
     _squash(a).isNotEmpty && _squash(a) == _squash(b);
+
+/// A short key for a quote's words, case and spacing aside, so a list can remember which words it means without
+/// keeping them.
+String wordsKey(String text) => fingerprint({'words': _squash(text)});

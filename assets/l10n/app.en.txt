@@ -1928,3 +1928,7 @@ app.listen.portion_failed = The quote could not be sent. Open the bookmark and t
 app.listen.portion_in_queue = Already in Pending imports. Its time and chapter were fixed when it was sent.
 app.listen.portion_choose = Choose the portion, then send it
 app.listen.portion_row = Portion {range}
+app.quote.play_from_here = Play from here
+app.quote.play_not_connected = Audiobookshelf is not connected on this phone, and this book is not kept on it. Sign in to Audiobookshelf to play it.
+app.quote.play_gone = Audiobookshelf no longer has this book, and it is not kept on this phone.
+app.quote.play_unreachable = Audiobookshelf could not be reached, and this book is not kept on this phone. Try again when you are online.

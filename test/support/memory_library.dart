@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:tippani/library/bulk_ops.dart' show QuoteAsDraft;
 import 'package:tippani/library/library_store.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/listen/portion/quote_audio.dart';
 import 'package:tippani/sync/fingerprint.dart';
 
 /// A [LibraryStore] with no I/O, for widget tests: real SQLite work cannot be driven by a widget test's fake
@@ -176,6 +177,8 @@ class MemoryLibrary implements LibraryStore {
       boardId: d.workId == null && _boards.containsKey(d.boardId)
           ? d.boardId
           : null,
+      // like the real store: a draft with no audio keeps what the quote has
+      audio: d.audio ?? old?.audio,
     );
   }
 
@@ -252,6 +255,34 @@ class MemoryLibrary implements LibraryStore {
       ),
       q.createdAt,
       q,
+    );
+  }
+
+  @override
+  Future<void> setQuoteAudio(int id, QuoteAudio audio) async {
+    final q = _quotes[id];
+    if (q == null) return;
+    _quotes[id] = Quote(
+      id: q.id,
+      workId: q.workId,
+      text: q.text,
+      translation: q.translation,
+      language: q.language,
+      speaker: q.speaker,
+      chapter: q.chapter,
+      location: q.location,
+      note: q.note,
+      color: q.color,
+      favorite: q.favorite,
+      notedAt: q.notedAt,
+      source: q.source,
+      createdAt: q.createdAt,
+      updatedAt: q.updatedAt,
+      tags: q.tags,
+      serverId: q.serverId,
+      syncedHash: q.syncedHash,
+      boardId: q.boardId,
+      audio: audio,
     );
   }
 
@@ -532,6 +563,7 @@ class MemoryLibrary implements LibraryStore {
         tags: q.tags,
         serverId: q.serverId,
         syncedHash: q.syncedHash,
+        audio: q.audio,
       );
     }
     _notify();

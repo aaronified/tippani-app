@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../listen/portion/quote_audio.dart';
 import '../search/search_terms.dart';
 import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
@@ -72,6 +73,10 @@ abstract interface class LibraryStore {
   /// an edit and leaves `updated_at` alone.
   Future<void> markWorkSynced(int id, String hash);
   Future<void> markQuoteSynced(int id, String hash);
+
+  /// Sets where in the audiobook a quote was said (ADR-0057). Not an edit: `updated_at` and the sync agreement are
+  /// left alone, because the audio time is not part of what the two sides compare.
+  Future<void> setQuoteAudio(int id, QuoteAudio audio);
 
   /// Adds a work or quote that came from the server, already linked to it and already agreed. One write,
   /// so a crash cannot leave it without its server id (which would send it back up as a duplicate).
@@ -200,7 +205,7 @@ class SqliteLibraryStore implements LibraryStore {
   final Database _db;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -227,6 +232,12 @@ class SqliteLibraryStore implements LibraryStore {
           await db.execute('ALTER TABLE quotes ADD COLUMN synced_hash TEXT');
         }
         if (from < 3) await _createDeletions(db);
+        if (from < 8) {
+          // Where in the audiobook a quote was said (ADR-0057). Empty for every quote already here.
+          await db.execute(
+            "ALTER TABLE quotes ADD COLUMN audio TEXT NOT NULL DEFAULT ''",
+          );
+        }
         if (from < 7) {
           if (from >= 6) {
             await db.execute('ALTER TABLE boards ADD COLUMN server_id INTEGER');
@@ -320,7 +331,8 @@ class SqliteLibraryStore implements LibraryStore {
         server_id INTEGER,
         synced_hash TEXT,
         board_id INTEGER REFERENCES boards(id) ON DELETE SET NULL,
-        board_synced INTEGER
+        board_synced INTEGER,
+        audio TEXT NOT NULL DEFAULT ''
       )''');
     await db.execute('CREATE INDEX quotes_work ON quotes(work_id)');
     await db.execute('CREATE INDEX quotes_noted ON quotes(noted_at)');
@@ -555,6 +567,7 @@ class SqliteLibraryStore implements LibraryStore {
       serverId: r['server_id'] as int?,
       syncedHash: r['synced_hash'] as String?,
       boardId: r['board_id'] as int?,
+      audio: QuoteAudio.decode(r['audio']),
     );
   }
 
@@ -593,6 +606,9 @@ class SqliteLibraryStore implements LibraryStore {
     'source': d.source.trim().isEmpty ? 'manual' : d.source.trim(),
     // a quote from a work is never on a board
     'board_id': d.workId == null ? d.boardId : null,
+    // A draft with no audio leaves the column as it is (ADR-0057): a screen that does not know about audio time
+    // must not clear it.
+    if (d.audio != null) 'audio': QuoteAudio.encode(d.audio),
   };
 
   Future<void> _writeTags(
@@ -1137,6 +1153,17 @@ class SqliteLibraryStore implements LibraryStore {
   }
 
   @override
+  Future<void> setQuoteAudio(int id, QuoteAudio audio) async {
+    await _db.update(
+      'quotes',
+      {'audio': QuoteAudio.encode(audio)},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    // no change announced: the sync calls this, and an announcement would start another run
+  }
+
+  @override
   Future<void> markQuoteSynced(int id, String hash) async {
     await _db.update(
       'quotes',
@@ -1304,6 +1331,7 @@ class SqliteLibraryStore implements LibraryStore {
           'board_id': m['work_id'] == null && boardIds.contains(m['board_id'])
               ? m['board_id']
               : null,
+          'audio': QuoteAudio.encode(QuoteAudio.fromJson(m['audio'])),
         });
         final tags = m['tags'];
         await _writeTags(

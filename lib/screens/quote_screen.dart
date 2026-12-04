@@ -6,6 +6,9 @@ import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/share_format.dart';
+import '../listen/listen_scope.dart';
+import '../listen/player/play_from_here.dart';
+import 'listen/player_screen.dart' show openPlayer;
 import '../speech/speaker.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
 import 'anthologies_screen.dart' show addToAnthologyDialog;
@@ -101,6 +104,36 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _work = w;
       _loaded = true;
     });
+  }
+
+  /// Starts the audiobook where the quote was said (ADR-0057). When the book cannot be played it says why, in words,
+  /// and starts nothing.
+  Future<void> _playFromHere() async {
+    final q = _quote;
+    final audio = q?.audio;
+    final kit = ListenScope.of(context)?.kit;
+    if (q == null || !canPlayFromHere(audio)) return;
+    if (kit == null) {
+      _say(context.tr('app.quote.play_not_connected'));
+      return;
+    }
+    final result = await playFromHere(
+      kit,
+      audio!,
+      title: _work?.title ?? '',
+      author: _work?.creator ?? '',
+    );
+    if (!mounted) return;
+    switch (result) {
+      case PlayFromHereResult.started:
+        await openPlayer(context, kit);
+      case PlayFromHereResult.notConnected:
+        _say(context.tr('app.quote.play_not_connected'));
+      case PlayFromHereResult.gone:
+        _say(context.tr('app.quote.play_gone'));
+      case PlayFromHereResult.unreachable:
+        _say(context.tr('app.quote.play_unreachable'));
+    }
   }
 
   void _say(String message) {
@@ -261,6 +294,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   ),
                   icon: const Icon(Ti.books),
                   label: Text(context.tr('common.action.anthology.label')),
+                ),
+              if (canPlayFromHere(q.audio))
+                FilledButton.tonalIcon(
+                  onPressed: _playFromHere,
+                  icon: const Icon(Ti.playerPlayFilled),
+                  label: Text(context.tr('app.quote.play_from_here')),
                 ),
               FilledButton.tonalIcon(
                 onPressed: _speak,

@@ -3,6 +3,8 @@ import '../app_controller.dart';
 import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../listen/portion/quote_audio.dart';
+import '../listen/portion/quote_audio_waiting.dart';
 import 'board_sync.dart';
 import 'fingerprint.dart';
 import 'push_sync.dart' show PushRefusal;
@@ -156,11 +158,14 @@ class _Tally {
 /// (`synced_hash`), not from timestamps: the server does not give a work's `updated_at` at all.
 /// Deletes travel both ways ([ADR-0017](docs/wiki/ADR-0017-Deletes-Travel-Both-Ways-With-A-Wipe-Guard.md)).
 class PullSync {
-  PullSync(this._store, this._controller, {this._log});
+  PullSync(this._store, this._controller, {this._log, this._waiting});
 
   final LibraryStore _store;
   final AppController _controller;
   final AppLog? _log;
+
+  /// Bookmark quotes whose audio time is waiting for the reader to approve them (ADR-0057); null where there are none.
+  final QuoteAudioWaiting? _waiting;
 
   /// Told the pictures the server gives the characters named on quotes (name to file), so a quote's chip can show a
   /// face before its work has been opened. Set by whoever keeps the people.
@@ -397,6 +402,53 @@ class PullSync {
     }
   }
 
+  /// Where in the audiobook a book quote was said (ADR-0057), kept apart from the fingerprint so quotes made before it
+  /// existed do not look changed. The server's value is taken when the phone has none; a bookmark quote that is
+  /// waiting in Pending imports gets its value when the approved quote arrives; and a value only the phone has is sent up
+  /// by itself, with the server's own row otherwise as it is, so it can never carry a text change along. Returns false
+  /// when the sync must stop.
+  Future<bool> _audioStep(
+    Quote q,
+    Realm realm,
+    Map row,
+    Work? work,
+    List<WaitingAudio>? waiting,
+    _Tally t, {
+    bool send = true,
+  }) async {
+    if (realm != Realm.book) return true;
+    final theirs = QuoteAudio.fromJson(row['audio']);
+    var mine = q.audio;
+    if (mine == null && theirs != null) {
+      await _store.setQuoteAudio(q.id, theirs);
+      return true;
+    }
+    if (mine == null && waiting != null && work != null) {
+      final hit = waiting
+          .where((w) => w.isFor(work.title, work.creator, q.text))
+          .firstOrNull;
+      if (hit != null) {
+        mine = hit.audio;
+        await _store.setQuoteAudio(q.id, mine);
+        waiting.remove(hit);
+        await _waiting?.remove(hit);
+      }
+    }
+    if (!send ||
+        mine == null ||
+        theirs != null ||
+        !serverHasQuoteAudio(_controller.check?.capabilities)) {
+      return true;
+    }
+    final p = await _write(
+      (c) => c.putJson('${quoteRoute(realm)}/${row['id']}', {
+        ...row,
+        'audio': mine!.toJson(),
+      }),
+    );
+    return p.ok || _note(t, 'quote ${q.id}', p);
+  }
+
   /// Keeps the shelf status and progress, and the genres, the server holds for a work (read-only here), so the
   /// library can show, group and filter by them without opening each work. Changes nothing that syncs.
   Future<void> _keepShelf(Work w, Map row) async {
@@ -508,6 +560,7 @@ class PullSync {
       for (final q in allQuotes)
         if (q.serverId == null) q,
     ];
+    final waiting = _waiting?.load();
     for (final realm in Realm.values) {
       for (final row in got.quotes[realm]!) {
         final id = row['id']! as int;
@@ -536,17 +589,22 @@ class PullSync {
             q = twin.withServerId(id);
             t.linked++;
           } else {
-            await _store.adoptQuote(
+            final adopted = await _store.adoptQuote(
               _quoteDraft(sf, row, work?.id, null),
               id,
               sfp,
             );
             t.quotesAdded++;
+            if (!await _audioStep(adopted, realm, row, work, waiting, t)) {
+              return;
+            }
             continue;
           }
         }
         final lf = quoteFields(q, realm);
         final lfp = fingerprint(lf);
+        // a push carries the audio time itself, and the row it was made from is out of date after it
+        var pushed = false;
         switch (_decide(q.syncedHash, lfp, sfp)) {
           case _Verdict.same:
             if (q.syncedHash != lfp) await _store.markQuoteSynced(q.id, lfp);
@@ -556,6 +614,7 @@ class PullSync {
           case _Verdict.push:
             final p = await _putQuote(q, realm, row);
             if (p.ok) {
+              pushed = true;
               await _store.markQuoteSynced(q.id, lfp);
               t.quotesSent++;
             } else if (!_note(t, 'quote ${q.id}', p)) {
@@ -575,6 +634,17 @@ class PullSync {
                 serverRow: row,
               ),
             );
+        }
+        if (!await _audioStep(
+          q,
+          realm,
+          row,
+          q.workId == null ? null : works[q.workId],
+          waiting,
+          t,
+          send: !pushed,
+        )) {
+          return;
         }
       }
     }
@@ -702,6 +772,8 @@ class PullSync {
       notedAt:
           old?.notedAt ?? _time(row['noted_at']) ?? _time(row['created_at']),
       source: old?.source ?? 'import',
+      // the server's audio time (only a book's annotation has one); none keeps what the phone holds
+      audio: QuoteAudio.fromJson(row['audio']),
       tags: [
         if (rawTags is List)
           for (final t in rawTags)
@@ -735,6 +807,12 @@ class PullSync {
           'favorite': q.favorite,
           'tags': q.tags,
           'source': row['source'] ?? (q.source == 'capture' ? 'ocr' : 'manual'),
+          // the audio time the phone holds goes up when the server has none; one the server holds is left as it is
+          if (realm == Realm.book &&
+              q.audio != null &&
+              QuoteAudio.fromJson(row['audio']) == null &&
+              serverHasQuoteAudio(_controller.check?.capabilities))
+            'audio': q.audio!.toJson(),
           ...switch (realm) {
             Realm.book => {
               'character': q.speaker,

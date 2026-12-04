@@ -63,6 +63,15 @@ class FakeAbs {
   final patches = <Map<String, Object?>>[];
 
   final bookmarks = <int, Map<String, Object?>>{};
+
+  /// Making or deleting a bookmark answers 500, as when the server fails half way through a move.
+  bool failBookmarkCreate = false, failBookmarkDelete = false;
+
+  /// The book's own page answers 404, as for a book taken off the server.
+  bool bookGone = false;
+
+  /// Every request fails to connect, as with no network.
+  bool unreachable = false;
   final sessions = <String, Map<String, Object?>>{};
 
   /// More books in `lib-1` after [book]. With none, the list is the one book and says it has 143.
@@ -155,6 +164,7 @@ class FakeAbs {
   Future<http.Response> _handle(http.BaseRequest req, String body) async {
     final path = req.url.path;
     calls.add('${req.method} $path');
+    if (unreachable) throw http.ClientException('no network');
     Map<String, Object?> json() =>
         body.isEmpty ? {} : Map<String, Object?>.from(jsonDecode(body) as Map);
 
@@ -346,6 +356,7 @@ class FakeAbs {
       });
     }
     if (path == '/api/items/li-1') {
+      if (bookGone) return http.Response('Not found', 404);
       return _json({
         ...book,
         'userMediaProgress': {
@@ -405,6 +416,7 @@ class FakeAbs {
       return http.Response('OK', 200);
     }
     if (path == '/api/me/item/li-1/bookmark' && req.method == 'POST') {
+      if (failBookmarkCreate) return http.Response('boom', 500);
       final j = json();
       final time = (j['time'] as num).toInt();
       final b = {
@@ -418,6 +430,7 @@ class FakeAbs {
     }
     final del = RegExp(r'^/api/me/item/li-1/bookmark/(\d+)$').firstMatch(path);
     if (del != null && req.method == 'DELETE') {
+      if (failBookmarkDelete) return http.Response('boom', 500);
       bookmarks.remove(int.parse(del.group(1)!));
       return http.Response('OK', 200);
     }

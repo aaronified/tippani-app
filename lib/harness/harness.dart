@@ -16,7 +16,9 @@ import '../listen/mirror/abs_mirror.dart';
 import '../listen/mirror/edition_store.dart';
 import '../listen/mirror/mirror_controller.dart';
 import '../listen/mirror/progress_sync.dart';
+import '../listen/player/bookmark_moves.dart';
 import '../listen/player/bookmark_pipeline.dart';
+import '../listen/portion/quote_audio_waiting.dart';
 import '../listen/player/listen_backend.dart';
 import '../listen/player/listen_controller.dart';
 import '../listen/player/listen_prefs.dart';
@@ -329,12 +331,22 @@ class Harness {
     EditionStore? editions,
   }) {
     const files = ChannelAppFiles();
+    // what a bookmark quote waiting in Pending imports will need once it is approved (ADR-0057); both lists belong
+    // to the pairing, so a forgotten server forgets them
+    final audioWaiting = QuoteAudioWaiting(settings);
+    final moveQueue = BookmarkMoveQueue(settings);
+    controller.offline.whenCleared.addAll([
+      audioWaiting.clear,
+      moveQueue.clear,
+    ]);
+    // set once the bookmark pipeline exists; the sync's after-list runs it when the server answers again
+    Future<Object?> Function()? retryBookmarkMoves;
     final push = library == null
         ? null
         : PushSync(library, controller, log: appLog);
     final pull = library == null
         ? null
-        : PullSync(library, controller, log: appLog);
+        : PullSync(library, controller, log: appLog, waiting: audioWaiting);
     final covers = CoverCache(controller);
     final workDetails = PairedWorkDetails(controller);
     // covers the server could not serve are not asked for again until the app is next opened
@@ -379,6 +391,7 @@ class Harness {
               prefs.flush,
               anthologies.flush,
               writes.flush,
+              () async => retryBookmarkMoves?.call(),
               () => keepContexts(library!, contexts),
               () => keepWorkExtras(
                 library!,
@@ -446,6 +459,8 @@ class Harness {
       imports: importService,
       absClient: abs.client,
       capabilities: () => controller.check?.capabilities,
+      waiting: audioWaiting,
+      moves: moveQueue,
       workOf: library == null || editions == null
           ? null
           : (itemId) async {
@@ -454,6 +469,7 @@ class Harness {
               return w == null ? null : (title: w.title, author: w.creator);
             },
     );
+    retryBookmarkMoves = bookmarkPipeline.retryMoves;
     final speechModels = SpeechModelManager(
       storage: () async {
         final m = await player.speechModelStorage();

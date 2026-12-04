@@ -29,6 +29,7 @@ extension QuoteAsDraft on Quote {
     source: source,
     tags: tags ?? this.tags,
     boardId: boardId,
+    audio: audio,
   );
 }
 
