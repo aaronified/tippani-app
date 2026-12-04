@@ -166,20 +166,22 @@ class ClipFinisher(private val app: Context) : ClipSink {
         val row = rows.get(clip.uuid) ?: return
         if (row.clipPath != null) return
         var pcm = clip.pcm
+        var start = (row.positionSeconds - clip.haveBeforeSeconds).coerceAtLeast(0.0)
         if (WindowMath.needsFileFallback(clip.haveBeforeSeconds, clip.wantedBeforeSeconds)) {
-            slice(row)?.let { if (it.size > pcm.size) pcm = it }
+            slice(row)?.let { if (it.first.size > pcm.size) { pcm = it.first; start = it.second } }
         }
-        save(row, pcm)
+        save(row, pcm, start)
     }
 
     /// Slices the downloaded files around the row's position (design B), for a bookmark whose audio the ring never
     /// had. False when the book is not on the phone or the codec fails.
     fun sliceAndSave(row: BookmarkRow): Boolean {
-        val pcm = slice(row) ?: return false
-        return save(row, pcm)
+        val (pcm, start) = slice(row) ?: return false
+        return save(row, pcm, start)
     }
 
-    private fun slice(row: BookmarkRow): ShortArray? {
+    /// The samples and the book time they start at.
+    private fun slice(row: BookmarkRow): Pair<ShortArray, Double>? {
         val s = ListenGraph.store(app).settings
         val rec = DownloadGraph.manager(app).localBook(row.itemId) ?: return null
         val (from, to) = WindowMath.fileWindow(row.positionSeconds, s.bookmarkWindowBeforeSeconds, s.bookmarkWindowAfterSeconds, rec.duration)
@@ -191,13 +193,13 @@ class ClipFinisher(private val app: Context) : ClipSink {
                 val f = DownloadGraph.manager(app).file(row.itemId, rec.tracks[sp.index])
                 out.addAll(PcmDecoder.decodeRange(f, sp.fromUs, sp.toUs))
             }
-            out.toArray()
+            out.toArray() to from
         } catch (e: Exception) {
             null
         }
     }
 
-    private fun save(row: BookmarkRow, pcm: ShortArray): Boolean {
+    private fun save(row: BookmarkRow, pcm: ShortArray, clipStart: Double): Boolean {
         if (pcm.size < WindowMath.MIN_CLIP_SECONDS * CLIP_RATE) {
             rows.update(row.uuid) { if (it.clipPath == null) it.copy(transcribeError = "no_audio") else it }
             return false
@@ -207,6 +209,8 @@ class ClipFinisher(private val app: Context) : ClipSink {
         val saved = rows.update(row.uuid) {
             if (it.clipPath != null) it else it.copy(
                 clipPath = file.path,
+                clipStart = clipStart,
+                clipSeconds = pcm.size.toDouble() / CLIP_RATE,
                 transcribeError = null,
                 state = if (it.state == BookmarkState.PENDING) BookmarkState.CLIPPED else it.state,
             )

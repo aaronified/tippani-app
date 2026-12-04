@@ -430,6 +430,8 @@ class Harness {
     final bookmarkPipeline = BookmarkPipeline(
       player: player,
       imports: importService,
+      absClient: abs.client,
+      capabilities: () => controller.check?.capabilities,
       workOf: library == null || editions == null
           ? null
           : (itemId) async {

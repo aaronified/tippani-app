@@ -107,6 +107,20 @@ class ListenController extends ChangeNotifier {
   /// Tells the native side the one-quote file for [uuid] is in Pending imports.
   Future<void> markQueued(String uuid) => _do('markQueued', {'uuid': uuid});
 
+  /// Keeps the portion the reader chose (seconds in the whole book) on the row.
+  /// [moved] says the Audiobookshelf bookmark now sits at [start] with its title, so the native title step leaves it be.
+  Future<void> setPortion(
+    String uuid,
+    double start,
+    double end, {
+    bool moved = false,
+  }) => _do('setPortion', {
+    'uuid': uuid,
+    'start': start,
+    'end': end,
+    if (moved) 'moved': true,
+  });
+
   /// Deletes the clip and its words. The Audiobookshelf bookmark stays.
   Future<void> deleteClip(String uuid) => _do('deleteClip', {'uuid': uuid});
 

@@ -5,7 +5,7 @@ package io.github.aaronified.tippani.listen.clips
 class Fragment(val text: String, val start: Double, val end: Double)
 
 /// A sentence with the time it starts and ends, in seconds from the start of the clip.
-class TimedSentence(val text: String, val start: Double, val end: Double)
+data class TimedSentence(val text: String, val start: Double, val end: Double)
 
 /// The words of a clip and where each sentence is. [sentences] is empty from a speech engine that gives no times.
 class Transcript(val text: String, val sentences: List<TimedSentence>)
