@@ -15,6 +15,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Audiobookshelf through your Tippani server: when your server is 3.12 or newer and its Audiobookshelf connection is on (Settings > Server > Audiobookshelf), the app asks the server for your library, progress, bookmarks and play sessions instead of signing in to Audiobookshelf itself, and fetches covers and audio straight from Audiobookshelf with a short-lived pass from the server. If the server is older, not connected, or asks for your password again, the app keeps using this phone's own sign-in as before. Connecting or disconnecting takes effect without restarting. Android Auto and the player still use the phone's own sign-in for now. Not tried on a real phone yet (Tippani ADR-0053).
 - Decision record for the speech model: the app will use Whisper tiny.en through sherpa-onnx, with base.en as a bigger download. Nothing changes in the app yet.
 - Decision record for bookmark words: a clip's words, time and chapter come from the portion you select, and the app will get its own speech model. Nothing changes in the app yet.
 - Decision record for Android Auto and the player: the player will keep its own encrypted copy of the server address and token so it works with the app closed. Nothing changes in the app yet.
