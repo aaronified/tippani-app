@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-04
+
 ### Added
 
 - Bookmark quotes keep their audio time: when you send a bookmark and approve it in Pending imports, the quote on your phone holds the exact start, end and chapter of the part you chose, and sends them to your Tippani server when the server has the quote time feature; an older server is sent only the chapter and place as words, as before. A quote you edit in an older screen keeps its time. The quote page has Play from here, which starts that audiobook at that moment; if Audiobookshelf is not connected, no longer has the book or cannot be reached, it says so in words and starts nothing, unless the book is kept on the phone. If moving your Audiobookshelf bookmark to where the part starts fails, Tippani tries again quietly the next time Pending imports opens or the network comes back, and nothing waits on it. Not here yet: a waveform, playing just the part, the engine name and the Imports banner polish, words for just the chosen part (Tippani ADR-0057). Nothing was tried on a real phone or the real server. The Bengali words are not reviewed yet.
