@@ -1,0 +1,23 @@
+# ADR-0058: Audiobookshelf is available through the server or a direct sign-in, and every screen asks one question
+
+- **Status:** Accepted. Step 4 of the switch-over the owner set out in [ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md) and [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md) (the phone's own sign-in is removed when the switch is done). It closes the gap [ADR-0053](ADR-0053-Control-Calls-Go-Through-The-Server-When-It-Is-Connected-And-The-Direct-Path-Stays-The-Fallback.md) recorded: `AbsAccount.signedIn` meant "the phone has its own sign-in", so a phone connected only through the server did not see the Listen screens.
+
+**Decided.**
+
+1. `AbsAccount.available` is the one question "can Audiobookshelf be used now?". It is true when the phone has its own direct sign-in (`signedIn`) or the server gateway is usable (`viaGateway`: the server has `abs-gateway` and its Audiobookshelf connection is connected, not asking for the password, not offline). It is read from the same kept status `client()` chooses by, so the two never disagree.
+2. `signedIn` keeps its meaning (a direct sign-in exists) and is asked only by the direct sign-in code: the sign-in and sign-out view, the browser return link, and the prefill of the settings screen from the phone's own sign-in.
+3. Every place that showed or hid a listening feature now asks `available`: the Audiobookshelf tab's Browse and Listening history rows (`libraries_screen.dart`), the Listen button on a work's page and the audiobook tile (`work_formats.dart`). The other entry points (Continue listening row, browse, book, history, mirror, bookmarks) already ask `AbsAccount.client()`, which hands out the gateway client when the server route is on, and they already listen to the account.
+4. The widgets rebuild because `AbsAccount` notifies when the gateway's answer flips (`AbsGateway.onChanged`). The Audiobookshelf settings screen already calls `gatewayChanged()` after Connect and Disconnect, so the Listen screens update at once and nothing needs a restart.
+5. When Audiobookshelf is not available by either route, the Audiobookshelf tab says it is not connected and has an Audiobookshelf settings button (the server route) above the direct sign-in form, which is unchanged; the audiobook tile on a work says "Connect to listen" and opens the same settings screen. When it is available only through the server, the tab says "Connected through your Tippani server", shows the mirror, offers the settings button, and still offers the direct sign-in form under "Or sign in on this phone only". A phone with only a direct sign-in sees exactly what it saw before.
+6. `ListenScope.openAbsSettings` carries the "open the server's Audiobookshelf settings" action to the screens that have no controller; `openAbsServerSettings` in `abs_gateway_screen.dart` is the one place that builds that screen.
+
+**Why.** ADR-0048 removes the phone's sign-in. If screens keep asking `signedIn`, removing it would hide the whole Listen feature. Asking one question that already covers both routes makes the removal a deletion of the direct path, not a rewrite of the screens, and lets a phone that is connected only through the server listen now. Pointing the prompts to the server settings first matches the owner's direction that the server is where Audiobookshelf is set up.
+
+**Rejected.** Making `signedIn` itself mean "available": the sign-in screens need the direct meaning, and the name would then lie. Asking the server on every build: one request per frame; the kept status is enough and is refreshed on connect, disconnect and after 60 seconds.
+
+**Costs.**
+
+- What remains of the switch-over: audio and downloads in Kotlin using the server's token and the Kotlin `setServer` channel ([ADR-0047](ADR-0047-The-Player-Keeps-Its-Own-Encrypted-Copy-Of-The-Server-Address-And-Token.md)), so the player and Android Auto work with no direct sign-in; removing `ProgressSync`; and removing the phone's own sign-in code and screens ([ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md)). Until the Kotlin step, a phone with only the server route can browse and see the Listen buttons, but playing and Android Auto still need the phone's own sign-in.
+- The first screen after the app starts is drawn before the first status answer, so a phone with only the server route may show the "not connected" prompt for a moment, then switch.
+- A server in offline mode, or one that cannot be asked, counts as not available through the server.
+- Not tried on a real phone or a real server; the tests fake the server and Audiobookshelf.

@@ -15,6 +15,7 @@ import 'tools/quote_context.dart';
 import 'tools/work_details_source.dart';
 import 'tools/work_edit_service.dart';
 import 'harness/update_ui.dart';
+import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
 import 'screens/add_quote_sheet.dart';
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
@@ -150,6 +151,14 @@ class _TippaniAppState extends State<TippaniApp> {
                                                           kit: harness.listen,
                                                           editions:
                                                               harness.editions,
+                                                          openAbsSettings: (c) =>
+                                                              openAbsServerSettings(
+                                                                c,
+                                                                controller,
+                                                                harness
+                                                                    .listen
+                                                                    ?.abs,
+                                                              ),
                                                           child: child!,
                                                         ),
                                                       ),

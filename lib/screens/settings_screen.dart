@@ -204,14 +204,10 @@ class SettingsScreen extends StatelessWidget {
                             ? context.tr('app.abs_gateway.row_subtitle')
                             : context.tr('app.abs_gateway.too_old'),
                       ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => AbsGatewayScreen(
-                            call: absGatewayCallFor(controller),
-                            capabilities: controller.check?.capabilities,
-                            phone: harness.listen?.abs,
-                          ),
-                        ),
+                      onTap: () => openAbsServerSettings(
+                        context,
+                        controller,
+                        harness.listen?.abs,
                       ),
                     ),
                     ListTile(

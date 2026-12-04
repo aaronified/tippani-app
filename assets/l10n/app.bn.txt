@@ -1929,3 +1929,7 @@ app.quote.play_from_here = এখান থেকে চালান
 app.quote.play_not_connected = এই ফোনে Audiobookshelf যুক্ত নেই, আর বইটিও ফোনে রাখা নেই। চালাতে Audiobookshelf-এ সাইন ইন করুন।
 app.quote.play_gone = Audiobookshelf-এ এই বইটি আর নেই, আর এটি ফোনেও রাখা নেই।
 app.quote.play_unreachable = Audiobookshelf-এর কাছে পৌঁছানো যায়নি, আর বইটি ফোনে রাখা নেই। অনলাইনে এলে আবার চেষ্টা করুন।
+app.listen.via_server = আপনার Tippani সার্ভারের মাধ্যমে যুক্ত
+app.listen.open_server_settings = অডিওবুকশেলফ সেটিংস
+app.listen.connect_via_server = অডিওবুকশেলফ যুক্ত নেই। আপনার Tippani সার্ভারে যুক্ত করুন, তাহলে প্রতিটি ফোনে শোনা যাবে।
+app.listen.or_sign_in_here = অথবা শুধু এই ফোনে সাইন ইন করুন

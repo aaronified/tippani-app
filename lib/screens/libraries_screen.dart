@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../listen/listen_kit.dart';
+import '../listen/listen_scope.dart';
 import '../theme/tabler.dart';
 import 'abs_screen.dart';
 import 'listen/abs_browse_screen.dart';
@@ -26,9 +27,12 @@ class AbsTab extends StatelessWidget {
         abs: kit.abs,
         kit: kit,
         embedded: true,
+        openServerSettings: ListenScope.of(context)?.openAbsSettings == null
+            ? null
+            : () => ListenScope.of(context)!.openAbsSettings!(context),
         footer: [
           const SizedBox(height: 8),
-          if (kit.abs.signedIn)
+          if (kit.abs.available)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Ti.book2),
@@ -40,7 +44,7 @@ class AbsTab extends StatelessWidget {
                 ),
               ),
             ),
-          if (kit.abs.signedIn)
+          if (kit.abs.available)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Ti.history),
