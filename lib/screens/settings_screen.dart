@@ -19,7 +19,9 @@ import '../harness/harness.dart';
 import '../harness/log_screen.dart';
 import '../harness/server_log_screen.dart';
 import '../api/abs_gateway.dart';
+import '../api/speech_models.dart';
 import 'abs_gateway_screen.dart';
+import 'speech_models_admin_screen.dart';
 import 'devices_screen.dart';
 import 'prefs_entries.dart';
 import 'tags_screen.dart';
@@ -208,6 +210,24 @@ class SettingsScreen extends StatelessWidget {
                             call: absGatewayCallFor(controller),
                             capabilities: controller.check?.capabilities,
                             phone: harness.listen?.abs,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Ti.microphone),
+                      title: Text(context.tr('app.speech_admin.title')),
+                      subtitle: Text(
+                        serverHasSpeechModels(controller.check?.capabilities)
+                            ? context.tr('app.speech_admin.row_subtitle')
+                            : context.tr('app.speech_admin.too_old'),
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SpeechModelsAdminScreen(
+                            call: speechModelsCallFor(controller),
+                            capabilities: controller.check?.capabilities,
+                            admin: controller.isAdmin,
                           ),
                         ),
                       ),
