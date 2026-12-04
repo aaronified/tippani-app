@@ -11,6 +11,8 @@
 /// the app falls back to the text-only chapter and location it has always sent.
 library;
 
+import 'dart:convert';
+
 import '../../api/capabilities.dart';
 import 'portion.dart';
 
@@ -85,6 +87,32 @@ class QuoteAudio {
     if (endChapter != null && endChapter != chapter)
       'end_chapter': endChapter!.toJson(),
   };
+
+  /// The text the phone's database keeps in the quote's `audio` column; '' for none.
+  static String encode(QuoteAudio? a) =>
+      a == null ? '' : jsonEncode(a.toJson());
+
+  /// Reads [encode]'s text back; null for '' or anything that is not an audio object.
+  static QuoteAudio? decode(Object? stored) {
+    if (stored is! String || stored.isEmpty) return null;
+    try {
+      return fromJson(jsonDecode(stored));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is QuoteAudio &&
+      other.start == start &&
+      other.end == end &&
+      other.itemId == itemId &&
+      other.chapter == chapter &&
+      other.endChapter == endChapter;
+
+  @override
+  int get hashCode => Object.hash(start, end, itemId, chapter, endChapter);
 
   /// What to send to take the audio off a quote.
   static Map<String, Object?> clearJson() => {'clear': true};

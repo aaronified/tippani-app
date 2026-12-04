@@ -12,12 +12,11 @@
 
 **What remains, and why.**
 
-- **The audio fields do not reach the server yet.** A bookmark quote still goes in as a Markdown file to the import queue, and the server's importer has no field for audio time. Carrying them needs either an importer field on the server or the app keeping the quote's audio and attaching it when the quote is approved; and the app's own quote (the library's `Quote`, its SQLite table, the fingerprint, backup and both sync directions) has no audio field. That is a separate change across those files. `sendPortion` already returns the `QuoteAudio` for a server that has the capability.
-- **Play from here** (pending imports and the quote page) needs those stored fields.
+- **Done in [ADR-0057](ADR-0057-A-Bookmark-Quote-Keeps-Its-Audio-Time-On-The-Phone-And-Plays-From-Here.md):** the audio fields are stored on the phone's quote, sent to a server that has `quote-audio-time`, read back on sync and handed over from Pending imports; **Play from here** is on the quote page. ADR-0057 also lists what still remains of this page's list (waveform, engine line, Imports banner polish, words for just the portion).
 - **Words for just the portion with the phone's own service.** With no sentence times the words are those of the whole clip, with a note. Reading only the chosen range again needs a native call that decodes a range of the clip (`PcmDecoder` can) and a button, "Put words to this portion".
 - **Waveform** and **Play portion** (the clip's audio on the screen). The track is a plain range slider with chapter lines; there is no wave and no player for the clip yet.
 - **Engine name on the screen**, the Imports tab's waiting cards from the mockup, the filter chips and the "No way to put words to clips yet" banner on Bookmarks.
-- **A press still waiting to be sent to Audiobookshelf is not moved** (`BookmarkMove.notSent`); the queue sends it where it was pressed. A retry of a failed move is not kept either.
+- **A press still waiting to be sent to Audiobookshelf is not moved** (`BookmarkMove.notSent`); the queue sends it where it was pressed. A retry of a failed move is not kept either. (Both are done in ADR-0057: the move is queued and retried.)
 - Background transcription of the whole clip while charging, and the phone's routes at any time (answer 4), are as ADR-0052 left them; this change does not alter the gates.
 
 **Deviations from the mockup.**

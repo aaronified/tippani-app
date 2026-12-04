@@ -1925,3 +1925,7 @@ app.listen.portion_failed = উদ্ধৃতিটি পাঠানো গ�
 app.listen.portion_in_queue = ইতিমধ্যে অপেক্ষমাণ আমদানিতে আছে। পাঠানোর সময়ই এর সময় ও অধ্যায় ঠিক হয়েছে।
 app.listen.portion_choose = অংশ বেছে পাঠান
 app.listen.portion_row = অংশ {range}
+app.quote.play_from_here = এখান থেকে চালান
+app.quote.play_not_connected = এই ফোনে Audiobookshelf যুক্ত নেই, আর বইটিও ফোনে রাখা নেই। চালাতে Audiobookshelf-এ সাইন ইন করুন।
+app.quote.play_gone = Audiobookshelf-এ এই বইটি আর নেই, আর এটি ফোনেও রাখা নেই।
+app.quote.play_unreachable = Audiobookshelf-এর কাছে পৌঁছানো যায়নি, আর বইটি ফোনে রাখা নেই। অনলাইনে এলে আবার চেষ্টা করুন।

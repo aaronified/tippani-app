@@ -1,3 +1,5 @@
+import '../listen/portion/quote_audio.dart';
+
 /// What kinds of work a quote can come from. A quote with no work is a standalone one (a proverb, a line
 /// from a letter), which Tippani calls a quote and keeps on boards.
 enum WorkKind { book, film, show, game, other }
@@ -448,6 +450,7 @@ class Quote {
     this.serverId,
     this.syncedHash,
     this.boardId,
+    this.audio,
   });
 
   final int id;
@@ -488,6 +491,10 @@ class Quote {
   /// The board a standalone quote is filed on (null: none). A quote from a work is never on a board.
   final int? boardId;
 
+  /// Where in the audiobook the quote was said (ADR-0057): null for a quote with no audio time. It is kept
+  /// whole and never compared in the sync fingerprint, so a quote made before it existed does not change.
+  final QuoteAudio? audio;
+
   Quote withServerId(int? id) => Quote(
     id: this.id,
     workId: workId,
@@ -508,6 +515,7 @@ class Quote {
     serverId: id,
     syncedHash: syncedHash,
     boardId: boardId,
+    audio: audio,
   );
 
   Quote withBoard(int? board) => Quote(
@@ -530,6 +538,7 @@ class Quote {
     serverId: serverId,
     syncedHash: syncedHash,
     boardId: board,
+    audio: audio,
   );
 
   Quote withSyncedHash(String? hash) => Quote(
@@ -552,6 +561,7 @@ class Quote {
     serverId: serverId,
     syncedHash: hash,
     boardId: boardId,
+    audio: audio,
   );
 
   Map<String, Object?> toJson() => {
@@ -574,6 +584,7 @@ class Quote {
     'server_id': serverId,
     'synced_hash': syncedHash,
     'board_id': boardId,
+    if (audio != null) 'audio': audio!.toJson(),
   };
 }
 
@@ -654,6 +665,7 @@ class QuoteDraft {
     this.source = 'manual',
     this.tags = const [],
     this.boardId,
+    this.audio,
   });
 
   final String text;
@@ -674,6 +686,10 @@ class QuoteDraft {
 
   /// The board to file a standalone quote on. Ignored when [workId] is set.
   final int? boardId;
+
+  /// Where in the audiobook the quote was said. NULL MEANS KEEP, never clear: a draft made by a screen that does
+  /// not know about audio time (the quote form, a bulk edit) leaves what the quote holds untouched (ADR-0057).
+  final QuoteAudio? audio;
 }
 
 /// How many of each thing the library holds.

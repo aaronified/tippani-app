@@ -3,6 +3,7 @@ import '../app_controller.dart';
 import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../listen/portion/quote_audio.dart';
 import 'fingerprint.dart';
 
 /// What one push did.
@@ -135,7 +136,11 @@ class PushSync {
         final outcome = await _send(
           _controller,
           _quotePath(work),
-          _quoteBody(q, work, serverWork, voice: _serverTakesVoice),
+          _withAudio(
+            _quoteBody(q, work, serverWork, voice: _serverTakesVoice),
+            q,
+            work,
+          ),
         );
         if (outcome.stopped != null) {
           stopped = outcome.stopped;
@@ -241,6 +246,16 @@ class PushSync {
     }
     return left;
   }
+
+  /// A book quote's audio time goes up with it when the server stores one (ADR-0057). A quote waiting to be sent
+  /// keeps its audio on the phone while the server is away or too old, and the sync attaches it later.
+  Map<String, Object?> _withAudio(
+    Map<String, Object?> body,
+    Quote q,
+    Work? work,
+  ) => work == null || _isScreen(work.kind)
+      ? body
+      : QuoteAudio.withAudio(body, q.audio, _controller.check?.capabilities);
 
   static String _quotePath(Work? w) => w == null
       ? '/quotes'

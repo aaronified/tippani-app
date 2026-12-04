@@ -4,7 +4,9 @@ import '../../imports/quote_markdown.dart';
 import '../abs/abs_client.dart';
 import '../portion/portion.dart';
 import '../portion/quote_audio.dart';
+import '../portion/quote_audio_waiting.dart';
 import 'bookmark_clip.dart';
+import 'bookmark_moves.dart';
 import 'listen_controller.dart';
 
 /// The step of the bookmark pipeline that Dart owns: a clip that has its words becomes one quote on its book, in
@@ -21,7 +23,10 @@ class BookmarkPipeline {
     this.workOf,
     this.absClient,
     this.capabilities,
-  });
+    this.waiting,
+    this.moves,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final ListenController player;
   final ImportService imports;
@@ -35,6 +40,15 @@ class BookmarkPipeline {
 
   /// What the paired Tippani server says it can do; null when it is not known.
   final Capabilities? Function()? capabilities;
+
+  /// Keeps the audio time of a sent quote until the reader approves it and the quote comes back with the sync
+  /// (ADR-0057). Null where there is nowhere to keep it (a test).
+  final QuoteAudioWaiting? waiting;
+
+  /// Keeps an Audiobookshelf move that did not finish, to be tried again. Null where there is nowhere to keep it.
+  final BookmarkMoveQueue? moves;
+
+  final DateTime Function() _clock;
 
   /// `3:42:10` or `42:10`.
   static String where(double seconds) {
@@ -128,8 +142,18 @@ class BookmarkPipeline {
       author: mine?.author,
     );
     await imports.queueOnce('bookmark-${b.uuid}.md', md);
+    // the server's queue carries no audio time: the phone keeps it for the quote the approval makes
+    await waiting?.add(
+      WaitingAudio.of(
+        title: title,
+        author: mine?.author ?? b.author,
+        text: words,
+        audio: QuoteAudio.of(portion, chapters, b.itemId),
+        at: _clock(),
+      ),
+    );
     await player.markQueued(b.uuid);
-    final move = await _moveBookmark(b, portion.start, words);
+    final move = await _moveBookmark(b, portion.start, portion.end, words);
     await player.setPortion(
       b.uuid,
       portion.start,
@@ -146,36 +170,88 @@ class BookmarkPipeline {
   }
 
   /// Moves the Audiobookshelf bookmark made at the press to [to]. The new one is made first and the old one removed
-  /// after, so a failure between the two leaves two bookmarks and never none.
+  /// after, so a failure between the two leaves two bookmarks and never none. A move that cannot be done now is kept
+  /// and tried again by [retryMoves]; the reader is not made to wait for it.
   Future<BookmarkMove> _moveBookmark(
     BookmarkClip b,
     double to,
+    double end,
     String words,
   ) async {
     final from = b.position.floor();
     final target = to.floor();
     if (from == target) return BookmarkMove.unchanged;
-    // A press still in the send queue has no bookmark to move; the queue sends it where it was pressed.
+    final pending = PendingMove(
+      uuid: b.uuid,
+      itemId: b.itemId,
+      from: from,
+      to: target,
+      end: end,
+      title: bookmarkTitle(words),
+      at: _clock(),
+    );
+    await moves?.add(pending);
+    // A press still in the send queue has no bookmark to move yet; it is moved once it has been sent.
     if (!b.absSynced) return BookmarkMove.notSent;
     final client = absClient?.call();
     if (client == null) return BookmarkMove.noClient;
+    return await _attempt(pending, client)
+        ? BookmarkMove.moved
+        : BookmarkMove.failed;
+  }
+
+  /// The two steps, in order, remembering how far they got. False when either failed.
+  Future<bool> _attempt(PendingMove m, AbsClient client) async {
     try {
-      await client.createBookmark(
-        b.itemId,
-        time: target,
-        title: bookmarkTitle(words),
-      );
-      await client.deleteBookmark(b.itemId, from);
-      return BookmarkMove.moved;
+      var cur = m;
+      if (!m.created) {
+        await client.createBookmark(m.itemId, time: m.to, title: m.title);
+        cur = m.madeNew();
+        await moves?.add(cur);
+      }
+      await client.deleteBookmark(cur.itemId, cur.from);
+      await moves?.remove(cur.uuid);
+      return true;
     } on Object {
-      return BookmarkMove.failed;
+      return false;
     }
+  }
+
+  /// Tries the moves that did not finish again. Quiet: nothing here is shown or waited for. A move whose press is
+  /// still waiting to be sent to Audiobookshelf stays; one whose bookmark row is gone is dropped. Stops at the first
+  /// failure, because the next would meet the same trouble. Returns how many were done.
+  Future<int> retryMoves() async {
+    final queue = moves;
+    if (queue == null || queue.load().isEmpty) return 0;
+    final client = absClient?.call();
+    if (client == null) return 0;
+    await player.refreshBookmarks();
+    final rows = {for (final b in player.bookmarks) b.uuid: b};
+    var done = 0;
+    for (final m in queue.load()) {
+      final row = rows[m.uuid];
+      if (row == null) {
+        // an empty list may only mean the native side did not answer: nothing is dropped on that
+        if (rows.isNotEmpty) await queue.remove(m.uuid);
+        continue;
+      }
+      if (!row.absSynced) continue;
+      if (!await _attempt(m, client)) break;
+      await player.setPortion(m.uuid, m.to.toDouble(), m.end, moved: true);
+      done++;
+    }
+    return done;
   }
 
   /// Sends every bookmark that has its words and has not been sent. Returns how many went. A failure leaves that
   /// bookmark as it was (its words are kept) and stops, because the next one would meet the same trouble; the
   /// next opening of the queue tries again.
   Future<int> sendTranscribed() async {
+    try {
+      await retryMoves();
+    } on Object {
+      // a failed retry is tried again at the next run and never holds the quotes back
+    }
     var sent = 0;
     for (final b in player.bookmarks) {
       if (b.stage != BookmarkStage.transcribed || !b.hasWords) continue;
@@ -186,6 +262,16 @@ class BookmarkPipeline {
       if (title.trim().isEmpty) continue;
       final md = markdownFor(b, title: title, author: mine?.author);
       await imports.queueOnce('bookmark-${b.uuid}.md', md);
+      // no chosen portion: the press is where the quote starts
+      await waiting?.add(
+        WaitingAudio.of(
+          title: title,
+          author: mine?.author ?? b.author,
+          text: b.transcript,
+          audio: QuoteAudio(start: b.position, itemId: b.itemId),
+          at: _clock(),
+        ),
+      );
       // queueOnce answers false when the batch was already waiting: either way it is in the queue now
       await player.markQueued(b.uuid);
       sent++;
