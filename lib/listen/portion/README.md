@@ -1,0 +1,6 @@
+# lib/listen/portion
+
+Choosing the part of a bookmark clip that becomes the quote ([ADR-0049](../../../docs/wiki/ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md), [ADR-0055](../../../docs/wiki/ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md)). Pure Dart, no Flutter, so every rule has a test (`test/listen/portion_test.dart`). Times are seconds in the whole book.
+
+- `portion.dart`: `BookChapter` and `chapterOf` (a chapter holds its start, not its end), `Portion`, `ClipSpan` (where a row's clip lies; null for a row made before the portion screen), `clampPortion` and `nudge` (the handles stay in the clip and keep a second between them), `filingOf` (the chapter that holds the portion's **start**, and the end chapter when it is another one), `snapTarget` and `snapped` (the one-tap "Start at Chapter N"), and the sentence helpers (`sentencesOf` turns a row's clip-relative times into book time, `portionFromSentences`, `wordsIn`, `coveredRange`).
+- `quote_audio.dart`: `QuoteAudio`, the server's `audio` object for a quote (capability `quote-audio-time`): `toJson`, `fromJson`, `clearJson`, and `withAudio`, which adds it to a body only for a server that has the capability. Not yet stored by the app's own quote or sent through the import queue (ADR-0055 lists why).

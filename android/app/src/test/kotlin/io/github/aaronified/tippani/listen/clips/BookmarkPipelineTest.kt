@@ -123,7 +123,9 @@ class BookmarkStoreTest {
         s.update("u") {
             it.copy(
                 state = BookmarkState.TRANSCRIBED, clipPath = "/x/u.m4a", transcript = "words", transcribeError = "e",
-                absSynced = true, titleSent = true,
+                absSynced = true, titleSent = true, clipStart = 4010.5, clipSeconds = 120.0,
+                sentences = listOf(TimedSentence("One.", 0.5, 3.0), TimedSentence("Two.", 3.0, 9.25)),
+                portionStart = 4014.0, portionEnd = 4020.5,
             )
         }
         val again = BookmarkStore(kv).get("u")!!
@@ -160,6 +162,7 @@ class BookmarkStoreTest {
             setOf(
                 "uuid", "itemId", "bookTitle", "author", "isbn", "asin", "language", "positionSeconds", "chapterTitle", "createdAt",
                 "state", "transcript", "hasClip", "transcribeError", "absSynced",
+                "clipStartSeconds", "clipSeconds", "sentences", "portionStart", "portionEnd",
             ),
             m.keys,
         )
@@ -323,6 +326,14 @@ class TranscriptionRunnerTest {
     private var makeClipWorks = false
     private var finishedCalls = 0
 
+    private class TimedFake : Transcriber {
+        override val lastError: String? = null
+        override fun available() = true
+        override suspend fun transcribe(clip: File, language: String?): String? = "One. Two."
+        override suspend fun transcribeTimed(clip: File, language: String?): Transcript? =
+            Transcript("One. Two.", listOf(TimedSentence("One.", 0.5, 3.0), TimedSentence("Two.", 3.0, 9.0)))
+    }
+
     private fun rows() = BookmarkStore(rowsKv) { "u-1" }
 
     private fun runner(rows: BookmarkStore = rows()) = TranscriptionRunner(
@@ -346,6 +357,39 @@ class TranscriptionRunnerTest {
         return s.update(row.uuid) {
             it.copy(clipPath = f.path, state = BookmarkState.CLIPPED, absSynced = synced)
         }!!.also { if (synced) abs.bookmarks["li-1:${it.time}"] = "placeholder" }
+    }
+
+    @Test
+    fun theSentencesWithTheirTimesAreKeptOnTheRow() = runBlocking {
+        val s = rows()
+        clipped(s)
+        TranscriptionRunner(
+            rows = s, gates = gates, transcriber = TimedFake(), minBattery = { 15 },
+            makeClip = { false }, capturing = { false }, sendTitle = { _, _, _ -> },
+        ).run()
+        val got = s.get("u-1")!!.sentences
+        assertEquals(listOf("One.", "Two."), got.map { it.text })
+        assertEquals(3.0, got[1].start, 0.0)
+        // and they survive a restart
+        assertEquals(got, BookmarkStore(rowsKv).get("u-1")!!.sentences)
+    }
+
+    @Test
+    fun anEngineWithNoTimesLeavesNoSentences() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runner(s).run()
+        assertTrue(s.get("u-1")!!.sentences.isEmpty())
+    }
+
+    @Test
+    fun aRowWrittenBeforeThePortionScreenReadsBackWithNoClipBoundsAndNoPortion() {
+        val old = org.json.JSONObject()
+            .put("uuid", "u").put("itemId", "i").put("positionSeconds", 5.0).put("state", "clipped")
+        val row = BookmarkRow.fromJson(old)
+        assertNull(row.clipStart)
+        assertNull(row.portionStart)
+        assertTrue(row.sentences.isEmpty())
     }
 
     @Test

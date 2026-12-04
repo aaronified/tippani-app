@@ -83,5 +83,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md): Tippani's own model is downloaded from the server, run by sherpa-onnx, and tried first
 - [ADR-0053](ADR-0053-Control-Calls-Go-Through-The-Server-When-It-Is-Connected-And-The-Direct-Path-Stays-The-Fallback.md): Control calls go through the server when it is connected, and the direct path stays the fallback
 - [ADR-0054](ADR-0054-An-Admin-Fetches-The-Speech-Models-To-The-Server-From-A-Settings-Screen.md): An admin fetches the speech models to the server from a settings screen
+- [ADR-0055](ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md): The portion screen files a bookmark quote by where the portion starts
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

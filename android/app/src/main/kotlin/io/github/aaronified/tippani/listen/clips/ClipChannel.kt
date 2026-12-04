@@ -78,6 +78,19 @@ object ClipChannel {
                 rows.update(uuid) { it.copy(state = BookmarkState.QUEUED) }
                 result.success(true)
             }
+            "setPortion" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                val start = call.argument<Double>("start")
+                val end = call.argument<Double>("end")
+                if (start == null || end == null || end < start) return result.error("bad_args", "start and end are required", null).let { true }
+                if (rows.get(uuid) == null) return result.error("not_found", "no such bookmark", null).let { true }
+                // `moved`: the Audiobookshelf bookmark was moved to the portion's start and titled there, so the title step must
+                // not send one to the press time (which would bring that bookmark back).
+                val moved = call.argument<Boolean>("moved") == true
+                rows.update(uuid) { it.copy(portionStart = start, portionEnd = end, titleSent = it.titleSent || moved) }
+                result.success(true)
+            }
             "deleteClip" -> {
                 val uuid = call.argument<String>("uuid")
                 if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
