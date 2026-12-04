@@ -169,13 +169,14 @@ class TranscriptionRunner(
             }
         }
         val path = row.clipPath ?: return false
-        val text = try {
-            transcriber.transcribe(File(path), LanguageTag.of(row.language))
+        val heard = try {
+            transcriber.transcribeTimed(File(path), LanguageTag.of(row.language))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
+        val text = heard?.text
         if (text.isNullOrBlank()) {
             val why = if (text == null) (transcriber.lastError ?: "failed") else "empty"
             rows.update(row.uuid) { it.copy(transcribeError = why) }
@@ -185,6 +186,7 @@ class TranscriptionRunner(
             // Only a clipped row moves forward; a row that moved on already (queued by Dart) keeps its state.
             it.copy(
                 transcript = text.trim(),
+                sentences = heard?.sentences ?: emptyList(),
                 transcribeError = null,
                 state = if (it.state == BookmarkState.CLIPPED || it.state == BookmarkState.PENDING) BookmarkState.TRANSCRIBED else it.state,
             )
