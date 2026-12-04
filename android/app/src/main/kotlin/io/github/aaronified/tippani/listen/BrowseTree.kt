@@ -39,7 +39,8 @@ class BrowseTree(
     private fun signInNode() = Node(BrowseIds.SIGN_IN, labels.signIn, kind = NodeKind.INFO)
     private fun unreachableNode() = Node(BrowseIds.UNREACHABLE, labels.unreachable, labels.unreachableHint, kind = NodeKind.INFO)
 
-    private fun signedIn(): Boolean = account() != null && net.connection() != null
+    /// Signed in through the Tippani server's gateway, or with the phone's own Audiobookshelf sign-in.
+    private suspend fun signedIn(): Boolean = net.viaGateway() || (account() != null && net.connection() != null)
 
     // ---- the answers
 

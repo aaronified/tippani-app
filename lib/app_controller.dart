@@ -105,6 +105,8 @@ class AppController extends ChangeNotifier {
   /// Reads the stored token once at start.
   Future<void> load() async {
     _token = await _settings.token();
+    // the player's own copy of the address and token, put right at every start (ADR-0047)
+    await _settings.syncServerMirror();
     await _useOwnPreferences();
     // the last answer, so a phone that starts with no server still shows the administration it is allowed
     _isAdmin = _settings.read(_adminKey) == 'yes';

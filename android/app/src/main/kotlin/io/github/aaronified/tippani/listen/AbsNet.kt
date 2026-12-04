@@ -32,7 +32,8 @@ enum class AbsFailure(val code: String) {
     OTHER("other"),
 }
 
-class AbsError(val failure: AbsFailure, val status: Int = 0) : Exception(failure.code)
+/// [detail] is the Tippani server's own plain words when a gateway call failed (`{"error": "..."}`), else empty.
+class AbsError(val failure: AbsFailure, val status: Int = 0, val detail: String = "") : Exception(failure.code)
 
 /// Where the connection JSON lives. In the app it is the Keystore vault entry of the active account; a test
 /// uses a map. The JSON is what Dart's AbsConnection wrote: {"serverUrl", "tokens": {access, refresh, ...}}.
@@ -69,9 +70,14 @@ data class AbsBookmarkInfo(val itemId: String, val time: Int, val title: String,
 /// tokens rotate, so exactly one refresh runs at a time (a mutex), the new pair is written to the store
 /// before anything else uses it, and a caller that finds the stored access token already changed uses that
 /// one instead of refreshing again. Nothing here logs a token, a header or a body.
+///
+/// When [gateway] is given and usable (ADR-0056), control calls go to the Tippani server's gateway and the bytes go to
+/// Audiobookshelf with the short-lived token the server hands out; the phone's own tokens are not used then and never
+/// reach the Tippani server. Otherwise everything below is the direct path, unchanged.
 class AbsNet(
     private val store: ConnectionStore,
     baseClient: OkHttpClient = OkHttpClient(),
+    private val gateway: TippaniGateway? = null,
 ) {
     private val mutex = Mutex()
 
@@ -98,7 +104,15 @@ class AbsNet(
     /// The vault JSON as it stands now (what `refreshTokens` returns to Dart).
     fun rawConnection(): String? = store.read()
 
-    fun serverUrl(): String? = connection()?.serverUrl
+    /// Where Audiobookshelf is: the address the Tippani server gave when the gateway is in use, else the phone's own.
+    fun serverUrl(): String? =
+        (if (gateway?.usableCached() == true) gateway.address() else null) ?: connection()?.serverUrl
+
+    /// Whether control calls go through the Tippani server now (reads the choice when it is old).
+    suspend fun viaGateway(): Boolean = gateway?.usable() == true
+
+    /// The last choice with no request, for code that cannot wait.
+    fun viaGatewayCached(): Boolean = gateway?.usableCached() == true
 
     /// Refreshes the pair unless the stored access token is no longer [stale], in which case another caller
     /// already did and the stored one is returned with no request. Throws [AbsError].
@@ -168,6 +182,7 @@ class AbsNet(
 
     /// An authorised call. A 401 refreshes once (under the mutex) and the call is retried once.
     private suspend fun authed(method: String, path: String, body: JSONObject? = null): String {
+        if (viaGateway()) return gateway!!.relay(method, path, body)
         val c = connection() ?: throw AbsError(AbsFailure.UNAUTHORISED)
         var r = send(method, path, body, c.tokens.access, c.serverUrl)
         if (r.status == 401) {
@@ -263,14 +278,32 @@ class AbsNet(
 
     // ---- streaming
 
-    /// A client for ExoPlayer: every request to the server carries the current access token in a header
-    /// (never in the address), and a 401 refreshes once through [refreshAfter] and retries once.
+    /// A client for ExoPlayer and the downloads: every request to Audiobookshelf carries the current access token in
+    /// a header (never in the address), and a 401 refreshes once and retries once. With the gateway in use the token
+    /// is the short-lived one from the Tippani server (kept in memory, renewed a minute before it runs out, one fresh
+    /// fetch on a 401); otherwise it is the phone's own, refreshed through [refreshAfter].
     fun streamClient(): OkHttpClient {
         fun host() = serverUrl()?.toHttpUrlOrNull()?.host
+        fun isAbs(url: okhttp3.HttpUrl): Boolean {
+            val abs = serverUrl()?.toHttpUrlOrNull() ?: return false
+            return url.host == abs.host && url.port == abs.port
+        }
         return client.newBuilder()
             .readTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(Interceptor { chain ->
                 val req = chain.request()
+                val gw = gateway
+                if (gw != null && gw.usableCached()) {
+                    // host and port: the Tippani server may be on the same machine as Audiobookshelf
+                    if (!isAbs(req.url) || req.header("Authorization") != null) return@Interceptor chain.proceed(req)
+                    val t = try {
+                        runBlocking { gw.token() }
+                    } catch (e: AbsError) {
+                        // No token to give: the request goes out as it is, and Audiobookshelf answers it.
+                        return@Interceptor chain.proceed(req)
+                    }
+                    return@Interceptor chain.proceed(req.newBuilder().header("Authorization", "Bearer ${t.accessToken}").build())
+                }
                 val c = connection()
                 if (c != null && req.url.host == host() && req.header("Authorization") == null) {
                     chain.proceed(req.newBuilder().header("Authorization", "Bearer ${c.tokens.access}").build())
@@ -283,6 +316,16 @@ class AbsNet(
                     if (response.request.url.host != host()) return null
                     if (response.priorResponse != null) return null
                     val used = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+                    val gw = gateway
+                    if (gw != null && gw.usableCached()) {
+                        if (!isAbs(response.request.url)) return null
+                        val fresh = try {
+                            runBlocking { gw.token(stale = used) }
+                        } catch (e: AbsError) {
+                            return null
+                        }
+                        return response.request.newBuilder().header("Authorization", "Bearer ${fresh.accessToken}").build()
+                    }
                     val fresh = try {
                         runBlocking { refreshAfter(used) }
                     } catch (e: AbsError) {
