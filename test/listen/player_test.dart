@@ -1,9 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tippani/listen/abs/abs_client.dart';
-import 'package:tippani/listen/abs/abs_models.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/player/listen_backend.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
@@ -179,54 +176,6 @@ void main() {
       expect(await failing.addBookmark(), isNull);
       failing.dispose();
     });
-
-    test(
-      'refreshTokens returns the vault entry the native side made',
-      () async {
-        backend.refreshed = const AbsConnection(
-          serverUrl: 'https://abs.example',
-          tokens: AbsTokens(
-            access: 'new',
-            refresh: 'r',
-            userId: 'u',
-            username: 'test',
-          ),
-        ).toJson();
-        final got = await c.refreshTokens('phone', 'old');
-        expect(got.tokens.access, 'new');
-        expect(backend.calls.single.$2, {'account': 'phone', 'stale': 'old'});
-      },
-    );
-
-    test(
-      'a refused refresh token is unauthorised, a dead network is not',
-      () async {
-        final a = ListenController(_Throwing(code: 'unauthorised'));
-        await expectLater(
-          a.refreshTokens('p', 's'),
-          throwsA(
-            isA<AbsException>().having(
-              (e) => e.failure,
-              'failure',
-              AbsFailure.unauthorised,
-            ),
-          ),
-        );
-        final n = ListenController(_Throwing(code: 'network'));
-        await expectLater(
-          n.refreshTokens('p', 's'),
-          throwsA(
-            isA<AbsException>().having(
-              (e) => e.failure,
-              'failure',
-              AbsFailure.network,
-            ),
-          ),
-        );
-        a.dispose();
-        n.dispose();
-      },
-    );
   });
 
   group('the player settings', () {
@@ -334,11 +283,10 @@ void main() {
 }
 
 class _Throwing implements ListenBackend {
-  _Throwing({this.code = 'x'});
-  final String code;
+  _Throwing();
   @override
   Future<Object?> call(String method, [Map<String, Object?>? args]) =>
-      Future.error(PlatformException(code: code));
+      Future.error(PlatformException(code: 'x'));
   @override
   Stream<Object?> get states => const Stream.empty();
   @override

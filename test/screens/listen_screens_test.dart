@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
@@ -18,10 +15,12 @@ import 'package:tippani/screens/listen/progress_actions.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 
 void main() {
   late FakeAbs server;
+  late FakeTippani tippani;
   late FakeListenBackend backend;
   late ListenKit kit;
 
@@ -29,13 +28,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     server = FakeAbs();
     backend = FakeListenBackend();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
-    );
-    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final connected = await connectedAbs(server, account: 'phone');
+    tippani = connected.server;
+    final abs = connected.account;
     final player = ListenController(backend);
     final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
     await prefs.load();
@@ -439,7 +434,7 @@ void main() {
     });
 
     testWidgets('is nothing when signed out', (t) async {
-      await kit.abs.signOut();
+      await disconnectAbs(tippani, kit.abs);
       await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
       await t.pumpAndSettle();
       expect(find.text('Continue listening'), findsNothing);
@@ -519,7 +514,7 @@ void main() {
     });
 
     testWidgets('a signed-out account is told to sign in again', (t) async {
-      await kit.abs.signOut();
+      await disconnectAbs(tippani, kit.abs);
       await show(t, AbsBrowseScreen(kit: kit));
       await t.pumpAndSettle();
       expect(find.textContaining('Sign in again'), findsOneWidget);

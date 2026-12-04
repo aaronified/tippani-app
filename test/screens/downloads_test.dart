@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
@@ -16,6 +13,7 @@ import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 
 Map<String, Object?> dl({
@@ -47,13 +45,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     server = FakeAbs();
     backend = FakeListenBackend();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
-    );
-    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final abs = (await connectedAbs(server, account: 'phone')).account;
     final player = ListenController(backend);
     final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
     await prefs.load();

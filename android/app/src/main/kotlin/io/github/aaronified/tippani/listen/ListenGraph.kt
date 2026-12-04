@@ -1,7 +1,6 @@
 package io.github.aaronified.tippani.listen
 
 import android.content.Context
-import io.github.aaronified.tippani.AbsVault
 import io.github.aaronified.tippani.TippaniServer
 
 /// The process-wide pieces the service and the channel share. There is one [AbsNet] so there is one refresh
@@ -42,15 +41,12 @@ object ListenGraph {
     private fun netKeyed(context: Context, account: String): AbsNet = synchronized(this) {
         nets.getOrPut(account) {
             val app = context.applicationContext
-            val s = store(app)
             AbsNet(
                 gateway = gateway(app),
+                // the phone holds no Audiobookshelf sign-in of its own (ADR-0059): every call goes through the server
                 store = object : ConnectionStore {
-                    private fun name(): String? = account.ifEmpty { s.account }
-                    override fun read(): String? = name()?.let { AbsVault.of(app).get(it) }
-                    override fun write(json: String) {
-                        name()?.let { AbsVault.of(app).put(it, json) }
-                    }
+                    override fun read(): String? = null
+                    override fun write(json: String) {}
                 },
             )
         }

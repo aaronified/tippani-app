@@ -4,7 +4,7 @@ import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/mirror/edition_store.dart';
-import '../abs_screen.dart' show absProblemToken;
+import '../../listen/abs/abs_problem.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.

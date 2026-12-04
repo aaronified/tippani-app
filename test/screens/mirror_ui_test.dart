@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/models.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/mirror/abs_mirror.dart';
@@ -13,16 +10,18 @@ import 'package:tippani/listen/mirror/edition_store.dart';
 import 'package:tippani/listen/mirror/mirror_controller.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
-import 'package:tippani/screens/abs_screen.dart';
+import 'package:tippani/screens/libraries_screen.dart';
 import 'package:tippani/screens/listen/work_formats.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 import '../support/memory_library.dart';
 
 void main() {
   late FakeAbs server;
+  late FakeTippani tippani;
   late MemoryLibrary library;
   late MemoryEditionStore editions;
   late ListenKit kit;
@@ -32,13 +31,9 @@ void main() {
     server = FakeAbs();
     library = MemoryLibrary();
     editions = MemoryEditionStore();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
-    );
-    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final connected = await connectedAbs(server, account: 'phone');
+    tippani = connected.server;
+    final abs = connected.account;
     final player = ListenController(FakeListenBackend());
     final mirror = MirrorController(
       abs: abs,
@@ -72,7 +67,7 @@ void main() {
 
   group('the mirror section', () {
     testWidgets('nothing is mirrored until a library is ticked', (t) async {
-      await show(t, AbsScreen(abs: kit.abs, kit: kit));
+      await show(t, Scaffold(body: AbsTab(kit: kit)));
       await t.pumpAndSettle();
       expect(find.text('Mirror into your library'), findsOneWidget);
       expect(find.text('My Books'), findsOneWidget);
@@ -80,7 +75,7 @@ void main() {
     });
 
     testWidgets('ticking a library mirrors it and reports', (t) async {
-      await show(t, AbsScreen(abs: kit.abs, kit: kit));
+      await show(t, Scaffold(body: AbsTab(kit: kit)));
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pumpAndSettle();
@@ -93,7 +88,7 @@ void main() {
     testWidgets('undo asks first, then removes the works of the run', (
       t,
     ) async {
-      await show(t, AbsScreen(abs: kit.abs, kit: kit));
+      await show(t, Scaffold(body: AbsTab(kit: kit)));
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pumpAndSettle();
@@ -124,7 +119,7 @@ void main() {
       await kit.mirror!.run();
       expect(await library.works(), isEmpty);
       await kit.mirror!.choose('lib-1', true);
-      await kit.abs.signOut();
+      await disconnectAbs(tippani, kit.abs);
       await kit.mirror!.run();
       expect(await library.works(), isEmpty);
     });

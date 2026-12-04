@@ -87,5 +87,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0057](ADR-0057-A-Bookmark-Quote-Keeps-Its-Audio-Time-On-The-Phone-And-Plays-From-Here.md): A bookmark quote keeps its audio time on the phone, sends it to the server, and plays from here
 - [ADR-0056](ADR-0056-The-Player-And-Android-Auto-Use-The-Servers-Gateway-When-It-Is-Connected.md): The player and Android Auto use the server's gateway when it is connected
 - [ADR-0058](ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md): Audiobookshelf is available through the server or a direct sign-in, and every screen asks one question
+- [ADR-0059](ADR-0059-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed.md): The phone's own Audiobookshelf sign-in is removed
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

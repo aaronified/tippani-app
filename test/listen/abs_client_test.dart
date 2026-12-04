@@ -1,234 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/listen/abs/abs_client.dart';
-import 'package:tippani/listen/abs/abs_models.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 
 void main() {
   late FakeAbs abs;
-  late List<AbsTokens> saved;
 
-  AbsClient make({AbsTokens? tokens}) => AbsClient(
-    'https://abs.example/',
-    client: abs.client,
-    tokens: tokens,
-    onTokens: (t) async => saved.add(t),
-  );
+  setUp(() => abs = FakeAbs());
 
-  setUp(() {
-    abs = FakeAbs();
-    saved = [];
-  });
-
-  Future<AbsClient> signedIn() async {
-    final c = make();
-    await c.loginWithPassword('test', '1234');
-    return c;
-  }
-
-  group('status', () {
-    test(
-      'reads the version and the sign-in methods without a credential',
-      () async {
-        final s = await make().status();
-        expect(s.version, '2.37.2');
-        expect(s.hasPassword, isTrue);
-        expect(s.hasOpenId, isTrue);
-        expect(s.openIdButtonText, 'Login with Authelia');
-      },
-    );
-
-    test('refuses an address that is not Audiobookshelf', () async {
-      abs.isAbs = false;
-      await expectLater(
-        make().status(),
-        throwsA(
-          isA<AbsException>().having(
-            (e) => e.failure,
-            'failure',
-            AbsFailure.badResponse,
-          ),
-        ),
-      );
-    });
-  });
-
-  group('password sign-in', () {
-    test('keeps both tokens and tells the caller to store them', () async {
-      final c = make();
-      final t = await c.loginWithPassword('test', '1234');
-      expect(t.access, 'access-1');
-      expect(t.refresh, 'refresh-1');
-      expect(t.username, 'test');
-      expect(t.isRoot, isFalse);
-      expect(saved.single.access, 'access-1');
-      expect(c.signedIn, isTrue);
-    });
-
-    test('a wrong password is unauthorised and stores nothing', () async {
-      final c = make();
-      await expectLater(
-        c.loginWithPassword('test', 'nope'),
-        throwsA(
-          isA<AbsException>().having(
-            (e) => e.failure,
-            'failure',
-            AbsFailure.unauthorised,
-          ),
-        ),
-      );
-      expect(saved, isEmpty);
-      expect(c.signedIn, isFalse);
-    });
-
-    test('too many failed logins is rateLimited', () async {
-      abs.loginLimit = 2;
-      final c = make();
-      for (var i = 0; i < 2; i++) {
-        await expectLater(c.loginWithPassword('test', 'x'), throwsA(anything));
-      }
-      await expectLater(
-        c.loginWithPassword('test', '1234'),
-        throwsA(
-          isA<AbsException>().having(
-            (e) => e.failure,
-            'failure',
-            AbsFailure.rateLimited,
-          ),
-        ),
-      );
-    });
-  });
-
-  group('browser sign-in', () {
-    test(
-      'returns the identity provider address and the cookie to send back',
-      () async {
-        final s = await make().startOpenId(
-          redirectUri: 'tippani://oauth/abs',
-          state: 'st',
-          challenge: 'ch',
-        );
-        expect(s.authorizeUrl.host, 'au.example');
-        expect(s.authorizeUrl.queryParameters['state'], 'st');
-        // Only the name=value pairs go back, never the attributes.
-        expect(s.cookie, 'auth_cb=abc123; other=1');
-      },
-    );
-
-    test('an address missing from ABS\'s list is forbidden', () async {
-      abs.allowedRedirects = ['audiobookshelf://oauth'];
-      await expectLater(
-        make().startOpenId(
-          redirectUri: 'tippani://oauth/abs',
-          state: 's',
-          challenge: 'c',
-        ),
-        throwsA(
-          isA<AbsException>().having(
-            (e) => e.failure,
-            'failure',
-            AbsFailure.forbidden,
-          ),
-        ),
-      );
-    });
-
-    test('the code, verifier and cookie finish the sign-in', () async {
-      final c = make();
-      final t = await c.finishOpenId(
-        code: 'good-code',
-        state: 'st',
-        verifier: 'v',
-        cookie: 'auth_cb=abc123',
-      );
-      expect(t.access, 'access-1');
-      expect(saved, hasLength(1));
-    });
-
-    test('a wrong code is refused', () async {
-      await expectLater(
-        make().finishOpenId(
-          code: 'bad',
-          state: 's',
-          verifier: 'v',
-          cookie: 'auth_cb=1',
-        ),
-        throwsA(isA<AbsException>()),
-      );
-    });
-  });
-
-  group('refreshing', () {
-    test(
-      'an expired access token is refreshed once and the call repeated',
-      () async {
-        final c = await signedIn();
-        abs.expireAccess = true;
-        final libs = await c.libraries();
-        expect(libs.map((l) => l.name), ['My Books', 'Podcasts']);
-        expect(c.tokens!.access, 'access-2');
-        expect(saved.map((t) => t.refresh), ['refresh-1', 'refresh-2']);
-      },
-    );
-
-    test('calls made together share one refresh', () async {
-      final c = await signedIn();
-      abs.expireAccess = true;
-      // One of these three is refused; the others may race it. A second refresh with the spent token
-      // would sign the user out, so exactly one must happen.
-      await Future.wait([c.libraries(), c.libraries(), c.libraries()]);
-      expect(abs.calls.where((x) => x == 'POST /auth/refresh'), hasLength(1));
-      expect(c.signedIn, isTrue);
-    });
-
-    test('a spent refresh token signs the client out', () async {
-      final c = make(
-        tokens: const AbsTokens(
-          access: 'old',
-          refresh: 'old-refresh',
-          userId: 'u',
-          username: 'test',
-        ),
-      );
-      await expectLater(
-        c.libraries(),
-        throwsA(
-          isA<AbsException>().having(
-            (e) => e.failure,
-            'failure',
-            AbsFailure.unauthorised,
-          ),
-        ),
-      );
-      expect(c.signedIn, isFalse);
-    });
-
-    test('a refresh answer without a new refresh token keeps the old one', () {
-      final t = AbsTokens.fromJson(
-        {
-          'user': {'accessToken': 'a2'},
-        },
-        previous: const AbsTokens(
-          access: 'a1',
-          refresh: 'r1',
-          userId: 'u',
-          username: 'test',
-        ),
-      )!;
-      expect(t.refresh, 'r1');
-      expect(t.username, 'test');
-    });
-
-    test(
-      'without tokens a call is unauthorised and never reaches the server',
-      () async {
-        final c = make();
-        await expectLater(c.libraries(), throwsA(isA<AbsException>()));
-        expect(abs.calls, isEmpty);
-      },
-    );
-  });
+  // the client the app hands out: Audiobookshelf reached through a Tippani server
+  Future<AbsClient> signedIn() async =>
+      (await connectedAbs(abs)).account.client()!;
 
   group('library and book', () {
     test('lists books with the fields a card needs', () async {
@@ -257,15 +40,6 @@ void main() {
       final me = await c.me();
       expect(me.progress.single.currentTime, 30.5);
       expect(me.bookmarks, isEmpty);
-    });
-
-    test('streams need a bearer header, not a token in the address', () async {
-      final c = await signedIn();
-      expect(c.streamHeaders(), {'Authorization': 'Bearer access-1'});
-      expect(
-        c.streamUri('/api/items/li-1/file/1').toString(),
-        'https://abs.example/api/items/li-1/file/1',
-      );
     });
   });
 
@@ -300,47 +74,11 @@ void main() {
       expect(d.progress!.currentTime, 30.5);
     });
 
-    test('a cover address needs no credential', () {
-      final u = make().coverUri('li-1', width: 300, stamp: 7);
+    test('a cover address needs no credential', () async {
+      final u = (await signedIn()).coverUri('li-1', width: 300, stamp: 7);
       expect(u.path, '/api/items/li-1/cover');
       expect(u.queryParameters['width'], '300');
       expect(u.queryParameters['ts'], '7');
-    });
-  });
-
-  group('a refresh done by someone else', () {
-    test('is asked for, and its answer is used', () async {
-      final c = await signedIn();
-      var asked = 0;
-      final other = AbsClient(
-        'https://abs.example',
-        client: abs.client,
-        tokens: c.tokens,
-        refresher: (stale) async {
-          asked++;
-          // the native service would refresh; here the same pair is minted by a login
-          final m = make();
-          await m.loginWithPassword('test', '1234');
-          return m.tokens!;
-        },
-      );
-      abs.expireAccess = true;
-      await other.libraries();
-      expect(asked, 1);
-    });
-
-    test('a refused refresh signs the client out', () async {
-      final c = await signedIn();
-      final other = AbsClient(
-        'https://abs.example',
-        client: abs.client,
-        tokens: c.tokens,
-        refresher: (stale) async =>
-            throw const AbsException(AbsFailure.unauthorised),
-      );
-      abs.expireAccess = true;
-      await expectLater(other.libraries(), throwsA(isA<AbsException>()));
-      expect(other.signedIn, isFalse);
     });
   });
 

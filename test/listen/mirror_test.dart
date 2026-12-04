@@ -9,6 +9,7 @@ import 'package:tippani/listen/mirror/edition_store.dart';
 import 'package:tippani/listen/mirror/match.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/memory_library.dart';
 
 void main() {
@@ -60,8 +61,7 @@ void main() {
 
     setUp(() async {
       server = FakeAbs();
-      client = AbsClient('https://abs.example', client: server.client);
-      await client.loginWithPassword('test', '1234');
+      client = (await connectedAbs(server)).account.client()!;
       library = MemoryLibrary();
       editions = MemoryEditionStore();
       mirror = AbsMirror(library: library, editions: editions, pageSize: 2);

@@ -4,7 +4,7 @@ import '../l10n/l10n.dart';
 import '../listen/listen_kit.dart';
 import '../listen/listen_scope.dart';
 import '../theme/tabler.dart';
-import 'abs_screen.dart';
+import 'listen/mirror_section.dart';
 import 'listen/abs_browse_screen.dart';
 import 'listen/bookmarks_screen.dart';
 import 'listen/downloads_screen.dart';
@@ -23,14 +23,10 @@ class AbsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: kit.abs,
-      builder: (context, _) => AbsScreen(
-        abs: kit.abs,
-        kit: kit,
-        embedded: true,
-        openServerSettings: ListenScope.of(context)?.openAbsSettings == null
-            ? null
-            : () => ListenScope.of(context)!.openAbsSettings!(context),
-        footer: [
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ..._serverRoute(context),
           const SizedBox(height: 8),
           if (kit.abs.available)
             ListTile(
@@ -106,5 +102,39 @@ class AbsTab extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// What stands at the top of the tab: that Audiobookshelf is connected through the Tippani server (with the mirror),
+  /// or that it is not and where to connect it. Audiobookshelf is set up on the server only (ADR-0059), so there is no
+  /// sign-in here.
+  List<Widget> _serverRoute(BuildContext context) {
+    final open = ListenScope.of(context)?.openAbsSettings;
+    final button = open == null
+        ? null
+        : FilledButton.tonal(
+            key: const ValueKey('abs-open-server-settings'),
+            onPressed: () => open(context),
+            child: Text(context.tr('app.listen.open_server_settings')),
+          );
+    if (kit.abs.available) {
+      return [
+        ListTile(
+          key: const ValueKey('abs-via-server'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.tr('app.listen.via_server')),
+          subtitle: Text(kit.abs.gateway.address ?? ''),
+        ),
+        if (button != null) ...[const SizedBox(height: 8), button],
+        if (kit.mirror != null) MirrorSection(kit: kit),
+      ];
+    }
+    return [
+      Text(
+        context.tr('app.listen.connect_via_server'),
+        key: const ValueKey('abs-connect-prompt'),
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      if (button != null) ...[const SizedBox(height: 12), button],
+    ];
   }
 }

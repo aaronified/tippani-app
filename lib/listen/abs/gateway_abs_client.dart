@@ -7,7 +7,6 @@ import '../../api/abs_gateway.dart';
 import '../../api/api_client.dart';
 import '../../api/capabilities.dart';
 import 'abs_client.dart';
-import 'abs_models.dart';
 
 /// Runs one call with the signed-in Tippani [ApiClient] (the paired phone's own; a refused device token unpairs the
 /// phone, as everywhere). Throws an [ApiException] when the phone is not paired.
@@ -171,14 +170,13 @@ class AbsGateway {
   AbsGatewayToken? get keptToken => _token;
 }
 
-/// A drop-in for [AbsClient] whose control calls go to the Tippani server and whose byte calls go to Audiobookshelf.
+/// The [AbsClient] whose control calls go to the Tippani server and whose byte calls go to Audiobookshelf.
 ///
 /// Browse, play sessions, bookmarks and progress ask the server at `/integrations/abs/api/...` with the same path,
 /// query and body Audiobookshelf takes, and the answer is Audiobookshelf's own JSON, so every parser in [AbsClient]
 /// is used unchanged. The audio, the covers and the downloads are fetched from Audiobookshelf itself at the address the
 /// server gives, with the short-lived token from [AbsGateway]; that token is refreshed when it is about to run out
-/// and once more when Audiobookshelf refuses it. The phone's own Audiobookshelf tokens are never used here, so none
-/// can reach the Tippani server.
+/// and once more when Audiobookshelf refuses it. The phone holds no Audiobookshelf token of its own (ADR-0059).
 class GatewayAbsClient extends AbsClient {
   GatewayAbsClient(AbsGateway gateway, {http.Client? client})
     : this._(gateway, client, client ?? http.Client());
@@ -190,13 +188,6 @@ class GatewayAbsClient extends AbsClient {
   final AbsGateway _gateway;
   final http.Client _abs;
   final bool _owned;
-
-  @override
-  AbsTokens? get tokens => null;
-
-  /// The gateway holds the sign-in, so there is nothing for the phone to be signed out of.
-  @override
-  bool get signedIn => true;
 
   String get _address =>
       (_gateway.address ?? '').replaceAll(RegExp(r'/+$'), '');
@@ -276,39 +267,6 @@ class GatewayAbsClient extends AbsClient {
     }
     return null;
   }
-
-  @override
-  Future<AbsTokens> refreshNow() async {
-    final t = await _gateway.token(renew: true);
-    return AbsTokens(
-      access: t.accessToken,
-      refresh: '',
-      userId: '',
-      username: '',
-    );
-  }
-
-  @override
-  Future<AbsStatus> status() => throw UnsupportedError('use the server');
-
-  @override
-  Future<AbsTokens> loginWithPassword(String username, String password) =>
-      throw UnsupportedError('the server holds the sign-in');
-
-  @override
-  Future<AbsTokens> finishOpenId({
-    required String code,
-    required String state,
-    required String verifier,
-    required String cookie,
-  }) => throw UnsupportedError('the server holds the sign-in');
-
-  @override
-  Future<AbsOpenIdStart> startOpenId({
-    required String redirectUri,
-    required String state,
-    required String challenge,
-  }) => throw UnsupportedError('the server holds the sign-in');
 
   @override
   void close() {

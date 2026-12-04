@@ -7,131 +7,20 @@ import 'package:tippani/api/api_client.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/listen/abs/abs_account.dart';
 import 'package:tippani/listen/abs/abs_client.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
-import 'package:tippani/listen/abs/abs_models.dart';
 import 'package:tippani/listen/abs/gateway_abs_client.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 
-const _absAddress = 'https://abs.example';
-const _gw = '/api/integrations/abs';
+const absAddress = 'https://abs.example';
+const gatewayPath = '/api/integrations/abs';
 
-Capabilities _caps(Set<String> f) => Capabilities(
+Capabilities gatewayCaps(Set<String> f) => Capabilities(
   version: '3.12.0',
   apiRevision: 15,
   minClientRevision: 1,
   features: f,
 );
-
-/// THE TIPPANI SERVER'S AUDIOBOOKSHELF GATEWAY, in memory: it answers the status and the token, and relays every allowed
-/// call to a [FakeAbs] as the signed-in reader, answering as Audiobookshelf did. It records what the phone sent.
-class FakeTippani {
-  FakeTippani(this.abs) {
-    client = MockClient((req) async {
-      seen.add(
-        _Seen(
-          req.method,
-          req.url.path,
-          req.url.query,
-          req.body,
-          req.headers['Authorization'] ?? '',
-        ),
-      );
-      if (down) throw http.ClientException('no route to host');
-      final path = req.url.path;
-      if (path == '$_gw/token') {
-        tokenCalls++;
-        if (failWith != null) return _error(failWith!.$1, failWith!.$2);
-        return _json({
-          'address': _absAddress,
-          'access_token': tokens.removeAt(0),
-          if (expiresAt != null)
-            'expires_at': expiresAt!.toUtc().toIso8601String(),
-        });
-      }
-      if (path == _gw) {
-        statusCalls++;
-        return _json(status);
-      }
-      if (path.startsWith('$_gw/api/')) {
-        if (failWith != null) return _error(failWith!.$1, failWith!.$2);
-        final rest = path.substring('$_gw/'.length);
-        final relay = http.Request(
-          req.method,
-          Uri.parse('$_absAddress/$rest').replace(query: req.url.query),
-        )..headers['Authorization'] = 'Bearer ${abs.access}';
-        if (req.body.isNotEmpty) {
-          relay.headers['Content-Type'] = 'application/json';
-          relay.body = req.body;
-        }
-        final r = await http.Response.fromStream(await abs.client.send(relay));
-        if (r.statusCode == 401 || r.statusCode >= 500) {
-          return _error(502, 'Audiobookshelf did not answer.');
-        }
-        if (r.statusCode >= 400) {
-          return _error(r.statusCode, 'Audiobookshelf said no.');
-        }
-        return http.Response(
-          r.body,
-          r.statusCode,
-          headers: {'content-type': r.headers['content-type'] ?? 'text/plain'},
-        );
-      }
-      return _error(404, 'no such route');
-    });
-  }
-
-  final FakeAbs abs;
-  late final http.Client client;
-  final seen = <_Seen>[];
-  int statusCalls = 0, tokenCalls = 0;
-  bool down = false;
-
-  /// Every call answers this status and words, as the server does when Audiobookshelf needs the password (409) or
-  /// does not answer (502).
-  (int, String)? failWith;
-  DateTime? expiresAt;
-  final tokens = <String>[];
-  Map<String, Object?> status = connectedStatus();
-
-  static Map<String, Object?> connectedStatus({
-    bool connected = true,
-    bool needsLogin = false,
-    bool offline = false,
-  }) => {
-    'connected': connected,
-    'needs_login': needsLogin,
-    'offline': offline,
-    'address': _absAddress,
-    'username': 'test',
-    'libraries': ['lib-1'],
-  };
-
-  http.Response _json(Object body) => http.Response(
-    jsonEncode(body),
-    200,
-    headers: {'content-type': 'application/json'},
-  );
-
-  http.Response _error(int status, String words) => http.Response(
-    jsonEncode({'error': words}),
-    status,
-    headers: {'content-type': 'application/json'},
-  );
-
-  /// Calls to the gateway's relay, as `METHOD path?query` after `/api/integrations/abs/`.
-  List<String> get relayed => [
-    for (final s in seen)
-      if (s.path.startsWith('$_gw/api/'))
-        '${s.method} ${s.path.substring('$_gw/'.length)}${s.query.isEmpty ? '' : '?${s.query}'}',
-  ];
-}
-
-class _Seen {
-  _Seen(this.method, this.path, this.query, this.body, this.auth);
-  final String method, path, query, body, auth;
-}
 
 void main() {
   late FakeAbs abs;
@@ -147,7 +36,7 @@ void main() {
         client: server.client,
       ),
     ),
-    capabilities: () => _caps(features),
+    capabilities: () => gatewayCaps(features),
     httpClient: absHttp ?? abs.client,
     now: () => now,
   );
@@ -155,10 +44,7 @@ void main() {
   setUp(() async {
     abs = FakeAbs();
     // the server's own sign-in to ABS; the phone never sees these tokens
-    await AbsClient(
-      _absAddress,
-      client: abs.client,
-    ).loginWithPassword('test', '1234');
+    await abs.signIn();
     server = FakeTippani(abs);
     now = DateTime.utc(2026, 12, 4, 12);
     features = {'abs-gateway'};
@@ -229,25 +115,26 @@ void main() {
           for (final s in server.seen)
             if (s.body.isNotEmpty) '${s.method} ${s.path}': jsonDecode(s.body),
         };
-        expect(bodies['PATCH $_gw/api/me/progress/li-1'], {
+        expect(bodies['PATCH $gatewayPath/api/me/progress/li-1'], {
           'isFinished': true,
           'currentTime': 10,
           'duration': 100,
           'progress': 0.1,
         });
-        expect(bodies['POST $_gw/api/me/item/li-1/bookmark'], {
+        expect(bodies['POST $gatewayPath/api/me/item/li-1/bookmark'], {
           'time': 30,
           'title': 'here',
         });
         expect(
-          (bodies['POST $_gw/api/session/sess-1/sync'] as Map)['timeListened'],
+          (bodies['POST $gatewayPath/api/session/sess-1/sync']
+              as Map)['timeListened'],
           4,
         );
         // nothing went to Audiobookshelf itself, and the server was asked as this phone
         expect(abs.calls.where((c) => c.contains('/login')), hasLength(1));
         expect(
           server.seen
-              .where((s) => s.path.startsWith('$_gw/api/'))
+              .where((s) => s.path.startsWith('$gatewayPath/api/'))
               .map((s) => s.auth)
               .toSet(),
           {'Bearer device-token'},
@@ -348,11 +235,11 @@ void main() {
         final c = await make();
         expect(
           c.coverUri('li-1', width: 160, stamp: 7).toString(),
-          '$_absAddress/api/items/li-1/cover?width=160&format=webp&ts=7',
+          '$absAddress/api/items/li-1/cover?width=160&format=webp&ts=7',
         );
         expect(
           c.streamUri('/api/items/li-1/file/1').toString(),
-          '$_absAddress/api/items/li-1/file/1',
+          '$absAddress/api/items/li-1/file/1',
         );
       },
     );
@@ -450,91 +337,56 @@ void main() {
   });
 
   group('which client the account hands out', () {
-    late MemoryAbsTokenStore tokens;
     late AbsGateway gateway;
 
-    AbsAccount account() => AbsAccount(
-      tokens: tokens,
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: abs.client,
-      gateway: gateway,
-    );
+    AbsAccount account() =>
+        AbsAccount(gateway: gateway, account: () => 'phone');
 
-    Future<AbsAccount> signedInPhone() async {
-      await tokens.write(
-        'phone',
-        const AbsConnection(
-          serverUrl: _absAddress,
-          tokens: AbsTokens(
-            access: 'phone-access-token',
-            refresh: 'phone-refresh-token',
-            userId: 'u',
-            username: 'test',
-          ),
-        ),
-      );
+    setUp(() => gateway = makeGateway());
+
+    Future<AbsAccount> loaded() async {
       final a = account();
       await a.load();
-      await gateway.refresh();
+      await gateway.refresh(force: true);
       return a;
     }
-
-    setUp(() {
-      tokens = MemoryAbsTokenStore();
-      gateway = makeGateway();
-    });
 
     test(
       'a connected server with the feature gets the gateway client',
       () async {
-        final a = await signedInPhone();
+        final a = await loaded();
         expect(a.client(), isA<GatewayAbsClient>());
-        expect(a.viaGateway, isTrue);
+        expect(a.available, isTrue);
       },
     );
 
-    test('an old server, with no abs-gateway, gets the direct client and no status request', () async {
-      features = {};
-      final a = await signedInPhone();
-      expect(a.client(), isNot(isA<GatewayAbsClient>()));
-      expect(a.client(), isA<AbsClient>());
-      expect(server.statusCalls, 0);
-    });
-
-    test('a server that is not connected gets the direct client', () async {
-      server.status = FakeTippani.connectedStatus(connected: false);
-      final a = await signedInPhone();
-      expect(a.client(), isNot(isA<GatewayAbsClient>()));
-      expect(a.client(), isNotNull);
-    });
-
     test(
-      'a connection that needs the password again gets the direct client',
-      () async {
-        server.status = FakeTippani.connectedStatus(needsLogin: true);
-        final a = await signedInPhone();
-        expect(a.client(), isNot(isA<GatewayAbsClient>()));
-      },
-    );
-
-    test('a server in offline mode, or one that cannot be asked, gets the direct client', () async {
-      server.status = FakeTippani.connectedStatus(offline: true);
-      expect((await signedInPhone()).client(), isNot(isA<GatewayAbsClient>()));
-      server.status = FakeTippani.connectedStatus();
-      server.down = true;
-      await gateway.refresh(force: true);
-      expect(gateway.client(), isNull);
-    });
-
-    test(
-      'with no sign-in on the phone and no gateway there is no client',
+      'an old server, with no abs-gateway, has no client and no status request',
       () async {
         features = {};
-        final a = account();
-        await a.load();
-        await gateway.refresh();
+        final a = await loaded();
         expect(a.client(), isNull);
+        expect(a.available, isFalse);
+        expect(server.statusCalls, 0);
+      },
+    );
+
+    test('a server that is not connected, or wants the password again, has no client', () async {
+      server.status = FakeTippani.connectedStatus(connected: false);
+      expect((await loaded()).client(), isNull);
+      server.status = FakeTippani.connectedStatus(needsLogin: true);
+      expect((await loaded()).client(), isNull);
+    });
+
+    test(
+      'a server in offline mode, or one that cannot be asked, has no client',
+      () async {
+        server.status = FakeTippani.connectedStatus(offline: true);
+        expect((await loaded()).client(), isNull);
+        server.status = FakeTippani.connectedStatus();
+        server.down = true;
+        await gateway.refresh(force: true);
+        expect(gateway.client(), isNull);
       },
     );
 
@@ -542,56 +394,17 @@ void main() {
       'the choice switches after the settings screen connects or disconnects',
       () async {
         server.status = FakeTippani.connectedStatus(connected: false);
-        final a = await signedInPhone();
+        final a = await loaded();
         var told = 0;
         a.addListener(() => told++);
-        expect(a.client(), isNot(isA<GatewayAbsClient>()));
-        // the screen connects the server, then says so
+        expect(a.client(), isNull);
         server.status = FakeTippani.connectedStatus();
         await a.gatewayChanged();
         expect(a.client(), isA<GatewayAbsClient>());
-        // and disconnects it
         server.status = FakeTippani.connectedStatus(connected: false);
         await a.gatewayChanged();
-        expect(a.client(), isNot(isA<GatewayAbsClient>()));
+        expect(a.client(), isNull);
         expect(told, greaterThanOrEqualTo(2));
-      },
-    );
-
-    test(
-      'the status is kept for a minute, not asked for on every call',
-      () async {
-        final a = await signedInPhone();
-        final asked = server.statusCalls;
-        for (var i = 0; i < 5; i++) {
-          a.client();
-        }
-        expect(server.statusCalls, asked);
-        now = now.add(const Duration(seconds: 61));
-        a.client();
-        a.client();
-        await gateway.refresh();
-        expect(server.statusCalls, asked + 1);
-      },
-    );
-
-    test(
-      'the phone\'s own Audiobookshelf tokens never reach the Tippani server',
-      () async {
-        server.tokens.add('byte-token');
-        final a = await signedInPhone();
-        final c = a.client()!;
-        await c.me();
-        await c.createBookmark('li-1', time: 1, title: 'x');
-        await (c as GatewayAbsClient).authHeaders();
-        await c.coverBytes('li-1');
-        expect(server.seen, isNotEmpty);
-        for (final s in server.seen) {
-          for (final text in [s.auth, s.body, s.query, s.path]) {
-            expect(text, isNot(contains('phone-access-token')));
-            expect(text, isNot(contains('phone-refresh-token')));
-          }
-        }
       },
     );
   });

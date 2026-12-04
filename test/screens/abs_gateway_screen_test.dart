@@ -11,11 +11,7 @@ import 'package:tippani/api/api_client.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/screens/abs_gateway_screen.dart';
-
-import '../support/fake_abs.dart';
 
 /// THE SERVER'S AUDIOBOOKSHELF SETTINGS SCREEN against a stand-in for the server's routes (Tippani ADR-0937,
 /// ADR-0939), answering through a mock HTTP client that records every request.
@@ -413,49 +409,5 @@ void main() {
       findsOneWidget,
     );
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);
-  });
-
-  group('the phone\'s own sign-in', () {
-    late AbsAccount phone;
-    late MemoryAbsTokenStore tokens;
-
-    setUp(() async {
-      tokens = MemoryAbsTokenStore();
-      phone = AbsAccount(
-        tokens: tokens,
-        pending: MemoryAbsPendingStore(),
-        account: () => 'phone',
-        httpClient: FakeAbs().client,
-      );
-      await phone.signInWithPassword('https://abs.example', 'test', '1234');
-    });
-
-    testWidgets('fills the address and username once, says the password is '
-        'needed, and leaves the phone signed in', (t) async {
-      await show(t, phone: phone);
-      expect(
-        t.widget<TextField>(field('Server address')).controller!.text,
-        'https://abs.example',
-      );
-      expect(t.widget<TextField>(field('Username')).controller!.text, 'test');
-      expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
-      expect(
-        find.textContaining('needs your password one time'),
-        findsOneWidget,
-      );
-      expect(phone.signedIn, isTrue);
-      // nothing from the phone's sign-in went to the server but what was typed
-      expect(
-        server.seen.every((s) => !s.contains('test') || s.startsWith('GET')),
-        isTrue,
-      );
-    });
-
-    testWidgets('is ignored once the server is connected', (t) async {
-      server.status = connectedStatus();
-      await show(t, phone: phone);
-      expect(find.textContaining('needs your password one time'), findsNothing);
-      expect(find.text('aro on abs.example.org'), findsOneWidget);
-    });
   });
 }

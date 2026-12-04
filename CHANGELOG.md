@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Removed
+
+- Signing in to Audiobookshelf on the phone is gone: the Audiobookshelf tab no longer asks for an address, username and password, and there is no browser sign-in. Audiobookshelf now works only through your Tippani server (3.12 or newer): connect it once in Settings > Server > Audiobookshelf, and the app's library, Listen button, Android Auto and bookmarks use that connection. If it is not connected, the tab says so and opens those settings. A sign-in an older version kept on the phone is deleted when the app opens. Books already downloaded still play. Not tried on a real phone or server yet (ADR-0059).
+
 ## [0.15.0] - 2026-12-04
 
 ### Added

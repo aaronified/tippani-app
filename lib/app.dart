@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'account/account_service.dart';
 import 'account/preferences.dart';
 import 'app_controller.dart';
-import 'listen/abs/abs_client.dart';
 import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
 import 'harness/harness.dart';
@@ -260,31 +259,9 @@ class _ShellState extends State<Shell> {
     _startTour();
   }
 
-  StreamSubscription<Uri>? _links;
-
-  /// A `tippani://` link: where a browser sign-in to Audiobookshelf comes back to. The account object decides
-  /// whether it is the one it is waiting for; any other link is ignored.
-  Future<void> _onLink(Uri link) async {
-    final abs = widget.harness.abs;
-    if (abs == null) return;
-    String? say;
-    try {
-      if (await abs.handleReturnLink(link)) {
-        say = tok('app.listen.signed_in_as', {'name': abs.username ?? ''});
-      }
-    } on AbsException {
-      say = tok('app.listen.sign_in_failed');
-    }
-    if (say != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.tr(say))));
-    }
-  }
-
   @override
   void dispose() {
     _tour?.cancel();
-    _links?.cancel();
     super.dispose();
   }
 
@@ -327,13 +304,6 @@ class _ShellState extends State<Shell> {
       widget.harness.auto?.start(widget.harness.library?.changes);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerTour());
-    final links = widget.harness.links;
-    if (links != null) {
-      _links = links.links.listen(_onLink);
-      links.start().then((first) {
-        if (first != null) _onLink(first);
-      });
-    }
   }
 
   @override

@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
 import 'package:tippani/listen/player/bookmark_moves.dart';
 import 'package:tippani/listen/player/bookmark_pipeline.dart';
@@ -13,6 +11,7 @@ import 'package:tippani/listen/portion/quote_audio_waiting.dart';
 import 'package:tippani/settings/settings_store.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_checks.dart';
 import '../support/fake_listen.dart';
 
@@ -48,6 +47,7 @@ void main() {
   late FakeListenBackend backend;
   late FakeImports imports;
   late FakeAbs server;
+  late FakeTippani tippani;
   late AbsAccount abs;
   late ListenController player;
   late BookmarkPipeline pipeline;
@@ -67,15 +67,13 @@ void main() {
     backend = FakeListenBackend();
     imports = FakeImports();
     server = FakeAbs();
-    abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
+    final connected = await connectedAbs(
+      server,
+      account: 'phone',
+      connected: signedIn,
     );
-    if (signedIn) {
-      await abs.signInWithPassword('https://abs.example', 'test', '1234');
-    }
+    tippani = connected.server;
+    abs = connected.account;
     player = ListenController(backend);
     pipeline = BookmarkPipeline(
       player: player,
@@ -213,7 +211,7 @@ void main() {
       expect(await send(), BookmarkMove.noClient);
       expect(queue.load(), hasLength(1));
       expect(await pipeline.retryMoves(), 0);
-      await abs.signInWithPassword('https://abs.example', 'test', '1234');
+      await connectAbsOnServer(tippani, abs);
       server.bookmarks[4142] = {'time': 4142, 'title': 'old'};
       expect(await pipeline.retryMoves(), 1);
       expect(server.bookmarks.keys, [4100]);

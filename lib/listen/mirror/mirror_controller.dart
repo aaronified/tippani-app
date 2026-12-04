@@ -6,7 +6,6 @@ import '../abs/abs_account.dart';
 import '../abs/abs_client.dart';
 import 'abs_mirror.dart';
 import 'edition_store.dart';
-import 'progress_sync.dart';
 
 /// Which Audiobookshelf libraries are mirrored into the library, for the account in use, and the runs.
 ///
@@ -18,7 +17,6 @@ class MirrorController extends ChangeNotifier {
     required this.mirror,
     required this.editions,
     this.keepPicture,
-    this.progressSync,
     this._prefs,
     PreferenceScope? scope,
   }) : _scope = scope ?? PreferenceScope.instance;
@@ -30,8 +28,6 @@ class MirrorController extends ChangeNotifier {
   /// Keeps a cover on the phone and names it; with none, covers are not fetched.
   final Future<String> Function(Uint8List bytes, String fileName)? keepPicture;
 
-  /// Keeps the shelf's audiobook side and Audiobookshelf's progress the same, after each run.
-  final ProgressSync? progressSync;
   SharedPreferences? _prefs;
   final PreferenceScope _scope;
 
@@ -93,12 +89,6 @@ class MirrorController extends ChangeNotifier {
       // what the books are called, who wrote them and what they look like comes after the list, so the list is there
       // first; a call takes the next few dozen, and the next opening takes the rest
       await _fill(client);
-      // where each book stands, finished ones too, goes both ways between Audiobookshelf and the shelf
-      try {
-        await progressSync?.run(client);
-      } on Object {
-        // the next opening tries again; the list and the covers above are already done
-      }
     } on AbsException catch (e) {
       _error = e;
     } finally {

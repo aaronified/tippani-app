@@ -22,6 +22,18 @@ class FakeAbs {
 
   late final http.Client client;
 
+  /// Signs in as the Tippani server does with the reader's password, so [access] is a token the server can relay with.
+  Future<void> signIn() async {
+    final r = await client.post(
+      Uri.parse('https://abs.example/login'),
+      headers: {'content-type': 'application/json', 'x-return-tokens': 'true'},
+      body: jsonEncode({'username': user, 'password': password}),
+    );
+    if (r.statusCode != 200) {
+      throw StateError('fake ABS sign-in ${r.statusCode}');
+    }
+  }
+
   String version = '2.37.2';
 
   /// When false the server answers `/status` like some other program would.

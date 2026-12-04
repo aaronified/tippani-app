@@ -58,8 +58,7 @@ class AbsGatewayScreen extends StatefulWidget {
   /// What the server said it can do; the screen needs the `abs-gateway` feature.
   final Capabilities? capabilities;
 
-  /// This phone's own direct Audiobookshelf sign-in, read only: its address and username fill the form once. Its
-  /// tokens never leave it and it is never changed here.
+  /// Told when the connection changes, so the listening screens choose their route again at once (ADR-0053).
   final AbsAccount? phone;
 
   final DateTime Function()? now;
@@ -80,7 +79,6 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   bool _loading = true;
   bool _connecting = false;
   bool _disconnecting = false;
-  bool _prefilled = false;
 
   /// The server's words when the connection could not be read.
   String? _loadProblem;
@@ -143,23 +141,13 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
     }
   }
 
-  /// Fills the address and username from the server's note of the connection, or once from this phone's own sign-in.
+  /// Fills the address and username from the server's note of the connection.
   void _fillForm(AbsConnection s) {
     if (s.connected && !s.needsLogin) return;
     if (_address.text.isEmpty && s.address.isNotEmpty) {
       _address.text = s.address;
     }
     if (_user.text.isEmpty && s.username.isNotEmpty) _user.text = s.username;
-    final phone = widget.phone;
-    if (!s.connected &&
-        phone != null &&
-        phone.signedIn &&
-        _address.text.isEmpty &&
-        _user.text.isEmpty) {
-      _address.text = phone.serverUrl ?? '';
-      _user.text = phone.username ?? '';
-      _prefilled = _address.text.isNotEmpty || _user.text.isNotEmpty;
-    }
   }
 
   Future<void> _readLibraries(AbsConnection s) async {
@@ -215,10 +203,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       _password.clear();
       // calls to Audiobookshelf go through the server from now on, without restarting the app (ADR-0053)
       widget.phone?.gatewayChanged().ignore();
-      setState(() {
-        _status = s;
-        _prefilled = false;
-      });
+      setState(() => _status = s);
       await _readLibraries(s);
     } on Object catch (e) {
       if (!mounted) return;
@@ -365,10 +350,6 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
             : context.tr('app.abs_gateway.intro'),
         style: s.needsLogin ? TextStyle(color: scheme.error) : null,
       ),
-      if (_prefilled && !s.needsLogin) ...[
-        const SizedBox(height: 8),
-        Text(context.tr('app.abs_gateway.from_phone')),
-      ],
       const SizedBox(height: 16),
       TextField(
         controller: _address,

@@ -7,15 +7,12 @@ import 'package:path_provider/path_provider.dart';
 
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
-import '../listen/abs/abs_flow.dart';
 import '../listen/abs/gateway_abs_client.dart';
 import '../api/api_client.dart';
-import '../listen/abs/abs_token_store.dart';
 import '../listen/listen_kit.dart';
 import '../listen/mirror/abs_mirror.dart';
 import '../listen/mirror/edition_store.dart';
 import '../listen/mirror/mirror_controller.dart';
-import '../listen/mirror/progress_sync.dart';
 import '../listen/player/bookmark_moves.dart';
 import '../listen/player/bookmark_pipeline.dart';
 import '../listen/portion/quote_audio_waiting.dart';
@@ -25,7 +22,6 @@ import '../listen/player/listen_prefs.dart';
 import '../listen/speech/speech_check.dart';
 import '../listen/speech/speech_model_manager.dart';
 import '../api/speech_models.dart';
-import '../listen/deep_links.dart';
 import '../admin/server_files.dart';
 import '../checks/checks_service.dart';
 import '../imports/import_picker.dart';
@@ -168,14 +164,13 @@ class Harness {
     this.abs,
     this.listen,
     this.editions,
-    this.links,
     Future<List<ChangelogEntry>> Function()? changelogLoader,
     this.showWhatsNew = true,
     this.freshInstall = false,
   }) : _changelogLoader = changelogLoader ?? loadChangelog;
 
-  /// The Audiobookshelf sign-in for the account in use, and the `tippani://` links that finish it. Null in a
-  /// test about something else.
+  /// Whether Audiobookshelf is available through the Tippani server, for the account in use. Null in a test about
+  /// something else.
   final AbsAccount? abs;
 
   /// The listening player with its sign-in and settings; null where there is no native player (a test).
@@ -183,7 +178,6 @@ class Harness {
 
   /// The forms of each work that a source holds (an audiobook, a file); null in a test about something else.
   final EditionStore? editions;
-  final DeepLinks? links;
 
   final AppFiles files;
   final AppLog log;
@@ -416,17 +410,11 @@ class Harness {
     prefs.addListener(queued);
     // a queue left by the last run is sent at this one's start too
     queued();
-    // THE AUDIOBOOKSHELF SIGN-IN follows the account in use: switching account reads that account's entry.
+    // AUDIOBOOKSHELF is reached through the Tippani server only (ADR-0046, ADR-0059); the phone holds no sign-in. The
+    // answer follows the account in use.
     final player = ListenController(ChannelListenBackend());
     final abs = AbsAccount(
-      tokens: VaultAbsTokenStore(),
-      pending: VaultAbsPendingStore(),
       account: () => controller.preferences.owner ?? 'phone',
-      // the native player service refreshes the tokens: a refresh token works once, and the service has to
-      // do it with the app closed
-      refresh: player.refreshTokens,
-      // control calls go through the Tippani server when it has the Audiobookshelf gateway and is connected
-      // (ADR-0053); otherwise the phone's own sign-in is used as before
       gateway: AbsGateway(
         run: <T>(Future<T> Function(ApiClient c) run) async {
           final r = await controller.withClient(run);
@@ -446,12 +434,6 @@ class Harness {
             mirror: AbsMirror(library: library, editions: editions),
             editions: editions,
             keepPicture: covers.keepLocal,
-            progressSync: ProgressSync(
-              library: library,
-              editions: editions,
-              details: workDetails,
-              edit: PairedWorkEdit(controller),
-            ),
           );
     final importService = PairedImportService(controller);
     final bookmarkPipeline = BookmarkPipeline(
@@ -516,7 +498,6 @@ class Harness {
         speechModels: speechModels,
       ),
       editions: editions,
-      links: DeepLinks(),
       files: files,
       log: appLog,
       updates: UpdateController(
