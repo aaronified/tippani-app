@@ -195,6 +195,13 @@ jobs:
           channel: stable
           cache: true
 
+      # The sherpa-onnx AAR (52 MB) is downloaded by the fetchSherpaOnnx Gradle task, which checks its SHA-256. Cached so
+      # a run does not fetch it again; the key follows the build file, where the pinned version and sum are.
+      - uses: actions/cache@v4
+        with:
+          path: android/app/libs
+          key: sherpa-onnx-${{ hashFiles('android/app/build.gradle.kts') }}
+
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -268,6 +275,26 @@ jobs:
           test -f "$usage" || { echo "no R8 usage report: was the build shrunk?"; exit 1; }
           if awk '/^androidx\.work\.impl\.WorkDatabase_Impl:/{f=1;next} /^[a-z]/{f=0} f' "$usage" | grep -q '<init>()'; then
             echo "R8 removed WorkDatabase_Impl's constructor: the app would crash on opening (android/app/proguard-rules.pro)"
+            exit 1
+          fi
+
+      # The speech engine (sherpa-onnx, about 33 MB for arm64, more for each other CPU type) is in the release build for arm64-v8a only. Check that the
+      # APK carries its library, carries no other CPU type, and that R8 kept the classes its native code looks up by name
+      # (android/app/proguard-rules.pro): a missing class only shows when the phone opens the model.
+      - name: Check the speech engine is in the release APK, for arm64 only
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          libs=$(unzip -Z1 "$apk" | grep '^lib/' || true)
+          printf '%s\n' "$libs" | grep -q '^lib/arm64-v8a/libsherpa-onnx-jni\.so$' || { echo "::error::the release APK has no sherpa-onnx library"; exit 1; }
+          if printf '%s\n' "$libs" | grep -E '^lib/' | grep -v -E '^lib/arm64-v8a/' | grep -q .; then
+            echo "::error::the release APK carries a CPU type other than arm64-v8a (android/app/build.gradle.kts, abiFilters)"
+            exit 1
+          fi
+          usage=build/app/outputs/mapping/release/usage.txt
+          # usage.txt lists a removed class on its own line and a class that lost members as "Name:"; a stray static
+          # initialiser of an unused file class (SpeakerKt) is harmless, so only the classes the model uses are named.
+          if grep -q -E '^com\.k2fsa\.sherpa\.onnx\.(OfflineRecognizer|OfflineRecognizerConfig|OfflineModelConfig|OfflineWhisperModelConfig|OfflineRecognizerResult|OfflineStream|Vad|VadModelConfig|SileroVadModelConfig|SpeechSegment)(:|$)' "$usage"; then
+            echo "::error::R8 removed sherpa-onnx classes the model uses (android/app/proguard-rules.pro)"
             exit 1
           fi
 

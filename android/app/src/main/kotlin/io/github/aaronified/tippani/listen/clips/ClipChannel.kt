@@ -96,6 +96,12 @@ object ClipChannel {
                 val online = call.argument<String>("route") == "online"
                 scope.launch { result.success(SpeechCheck.test(app, online)) }
             }
+            "speechModelStorage" -> {
+                val dir = ClipGraph.modelsDir(app)
+                dir.mkdirs()
+                result.success(mapOf("dir" to dir.path, "freeBytes" to dir.usableSpace))
+            }
+            "ownSpeechTest" -> scope.launch { result.success(SpeechCheck.testOwn(app)) }
             else -> return false
         }
         return true

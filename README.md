@@ -83,6 +83,7 @@ phone.
   `assets/fonts/tabler/*.ttf` hold only the icons the app draws.
 - Inter, Source Serif 4, Newsreader and the other faces are under the SIL Open Font Licence, with their licences beside them.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0) for text recognition.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0, with the MIT onnxruntime inside it) runs Tippani's own speech model, [OpenAI Whisper](https://github.com/openai/whisper) (MIT; its Hugging Face card says Apache-2.0), with the [Silero VAD](https://github.com/snakers4/silero-vad) voice detector (MIT). The model is downloaded from your Tippani server, not shipped in the app. The licence texts are in [assets/licences](assets/licences) and in Settings.
 
 ## Licence
 

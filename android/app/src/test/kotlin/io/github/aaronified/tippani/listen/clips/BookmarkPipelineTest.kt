@@ -53,12 +53,17 @@ private class FakeTranscriber(var text: String? = "Call me Ishmael. Some years a
     var calls = 0
     var isAvailable = true
     var onCall: () -> Unit = {}
+    var failWith: String? = null
+    var closed = 0
     override var lastError: String? = null
     override fun available() = isAvailable
+    override fun close() {
+        closed++
+    }
     override suspend fun transcribe(clip: File, language: String?): String? {
         calls++
         onCall()
-        if (text == null) lastError = "unsupported"
+        if (text == null) lastError = failWith ?: "unsupported"
         return text
     }
 }
@@ -246,21 +251,61 @@ class SpeechChoiceTest {
     }
 
     @Test
-    fun whisperIsAStubThatSaysItIsUnavailable() = runBlocking {
-        val w = WhisperTranscriber()
-        assertFalse(w.available())
-        assertNull(w.transcribe(File("x")))
-    }
-
-    @Test
     fun theChainUsesTheFirstEngineThatCanRun() = runBlocking {
         val first = FakeTranscriber("one").also { it.isAvailable = false }
         val second = FakeTranscriber("two")
-        val chain = TranscriberChain(listOf(first, second, WhisperTranscriber()))
+        val chain = TranscriberChain(listOf(first, second))
         assertTrue(chain.available())
         assertEquals("two", chain.transcribe(File("x")))
         assertEquals(0, first.calls)
-        assertFalse(TranscriberChain(listOf(first, WhisperTranscriber())).available())
+        assertFalse(TranscriberChain(listOf(first)).available())
+    }
+
+    @Test
+    fun anEngineThatFailsHandsTheClipToTheNext() = runBlocking {
+        val own = FakeTranscriber(null).also { it.failWith = "language" }
+        val phone = FakeTranscriber("from the phone")
+        val chain = TranscriberChain(listOf(own, phone))
+        assertEquals("from the phone", chain.transcribe(File("x")))
+        assertEquals(1, own.calls)
+        assertEquals(1, phone.calls)
+    }
+
+    @Test
+    fun anEngineThatHearsNothingEndsTheChain() = runBlocking {
+        val own = FakeTranscriber("")
+        val phone = FakeTranscriber("from the phone")
+        val chain = TranscriberChain(listOf(own, phone))
+        assertEquals("", chain.transcribe(File("x")))
+        assertEquals(0, phone.calls)
+    }
+
+    @Test
+    fun whenEveryEngineFailsTheLastOnesReasonIsTheChainsReason() = runBlocking {
+        val own = FakeTranscriber(null).also { it.failWith = "model_load" }
+        val phone = FakeTranscriber(null).also { it.failWith = "no_speech" }
+        val chain = TranscriberChain(listOf(own, phone))
+        assertNull(chain.transcribe(File("x")))
+        assertEquals("no_speech", chain.lastError)
+        phone.isAvailable = false
+        assertNull(chain.transcribe(File("x")))
+        assertEquals("model_load", chain.lastError)
+    }
+
+    @Test
+    fun theTimedAnswerOfAnEngineWithNoTimesHasNoSentences() = runBlocking {
+        val t = TranscriberChain(listOf(FakeTranscriber("words"))).transcribeTimed(File("x"), null)!!
+        assertEquals("words", t.text)
+        assertTrue(t.sentences.isEmpty())
+    }
+
+    @Test
+    fun theChainClosesEveryEngine() {
+        val a = FakeTranscriber()
+        val b = FakeTranscriber()
+        TranscriberChain(listOf(a, b)).close()
+        assertEquals(1, a.closed)
+        assertEquals(1, b.closed)
     }
 }
 

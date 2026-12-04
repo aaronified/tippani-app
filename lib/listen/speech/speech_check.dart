@@ -12,6 +12,8 @@ class SpeechCheckResult {
     this.error,
     this.seconds,
     this.sentences,
+    this.loadSeconds,
+    this.peakMb,
   });
 
   /// True when the route put words to the sample.
@@ -28,6 +30,10 @@ class SpeechCheckResult {
   final double? seconds;
   final int? sentences;
 
+  /// For Tippani's own model: how long loading it took, and the most memory the app used (megabytes).
+  final double? loadSeconds;
+  final int? peakMb;
+
   String toJson() => jsonEncode({
     'ok': ok,
     'at': at.millisecondsSinceEpoch,
@@ -35,6 +41,8 @@ class SpeechCheckResult {
     'error': error,
     'seconds': seconds,
     'sentences': sentences,
+    'load_seconds': loadSeconds,
+    'peak_mb': peakMb,
   });
 
   /// Null for text that is not a result this class wrote.
@@ -53,6 +61,8 @@ class SpeechCheckResult {
         error: j['error'] as String?,
         seconds: (j['seconds'] as num?)?.toDouble(),
         sentences: j['sentences'] as int?,
+        loadSeconds: (j['load_seconds'] as num?)?.toDouble(),
+        peakMb: j['peak_mb'] as int?,
       );
     } on Object {
       return null;

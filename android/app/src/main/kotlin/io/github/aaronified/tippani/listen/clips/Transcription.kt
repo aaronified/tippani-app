@@ -6,8 +6,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-/// Turns a clip into words. The first implementation is the phone's own speech service; Whisper is a later
-/// fallback and exists only as a stub that says it is unavailable.
+/// Turns a clip into words. Three engines, tried in this order by [TranscriberChain]: Tippani's own Whisper model
+/// ([WhisperTranscriber], which also gives sentence times), the phone's on-device speech service, and the phone's
+/// online one (only while the person allowed it; both are [PhoneSpeechTranscriber]).
 interface Transcriber {
     /// Why the last [transcribe] returned null: a short code, never audio or text. Null before any failure.
     val lastError: String?
@@ -19,26 +20,37 @@ interface Transcriber {
     suspend fun transcribe(clip: File, language: String?): String?
 
     suspend fun transcribe(clip: File): String? = transcribe(clip, null)
+
+    /// The words with sentence times, or null when the engine cannot. An engine that gives no times answers the text
+    /// with no sentences.
+    suspend fun transcribeTimed(clip: File, language: String?): Transcript? =
+        transcribe(clip, language)?.let { Transcript(it, emptyList()) }
+
+    /// Lets go of what the engine holds between clips (a loaded model). Called when a run finishes.
+    fun close() {}
 }
 
-/// Whisper, later. It reports itself unavailable so nothing is chosen that cannot run.
-class WhisperTranscriber : Transcriber {
-    override val lastError: String? = "unavailable"
-    override fun available(): Boolean = false
-    override suspend fun transcribe(clip: File, language: String?): String? = null
-}
-
-/// Tries the engines in order and uses the first that is available. The phone's speech service goes first.
+/// Tries the engines in order. An engine that cannot run now is skipped; one that runs and fails (null) hands the clip
+/// to the next; one that runs and hears nothing (an empty text) ends it, because that is an answer.
 class TranscriberChain(private val engines: List<Transcriber>) : Transcriber {
     private var used: Transcriber? = null
     override val lastError: String? get() = used?.lastError ?: engines.lastOrNull()?.lastError
     override fun available(): Boolean = engines.any { it.available() }
 
-    override suspend fun transcribe(clip: File, language: String?): String? {
-        val e = engines.firstOrNull { it.available() }
-        used = e
-        return e?.transcribe(clip, language)
+    override suspend fun transcribe(clip: File, language: String?): String? = transcribeTimed(clip, language)?.text
+
+    override suspend fun transcribeTimed(clip: File, language: String?): Transcript? {
+        used = null
+        for (e in engines) {
+            if (!e.available()) continue
+            used = e
+            val t = e.transcribeTimed(clip, language)
+            if (t != null) return t
+        }
+        return null
     }
+
+    override fun close() = engines.forEach { it.close() }
 }
 
 /// What the phone can do with a clip, as Dart is told it.

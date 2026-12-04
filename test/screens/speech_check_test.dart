@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/api/speech_models.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/abs/abs_account.dart';
 import 'package:tippani/listen/abs/abs_flow.dart';
@@ -37,6 +38,52 @@ SpeechCheckResult _res(bool ok) => SpeechCheckResult(
   text: ok ? 'call me' : null,
   error: ok ? null : 'no_speech',
 );
+
+/// The model manager's face, in memory: a test sets what it reports and records what the screen asked of it.
+class _Models extends ChangeNotifier implements SpeechModelController {
+  _Models({this.state = SpeechModelState.notDownloaded, this.issue});
+
+  @override
+  SpeechModelState state;
+  @override
+  SpeechModelIssue? issue;
+  @override
+  String? issueDetail;
+  @override
+  String chosenId = whisperTinyId;
+  @override
+  int? neededBytes;
+  @override
+  double progress = 0.4;
+  @override
+  int sizeBytes = 104 * 1024 * 1024;
+  final asked = <String>[];
+
+  @override
+  Future<void> refresh() async => asked.add('refresh');
+  @override
+  Future<void> choose(String id) async {
+    asked.add('choose $id');
+    chosenId = id;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> download() async => asked.add('download');
+  @override
+  void cancel() => asked.add('cancel');
+  @override
+  Future<void> remove() async => asked.add('remove');
+  @override
+  Future<SpeechModelTestResult> test() async => SpeechModelTestResult(
+    available: state == SpeechModelState.ready,
+    text: 'It is a truth',
+    seconds: 1.5,
+    sentences: 2,
+    loadSeconds: 0.4,
+    peakMb: 380,
+  );
+}
 
 void main() {
   late FakeListenBackend backend;
@@ -335,6 +382,169 @@ void main() {
       expect(backend.methods.where((m) => m == 'speechTest').length, 1);
       expect(text('Testing with the saved sample'), findsNothing);
       expect(backend.methods, contains('openVoiceSettings'));
+    });
+  });
+
+  group("Tippani's own model, with a download", () {
+    testWidgets('not downloaded: size, the two models and a Download button', (
+      t,
+    ) async {
+      final models = _Models();
+      await show(t, engine: models);
+      expect(pillText(t, "Tippani's own model"), 'Not downloaded');
+      expect(find.text('Small (tiny.en)'), findsOneWidget);
+      expect(find.text('Bigger (base.en)'), findsOneWidget);
+      expect(text('Download size: 104 MB'), findsOneWidget);
+      await t.tap(find.text('Download'));
+      expect(models.asked, contains('download'));
+      await t.tap(find.text('Bigger (base.en)'));
+      await t.pump();
+      expect(models.chosenId, whisperBaseId);
+    });
+
+    testWidgets('a server too old says to update it to 3.13', (t) async {
+      final models = _Models(
+        state: SpeechModelState.unavailable,
+        issue: SpeechModelIssue.serverTooOld,
+      );
+      await show(t, engine: models);
+      expect(pillText(t, "Tippani's own model"), 'Not on the server');
+      expect(
+        text(
+          'Your Tippani server does not have speech models yet. '
+          'Update it to 3.13 or newer.',
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Check again'));
+      expect(models.asked, contains('refresh'));
+    });
+
+    testWidgets('a model the server has not fetched says an admin must', (
+      t,
+    ) async {
+      await show(
+        t,
+        engine: _Models(
+          state: SpeechModelState.unavailable,
+          issue: SpeechModelIssue.notFetched,
+        ),
+      );
+      expect(text('An admin must fetch it on the server'), findsOneWidget);
+    });
+
+    testWidgets('a fetch the server failed says its reason and an admin', (
+      t,
+    ) async {
+      await show(
+        t,
+        engine: _Models(
+          state: SpeechModelState.unavailable,
+          issue: SpeechModelIssue.serverFailed,
+        )..issueDetail = 'disk full',
+      );
+      expect(text('could not fetch this model (disk full)'), findsOneWidget);
+      expect(text('An admin must fetch it again'), findsOneWidget);
+    });
+
+    testWidgets('a server that cannot be reached keeps Check again', (t) async {
+      await show(t, engine: _Models(issue: SpeechModelIssue.unreachable));
+      expect(text('could not be reached'), findsOneWidget);
+      expect(find.text('Check again'), findsOneWidget);
+    });
+
+    testWidgets('no space and a wrong checksum are told in words', (t) async {
+      final models = _Models(issue: SpeechModelIssue.noSpace)
+        ..neededBytes = 200 * 1024 * 1024;
+      await show(t, engine: models);
+      expect(text('The download needs 200 MB free'), findsOneWidget);
+      models
+        ..issue = SpeechModelIssue.checksum
+        ..notifyListeners();
+      await t.pump();
+      expect(text("did not match the server's checksum"), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+    });
+
+    testWidgets(
+      'downloading shows progress and Cancel, and nothing is greyed',
+      (t) async {
+        final models = _Models(state: SpeechModelState.downloading);
+        await show(t, engine: models);
+        expect(pillText(t, "Tippani's own model"), 'Downloading');
+        expect(
+          find.byKey(const ValueKey('speech-model-progress')),
+          findsOneWidget,
+        );
+        expect(text('40% of 104 MB'), findsOneWidget);
+        // every button on the row can be pressed while it downloads (ADR-0041)
+        final row = find.byKey(const ValueKey('speech-own'));
+        final buttons = find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        );
+        expect(buttons, findsWidgets);
+        for (final b in buttons.evaluate()) {
+          expect((b.widget as ButtonStyleButton).onPressed, isNotNull);
+        }
+        await t.tap(find.text('Cancel'));
+        expect(models.asked, contains('cancel'));
+      },
+    );
+
+    testWidgets('ready: Remove model, a test with load time and memory', (
+      t,
+    ) async {
+      final models = _Models(state: SpeechModelState.ready);
+      await show(t, engine: models);
+      expect(pillText(t, "Tippani's own model"), 'Ready');
+      expect(find.text('Download'), findsNothing);
+      await t.tap(testIn('speech-own'));
+      await t.pumpAndSettle();
+      expect(pillText(t, "Tippani's own model"), 'Works');
+      expect(text('Heard: "It is a truth"'), findsOneWidget);
+      expect(text('Took 1.5 s · 2 sentences with times'), findsOneWidget);
+      expect(text('Loaded in 0.4 s · most memory used 380 MB'), findsOneWidget);
+      await t.tap(find.text('Remove model'));
+      expect(models.asked, contains('remove'));
+    });
+
+    testWidgets('a result from before the model was removed is not shown', (
+      t,
+    ) async {
+      await kit.prefs.setSpeechResult(SpeechRoute.own, _res(true));
+      await show(t, engine: _Models());
+      expect(pillText(t, "Tippani's own model"), 'Not downloaded');
+      expect(text('Heard:'), findsNothing);
+    });
+
+    testWidgets('testing before the download says to download first', (
+      t,
+    ) async {
+      await show(t, engine: _Models());
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('speech-own')),
+          matching: find.text('Test'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(text('Download it first, then test it.'), findsOneWidget);
+    });
+
+    testWidgets("the screen takes the kit's model when none is passed", (
+      t,
+    ) async {
+      final models = _Models(state: SpeechModelState.ready);
+      kit = ListenKit(
+        abs: kit.abs,
+        player: kit.player,
+        prefs: kit.prefs,
+        speechModels: models,
+      );
+      await show(t, screen: SpeechCheckScreen(kit: kit));
+      expect(pillText(t, "Tippani's own model"), 'Ready');
+      expect(models.asked, contains('refresh'));
     });
   });
 

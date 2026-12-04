@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../api/speech_models.dart';
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/speech/speech_check.dart';
 import '../../listen/speech/speech_model_engine.dart';
 import '../../theme/material_surface.dart';
+import 'listen_format.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -15,16 +17,13 @@ enum _Tone { good, warn, bad, quiet }
 /// result stays on the screen, and is kept for the next time. Nothing greys out and nothing locks: a test in
 /// progress says so in its row while the others stay usable ([ADR-0041]).
 class SpeechCheckScreen extends StatefulWidget {
-  const SpeechCheckScreen({
-    super.key,
-    required this.kit,
-    this.engine = const UnavailableSpeechModelEngine(),
-  });
+  const SpeechCheckScreen({super.key, required this.kit, this.engine});
 
   final ListenKit kit;
 
-  /// Tippani's own model; this version has none.
-  final SpeechModelEngine engine;
+  /// Tippani's own model. When null the kit's (the app's own, with a download behind it) is used, and a build without one
+  /// says the model is not in this version.
+  final SpeechModelEngine? engine;
 
   @override
   State<SpeechCheckScreen> createState() => _SpeechCheckScreenState();
@@ -33,6 +32,14 @@ class SpeechCheckScreen extends StatefulWidget {
 class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     with WidgetsBindingObserver {
   PhoneSpeechStatus? _status;
+
+  SpeechModelEngine get _engine =>
+      widget.engine ??
+      widget.kit.speechModels ??
+      const UnavailableSpeechModelEngine();
+  SpeechModelController? get _models => _engine is SpeechModelController
+      ? _engine as SpeechModelController
+      : null;
   final _running = <SpeechRoute>{};
   final _notes = <SpeechRoute, String>{};
 
@@ -41,6 +48,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _readStatus();
+    _models?.refresh();
   }
 
   @override
@@ -52,7 +60,11 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
   /// Back from the phone's voice settings, where a model may have been installed.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _readStatus();
+    if (state == AppLifecycleState.resumed) {
+      _readStatus();
+      final m = _models;
+      if (m != null && m.state != SpeechModelState.downloading) m.refresh();
+    }
   }
 
   Future<void> _readStatus() async {
@@ -74,10 +86,14 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     SpeechCheckResult? result;
     try {
       if (route == SpeechRoute.own) {
-        final r = await widget.engine.test();
+        final r = await _engine.test();
         if (!r.available) {
           if (mounted) {
-            setState(() => _notes[route] = 'app.speech.own_not_available');
+            setState(
+              () => _notes[route] = _models == null
+                  ? 'app.speech.own_not_available'
+                  : 'app.speech.own_not_downloaded',
+            );
           }
         } else {
           final ok = (r.text ?? '').trim().isNotEmpty;
@@ -85,9 +101,11 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
             ok: ok,
             at: DateTime.now(),
             text: ok ? r.text : null,
-            error: ok ? null : 'no_speech',
+            error: ok ? null : (r.error ?? 'no_speech'),
             seconds: r.seconds,
             sentences: r.sentences,
+            loadSeconds: r.loadSeconds,
+            peakMb: r.peakMb,
           );
         }
       } else {
@@ -118,7 +136,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.speech.title'))),
       body: ListenableBuilder(
-        listenable: widget.kit.prefs,
+        listenable: Listenable.merge([widget.kit.prefs, ?_models]),
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -245,10 +263,15 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
 
   Widget _ownCard(BuildContext context) {
     final saved = widget.kit.prefs.speechResults[SpeechRoute.own];
-    final state = widget.engine.state;
+    final models = _models;
+    final state = _engine.state;
     var (pill, tone) = switch (state) {
       SpeechModelState.unavailable => (
-        context.tr('app.speech.pill_coming'),
+        context.tr(
+          models == null
+              ? 'app.speech.pill_coming'
+              : 'app.speech.pill_not_on_server',
+        ),
         _Tone.quiet,
       ),
       SpeechModelState.notDownloaded => (
@@ -265,26 +288,165 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       ),
     };
     final unavailable = state == SpeechModelState.unavailable;
-    // A result kept from a version that had a model is not shown by one that has none.
-    final shown = unavailable ? null : saved;
+    // A result kept from a version that had a model is not shown by one that has none, nor after the model is removed.
+    final shown =
+        unavailable || (models != null && state != SpeechModelState.ready)
+        ? null
+        : saved;
     if (shown != null) {
       pill = context.tr(
         shown.ok ? 'app.speech.pill_works' : 'app.speech.pill_failed',
       );
       tone = shown.ok ? _Tone.good : _Tone.bad;
     }
+    final lines = <String>[];
+    Widget? body;
+    final actions = <Widget>[];
+    if (models == null) {
+      if (unavailable) lines.add(context.tr('app.speech.own_words'));
+    } else {
+      lines.add(context.tr('app.speech.own_words_real'));
+      if (state == SpeechModelState.ready) {
+        lines.add(
+          context.tr('app.speech.model_ready_words', {
+            'size': bytesLabel(models.sizeBytes),
+          }),
+        );
+      }
+      final issue = _issueWords(context, models);
+      if (issue != null) lines.add(issue);
+      body = _modelBody(context, models, state);
+      if (state == SpeechModelState.downloading) {
+        actions.add(
+          OutlinedButton(
+            onPressed: models.cancel,
+            child: Text(context.tr('app.speech.btn_cancel_download')),
+          ),
+        );
+      } else if (state == SpeechModelState.ready) {
+        actions.add(
+          OutlinedButton(
+            onPressed: models.remove,
+            child: Text(context.tr('app.speech.btn_remove_model')),
+          ),
+        );
+      } else if (unavailable ||
+          models.issue == SpeechModelIssue.unreachable ||
+          models.issue == SpeechModelIssue.notPaired) {
+        actions.add(
+          OutlinedButton(
+            onPressed: models.refresh,
+            child: Text(context.tr('app.speech.btn_check_again')),
+          ),
+        );
+      } else {
+        actions.add(
+          FilledButton.tonal(
+            onPressed: models.download,
+            child: Text(context.tr('app.speech.btn_download')),
+          ),
+        );
+      }
+    }
     return _RouteCard(
       key: const ValueKey('speech-own'),
       title: context.tr('app.speech.row_own'),
       pill: pill,
       tone: tone,
-      lines: [if (unavailable) context.tr('app.speech.own_words')],
+      lines: lines,
+      body: body,
+      actions: actions,
       result: _result(context, SpeechRoute.own, shown),
       testLabel: context.tr(
         shown == null ? 'app.speech.btn_test' : 'app.speech.btn_test_again',
       ),
       onTest: () => _test(SpeechRoute.own),
     );
+  }
+
+  /// The choice of model, and the download's progress.
+  Widget _modelBody(
+    BuildContext context,
+    SpeechModelController models,
+    SpeechModelState state,
+  ) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        SegmentedButton<String>(
+          key: const ValueKey('speech-model-choice'),
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+              value: whisperTinyId,
+              label: Text(context.tr('app.speech.model_small')),
+            ),
+            ButtonSegment(
+              value: whisperBaseId,
+              label: Text(context.tr('app.speech.model_big')),
+            ),
+          ],
+          selected: {models.chosenId},
+          onSelectionChanged: (v) => models.choose(v.first),
+        ),
+        Text(
+          context.tr('app.speech.model_choice_note'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (state != SpeechModelState.ready)
+          Text(
+            context.tr('app.speech.model_size', {
+              'size': bytesLabel(models.sizeBytes),
+            }),
+            style: theme.textTheme.bodySmall,
+          ),
+        if (state == SpeechModelState.downloading) ...[
+          LinearProgressIndicator(
+            key: const ValueKey('speech-model-progress'),
+            value: models.progress > 0 ? models.progress : null,
+          ),
+          Text(
+            context.tr('app.speech.downloading_progress', {
+              'percent': (models.progress * 100).floor(),
+              'size': bytesLabel(models.sizeBytes),
+            }),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// What stops the model being on the phone, in plain words; null when nothing does.
+  String? _issueWords(BuildContext context, SpeechModelController m) {
+    final detail = m.issueDetail ?? '';
+    return switch (m.issue) {
+      null => null,
+      SpeechModelIssue.serverTooOld => context.tr('app.speech.issue_too_old', {
+        'version': speechModelsServerVersion,
+      }),
+      SpeechModelIssue.unreachable => context.tr(
+        'app.speech.issue_unreachable',
+      ),
+      SpeechModelIssue.notPaired => context.tr('app.speech.issue_not_paired'),
+      SpeechModelIssue.notFetched => context.tr('app.speech.issue_not_fetched'),
+      SpeechModelIssue.fetching => context.tr('app.speech.issue_fetching'),
+      SpeechModelIssue.serverFailed => context.tr(
+        'app.speech.issue_server_failed',
+        {'message': detail.isEmpty ? '-' : detail},
+      ),
+      SpeechModelIssue.noSpace => context.tr('app.speech.issue_no_space', {
+        'size': bytesLabel(m.neededBytes ?? m.sizeBytes),
+      }),
+      SpeechModelIssue.checksum => context.tr('app.speech.issue_checksum'),
+      SpeechModelIssue.failed => context.tr('app.speech.issue_failed', {
+        'message': detail.isEmpty ? '-' : detail,
+      }),
+    };
   }
 
   Widget? _result(
@@ -335,6 +497,18 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
           ),
         );
       }
+      final peak = saved.peakMb;
+      if (saved.loadSeconds != null && peak != null && peak > 0) {
+        lines.add(
+          Text(
+            context.tr('app.speech.own_stats', {
+              'load': saved.loadSeconds!.toStringAsFixed(1),
+              'mb': peak,
+            }),
+            style: mono,
+          ),
+        );
+      }
       lines.add(
         Text(
           context.tr('app.speech.tested_at', {'when': _when(saved.at)}),
@@ -367,6 +541,8 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       'timeout' => 'app.speech.err_timeout',
       'decode' => 'app.speech.err_decode',
       'too_short' => 'app.speech.err_too_short',
+      'model_load' => 'app.speech.err_model_load',
+      'model_files' => 'app.speech.err_model_files',
       _ => 'app.speech.err_other',
     };
     return context.tr(token, {'language': _language()});
@@ -381,7 +557,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     final prefs = widget.kit.prefs;
     final route = speechWillUse(
       results: {for (final r in SpeechRoute.values) r: prefs.speechResults[r]},
-      ownReady: widget.engine.state == SpeechModelState.ready,
+      ownReady: _engine.state == SpeechModelState.ready,
       allowOnline: prefs.allowOnlineSpeech,
     );
     final s = _status;
@@ -420,6 +596,8 @@ class _RouteCard extends StatelessWidget {
     required this.onTest,
     this.fixLabel,
     this.onFix,
+    this.body,
+    this.actions = const [],
   });
 
   final String title;
@@ -431,6 +609,10 @@ class _RouteCard extends StatelessWidget {
   final VoidCallback onTest;
   final String? fixLabel;
   final VoidCallback? onFix;
+
+  /// Extra content between the words and the result (the model's choice and progress), and extra buttons before Test.
+  final Widget? body;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +660,7 @@ class _RouteCard extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
+            ?body,
             if (result != null)
               Container(
                 width: double.infinity,
@@ -497,6 +680,7 @@ class _RouteCard extends StatelessWidget {
               children: [
                 if (fixLabel != null)
                   OutlinedButton(onPressed: onFix, child: Text(fixLabel!)),
+                ...actions,
                 FilledButton(onPressed: onTest, child: Text(testLabel)),
               ],
             ),

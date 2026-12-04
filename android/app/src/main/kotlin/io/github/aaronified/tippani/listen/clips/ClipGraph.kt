@@ -45,6 +45,9 @@ object ClipGraph {
     @Volatile
     private var finisherInstance: ClipFinisher? = null
 
+    @Volatile
+    private var whisperInstance: WhisperTranscriber? = null
+
     /// The player's recorder while a service is running; null otherwise.
     @Volatile
     var recorder: ClipRecorder? = null
@@ -75,21 +78,34 @@ object ClipGraph {
             finisherInstance ?: ClipFinisher(context.applicationContext).also { finisherInstance = it }
         }
 
+    /// Tippani's own model, one for the process so a run's clips share the loaded model.
+    fun whisper(context: Context): WhisperTranscriber =
+        whisperInstance ?: synchronized(this) {
+            whisperInstance ?: WhisperTranscriber(modelsDir(context)).also { whisperInstance = it }
+        }
+
+    /// Where the downloaded speech model lives (Dart's `SpeechModelManager` writes it).
+    fun modelsDir(context: Context): File = File(context.applicationContext.filesDir, "speech_models")
+
     fun runner(context: Context): TranscriptionRunner =
         runnerInstance ?: synchronized(this) {
             val app = context.applicationContext
             runnerInstance ?: TranscriptionRunner(
                 rows = store(app),
                 gates = AndroidGates(app),
+                // Tippani's own model first, then the phone's service (on the phone, or online only when allowed).
                 transcriber = TranscriberChain(
-                    listOf(PhoneSpeechTranscriber(app, allowOnline = { ListenGraph.store(app).settings.allowOnlineSpeech }), WhisperTranscriber()),
+                    listOf(whisper(app), PhoneSpeechTranscriber(app, allowOnline = { ListenGraph.store(app).settings.allowOnlineSpeech })),
                 ),
                 minBattery = { ListenGraph.store(app).settings.minBatteryPercent },
                 makeClip = { finisher(app).sliceAndSave(it) },
                 capturing = { recorder?.isCapturing(it) ?: false },
                 sendTitle = { item, time, title -> ListenGraph.net(app).updateBookmarkTitle(item, time, title) },
                 flushBookmarks = { flusher(app).flush() },
-                onFinished = { BookmarkHub.changed(app) },
+                onFinished = {
+                    whisper(app).close()
+                    BookmarkHub.changed(app)
+                },
             ).also { runnerInstance = it }
         }
 

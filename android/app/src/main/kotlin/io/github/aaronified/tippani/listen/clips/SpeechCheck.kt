@@ -76,6 +76,46 @@ object SpeechCheck {
         }
     }
 
+    /// Runs the saved sample through Tippani's own model, the same [WhisperTranscriber] a clip goes through, and says what
+    /// it cost. [clip] is a file to use instead of the sample (a measurement). Returns `text` (or null), `error`,
+    /// `seconds` (voice detector and model), `loadSeconds`, `audioDecodeSeconds`, `audioSeconds`, `peakMb`, `sentences`
+    /// and `starts` (each sentence's start and end in seconds). The loaded model is let go afterwards.
+    suspend fun testOwn(app: Context, clip: File? = null): Map<String, Any?> {
+        val file = clip ?: File(app.cacheDir, "speech_check_sample.wav")
+        if (clip == null) {
+            try {
+                withContext(Dispatchers.IO) {
+                    app.resources.openRawResource(R.raw.speech_check_sample).use { input ->
+                        file.outputStream().use { input.copyTo(it) }
+                    }
+                }
+            } catch (e: Exception) {
+                return mapOf("text" to null, "error" to "decode", "seconds" to 0.0)
+            }
+        }
+        val engine = ClipGraph.whisper(app)
+        try {
+            val transcript = engine.transcribeTimed(file, null)
+            val stats = engine.lastStats
+            if (transcript == null || stats == null) {
+                return mapOf("text" to null, "error" to (engine.lastError ?: "model_load"), "seconds" to 0.0)
+            }
+            return mapOf(
+                "text" to transcript.text,
+                "error" to null,
+                "seconds" to stats.recogniseSeconds,
+                "loadSeconds" to stats.loadSeconds,
+                "audioDecodeSeconds" to stats.audioDecodeSeconds,
+                "audioSeconds" to stats.audioSeconds,
+                "peakMb" to stats.peakMb,
+                "sentences" to transcript.sentences.size,
+                "starts" to transcript.sentences.map { listOf(it.start, it.end) },
+            )
+        } finally {
+            engine.close()
+        }
+    }
+
     /// Runs the sample through the phone's recogniser: [online] false is the on-device route, true the default
     /// recogniser online. Returns `text` (or null), `error` (a short code or null) and `seconds` taken.
     suspend fun test(app: Context, online: Boolean): Map<String, Any?> {

@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# The sherpa-onnx AAR, downloaded by the fetchSherpaOnnx Gradle task (ADR-0052)
+app/libs/

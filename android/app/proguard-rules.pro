@@ -4,3 +4,7 @@
 # shows it.
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }
+
+# sherpa-onnx (Tippani's own speech model). Its native library finds these classes and their fields and methods by name
+# (JNI), so R8 must not rename or remove them. The AAR carries no rules of its own.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
