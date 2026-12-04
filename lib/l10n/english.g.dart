@@ -1563,6 +1563,7 @@ const Map<String, String> englishTokens = {
   'app.search.name': '#{name}',
   'app.search.nothing_matches': 'Nothing matches.',
   'app.search.said_by': 'Said by',
+  'app.search.search_instead_for': 'Search instead for',
   'app.search.search_words_names_tags_and_titles': 'Search words, names, tags and titles',
   'app.search.search_your_library': 'Search your library',
   'app.search.searching_this_phone': 'Searching this phone · every word must match, and a slip in a word is corrected when nothing is found.',

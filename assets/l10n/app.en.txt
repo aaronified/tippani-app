@@ -1000,6 +1000,7 @@ app.search.search_words_names_tags_and_titles = Search words, names, tags and ti
 app.search.search_your_library = Search your library
 app.search.searching_this_phone = Searching this phone · every word must match, and a slip in a word is corrected when nothing is found.
 app.search.showing_results_for = Showing results for
+app.search.search_instead_for = Search instead for
 app.search.try_fewer_words_or_take_a = Try fewer words, or take a filter off.
 app.search.words_from_a_quote_a_title = Words from a quote, a title, a name or a tag. Narrow it with a filter, or type author:, tag: or colour:.
 

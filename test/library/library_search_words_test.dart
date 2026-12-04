@@ -68,11 +68,33 @@ void main() {
       await _type(tester, 'alpa');
       expect(_shown('alpha one'), findsOneWidget);
       expect(
-        find.textContaining('Showing results for alpha', findRichText: true),
+        find.textContaining('Showing results for', findRichText: true),
         findsOneWidget,
       );
+      expect(find.widgetWithText(InkWell, 'alpha'), findsOneWidget);
     },
   );
+
+  testWidgets('"Search instead for" shows the typed words alone', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _type(tester, 'alpa');
+    await tester.tap(find.widgetWithText(InkWell, 'alpa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches.'), findsOneWidget);
+    expect(find.textContaining('Showing results for'), findsNothing);
+  });
+
+  testWidgets('pressing the corrected word puts it in the box', (tester) async {
+    await _open(tester);
+    await _type(tester, 'alpa');
+    await tester.tap(find.widgetWithText(InkWell, 'alpha'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'alpha'), findsOneWidget);
+    expect(find.textContaining('Showing results for'), findsNothing);
+    expect(_shown('alpha one'), findsOneWidget);
+  });
 
   testWidgets('words that are right show no correction line', (tester) async {
     await _open(tester);
