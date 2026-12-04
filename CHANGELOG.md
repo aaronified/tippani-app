@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Deleting a downloaded book or stopping a download is red and asks first: on a book's page and in Downloads, the buttons are drawn in the error colour, and pressing one opens a question that says what goes (stopping removes what was fetched so far) before anything is removed. The rule for the whole app, that anything which deletes is red and asks first, is written down (ADR-0060); the other screens follow in turn. The Bengali words are not reviewed yet.
+
 ### Removed
 
 - Signing in to Audiobookshelf on the phone is gone: the Audiobookshelf tab no longer asks for an address, username and password, and there is no browser sign-in. Audiobookshelf now works only through your Tippani server (3.12 or newer): connect it once in Settings > Server > Audiobookshelf, and the app's library, Listen button, Android Auto and bookmarks use that connection. If it is not connected, the tab says so and opens those settings. A sign-in an older version kept on the phone is deleted when the app opens. Books already downloaded still play. Not tried on a real phone or server yet (ADR-0059).

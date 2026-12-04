@@ -1230,6 +1230,8 @@ const Map<String, String> englishTokens = {
   'app.listen.sleep_more': '5 minutes more',
   'app.listen.sleep_title': 'Sleep timer',
   'app.listen.speed_title': 'Playback speed',
+  'app.listen.stop_download_body': 'Stop downloading {title}? The {size} fetched so far is removed from this phone.',
+  'app.listen.stop_download_yes': 'Stop and remove',
   'app.listen.storage_limit': 'Storage limit',
   'app.listen.storage_limit_note': 'A download that would go past this is not started.',
   'app.listen.sync_failed': 'The server has not taken your progress the last two times. Your place is kept on this phone and is sent when the server answers.',

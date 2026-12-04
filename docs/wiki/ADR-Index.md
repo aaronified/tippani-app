@@ -88,5 +88,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0056](ADR-0056-The-Player-And-Android-Auto-Use-The-Servers-Gateway-When-It-Is-Connected.md): The player and Android Auto use the server's gateway when it is connected
 - [ADR-0058](ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md): Audiobookshelf is available through the server or a direct sign-in, and every screen asks one question
 - [ADR-0059](ADR-0059-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed.md): The phone's own Audiobookshelf sign-in is removed
+- [ADR-0060](ADR-0060-Anything-That-Deletes-Is-Red-And-Asks-First.md): Anything that deletes or discards is drawn in the error colour and asks first
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

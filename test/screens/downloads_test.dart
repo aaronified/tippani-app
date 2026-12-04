@@ -140,7 +140,24 @@ void main() {
       await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
       expect(find.text('Downloading... 25%'), findsOneWidget);
       await t.tap(find.byTooltip('Stop the download'));
+      await t.pumpAndSettle();
+      // asked first: nothing is stopped until it is confirmed
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Stop and remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'cancelDownload');
+    });
+
+    testWidgets('keeping a download that was asked about stops nothing', (
+      t,
+    ) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
+      await t.tap(find.byTooltip('Stop the download'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
     });
 
     testWidgets('a running download shows its speed in MB/s', (t) async {
@@ -210,6 +227,10 @@ void main() {
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
       expect(find.textContaining('Downloading... 50%'), findsOneWidget);
       await t.tap(find.textContaining('Downloading... 50%'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Stop and remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'cancelDownload');
     });
 
@@ -218,6 +239,10 @@ void main() {
       await pushDownloads(t, [dl()]);
       expect(find.textContaining('Downloaded (9.0 MB)'), findsOneWidget);
       await t.tap(find.textContaining('Downloaded (9.0 MB)'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'deleteDownload');
     });
 

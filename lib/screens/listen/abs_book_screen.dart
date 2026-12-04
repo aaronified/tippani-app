@@ -6,9 +6,11 @@ import '../../listen/player/download_state.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
+import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
 import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
+import 'download_actions.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
 import 'progress_actions.dart';
@@ -290,7 +292,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     }
     if (d.isDone) {
       return OutlinedButton.icon(
-        onPressed: () => player.deleteDownload(b.id),
+        style: dangerOutlinedStyle(context),
+        onPressed: () => deleteDownloadAsking(context, widget.kit, d),
         icon: const Icon(Ti.circleCheck),
         label: Text(
           context.tr('app.listen.downloaded_remove', {
@@ -300,7 +303,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       );
     }
     return OutlinedButton.icon(
-      onPressed: () => player.cancelDownload(b.id),
+      style: dangerOutlinedStyle(context),
+      onPressed: () => stopDownloadAsking(context, widget.kit, d),
       icon: const Icon(Ti.x),
       label: Text(
         context.tr('app.listen.dl_progress_cancel', {
