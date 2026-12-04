@@ -2,7 +2,7 @@
 
 How the app talks to the Tippani server.
 
-- `api_client.dart`: `ApiClient`, the signed-in HTTP client (`getJson`, `getJsonLive`, `postJson`, `putJson`, `delete`) and `ApiException`, which carries the server's own words.
+- `api_client.dart`: `ApiClient`, the signed-in HTTP client (`getJson`, `getJsonLive`, `postJson`, `putJson`, `delete`) and `relay` (any method; the answer is JSON, or null when it is empty or not JSON, for the Audiobookshelf gateway) and `ApiException`, which carries the server's own words.
 - `capabilities.dart`: the version handshake. `Capabilities.has('feature')` is how a screen learns whether the server can do something.
 - `abs_gateway.dart`: the server's routes for the reader's Audiobookshelf: connect, disconnect, choose libraries, sync now, and a short-lived token for the audio, downloads and covers that still go straight to Audiobookshelf (Tippani ADR-0938, ADR-0939). Never cached. `lib/screens/abs_gateway_screen.dart` (Settings > Server > Audiobookshelf) is the one screen that connects, chooses libraries, syncs and disconnects through it.
 - `cached_read.dart`: the one way a screen loads what the server holds: the phone's copy first, then the server's answer.

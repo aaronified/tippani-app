@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
 import '../listen/abs/abs_flow.dart';
+import '../listen/abs/gateway_abs_client.dart';
+import '../api/api_client.dart';
 import '../listen/abs/abs_token_store.dart';
 import '../listen/listen_kit.dart';
 import '../listen/mirror/abs_mirror.dart';
@@ -410,6 +412,18 @@ class Harness {
       // the native player service refreshes the tokens: a refresh token works once, and the service has to
       // do it with the app closed
       refresh: player.refreshTokens,
+      // control calls go through the Tippani server when it has the Audiobookshelf gateway and is connected
+      // (ADR-0053); otherwise the phone's own sign-in is used as before
+      gateway: AbsGateway(
+        run: <T>(Future<T> Function(ApiClient c) run) async {
+          final r = await controller.withClient(run);
+          if (r == null && !controller.paired) {
+            throw const ApiException(ApiFailure.unauthorised, 'not paired');
+          }
+          return r as T;
+        },
+        capabilities: () => controller.check?.capabilities,
+      ),
     );
     final listenPrefs = ListenPrefs(player: player);
     final mirror = library == null || editions == null
