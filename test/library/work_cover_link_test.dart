@@ -80,6 +80,8 @@ void main() {
   ) async {
     final rig = await WorkPageRig.open(tester, record: book, cover: 'abc.png');
     await chooseCover(tester, 'Remove cover');
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
     final sent = rig.server.updated.last;
     expect(sent.body['clear_cover'], isTrue);
     expect(rig.server.row('/books', 3)['cover_path'], '');
