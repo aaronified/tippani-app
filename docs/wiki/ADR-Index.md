@@ -83,6 +83,9 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md): Tippani's own model is downloaded from the server, run by sherpa-onnx, and tried first
 - [ADR-0053](ADR-0053-Control-Calls-Go-Through-The-Server-When-It-Is-Connected-And-The-Direct-Path-Stays-The-Fallback.md): Control calls go through the server when it is connected, and the direct path stays the fallback
 - [ADR-0054](ADR-0054-An-Admin-Fetches-The-Speech-Models-To-The-Server-From-A-Settings-Screen.md): An admin fetches the speech models to the server from a settings screen
+- [ADR-0055](ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md): The portion screen files a bookmark quote by where the portion starts
+- [ADR-0057](ADR-0057-A-Bookmark-Quote-Keeps-Its-Audio-Time-On-The-Phone-And-Plays-From-Here.md): A bookmark quote keeps its audio time on the phone, sends it to the server, and plays from here
+- [ADR-0056](ADR-0056-The-Player-And-Android-Auto-Use-The-Servers-Gateway-When-It-Is-Connected.md): The player and Android Auto use the server's gateway when it is connected
 - [ADR-0058](ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md): Audiobookshelf is available through the server or a direct sign-in, and every screen asks one question
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

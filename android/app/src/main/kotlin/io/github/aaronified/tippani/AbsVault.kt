@@ -25,9 +25,17 @@ class AbsVault private constructor(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    fun get(account: String): String? = getEntry(name(account))
+
+    fun put(account: String, value: String) = putEntry(name(account), value)
+
+    fun clear(account: String) = clearEntry(name(account))
+
+    /// The entries below the account ones take a full entry name, so the Tippani server's address and device
+    /// token ([TippaniServer]) live in this same Keystore-backed store without being an "account".
     @Synchronized
-    fun get(account: String): String? {
-        val stored = prefs.getString(name(account), null) ?: return null
+    fun getEntry(entry: String): String? {
+        val stored = prefs.getString(entry, null) ?: return null
         return try {
             val raw = Base64.decode(stored, Base64.NO_WRAP)
             val iv = raw.copyOfRange(0, IV_BYTES)
@@ -37,22 +45,23 @@ class AbsVault private constructor(context: Context) {
         } catch (e: Exception) {
             // The key was lost (a restore onto another phone, a cleared lock screen): the entry is
             // unreadable, so forget it and let the person sign in again.
-            prefs.edit().remove(name(account)).apply()
+            prefs.edit().remove(entry).apply()
             null
         }
     }
 
     @Synchronized
-    fun put(account: String, value: String) {
+    fun putEntry(entry: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORM)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(name(account), Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(entry, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
     }
 
     @Synchronized
-    fun clear(account: String) {
-        prefs.edit().remove(name(account)).apply()
+    fun clearEntry(entry: String) {
+        // commit, not apply: a cleared credential must be on disk before the call returns
+        prefs.edit().remove(entry).commit()
     }
 
     private fun name(account: String) = "abs.$account"

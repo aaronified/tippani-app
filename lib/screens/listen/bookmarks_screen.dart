@@ -5,6 +5,8 @@ import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
+import '../../listen/portion/portion.dart';
+import 'bookmark_portion_screen.dart';
 import 'listen_format.dart';
 
 /// The words for where a bookmark has got to. Pure, so each is tested.
@@ -87,6 +89,16 @@ class BookmarksScreen extends StatelessWidget {
                   children: [
                     for (final b in list)
                       ListTile(
+                        onTap: b.canChoosePortion
+                            ? () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => BookmarkPortionScreen(
+                                    kit: kit,
+                                    uuid: b.uuid,
+                                  ),
+                                ),
+                              )
+                            : null,
                         leading: const Icon(Ti.bookmark),
                         title: Text(
                           b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
@@ -101,6 +113,20 @@ class BookmarksScreen extends StatelessWidget {
                               '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
                             ),
                             Text(context.tr(bookmarkStageToken(b.stage))),
+                            if (b.canChoosePortion)
+                              Text(
+                                b.portionStart != null && b.portionEnd != null
+                                    ? context.tr('app.listen.portion_row', {
+                                        'range': portionRange(
+                                          Portion(
+                                            b.portionStart!,
+                                            b.portionEnd!,
+                                          ),
+                                          clock,
+                                        ),
+                                      })
+                                    : context.tr('app.listen.portion_choose'),
+                              ),
                             if (b.hasWords)
                               Text(
                                 b.transcript,

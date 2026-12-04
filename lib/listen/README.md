@@ -3,6 +3,7 @@
 Listening to audiobooks from a self-hosted Audiobookshelf (ABS) server. The folder grows one piece at a time, each with its own tests.
 
 - [abs/](abs/README.md): the client for one ABS server, the shapes it answers with, the sign-in and where it is kept.
+- [portion/](portion/README.md): choosing the part of a bookmark clip that becomes the quote, which chapter it is filed under, and the quote's audio fields.
 - `deep_links.dart`: the `tippani://` links Android hands the app, over a channel of MainActivity's own (the manifest turns Flutter's deep-link route handling off, because that would push the link as a page nobody defined). It is how a browser sign-in comes back.
 
 The screens are `lib/screens/server_tab.dart` (the Server tab: Tippani and Audiobookshelf as tabs) and `lib/screens/libraries_screen.dart` (its Audiobookshelf tab) and `lib/screens/abs_screen.dart` (the address, the sign-in and sign-out). The phone's own sign-in here is separate from the one the Tippani server holds, which is set up in `lib/screens/abs_gateway_screen.dart` ([ADR-0046](../../docs/wiki/ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md)); the phone's sign-in is left as it is, and the screens ask `AbsAccount.available` (own sign-in or the server route) rather than `signedIn` ([ADR-0058](../../docs/wiki/ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md)); `listen_scope.dart` also carries the action that opens the server's Audiobookshelf settings.
@@ -62,7 +63,8 @@ Native (`listen/clips/`, see its README). Pressing Bookmark (the in-app button, 
 
 | Method | Arguments | Returns |
 |---|---|---|
-| `bookmarks` | `state?` (one of the five) | `List<Map>`: `uuid`, `itemId`, `bookTitle`, `author`, `isbn?`, `asin?`, `language?`, `positionSeconds` (double), `chapterTitle?`, `createdAt` (ms), `state`, `transcript?`, `hasClip`, `transcribeError?`, `absSynced`. Error `bad_args` for an unknown state. |
+| `bookmarks` | `state?` (one of the five) | `List<Map>`: `uuid`, `itemId`, `bookTitle`, `author`, `isbn?`, `asin?`, `language?`, `positionSeconds` (double), `chapterTitle?`, `createdAt` (ms), `state`, `transcript?`, `hasClip`, `transcribeError?`, `absSynced`, `clipStartSeconds?` and `clipSeconds?` (where the clip lies in the whole book; absent on a row made before the portion screen), `sentences` (`[{text, start, end}]`, seconds from the clip's start; empty when the engine gives no times) and `portionStart?` and `portionEnd?` (the portion the reader chose, in book seconds). Error `bad_args` for an unknown state. |
+| `setPortion` | `uuid`, `start`, `end` (book seconds, `end` not before `start`), `moved?` | `true`. Keeps the portion on the row. `moved: true` says the Audiobookshelf bookmark now sits at `start` with its title, so the title step does not send one to the press time. Errors `bad_args`, `not_found`. |
 | `transcribePending` | none | `{done: int, left: int, refused: null, "battery", "playing", "thermal" or "no_engine"}`. Call it when Pending imports opens. It runs on demand (no charger needed) until nothing is left or a gate refuses. The reply comes when the run ends, which can take minutes; it is cancelled, answering `playing`, if playback starts. |
 | `transcribeNow` | `uuid` | The same map, for that one row. A `pending` row with no clip (a press the tap missed) gets one sliced from the downloaded book. Error `not_found`. |
 | `markQueued` | `uuid` | `true`. Sets `queued` and keeps the transcript. Errors `not_found` and `no_transcript`. |

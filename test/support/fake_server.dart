@@ -439,6 +439,15 @@ class FakeServer {
     }
     updated.add((path: '$route/$id', body: Map<String, Object?>.from(body)));
     final next = {...Map<String, Object?>.from(body), 'id': id};
+    if (route == '/annotations') {
+      // the server's rule for `audio` (its ADR-0943): absent or null keeps what is stored, {"clear": true} removes it
+      final a = body['audio'];
+      if (a == null) {
+        if (rows[i]['audio'] != null) next['audio'] = rows[i]['audio'];
+      } else if (a is Map && a['clear'] == true) {
+        next.remove('audio');
+      }
+    }
     if (isWork) {
       // a cover change rides on the save, as on the server: clear_cover drops it, a link is fetched and kept
       final coverKey = route == '/books' ? 'cover_path' : 'poster_path';

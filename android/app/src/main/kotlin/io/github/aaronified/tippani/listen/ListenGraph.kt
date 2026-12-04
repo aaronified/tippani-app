@@ -2,6 +2,7 @@ package io.github.aaronified.tippani.listen
 
 import android.content.Context
 import io.github.aaronified.tippani.AbsVault
+import io.github.aaronified.tippani.TippaniServer
 
 /// The process-wide pieces the service and the channel share. There is one [AbsNet] so there is one refresh
 /// mutex, whichever side asks first.
@@ -9,6 +10,19 @@ object ListenGraph {
     @Volatile
     private var storeInstance: ListenStore? = null
     private val nets = HashMap<String, AbsNet>()
+
+    @Volatile
+    private var gatewayInstance: TippaniGateway? = null
+
+    /// The one gateway client for the Tippani server, shared by every [AbsNet] so there is one decision and one token.
+    fun gateway(context: Context): TippaniGateway =
+        gatewayInstance ?: synchronized(this) {
+            val app = context.applicationContext
+            gatewayInstance ?: TippaniGateway({ TippaniServer.of(app).get() }).also { gatewayInstance = it }
+        }
+
+    /// `setServer` or `clearServer` happened: forget what was decided about the server and the token it gave.
+    fun serverChanged(context: Context) = gateway(context).reset()
 
     fun store(context: Context): ListenStore =
         storeInstance ?: synchronized(this) {
@@ -30,7 +44,8 @@ object ListenGraph {
             val app = context.applicationContext
             val s = store(app)
             AbsNet(
-                object : ConnectionStore {
+                gateway = gateway(app),
+                store = object : ConnectionStore {
                     private fun name(): String? = account.ifEmpty { s.account }
                     override fun read(): String? = name()?.let { AbsVault.of(app).get(it) }
                     override fun write(json: String) {

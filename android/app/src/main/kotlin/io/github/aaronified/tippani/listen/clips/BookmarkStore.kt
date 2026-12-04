@@ -47,6 +47,16 @@ data class BookmarkRow(
     val absSynced: Boolean = false,
     /// The ABS title has been changed to the transcript's excerpt.
     val titleSent: Boolean = false,
+    /// Where the clip starts in the whole book, and how long it is. Null on a row made before the portion screen
+    /// existed (its window is then worked out from the press and the settings).
+    val clipStart: Double? = null,
+    val clipSeconds: Double? = null,
+    /// The sentences of the whole clip with start and end in seconds from the clip's start. Empty when the engine
+    /// gives no times (the phone's speech service).
+    val sentences: List<TimedSentence> = emptyList(),
+    /// The portion the reader chose, in seconds in the whole book. Null until they have chosen.
+    val portionStart: Double? = null,
+    val portionEnd: Double? = null,
 ) {
     /// The whole second ABS keys the bookmark by.
     val time: Int get() = floor(positionSeconds).toInt()
@@ -57,6 +67,9 @@ data class BookmarkRow(
         "positionSeconds" to positionSeconds, "chapterTitle" to chapterTitle.ifEmpty { null },
         "createdAt" to createdAt, "state" to state.code, "transcript" to transcript,
         "hasClip" to (clipPath != null), "transcribeError" to transcribeError, "absSynced" to absSynced,
+        "clipStartSeconds" to clipStart, "clipSeconds" to clipSeconds,
+        "sentences" to sentences.map { mapOf("text" to it.text, "start" to it.start, "end" to it.end) },
+        "portionStart" to portionStart, "portionEnd" to portionEnd,
     )
 
     fun toJson(): JSONObject = JSONObject()
@@ -66,9 +79,13 @@ data class BookmarkRow(
         .put("state", state.code).put("clipPath", clipPath ?: JSONObject.NULL)
         .put("transcript", transcript ?: JSONObject.NULL).put("transcribeError", transcribeError ?: JSONObject.NULL)
         .put("absSynced", absSynced).put("titleSent", titleSent)
+        .put("clipStart", clipStart ?: JSONObject.NULL).put("clipSeconds", clipSeconds ?: JSONObject.NULL)
+        .put("sentences", JSONArray().also { a -> sentences.forEach { a.put(JSONObject().put("text", it.text).put("start", it.start).put("end", it.end)) } })
+        .put("portionStart", portionStart ?: JSONObject.NULL).put("portionEnd", portionEnd ?: JSONObject.NULL)
 
     companion object {
         private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k)
+        private fun JSONObject.num(k: String): Double? = if (isNull(k) || !has(k)) null else optDouble(k).takeIf { !it.isNaN() }
 
         fun fromJson(j: JSONObject): BookmarkRow = BookmarkRow(
             uuid = j.optString("uuid"), itemId = j.optString("itemId"), bookTitle = j.optString("bookTitle"),
@@ -78,6 +95,13 @@ data class BookmarkRow(
             state = BookmarkState.of(j.optString("state")), clipPath = j.str("clipPath"),
             transcript = j.str("transcript"), transcribeError = j.str("transcribeError"),
             absSynced = j.optBoolean("absSynced"), titleSent = j.optBoolean("titleSent"),
+            clipStart = j.num("clipStart"), clipSeconds = j.num("clipSeconds"),
+            sentences = j.optJSONArray("sentences")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONObject(i)?.let { TimedSentence(it.optString("text"), it.optDouble("start"), it.optDouble("end")) }
+                }
+            } ?: emptyList(),
+            portionStart = j.num("portionStart"), portionEnd = j.num("portionEnd"),
         )
     }
 }

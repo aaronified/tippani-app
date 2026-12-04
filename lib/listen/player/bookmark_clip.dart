@@ -5,6 +5,14 @@ library;
 /// Audiobookshelf bookmark carries an excerpt).
 enum BookmarkStage { pending, clipped, transcribed, queued, titled }
 
+/// One sentence of a clip with the seconds it starts and ends, counted from the start of the clip.
+class ClipSentence {
+  const ClipSentence(this.text, this.start, this.end);
+
+  final String text;
+  final double start, end;
+}
+
 class BookmarkClip {
   const BookmarkClip({
     required this.uuid,
@@ -22,6 +30,11 @@ class BookmarkClip {
     this.hasClip = false,
     this.transcribeError,
     this.absSynced = false,
+    this.clipStart,
+    this.clipSeconds,
+    this.sentences = const [],
+    this.portionStart,
+    this.portionEnd,
   });
 
   final String uuid, itemId, bookTitle, author, isbn, asin, language;
@@ -34,11 +47,26 @@ class BookmarkClip {
   final bool hasClip, absSynced;
   final String? transcribeError;
 
+  /// Seconds in the whole book where the clip starts and how long it is; null on a row made before the portion
+  /// screen, which cannot have a portion chosen.
+  final double? clipStart, clipSeconds;
+
+  /// The sentences of the whole clip with their times; empty when the engine gave none.
+  final List<ClipSentence> sentences;
+
+  /// The portion the reader chose, in seconds in the whole book; null until they have.
+  final double? portionStart, portionEnd;
+
+  /// Whether the portion screen can work on this row: it knows where its clip lies.
+  bool get canChoosePortion =>
+      clipStart != null && (clipSeconds ?? 0) > 0 && hasWords;
+
   bool get waitingForWords =>
       stage == BookmarkStage.pending || stage == BookmarkStage.clipped;
   bool get hasWords => transcript.trim().isNotEmpty;
 
   static String _s(Object? v) => v == null ? '' : '$v';
+  static double? _n(Object? v) => v is num ? v.toDouble() : null;
 
   static BookmarkClip? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -72,6 +100,20 @@ class BookmarkClip {
       hasClip: raw['hasClip'] == true,
       transcribeError: err.isEmpty ? null : err,
       absSynced: raw['absSynced'] == true,
+      clipStart: _n(raw['clipStartSeconds']),
+      clipSeconds: _n(raw['clipSeconds']),
+      sentences: [
+        if (raw['sentences'] is List)
+          for (final m in raw['sentences'] as List)
+            if (m is Map && m['start'] is num && m['end'] is num)
+              ClipSentence(
+                _s(m['text']),
+                (m['start'] as num).toDouble(),
+                (m['end'] as num).toDouble(),
+              ),
+      ],
+      portionStart: _n(raw['portionStart']),
+      portionEnd: _n(raw['portionEnd']),
     );
   }
 
