@@ -22,6 +22,7 @@ import 'screens/server_link.dart';
 import 'screens/home_screen.dart';
 import 'screens/checks_screen.dart';
 import 'screens/library_screen.dart';
+import 'listen/listen_kit.dart';
 import 'screens/listen/mini_player.dart';
 import 'screens/server_tab.dart';
 import 'screens/settings_screen.dart';
@@ -437,21 +438,15 @@ class _ShellState extends State<Shell> {
     return UpdateHost(
       harness: widget.harness,
       child: Scaffold(
-        body: Column(
-          children: [
-            Expanded(
-              child: SafeArea(
-                bottom: false,
-                child: IndexedStack(
-                  index: _index.clamp(0, tabs.length - 1),
-                  children: [for (final t in tabs) t.screen],
-                ),
-              ),
+        body: _FloatingPlayer(
+          kit: widget.harness.listen,
+          child: SafeArea(
+            bottom: false,
+            child: IndexedStack(
+              index: _index.clamp(0, tabs.length - 1),
+              children: [for (final t in tabs) t.screen],
             ),
-            // the book that is loaded, above the tabs
-            if (widget.harness.listen != null)
-              MiniPlayer(kit: widget.harness.listen!),
-          ],
+          ),
         ),
         bottomNavigationBar: MaterialSurface(
           slot: 'shell',
@@ -500,4 +495,60 @@ bool _labelsFit(BuildContext context, List<String> labels) {
   }
   // a little room each side, as the bar keeps
   return widest + 12 <= tab;
+}
+
+/// The page, with the mini player floating over the foot of it. The page is told the space the player covers (as if
+/// it were a bar of the system's), so a list ends above it and a button sits above it, and the player is drawn on
+/// top so the page shows a little through it.
+class _FloatingPlayer extends StatefulWidget {
+  const _FloatingPlayer({required this.kit, required this.child});
+
+  final ListenKit? kit;
+  final Widget child;
+
+  @override
+  State<_FloatingPlayer> createState() => _FloatingPlayerState();
+}
+
+class _FloatingPlayerState extends State<_FloatingPlayer> {
+  static const double _gap = 8;
+  final _key = GlobalKey();
+  double _height = 0;
+
+  void _measure() {
+    final h = _key.currentContext?.size?.height ?? 0;
+    if (h != _height && mounted) setState(() => _height = h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = widget.kit;
+    if (kit == null) return widget.child;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final media = MediaQuery.of(context);
+    final cover = _height == 0 ? 0.0 : _height + _gap * 2;
+    return Stack(
+      children: [
+        MediaQuery(
+          data: media.copyWith(
+            padding: media.padding.copyWith(
+              bottom: media.padding.bottom + cover,
+            ),
+          ),
+          child: widget.child,
+        ),
+        Positioned(
+          left: 10,
+          right: 10,
+          bottom: _gap,
+          child: SizeChangedLayoutNotifier(
+            child: KeyedSubtree(
+              key: _key,
+              child: MiniPlayer(kit: kit),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
