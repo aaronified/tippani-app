@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../tools/server_tools.dart';
@@ -72,6 +74,7 @@ class _BinScreenState extends State<BinScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(action),
           ),
@@ -100,7 +103,7 @@ class _BinScreenState extends State<BinScreen> {
           if (bin != null && bin.entries.isNotEmpty)
             IconButton(
               tooltip: context.tr('app.tools.empty_the_bin'),
-              icon: const Icon(Ti.trashX),
+              icon: Icon(Ti.trashX, color: dangerColor(context)),
               onPressed: () async {
                 if (await _confirm(
                   context.tr('bin.confirm.title'),
@@ -193,7 +196,10 @@ class _BinScreenState extends State<BinScreen> {
                                     tooltip: context.tr(
                                       'app.tools.delete_for_good',
                                     ),
-                                    icon: const Icon(Ti.trashX),
+                                    icon: Icon(
+                                      Ti.trashX,
+                                      color: dangerColor(context),
+                                    ),
                                     onPressed: () async {
                                       if (await _confirm(
                                         context.tr(

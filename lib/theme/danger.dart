@@ -12,3 +12,16 @@ ButtonStyle dangerOutlinedStyle(BuildContext context) {
 
 /// The icon colour for a destructive icon button.
 Color dangerColor(BuildContext context) => Theme.of(context).colorScheme.error;
+
+/// A dialog's confirming button when it deletes: filled with the error colour.
+ButtonStyle dangerFilledStyle(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    backgroundColor: scheme.error,
+    foregroundColor: scheme.onError,
+  );
+}
+
+/// The same for a plain text button that deletes.
+ButtonStyle dangerTextStyle(BuildContext context) =>
+    TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error);

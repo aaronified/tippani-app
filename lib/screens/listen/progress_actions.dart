@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/danger.dart';
+
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/listen_kit.dart';
@@ -33,6 +35,7 @@ Future<bool> runProgressAction(
             child: Text(context.tr('app.anthologies.keep_it')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.listen.reset_progress')),
           ),

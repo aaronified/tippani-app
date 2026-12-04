@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/danger.dart';
+
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -61,6 +64,7 @@ class _LogScreenState extends State<LogScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('common.selection.shelf.clear.label')),
           ),
@@ -91,7 +95,7 @@ class _LogScreenState extends State<LogScreen> {
           ),
           IconButton(
             tooltip: context.tr('common.selection.shelf.clear.label'),
-            icon: const Icon(Ti.trash),
+            icon: Icon(Ti.trash, color: dangerColor(context)),
             onPressed: _clear,
           ),
         ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../anthologies/anthologies.dart';
 import '../l10n/l10n.dart';
 import '../library/bulk_ops.dart';
@@ -377,6 +379,7 @@ class QuoteBulkActions {
             child: Text(context.tr('app.bulk_bar.keep_them')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),
@@ -438,7 +441,7 @@ class WorkBulkActions {
       ),
     IconButton(
       tooltip: context.tr('common.action.delete.label'),
-      icon: const Icon(Ti.trash),
+      icon: Icon(Ti.trash, color: dangerColor(context)),
       onPressed: () => _delete(context),
     ),
   ];
@@ -548,6 +551,7 @@ class WorkBulkActions {
             child: Text(context.tr('app.bulk_bar.keep_them')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),

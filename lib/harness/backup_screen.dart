@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import 'backup.dart';
 import 'harness.dart';
 import '../l10n/l10n.dart';
@@ -131,6 +133,7 @@ class _BackupScreenState extends State<BackupScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('common.action.restore.label')),
           ),

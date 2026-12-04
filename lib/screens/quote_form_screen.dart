@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../account/prefs_effects.dart';
 import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
@@ -366,6 +368,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             child: Text(context.tr('app.anthologies.keep_it')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),
@@ -391,7 +394,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           if (editing)
             IconButton(
               tooltip: context.tr('common.action.delete.label'),
-              icon: const Icon(Ti.trash),
+              icon: Icon(Ti.trash, color: dangerColor(context)),
               onPressed: _delete,
             ),
           TextButton(

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/danger.dart';
+
 import 'package:flutter/services.dart';
 
 import '../anthologies/anthologies.dart';
@@ -248,7 +251,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
           IconButton(
             tooltip: context.tr('common.action.delete.label'),
-            icon: const Icon(Ti.trash),
+            icon: Icon(Ti.trash, color: dangerColor(context)),
             onPressed: _delete,
           ),
         ],

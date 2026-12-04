@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/danger.dart';
+
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
@@ -90,6 +92,7 @@ class _MirrorSectionState extends State<MirrorSection> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.listen.mirror_undo')),
           ),

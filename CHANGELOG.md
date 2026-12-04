@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Everything that deletes is red and asks first: the confirming button of every delete, remove, discard, reset, unpair and forget question is now drawn in the error colour, and so are the trash icons for quotes, tags, bookmarks, the log, the bin and bulk delete. Removing the widget key, removing a work's cover and deleting a read from a book's history used to act at once; they now ask (ADR-0060). The Bengali words for the three new questions are not reviewed yet.
 - The mini player floats: it is now a rounded card a little above the tabs, slightly see-through with the page softened behind it and a deep shadow, drawn over the page instead of pushing it up. Lists end above it and the Add button sits above it. Its jump buttons are now circular arrows with the number of seconds inside (anticlockwise back, clockwise forward), like other players. Not seen on a real phone yet.
 - Deleting a downloaded book or stopping a download is red and asks first: on a book's page and in Downloads, the buttons are drawn in the error colour, and pressing one opens a question that says what goes (stopping removes what was fetched so far) before anything is removed. The rule for the whole app, that anything which deletes is red and asks first, is written down (ADR-0060); the other screens follow in turn. The Bengali words are not reviewed yet.
 

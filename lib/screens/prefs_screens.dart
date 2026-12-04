@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
@@ -732,6 +734,7 @@ class ReviewPrefsScreen extends StatelessWidget {
             child: Text(ctx.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(ctx),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(ctx.tr('app.prefs.put_them_back')),
           ),

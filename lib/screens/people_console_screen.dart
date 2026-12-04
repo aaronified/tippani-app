@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../library/quote_chips.dart';
@@ -208,6 +210,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('common.action.remove.label')),
           ),
