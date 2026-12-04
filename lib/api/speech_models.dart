@@ -130,5 +130,18 @@ class SpeechModelsApi {
     from: from,
   );
 
+  /// `POST /admin/models/speech/{id}/fetch` (admin only): the server starts fetching the model as a job and answers at
+  /// once. 503 with the server's words when it is in offline mode, 403 for an account that is not an admin; both come
+  /// back as an [ApiException] carrying those words.
+  Future<void> adminFetch(String id) => _client.postJson(
+    '/admin/models/speech/${Uri.encodeComponent(id)}/fetch',
+    const {},
+  );
+
+  /// `DELETE /admin/models/speech/{id}` (admin only): the server forgets the model. 409 while it is being fetched.
+  /// Phones that already have the model keep it.
+  Future<void> adminRemove(String id) =>
+      _client.delete('/admin/models/speech/${Uri.encodeComponent(id)}');
+
   void close() => _client.close();
 }

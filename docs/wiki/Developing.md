@@ -355,7 +355,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 
 | Where | What |
 |---|---|
-| `lib/listen/abs/` | The Audiobookshelf client, models, PKCE, the sign-in (`AbsAccount`), the pending browser flow, and the vault store |
+| `lib/listen/abs/` | The Audiobookshelf client, models, PKCE, the sign-in (`AbsAccount`), the pending browser flow, the vault store, and `GatewayAbsClient`/`AbsGateway` (control calls through the Tippani server, ADR-0053) |
 | `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into Pending imports |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
 | `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
