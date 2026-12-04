@@ -190,6 +190,21 @@ class ApiClient {
           ),
   );
 
+  /// One call [method] to [path], with [body] as JSON when there is one, answered as JSON, or null when the
+  /// answer is empty or is not JSON. For the Audiobookshelf gateway, which passes Audiobookshelf's own answer on
+  /// and Audiobookshelf answers many writes with a bare `OK`. Never read from or kept in the phone's copy.
+  Future<Object?> relay(String method, String path, {Object? body}) async {
+    final response = await _checked(() async {
+      final req = http.Request(method, _uri(path))..headers.addAll(_headers);
+      if (body != null) {
+        req.headers['Content-Type'] = 'application/json';
+        req.body = jsonEncode(body);
+      }
+      return http.Response.fromStream(await _client.send(req));
+    });
+    return _bodyOf(response);
+  }
+
   /// Where a screen that only reads finds the server's last answer when the server cannot be reached; set by
   /// [AppController] on the clients it hands out. Null in a client made for a call that must be live.
   OfflineCache? offline;
