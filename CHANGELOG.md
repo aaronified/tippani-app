@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- A quote on its own is headed by who said it: On the Quotes board, a quote that is from no work now shows the speaker's round portrait and name at the top, with the place and the date under it, instead of the "Note" badge. The speaker chip under the words is gone, since the name is said once; pressing the header does what the chip did. A quote with no speaker keeps the "Note" header.
+
 ### Fixed
 
 - A typo in the Library search finds the work you meant: Searching works for "demkn" was corrected to a word that only appears in a quote, so no work matched and the screen said "Nothing matches". When the list shows works, the correction now chooses among the words of works only.

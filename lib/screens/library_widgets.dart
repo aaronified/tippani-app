@@ -3,6 +3,7 @@ import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
 import '../people/face_stack.dart';
 import 'quote_chips_row.dart';
+import '../people/people_directory.dart' show PersonFace;
 
 import 'package:flutter/material.dart';
 
@@ -73,6 +74,9 @@ class QuoteTile extends StatelessWidget {
 
   Work? get _source => chipWork ?? work;
 
+  static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
+      onTap == null ? child : InkWell(onTap: onTap, child: child);
+
   static String _day(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -81,13 +85,21 @@ class QuoteTile extends StatelessWidget {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
+    // a quote that is from no work is headed by who said it: their face and name, and no chip repeating them
+    final speakerHead =
+        work == null && chipWork == null && quote.speaker.trim().isNotEmpty;
+    final speakerChip = speakerHead
+        ? chipsFor(quote, null).firstOrNull ??
+              QuoteChip(ChipKind.speaker, quote.speaker.trim())
+        : null;
     final chips =
+        !speakerHead &&
         onChip != null &&
         chipsFor(quote, _source, omitAuthor: omitAuthor).isNotEmpty;
     // the header names the work; on a work's own page the page does, so there is none
     final header = work != null || chipWork == null;
     final where = [
-      if (quote.speaker.isNotEmpty && !chips) quote.speaker,
+      if (quote.speaker.isNotEmpty && !chips && !speakerHead) quote.speaker,
       if (work != null && work!.creator.isNotEmpty) work!.creator,
       if (quote.chapter.isNotEmpty) quote.chapter,
       if (quote.location.isNotEmpty) quote.location,
@@ -168,56 +180,88 @@ class QuoteTile extends StatelessWidget {
                 if (header)
                   Row(
                     children: [
-                      if (work != null)
-                        WorkCover(
-                          work: work!,
-                          width: 36,
-                          height: 52,
-                          fallback: MonogramCover(
-                            work: work!,
-                            width: 36,
-                            height: 52,
-                          ),
-                        )
-                      else
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Ti.notes,
-                            size: IconSizes.dense,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            matchText(
-                              context,
-                              work?.title ?? context.tr('app.quote_card.note'),
-                              highlight,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.titleSmall,
-                            ),
-                            if (where.isNotEmpty)
-                              matchText(
-                                context,
-                                where,
-                                highlight,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                        child: _maybeTap(
+                          speakerChip != null && onChip != null
+                              ? () => pressChip(context, speakerChip, onChip!)
+                              : null,
+                          Row(
+                            children: [
+                              if (work != null)
+                                WorkCover(
+                                  work: work!,
+                                  width: 36,
+                                  height: 52,
+                                  fallback: MonogramCover(
+                                    work: work!,
+                                    width: 36,
+                                    height: 52,
+                                  ),
+                                )
+                              else if (speakerChip != null)
+                                PersonFace(
+                                  chip: speakerChip,
+                                  radius: 20,
+                                  fallback: CircleAvatar(
+                                    radius: 20,
+                                    backgroundColor: scheme.secondaryContainer,
+                                    child: Text(
+                                      speakerChip.name.characters.first
+                                          .toUpperCase(),
+                                      style: text.titleSmall?.copyWith(
+                                        color: scheme.onSecondaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: scheme.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    Ti.notes,
+                                    size: IconSizes.dense,
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                                ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    matchText(
+                                      context,
+                                      work?.title ??
+                                          (speakerHead
+                                              ? quote.speaker.trim()
+                                              : context.tr(
+                                                  'app.quote_card.note',
+                                                )),
+                                      highlight,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.titleSmall,
+                                    ),
+                                    if (where.isNotEmpty)
+                                      matchText(
+                                        context,
+                                        where,
+                                        highlight,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: text.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       star,
