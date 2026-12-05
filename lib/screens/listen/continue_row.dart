@@ -160,7 +160,17 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AbsCover(
-                        uri: c.coverUri(b.id, width: 240, stamp: b.updatedAt),
+                        // a downloaded book's poster is on the phone and shows with no network
+                        uri: switch (widget.kit.player
+                            .downloadOf(b.id)
+                            ?.coverPath) {
+                          final path? => Uri.file(path),
+                          null => c.coverUri(
+                            b.id,
+                            width: 240,
+                            stamp: b.updatedAt,
+                          ),
+                        },
                         size: 96,
                       ),
                       const SizedBox(height: 4),

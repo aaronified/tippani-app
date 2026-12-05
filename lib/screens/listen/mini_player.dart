@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../theme/tabler.dart';
+import 'abs_cover.dart';
 import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
@@ -113,7 +114,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                 borderRadius: BorderRadius.circular(3),
                                 child: s.coverUrl.isEmpty
                                     ? const ColoredBox(color: Color(0xFF1A1A1A))
-                                    : Image.network(
+                                    : coverImage(
                                         s.coverUrl,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, _, _) =>
