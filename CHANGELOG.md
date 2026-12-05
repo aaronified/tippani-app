@@ -14,7 +14,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Speech check links to the microphone setting: When the online test fails because Android has not allowed speech recognition, the card offers "Open Android settings", which opens Tippani's page there.
 - The widget shows the book poster: A downloaded book's poster is read from the phone, so the Now playing widget shows it instead of the app icon, with no network.
-- The book you are continuing is kept on the phone: Its poster and details are saved when you play or resume it, so the widget shows the poster even with no network. Only the latest book is kept.
+- The book you are continuing is kept on the phone: Its poster and details are saved when you play or resume it. The widget, Android Auto, the player and Continue listening all take a poster from that one place, so they show it with no network. Only the latest book is kept.
 - A poster on the phone shows: Downloads, the mini player, the player and Continue listening now load a poster kept on the phone from disk. They tried to fetch it like a web address, which fails, so a downloaded book showed a plain book icon.
 - A download keeps its poster and details: A book saved for offline listening now stores its poster, narrator, series, description and year, and Downloads shows the narrator beside the author. Books saved before this get them the next time Downloads opens with the server reachable. Tapping a finished download opens the player with that book loaded and paused.
 

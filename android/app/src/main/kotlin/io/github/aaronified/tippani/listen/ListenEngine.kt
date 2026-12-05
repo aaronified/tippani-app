@@ -290,7 +290,10 @@ class ListenEngine(
             } catch (e: Exception) {
                 false
             }
-            if (kept) io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(context)
+            if (kept) {
+                emit()
+                io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(context)
+            }
         }
     }
 
@@ -416,7 +419,7 @@ class ListenEngine(
             "itemId" to b.itemId,
             "title" to b.title,
             "author" to b.author,
-            "coverUrl" to b.coverUrl,
+            "coverUrl" to (Posters.uri(context, b.itemId) ?: b.coverUrl),
             "playing" to exo.isPlaying,
             "buffering" to (exo.playbackState == Player.STATE_BUFFERING && exo.playWhenReady),
             "positionSeconds" to pos,

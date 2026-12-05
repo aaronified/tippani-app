@@ -30,7 +30,7 @@ object DownloadGraph {
                         id = r.itemId,
                         title = r.title,
                         author = r.author,
-                        coverUrl = m.coverFile(r.itemId)?.let { android.net.Uri.fromFile(it).toString() },
+                        coverUrl = Posters.uri(app, r.itemId),
                         durationSeconds = r.duration.takeIf { it > 0 },
                     )
                 }

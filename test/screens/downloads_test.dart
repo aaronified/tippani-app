@@ -101,6 +101,16 @@ void main() {
       expect(rateLabel(0), '0.00 MB/s');
     });
 
+    testWidgets('a poster the phone has is offered by its book', (t) async {
+      backend.posterMap = {'li-1': '/data/li-1/cover.jpg'};
+      await pushDownloads(t, [dl()]);
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      expect(kit.player.posterOf('li-1'), '/data/li-1/cover.jpg');
+      expect(kit.player.posterOf('other'), isNull);
+    });
+
     testWidgets('the controller keeps the latest list', (t) async {
       await pushDownloads(t, [dl()]);
       expect(kit.player.downloads.single.isDone, isTrue);

@@ -94,6 +94,7 @@ object DownloadChannel {
                 }
             }
             "downloads" -> result.success(DownloadGraph.manager(app).snapshot())
+            "posters" -> result.success(Posters.all(app))
             "backfillDownloads" -> {
                 scope.launch { DownloadGraph.manager(app).backfill() }
                 result.success(true)

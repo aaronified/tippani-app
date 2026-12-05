@@ -47,6 +47,7 @@ Offline audio, native (`listen/Download*.kt`, `LocalSessions.kt`). The calls are
 | `cancelDownload`, `deleteDownload` | `itemId` | `true`. Both remove the files and the record. A book playing from them stops first and is no longer the last book. |
 | `downloads` | none | `List<Map>`, the same maps as the stream. |
 | `openAppSettings` | none | `true` when Android's page for this app opened (Permissions → Microphone is one tap in), `false` when it would not. |
+| `posters` | none | `Map`, item id to the absolute path of a poster already on the phone: every downloaded book, and the book being continued. The one answer the widget, Android Auto, the player and the Continue row all use. |
 | `backfillDownloads` | none | `true`. Fetches the poster and details of finished downloads that lack them, then the stream carries them. |
 | `uploadLocalSessions` | none | The number sent. Call it when the app opens; the service also does it on start, when the network returns and on the next play. |
 | `setSettings` | adds `wifiOnly` (default true), `storageCeilingBytes` (default 5 GB; 0 or less means none), `deleteAfterFinishing` | `true`. Keys left out keep their stored value. |

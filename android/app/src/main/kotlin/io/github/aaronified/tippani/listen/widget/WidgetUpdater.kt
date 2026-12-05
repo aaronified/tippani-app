@@ -13,8 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import io.github.aaronified.tippani.MainActivity
 import io.github.aaronified.tippani.R
-import io.github.aaronified.tippani.listen.ContinueCache
-import io.github.aaronified.tippani.listen.DownloadGraph
+import io.github.aaronified.tippani.listen.Posters
 import io.github.aaronified.tippani.listen.ListenGraph
 import io.github.aaronified.tippani.listen.ListenHub
 import io.github.aaronified.tippani.listen.clips.ClipGraph
@@ -74,7 +73,7 @@ object WidgetUpdater {
         lastState = state
         val mono = store.settings.widgetMonochrome
         // A downloaded book's poster is on the phone and needs no network or sign-in; the book's own address may need both.
-        val poster = state.itemId?.let { DownloadGraph.manager(context).coverFile(it) ?: ContinueCache.coverFile(context, it) }?.let { android.net.Uri.fromFile(it).toString() }
+        val poster = state.itemId?.let { Posters.uri(context, it) }
         val cover = if (nowPlayingIds.isEmpty() && bookmarkIds.isEmpty()) null else WidgetCovers.get(context, poster ?: state.coverUrl) { refresh(context) }
         for (id in nowPlayingIds) {
             try {
