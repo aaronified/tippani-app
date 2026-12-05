@@ -9,12 +9,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- One search box finds everything: The Library box now also offers the people and the tags your words name, as buttons under it. The separate search page, the globe beside the box and the search icon in the top bar are gone; the search box on Home opens the Library and searches there.
 - A quote on its own is headed by who said it: On the Quotes board, a quote that is from no work now shows the speaker's round portrait and name at the top, with the place and the date under it, instead of the "Note" badge. The speaker chip under the words is gone, since the name is said once; pressing the header does what the chip did. A quote with no speaker keeps the "Note" header.
 
 ### Fixed
 
 - A typo in the Library search finds the work you meant: Searching works for "demkn" was corrected to a word that only appears in a quote, so no work matched and the screen said "Nothing matches". When the list shows works, the correction now chooses among the words of works only.
-- Library search box loses the globe: The globe button beside the search box opened the same full search page as the search icon in the top bar, and read as a server search. It is gone; the top bar's search icon and the Home search box still open that page.
 - Duplicates sees a format in the title: "Gardens of the Moon" and "Gardens of the Moon (Unabridged)" by the same author are now offered as one book. Words such as unabridged, audiobook, edition or illustrated, in brackets or after a dash, are ignored when comparing titles; "(Book 1)" and "(Book 2)" still count as different books.
 
 ## [0.16.0] - 2026-12-05

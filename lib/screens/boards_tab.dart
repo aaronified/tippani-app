@@ -44,6 +44,7 @@ class BoardsTab extends StatefulWidget {
     required this.picker,
     required this.boards,
     required this.goTo,
+    this.searchTo,
     this.anthologies,
     this.lookup,
     this.auto,
@@ -59,6 +60,9 @@ class BoardsTab extends StatefulWidget {
 
   /// Set to a board to bring it into view, from outside (a button on Home).
   final ValueNotifier<BoardKind?> goTo;
+
+  /// Words for the Library board to search for, from outside (the search box on Home).
+  final ValueNotifier<String?>? searchTo;
   final AnthologyService? anthologies;
   final WorkLookup? lookup;
   final AutoSync? auto;
@@ -111,6 +115,7 @@ class _BoardsTabState extends State<BoardsTab> {
       auto: widget.auto,
       section: k.section!,
       embedded: true,
+      searchTo: k == BoardKind.library ? widget.searchTo : null,
     ),
   };
 

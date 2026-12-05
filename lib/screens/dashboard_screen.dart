@@ -20,7 +20,6 @@ import 'quote_menu.dart';
 import 'library_widgets.dart' show QuoteTile;
 import 'quiz_screen.dart';
 import 'quote_screen.dart';
-import 'search_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -114,6 +113,7 @@ class DashboardScreen extends StatefulWidget {
     this.anthologies,
     this.auto,
     this.onOpenLibrary,
+    this.onSearch,
     this.onOpenCatalogue,
     this.imports,
     this.onOpenImports,
@@ -131,6 +131,9 @@ class DashboardScreen extends StatefulWidget {
 
   /// Taken when a tile is pressed; null leaves the tile as plain information.
   final VoidCallback? onOpenLibrary;
+
+  /// What pressing search on the box does: the Library searches for the words.
+  final ValueChanged<String>? onSearch;
   final VoidCallback? onOpenCatalogue;
 
   /// Where imported quotes wait for approval, and the way to look at them; null leaves the card out.
@@ -402,13 +405,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 'app.search.search_words_names_tags_and_titles',
               ),
               sources: () => _sources,
-              onSubmitted: (text) => openSearch(
-                context,
-                store: widget.store,
-                picker: widget.picker,
-                anthologies: widget.anthologies,
-                initial: text,
-              ),
+              onSubmitted: (text) => widget.onSearch?.call(text),
             ),
           ),
           _tiles(context),

@@ -9,7 +9,6 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/anthologies_screen.dart';
 import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/screens/quote_screen.dart';
-import 'package:tippani/screens/search_screen.dart';
 import 'package:tippani/screens/work_screen.dart';
 
 import '../support/fake_anthologies.dart';
@@ -85,20 +84,6 @@ void main() {
       expect(find.text('Picture'), findsOneWidget);
       // and nothing went to the sheet behind the reader's back
       expect(sharer.texts, isEmpty);
-    });
-
-    testWidgets('from its menu on a search result, which has no Share button', (
-      tester,
-    ) async {
-      await show(tester, SearchScreen(store: lib, picker: picker));
-      await tester.enterText(find.byType(TextField).first, 'simplify');
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pumpAndSettle();
-      await tapTip(tester, 'More for this quote');
-      await tester.tap(find.text('Share').last);
-      await tester.pumpAndSettle();
-      expectTheShareScreen();
-      expect(find.text('Picture'), findsOneWidget);
     });
 
     testWidgets('from the quote page', (tester) async {

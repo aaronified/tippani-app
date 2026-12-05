@@ -213,6 +213,7 @@ class _ShellState extends State<Shell> {
 
   /// Brings a board of the Boards tab into view, from outside it (a button on Home).
   final _boardsGoTo = ValueNotifier<BoardKind?>(null);
+  final _searchTo = ValueNotifier<String?>(null);
 
   /// The first-run tour: the controls it points at, the run in progress, and whether the boards had Anthologies.
   final _tourKeys = TourKeys();
@@ -363,6 +364,10 @@ class _ShellState extends State<Shell> {
               anthologies: widget.harness.anthologies,
               auto: widget.harness.auto,
               onOpenLibrary: () => _goTo(LibrarySection.books),
+              onSearch: (words) {
+                _goTo(LibrarySection.books);
+                _searchTo.value = words;
+              },
               onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
               imports: widget.harness.imports,
               onOpenImports: () => _openImports(context),
@@ -383,6 +388,7 @@ class _ShellState extends State<Shell> {
             picker: widget.harness.picker,
             boards: boardKinds,
             goTo: _boardsGoTo,
+            searchTo: _searchTo,
             anthologies: widget.harness.anthologies,
             lookup: widget.harness.lookup,
             auto: widget.harness.auto,
