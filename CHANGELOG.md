@@ -9,6 +9,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- The Stack and Show-as buttons on the Library toolbar, and the favourite heart on a work, draw their icons in the same light colour as every other glyph instead of near-black on purple.
+- Searching the Library box puts the best-matching quote first (bm25) instead of the newest; with nothing typed, the order is by date as before (ADR-0061).
+- An audiobook matched to the wrong work can be unlinked from its page menu: it becomes a work of its own, the quotes stay, and a later refresh does not link it again (ADR-0063).
 - Android Auto opens on the Downloads folder, whatever it holds, when there is no signal, your Tippani server does not answer, or it cannot reach Audiobookshelf. A first row says which; then your downloaded books, or "Nothing downloaded". Online and reachable, nothing changes. Kotlin was not compiled or run in the session that made this: the first CI build and a drive in airplane mode are the check.
 - Checks has a Duplicates tab: works with the same title and author (typed in, imported or mirrored from Audiobookshelf), each pair with what it holds and a Merge into the one you choose (ADR-0062).
 - Duplicates also finds a title spelt two ways ("Karamazov" and "Karamasov" by the same author) and never pairs volumes that differ in a number. "Not duplicates" keeps a pair off the list until another work joins it.

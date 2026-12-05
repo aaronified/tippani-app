@@ -972,6 +972,41 @@ void main() {
   });
 
   group('the search index (FTS5)', () {
+    test('the best match comes first, not the newest', () async {
+      final w = await store.addWork(const WorkDraft(title: 'Castles'));
+      final byTitle = await store.addQuote(
+        QuoteDraft(
+          text: 'Nothing here at all about the place.',
+          workId: w.id,
+          notedAt: DateTime.utc(2026, 12, 3),
+        ),
+      );
+      final weak = await store.addQuote(
+        QuoteDraft(
+          text: 'A very long and winding remark in which the word castle shows up just once among many other words.',
+          notedAt: DateTime.utc(2026, 12, 2),
+        ),
+      );
+      final strong = await store.addQuote(
+        QuoteDraft(
+          text: 'Castle castle castle.',
+          notedAt: DateTime.utc(2026, 12, 1),
+        ),
+      );
+      // the strong one is the oldest and still leads; a quote found only through its work's title comes last
+      expect((await store.quotes(query: 'castle')).map((x) => x.id), [
+        strong.id,
+        weak.id,
+        byTitle.id,
+      ]);
+      // with no words the lists are by date, as before
+      expect((await store.quotes()).map((x) => x.id), [
+        byTitle.id,
+        weak.id,
+        strong.id,
+      ]);
+    });
+
     test('a piece of a word is found, a short word too, and the index follows edits', () async {
       final w = await store.addWork(
         const WorkDraft(

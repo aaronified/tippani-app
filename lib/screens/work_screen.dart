@@ -634,6 +634,7 @@ class _WorkScreenState extends State<WorkScreen> {
       key: const ValueKey('work-heart'),
       tooltip: context.tr('app.work.favourite'),
       onPressed: can ? _toggleFavourite : null,
+      style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
       icon: Icon(
         on ? Ti.heartFilled : Ti.heart,
         color: on ? scheme.primary : null,

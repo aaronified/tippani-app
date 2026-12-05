@@ -9,6 +9,8 @@
 3. A word of three letters or more is looked up in the index; a shorter one, and tags, still use `LIKE`. If a SQLite without FTS5 ever opens the library, creating the index fails cleanly, nothing is left half made, and the search reads the rows as before.
 4. Typo correction (`lib/search/typo_correct.dart`) is unchanged; it already ran when a search found nothing.
 
-**Not done.** Ranking by `bm25` (the lists stay in date order), and the Checks screen's duplicate finder over the same index, which the owner mentioned. The index is the reason both are now possible.
+5. **Quotes are ranked by `bm25`** (5 December 2026) when the Library box has words of three letters or more: best match first over the quote's own words, quotes found only through their work or tag after those, date order within a tie. With no words, date order as before. The works list stays alphabetical: it is filtered in Dart (`workMatches`), not in the index.
+
+**Not done.** The Checks duplicate finder over the same index; it uses edit distance on titles instead (ADR-0062).
 
 **Costs.** The app carries its own SQLite for each CPU type, and the library file is larger by the index. Nothing was tried on a real phone: the first launch after the update builds the index and must be watched.

@@ -11,6 +11,8 @@ import 'package:tippani/listen/mirror/mirror_controller.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/libraries_screen.dart';
+import 'package:tippani/screens/listen/abs_book_screen.dart';
+import 'package:tippani/theme/tabler.dart';
 import 'package:tippani/screens/listen/work_formats.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
@@ -143,6 +145,36 @@ void main() {
       await t.tap(find.byTooltip('Audiobook · Stream only'));
       await t.pumpAndSettle();
       expect(find.text('Resume at 0:30'), findsOneWidget);
+    });
+
+    testWidgets('Unlink on the book page asks, then separates the audiobook', (
+      t,
+    ) async {
+      final w = await library.addWork(const WorkDraft(title: 'Sapiens'));
+      await editions.put(
+        Edition(
+          workId: w.id,
+          type: EditionType.audio,
+          sourceId: 'abs',
+          remoteId: 'li-1',
+          matchedBy: 'title_creator',
+        ),
+      );
+      await show(t, AbsBookScreen(kit: kit, itemId: 'li-1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Ti.dotsVertical));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Unlink from'));
+      await t.pumpAndSettle();
+      expect(
+        await editions.editionsOf(w.id),
+        hasLength(1),
+        reason: 'asked first',
+      );
+      await t.tap(find.widgetWithText(FilledButton, 'Unlink'));
+      await t.pumpAndSettle();
+      expect(await editions.editionsOf(w.id), isEmpty);
+      expect(await library.works(), hasLength(2));
     });
 
     testWidgets('says so when the source no longer has it', (t) async {

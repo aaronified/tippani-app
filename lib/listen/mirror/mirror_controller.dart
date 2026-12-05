@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../settings/preference_scope.dart';
 import '../abs/abs_account.dart';
+import '../../library/models.dart';
 import '../abs/abs_client.dart';
+import '../abs/abs_models.dart';
 import 'abs_mirror.dart';
 import 'edition_store.dart';
 
@@ -65,6 +67,16 @@ class MirrorController extends ChangeNotifier {
   }
 
   /// The last run that has not been undone, for the Undo button.
+  /// The edition of [itemId] when it is linked to a work the book shares (matched by title or by hand).
+  Future<Edition?> sharedEdition(String itemId) async {
+    final e = await editions.byRemote(mirror.sourceId, itemId);
+    return e == null || e.matchedBy == 'created' ? null : e;
+  }
+
+  Future<Work?> workOf(Edition e) => mirror.library.work(e.workId);
+
+  Future<Work?> unlink(AbsBook b) => mirror.unlink(b);
+
   Future<MirrorBatch?> lastBatch() => editions.lastBatch(mirror.sourceId);
 
   /// Mirrors the chosen libraries now. Quiet when none is chosen or the person is not signed in; a run already

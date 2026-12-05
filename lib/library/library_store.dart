@@ -866,6 +866,7 @@ class SqliteLibraryStore implements LibraryStore {
       args.add(tag.trim());
     }
     // every word (or quoted phrase) must be found, each in any one of the quote's fields
+    final ranked = <String>[];
     for (final term in searchTerms(query)) {
       final p = like(term.text);
       if (_indexed && term.text.runes.length >= 3) {
@@ -877,6 +878,7 @@ class SqliteLibraryStore implements LibraryStore {
             OR q.id IN (SELECT qt.quote_id FROM quote_tags qt JOIN tags t ON t.id = qt.tag_id WHERE t.name LIKE ? ESCAPE '\'))""",
         );
         args.addAll([m, m, p]);
+        ranked.add(m);
         continue;
       }
       where.add(
@@ -886,9 +888,22 @@ class SqliteLibraryStore implements LibraryStore {
       );
       args.addAll([p, p, p, p, p, p, p]);
     }
+    // best match first when the words came from the index: bm25 over the quote's own words (lower is better), the
+    // quotes found only through their work or tag after those, and date order within a tie. No words, date order.
+    const rank =
+        '(SELECT bm25(quotes_fts) FROM quotes_fts WHERE quotes_fts MATCH ? AND rowid = q.id)';
+    final order = ranked.isEmpty
+        ? 'q.noted_at DESC, q.id DESC'
+        : '($rank IS NULL), $rank, q.noted_at DESC, q.id DESC';
+    final match = ranked.join(' ');
     final rows = await _db.rawQuery(
-      '$_quoteSelect ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY q.noted_at DESC, q.id DESC LIMIT ? OFFSET ?',
-      [...args, limit, offset],
+      '$_quoteSelect ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY $order LIMIT ? OFFSET ?',
+      [
+        ...args,
+        if (ranked.isNotEmpty) ...[match, match],
+        limit,
+        offset,
+      ],
     );
     return [for (final r in rows) _quote(r)];
   }

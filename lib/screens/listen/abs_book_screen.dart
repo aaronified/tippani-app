@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../admin_widgets.dart' show confirmDialog;
+import '../../library/models.dart';
+
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/download_state.dart';
@@ -74,6 +77,9 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     try {
       final d = await c.book(widget.itemId);
       final me = await c.me();
+      final mirror = widget.kit.mirror;
+      final edition = await mirror?.sharedEdition(widget.itemId);
+      final shared = edition == null ? null : await mirror!.workOf(edition);
       if (!mounted) return;
       setState(() {
         _detail = d;
@@ -82,6 +88,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             if (b.itemId == widget.itemId) b,
         ]..sort((a, b) => a.time.compareTo(b.time));
         _canDownload = me.canDownload;
+        _sharedWork = shared;
         _loading = false;
       });
     } on Object catch (e) {
@@ -94,7 +101,31 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     }
   }
 
+  /// The work this audiobook shares (matched by title or linked by hand), when it is not simply the book's own.
+  Work? _sharedWork;
+
   AbsBook? get _book => _detail?.book ?? widget.known;
+
+  Future<void> _unlink(AbsBook b) async {
+    final work = _sharedWork;
+    if (work == null) return;
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.listen.unlink_title'),
+      body: context.tr('app.listen.unlink_body', {'title': work.title}),
+      yes: context.tr('app.listen.unlink_yes'),
+      danger: true,
+    );
+    if (!sure || !mounted) return;
+    await widget.kit.mirror!.unlink(b);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(context.tr('app.listen.unlink_done'))),
+      );
+    await _load();
+  }
 
   Future<void> _play({double? from}) async {
     final b = _book;
@@ -124,11 +155,17 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       appBar: ShellAppBar(
         title: Text(b?.title ?? ''),
         actions: [
-          if (b != null && c != null && (_detail?.progress != null))
-            PopupMenuButton<ProgressAction>(
+          if (b != null &&
+              c != null &&
+              (_detail?.progress != null || _sharedWork != null))
+            PopupMenuButton<Object>(
               icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('app.listen.player_settings'),
               onSelected: (a) async {
+                if (a is! ProgressAction) {
+                  await _unlink(b);
+                  return;
+                }
                 final done = await runProgressAction(
                   context,
                   widget.kit,
@@ -139,14 +176,26 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
                 if (done) await _load();
               },
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: ProgressAction.removeFromContinue,
-                  child: Text(context.tr('app.listen.remove_from_continue')),
-                ),
-                PopupMenuItem(
-                  value: ProgressAction.reset,
-                  child: Text(context.tr('app.listen.reset_progress')),
-                ),
+                if (_detail?.progress != null) ...[
+                  PopupMenuItem<Object>(
+                    value: ProgressAction.removeFromContinue,
+                    child: Text(context.tr('app.listen.remove_from_continue')),
+                  ),
+                  PopupMenuItem<Object>(
+                    value: ProgressAction.reset,
+                    child: Text(context.tr('app.listen.reset_progress')),
+                  ),
+                ],
+                if (_sharedWork != null)
+                  PopupMenuItem<Object>(
+                    value: 'unlink',
+                    child: Text(
+                      context.tr('app.listen.unlink_menu', {
+                        'title': _sharedWork!.title,
+                      }),
+                      style: TextStyle(color: dangerColor(context)),
+                    ),
+                  ),
               ],
             ),
         ],

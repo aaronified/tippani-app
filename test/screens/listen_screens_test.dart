@@ -11,7 +11,6 @@ import 'package:tippani/screens/listen/continue_row.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
-import 'package:tippani/screens/listen/progress_actions.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
@@ -397,7 +396,7 @@ void main() {
     testWidgets('the book page has the same two in its menu', (t) async {
       await show(t, AbsBookScreen(kit: kit, itemId: 'li-1'));
       await t.pumpAndSettle();
-      await t.tap(find.byType(PopupMenuButton<ProgressAction>));
+      await t.tap(find.byType(PopupMenuButton<Object>));
       await t.pumpAndSettle();
       await t.tap(find.text('Remove from currently playing'));
       await t.pumpAndSettle();
