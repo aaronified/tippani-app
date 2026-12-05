@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import io.github.aaronified.tippani.MainActivity
 import io.github.aaronified.tippani.R
+import io.github.aaronified.tippani.listen.DownloadGraph
 import io.github.aaronified.tippani.listen.ListenGraph
 import io.github.aaronified.tippani.listen.ListenHub
 import io.github.aaronified.tippani.listen.clips.ClipGraph
@@ -71,7 +72,9 @@ object WidgetUpdater {
         val state = WidgetStateFactory.from(ListenHub.snapshot(), store.lastBook, store.account != null)
         lastState = state
         val mono = store.settings.widgetMonochrome
-        val cover = if (nowPlayingIds.isEmpty() && bookmarkIds.isEmpty()) null else WidgetCovers.get(context, state.coverUrl) { refresh(context) }
+        // A downloaded book's poster is on the phone and needs no network or sign-in; the book's own address may need both.
+        val poster = state.itemId?.let { DownloadGraph.manager(context).coverFile(it) }?.let { android.net.Uri.fromFile(it).toString() }
+        val cover = if (nowPlayingIds.isEmpty() && bookmarkIds.isEmpty()) null else WidgetCovers.get(context, poster ?: state.coverUrl) { refresh(context) }
         for (id in nowPlayingIds) {
             try {
                 mgr.updateAppWidget(id, nowPlaying(context, state, cover, mono))
