@@ -628,25 +628,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   : context.tr('app.metadata_tools.search_titles_and_creators'),
               sources: _searchSources,
               onSubmitted: (_) => _load(),
-              // the same words, in the full search page
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: context.tr('search.results.everything.label'),
-                    icon: const Icon(Ti.worldSearch),
-                    onPressed: () => openSearch(
-                      context,
-                      store: widget.store,
-                      picker: widget.picker,
-                      anthologies: widget.anthologies,
-                      lookup: widget.lookup,
-                      initial: _search.text,
-                    ),
-                  ),
-                  if (widget.embedded) _shareButton(context),
-                ],
-              ),
+              trailing: widget.embedded ? _shareButton(context) : null,
             ),
           ),
           Padding(
