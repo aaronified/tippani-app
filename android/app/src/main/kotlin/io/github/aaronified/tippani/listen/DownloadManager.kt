@@ -198,6 +198,27 @@ class DownloadManager(
 
     fun coverFile(itemId: String): File? = File(files.itemDir(itemId), COVER).takeIf { it.isFile && it.length() > 0 }
 
+    /// Fills in the poster and descriptive fields of finished downloads that lack them, such as books saved
+    /// before these were kept. Needs the server; each failure leaves that book as it was.
+    suspend fun backfill() {
+        for (r in store.all()) {
+            if (r.state != DlState.DONE || (r.details != null && coverFile(r.itemId) != null)) continue
+            try {
+                if (r.details == null) {
+                    val plan = planner(r.itemId)
+                    store.get(r.itemId)?.let { store.put(it.copy(details = plan.details)) }
+                    onChange()
+                }
+                fetchCover(r)
+                onChange()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline or signed out: try again the next time the screen opens.
+            }
+        }
+    }
+
     /// Every download record, for the browse tree's Downloads tab.
     fun records(): List<DlRecord> = store.all()
 
@@ -216,6 +237,10 @@ class DownloadManager(
             "error" to r.error?.code,
             "errorDetail" to r.detail,
             "coverPath" to coverFile(r.itemId)?.absolutePath,
+            "narrator" to r.details?.narrator.orEmpty(),
+            "series" to r.details?.series.orEmpty(),
+            "description" to r.details?.description.orEmpty(),
+            "year" to r.details?.year.orEmpty(),
         )
     }
 
@@ -263,16 +288,17 @@ class DownloadManager(
                     rec.copy(
                         title = plan.title.ifEmpty { rec.title }, author = plan.author.ifEmpty { rec.author },
                         duration = plan.duration, chapters = plan.chapters, tracks = plan.tracks,
+                        details = plan.details,
                     ),
                 )
                 store.put(rec)
                 onChange()
             }
             checkCeiling(rec)
+            fetchCover(rec)
             for (t in rec.tracks) {
                 rec = fetch(rec, t)
             }
-            fetchCover(rec)
             val last = store.get(itemId) ?: return true
             store.put(last.copy(state = DlState.DONE, error = null, detail = null, bytesDone = last.bytesTotal))
             return true

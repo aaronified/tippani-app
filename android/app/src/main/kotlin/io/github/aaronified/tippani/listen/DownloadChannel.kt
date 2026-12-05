@@ -94,6 +94,10 @@ object DownloadChannel {
                 }
             }
             "downloads" -> result.success(DownloadGraph.manager(app).snapshot())
+            "backfillDownloads" -> {
+                scope.launch { DownloadGraph.manager(app).backfill() }
+                result.success(true)
+            }
             "uploadLocalSessions" -> scope.launch {
                 result.success(try {
                     DownloadGraph.uploadSessions(app)

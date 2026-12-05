@@ -118,6 +118,37 @@ void main() {
   });
 
   group('the Downloads page', () {
+    testWidgets('asks for the missing posters when it opens', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      expect(backend.methods, contains('backfillDownloads'));
+    });
+
+    testWidgets('a finished book opens the player, paused', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [
+        {
+          ...dl(),
+          'coverPath': '/data/li-1/cover.jpg',
+          'narrator': 'Narrator N',
+        },
+      ]);
+      expect(find.text('Yuval Noah Harari · Narrator N'), findsOneWidget);
+      await t.tap(find.text('Sapiens'));
+      await t.pump();
+      final sent = backend.calls.firstWhere((c) => c.$1 == 'play').$2!;
+      expect(sent['itemId'], 'li-1');
+      expect(sent['paused'], true);
+      expect(sent['coverUrl'], 'file:///data/li-1/cover.jpg');
+    });
+
+    testWidgets('a book still coming does not open', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'downloading', done: 5, total: 50)]);
+      await t.tap(find.text('Sapiens'));
+      await t.pump();
+      expect(backend.methods, isNot(contains('play')));
+    });
+
     testWidgets('says so when there is nothing', (t) async {
       await show(t, DownloadsScreen(kit: kit));
       expect(find.text('Downloads (0)'), findsOneWidget);
@@ -142,7 +173,7 @@ void main() {
       await t.tap(find.byTooltip('Stop the download'));
       await t.pumpAndSettle();
       // asked first: nothing is stopped until it is confirmed
-      expect(backend.methods, isEmpty);
+      expect(backend.methods.where((m) => m != 'backfillDownloads'), isEmpty);
       await t.tap(find.text('Stop and remove'));
       await t.pumpAndSettle();
       expect(backend.methods.last, 'cancelDownload');
@@ -157,7 +188,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
-      expect(backend.methods, isEmpty);
+      expect(backend.methods.where((m) => m != 'backfillDownloads'), isEmpty);
     });
 
     testWidgets('a running download shows its speed in MB/s', (t) async {
@@ -200,7 +231,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
-      expect(backend.methods, isEmpty);
+      expect(backend.methods.where((m) => m != 'backfillDownloads'), isEmpty);
     });
 
     test('every problem has words', () {

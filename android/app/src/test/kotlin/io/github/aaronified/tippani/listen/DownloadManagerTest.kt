@@ -127,6 +127,37 @@ class DownloadManagerTest {
     }
 
     @Test
+    fun keepsTheDetailsWithTheDownload() = runBlocking {
+        val d = Details("Narrator N", "Saga", "About it", "1999")
+        val m = manager(mapOf("a" to plan("a", 100).copy(details = d)))
+        m.enqueue("a")
+        m.runQueue()
+        val s = m.snapshot().single()
+        assertEquals("Narrator N", s["narrator"])
+        assertEquals("Saga", s["series"])
+        assertEquals("About it", s["description"])
+        assertEquals("1999", s["year"])
+    }
+
+    @Test
+    fun backfillGivesAnOlderDownloadItsPosterAndDetails() = runBlocking {
+        val kv = MapKeyValue()
+        val d = Details("Narrator N")
+        val p = plan("a", 100).copy(details = d)
+        val m = manager(mapOf("a" to p), kv = kv)
+        m.enqueue("a")
+        m.runQueue()
+        // As a build before these were kept left it: finished, no details, no poster.
+        val store = DownloadStore(kv)
+        store.put(store.get("a")!!.copy(details = null))
+        File(root, "a/${DownloadManager.COVER}").delete()
+        assertNull(m.coverFile("a"))
+        m.backfill()
+        assertNotNull(m.coverFile("a"))
+        assertEquals("Narrator N", m.snapshot().single()["narrator"])
+    }
+
+    @Test
     fun aFileCountsOnlyAtTheReportedLength() = runBlocking {
         val p = plan("a", 5000)
         val m = manager(mapOf("a" to p))

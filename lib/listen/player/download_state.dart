@@ -18,9 +18,10 @@ class DownloadItem {
     this.tracks = 0,
     this.problem,
     this.coverPath,
+    this.narrator = '',
   });
 
-  final String itemId, title, author;
+  final String itemId, title, author, narrator;
   final DownloadStage stage;
   final int bytesDone, bytesTotal, tracks;
 
@@ -69,6 +70,7 @@ class DownloadItem {
         _ => DownloadProblem.other,
       },
       coverPath: cover.isEmpty ? null : cover,
+      narrator: _s(raw['narrator']),
     );
   }
 

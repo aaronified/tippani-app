@@ -9,6 +9,7 @@ import '../../theme/tabler.dart';
 import 'abs_cover.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
+import 'player_screen.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
 String downloadProblemToken(DownloadProblem p) => switch (p) {
@@ -21,10 +22,47 @@ String downloadProblemToken(DownloadProblem p) => switch (p) {
 
 /// "Downloads (N)": the books on this phone, each with its size, a way to stop one that is coming and to delete
 /// one that is here, and the total at the foot.
-class DownloadsScreen extends StatelessWidget {
+class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key, required this.kit});
 
   final ListenKit kit;
+
+  @override
+  State<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+/// The credit line of a download: its author and, when different, its narrator.
+String downloadCredit(DownloadItem d) {
+  final names = <String>[
+    for (final n in [d.author, d.narrator])
+      if (n.trim().isNotEmpty) n.trim(),
+  ];
+  return names.toSet().join(' · ');
+}
+
+class _DownloadsScreenState extends State<DownloadsScreen> {
+  ListenKit get kit => widget.kit;
+
+  @override
+  void initState() {
+    super.initState();
+    // Books saved before posters and details were kept get them now, if the server answers.
+    kit.player.backfillDownloads();
+  }
+
+  /// Loads the book paused and shows the player; a book still coming has nothing to play yet.
+  Future<void> _open(DownloadItem d) async {
+    if (!d.isDone) return;
+    await kit.player.play(
+      itemId: d.itemId,
+      title: d.title,
+      author: d.author,
+      coverUrl: d.coverPath == null ? null : Uri.file(d.coverPath!).toString(),
+      paused: true,
+    );
+    if (!mounted) return;
+    await openPlayer(context, kit);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +94,7 @@ class DownloadsScreen extends StatelessWidget {
                         children: [
                           for (final d in list)
                             ListTile(
+                              onTap: d.isDone ? () => _open(d) : null,
                               leading: AbsCover(
                                 uri: d.coverPath == null
                                     ? null
@@ -69,6 +108,12 @@ class DownloadsScreen extends StatelessWidget {
                               subtitle: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  if (downloadCredit(d).isNotEmpty)
+                                    Text(
+                                      downloadCredit(d),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   Text(
                                     d.isDone
                                         ? context.tr(

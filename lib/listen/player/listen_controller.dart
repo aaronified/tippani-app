@@ -246,6 +246,17 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  /// Asks the native side to fetch the poster and details of finished downloads that lack them.
+  Future<void> backfillDownloads() async {
+    try {
+      await _backend.call('backfillDownloads');
+    } on PlatformException {
+      // none
+    } on MissingPluginException {
+      // a test, or a build without downloads
+    }
+  }
+
   Future<void> download(String itemId) => _do('download', {'itemId': itemId});
   Future<void> cancelDownload(String itemId) =>
       _do('cancelDownload', {'itemId': itemId});
@@ -263,6 +274,7 @@ class ListenController extends ChangeNotifier {
     required String author,
     String? coverUrl,
     double? startSeconds,
+    bool paused = false,
   }) async {
     // the first play asks to show the notification; the book does not wait for the answer
     unawaited(_notifications.ensure());
@@ -272,6 +284,7 @@ class ListenController extends ChangeNotifier {
       'author': author,
       'coverUrl': ?coverUrl,
       'startSeconds': ?startSeconds,
+      if (paused) 'paused': true,
     });
   }
 

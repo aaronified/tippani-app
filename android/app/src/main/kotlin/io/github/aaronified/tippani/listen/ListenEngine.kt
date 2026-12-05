@@ -208,9 +208,13 @@ class ListenEngine(
 
     fun loaded(): PlayableBook? = book
 
-    fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, done: (String?) -> Unit) {
+    fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, paused: Boolean = false, done: (String?) -> Unit) {
         val current = book
         if (current != null && current.itemId == itemId) {
+            if (paused) {
+                done(null)
+                return
+            }
             if (sessionId == null) reopenSession()
             player.play()
             flushBookmarks()
@@ -242,7 +246,7 @@ class ListenEngine(
             }
             error = null
             store.lastBook = LastBook(itemId, b.title, b.author, coverUrl, from, local.duration, local.chapters, tracks, "local")
-            player.play()
+            if (paused) exo.pause() else player.play()
             flushBookmarks()
             done(null)
             return
