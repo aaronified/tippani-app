@@ -43,12 +43,18 @@ class LocalSearch {
   /// [words] with the typos in them corrected against the words of the library (the server's rules: a word of 3 to
   /// 5 letters may be 1 edit off, a longer one 2; a word that is, starts or sits inside a library word is left
   /// alone). Null when there is nothing to correct.
-  Future<String?> correctedWords(String words) async {
+  ///
+  /// [includeQuotes] false reads only the works' words, for a screen that is searching works: a word found only in a
+  /// quote would win the correction and then find no work.
+  Future<String?> correctedWords(
+    String words, {
+    bool includeQuotes = true,
+  }) async {
     final terms = searchTerms(words);
     if (terms.isEmpty) return null;
     final index = SearchVocabularyIndex.fromLibrary(
       await store.works(),
-      await store.quotes(limit: 1 << 30),
+      includeQuotes ? await store.quotes(limit: 1 << 30) : const <Quote>[],
     );
     final fixed = index.correct(terms);
     return fixed == null ? null : termsText(fixed);

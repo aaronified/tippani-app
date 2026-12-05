@@ -144,8 +144,7 @@ List<DuplicateGroup> findDuplicates(
     }
   }
   groups.sort(
-    (a, b) =>
-        _title(a.suggested.title).compareTo(_title(b.suggested.title)),
+    (a, b) => _title(a.suggested.title).compareTo(_title(b.suggested.title)),
   );
   return groups;
 }

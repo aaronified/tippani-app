@@ -34,7 +34,10 @@ void main() {
       );
       final groups = findDuplicates([a, b]);
       expect(groups, hasLength(1));
-      expect(groups.single.works.map((w) => w.id), unorderedEquals([a.id, b.id]));
+      expect(
+        groups.single.works.map((w) => w.id),
+        unorderedEquals([a.id, b.id]),
+      );
     });
 
     test('a volume number in brackets still tells two books apart', () async {

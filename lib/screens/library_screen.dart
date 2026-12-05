@@ -236,7 +236,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         works.isEmpty &&
         byWord.isNotEmpty &&
         _exactFor != _search.text) {
-      final fixed = await LocalSearch(widget.store).correctedWords(byWord);
+      final fixed = await LocalSearch(widget.store)
+          .correctedWords(byWord, includeQuotes: _mode == _Mode.quotes);
       if (fixed != null) {
         final q2 = await findQuotes(fixed);
         final w2 = await findWorks(fixed);

@@ -102,6 +102,21 @@ void main() {
       },
     );
 
+    test(
+      'a typo is corrected to a word of the works when works are searched',
+      () async {
+        await lib.addWork(const WorkDraft(title: 'The Demon-Haunted World'));
+        for (var i = 0; i < 3; i++) {
+          await lib.addQuote(QuoteDraft(text: 'He demonstrated it again $i'));
+        }
+        expect(await search.correctedWords('demkn'), 'demonstrated');
+        expect(
+          await search.correctedWords('demkn', includeQuotes: false),
+          'demon',
+        );
+      },
+    );
+
     test('scopes and filters narrow what is found', () async {
       final films = await search.search('', scope: SearchScope.movies);
       expect(films.works.single.title, 'Casablanca');

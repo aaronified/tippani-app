@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A typo in the Library search finds the work you meant: Searching works for "demkn" was corrected to a word that only appears in a quote, so no work matched and the screen said "Nothing matches". When the list shows works, the correction now chooses among the words of works only.
 - Library search box loses the globe: The globe button beside the search box opened the same full search page as the search icon in the top bar, and read as a server search. It is gone; the top bar's search icon and the Home search box still open that page.
 - Duplicates sees a format in the title: "Gardens of the Moon" and "Gardens of the Moon (Unabridged)" by the same author are now offered as one book. Words such as unabridged, audiobook, edition or illustrated, in brackets or after a dash, are ignored when comparing titles; "(Book 1)" and "(Book 2)" still count as different books.
 
