@@ -50,17 +50,36 @@ class BrowseTree(
     /// seconds, so paging does not ask the server again for each page.
     suspend fun children(parentId: String): List<Node> {
         if (parentId == BrowseIds.RECENT_ROOT) return listOfNotNull(lastBook())
-        // Offline with books on the phone: open straight on them, not on four tabs that cannot be filled (or a
-        // "Sign in" row, which is what an unreachable server looks like from here).
-        if (parentId == BrowseIds.ROOT && !online()) {
-            val held = downloads().books()
-            if (held.isNotEmpty()) return held.map { downloaded(it) }
-        }
+        // No signal, or a server that does not answer: the root IS the Downloads folder, whatever it holds, with a
+        // first row saying what is wrong. Four tabs that cannot be filled, or a "Sign in" row (which is what an
+        // unreachable server looks like from here), would hide the one thing that works.
+        if (parentId == BrowseIds.ROOT) offlineRoot()?.let { return it }
         if (!signedIn()) return if (parentId == BrowseIds.ROOT) listOf(signInNode()) else emptyList()
         return try {
             load(parentId)
         } catch (e: Unavailable) {
             listOf(if (e.signIn) signInNode() else unreachableNode())
+        }
+    }
+
+    /// The Downloads folder as the root, led by why the rest is out of reach; null when nothing is out of reach (or
+    /// the phone has no sign-in at all, where the "Sign in" row is the honest answer).
+    private suspend fun offlineRoot(): List<Node>? {
+        val why = when {
+            !online() -> Node(BrowseIds.NO_SIGNAL, labels.noSignal, labels.offlineHint, kind = NodeKind.INFO)
+            else -> when (net.gatewayReason()) {
+                GatewayReason.TIPPANI_UNREACHABLE ->
+                    Node(BrowseIds.TIPPANI_UNREACHABLE, labels.tippaniUnreachable, labels.offlineHint, kind = NodeKind.INFO)
+                GatewayReason.ABS_UNREACHABLE ->
+                    Node(BrowseIds.ABS_UNREACHABLE, labels.absUnreachable, labels.offlineHint, kind = NodeKind.INFO)
+                else -> return null
+            }
+        }
+        val held = downloads().books()
+        return listOf(why) + if (held.isEmpty()) {
+            listOf(Node(BrowseIds.NOTHING_DOWNLOADED, labels.nothingDownloaded, kind = NodeKind.INFO))
+        } else {
+            held.map { downloaded(it) }
         }
     }
 

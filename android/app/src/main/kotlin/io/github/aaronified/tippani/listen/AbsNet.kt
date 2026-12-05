@@ -111,6 +111,9 @@ class AbsNet(
     /// Whether control calls go through the Tippani server now (reads the choice when it is old).
     suspend fun viaGateway(): Boolean = gateway?.usable() == true
 
+    /// Why the gateway is not in use (see [GatewayReason]); not set up when there is no gateway.
+    suspend fun gatewayReason(): GatewayReason = gateway?.reason() ?: GatewayReason.NOT_SET_UP
+
     /// The last choice with no request, for code that cannot wait.
     fun viaGatewayCached(): Boolean = gateway?.usableCached() == true
 

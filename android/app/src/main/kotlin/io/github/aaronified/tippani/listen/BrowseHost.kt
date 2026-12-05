@@ -41,6 +41,11 @@ class ResourceLabels(private val context: Context) : BrowseLabels {
     override val signIn get() = context.getString(R.string.listen_sign_in_on_phone)
     override val unreachable get() = context.getString(R.string.listen_unreachable)
     override val unreachableHint get() = context.getString(R.string.listen_unreachable_hint)
+    override val noSignal get() = context.getString(R.string.listen_no_signal)
+    override val tippaniUnreachable get() = context.getString(R.string.listen_tippani_unreachable)
+    override val absUnreachable get() = context.getString(R.string.listen_abs_unreachable)
+    override val offlineHint get() = context.getString(R.string.listen_offline_hint)
+    override val nothingDownloaded get() = context.getString(R.string.listen_nothing_downloaded)
     override fun books(count: Int): String = context.resources.getQuantityString(R.plurals.listen_books_count, count, count)
     override fun items(count: Int): String = context.resources.getQuantityString(R.plurals.listen_items_count, count, count)
 }

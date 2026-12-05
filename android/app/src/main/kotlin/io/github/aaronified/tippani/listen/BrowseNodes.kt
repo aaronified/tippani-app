@@ -59,6 +59,11 @@ interface BrowseLabels {
     val signIn: String
     val unreachable: String
     val unreachableHint: String
+    val noSignal: String
+    val tippaniUnreachable: String
+    val absUnreachable: String
+    val offlineHint: String
+    val nothingDownloaded: String
     fun books(count: Int): String
     fun items(count: Int): String
 }
@@ -122,6 +127,10 @@ object BrowseIds {
     const val DOWNLOADS = "tab:downloads"
     const val SIGN_IN = "info:sign_in"
     const val UNREACHABLE = "info:unreachable"
+    const val NO_SIGNAL = "info:no_signal"
+    const val TIPPANI_UNREACHABLE = "info:tippani_unreachable"
+    const val ABS_UNREACHABLE = "info:abs_unreachable"
+    const val NOTHING_DOWNLOADED = "info:nothing_downloaded"
 
     const val LETTER = ":letter:"
 

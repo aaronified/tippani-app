@@ -20,6 +20,11 @@
     <string name="listen_discovery">নতুন কিছু খুঁজুন</string>
     <string name="listen_sign_in_on_phone">ফোনে সাইন ইন করুন</string>
     <string name="listen_unreachable">অডিওবুকশেলফে পৌঁছানো যাচ্ছে না</string>
+    <string name="listen_no_signal">কোনো সিগন্যাল নেই</string>
+    <string name="listen_tippani_unreachable">আপনার টিপ্পনি সার্ভারে পৌঁছানো যাচ্ছে না</string>
+    <string name="listen_abs_unreachable">আপনার টিপ্পনি সার্ভার অডিওবুকশেলফে পৌঁছাতে পারছে না</string>
+    <string name="listen_offline_hint">এই ফোনে যা আছে তা দেখানো হচ্ছে</string>
+    <string name="listen_nothing_downloaded">কিছু ডাউনলোড করা নেই</string>
     <string name="listen_unreachable_hint">ফোনের সংযোগ দেখে নিন</string>
     <plurals name="listen_books_count">
         <item quantity="one">%1$dটি বই</item>

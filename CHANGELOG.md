@@ -9,7 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
-- Android Auto with no network opens straight on your downloaded books instead of the four tabs (or a "Sign in" row). Online, nothing changes. Kotlin was not compiled or run in the session that made this: the first CI build and a drive in airplane mode are the check.
+- Android Auto opens on the Downloads folder, whatever it holds, when there is no signal, your Tippani server does not answer, or it cannot reach Audiobookshelf. A first row says which; then your downloaded books, or "Nothing downloaded". Online and reachable, nothing changes. Kotlin was not compiled or run in the session that made this: the first CI build and a drive in airplane mode are the check.
 - Checks has a Duplicates tab: works with the same title and author (typed in, imported or mirrored from Audiobookshelf), each pair with what it holds and a Merge into the one you choose (ADR-0062).
 - Duplicates also finds a title spelt two ways ("Karamazov" and "Karamasov" by the same author) and never pairs volumes that differ in a number. "Not duplicates" keeps a pair off the list until another work joins it.
 - Merging works in a selection now keeps the audiobook of the merged-in work and its cover when the kept one has none; before, the audiobook link was lost.
