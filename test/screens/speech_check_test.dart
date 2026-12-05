@@ -288,6 +288,31 @@ void main() {
       expect(text('online service answered no match'), findsOneWidget);
     });
 
+    testWidgets('refused by Android: the fix opens the app settings', (
+      t,
+    ) async {
+      await kit.prefs.setAllowOnlineSpeech(true);
+      await kit.prefs.setSpeechResult(
+        SpeechRoute.online,
+        SpeechCheckResult(
+          ok: false,
+          at: DateTime(2026, 12, 6),
+          error: 'permission',
+        ),
+      );
+      await show(t);
+      await t.tap(find.text('Open Android settings'));
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('openAppSettings'));
+    });
+
+    testWidgets('any other failure offers no settings button', (t) async {
+      await kit.prefs.setAllowOnlineSpeech(true);
+      await kit.prefs.setSpeechResult(SpeechRoute.online, _res(false));
+      await show(t);
+      expect(find.text('Open Android settings'), findsNothing);
+    });
+
     testWidgets('online success reads Works', (t) async {
       await kit.prefs.setAllowOnlineSpeech(true);
       backend.speechTestMaps['online'] = {

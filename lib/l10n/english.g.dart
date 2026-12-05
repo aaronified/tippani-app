@@ -1759,6 +1759,7 @@ const Map<String, String> englishTokens = {
   'app.speech.allowed_off': 'Allowed: off',
   'app.speech.allowed_on': 'Allowed: on',
   'app.speech.btn_allow_online': 'Allow online',
+  'app.speech.btn_app_settings': 'Open Android settings',
   'app.speech.btn_cancel_download': 'Cancel',
   'app.speech.btn_check_again': 'Check again',
   'app.speech.btn_download': 'Download',

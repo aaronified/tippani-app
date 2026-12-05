@@ -12,6 +12,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - One search box finds everything: The Library box now also offers the people and the tags your words name, as buttons under it. The separate search page, the globe beside the box and the search icon in the top bar are gone; the search box on Home opens the Library and searches there.
 - A quote on its own is headed by who said it: On the Quotes board, a quote that is from no work now shows the speaker's round portrait and name at the top, with the place and the date under it, instead of the "Note" badge. The speaker chip under the words is gone, since the name is said once; pressing the header does what the chip did. A quote with no speaker keeps the "Note" header.
 
+- Speech check links to the microphone setting: When the online test fails because Android has not allowed speech recognition, the card offers "Open Android settings", which opens Tippani's page there.
 - A download keeps its poster and details: A book saved for offline listening now stores its poster, narrator, series, description and year, and Downloads shows the narrator beside the author. Books saved before this get them the next time Downloads opens with the server reachable. Tapping a finished download opens the player with that book loaded and paused.
 
 ### Fixed

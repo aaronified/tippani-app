@@ -252,8 +252,13 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
         ),
       ],
       result: _result(context, SpeechRoute.online, saved),
-      fixLabel: allowed ? null : context.tr('app.speech.btn_allow_online'),
-      onFix: _allowOnline,
+      // Allowed in the app but refused by Android: the switch is in Android's settings, not here.
+      fixLabel: !allowed
+          ? context.tr('app.speech.btn_allow_online')
+          : saved != null && !saved.ok && saved.error == 'permission'
+          ? context.tr('app.speech.btn_app_settings')
+          : null,
+      onFix: allowed ? widget.kit.player.openAppSettings : _allowOnline,
       testLabel: context.tr(
         saved == null ? 'app.speech.btn_test' : 'app.speech.btn_test_again',
       ),
