@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-05
+
 ### Changed
 
 - The Stack and Show-as buttons on the Library toolbar, and the favourite heart on a work, draw their icons in the same light colour as every other glyph instead of near-black on purple.
