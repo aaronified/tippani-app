@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -261,6 +262,7 @@ class ListenEngine(
                 attach(b, p.sessionId, from)
                 error = null
                 store.lastBook = LastBook(itemId, title, author, coverUrl, from, p.duration, p.chapters, p.tracks, p.playMethod)
+                keepForContinuing(itemId)
                 player.play()
                 flushBookmarks()
                 loadBookmarks(itemId)
@@ -272,6 +274,23 @@ class ListenEngine(
             } finally {
                 opening = false
             }
+        }
+    }
+
+    /// Saves the poster and details of the book being continued, off the main thread; the widget redraws with it.
+    /// A downloaded book already has both on disk.
+    private fun keepForContinuing(itemId: String) {
+        if (downloads.localBook(itemId) != null) return
+        scope.launch {
+            val kept = try {
+                withContext(Dispatchers.IO) { ContinueCache.refresh(context, itemId) }
+                true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (kept) io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(context)
         }
     }
 
@@ -543,6 +562,7 @@ class ListenEngine(
         return try {
             attach(b, null, SyncRules.startPosition(lb.position, lb.duration))
             exo.pause()
+            if (!local) keepForContinuing(lb.itemId)
             true
         } catch (e: AbsError) {
             false
