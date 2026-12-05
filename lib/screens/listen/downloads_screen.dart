@@ -57,7 +57,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       itemId: d.itemId,
       title: d.title,
       author: d.author,
-      coverUrl: d.coverPath == null ? null : Uri.file(d.coverPath!).toString(),
+      coverUrl: switch (kit.player.posterOf(d.itemId)) {
+        final path? => Uri.file(path).toString(),
+        null => null,
+      },
       paused: true,
     );
     if (!mounted) return;
@@ -96,9 +99,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                             ListTile(
                               onTap: d.isDone ? () => _open(d) : null,
                               leading: AbsCover(
-                                uri: d.coverPath == null
-                                    ? null
-                                    : Uri.file(d.coverPath!),
+                                uri: switch (kit.player.posterOf(d.itemId)) {
+                                  final path? => Uri.file(path),
+                                  null => null,
+                                },
                               ),
                               title: Text(
                                 d.title,

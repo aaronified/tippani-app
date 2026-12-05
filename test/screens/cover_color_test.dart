@@ -112,10 +112,18 @@ void main() {
     });
 
     test('accents are dark and held down in saturation', () {
-      for (final c in PosterTint.fallback.accents) {
+      for (final c in PosterTint.fallback.accents(light: false)) {
         final hsl = HSLColor.fromColor(c);
         expect(hsl.lightness, closeTo(0.32, 0.01));
         expect(hsl.saturation, lessThanOrEqualTo(0.56));
+      }
+    });
+
+    test('on a light surface they are light', () {
+      for (final c in PosterTint.fallback.accents(light: true)) {
+        final hsl = HSLColor.fromColor(c);
+        expect(hsl.lightness, closeTo(0.8, 0.01));
+        expect(hsl.saturation, lessThanOrEqualTo(0.61));
       }
     });
   });

@@ -33,7 +33,6 @@ Map<String, Object?> dl({
   'bytesPerSecond': rate,
   'tracks': 1,
   'error': error,
-  'coverPath': null,
 };
 
 void main() {
@@ -134,14 +133,14 @@ void main() {
     });
 
     testWidgets('a finished book opens the player, paused', (t) async {
+      backend.posterMap = {'li-1': '/data/li-1/cover.jpg'};
       await show(t, DownloadsScreen(kit: kit));
       await pushDownloads(t, [
-        {
-          ...dl(),
-          'coverPath': '/data/li-1/cover.jpg',
-          'narrator': 'Narrator N',
-        },
+        {...dl(), 'narrator': 'Narrator N'},
       ]);
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       expect(find.text('Yuval Noah Harari · Narrator N'), findsOneWidget);
       await t.tap(find.text('Sapiens'));
       await t.pump();

@@ -323,6 +323,37 @@ void main() {
       await t.tap(find.byTooltip('Pause'));
       expect(backend.methods.last, 'pause');
     });
+
+    testWidgets('reads dark on a light theme and light on a dark one', (
+      t,
+    ) async {
+      Future<Color?> authorColour(ThemeMode mode) async {
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.pumpWidget(
+          L10nScope(
+            l10n: L10n(deviceLanguage: 'en'),
+            child: MaterialApp(
+              theme: ThemeData.light(),
+              darkTheme: ThemeData.dark(),
+              themeMode: mode,
+              home: Scaffold(body: MiniPlayer(kit: kit)),
+            ),
+          ),
+        );
+        await loaded(t);
+        // the theme change is animated
+        await t.pump(const Duration(seconds: 1));
+        final author = t.widget<Text>(find.text('Yuval Noah Harari').first);
+        addTearDown(() => t.pumpWidget(const SizedBox()));
+        return author.style?.color;
+      }
+
+      final onLight = await authorColour(ThemeMode.light);
+      expect(onLight!.computeLuminance(), lessThan(0.2));
+      final onDark = await authorColour(ThemeMode.dark);
+      expect(onDark!.computeLuminance(), greaterThan(0.5));
+    });
   });
 
   group('the mini player layout', () {
@@ -430,6 +461,19 @@ void main() {
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
       expect(find.text('Resume at 0:30'), findsOneWidget);
+    });
+
+    testWidgets('a poster the phone has is drawn from disk', (t) async {
+      backend.posterMap = {'li-1': '/data/li-1/cover.jpg'};
+      await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
+      await t.pumpAndSettle();
+      backend.pushDownloads(const []);
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump();
+      final image = t.widget<Image>(find.byType(Image).first);
+      expect((image.image as ResizeImage).imageProvider, isA<FileImage>());
     });
 
     testWidgets('is nothing when signed out', (t) async {

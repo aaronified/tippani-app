@@ -100,10 +100,16 @@ class PosterTint {
 
   final List<TintHue> hues;
 
-  /// Dark accents, one a hue: the saturation held down and the lightness low, so none of them shouts.
-  List<Color> get accents => [
+  /// One accent a hue, the saturation held down so none of them shouts: dark ones (lightness .32) for a dark
+  /// surface, light ones (.80) for a light surface.
+  List<Color> accents({required bool light}) => [
     for (final h in hues)
-      HSLColor.fromAHSL(1, h.hue, math.min(h.saturation, 0.55), 0.32).toColor(),
+      HSLColor.fromAHSL(
+        1,
+        h.hue,
+        math.min(h.saturation, light ? 0.6 : 0.55),
+        light ? 0.8 : 0.32,
+      ).toColor(),
   ];
 
   /// Picks the hues of [rgba] (four bytes a pixel): twelve 30-degree buckets, near-black, near-white and grey

@@ -236,7 +236,6 @@ class DownloadManager(
             "tracks" to r.tracks.size,
             "error" to r.error?.code,
             "errorDetail" to r.detail,
-            "coverPath" to coverFile(r.itemId)?.absolutePath,
             "narrator" to r.details?.narrator.orEmpty(),
             "series" to r.details?.series.orEmpty(),
             "description" to r.details?.description.orEmpty(),

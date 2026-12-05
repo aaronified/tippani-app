@@ -48,8 +48,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
     });
   }
 
-  /// The plum-tinted dark surface the glows sit on.
-  static const _surface = Color(0xFF342838);
+  /// The plum-tinted surface the glows sit on: dark in the dark theme, a pale plum in the light one.
+  static const _surfaceDark = Color(0xFF342838);
+  static const _surfaceLight = Color(0xFFECE2EE);
+  static const _inkLight = Color(0xFF1D1A20);
 
   /// The faint colour of the poster: three dark accents as soft glows in different corners, none stronger than
   /// half, fading to nothing, so the bar reads as one surface with uneven light in it.
@@ -58,8 +60,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
     Alignment(0.1, 1.9),
     Alignment(1.1, -0.64),
   ];
-  Widget _glows() {
-    final accents = _tint.accents;
+  Widget _glows(bool light) {
+    final accents = _tint.accents(light: light);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -90,6 +92,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final s = kit.player.state;
         if (s == null) return const SizedBox.shrink();
         _readColour(s.coverUrl);
+        final light = Theme.of(context).brightness == Brightness.light;
+        final ink = light ? _inkLight : absFg;
         final ch = s.chapter;
         final prefs = kit.prefs;
         final pos = kit.player.position;
@@ -142,10 +146,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     children: [
                       Positioned.fill(
                         child: ColoredBox(
-                          color: _surface.withValues(alpha: 0.72),
+                          color: (light ? _surfaceLight : _surfaceDark)
+                              .withValues(alpha: 0.72),
                         ),
                       ),
-                      Positioned.fill(child: _glows()),
+                      Positioned.fill(child: _glows(light)),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
                         // one block: a row (cover, title and author, the three buttons) on one middle line, then the times and
@@ -188,8 +193,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         child: AbsMarquee(
                                           text: title,
                                           center: false,
-                                          style: const TextStyle(
-                                            color: absFg,
+                                          style: TextStyle(
+                                            color: ink,
                                             fontSize: 13.6,
                                             height: 1.5,
                                           ),
@@ -200,7 +205,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: absFg.withValues(alpha: 0.75),
+                                          color: ink.withValues(
+                                            alpha: light ? 0.7 : 0.75,
+                                          ),
                                           fontSize: 12,
                                           height: 1.2,
                                         ),
@@ -211,6 +218,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                 const SizedBox(width: 8),
                                 jump(
                                   JumpIcon(
+                                    color: ink,
                                     seconds: prefs.jumpBack,
                                     forward: false,
                                   ),
@@ -240,6 +248,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                 ),
                                 jump(
                                   JumpIcon(
+                                    color: ink,
                                     seconds: prefs.jumpForward,
                                     forward: true,
                                   ),
@@ -254,8 +263,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(clock(elapsed), style: absTime),
-                                Text('-${clock(remaining)}', style: absTime),
+                                Text(
+                                  clock(elapsed),
+                                  style: absTime.copyWith(color: ink),
+                                ),
+                                Text(
+                                  '-${clock(remaining)}',
+                                  style: absTime.copyWith(color: ink),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 2),
@@ -264,6 +279,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                   ? 0
                                   : (inBar / length).clamp(0.0, 1.0),
                               ready: local ? 1 : 0,
+                              cursor: ink,
                             ),
                           ],
                         ),
@@ -305,7 +321,10 @@ class JumpIcon extends StatelessWidget {
     required this.seconds,
     required this.forward,
     this.size = IconSizes.feature,
+    this.color = absFg,
   });
+
+  final Color color;
 
   final int seconds;
   final bool forward;
@@ -323,7 +342,7 @@ class JumpIcon extends StatelessWidget {
             Icon(
               forward ? Ti.rotateClockwise : Ti.rotate,
               size: size,
-              color: absFg,
+              color: color,
             ),
             Padding(
               // the arrowhead takes the top of the ring, so the number sits a little low
@@ -331,7 +350,7 @@ class JumpIcon extends StatelessWidget {
               child: Text(
                 '$seconds',
                 style: TextStyle(
-                  color: absFg,
+                  color: color,
                   fontSize: size * 0.34,
                   fontWeight: FontWeight.w700,
                   height: 1,
