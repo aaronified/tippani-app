@@ -26,6 +26,23 @@ void main() {
   }) => store.addWork(WorkDraft(title: title, creator: creator, kind: kind));
 
   group('finding duplicates', () {
+    test('a format or printing in brackets is not part of the title', () async {
+      final a = await add('Gardens of the Moon', creator: 'Steven Erikson');
+      final b = await add(
+        'Gardens of the Moon (Unabridged)',
+        creator: 'Steven Erikson',
+      );
+      final groups = findDuplicates([a, b]);
+      expect(groups, hasLength(1));
+      expect(groups.single.works.map((w) => w.id), unorderedEquals([a.id, b.id]));
+    });
+
+    test('a volume number in brackets still tells two books apart', () async {
+      final a = await add('Foo (Book 1)', creator: 'Ann Author');
+      final b = await add('Foo (Book 2)', creator: 'Ann Author');
+      expect(findDuplicates([a, b]), isEmpty);
+    });
+
     test('the same title and first author, however it is written', () async {
       final a = await add('The Hobbit', creator: 'J. R. R. Tolkien');
       final b = await add('Hobbit', creator: 'Tolkien J. R. R.');

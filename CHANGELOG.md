@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Duplicates sees a format in the title: "Gardens of the Moon" and "Gardens of the Moon (Unabridged)" by the same author are now offered as one book. Words such as unabridged, audiobook, edition or illustrated, in brackets or after a dash, are ignored when comparing titles; "(Book 1)" and "(Book 2)" still count as different books.
+
 ## [0.16.0] - 2026-12-05
 
 ### Changed
