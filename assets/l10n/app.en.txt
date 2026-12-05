@@ -1930,3 +1930,4 @@ app.duplicates.quotes = {n} quotes
 app.duplicates.audiobook = Audiobook
 app.duplicates.file = Book file
 app.duplicates.video = Video
+app.duplicates.not_duplicates = Not duplicates

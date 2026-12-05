@@ -8,4 +8,9 @@
 2. **Checks has a Duplicates tab** (`lib/screens/duplicates_tab.dart`), on the phone, with no server call. `findDuplicates` groups works of one family (books together, films, shows and games together) by title and first author, using the mirror's own matching (`match.dart`). A work with no author joins the one author its title has, and is not guessed among several. Sources need no code of their own: a work from Audiobookshelf, an import or the keyboard is a work, and a future Grimmory book will be one.
 3. **The survivor is suggested, never imposed:** most quotes, then most editions, then the oldest. Each group is radio rows; pressing Merge asks first (danger style, ADR-0060) and merges into the chosen row.
 
-**Not done.** "Not a duplicate" is not remembered, so a false pair stays listed. Matching is exact on normalised title, so a spelling variant is not found; the FTS5 index (ADR-0061) could widen it. A work held on the server but not on the phone is not compared.
+4. **A spelling variant is found.** Two titles one slip apart (one edit under 12 letters, two beyond; none under 5) are the same title when the first author agrees. Titles that differ in a number are volumes and never match.
+5. **"Not duplicates" is remembered** on the phone (`DismissedDuplicates`, keyed by the works in the group). A group that gains a work is asked about again.
+
+**Not a gap.** A work held only on the server is compared once the phone has it: every sync pulls all books and movies (`PullSync`), so the phone's library is the server's. The server's own duplicate finder (`/metadata/duplicates`) stays on the metadata tools.
+
+**Not done.** The FTS5 index is not used here; edit distance over normalised titles needs no index.

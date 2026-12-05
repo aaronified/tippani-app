@@ -1,11 +1,10 @@
 import '../listen/mirror/edition_store.dart';
 import '../listen/mirror/match.dart';
+import '../search/typo_correct.dart' show editDistance;
 import '../sync/fingerprint.dart' show realmOfKind;
 import 'models.dart';
 
-/// Works that look like one thing held twice: the same title (and first author, when both have one) among books,
-/// or among films, shows and games. A work with no author joins the one author its title has; where its title has
-/// several authors it cannot say which, so it is not offered. Pure, so every rule is tested.
+/// Works that look like one thing held twice. Pure, so every rule is tested.
 class DuplicateGroup {
   const DuplicateGroup(this.works, this.suggested);
 
@@ -19,43 +18,105 @@ class DuplicateGroup {
     for (final w in works)
       if (w.id != suggested.id) w,
   ];
+
+  /// What "not duplicates" is remembered by: the works in the group. A group that gains a work is a new question.
+  String get key => ([for (final w in works) w.id]..sort()).join(',');
 }
 
+/// How many edits apart two normalised titles may be and still be one book spelt two ways: none under 5 letters,
+/// one under 12, two beyond.
+int _budget(int shorter) => shorter < 5
+    ? 0
+    : shorter < 12
+    ? 1
+    : 2;
+
+String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
+
+/// Two normalised titles that are the same or one slip apart. Titles that differ in a number are volumes ("Book 1",
+/// "Book 2"), never a slip.
+bool titlesNear(String a, String b) {
+  if (a == b) return true;
+  if (a.isEmpty || b.isEmpty || _digits(a) != _digits(b)) return false;
+  final budget = _budget(a.length < b.length ? a.length : b.length);
+  if (budget == 0) return false;
+  return editDistance(a.runes.toList(), b.runes.toList(), budget, false) <=
+      budget;
+}
+
+/// Groups of works of one family (books together; films, shows and games together) with the same title, or a
+/// title one slip apart, and the same first author. A work with no author joins the one author its title has, and
+/// is not guessed among several. [dismissed] holds the [DuplicateGroup.key]s the reader said are not duplicates.
+///
 /// [editions] says which forms of each work a source holds, so a work with an audiobook is kept in preference to a
 /// bare one with the same number of quotes.
 List<DuplicateGroup> findDuplicates(
   List<Work> works, {
   Map<int, int> quoteCounts = const {},
   Map<int, List<Edition>> editions = const {},
+  Set<String> dismissed = const {},
 }) {
-  final byTitle = <String, List<Work>>{};
+  final byRealm = <Object, List<Work>>{};
   for (final w in works) {
-    final t = normalise(w.title);
-    if (t.isEmpty) continue;
-    byTitle.putIfAbsent('${realmOfKind(w.kind)}\u0000$t', () => []).add(w);
+    if (normalise(w.title).isEmpty) continue;
+    byRealm.putIfAbsent(realmOfKind(w.kind), () => []).add(w);
   }
   final groups = <DuplicateGroup>[];
-  for (final bucket in byTitle.values) {
-    if (bucket.length < 2) continue;
-    final byAuthor = <String, List<Work>>{};
-    final bare = <Work>[];
-    for (final w in bucket) {
-      final a = firstCreator(w.creator);
-      if (a.isEmpty) {
-        bare.add(w);
-      } else {
-        byAuthor.putIfAbsent(a, () => []).add(w);
+  for (final family in byRealm.values) {
+    final title = {for (final w in family) w.id: normalise(w.title)};
+    final author = {for (final w in family) w.id: firstCreator(w.creator)};
+    final parent = {for (final w in family) w.id: w.id};
+    int find(int x) {
+      while (parent[x] != x) {
+        parent[x] = parent[parent[x]!]!;
+        x = parent[x]!;
+      }
+      return x;
+    }
+
+    void join(int a, int b) => parent[find(a)] = find(b);
+
+    bool near(Work a, Work b) {
+      final x = title[a.id]!, y = title[b.id]!;
+      if ((x.length - y.length).abs() > 2) return false;
+      return titlesNear(x, y);
+    }
+
+    final named = [
+      for (final w in family)
+        if (author[w.id]!.isNotEmpty) w,
+    ];
+    final bare = [
+      for (final w in family)
+        if (author[w.id]!.isEmpty) w,
+    ];
+    for (var i = 0; i < named.length; i++) {
+      for (var j = i + 1; j < named.length; j++) {
+        if (author[named[i].id] == author[named[j].id] &&
+            near(named[i], named[j])) {
+          join(named[i].id, named[j].id);
+        }
       }
     }
-    final clusters = <List<Work>>[...byAuthor.values];
-    if (bare.isNotEmpty) {
-      if (clusters.isEmpty) {
-        clusters.add(bare);
-      } else if (clusters.length == 1) {
-        clusters.single.addAll(bare);
+    // a work with no author goes to the only group of authored works its title fits, else only to its own kind
+    for (final b in bare) {
+      final roots = {
+        for (final n in named)
+          if (near(b, n)) find(n.id),
+      };
+      if (roots.length == 1) {
+        join(b.id, roots.single);
+      } else if (roots.isEmpty) {
+        for (final o in bare) {
+          if (o.id != b.id && near(b, o)) join(b.id, o.id);
+        }
       }
     }
-    for (final c in clusters) {
+    final clusters = <int, List<Work>>{};
+    for (final w in family) {
+      clusters.putIfAbsent(find(w.id), () => []).add(w);
+    }
+    for (final c in clusters.values) {
       if (c.length < 2) continue;
       final ranked = [...c]
         ..sort((a, b) {
@@ -66,7 +127,8 @@ List<DuplicateGroup> findDuplicates(
           );
           return e != 0 ? e : a.id.compareTo(b.id);
         });
-      groups.add(DuplicateGroup(ranked, ranked.first));
+      final g = DuplicateGroup(ranked, ranked.first);
+      if (!dismissed.contains(g.key)) groups.add(g);
     }
   }
   groups.sort(

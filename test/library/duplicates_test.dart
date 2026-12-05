@@ -35,6 +35,37 @@ void main() {
       expect(g.single.works.map((w) => w.id).toSet(), {a.id, b.id});
     });
 
+    test('a title one slip apart is found, with the same author', () async {
+      await add('The Brothers Karamazov', creator: 'Dostoevsky');
+      await add('The Brothers Karamasov', creator: 'Dostoevsky');
+      await add('Brothers Karamasov', creator: 'Somebody Else');
+      expect(findDuplicates(await store.works()), hasLength(1));
+    });
+
+    test('a short title must match exactly', () async {
+      await add('Dune', creator: 'Frank Herbert');
+      await add('Dunk', creator: 'Frank Herbert');
+      expect(findDuplicates(await store.works()), isEmpty);
+    });
+
+    test('volumes that differ in a number are not a slip', () async {
+      await add('Foundation 1', creator: 'Asimov');
+      await add('Foundation 2', creator: 'Asimov');
+      expect(findDuplicates(await store.works()), isEmpty);
+    });
+
+    test('a group the reader dismissed stays away until it grows', () async {
+      await add('Walden', creator: 'Thoreau');
+      await add('Walden', creator: 'Thoreau');
+      final key = findDuplicates(await store.works()).single.key;
+      expect(findDuplicates(await store.works(), dismissed: {key}), isEmpty);
+      await add('Walden', creator: 'Thoreau');
+      expect(
+        findDuplicates(await store.works(), dismissed: {key}),
+        hasLength(1),
+      );
+    });
+
     test('another author is another book', () async {
       await add('Walden', creator: 'Thoreau');
       await add('Walden', creator: 'Somebody Else');

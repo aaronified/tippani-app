@@ -1005,6 +1005,7 @@ const Map<String, String> englishTokens = {
   'app.duplicates.merge': 'Merge into the chosen one',
   'app.duplicates.none': 'No duplicates',
   'app.duplicates.none_hint': 'No two works on this phone share a title and author.',
+  'app.duplicates.not_duplicates': 'Not duplicates',
   'app.duplicates.quotes': '{n} quotes',
   'app.duplicates.tab': 'Duplicates',
   'app.duplicates.video': 'Video',

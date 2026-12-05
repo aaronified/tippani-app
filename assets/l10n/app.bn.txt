@@ -1927,3 +1927,4 @@ app.duplicates.quotes = {n}টি উদ্ধৃতি
 app.duplicates.audiobook = অডিওবই
 app.duplicates.file = বইয়ের ফাইল
 app.duplicates.video = ভিডিও
+app.duplicates.not_duplicates = একই নয়

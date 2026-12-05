@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/listen/listen_scope.dart';
@@ -13,6 +14,7 @@ void main() {
   late MemoryEditionStore editions;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     library = MemoryLibrary();
     editions = MemoryEditionStore();
   });
@@ -37,6 +39,20 @@ void main() {
     await library.addWork(const WorkDraft(title: 'Walden', creator: 'Thoreau'));
     await open(t);
     expect(find.text('No duplicates'), findsOneWidget);
+  });
+
+  testWidgets('"Not duplicates" removes the pair and keeps both works', (
+    t,
+  ) async {
+    final a = await library.addWork(const WorkDraft(title: 'Walden'));
+    final b = await library.addWork(const WorkDraft(title: 'Walden'));
+    await open(t);
+    expect(find.text('Merge into the chosen one'), findsOneWidget);
+    await t.tap(find.text('Not duplicates').last);
+    await t.pumpAndSettle();
+    expect(find.text('No duplicates'), findsOneWidget);
+    expect(await library.work(a.id), isNotNull);
+    expect(await library.work(b.id), isNotNull);
   });
 
   testWidgets('lists a pair, and merging keeps the chosen one', (t) async {

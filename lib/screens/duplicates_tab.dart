@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../library/bulk_ops.dart';
+import '../library/dismissed_duplicates.dart';
 import '../library/duplicates.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -32,6 +33,7 @@ Future<List<DuplicateGroup>> _groups(
     works,
     quoteCounts: await store.quoteCounts(),
     editions: eds,
+    dismissed: await DismissedDuplicates.load(),
   );
 }
 
@@ -101,6 +103,12 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
     await _load();
   }
 
+  Future<void> _notDuplicates(DuplicateGroup g) async {
+    await DismissedDuplicates.add(g.key);
+    widget.onChanged?.call();
+    await _load();
+  }
+
   String _holds(Work w) {
     final n = _quotes[w.id] ?? 0;
     final kinds = {
@@ -160,13 +168,22 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                       ],
                     ),
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: OutlinedButton(
-                      style: dangerOutlinedStyle(context),
-                      onPressed: () => _merge(g),
-                      child: Text(context.tr('app.duplicates.merge')),
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => _notDuplicates(g),
+                        child: Text(
+                          context.tr('app.duplicates.not_duplicates'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        style: dangerOutlinedStyle(context),
+                        onPressed: () => _merge(g),
+                        child: Text(context.tr('app.duplicates.merge')),
+                      ),
+                    ],
                   ),
                 ],
               ),
