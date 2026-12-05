@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Checks has a Duplicates tab: works with the same title and author (typed in, imported or mirrored from Audiobookshelf), each pair with what it holds and a Merge into the one you choose (ADR-0062).
+- Merging works in a selection now keeps the audiobook of the merged-in work and its cover when the kept one has none; before, the audiobook link was lost.
 - A book you paused on this phone, when the server holds a place more than 30 seconds ahead (you listened on another device), offers "Jump to 10:00, where you stopped on another device" under Play. It never moves by itself and never interrupts a playing book.
 - A search that finds nothing as typed but finds something once its slips are mended now shows two lines you can press: "Showing results for" the mended word (press it to put it in the box) and "Search instead for" what you typed (press it to see that search as typed). The Library box and the Search page both do it.
 - Searching your library reads a search index (FTS5): the phone now carries its own SQLite, because Android's has no FTS5, and the first start after this update builds the index from your quotes and works. Results are the same as before, from an index, and a word of one or two letters is read from the rows as before. Your library stays where it was. Not tried on a real phone yet: watch the first start (ADR-0061).

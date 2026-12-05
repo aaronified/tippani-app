@@ -9,7 +9,9 @@ import '../imports/import_service.dart';
 import '../imports/markdown_import.dart';
 import '../library/library_store.dart';
 import '../sync/auto_sync.dart';
+import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
+import 'duplicates_tab.dart';
 import 'listen/bookmarks_waiting_row.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
@@ -42,16 +44,27 @@ class ChecksScreen extends StatefulWidget {
 class _ChecksScreenState extends State<ChecksScreen> {
   int _pending = 0;
   CheckCounts _counts = const CheckCounts();
+  int _duplicates = 0;
 
   bool get _server => widget.imports?.available == true;
 
   @override
-  void initState() {
-    super.initState();
-    _refreshCounts();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_counted) {
+      _counted = true;
+      _refreshCounts();
+    }
   }
 
+  bool _counted = false;
+
   Future<void> _refreshCounts() async {
+    final lib = widget.library;
+    if (lib != null) {
+      final n = await countDuplicates(lib, ListenScope.of(context)?.editions);
+      if (mounted) setState(() => _duplicates = n);
+    }
     try {
       if (_server) {
         final p = await widget.imports!.pending();
@@ -112,6 +125,13 @@ class _ChecksScreenState extends State<ChecksScreen> {
         ),
       ],
     ];
+    final lib = widget.library;
+    if (lib != null) {
+      tabs.add((
+        _tab(context.tr('app.duplicates.tab'), _duplicates),
+        DuplicatesTab(library: lib, onChanged: _refreshCounts),
+      ));
+    }
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(

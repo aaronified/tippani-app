@@ -17,6 +17,7 @@ import 'library_widgets.dart';
 import '../tags/tag_service.dart';
 import 'quote_form_screen.dart';
 import '../people/people_directory.dart';
+import '../listen/listen_scope.dart';
 import '../widgets/did_you_mean.dart';
 import '../widgets/token_search.dart';
 import 'tags_screen.dart';
@@ -502,6 +503,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ).bar(context)
             : WorkBulkActions(
                 store: widget.store,
+                editions: ListenScope.of(context)?.editions,
                 works: chosenWorks,
                 all: _works,
                 done: _bulkDone,

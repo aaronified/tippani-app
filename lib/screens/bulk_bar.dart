@@ -5,6 +5,7 @@ import '../theme/danger.dart';
 import '../anthologies/anthologies.dart';
 import '../l10n/l10n.dart';
 import '../library/bulk_ops.dart';
+import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
@@ -416,16 +417,18 @@ class WorkBulkActions {
     required this.works,
     required this.all,
     required this.done,
+    this.editions,
   });
 
   final LibraryStore store;
+  final EditionStore? editions;
   final List<Work> works;
 
   /// Every work the list holds, for choosing what to merge into.
   final List<Work> all;
   final VoidCallback done;
 
-  BulkOps get _ops => BulkOps(store);
+  BulkOps get _ops => BulkOps(store, editions: editions);
 
   List<Widget> bar(BuildContext context) => [
     IconButton(
