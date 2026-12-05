@@ -479,6 +479,8 @@ class DownloadManager(
         val dir = files.itemDir(rec.itemId)
         val final = File(dir, COVER)
         if (final.isFile && final.length() > 0) return
+        // The cover comes before the audio, so the folder may not exist yet.
+        dir.mkdirs()
         val part = File(dir, "$COVER.part")
         try {
             transport.get("/api/items/${rec.itemId}/cover", 0).use { r ->
