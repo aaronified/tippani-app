@@ -70,4 +70,53 @@ void main() {
       );
     });
   });
+
+  group('the tint behind the mini player', () {
+    List<int> red = [200, 40, 40, 255], blue = [40, 60, 200, 255];
+    List<int> green = [40, 200, 70, 255];
+
+    test('three well-spread hues come out, the commonest first', () {
+      final t = PosterTint.ofPixels(
+        px([
+          for (var i = 0; i < 6; i++) red,
+          for (var i = 0; i < 3; i++) blue,
+          green,
+        ]),
+      );
+      expect(t.hues.length, 3);
+      expect(t.hues.first.hue, closeTo(0, 1));
+      expect(t.hues[1].hue, closeTo(231, 2));
+      expect(t.hues[2].hue, closeTo(133, 2));
+    });
+
+    test('black, white and grey leave nothing, so the fallback is used', () {
+      final t = PosterTint.ofPixels(
+        px([
+          [0, 0, 0, 255],
+          [255, 255, 255, 255],
+          [128, 128, 128, 255],
+        ]),
+      );
+      expect(t.hues.map((h) => h.hue), [35, 215, 320]);
+    });
+
+    test('two near hues are one pick, and the fallback fills the rest', () {
+      final t = PosterTint.ofPixels(
+        px([
+          red,
+          [200, 70, 40, 255],
+        ]),
+      );
+      expect(t.hues.length, 3);
+      expect(t.hues.first.hue, lessThan(30));
+    });
+
+    test('accents are dark and held down in saturation', () {
+      for (final c in PosterTint.fallback.accents) {
+        final hsl = HSLColor.fromColor(c);
+        expect(hsl.lightness, closeTo(0.32, 0.01));
+        expect(hsl.saturation, lessThanOrEqualTo(0.56));
+      }
+    });
+  });
 }

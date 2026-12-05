@@ -26,9 +26,10 @@ class MiniPlayer extends StatefulWidget {
 }
 
 class _MiniPlayerState extends State<MiniPlayer> {
-  static const double _radius = 20;
+  static const double _radius = 22;
 
   CoverColor _cover = CoverColor.fallback;
+  PosterTint _tint = PosterTint.fallback;
   String _coverFor = '';
 
   void _readColour(String url) {
@@ -36,11 +37,48 @@ class _MiniPlayerState extends State<MiniPlayer> {
     _coverFor = url;
     if (url.isEmpty) {
       _cover = CoverColor.fallback;
+      _tint = PosterTint.fallback;
       return;
     }
     CoverColor.ofUrl(url).then((c) {
       if (mounted && _coverFor == url) setState(() => _cover = c);
     });
+    PosterTint.ofUrl(url).then((t) {
+      if (mounted && _coverFor == url) setState(() => _tint = t);
+    });
+  }
+
+  /// The plum-tinted dark surface the glows sit on.
+  static const _surface = Color(0xFF342838);
+
+  /// The faint colour of the poster: three dark accents as soft glows in different corners, none stronger than
+  /// half, fading to nothing, so the bar reads as one surface with uneven light in it.
+  static const _glowAt = [
+    Alignment(-0.72, -0.4),
+    Alignment(0.1, 1.9),
+    Alignment(1.1, -0.64),
+  ];
+  Widget _glows() {
+    final accents = _tint.accents;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < accents.length; i++)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: _glowAt[i],
+                radius: 0.48,
+                transform: _Wide(_glowAt[i], 0.3, 0.48),
+                colors: [
+                  accents[i].withValues(alpha: 0.5),
+                  accents[i].withValues(alpha: 0),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   @override
@@ -83,7 +121,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
               borderRadius: BorderRadius.circular(_radius),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x73000000),
+                  color: Color(0x66000000),
                   offset: Offset(0, 6),
                   blurRadius: 20,
                   spreadRadius: 1,
@@ -93,121 +131,144 @@ class _MiniPlayerState extends State<MiniPlayer> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(_radius),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: ColoredBox(
-                  color: absBlack.withValues(alpha: 0.88),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                    // one block: a row (cover, title and author, the three buttons) on one middle line, then the times and
-                    // the bar, with nothing fixed to a corner, so nothing can overlap or leave a gap
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(_radius),
+                    border: Border.all(color: const Color(0x0DFFFFFF)),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: _surface.withValues(alpha: 0.72),
+                        ),
+                      ),
+                      Positioned.fill(child: _glows()),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                        // one block: a row (cover, title and author, the three buttons) on one middle line, then the times and
+                        // the bar, with nothing fixed to a corner, so nothing can overlap or leave a gap
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SizedBox(
-                              key: const ValueKey('mini-cover'),
-                              width: 46,
-                              height: 46,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(3),
-                                child: s.coverUrl.isEmpty
-                                    ? const ColoredBox(color: Color(0xFF1A1A1A))
-                                    : coverImage(
-                                        s.coverUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) =>
-                                            const ColoredBox(
-                                              color: Color(0xFF1A1A1A),
-                                            ),
-                                      ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SizedBox(
-                                    height: 13.6 * 1.5,
-                                    child: AbsMarquee(
-                                      text: title,
-                                      center: false,
-                                      style: const TextStyle(
-                                        color: absFg,
-                                        fontSize: 13.6,
-                                        height: 1.5,
-                                      ),
-                                    ),
+                            Row(
+                              children: [
+                                SizedBox(
+                                  key: const ValueKey('mini-cover'),
+                                  width: 46,
+                                  height: 46,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: s.coverUrl.isEmpty
+                                        ? const ColoredBox(
+                                            color: Color(0xFF1A1A1A),
+                                          )
+                                        : coverImage(
+                                            s.coverUrl,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) =>
+                                                const ColoredBox(
+                                                  color: Color(0xFF1A1A1A),
+                                                ),
+                                          ),
                                   ),
-                                  Text(
-                                    s.author,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: absFg.withValues(alpha: 0.75),
-                                      fontSize: 12,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            jump(
-                              JumpIcon(seconds: prefs.jumpBack, forward: false),
-                              context.tr('app.listen.jump_back'),
-                              () => kit.player.jump(-prefs.jumpBack.toDouble()),
-                            ),
-                            Tooltip(
-                              message: s.playing
-                                  ? context.tr('app.listen.pause')
-                                  : context.tr('app.listen.play'),
-                              child: GestureDetector(
-                                key: const ValueKey('mini-play'),
-                                onTap: kit.player.toggle,
-                                child: PlayDisc(
-                                  colour: _cover,
-                                  size: 44,
-                                  icon: s.playing
-                                      ? Ti.playerPauseFilled
-                                      : Ti.playerPlayFilled,
-                                  iconSize: IconSizes.standard,
-                                  loading: s.buffering,
-                                  margin: 1,
                                 ),
-                              ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        height: 13.6 * 1.5,
+                                        child: AbsMarquee(
+                                          text: title,
+                                          center: false,
+                                          style: const TextStyle(
+                                            color: absFg,
+                                            fontSize: 13.6,
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        s.author,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: absFg.withValues(alpha: 0.75),
+                                          fontSize: 12,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                jump(
+                                  JumpIcon(
+                                    seconds: prefs.jumpBack,
+                                    forward: false,
+                                  ),
+                                  context.tr('app.listen.jump_back'),
+                                  () => kit.player.jump(
+                                    -prefs.jumpBack.toDouble(),
+                                  ),
+                                ),
+                                Tooltip(
+                                  message: s.playing
+                                      ? context.tr('app.listen.pause')
+                                      : context.tr('app.listen.play'),
+                                  child: GestureDetector(
+                                    key: const ValueKey('mini-play'),
+                                    onTap: kit.player.toggle,
+                                    child: PlayDisc(
+                                      colour: _cover,
+                                      size: 44,
+                                      icon: s.playing
+                                          ? Ti.playerPauseFilled
+                                          : Ti.playerPlayFilled,
+                                      iconSize: IconSizes.standard,
+                                      loading: s.buffering,
+                                      margin: 1,
+                                    ),
+                                  ),
+                                ),
+                                jump(
+                                  JumpIcon(
+                                    seconds: prefs.jumpForward,
+                                    forward: true,
+                                  ),
+                                  context.tr('app.listen.jump_forward'),
+                                  () => kit.player.jump(
+                                    prefs.jumpForward.toDouble(),
+                                  ),
+                                ),
+                              ],
                             ),
-                            jump(
-                              JumpIcon(
-                                seconds: prefs.jumpForward,
-                                forward: true,
-                              ),
-                              context.tr('app.listen.jump_forward'),
-                              () =>
-                                  kit.player.jump(prefs.jumpForward.toDouble()),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(clock(elapsed), style: absTime),
+                                Text('-${clock(remaining)}', style: absTime),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            AbsBar(
+                              played: length <= 0
+                                  ? 0
+                                  : (inBar / length).clamp(0.0, 1.0),
+                              ready: local ? 1 : 0,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(clock(elapsed), style: absTime),
-                            Text('-${clock(remaining)}', style: absTime),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        AbsBar(
-                          played: length <= 0
-                              ? 0
-                              : (inBar / length).clamp(0.0, 1.0),
-                          ready: local ? 1 : 0,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -216,6 +277,24 @@ class _MiniPlayerState extends State<MiniPlayer> {
         );
       },
     );
+  }
+}
+
+/// Stretches a radial gradient sideways, so a round glow becomes the wide soft ellipse of a bar.
+class _Wide extends GradientTransform {
+  const _Wide(this.center, this.across, this.down);
+
+  final Alignment center;
+  final double across, down;
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    final c = center.withinRect(bounds);
+    final sx = (across * bounds.width) / (down * bounds.shortestSide);
+    return Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(sx, 1, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1);
   }
 }
 

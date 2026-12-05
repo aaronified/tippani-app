@@ -544,8 +544,8 @@ class _FloatingPlayerState extends State<_FloatingPlayer> {
           child: widget.child,
         ),
         Positioned(
-          left: 10,
-          right: 10,
+          left: 16,
+          right: 16,
           bottom: _gap,
           child: SizeChangedLayoutNotifier(
             child: KeyedSubtree(
