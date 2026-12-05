@@ -246,6 +246,30 @@ void main() {
       expect(backend.methods.last, 'deleteDownload');
     });
 
+    testWidgets('offers the place the server holds when it is well ahead', (
+      t,
+    ) async {
+      server.absTime = 600;
+      await openBook(t);
+      backend.push(snapshotOf(playing: false, position: 30.5));
+      await t.pump();
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('jump-elsewhere')));
+      await t.pumpAndSettle();
+      final seek = backend.calls.lastWhere((c) => c.$1 == 'seek');
+      expect(seek.$2!['seconds'], 600.0);
+    });
+
+    testWidgets('offers nothing when the phone is at the server\'s place', (
+      t,
+    ) async {
+      await openBook(t);
+      backend.push(snapshotOf(playing: false, position: 30.5));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const ValueKey('jump-elsewhere')), findsNothing);
+    });
+
     testWidgets('is not offered to a user the server forbids', (t) async {
       server.canDownload = false;
       await openBook(t);

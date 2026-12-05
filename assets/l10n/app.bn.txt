@@ -1528,6 +1528,7 @@ app.listen.published = প্রকাশ
 app.listen.duration = দৈর্ঘ্য
 app.listen.open_player = প্লেয়ার খুলুন
 app.listen.resume = আবার শুরু করুন
+app.listen.jump_elsewhere = {time}-এ যান, যেখানে অন্য ডিভাইসে থেমেছিলেন
 app.listen.resume_at = {time} থেকে আবার শুরু করুন
 app.listen.play_again = আবার শুনুন
 app.listen.play = চালান

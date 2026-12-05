@@ -1532,6 +1532,7 @@ app.listen.duration = Length
 app.listen.open_player = Open the player
 app.listen.resume = Resume
 app.listen.resume_at = Resume at {time}
+app.listen.jump_elsewhere = Jump to {time}, where you stopped on another device
 app.listen.play_again = Play again
 app.listen.play = Play
 app.listen.pause = Pause

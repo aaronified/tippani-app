@@ -373,7 +373,7 @@ class FakeAbs {
         ...book,
         'userMediaProgress': {
           'libraryItemId': 'li-1',
-          'currentTime': 30.5,
+          'currentTime': absTime,
           'duration': 1147.6,
           'isFinished': false,
           'lastUpdate': 99,

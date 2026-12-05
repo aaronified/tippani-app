@@ -191,7 +191,13 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
                 const SizedBox(height: 16),
                 ListenableBuilder(
                   listenable: widget.kit.player,
-                  builder: (context, _) => _playButton(context, b),
+                  builder: (context, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _playButton(context, b),
+                      ..._elsewhere(context, b),
+                    ],
+                  ),
                 ),
                 if (_canDownload) ...[
                   const SizedBox(height: 8),
@@ -252,6 +258,36 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
           ),
       ],
     );
+  }
+
+  /// How far ahead the server's place must be before it is offered, so a few seconds of drift says nothing.
+  static const _elsewhereGap = 30.0;
+
+  /// The book is loaded here and paused, and the server holds a place well ahead of it (listened to on another
+  /// device): offer a jump. Only ever ahead, because the phone may hold listening it has not sent yet. It never
+  /// moves by itself, and a playing book is never interrupted.
+  List<Widget> _elsewhere(BuildContext context, AbsBook b) {
+    final s = widget.kit.player.state;
+    final p = _detail?.progress;
+    if (s == null || s.itemId != b.id || s.playing || p == null || p.finished) {
+      return const [];
+    }
+    if (p.currentTime < widget.kit.player.position + _elsewhereGap) {
+      return const [];
+    }
+    return [
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const ValueKey('jump-elsewhere'),
+        onPressed: () => widget.kit.player.seek(p.currentTime),
+        icon: const Icon(Ti.deviceMobile),
+        label: Text(
+          context.tr('app.listen.jump_elsewhere', {
+            'time': clock(p.currentTime),
+          }),
+        ),
+      ),
+    ];
   }
 
   Widget _playButton(BuildContext context, AbsBook b) {

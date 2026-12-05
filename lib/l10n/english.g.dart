@@ -1133,6 +1133,7 @@ const Map<String, String> englishTokens = {
   'app.listen.history_row': '{listened} listened · {from} to {to}',
   'app.listen.jump_back': 'Jump back',
   'app.listen.jump_back_time': 'Jump back time',
+  'app.listen.jump_elsewhere': 'Jump to {time}, where you stopped on another device',
   'app.listen.jump_forward': 'Jump forward',
   'app.listen.jump_forward_time': 'Jump forward time',
   'app.listen.length': '{hours} h {minutes} min',
