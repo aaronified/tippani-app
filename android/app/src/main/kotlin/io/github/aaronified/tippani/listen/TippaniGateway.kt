@@ -19,6 +19,9 @@ import java.util.concurrent.TimeUnit
 
 /// The short-lived Audiobookshelf token the Tippani server hands out for the bytes (`GET /api/integrations/abs/token`).
 /// Kept in memory only. [expiresAtMs] is null when the server could not tell.
+/// Why the gateway is, or is not, in use.
+enum class GatewayReason { OK, TIPPANI_UNREACHABLE, ABS_UNREACHABLE, NOT_SET_UP }
+
 class GatewayToken(val address: String, val accessToken: String, val expiresAtMs: Long?) {
     /// Whether to ask for a new one: it has run out or has under a minute left.
     fun needsRefresh(nowMs: Long): Boolean = expiresAtMs != null && expiresAtMs - nowMs < MINUTE_MS
@@ -82,7 +85,14 @@ class TippaniGateway(
     @Volatile
     private var refreshing = false
 
-    private class Decision(val use: Boolean, val address: String?, val at: Long, val forLink: ServerLink, val ttl: Long) {
+    private class Decision(
+        val use: Boolean,
+        val address: String?,
+        val at: Long,
+        val forLink: ServerLink,
+        val ttl: Long,
+        val reason: GatewayReason,
+    ) {
         @Volatile
         var invalidated = false
     }
@@ -117,6 +127,14 @@ class TippaniGateway(
         return d.use
     }
 
+    /// Why the gateway is not usable, from the same read as [usable]: the Tippani server did not answer, it answered
+    /// that Audiobookshelf is offline, or Audiobookshelf is simply not set up through it. [GatewayReason.OK] when usable.
+    suspend fun reason(): GatewayReason {
+        if (link() == null) return GatewayReason.NOT_SET_UP
+        usable()
+        return decision?.reason ?: GatewayReason.NOT_SET_UP
+    }
+
     /// Where Audiobookshelf is, as the server last said (the status, or a token).
     fun address(): String? = kept?.address?.ifEmpty { null } ?: decision?.takeIf { it.use }?.address
 
@@ -146,17 +164,24 @@ class TippaniGateway(
     private suspend fun read(l: ServerLink): Decision {
         var use = false
         var address: String? = null
+        var reason = GatewayReason.NOT_SET_UP
         try {
             if (hasFeature(l)) {
                 val body = probe(l, "/api/integrations/abs")
                 val j = JSONObject(body)
                 use = j.optBoolean("connected") && !j.optBoolean("needs_login") && !j.optBoolean("offline")
                 address = j.optString("address").trim().trimEnd('/').ifEmpty { null }
+                reason = when {
+                    use -> GatewayReason.OK
+                    j.optBoolean("offline") -> GatewayReason.ABS_UNREACHABLE
+                    else -> GatewayReason.NOT_SET_UP
+                }
             }
         } catch (e: Exception) {
             use = false
+            reason = GatewayReason.TIPPANI_UNREACHABLE
         }
-        return Decision(use, if (use) address else null, now(), l, if (use) decisionTtlMs else failedDecisionTtlMs)
+        return Decision(use, if (use) address else null, now(), l, if (use) decisionTtlMs else failedDecisionTtlMs, reason)
     }
 
     private suspend fun hasFeature(l: ServerLink): Boolean {

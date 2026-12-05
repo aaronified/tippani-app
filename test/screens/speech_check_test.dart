@@ -5,9 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/api/speech_models.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
@@ -19,6 +16,7 @@ import 'package:tippani/screens/listen/speech_check_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 
 class _Engine implements SpeechModelEngine {
@@ -89,13 +87,8 @@ void main() {
   late FakeListenBackend backend;
   late ListenKit kit;
 
-  ListenKit makeKit() {
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: FakeAbs().client,
-    );
+  Future<ListenKit> makeKit() async {
+    final abs = (await connectedAbs(FakeAbs(), connected: false)).account;
     final player = ListenController(backend);
     return ListenKit(
       abs: abs,
@@ -107,7 +100,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     backend = FakeListenBackend();
-    kit = makeKit();
+    kit = await makeKit();
     await kit.prefs.load();
     backend.calls.clear();
   });
@@ -244,7 +237,7 @@ void main() {
       await t.tap(testIn('speech-phone'));
       await t.pumpAndSettle();
       // a new app run: new objects, the same stored preferences
-      kit = makeKit();
+      kit = await makeKit();
       await kit.prefs.load();
       await t.pumpWidget(const SizedBox());
       await show(t);

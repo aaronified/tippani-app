@@ -5,34 +5,34 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import io.flutter.plugin.common.BinaryMessenger
-import io.flutter.plugin.common.MethodChannel
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/// Where the Audiobookshelf sign-in is kept: one encrypted entry per Tippani account.
+/// The Keystore-backed store for the Tippani server's address and device token ([TippaniServer]).
 ///
-/// The key lives in the Android Keystore and never leaves it; only the encrypted text is stored. It is
-/// native on purpose. Audiobookshelf's refresh token rotates, so exactly one side may refresh it, and the
-/// player service must be able to do that with the app closed and no Dart engine running (Android Auto).
-/// Dart asks this vault for the current tokens and gives it the new ones; it never keeps its own copy.
+/// The key lives in the Android Keystore and never leaves it; only the encrypted text is stored. It is native on
+/// purpose: the player service reads the server's address and token with the app closed and no Dart engine running
+/// (Android Auto). Until ADR-0059 it also held one Audiobookshelf sign-in per account; those entries are removed
+/// by [forgetAudiobookshelfSignIns] and nothing writes one any more.
 ///
-/// Nothing here logs a value. [account] is a short id the app chooses, not a credential.
+/// Nothing here logs a value.
 class AbsVault private constructor(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun get(account: String): String? = getEntry(name(account))
+    /// Deletes every Audiobookshelf sign-in an earlier version of the app kept here (entries named `abs.<account>`),
+    /// so a token the phone no longer uses does not stay on it.
+    @Synchronized
+    fun forgetAudiobookshelfSignIns() {
+        val old = prefs.all.keys.filter { it.startsWith("abs.") }
+        if (old.isEmpty()) return
+        // commit, not apply: a credential being removed must be gone from disk before the call returns
+        prefs.edit().apply { old.forEach { remove(it) } }.commit()
+    }
 
-    fun put(account: String, value: String) = putEntry(name(account), value)
-
-    fun clear(account: String) = clearEntry(name(account))
-
-    /// The entries below the account ones take a full entry name, so the Tippani server's address and device
-    /// token ([TippaniServer]) live in this same Keystore-backed store without being an "account".
     @Synchronized
     fun getEntry(entry: String): String? {
         val stored = prefs.getString(entry, null) ?: return null
@@ -63,8 +63,6 @@ class AbsVault private constructor(context: Context) {
         // commit, not apply: a cleared credential must be on disk before the call returns
         prefs.edit().remove(entry).commit()
     }
-
-    private fun name(account: String) = "abs.$account"
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -97,36 +95,5 @@ class AbsVault private constructor(context: Context) {
             instance ?: synchronized(this) {
                 instance ?: AbsVault(context.applicationContext).also { instance = it }
             }
-
-        const val CHANNEL = "io.github.aaronified.tippani/abs_vault"
-
-        /// The Dart half is lib/listen/abs/abs_token_store.dart.
-        fun register(messenger: BinaryMessenger, context: Context) {
-            MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
-                try {
-                    val vault = of(context)
-                    val account = call.argument<String>("account")
-                    if (account.isNullOrBlank()) {
-                        result.error("bad_args", "account is required", null)
-                        return@setMethodCallHandler
-                    }
-                    when (call.method) {
-                        "get" -> result.success(vault.get(account))
-                        "put" -> {
-                            vault.put(account, call.argument<String>("value") ?: "")
-                            result.success(true)
-                        }
-                        "clear" -> {
-                            vault.clear(account)
-                            result.success(true)
-                        }
-                        else -> result.notImplemented()
-                    }
-                } catch (e: Exception) {
-                    // The message is the exception class only: a value must never end up in a log.
-                    result.error("vault_failed", e.javaClass.simpleName, null)
-                }
-            }
-        }
     }
 }

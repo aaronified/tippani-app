@@ -2,6 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../theme/danger.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/server_call.dart';
@@ -426,6 +429,7 @@ class _PersonScreenState extends State<PersonScreen> {
         content: Image.memory(found!, fit: BoxFit.contain),
         actions: [
           TextButton(
+            style: dangerTextStyle(context),
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(context.tr('app.person.discard')),
           ),

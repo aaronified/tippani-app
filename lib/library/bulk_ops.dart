@@ -1,3 +1,4 @@
+import '../listen/mirror/edition_store.dart';
 import '../sync/fingerprint.dart' show realmOfKind;
 import 'library_store.dart';
 import 'models.dart';
@@ -77,8 +78,11 @@ class BulkResult {
 /// The changes that can be made to many quotes or works at once. Each one is an ordinary edit of each row (so it
 /// gets a new `updated_at` and the next sync sends it), made on the phone's own library: it works with no server.
 class BulkOps {
-  const BulkOps(this.store);
+  const BulkOps(this.store, {this.editions});
   final LibraryStore store;
+
+  /// Where the audiobook and file editions of works are kept; a merge moves them with the quotes.
+  final EditionStore? editions;
 
   Future<BulkResult> recolour(List<Quote> quotes, String color) async {
     var n = 0;
@@ -238,6 +242,7 @@ class BulkOps {
   Future<BulkResult> mergeWorks(Work target, List<Work> sources) async {
     final realm = realmOfKind(target.kind);
     var merged = 0, left = 0;
+    var hasCover = target.cover.isNotEmpty;
     for (final s in sources) {
       if (s.id == target.id || realmOfKind(s.kind) != realm) {
         left++;
@@ -246,6 +251,15 @@ class BulkOps {
       final qs = await store.quotes(workId: s.id, limit: 1 << 30);
       for (final q in qs) {
         await store.updateQuote(q.id, q.toDraft(workId: target.id));
+      }
+      // the forms of the work (an Audiobookshelf audiobook, say) go with it, or the survivor loses them
+      for (final e in await editions?.editionsOf(s.id) ?? const <Edition>[]) {
+        await editions!.put(e.copyWith(workId: target.id, matchedBy: 'user'));
+      }
+      // a picture the survivor lacks is taken from the work being merged in
+      if (!hasCover && s.cover.isNotEmpty) {
+        await store.setWorkCover(target.id, s.cover);
+        hasCover = true;
       }
       await store.deleteWork(s.id);
       merged++;

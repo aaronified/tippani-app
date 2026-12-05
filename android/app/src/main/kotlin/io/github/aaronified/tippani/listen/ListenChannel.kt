@@ -110,27 +110,6 @@ object ListenChannel {
                 store.account = account
                 result.success(true)
             }
-            "refreshTokens" -> {
-                val account = call.argument<String>("account")
-                val stale = call.argument<String>("stale") ?: ""
-                if (account.isNullOrBlank()) return result.error("bad_args", "account is required", null)
-                val net = ListenGraph.netFor(app, account)
-                scope.launch {
-                    try {
-                        val current = net.connection()
-                        // Another caller already refreshed: hand back what is stored, no request.
-                        if (current != null && current.tokens.access != stale) {
-                            result.success(net.rawConnection())
-                        } else {
-                            net.refreshAfter(stale)
-                            result.success(net.rawConnection())
-                        }
-                    } catch (e: AbsError) {
-                        val code = if (e.failure == AbsFailure.UNAUTHORISED) "unauthorised" else "network"
-                        result.error(code, code, null)
-                    }
-                }
-            }
             "play" -> {
                 val itemId = call.argument<String>("itemId")
                 if (itemId.isNullOrBlank()) return result.error("bad_args", "itemId is required", null)

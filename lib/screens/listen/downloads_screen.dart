@@ -4,8 +4,10 @@ import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/download_state.dart';
 import '../../theme/material_surface.dart';
+import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
 import 'abs_cover.dart';
+import 'download_actions.dart';
 import 'listen_format.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
@@ -23,32 +25,6 @@ class DownloadsScreen extends StatelessWidget {
   const DownloadsScreen({super.key, required this.kit});
 
   final ListenKit kit;
-
-  Future<void> _delete(BuildContext context, DownloadItem d) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.delete_download')),
-        content: Text(
-          context.tr('app.listen.delete_download_body', {
-            'title': d.title,
-            'size': bytesLabel(d.bytesDone),
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
-    );
-    if (yes == true) await kit.player.deleteDownload(d.itemId);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,16 +116,23 @@ class DownloadsScreen extends StatelessWidget {
                                       tooltip: context.tr(
                                         'app.listen.dl_cancel',
                                       ),
-                                      icon: const Icon(Ti.x),
+                                      icon: Icon(
+                                        Ti.x,
+                                        color: dangerColor(context),
+                                      ),
                                       onPressed: () =>
-                                          kit.player.cancelDownload(d.itemId),
+                                          stopDownloadAsking(context, kit, d),
                                     )
                                   : IconButton(
                                       tooltip: context.tr(
                                         'app.listen.delete_download',
                                       ),
-                                      icon: const Icon(Ti.trash),
-                                      onPressed: () => _delete(context, d),
+                                      icon: Icon(
+                                        Ti.trash,
+                                        color: dangerColor(context),
+                                      ),
+                                      onPressed: () =>
+                                          deleteDownloadAsking(context, kit, d),
                                     ),
                             ),
                         ],

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../l10n/l10n.dart';
+import '../widgets/did_you_mean.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
@@ -188,6 +189,9 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce = Timer(const Duration(milliseconds: 300), _run);
   }
 
+  /// The text the reader asked to have searched exactly as typed ("Search instead for"); typing more ends it.
+  String? _exactFor;
+
   Future<void> _run() async {
     final q = _query;
     if (q.words.isEmpty && q.facets.isEmpty) {
@@ -199,7 +203,12 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     final me = ++_request;
     setState(() => _busy = true);
-    final r = await _local.search(q.words, scope: _scope, facets: q.facets);
+    final r = await _local.search(
+      q.words,
+      scope: _scope,
+      facets: q.facets,
+      correct: _exactFor != _text.text,
+    );
     if (!mounted || me != _request) return;
     setState(() {
       _results = r;
@@ -525,21 +534,17 @@ class _SearchScreenState extends State<SearchScreen> {
 
     if (r.corrected.isNotEmpty) {
       out.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '${context.tr('app.search.showing_results_for')} ',
-                ),
-                TextSpan(
-                  text: r.corrected,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ),
+        DidYouMean(
+          corrected: r.corrected,
+          typed: _query.words,
+          onUseCorrected: () {
+            setState(() => _text.text = r.corrected);
+            _run();
+          },
+          onKeepTyped: () {
+            setState(() => _exactFor = _text.text);
+            _run();
+          },
         ),
       );
     }

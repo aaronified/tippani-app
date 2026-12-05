@@ -17,6 +17,8 @@ import 'library_widgets.dart';
 import '../tags/tag_service.dart';
 import 'quote_form_screen.dart';
 import '../people/people_directory.dart';
+import '../listen/listen_scope.dart';
+import '../widgets/did_you_mean.dart';
 import '../widgets/token_search.dart';
 import 'tags_screen.dart';
 import 'quote_screen.dart';
@@ -119,6 +121,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// The words the lists were searched for instead, when what was typed found nothing and its typos were
   /// corrected; '' otherwise.
   String _corrected = '';
+
+  /// The text the reader asked to have searched exactly as typed ("Search instead for"); typing more ends it.
+  String? _exactFor;
+
+  /// What was typed, when [_corrected] stands in for it.
+  String _typed = '';
 
   /// The quotes (or, in the works list, the works) the reader has selected, by id. Empty: not selecting.
   final _picked = <int>{};
@@ -224,7 +232,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     // nothing found: try once more with the typos in the words corrected, and say so
     var shown = byWord;
     var corrected = '';
-    if (quotes.isEmpty && works.isEmpty && byWord.isNotEmpty) {
+    if (quotes.isEmpty &&
+        works.isEmpty &&
+        byWord.isNotEmpty &&
+        _exactFor != _search.text) {
       final fixed = await LocalSearch(widget.store).correctedWords(byWord);
       if (fixed != null) {
         final q2 = await findQuotes(fixed);
@@ -248,6 +259,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _works = works;
       _highlight = shown;
       _corrected = corrected;
+      _typed = byWord;
       _loaded = true;
     });
   }
@@ -491,6 +503,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ).bar(context)
             : WorkBulkActions(
                 store: widget.store,
+                editions: ListenScope.of(context)?.editions,
                 works: chosenWorks,
                 all: _works,
                 done: _bulkDone,
@@ -856,24 +869,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (_corrected.isEmpty) return list;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${context.tr('app.search.showing_results_for')} ',
-                  ),
-                  TextSpan(
-                    text: _corrected,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        DidYouMean(
+          corrected: _corrected,
+          typed: _typed,
+          onUseCorrected: () {
+            _search.text = _corrected;
+            _load();
+          },
+          onKeepTyped: () {
+            _exactFor = _search.text;
+            _load();
+          },
         ),
         Expanded(child: list),
       ],

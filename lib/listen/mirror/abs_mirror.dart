@@ -277,6 +277,25 @@ class AbsMirror {
     );
   }
 
+  /// Separates the book [b] from the work it was linked to: the work keeps its quotes and loses the audiobook, and
+  /// the book becomes a work of its own, so a later run finds it known and does not link it again. Returns the new
+  /// work, or null when the book is not linked to a work it shares (it is not known, or the mirror made its work).
+  Future<Work?> unlink(AbsBook b) async {
+    final e = await editions.byRemote(sourceId, b.id);
+    if (e == null || e.matchedBy == 'created') return null;
+    final w = await library.addWork(
+      WorkDraft(
+        title: b.title,
+        kind: WorkKind.book,
+        creator: b.author,
+        year: int.tryParse(b.year),
+        language: b.language,
+      ),
+    );
+    await editions.put(e.copyWith(workId: w.id, matchedBy: 'created'));
+    return w;
+  }
+
   /// Takes back a run: works it made that have no quote and have not been edited since are deleted, and so are
   /// the editions it linked. Returns the titles it left because the reader had touched them.
   Future<List<String>> undo(int batchId) async {

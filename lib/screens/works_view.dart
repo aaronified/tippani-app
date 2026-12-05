@@ -450,12 +450,16 @@ class _WorksViewState extends State<WorksView> {
                   isSelected: _stackSeries,
                   icon: const Icon(Ti.stack2),
                   selectedIcon: const Icon(Ti.stack2),
+                  // the icon wears the same colour as every other glyph on the row, on or off
                   style: _stackSeries
-                      ? null
+                      ? IconButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurface,
+                        )
                       : IconButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurface,
                           backgroundColor: Colors.transparent,
                           side: BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant,
+                            color: theme.colorScheme.outlineVariant,
                           ),
                         ),
                   onPressed: () {
@@ -469,6 +473,9 @@ class _WorksViewState extends State<WorksView> {
                       ? context.tr('app.works_view.show_as_a_list')
                       : context.tr('app.works_view.show_as_covers'),
                   icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
+                  style: IconButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurface,
+                  ),
                   onPressed: () {
                     setState(() => _grid = !_grid);
                     _keep('grid', _grid);

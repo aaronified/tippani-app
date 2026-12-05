@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/api/server_call.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
@@ -19,6 +16,7 @@ import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 import '../support/fake_checks.dart';
 
@@ -55,12 +53,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     backend = FakeListenBackend();
     imports = FakeImports();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: FakeAbs().client,
-    );
+    final abs = (await connectedAbs(FakeAbs(), connected: false)).account;
     final player = ListenController(backend);
     kit = ListenKit(
       abs: abs,

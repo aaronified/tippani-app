@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
@@ -18,6 +15,7 @@ import 'package:tippani/screens/listen/bookmarks_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_checks.dart';
 import '../support/fake_listen.dart';
 
@@ -75,15 +73,11 @@ void main() {
     backend = FakeListenBackend();
     imports = FakeImports();
     server = FakeAbs();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
-    );
-    if (signedIn) {
-      await abs.signInWithPassword('https://abs.example', 'test', '1234');
-    }
+    final abs = (await connectedAbs(
+      server,
+      account: 'phone',
+      connected: signedIn,
+    )).account;
     final player = ListenController(backend);
     kit = ListenKit(
       abs: abs,

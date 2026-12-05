@@ -268,6 +268,20 @@ class TippaniGatewayTest {
     }
 
     @Test
+    fun theReasonTellsWhoCannotBeReached() = runBlocking {
+        assertEquals(GatewayReason.OK, net().gatewayReason())
+        offline = true
+        assertEquals(GatewayReason.ABS_UNREACHABLE, net().gatewayReason())
+        offline = false
+        connected = false
+        assertEquals(GatewayReason.NOT_SET_UP, net().gatewayReason())
+        connected = true
+        statusCode = 500
+        assertEquals(GatewayReason.TIPPANI_UNREACHABLE, net().gatewayReason())
+        assertEquals(GatewayReason.NOT_SET_UP, net(gw = null).gatewayReason())
+    }
+
+    @Test
     fun aStatusThatFailsMeansTheDirectPathAndIsNotAskedForAgainAtOnce() {
         statusCode = 500
         val n = net()

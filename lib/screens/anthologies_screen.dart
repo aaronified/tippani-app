@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../anthologies/anthologies.dart';
 import '../anthologies/offline_anthologies.dart';
 import '../api/api_client.dart' show readWithCopyShown;
@@ -476,6 +478,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
             child: Text(context.tr('app.anthologies.keep_it')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),

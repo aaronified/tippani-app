@@ -37,6 +37,11 @@ private object EnglishLabels : BrowseLabels {
     override val signIn = "Sign in on your phone"
     override val unreachable = "Can't reach Audiobookshelf"
     override val unreachableHint = "Check the phone's connection"
+    override val noSignal = "No signal"
+    override val tippaniUnreachable = "Can't reach your Tippani server"
+    override val absUnreachable = "Your Tippani server can't reach Audiobookshelf"
+    override val offlineHint = "Showing what is on this phone"
+    override val nothingDownloaded = "Nothing downloaded"
     override fun books(count: Int) = if (count == 1) "1 book" else "$count books"
     override fun items(count: Int) = if (count == 1) "1 item" else "$count items"
 }
@@ -56,6 +61,7 @@ class BrowseTreeTest {
     private lateinit var cache: BrowseCache
     private var settings = BrowseSettings()
     private var downloads: DownloadedBooksSource = NoDownloads
+    private var online = true
 
     private fun connection(access: String) = JSONObject()
         .put("serverUrl", server.url("/").toString().trimEnd('/'))
@@ -101,6 +107,7 @@ class BrowseTreeTest {
         settings = { settings },
         downloads = { downloads },
         lastBook = { Node("li-9", "Last", "Someone", kind = NodeKind.BOOK) },
+        online = { online },
         now = { clock },
     )
 
@@ -444,5 +451,37 @@ class BrowseTreeTest {
         assertEquals(n, Node.fromJson(n.toJson()))
         val bare = Node("f", "Folder")
         assertEquals(bare, Node.fromJson(bare.toJson()))
+    }
+
+    @Test
+    fun noSignalTheRootIsTheDownloadsLedByWhy() = runBlocking {
+        online = false
+        downloads = object : DownloadedBooksSource {
+            override fun books() = listOf(BrowseBook("li-5", "Offline", "Writer", null, 0.5, 100.0))
+        }
+        val root = tree().children(BrowseIds.ROOT)
+        assertEquals(listOf("No signal", "Offline"), titles(root))
+        assertEquals(NodeKind.INFO, root.first().kind)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun noSignalAndNothingDownloadedSaysSo() = runBlocking {
+        online = false
+        assertEquals(
+            listOf("No signal", "Nothing downloaded"),
+            titles(tree().children(BrowseIds.ROOT)),
+        )
+    }
+
+    @Test
+    fun onlineTheRootStaysTheFourTabsEvenWithDownloads() = runBlocking {
+        downloads = object : DownloadedBooksSource {
+            override fun books() = listOf(BrowseBook("li-5", "Offline", "Writer", null, 0.5, 100.0))
+        }
+        assertEquals(
+            listOf("Continue", "Recent", "Libraries", "Downloads"),
+            titles(tree().children(BrowseIds.ROOT)),
+        )
     }
 }

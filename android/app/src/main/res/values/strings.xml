@@ -22,6 +22,11 @@
     <string name="listen_discovery">Discovery</string>
     <string name="listen_sign_in_on_phone">Sign in on your phone</string>
     <string name="listen_unreachable">Can\'t reach Audiobookshelf</string>
+    <string name="listen_no_signal">No signal</string>
+    <string name="listen_tippani_unreachable">Can\'t reach your Tippani server</string>
+    <string name="listen_abs_unreachable">Your Tippani server can\'t reach Audiobookshelf</string>
+    <string name="listen_offline_hint">Showing what is on this phone</string>
+    <string name="listen_nothing_downloaded">Nothing downloaded</string>
     <string name="listen_unreachable_hint">Check the phone\'s connection</string>
     <plurals name="listen_books_count">
         <item quantity="one">%1$d book</item>

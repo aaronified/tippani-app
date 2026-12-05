@@ -318,6 +318,19 @@ void main() {
       },
     );
 
+    testWidgets('the stack and view buttons draw their icons like the rest', (
+      tester,
+    ) async {
+      await open(tester, works: [dune]);
+      final onSurface = Theme.of(
+        tester.element(find.byKey(const ValueKey('works-stack'))),
+      ).colorScheme.onSurface;
+      for (final k in ['works-stack', 'works-view']) {
+        final b = tester.widget<IconButton>(find.byKey(ValueKey(k)));
+        expect(b.style?.foregroundColor?.resolve({}), onSurface, reason: k);
+      }
+    });
+
     testWidgets(
       'the grid shows a pile with its count, and the chip is remembered',
       (tester) async {

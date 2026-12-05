@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../anthologies/anthologies.dart';
 import '../boards/board_service.dart';
 import '../capture/photo_source.dart';
@@ -290,6 +292,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
             child: Text(context.tr('app.anthologies.keep_it')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),

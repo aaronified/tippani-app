@@ -426,6 +426,9 @@ void main() {
       expect(find.text('2016-01-28'), findsOneWidget);
       await tester.tap(find.byTooltip('Delete'));
       await tester.pumpAndSettle();
+      expect(edit.calls, isEmpty);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
       expect(edit.calls, ['delete 11']);
     });
 

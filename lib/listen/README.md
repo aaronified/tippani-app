@@ -2,11 +2,10 @@
 
 Listening to audiobooks from a self-hosted Audiobookshelf (ABS) server. The folder grows one piece at a time, each with its own tests.
 
-- [abs/](abs/README.md): the client for one ABS server, the shapes it answers with, the sign-in and where it is kept.
+- [abs/](abs/README.md): the client for one ABS server (reached through the Tippani server), and the shapes it answers with.
 - [portion/](portion/README.md): choosing the part of a bookmark clip that becomes the quote, which chapter it is filed under, and the quote's audio fields.
-- `deep_links.dart`: the `tippani://` links Android hands the app, over a channel of MainActivity's own (the manifest turns Flutter's deep-link route handling off, because that would push the link as a page nobody defined). It is how a browser sign-in comes back.
 
-The screens are `lib/screens/server_tab.dart` (the Server tab: Tippani and Audiobookshelf as tabs) and `lib/screens/libraries_screen.dart` (its Audiobookshelf tab) and `lib/screens/abs_screen.dart` (the address, the sign-in and sign-out). The phone's own sign-in here is separate from the one the Tippani server holds, which is set up in `lib/screens/abs_gateway_screen.dart` ([ADR-0046](../../docs/wiki/ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md)); the phone's sign-in is left as it is, and the screens ask `AbsAccount.available` (own sign-in or the server route) rather than `signedIn` ([ADR-0058](../../docs/wiki/ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md)); `listen_scope.dart` also carries the action that opens the server's Audiobookshelf settings.
+The screens are `lib/screens/server_tab.dart` (the Server tab: Tippani and Audiobookshelf as tabs) and `lib/screens/libraries_screen.dart` (its Audiobookshelf tab). The phone's own sign-in here is separate from the one the Tippani server holds, which is set up in `lib/screens/abs_gateway_screen.dart` ([ADR-0046](../../docs/wiki/ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md)); the phone's sign-in is left as it is, and the screens ask `AbsAccount.available` (own sign-in or the server route) rather than `signedIn` ([ADR-0058](../../docs/wiki/ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md)); `listen_scope.dart` also carries the action that opens the server's Audiobookshelf settings.
 
 The plan is the wiki's `Plan-Listen`. Offline audio, widgets and the full Android Auto tree come after playback and are not built yet.
 
@@ -14,12 +13,11 @@ The plan is the wiki's `Plan-Listen`. Offline audio, widgets and the full Androi
 
 Playback is native Kotlin (`android/app/src/main/kotlin/io/github/aaronified/tippani/listen/`), so it works with no Flutter engine. Dart talks to it over two channels. Positions are seconds in the whole book everywhere.
 
-**MethodChannel `io.github.aaronified.tippani/listen`.** Arguments are maps; `account` is the `AbsVault` account id.
+**MethodChannel `io.github.aaronified.tippani/listen`.** Arguments are maps; `account` is the Tippani account id.
 
 | Method | Arguments | Returns |
 |---|---|---|
-| `setAccount` | `account` | `true`. The service reads this account's vault entry, also when Dart is dead. |
-| `refreshTokens` | `account`, `stale` | The vault JSON after ensuring a fresh pair. If the stored access token is not `stale` it is returned with no request; otherwise one refresh runs under the mutex. Throws `PlatformException` code `unauthorised` when the refresh token is refused while online, `network` otherwise. Dart never refreshes. |
+| `setAccount` | `account` | `true`. The service keeps this account's downloads and bookmarks, also when Dart is dead. |
 | `play` | `itemId`, `title`, `author`, `coverUrl?`, `startSeconds?` | `true`. Starts at `startSeconds`, else the server's start time; under 5 s left starts at 0; an item already loaded just resumes. Errors use the codes `unauthorised`, `network`, `server`, `other`. |
 | `pause`, `resume`, `stop` | none | `true`. `stop` sends a last sync and closes the session; the book stays loaded, paused. |
 | `seek` | `seconds` | `true` |

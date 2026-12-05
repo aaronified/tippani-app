@@ -30,9 +30,10 @@ class LocalSearch {
     String words, {
     SearchScope scope = SearchScope.all,
     List<SearchFacet> facets = const [],
+    bool correct = true,
   }) async {
     final first = await _find(words, scope, facets);
-    if (!first.isEmpty) return first;
+    if (!first.isEmpty || !correct) return first;
     final fixed = await correctedWords(words);
     if (fixed == null) return first;
     final second = await _find(fixed, scope, facets);

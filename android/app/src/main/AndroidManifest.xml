@@ -48,15 +48,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Where a browser sign-in comes back to: tippani://oauth/abs?code=...&state=.... Only this
-                 host, so no other tippani:// address opens the app. The app uses it only while a sign-in it
-                 started is waiting, and only with the state it sent. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="tippani" android:host="oauth"/>
-            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

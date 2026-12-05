@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/danger.dart';
+
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
@@ -425,6 +427,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.listen.remove')),
           ),
@@ -504,7 +507,10 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                                 tooltip: context.tr(
                                   'app.listen.remove_bookmark',
                                 ),
-                                icon: const Icon(Ti.trash),
+                                icon: Icon(
+                                  Ti.trash,
+                                  color: dangerColor(context),
+                                ),
                                 onPressed: () => _delete(m),
                               ),
                               onTap: () {

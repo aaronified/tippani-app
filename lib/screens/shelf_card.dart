@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+import 'admin_widgets.dart' show confirmDialog;
+
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../listen/listen_scope.dart';
@@ -579,9 +582,23 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                       IconButton(
                         tooltip: context.tr('common.action.delete.label'),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Ti.trash, size: IconSizes.dense),
+                        icon: Icon(
+                          Ti.trash,
+                          size: IconSizes.dense,
+                          color: dangerColor(context),
+                        ),
                         onPressed: canEdit && r.id > 0 && !_busy
-                            ? () => _do((s) => s.deleteRead(r.id))
+                            ? () async {
+                                if (await confirmDialog(
+                                  context,
+                                  title: context.tr('app.read.delete_title'),
+                                  body: context.tr('app.read.delete_body'),
+                                  yes: context.tr('common.action.delete.label'),
+                                  danger: true,
+                                )) {
+                                  await _do((s) => s.deleteRead(r.id));
+                                }
+                              }
                             : null,
                       ),
                     ],

@@ -1,6 +1,6 @@
 # ADR-0036: Listening is native, and the Audiobookshelf sign-in lives in the Keystore vault
 
-- **Status:** Accepted and built ([Plan: listen, read and bookmark](Plan-Listen.md), Audiobookshelf only)
+- **Status:** Accepted and built; the Audiobookshelf sign-in in the vault was removed by [ADR-0059](ADR-0059-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed.md) ([Plan: listen, read and bookmark](Plan-Listen.md), Audiobookshelf only)
 - **The owner, 28 November 2026:** "i need full abs along with widgets and android auto and whisper transcription (use phone's speech to text service if that exists, whisper is fallback and the download will be optional."
 
 **What was decided.**

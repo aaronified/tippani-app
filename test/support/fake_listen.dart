@@ -47,7 +47,6 @@ class FakeListenBackend implements ListenBackend {
   };
 
   /// What `refreshTokens` answers (the vault JSON).
-  String? refreshed;
 
   @override
   Future<Object?> call(String method, [Map<String, Object?>? args]) async {
@@ -70,8 +69,6 @@ class FakeListenBackend implements ListenBackend {
         return speechTestMaps[args?['route']];
       case 'addBookmark':
         return bookmark;
-      case 'refreshTokens':
-        return refreshed;
     }
     return true;
   }

@@ -8,7 +8,7 @@ import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
-import '../abs_screen.dart' show absProblemToken;
+import '../../listen/abs/abs_problem.dart';
 import 'abs_book_screen.dart';
 import 'abs_cover.dart';
 import 'listen_format.dart';

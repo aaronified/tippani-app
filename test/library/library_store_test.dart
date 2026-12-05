@@ -970,4 +970,80 @@ void main() {
       expect(back.cover, '0123456789abcdef.png');
     });
   });
+
+  group('the search index (FTS5)', () {
+    test('the best match comes first, not the newest', () async {
+      final w = await store.addWork(const WorkDraft(title: 'Castles'));
+      final byTitle = await store.addQuote(
+        QuoteDraft(
+          text: 'Nothing here at all about the place.',
+          workId: w.id,
+          notedAt: DateTime.utc(2026, 12, 3),
+        ),
+      );
+      final weak = await store.addQuote(
+        QuoteDraft(
+          text: 'A very long and winding remark in which the word castle shows up just once among many other words.',
+          notedAt: DateTime.utc(2026, 12, 2),
+        ),
+      );
+      final strong = await store.addQuote(
+        QuoteDraft(
+          text: 'Castle castle castle.',
+          notedAt: DateTime.utc(2026, 12, 1),
+        ),
+      );
+      // the strong one is the oldest and still leads; a quote found only through its work's title comes last
+      expect((await store.quotes(query: 'castle')).map((x) => x.id), [
+        strong.id,
+        weak.id,
+        byTitle.id,
+      ]);
+      // with no words the lists are by date, as before
+      expect((await store.quotes()).map((x) => x.id), [
+        byTitle.id,
+        weak.id,
+        strong.id,
+      ]);
+    });
+
+    test('a piece of a word is found, a short word too, and the index follows edits', () async {
+      final w = await store.addWork(
+        const WorkDraft(
+          title: 'The Demon-Haunted World',
+          creator: 'Carl Sagan',
+        ),
+      );
+      final q = await store.addQuote(
+        QuoteDraft(text: 'Science is a way of thinking.', workId: w.id),
+      );
+      // inside a word, in the quote's words
+      expect((await store.quotes(query: 'think')).map((x) => x.id), [q.id]);
+      // in the work's title and its maker, from the index
+      expect((await store.quotes(query: 'haunted')).map((x) => x.id), [q.id]);
+      expect((await store.quotes(query: 'sagan')).map((x) => x.id), [q.id]);
+      // two letters are too short for the index and still found
+      expect((await store.quotes(query: 'wa')).map((x) => x.id), [q.id]);
+      // every word must be found; a phrase as written
+      expect(await store.quotes(query: 'science zebra'), isEmpty);
+      expect((await store.quotes(query: '"way of"')).map((x) => x.id), [q.id]);
+      // a quote's new words are found and its old ones are not
+      await store.updateQuote(
+        q.id,
+        QuoteDraft(text: 'Wonder comes first.', workId: w.id),
+      );
+      expect(await store.quotes(query: 'thinking'), isEmpty);
+      expect((await store.quotes(query: 'wonder')).map((x) => x.id), [q.id]);
+      // a renamed work is found by its new title
+      await store.updateWork(
+        w.id,
+        const WorkDraft(title: 'Cosmos', creator: 'Carl Sagan'),
+      );
+      expect(await store.quotes(query: 'haunted'), isEmpty);
+      expect((await store.quotes(query: 'cosmos')).map((x) => x.id), [q.id]);
+      // a deleted quote is gone from the index
+      await store.deleteQuote(q.id);
+      expect(await store.quotes(query: 'wonder'), isEmpty);
+    });
+  });
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../anthologies/anthologies.dart';
 import '../l10n/l10n.dart';
 import '../library/bulk_ops.dart';
+import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
@@ -377,6 +380,7 @@ class QuoteBulkActions {
             child: Text(context.tr('app.bulk_bar.keep_them')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),
@@ -413,16 +417,18 @@ class WorkBulkActions {
     required this.works,
     required this.all,
     required this.done,
+    this.editions,
   });
 
   final LibraryStore store;
+  final EditionStore? editions;
   final List<Work> works;
 
   /// Every work the list holds, for choosing what to merge into.
   final List<Work> all;
   final VoidCallback done;
 
-  BulkOps get _ops => BulkOps(store);
+  BulkOps get _ops => BulkOps(store, editions: editions);
 
   List<Widget> bar(BuildContext context) => [
     IconButton(
@@ -438,7 +444,7 @@ class WorkBulkActions {
       ),
     IconButton(
       tooltip: context.tr('common.action.delete.label'),
-      icon: const Icon(Ti.trash),
+      icon: Icon(Ti.trash, color: dangerColor(context)),
       onPressed: () => _delete(context),
     ),
   ];
@@ -548,6 +554,7 @@ class WorkBulkActions {
             child: Text(context.tr('app.bulk_bar.keep_them')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),

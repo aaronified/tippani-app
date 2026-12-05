@@ -12,6 +12,8 @@ import 'tools_screens.dart';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../app_controller.dart';
 import '../harness/backup_screen.dart';
 import '../harness/changelog_screen.dart';
@@ -71,6 +73,7 @@ class SettingsScreen extends StatelessWidget {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.settings.forget')),
           ),
@@ -92,6 +95,7 @@ class SettingsScreen extends StatelessWidget {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.devices.unpair')),
           ),

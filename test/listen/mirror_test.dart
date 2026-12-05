@@ -9,6 +9,7 @@ import 'package:tippani/listen/mirror/edition_store.dart';
 import 'package:tippani/listen/mirror/match.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/memory_library.dart';
 
 void main() {
@@ -60,8 +61,7 @@ void main() {
 
     setUp(() async {
       server = FakeAbs();
-      client = AbsClient('https://abs.example', client: server.client);
-      await client.loginWithPassword('test', '1234');
+      client = (await connectedAbs(server)).account.client()!;
       library = MemoryLibrary();
       editions = MemoryEditionStore();
       mirror = AbsMirror(library: library, editions: editions, pageSize: 2);
@@ -172,6 +172,38 @@ void main() {
       expect(e.matchedBy, 'title_creator');
       expect(await library.works(), hasLength(1));
     });
+
+    test(
+      'unlinking makes the book a work of its own, and a re-run leaves it',
+      () async {
+        final mine = await library.addWork(
+          const WorkDraft(title: 'sapiens', creator: 'Harari Yuval Noah'),
+        );
+        await library.addQuote(QuoteDraft(text: 'mine', workId: mine.id));
+        await mirror.run(client, ['lib-1']);
+        final book = (await client.books('lib-1')).books.single;
+        final fresh = await mirror.unlink(book);
+        expect(fresh, isNotNull);
+        expect(fresh!.id, isNot(mine.id));
+        expect(fresh.title, 'Sapiens');
+        expect(await editions.editionsOf(mine.id), isEmpty);
+        expect((await editions.editionsOf(fresh.id)).single.remoteId, 'li-1');
+        expect((await library.quotes(workId: mine.id)).single.text, 'mine');
+        final again = await mirror.run(client, ['lib-1']);
+        expect(again.linked, 0);
+        expect(again.created, 0);
+        expect(await library.works(), hasLength(2));
+      },
+    );
+
+    test(
+      'a book the mirror made its own work for has nothing to unlink',
+      () async {
+        await mirror.run(client, ['lib-1']);
+        final book = (await client.books('lib-1')).books.single;
+        expect(await mirror.unlink(book), isNull);
+      },
+    );
 
     test('a same-titled book by someone else is a different work', () async {
       await library.addWork(

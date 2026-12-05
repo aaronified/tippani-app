@@ -6,6 +6,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'admin_widgets.dart' show confirmDialog;
+
+import '../theme/danger.dart';
+
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
@@ -318,7 +322,7 @@ class _WorkScreenState extends State<WorkScreen> {
                 ),
               if (edit != null && w.cover.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Ti.trash),
+                  leading: Icon(Ti.trash, color: dangerColor(context)),
                   title: Text(context.tr('app.work.remove_cover')),
                   onTap: () => Navigator.pop(context, 'remove'),
                 ),
@@ -338,6 +342,16 @@ class _WorkScreenState extends State<WorkScreen> {
             keyboard: TextInputType.url,
           );
           if (url == null || !mounted) return;
+        }
+        if (from == 'remove' &&
+            !await confirmDialog(
+              context,
+              title: tr('app.work.remove_cover'),
+              body: tr('app.work.remove_cover_body'),
+              yes: tr('common.action.remove.label'),
+              danger: true,
+            )) {
+          return;
         }
         var name = '';
         try {
@@ -505,6 +519,7 @@ class _WorkScreenState extends State<WorkScreen> {
             child: Text(context.tr('app.anthologies.keep_it')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),
@@ -619,6 +634,7 @@ class _WorkScreenState extends State<WorkScreen> {
       key: const ValueKey('work-heart'),
       tooltip: context.tr('app.work.favourite'),
       onPressed: can ? _toggleFavourite : null,
+      style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
       icon: Icon(
         on ? Ti.heartFilled : Ti.heart,
         color: on ? scheme.primary : null,

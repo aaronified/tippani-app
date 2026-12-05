@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../abs/abs_client.dart';
-import '../abs/abs_token_store.dart';
 import '../speech/speech_check.dart';
 import 'bookmark_clip.dart';
 import 'download_state.dart';
@@ -254,6 +252,7 @@ class ListenController extends ChangeNotifier {
   Future<void> deleteDownload(String itemId) =>
       _do('deleteDownload', {'itemId': itemId});
 
+  /// Tells the native side which Tippani account's downloads, bookmarks and clips it is keeping.
   Future<void> setAccount(String account) =>
       _do('setAccount', {'account': account});
 
@@ -323,27 +322,6 @@ class ListenController extends ChangeNotifier {
       return null;
     }
     return null;
-  }
-
-  /// A fresh token pair for the account, refreshed by the native side (which owns the refresh), or an
-  /// [AbsException] saying why not. Used as an [AbsClient]'s `refresher`.
-  Future<AbsConnection> refreshTokens(String account, String stale) async {
-    try {
-      final r = await _backend.call('refreshTokens', {
-        'account': account,
-        'stale': stale,
-      });
-      final c = AbsConnection.fromJson(r is String ? r : null);
-      if (c == null) throw const AbsException(AbsFailure.badResponse);
-      return c;
-    } on PlatformException catch (e) {
-      throw AbsException(
-        e.code == 'unauthorised' ? AbsFailure.unauthorised : AbsFailure.network,
-        e.code,
-      );
-    } on MissingPluginException {
-      throw const AbsException(AbsFailure.network, 'no player');
-    }
   }
 
   @override

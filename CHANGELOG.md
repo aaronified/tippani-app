@@ -7,6 +7,26 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The Stack and Show-as buttons on the Library toolbar, and the favourite heart on a work, draw their icons in the same light colour as every other glyph instead of near-black on purple.
+- Searching the Library box puts the best-matching quote first (bm25) instead of the newest; with nothing typed, the order is by date as before (ADR-0061).
+- An audiobook matched to the wrong work can be unlinked from its page menu: it becomes a work of its own, the quotes stay, and a later refresh does not link it again (ADR-0063).
+- Android Auto opens on the Downloads folder, whatever it holds, when there is no signal, your Tippani server does not answer, or it cannot reach Audiobookshelf. A first row says which; then your downloaded books, or "Nothing downloaded". Online and reachable, nothing changes. Kotlin was not compiled or run in the session that made this: the first CI build and a drive in airplane mode are the check.
+- Checks has a Duplicates tab: works with the same title and author (typed in, imported or mirrored from Audiobookshelf), each pair with what it holds and a Merge into the one you choose (ADR-0062).
+- Duplicates also finds a title spelt two ways ("Karamazov" and "Karamasov" by the same author) and never pairs volumes that differ in a number. "Not duplicates" keeps a pair off the list until another work joins it.
+- Merging works in a selection now keeps the audiobook of the merged-in work and its cover when the kept one has none; before, the audiobook link was lost.
+- A book you paused on this phone, when the server holds a place more than 30 seconds ahead (you listened on another device), offers "Jump to 10:00, where you stopped on another device" under Play. It never moves by itself and never interrupts a playing book.
+- A search that finds nothing as typed but finds something once its slips are mended now shows two lines you can press: "Showing results for" the mended word (press it to put it in the box) and "Search instead for" what you typed (press it to see that search as typed). The Library box and the Search page both do it.
+- Searching your library reads a search index (FTS5): the phone now carries its own SQLite, because Android's has no FTS5, and the first start after this update builds the index from your quotes and works. Results are the same as before, from an index, and a word of one or two letters is read from the rows as before. Your library stays where it was. Not tried on a real phone yet: watch the first start (ADR-0061).
+- Everything that deletes is red and asks first: the confirming button of every delete, remove, discard, reset, unpair and forget question is now drawn in the error colour, and so are the trash icons for quotes, tags, bookmarks, the log, the bin and bulk delete. Removing the widget key, removing a work's cover and deleting a read from a book's history used to act at once; they now ask (ADR-0060). The Bengali words for the three new questions are not reviewed yet.
+- The mini player floats: it is now a rounded card a little above the tabs, slightly see-through with the page softened behind it and a deep shadow, drawn over the page instead of pushing it up. Lists end above it and the Add button sits above it. Its jump buttons are now circular arrows with the number of seconds inside (anticlockwise back, clockwise forward), like other players. Not seen on a real phone yet.
+- Deleting a downloaded book or stopping a download is red and asks first: on a book's page and in Downloads, the buttons are drawn in the error colour, and pressing one opens a question that says what goes (stopping removes what was fetched so far) before anything is removed. The rule for the whole app, that anything which deletes is red and asks first, is written down (ADR-0060); the other screens follow in turn. The Bengali words are not reviewed yet.
+
+### Removed
+
+- Signing in to Audiobookshelf on the phone is gone: the Audiobookshelf tab no longer asks for an address, username and password, and there is no browser sign-in. Audiobookshelf now works only through your Tippani server (3.12 or newer): connect it once in Settings > Server > Audiobookshelf, and the app's library, Listen button, Android Auto and bookmarks use that connection. If it is not connected, the tab says so and opens those settings. A sign-in an older version kept on the phone is deleted when the app opens. Books already downloaded still play. Not tried on a real phone or server yet (ADR-0059).
+
 ## [0.15.0] - 2026-12-04
 
 ### Added

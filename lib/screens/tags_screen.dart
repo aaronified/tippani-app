@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../anthologies/anthologies.dart';
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
@@ -365,6 +367,7 @@ class _TagsScreenState extends State<TagsScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(context.tr('common.action.delete.label')),
           ),
@@ -516,7 +519,7 @@ class _TagsScreenState extends State<TagsScreen> {
             ),
             IconButton(
               tooltip: context.tr('common.action.delete.label'),
-              icon: const Icon(Ti.trash),
+              icon: Icon(Ti.trash, color: dangerColor(context)),
               onPressed: () => _delete(picked),
             ),
           ] else

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/api_client.dart';
 import '../api/cached_read.dart';
 import '../app_controller.dart';
@@ -62,6 +64,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.devices.unpair')),
           ),

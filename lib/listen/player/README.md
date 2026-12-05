@@ -4,7 +4,7 @@ The Dart side of the native player. The player itself is a Kotlin service (`andr
 
 - `listen_backend.dart`: `ListenBackend`, the line to the service (a method channel for calls, an event channel for snapshots). Tests use `test/support/fake_listen.dart` instead.
 - `player_state.dart`: `PlayerState`, one snapshot, replaced whole on every change. `positionAt` moves the position on between the once-a-second reports so a bar is smooth.
-- `listen_controller.dart`: `ListenController`, what the screens use. Every button is one call. It also carries `refreshTokens`, which asks the native side to refresh the Audiobookshelf sign-in: a refresh token works once, so exactly one side refreshes, and it is the service.
+- `listen_controller.dart`: `ListenController`, what the screens use. Every button is one call.
 - `listen_prefs.dart`: the player's settings (jump amounts, which bars, scaling by speed, auto rewind, fade), kept for the account in use and sent to the native side whenever they change. Defaults are the Audiobookshelf app's.
 - `listen_controller.dart` also carries `speechStatus`, `speechTest`, `speechModelStorage` and `ownSpeechTest` for the Speech check screen; `listen_prefs.dart` keeps the last result of each speech route (`speechResults`, `setSpeechResult`).
 - `download_state.dart`: `DownloadItem`, the native side's list of books kept for offline listening (stage, bytes, problem, cover).

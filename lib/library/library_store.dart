@@ -199,13 +199,20 @@ class LibraryException implements Exception {
 
 /// SQLite on the phone (or in memory, in a test).
 class SqliteLibraryStore implements LibraryStore {
-  SqliteLibraryStore(this._db, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  SqliteLibraryStore(
+    this._db, {
+    DateTime Function()? clock,
+    this._indexed = false,
+  }) : _clock = clock ?? DateTime.now;
 
   final Database _db;
+
+  /// Whether the FTS5 search index exists (ADR-0061). With it a word of three letters or more is found through the
+  /// index; without it, or for a shorter word, the search reads the rows with `LIKE`, as before.
+  final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 8;
+  static const schemaVersion = 9;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -238,6 +245,7 @@ class SqliteLibraryStore implements LibraryStore {
             "ALTER TABLE quotes ADD COLUMN audio TEXT NOT NULL DEFAULT ''",
           );
         }
+        if (from < 9) await _createSearchIndex(db);
         if (from < 7) {
           if (from >= 6) {
             await db.execute('ALTER TABLE boards ADD COLUMN server_id INTEGER');
@@ -268,7 +276,77 @@ class SqliteLibraryStore implements LibraryStore {
         }
       },
     );
-    return SqliteLibraryStore(db, clock: clock);
+    final indexed = (await db.rawQuery(
+      "SELECT 1 FROM sqlite_master WHERE name = 'quotes_fts'",
+    )).isNotEmpty;
+    return SqliteLibraryStore(db, clock: clock, indexed: indexed);
+  }
+
+  /// The FTS5 index over quotes (text, translation, note, speaker) and works (title, creator). The trigram tokenizer
+  /// finds a piece of a word, as the box always did, but from an index; the triggers keep it in step with the rows.
+  /// If this SQLite has no FTS5 nothing is left half made and the search reads the rows instead.
+  static Future<void> _createSearchIndex(Database db) async {
+    const tokenizer = "tokenize='trigram remove_diacritics 1'";
+    try {
+      await db.execute(
+        "CREATE VIRTUAL TABLE quotes_fts USING fts5(text, translation, note, speaker, content='quotes', content_rowid='id', $tokenizer)",
+      );
+      await db.execute(
+        "CREATE VIRTUAL TABLE works_fts USING fts5(title, creator, content='works', content_rowid='id', $tokenizer)",
+      );
+      await db.execute('''
+        CREATE TRIGGER quotes_fts_ai AFTER INSERT ON quotes BEGIN
+          INSERT INTO quotes_fts(rowid, text, translation, note, speaker)
+          VALUES (new.id, new.text, new.translation, new.note, new.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER quotes_fts_ad AFTER DELETE ON quotes BEGIN
+          INSERT INTO quotes_fts(quotes_fts, rowid, text, translation, note, speaker)
+          VALUES ('delete', old.id, old.text, old.translation, old.note, old.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER quotes_fts_au AFTER UPDATE ON quotes BEGIN
+          INSERT INTO quotes_fts(quotes_fts, rowid, text, translation, note, speaker)
+          VALUES ('delete', old.id, old.text, old.translation, old.note, old.speaker);
+          INSERT INTO quotes_fts(rowid, text, translation, note, speaker)
+          VALUES (new.id, new.text, new.translation, new.note, new.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER works_fts_ai AFTER INSERT ON works BEGIN
+          INSERT INTO works_fts(rowid, title, creator) VALUES (new.id, new.title, new.creator);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER works_fts_ad AFTER DELETE ON works BEGIN
+          INSERT INTO works_fts(works_fts, rowid, title, creator)
+          VALUES ('delete', old.id, old.title, old.creator);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER works_fts_au AFTER UPDATE ON works BEGIN
+          INSERT INTO works_fts(works_fts, rowid, title, creator)
+          VALUES ('delete', old.id, old.title, old.creator);
+          INSERT INTO works_fts(rowid, title, creator) VALUES (new.id, new.title, new.creator);
+        END''');
+      await db.execute("INSERT INTO quotes_fts(quotes_fts) VALUES ('rebuild')");
+      await db.execute("INSERT INTO works_fts(works_fts) VALUES ('rebuild')");
+    } on DatabaseException {
+      for (final t in [
+        'quotes_fts_ai',
+        'quotes_fts_ad',
+        'quotes_fts_au',
+        'works_fts_ai',
+        'works_fts_ad',
+        'works_fts_au',
+      ]) {
+        await db.execute('DROP TRIGGER IF EXISTS $t');
+      }
+      for (final t in ['quotes_fts', 'works_fts']) {
+        try {
+          await db.execute('DROP TABLE IF EXISTS $t');
+        } on DatabaseException {
+          // never made: nothing to drop
+        }
+      }
+    }
   }
 
   final _changes = StreamController<void>.broadcast(sync: true);
@@ -347,6 +425,7 @@ class SqliteLibraryStore implements LibraryStore {
         tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
         PRIMARY KEY (quote_id, tag_id)
       )''');
+    await _createSearchIndex(db);
   }
 
   String _now() => _clock().toUtc().toIso8601String();
@@ -787,8 +866,21 @@ class SqliteLibraryStore implements LibraryStore {
       args.add(tag.trim());
     }
     // every word (or quoted phrase) must be found, each in any one of the quote's fields
+    final ranked = <String>[];
     for (final term in searchTerms(query)) {
       final p = like(term.text);
+      if (_indexed && term.text.runes.length >= 3) {
+        // from the index: a piece of a word, in the quote's own words, or in its work's title or maker
+        final m = '"${term.text.replaceAll('"', '""')}"';
+        where.add(
+          r"""(q.id IN (SELECT rowid FROM quotes_fts WHERE quotes_fts MATCH ?)
+            OR q.work_id IN (SELECT rowid FROM works_fts WHERE works_fts MATCH ?)
+            OR q.id IN (SELECT qt.quote_id FROM quote_tags qt JOIN tags t ON t.id = qt.tag_id WHERE t.name LIKE ? ESCAPE '\'))""",
+        );
+        args.addAll([m, m, p]);
+        ranked.add(m);
+        continue;
+      }
       where.add(
         r"""(q.text LIKE ? ESCAPE '\' OR q.translation LIKE ? ESCAPE '\' OR q.note LIKE ? ESCAPE '\' OR q.speaker LIKE ? ESCAPE '\'
           OR q.work_id IN (SELECT w.id FROM works w WHERE w.title LIKE ? ESCAPE '\' OR w.creator LIKE ? ESCAPE '\')
@@ -796,9 +888,22 @@ class SqliteLibraryStore implements LibraryStore {
       );
       args.addAll([p, p, p, p, p, p, p]);
     }
+    // best match first when the words came from the index: bm25 over the quote's own words (lower is better), the
+    // quotes found only through their work or tag after those, and date order within a tie. No words, date order.
+    const rank =
+        '(SELECT bm25(quotes_fts) FROM quotes_fts WHERE quotes_fts MATCH ? AND rowid = q.id)';
+    final order = ranked.isEmpty
+        ? 'q.noted_at DESC, q.id DESC'
+        : '($rank IS NULL), $rank, q.noted_at DESC, q.id DESC';
+    final match = ranked.join(' ');
     final rows = await _db.rawQuery(
-      '$_quoteSelect ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY q.noted_at DESC, q.id DESC LIMIT ? OFFSET ?',
-      [...args, limit, offset],
+      '$_quoteSelect ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY $order LIMIT ? OFFSET ?',
+      [
+        ...args,
+        if (ranked.isNotEmpty) ...[match, match],
+        limit,
+        offset,
+      ],
     );
     return [for (final r in rows) _quote(r)];
   }

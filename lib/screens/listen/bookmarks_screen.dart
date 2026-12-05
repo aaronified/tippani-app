@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/danger.dart';
+
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
@@ -54,6 +56,7 @@ class BookmarksScreen extends StatelessWidget {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.listen.remove')),
           ),
@@ -149,7 +152,10 @@ class BookmarksScreen extends StatelessWidget {
                         trailing: b.hasClip || b.hasWords
                             ? IconButton(
                                 tooltip: context.tr('app.listen.bm_delete'),
-                                icon: const Icon(Ti.trash),
+                                icon: Icon(
+                                  Ti.trash,
+                                  color: dangerColor(context),
+                                ),
                                 onPressed: () => _delete(context, b),
                               )
                             : null,

@@ -355,22 +355,21 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 
 | Where | What |
 |---|---|
-| `lib/listen/abs/` | The Audiobookshelf client, models, PKCE, the sign-in (`AbsAccount`), the pending browser flow, the vault store, and `GatewayAbsClient`/`AbsGateway` (control calls through the Tippani server, ADR-0053) |
+| `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
 | `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into Pending imports |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
 | `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
-| `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault |
+| `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault (the server address and device token; it deletes the old Audiobookshelf sign-ins) |
 | `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
 
-**Running it.** `flutter test` covers the Dart side against `test/support/fake_abs.dart` (an in-memory Audiobookshelf with rotating refresh tokens) and `test/support/fake_listen.dart` (an in-memory native player). The Kotlin side has JVM tests: `gradle -p android :app:testDebugUnitTest` (`flutter build apk --debug` makes `android/gradlew`; `JAVA_HOME` must be the Android Studio JDK). Nothing here is tested on a device by CI: the owner-run checks are listed in the pull requests (head unit, Keystore, download job, speech service, widgets).
+**Running it.** `flutter test` covers the Dart side against `test/support/fake_abs.dart` (an in-memory Audiobookshelf) behind `test/support/fake_tippani.dart` (the Tippani gateway in front of it) and `test/support/fake_listen.dart` (an in-memory native player). The Kotlin side has JVM tests: `gradle -p android :app:testDebugUnitTest` (`flutter build apk --debug` makes `android/gradlew`; `JAVA_HOME` must be the Android Studio JDK). Nothing here is tested on a device by CI: the owner-run checks are listed in the pull requests (head unit, Keystore, download job, speech service, widgets).
 
 **When something does not work.**
 
 | Sign | Likely cause |
 |---|---|
-| Browser sign-in answers "would not start a browser sign-in" | `tippani://oauth/abs` is not in Audiobookshelf's allowed mobile redirects (Settings, Authentication) |
-| "Sign in again" after weeks | The refresh token was refused while online: it lasts 30 days from its last use. Signing in again fixes it |
+| "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Server > Audiobookshelf |
 | Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
 | Downloads wait | Wi-Fi only is on (the default) and the network is metered |
 | Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the Pending imports row says which |

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/server_call.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -210,6 +212,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('common.action.remove.label')),
           ),
@@ -248,6 +251,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.source_files.free_the_space')),
           ),

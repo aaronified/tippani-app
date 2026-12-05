@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
-import 'package:tippani/listen/abs/abs_account.dart';
-import 'package:tippani/listen/abs/abs_flow.dart';
-import 'package:tippani/listen/abs/abs_token_store.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
@@ -16,6 +13,7 @@ import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
+import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
 
 Map<String, Object?> dl({
@@ -47,13 +45,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     server = FakeAbs();
     backend = FakeListenBackend();
-    final abs = AbsAccount(
-      tokens: MemoryAbsTokenStore(),
-      pending: MemoryAbsPendingStore(),
-      account: () => 'phone',
-      httpClient: server.client,
-    );
-    await abs.signInWithPassword('https://abs.example', 'test', '1234');
+    final abs = (await connectedAbs(server, account: 'phone')).account;
     final player = ListenController(backend);
     final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
     await prefs.load();
@@ -148,7 +140,24 @@ void main() {
       await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
       expect(find.text('Downloading... 25%'), findsOneWidget);
       await t.tap(find.byTooltip('Stop the download'));
+      await t.pumpAndSettle();
+      // asked first: nothing is stopped until it is confirmed
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Stop and remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'cancelDownload');
+    });
+
+    testWidgets('keeping a download that was asked about stops nothing', (
+      t,
+    ) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
+      await t.tap(find.byTooltip('Stop the download'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
     });
 
     testWidgets('a running download shows its speed in MB/s', (t) async {
@@ -218,6 +227,10 @@ void main() {
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
       expect(find.textContaining('Downloading... 50%'), findsOneWidget);
       await t.tap(find.textContaining('Downloading... 50%'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Stop and remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'cancelDownload');
     });
 
@@ -226,7 +239,35 @@ void main() {
       await pushDownloads(t, [dl()]);
       expect(find.textContaining('Downloaded (9.0 MB)'), findsOneWidget);
       await t.tap(find.textContaining('Downloaded (9.0 MB)'));
+      await t.pumpAndSettle();
+      expect(backend.methods, isEmpty);
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
       expect(backend.methods.last, 'deleteDownload');
+    });
+
+    testWidgets('offers the place the server holds when it is well ahead', (
+      t,
+    ) async {
+      server.absTime = 600;
+      await openBook(t);
+      backend.push(snapshotOf(playing: false, position: 30.5));
+      await t.pump();
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('jump-elsewhere')));
+      await t.pumpAndSettle();
+      final seek = backend.calls.lastWhere((c) => c.$1 == 'seek');
+      expect(seek.$2!['seconds'], 600.0);
+    });
+
+    testWidgets('offers nothing when the phone is at the server\'s place', (
+      t,
+    ) async {
+      await openBook(t);
+      backend.push(snapshotOf(playing: false, position: 30.5));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const ValueKey('jump-elsewhere')), findsNothing);
     });
 
     testWidgets('is not offered to a user the server forbids', (t) async {

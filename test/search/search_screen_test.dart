@@ -95,10 +95,19 @@ void main() {
     await _open(tester);
     await _type(tester, 'anarchy');
     expect(
-      find.textContaining('Showing results for anarchic', findRichText: true),
+      find.textContaining('Showing results for', findRichText: true),
       findsOneWidget,
     );
+    expect(find.widgetWithText(InkWell, 'anarchic'), findsOneWidget);
     expect(_quote('nothing so wholly anarchic'), findsOneWidget);
+  });
+
+  testWidgets('"Search instead for" keeps what was typed', (tester) async {
+    await _open(tester);
+    await _type(tester, 'anarchy');
+    await tester.tap(find.widgetWithText(InkWell, 'anarchy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches.'), findsOneWidget);
   });
 
   testWidgets('a scope chip searches again within that scope', (tester) async {

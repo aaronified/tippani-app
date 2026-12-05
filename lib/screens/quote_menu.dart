@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/danger.dart';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../anthologies/anthologies.dart';
@@ -327,6 +330,7 @@ Future<bool> deleteQuoteWithUndo(
           child: Text(context.tr('app.anthologies.keep_it')),
         ),
         FilledButton(
+          style: dangerFilledStyle(context),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(context.tr('common.action.delete.label')),
         ),

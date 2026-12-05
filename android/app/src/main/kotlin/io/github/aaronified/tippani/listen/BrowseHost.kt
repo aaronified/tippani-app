@@ -1,6 +1,8 @@
 package io.github.aaronified.tippani.listen
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
@@ -39,6 +41,11 @@ class ResourceLabels(private val context: Context) : BrowseLabels {
     override val signIn get() = context.getString(R.string.listen_sign_in_on_phone)
     override val unreachable get() = context.getString(R.string.listen_unreachable)
     override val unreachableHint get() = context.getString(R.string.listen_unreachable_hint)
+    override val noSignal get() = context.getString(R.string.listen_no_signal)
+    override val tippaniUnreachable get() = context.getString(R.string.listen_tippani_unreachable)
+    override val absUnreachable get() = context.getString(R.string.listen_abs_unreachable)
+    override val offlineHint get() = context.getString(R.string.listen_offline_hint)
+    override val nothingDownloaded get() = context.getString(R.string.listen_nothing_downloaded)
     override fun books(count: Int): String = context.resources.getQuantityString(R.plurals.listen_books_count, count, count)
     override fun items(count: Int): String = context.resources.getQuantityString(R.plurals.listen_items_count, count, count)
 }
@@ -93,6 +100,14 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         cache = BrowseCache(File(app.filesDir, "browse")),
         settings = { BrowseSettings.from(store.kv) },
         lastBook = { store.lastBook?.let { lastNode(it) } },
+        online = {
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            try {
+                cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            } catch (e: Exception) {
+                true
+            }
+        },
     )
 
     fun release() = scope.cancel()

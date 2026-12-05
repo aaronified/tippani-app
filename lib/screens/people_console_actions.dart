@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/server_call.dart';
 import '../people/people_console.dart';
 import '../people/people_service.dart';
@@ -633,6 +635,7 @@ Future<({String mode, String to})?> askQuotesFate(
           child: Text(context.tr('common.action.cancel.label')),
         ),
         TextButton(
+          style: dangerTextStyle(context),
           onPressed: () => Navigator.pop(context, (mode: 'clear', to: '')),
           child: Text(trn('identity.character.drop.clear.action', count)),
         ),

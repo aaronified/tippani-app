@@ -2,6 +2,8 @@ import 'listen/bookmarks_waiting_row.dart';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+
 import '../api/server_call.dart';
 import '../imports/import_service.dart';
 import '../imports/trim_text.dart';
@@ -187,6 +189,7 @@ class _StagingScreenState extends State<StagingScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(action),
           ),

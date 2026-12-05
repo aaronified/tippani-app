@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../theme/danger.dart';
+import 'admin_widgets.dart' show confirmDialog;
+
 import 'package:flutter/services.dart';
 
 import '../account/account_service.dart';
@@ -371,13 +375,33 @@ class _AccountScreenState extends State<AccountScreen> {
                     if (_hasWidgetKey)
                       IconButton(
                         tooltip: context.tr('common.action.remove.label'),
-                        icon: const Icon(Ti.trash),
+                        icon: Icon(Ti.trash, color: dangerColor(context)),
                         onPressed: _busy
                             ? null
-                            : () => _run(
-                                widget.account.removeWidgetKey,
-                                context.tr('app.account.key_removed'),
-                              ),
+                            : () async {
+                                final done = context.tr(
+                                  'app.account.key_removed',
+                                );
+                                if (await confirmDialog(
+                                      context,
+                                      title: context.tr(
+                                        'app.account.remove_key',
+                                      ),
+                                      body: context.tr(
+                                        'app.account.remove_key_body',
+                                      ),
+                                      yes: context.tr(
+                                        'common.action.remove.label',
+                                      ),
+                                      danger: true,
+                                    ) &&
+                                    mounted) {
+                                  await _run(
+                                    widget.account.removeWidgetKey,
+                                    done,
+                                  );
+                                }
+                              },
                       ),
                   ],
                 ),

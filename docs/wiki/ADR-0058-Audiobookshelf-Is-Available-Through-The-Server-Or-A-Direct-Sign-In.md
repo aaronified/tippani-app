@@ -1,6 +1,6 @@
 # ADR-0058: Audiobookshelf is available through the server or a direct sign-in, and every screen asks one question
 
-- **Status:** Accepted. Step 4 of the switch-over the owner set out in [ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md) and [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md) (the phone's own sign-in is removed when the switch is done). It closes the gap [ADR-0053](ADR-0053-Control-Calls-Go-Through-The-Server-When-It-Is-Connected-And-The-Direct-Path-Stays-The-Fallback.md) recorded: `AbsAccount.signedIn` meant "the phone has its own sign-in", so a phone connected only through the server did not see the Listen screens.
+- **Status:** Accepted; points 1, 2 and 5 are replaced by [ADR-0059](ADR-0059-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed.md), which removes the direct sign-in. Step 4 of the switch-over the owner set out in [ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md) and [ADR-0048](ADR-0048-The-Phones-Own-Audiobookshelf-Sign-In-Is-Removed-When-The-Switch-Is-Done.md) (the phone's own sign-in is removed when the switch is done). It closes the gap [ADR-0053](ADR-0053-Control-Calls-Go-Through-The-Server-When-It-Is-Connected-And-The-Direct-Path-Stays-The-Fallback.md) recorded: `AbsAccount.signedIn` meant "the phone has its own sign-in", so a phone connected only through the server did not see the Listen screens.
 
 **Decided.**
 
