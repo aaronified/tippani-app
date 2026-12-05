@@ -56,6 +56,7 @@ class BrowseTreeTest {
     private lateinit var cache: BrowseCache
     private var settings = BrowseSettings()
     private var downloads: DownloadedBooksSource = NoDownloads
+    private var online = true
 
     private fun connection(access: String) = JSONObject()
         .put("serverUrl", server.url("/").toString().trimEnd('/'))
@@ -101,6 +102,7 @@ class BrowseTreeTest {
         settings = { settings },
         downloads = { downloads },
         lastBook = { Node("li-9", "Last", "Someone", kind = NodeKind.BOOK) },
+        online = { online },
         now = { clock },
     )
 
@@ -444,5 +446,36 @@ class BrowseTreeTest {
         assertEquals(n, Node.fromJson(n.toJson()))
         val bare = Node("f", "Folder")
         assertEquals(bare, Node.fromJson(bare.toJson()))
+    }
+
+    @Test
+    fun offlineWithDownloadsTheRootIsTheDownloadedBooks() = runBlocking {
+        online = false
+        downloads = object : DownloadedBooksSource {
+            override fun books() = listOf(BrowseBook("li-5", "Offline", "Writer", null, 0.5, 100.0))
+        }
+        val root = tree().children(BrowseIds.ROOT)
+        assertEquals(listOf("Offline"), titles(root))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun offlineWithNothingDownloadedKeepsTheTabs() = runBlocking {
+        online = false
+        assertEquals(
+            listOf("Continue", "Recent", "Libraries", "Downloads"),
+            titles(tree().children(BrowseIds.ROOT)),
+        )
+    }
+
+    @Test
+    fun onlineTheRootStaysTheFourTabsEvenWithDownloads() = runBlocking {
+        downloads = object : DownloadedBooksSource {
+            override fun books() = listOf(BrowseBook("li-5", "Offline", "Writer", null, 0.5, 100.0))
+        }
+        assertEquals(
+            listOf("Continue", "Recent", "Libraries", "Downloads"),
+            titles(tree().children(BrowseIds.ROOT)),
+        )
     }
 }

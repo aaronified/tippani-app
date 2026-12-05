@@ -1,6 +1,8 @@
 package io.github.aaronified.tippani.listen
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
@@ -93,6 +95,14 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         cache = BrowseCache(File(app.filesDir, "browse")),
         settings = { BrowseSettings.from(store.kv) },
         lastBook = { store.lastBook?.let { lastNode(it) } },
+        online = {
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            try {
+                cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            } catch (e: Exception) {
+                true
+            }
+        },
     )
 
     fun release() = scope.cancel()

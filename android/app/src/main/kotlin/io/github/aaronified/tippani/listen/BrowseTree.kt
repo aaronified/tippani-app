@@ -26,6 +26,8 @@ class BrowseTree(
     private val settings: () -> BrowseSettings = { BrowseSettings() },
     private val downloads: () -> DownloadedBooksSource = { DownloadedBooks.source },
     private val lastBook: () -> Node? = { null },
+    /// Whether the phone has a network at all. Offline, the root is the Downloads folder itself.
+    private val online: () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /// The server could not give a listing and there is no copy. [signIn] says why: a refused sign-in.
@@ -48,6 +50,12 @@ class BrowseTree(
     /// seconds, so paging does not ask the server again for each page.
     suspend fun children(parentId: String): List<Node> {
         if (parentId == BrowseIds.RECENT_ROOT) return listOfNotNull(lastBook())
+        // Offline with books on the phone: open straight on them, not on four tabs that cannot be filled (or a
+        // "Sign in" row, which is what an unreachable server looks like from here).
+        if (parentId == BrowseIds.ROOT && !online()) {
+            val held = downloads().books()
+            if (held.isNotEmpty()) return held.map { downloaded(it) }
+        }
         if (!signedIn()) return if (parentId == BrowseIds.ROOT) listOf(signInNode()) else emptyList()
         return try {
             load(parentId)
