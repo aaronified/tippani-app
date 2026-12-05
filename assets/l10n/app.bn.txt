@@ -1798,6 +1798,7 @@ app.speech.allowed_on = অনুমতি: চালু
 app.speech.allowed_off = অনুমতি: বন্ধ
 app.speech.own_words = টিপ্পানির নিজস্ব মডেল এই সংস্করণে এখনও নেই।
 app.speech.btn_voice_settings = ভয়েস সেটিংস খুলুন
+app.speech.btn_app_settings = অ্যান্ড্রয়েড সেটিংস খুলুন
 app.speech.btn_allow_online = অনলাইন অনুমতি দিন
 app.speech.btn_test = পরীক্ষা
 app.speech.btn_test_again = আবার পরীক্ষা

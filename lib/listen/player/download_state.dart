@@ -17,17 +17,16 @@ class DownloadItem {
     this.bytesPerSecond = 0,
     this.tracks = 0,
     this.problem,
-    this.coverPath,
+    this.narrator = '',
   });
 
-  final String itemId, title, author;
+  final String itemId, title, author, narrator;
   final DownloadStage stage;
   final int bytesDone, bytesTotal, tracks;
 
   /// How fast it is coming in right now, in bytes a second; 0 when it is not downloading.
   final int bytesPerSecond;
   final DownloadProblem? problem;
-  final String? coverPath;
 
   bool get isDone => stage == DownloadStage.done;
   bool get isActive =>
@@ -44,7 +43,6 @@ class DownloadItem {
     if (raw is! Map) return null;
     final id = _s(raw['itemId']);
     if (id.isEmpty) return null;
-    final cover = _s(raw['coverPath']);
     return DownloadItem(
       itemId: id,
       title: _s(raw['title']),
@@ -68,7 +66,7 @@ class DownloadItem {
         'wifi' => DownloadProblem.wifi,
         _ => DownloadProblem.other,
       },
-      coverPath: cover.isEmpty ? null : cover,
+      narrator: _s(raw['narrator']),
     );
   }
 

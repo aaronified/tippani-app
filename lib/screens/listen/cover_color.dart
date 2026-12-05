@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -44,10 +45,19 @@ class CoverColor {
 
   /// Reads the picture at [url], small, and returns its average; [fallback] when it cannot be read.
   static Future<CoverColor> ofUrl(String url) async {
-    final stream = NetworkImage(url)
-        .resolve(const ImageConfiguration())
-        .completer;
-    if (stream == null) return fallback;
+    final pixels = await smallPixels(url, 32);
+    return pixels == null ? fallback : ofPixels(pixels);
+  }
+
+  /// The picture at [url] scaled to [side] pixels square, as RGBA bytes, or null when it cannot be read. A file on
+  /// the phone is read from disk; anything else is fetched.
+  static Future<Uint8List?> smallPixels(String url, int side) async {
+    final uri = Uri.tryParse(url);
+    final ImageProvider provider = uri != null && uri.scheme == 'file'
+        ? FileImage(File(uri.toFilePath()))
+        : NetworkImage(url);
+    final stream = provider.resolve(const ImageConfiguration()).completer;
+    if (stream == null) return null;
     final done = Completer<ui.Image?>();
     late ImageStreamListener listener;
     listener = ImageStreamListener(
@@ -62,18 +72,96 @@ class CoverColor {
     );
     stream.addListener(listener);
     final image = await done.future;
-    if (image == null) return fallback;
-    // a 32-pixel copy is enough for an average
+    if (image == null) return null;
     final recorder = ui.PictureRecorder();
     Canvas(recorder).drawImageRect(
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      const Rect.fromLTWH(0, 0, 32, 32),
+      Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()),
       Paint()..filterQuality = FilterQuality.medium,
     );
-    final small = await recorder.endRecording().toImage(32, 32);
+    final small = await recorder.endRecording().toImage(side, side);
     final data = await small.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (data == null) return fallback;
-    return ofPixels(data.buffer.asUint8List());
+    return data?.buffer.asUint8List();
   }
+}
+
+/// Up to three hues from a cover that sit well apart, for the faint colour behind the mini player. Pure, so the
+/// choice is tested.
+class PosterTint {
+  const PosterTint(this.hues);
+
+  /// What a book with too little colour to read gets: amber, blue, rose.
+  static const fallback = PosterTint([
+    TintHue(35, 0.5),
+    TintHue(215, 0.4),
+    TintHue(320, 0.35),
+  ]);
+
+  final List<TintHue> hues;
+
+  /// One accent a hue, the saturation held down so none of them shouts: dark ones (lightness .32) for a dark
+  /// surface, light ones (.80) for a light surface.
+  List<Color> accents({required bool light}) => [
+    for (final h in hues)
+      HSLColor.fromAHSL(
+        1,
+        h.hue,
+        math.min(h.saturation, light ? 0.6 : 0.55),
+        light ? 0.8 : 0.32,
+      ).toColor(),
+  ];
+
+  /// Picks the hues of [rgba] (four bytes a pixel): twelve 30-degree buckets, near-black, near-white and grey
+  /// pixels left out, the buckets ranked by the saturation they hold, and each pick at least 40 degrees from the
+  /// ones before it. Short of three, the fallback hues fill in.
+  static PosterTint ofPixels(Uint8List rgba) {
+    final weight = List<double>.filled(12, 0);
+    final hueSum = List<double>.filled(12, 0);
+    final satSum = List<double>.filled(12, 0);
+    final count = List<int>.filled(12, 0);
+    for (var i = 0; i + 3 < rgba.length; i += 4) {
+      if (rgba[i + 3] < 128) continue;
+      final c = HSLColor.fromColor(
+        Color.fromARGB(255, rgba[i], rgba[i + 1], rgba[i + 2]),
+      );
+      if (c.lightness < 0.1 || c.lightness > 0.94 || c.saturation < 0.2) {
+        continue;
+      }
+      final b = (c.hue / 30).floor() % 12;
+      count[b]++;
+      weight[b] += c.saturation;
+      hueSum[b] += c.hue;
+      satSum[b] += c.saturation;
+    }
+    final order = [
+      for (var b = 0; b < 12; b++)
+        if (count[b] > 0) b,
+    ]..sort((a, b) => weight[b].compareTo(weight[a]));
+    final picked = <TintHue>[];
+    for (final b in order) {
+      if (picked.length == 3) break;
+      final hue = hueSum[b] / count[b];
+      final apart = picked.every((p) {
+        final d = (p.hue - hue).abs();
+        return math.min(d, 360 - d) >= 40;
+      });
+      if (apart) picked.add(TintHue(hue, satSum[b] / count[b]));
+    }
+    while (picked.length < 3) {
+      picked.add(fallback.hues[picked.length]);
+    }
+    return PosterTint(picked);
+  }
+
+  static Future<PosterTint> ofUrl(String url) async {
+    final pixels = await CoverColor.smallPixels(url, 48);
+    return pixels == null ? fallback : ofPixels(pixels);
+  }
+}
+
+/// One picked hue (degrees) and the average saturation it had in the cover.
+class TintHue {
+  const TintHue(this.hue, this.saturation);
+  final double hue, saturation;
 }

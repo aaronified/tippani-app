@@ -44,6 +44,14 @@ data class DlTrack(
     }
 }
 
+/// The descriptive fields kept with a download so the book can be shown with no network.
+data class Details(
+    val narrator: String = "",
+    val series: String = "",
+    val description: String = "",
+    val year: String = "",
+)
+
 /// What the server says a book is, enough to download it and to play it later with no network.
 data class DownloadPlan(
     val title: String,
@@ -51,6 +59,7 @@ data class DownloadPlan(
     val duration: Double,
     val chapters: List<Chapter>,
     val tracks: List<DlTrack>,
+    val details: Details = Details(),
 ) {
     companion object {
         /// Reads `GET /api/items/{id}?expanded=1`. Tracks come from `media.tracks`; a track's size and `ino`
@@ -86,9 +95,15 @@ data class DownloadPlan(
                     a.optJSONObject(i)?.let { chapters.add(Chapter(it.optString("title"), it.optDouble("start", 0.0), it.optDouble("end", 0.0))) }
                 }
             }
+            val series = meta.optJSONArray("series")?.optJSONObject(0)?.optString("name").orEmpty()
+            val details = Details(
+                narrator = meta.optString("narratorName"), series = series,
+                description = meta.optString("description"), year = meta.optString("publishedYear"),
+            )
             return DownloadPlan(
                 meta.optString("title"), meta.optString("authorName"),
                 media.optDouble("duration", tracks.sumOf { it.duration }), chapters, tracks.filter { it.path.isNotEmpty() },
+                details,
             )
         }
 
@@ -123,6 +138,8 @@ data class DlRecord(
     val chapters: List<Chapter> = emptyList(),
     val tracks: List<DlTrack> = emptyList(),
     val bytesDone: Long = 0,
+    /// Null until the server has been asked; a book downloaded by an older build stays null until backfilled.
+    val details: Details? = null,
 ) {
     val bytesTotal: Long get() = tracks.sumOf { it.size }
 
@@ -133,6 +150,12 @@ data class DlRecord(
             chapters.forEach { a.put(JSONObject().put("title", it.title).put("start", it.start).put("end", it.end)) }
         })
         .put("tracks", JSONArray().also { a -> tracks.forEach { a.put(it.toJson()) } })
+        .also { j ->
+            details?.let {
+                j.put("details", JSONObject().put("narrator", it.narrator).put("series", it.series)
+                    .put("description", it.description).put("year", it.year))
+            }
+        }
 
     companion object {
         fun fromJson(j: JSONObject): DlRecord {
@@ -155,6 +178,9 @@ data class DlRecord(
                 chapters = chapters,
                 tracks = tracks,
                 bytesDone = j.optLong("bytesDone"),
+                details = j.optJSONObject("details")?.let {
+                    Details(it.optString("narrator"), it.optString("series"), it.optString("description"), it.optString("year"))
+                },
             )
         }
     }

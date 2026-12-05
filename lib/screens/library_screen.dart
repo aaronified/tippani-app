@@ -11,6 +11,8 @@ import '../sync/auto_sync.dart';
 import 'conflicts_screen.dart';
 import 'boards_screen.dart';
 import '../library/quote_chips.dart';
+import '../widgets/edge_fade_row.dart';
+import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'bulk_bar.dart';
 import 'quote_menu.dart';
 import 'library_widgets.dart';
@@ -23,7 +25,6 @@ import '../widgets/token_search.dart';
 import 'tags_screen.dart';
 import 'quote_screen.dart';
 import '../search/search_service.dart' show LocalSearch;
-import 'search_screen.dart';
 import 'work_form_screen.dart';
 import 'work_screen.dart';
 import 'works_view.dart';
@@ -62,7 +63,11 @@ class LibraryScreen extends StatefulWidget {
     this.auto,
     this.section = LibrarySection.all,
     this.embedded = false,
+    this.searchTo,
   });
+
+  /// Set to words to have this screen search for them, from outside (the search box on Home). Cleared once taken.
+  final ValueNotifier<String?>? searchTo;
 
   /// Drawn inside the Boards tab, whose header names the board: no bar of its own (a bar still appears while quotes are
   /// selected), and Manage boards is a chip.
@@ -122,6 +127,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// corrected; '' otherwise.
   String _corrected = '';
 
+  /// The people and the tags the words name, offered as buttons under the box: one box finds them as well as titles
+  /// and lines.
+  List<QuoteChip> _people = const [];
+  List<String> _tagHits = const [];
+
   /// The text the reader asked to have searched exactly as typed ("Search instead for"); typing more ends it.
   String? _exactFor;
 
@@ -155,6 +165,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    widget.searchTo?.addListener(_searchFromOutside);
+    if (widget.searchTo?.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _searchFromOutside());
+    }
     _load();
     // The sections are separate screens over one library: a change made in one (or by a sync) shows in the others.
     _changes = widget.store.changes.listen((_) => _load());
@@ -163,6 +177,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   StreamSubscription<void>? _changes;
   bool _wasSyncing = false;
+
+  void _searchFromOutside() {
+    final words = widget.searchTo?.value;
+    if (words == null || !mounted) return;
+    widget.searchTo!.value = null;
+    _search.text = words;
+    _exactFor = null;
+    _load();
+  }
 
   void _onSync() {
     final syncing = widget.auto?.syncing ?? false;
@@ -174,6 +197,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void dispose() {
     _changes?.cancel();
     widget.auto?.removeListener(_onSync);
+    widget.searchTo?.removeListener(_searchFromOutside);
     _search.dispose();
     super.dispose();
   }
@@ -236,7 +260,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         works.isEmpty &&
         byWord.isNotEmpty &&
         _exactFor != _search.text) {
-      final fixed = await LocalSearch(widget.store).correctedWords(byWord);
+      final fixed = await LocalSearch(widget.store)
+          .correctedWords(byWord, includeQuotes: _mode == _Mode.quotes);
       if (fixed != null) {
         final q2 = await findQuotes(fixed);
         final w2 = await findWorks(fixed);
@@ -248,8 +273,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         }
       }
     }
+    final named = await LocalSearch(widget.store).lookups(byWord);
     if (!mounted || me != _request) return;
     setState(() {
+      _people = named.people;
+      _tagHits = named.tags;
       _byId = {for (final w in all) w.id: w};
       _knownTags = knownTags;
       _boards = boards;
@@ -529,18 +557,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         _ => context.tr('nav.tab.library.label'),
       }),
       actions: [
-        IconButton(
-          tooltip: context.tr('search.results.everything.label'),
-          icon: const Icon(Ti.listSearch),
-          onPressed: () => openSearch(
-            context,
-            store: widget.store,
-            picker: widget.picker,
-            anthologies: widget.anthologies,
-            lookup: widget.lookup,
-            initial: _search.text,
-          ),
-        ),
         if (widget.section == LibrarySection.all ||
             widget.section == LibrarySection.quotes)
           IconButton(
@@ -628,27 +644,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   : context.tr('app.metadata_tools.search_titles_and_creators'),
               sources: _searchSources,
               onSubmitted: (_) => _load(),
-              // the same words, in the full search page
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              trailing: widget.embedded ? _shareButton(context) : null,
+            ),
+          ),
+          if (_people.isNotEmpty || _tagHits.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: EdgeFadeRow(
                 children: [
-                  IconButton(
-                    tooltip: context.tr('search.results.everything.label'),
-                    icon: const Icon(Ti.worldSearch),
-                    onPressed: () => openSearch(
-                      context,
-                      store: widget.store,
-                      picker: widget.picker,
-                      anthologies: widget.anthologies,
-                      lookup: widget.lookup,
-                      initial: _search.text,
+                  for (final c in _people)
+                    PersonChip(
+                      chip: c,
+                      dense: true,
+                      onTap: () => pressChip(context, c, (f) async {
+                        await _applyChip(f);
+                        await _load();
+                      }),
                     ),
-                  ),
-                  if (widget.embedded) _shareButton(context),
+                  for (final t in _tagHits)
+                    ActionChip(
+                      label: Text('#$t'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        setState(() {
+                          _mode = _Mode.quotes;
+                          _search.clear();
+                          _tag = t;
+                        });
+                        _load();
+                      },
+                    ),
                 ],
               ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(

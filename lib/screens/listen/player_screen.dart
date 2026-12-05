@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import 'abs_cover.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/player_state.dart';
 import 'abs_look.dart';
@@ -725,7 +726,7 @@ class _CoverBox extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: url.isEmpty
           ? const ColoredBox(color: Color(0xFF1A1A1A))
-          : Image.network(
+          : coverImage(
               url,
               fit: contain ? BoxFit.contain : BoxFit.cover,
               errorBuilder: (_, _, _) =>

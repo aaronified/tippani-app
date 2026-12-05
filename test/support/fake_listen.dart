@@ -36,6 +36,9 @@ class FakeListenBackend implements ListenBackend {
   /// What `downloads` answers.
   Object? downloadList;
 
+  /// What `posters` answers: item id to a file on the phone. The call is not recorded; it follows every state.
+  Object? posterMap = <String, String>{};
+
   /// What `snapshot` answers.
   Object? snapshot;
 
@@ -50,6 +53,7 @@ class FakeListenBackend implements ListenBackend {
 
   @override
   Future<Object?> call(String method, [Map<String, Object?>? args]) async {
+    if (method == 'posters') return posterMap;
     calls.add((method, args));
     switch (method) {
       case 'snapshot':

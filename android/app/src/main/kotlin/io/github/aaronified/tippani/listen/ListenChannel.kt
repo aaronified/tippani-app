@@ -117,8 +117,9 @@ object ListenChannel {
                 val author = call.argument<String>("author") ?: ""
                 val cover = call.argument<String>("coverUrl")
                 val start = call.argument<Number>("startSeconds")?.toDouble()
+                val paused = call.argument<Boolean>("paused") == true
                 ListenHub.withEngine(app) { e ->
-                    e.play(itemId, title, author, cover, start) { err ->
+                    e.play(itemId, title, author, cover, start, paused) { err ->
                         if (err == null) result.success(true) else result.error(err, err, null)
                     }
                 }

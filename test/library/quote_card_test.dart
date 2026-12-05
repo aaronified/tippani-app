@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/library/quote_chips.dart';
 import 'package:tippani/screens/quote_menu.dart';
 import 'package:tippani/screens/library_widgets.dart';
 import 'package:tippani/speech/quote_speech.dart';
@@ -27,13 +28,13 @@ class _Voice implements Speaker {
   Future<List<SpeechVoice>> voices() async => const [];
 }
 
-Quote _quote({List<String> tags = const []}) => Quote(
+Quote _quote({List<String> tags = const [], String speaker = ''}) => Quote(
   id: 7,
   workId: 1,
   text: 'You\'re gonna need a bigger boat.',
   translation: '',
   language: '',
-  speaker: '',
+  speaker: speaker,
   chapter: '',
   location: '01:12:40',
   note: '',
@@ -103,6 +104,40 @@ void main() {
       }
     },
   );
+
+  testWidgets('a quote from no work is headed by who said it, once', (
+    tester,
+  ) async {
+    ChipFilter? pressed;
+    final q = _quote(speaker: 'Donald Knuth');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: QuoteTile(
+              quote: q,
+              work: null,
+              onChip: (f) => pressed = f,
+              onTap: () {},
+              onFavourite: () {},
+              menu: QuoteMenu(
+                store: MemoryLibrary(),
+                quote: q,
+                work: null,
+                picker: _NoPicker(),
+                onChanged: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Donald Knuth'), findsOneWidget);
+    expect(find.text('Note'), findsNothing);
+    await tester.tap(find.text('Donald Knuth'));
+    expect(pressed?.name, 'Donald Knuth');
+  });
 
   testWidgets('Speak reads the quote and the same button stops it', (
     tester,

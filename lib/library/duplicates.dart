@@ -31,6 +31,18 @@ int _budget(int shorter) => shorter < 5
     ? 1
     : 2;
 
+/// A title without the words that name a format or a printing, in brackets or after a dash or colon:
+/// "Gardens of the Moon (Unabridged)" is "Gardens of the Moon". Only these words go; "(Book 1)" stays, because
+/// it tells volumes apart.
+final _qualifier = RegExp(
+  r'\s*[\(\[][^)\]]*\b(unabridged|abridged|audiobook|audio|ebook|kindle|illustrated|annotated|revised|reissue|'
+  r'edition|tie-in)\b[^)\]]*[\)\]]'
+  r'|\s*[-:–—]\s*(unabridged|abridged|audiobook|a novel)\s*$',
+  caseSensitive: false,
+);
+
+String _title(String raw) => normalise(raw.replaceAll(_qualifier, ''));
+
 String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
 
 /// Two normalised titles that are the same or one slip apart. Titles that differ in a number are volumes ("Book 1",
@@ -58,12 +70,12 @@ List<DuplicateGroup> findDuplicates(
 }) {
   final byRealm = <Object, List<Work>>{};
   for (final w in works) {
-    if (normalise(w.title).isEmpty) continue;
+    if (_title(w.title).isEmpty) continue;
     byRealm.putIfAbsent(realmOfKind(w.kind), () => []).add(w);
   }
   final groups = <DuplicateGroup>[];
   for (final family in byRealm.values) {
-    final title = {for (final w in family) w.id: normalise(w.title)};
+    final title = {for (final w in family) w.id: _title(w.title)};
     final author = {for (final w in family) w.id: firstCreator(w.creator)};
     final parent = {for (final w in family) w.id: w.id};
     int find(int x) {
@@ -132,8 +144,7 @@ List<DuplicateGroup> findDuplicates(
     }
   }
   groups.sort(
-    (a, b) =>
-        normalise(a.suggested.title).compareTo(normalise(b.suggested.title)),
+    (a, b) => _title(a.suggested.title).compareTo(_title(b.suggested.title)),
   );
   return groups;
 }

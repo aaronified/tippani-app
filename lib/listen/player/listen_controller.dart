@@ -42,6 +42,8 @@ class ListenController extends ChangeNotifier {
   List<BookmarkClip> _bookmarks = const [];
   List<DownloadItem> _downloads = const [];
   PlayerState? _state;
+  Map<String, String> _posters = const {};
+  String _postersFor = '';
   bool _disposed = false;
 
   /// The item the player holds, or null when nothing is loaded.
@@ -61,6 +63,25 @@ class ListenController extends ChangeNotifier {
       if (d.itemId == itemId) return d;
     }
     return null;
+  }
+
+  /// The poster of [itemId] when the phone already has it (a downloaded book, or the one being continued), else null.
+  /// The native side is the one source; this is what it last said.
+  String? posterOf(String itemId) => _posters[itemId];
+
+  Future<void> _readPosters() async {
+    try {
+      final raw = await _backend.call('posters');
+      if (_disposed || raw is! Map) return;
+      final next = {for (final e in raw.entries) '${e.key}': '${e.value}'};
+      if (mapEquals(next, _posters)) return;
+      _posters = next;
+      notifyListeners();
+    } on PlatformException {
+      // none
+    } on MissingPluginException {
+      // a test, or a build without posters
+    }
   }
 
   /// The audiobook bookmarks on this phone, with their clips and words.
@@ -190,6 +211,17 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  /// Opens Android's settings page for this app, where the microphone permission is switched. False when it would not open.
+  Future<bool> openAppSettings() async {
+    try {
+      return await _backend.call('openAppSettings') == true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Opens the phone's voice settings, where the speech model for a language is downloaded. False when it would not open.
   Future<bool> openVoiceSettings() async {
     try {
@@ -205,6 +237,7 @@ class ListenController extends ChangeNotifier {
     if (_disposed) return;
     _downloads = DownloadItem.listFrom(raw);
     notifyListeners();
+    unawaited(_readPosters());
   }
 
   void _onState(Object? raw) {
@@ -212,6 +245,12 @@ class ListenController extends ChangeNotifier {
     final s = PlayerState.fromMap(raw);
     _state = s?.stamped(_now());
     notifyListeners();
+    // a new book, or its poster arriving: ask again
+    final key = '${s?.itemId}|${s?.coverUrl}';
+    if (s != null && key != _postersFor) {
+      _postersFor = key;
+      unawaited(_readPosters());
+    }
   }
 
   /// Asks the native side for what it is doing now (the app opened while it plays).
@@ -246,6 +285,17 @@ class ListenController extends ChangeNotifier {
     }
   }
 
+  /// Asks the native side to fetch the poster and details of finished downloads that lack them.
+  Future<void> backfillDownloads() async {
+    try {
+      await _backend.call('backfillDownloads');
+    } on PlatformException {
+      // none
+    } on MissingPluginException {
+      // a test, or a build without downloads
+    }
+  }
+
   Future<void> download(String itemId) => _do('download', {'itemId': itemId});
   Future<void> cancelDownload(String itemId) =>
       _do('cancelDownload', {'itemId': itemId});
@@ -263,6 +313,7 @@ class ListenController extends ChangeNotifier {
     required String author,
     String? coverUrl,
     double? startSeconds,
+    bool paused = false,
   }) async {
     // the first play asks to show the notification; the book does not wait for the answer
     unawaited(_notifications.ensure());
@@ -272,6 +323,7 @@ class ListenController extends ChangeNotifier {
       'author': author,
       'coverUrl': ?coverUrl,
       'startSeconds': ?startSeconds,
+      if (paused) 'paused': true,
     });
   }
 

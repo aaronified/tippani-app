@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/library/models.dart';
-import 'package:tippani/screens/search_screen.dart';
 import 'package:tippani/search/search_models.dart';
 import 'package:tippani/search/search_service.dart';
 
@@ -35,20 +33,6 @@ void main() {
       expect(s.map((f) => f.value), containsAll(['Gu Ling', 'guinea']));
       expect(v.suggest('g'), isEmpty, reason: 'one letter suggests nothing');
     });
-  });
-
-  test('matched words are marked, whatever the case', () {
-    final span = marked(
-      'The Unknown is wholly anarchic',
-      const ['unknown', 'anarch'],
-      const TextStyle(),
-      Colors.yellow,
-    );
-    final marks = [
-      for (final c in span.children!.cast<TextSpan>())
-        if (c.style?.backgroundColor == Colors.yellow) c.text,
-    ];
-    expect(marks, ['Unknown', 'anarch']);
   });
 
   group('searching the phone', () {
@@ -101,6 +85,28 @@ void main() {
         expect(byTag.tags.single.count, 1);
       },
     );
+
+    test(
+      'a typo is corrected to a word of the works when works are searched',
+      () async {
+        await lib.addWork(const WorkDraft(title: 'The Demon-Haunted World'));
+        for (var i = 0; i < 3; i++) {
+          await lib.addQuote(QuoteDraft(text: 'He demonstrated it again $i'));
+        }
+        expect(await search.correctedWords('demkn'), 'demonstrated');
+        expect(
+          await search.correctedWords('demkn', includeQuotes: false),
+          'demon',
+        );
+      },
+    );
+
+    test('the people and the tags a word names are offered', () async {
+      final named = await search.lookups('thor');
+      expect(named.people.map((c) => c.name), ['Henry David Thoreau']);
+      expect((await search.lookups('lif')).tags, ['life']);
+      expect((await search.lookups('t')).people, isEmpty);
+    });
 
     test('scopes and filters narrow what is found', () async {
       final films = await search.search('', scope: SearchScope.movies);

@@ -25,7 +25,11 @@ class AbsBar extends StatelessWidget {
     this.ready = 0,
     this.height = 6,
     this.thumb = false,
+    this.cursor = absTrackCursor,
   });
+
+  /// The played stretch and the round cursor.
+  final Color cursor;
 
   /// 0 to 1.
   final double played;
@@ -61,7 +65,7 @@ class AbsBar extends StatelessWidget {
                         ),
                       FractionallySizedBox(
                         widthFactor: played.clamp(0.0, 1.0),
-                        child: const ColoredBox(color: absTrackCursor),
+                        child: ColoredBox(color: cursor),
                       ),
                     ],
                   ),
@@ -77,8 +81,8 @@ class AbsBar extends StatelessWidget {
                   child: Container(
                     width: 14,
                     height: 14,
-                    decoration: const BoxDecoration(
-                      color: absTrackCursor,
+                    decoration: BoxDecoration(
+                      color: cursor,
                       shape: BoxShape.circle,
                     ),
                   ),

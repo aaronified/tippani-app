@@ -1801,6 +1801,7 @@ app.speech.allowed_on = Allowed: on
 app.speech.allowed_off = Allowed: off
 app.speech.own_words = Tippani's own model is not in this version yet.
 app.speech.btn_voice_settings = Open voice settings
+app.speech.btn_app_settings = Open Android settings
 app.speech.btn_allow_online = Allow online
 app.speech.btn_test = Test
 app.speech.btn_test_again = Test again

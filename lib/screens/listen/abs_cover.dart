@@ -1,7 +1,36 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
+
+/// A cover image from [url]: a file on the phone (a downloaded or kept poster) is read from disk, because the
+/// network loader cannot open a `file:` address; anything else is fetched.
+Widget coverImage(
+  String url, {
+  BoxFit fit = BoxFit.cover,
+  int? cacheWidth,
+  ImageErrorWidgetBuilder? errorBuilder,
+  ImageLoadingBuilder? loadingBuilder,
+}) {
+  final uri = Uri.tryParse(url);
+  if (uri != null && uri.scheme == 'file') {
+    return Image.file(
+      File(uri.toFilePath()),
+      fit: fit,
+      cacheWidth: cacheWidth,
+      errorBuilder: errorBuilder,
+    );
+  }
+  return Image.network(
+    url,
+    fit: fit,
+    cacheWidth: cacheWidth,
+    errorBuilder: errorBuilder,
+    loadingBuilder: loadingBuilder,
+  );
+}
 
 /// A book's cover from its address, or a plain tile with a book on it while there is none or it will not load.
 /// ABS serves covers with no credential, so the image needs no header.
@@ -31,7 +60,7 @@ class AbsCover extends StatelessWidget {
         dimension: size,
         child: uri == null
             ? placeholder
-            : Image.network(
+            : coverImage(
                 uri.toString(),
                 fit: BoxFit.cover,
                 cacheWidth: (size * 3).round(),

@@ -11,7 +11,6 @@ import 'package:tippani/screens/board_screen.dart';
 import 'package:tippani/screens/dashboard_screen.dart';
 import 'package:tippani/screens/filtered_quotes_screen.dart';
 import 'package:tippani/screens/library_screen.dart';
-import 'package:tippani/screens/search_screen.dart';
 import 'package:tippani/screens/work_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/tools/quote_context.dart';
@@ -249,34 +248,6 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: label);
       }
     });
-
-    testWidgets(
-      'on a search result, which draws no buttons, the menu holds all of it',
-      (tester) async {
-        await _tall(tester);
-        await tester.pumpWidget(
-          MaterialApp(
-            home: SearchScreen(store: lib, picker: _Picker()),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).first, 'simplify');
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.pumpAndSettle();
-        await _openMenu(tester);
-        for (final label in [
-          ..._needed,
-          'Open',
-          'Favourite',
-          'Copy',
-          'Read aloud',
-          'Share',
-          'Open the work',
-        ]) {
-          expect(find.text(label), findsOneWidget, reason: label);
-        }
-      },
-    );
   });
 
   group('and each item does its job', () {

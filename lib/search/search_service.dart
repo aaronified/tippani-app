@@ -1,6 +1,6 @@
 import '../library/library_store.dart';
 import '../library/models.dart';
-import '../library/quote_chips.dart' show creditNames;
+import '../library/quote_chips.dart' show ChipKind, QuoteChip, creditNames;
 import '../library/search_match.dart' show quoteScore, workScore;
 import 'search_models.dart';
 import 'search_terms.dart';
@@ -43,12 +43,18 @@ class LocalSearch {
   /// [words] with the typos in them corrected against the words of the library (the server's rules: a word of 3 to
   /// 5 letters may be 1 edit off, a longer one 2; a word that is, starts or sits inside a library word is left
   /// alone). Null when there is nothing to correct.
-  Future<String?> correctedWords(String words) async {
+  ///
+  /// [includeQuotes] false reads only the works' words, for a screen that is searching works: a word found only in a
+  /// quote would win the correction and then find no work.
+  Future<String?> correctedWords(
+    String words, {
+    bool includeQuotes = true,
+  }) async {
     final terms = searchTerms(words);
     if (terms.isEmpty) return null;
     final index = SearchVocabularyIndex.fromLibrary(
       await store.works(),
-      await store.quotes(limit: 1 << 30),
+      includeQuotes ? await store.quotes(limit: 1 << 30) : const <Quote>[],
     );
     final fixed = index.correct(terms);
     return fixed == null ? null : termsText(fixed);
@@ -275,6 +281,32 @@ class LocalSearch {
       notes: best(notesOut),
       quotes: best(quotesOut),
     );
+  }
+
+  /// The people (by the credit on a work) and the tags whose names the words match, for the Library box to offer
+  /// beside the works and quotes it lists: one box finds a person or a tag as well as a title or a line. Few of each,
+  /// since they are a row of buttons and not a result list.
+  Future<({List<QuoteChip> people, List<String> tags})> lookups(
+    String words,
+  ) async {
+    final terms = searchTerms(words);
+    if (words.trim().length < 2 || terms.isEmpty) {
+      return (people: const <QuoteChip>[], tags: const <String>[]);
+    }
+    final seen = <String>{};
+    final people = <QuoteChip>[];
+    for (final w in await store.works()) {
+      for (final n in creditNames(w.creator)) {
+        if (allTermsIn([n], terms) && seen.add(n.toLowerCase())) {
+          people.add(QuoteChip(ChipKind.author, n));
+        }
+      }
+    }
+    final tags = [
+      for (final t in await store.tags())
+        if (allTermsIn([t], terms)) t,
+    ];
+    return (people: people.take(8).toList(), tags: tags.take(8).toList());
   }
 
   /// What the facets can be, from what is on the phone.

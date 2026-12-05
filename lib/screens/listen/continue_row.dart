@@ -122,7 +122,14 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // a poster the phone saves later (a download, or the book just played) redraws the row
+      ListenableBuilder(
+        listenable: widget.kit.player,
+        builder: (context, _) => _shelf(context),
+      );
+
+  Widget _shelf(BuildContext context) {
     final c = _client;
     if (_books.isEmpty || c == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -160,7 +167,15 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AbsCover(
-                        uri: c.coverUri(b.id, width: 240, stamp: b.updatedAt),
+                        // a poster already on the phone shows with no network
+                        uri: switch (widget.kit.player.posterOf(b.id)) {
+                          final path? => Uri.file(path),
+                          null => c.coverUri(
+                            b.id,
+                            width: 240,
+                            stamp: b.updatedAt,
+                          ),
+                        },
                         size: 96,
                       ),
                       const SizedBox(height: 4),

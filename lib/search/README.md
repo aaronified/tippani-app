@@ -7,4 +7,4 @@ The phone's search, which is the only search (ADR-0043). It reads the phone's ow
 - `search_service.dart`: `LocalSearch`, which runs a search (words, scope, facets), ranks it, retries once with corrected words when it finds nothing, and lists what each facet can be.
 - `search_models.dart`: the shapes a search answers with (`SearchResults`, `WorkHit`, `QuoteHit`, the groups), the facets, the scopes, and `parseQuery`, which takes `field:value` parts out of the words.
 
-The page that shows all this is `lib/screens/search_screen.dart`; the Library box matches through `lib/library/library_store.dart` (quotes, in SQL) and `lib/library/search_match.dart` (works, in Dart, and the marking of matches).
+The Library box (the one search box; it also offers the people and tags the words name, through `LocalSearch.lookups`) matches through `lib/library/library_store.dart` (quotes, in SQL) and `lib/library/search_match.dart` (works, in Dart, and the marking of matches).

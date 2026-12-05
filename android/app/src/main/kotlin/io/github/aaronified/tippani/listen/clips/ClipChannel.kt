@@ -51,6 +51,18 @@ object ClipChannel {
         return false
     }
 
+    /// Opens Android's page for this app, where Permissions holds the microphone switch. Android has no link to
+    /// that one switch. False when the page would not open.
+    private fun openAppSettings(app: Context): Boolean = try {
+        app.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     /// Returns false when [call] is not a bookmark call.
     fun handle(app: Context, call: MethodCall, result: MethodChannel.Result): Boolean {
         val rows = ClipGraph.store(app)
@@ -104,6 +116,7 @@ object ClipChannel {
             }
             "speechAvailability" -> result.success(speechAvailable(app).code)
             "openVoiceSettings" -> result.success(openVoiceSettings(app))
+            "openAppSettings" -> result.success(openAppSettings(app))
             "speechStatus" -> SpeechCheck.status(app, call.argument<String>("language")) { result.success(it) }
             "speechTest" -> {
                 val online = call.argument<String>("route") == "online"

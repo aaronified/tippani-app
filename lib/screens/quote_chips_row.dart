@@ -42,16 +42,23 @@ class QuoteChipsRow extends StatelessWidget {
           PersonChip(
             chip: c,
             dense: dense,
-            // where the server's people are known, a press opens the person's page (which can still filter the
-            // library); without them it filters at once
-            onTap: () => PeopleServiceScope.of(context) == null
-                ? onTap(ChipFilter(c.name))
-                : openPersonPage(context, chip: c, onFilter: onTap),
+            onTap: () => pressChip(context, c, onTap),
           ),
       ],
     );
   }
 }
+
+/// What pressing a person does, on a chip or on a card's header: where the server's people are known it opens the
+/// person's page (which can still filter the library); without them it filters at once. One function, so the two
+/// places that draw a person behave alike.
+void pressChip(
+  BuildContext context,
+  QuoteChip chip,
+  ValueChanged<ChipFilter> onFilter,
+) => PeopleServiceScope.of(context) == null
+    ? onFilter(ChipFilter(chip.name))
+    : openPersonPage(context, chip: chip, onFilter: onFilter);
 
 /// The people credited on a work (its author, director ...) as pills with their portraits, in a row that scrolls
 /// sideways. Pressing one opens the person's page where the server's people are known, or filters at once.

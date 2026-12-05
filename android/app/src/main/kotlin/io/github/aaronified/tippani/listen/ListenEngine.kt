@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -208,9 +209,13 @@ class ListenEngine(
 
     fun loaded(): PlayableBook? = book
 
-    fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, done: (String?) -> Unit) {
+    fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, paused: Boolean = false, done: (String?) -> Unit) {
         val current = book
         if (current != null && current.itemId == itemId) {
+            if (paused) {
+                done(null)
+                return
+            }
             if (sessionId == null) reopenSession()
             player.play()
             flushBookmarks()
@@ -242,7 +247,7 @@ class ListenEngine(
             }
             error = null
             store.lastBook = LastBook(itemId, b.title, b.author, coverUrl, from, local.duration, local.chapters, tracks, "local")
-            player.play()
+            if (paused) exo.pause() else player.play()
             flushBookmarks()
             done(null)
             return
@@ -257,6 +262,7 @@ class ListenEngine(
                 attach(b, p.sessionId, from)
                 error = null
                 store.lastBook = LastBook(itemId, title, author, coverUrl, from, p.duration, p.chapters, p.tracks, p.playMethod)
+                keepForContinuing(itemId)
                 player.play()
                 flushBookmarks()
                 loadBookmarks(itemId)
@@ -267,6 +273,26 @@ class ListenEngine(
                 done(e.failure.code)
             } finally {
                 opening = false
+            }
+        }
+    }
+
+    /// Saves the poster and details of the book being continued, off the main thread; the widget redraws with it.
+    /// A downloaded book already has both on disk.
+    private fun keepForContinuing(itemId: String) {
+        if (downloads.localBook(itemId) != null) return
+        scope.launch {
+            val kept = try {
+                withContext(Dispatchers.IO) { ContinueCache.refresh(context, itemId) }
+                true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (kept) {
+                emit()
+                io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(context)
             }
         }
     }
@@ -393,7 +419,7 @@ class ListenEngine(
             "itemId" to b.itemId,
             "title" to b.title,
             "author" to b.author,
-            "coverUrl" to b.coverUrl,
+            "coverUrl" to (Posters.uri(context, b.itemId) ?: b.coverUrl),
             "playing" to exo.isPlaying,
             "buffering" to (exo.playbackState == Player.STATE_BUFFERING && exo.playWhenReady),
             "positionSeconds" to pos,
@@ -539,6 +565,7 @@ class ListenEngine(
         return try {
             attach(b, null, SyncRules.startPosition(lb.position, lb.duration))
             exo.pause()
+            if (!local) keepForContinuing(lb.itemId)
             true
         } catch (e: AbsError) {
             false
