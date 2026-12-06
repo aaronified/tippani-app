@@ -14,6 +14,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The person and character popups match their design: A large initials circle or portrait with the name beside it, Show N quotes, an All works strip, one inset card of rows (Name, Sort name, Born, Died, About, Also written as, Your note), Links as chips, and the tools as buttons on the page.
 - The share screen matches its design: A close button and a subline naming what is shared, one options card (Look, Material, Faces and the toggles), the picture's size in the caption, and Share, Copy and Save as labelled buttons under a divider. The Include chips are on the words formats only; the picture uses the same choice.
 
+## [0.18.0] - 2026-12-06
+
 ### Added
 
 - Frame a portrait or a character picture: A picture chosen from your phone that would be cut by the circle opens a framing screen first, where you drag, pinch or slide to zoom, and can fill the circle or fit the whole picture. A new Reframe item in the person's and the character's menu does the same for the picture already kept. A picture chosen from a link still goes by its address.
