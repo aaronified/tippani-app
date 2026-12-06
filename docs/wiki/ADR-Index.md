@@ -93,5 +93,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0063](ADR-0063-Unlink-Separates-An-Audiobook-From-The-Work-It-Was-Matched-To.md): Unlink separates an audiobook from the work it was matched to
 - [ADR-0062](ADR-0062-Checks-Lists-Duplicate-Works-And-A-Merge-Carries-The-Editions.md): Checks lists duplicate works, and a merge carries the editions
 - [ADR-0064](ADR-0064-One-Search-Box-Finds-Everything.md): One search box finds everything, and the separate search page is gone
+- [ADR-0065](ADR-0065-One-Place-Answers-Where-A-Poster-Is-On-The-Phone.md): One place answers where a poster is on the phone
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
