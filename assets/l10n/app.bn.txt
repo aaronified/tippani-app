@@ -1976,3 +1976,7 @@ app.quote.more = আরও
 app.quote.from = উৎস
 app.quote_context.around_it = উৎস ফাইল থেকে এর চারপাশের লেখা
 app.quote.delete_this = এই উদ্ধৃতি মুছুন
+app.work_page.read_n.one = ১টি উদ্ধৃতি পড়ুন
+app.work_page.read_n.other = {n}টি উদ্ধৃতি পড়ুন
+app.work_page.n_named = {n}টি নামসহ
+app.work_page.delete_this = এই রচনাটি মুছুন

@@ -9,6 +9,7 @@ import 'package:tippani/screens/work_screen.dart';
 
 import '../support/fake_metadata.dart';
 import '../support/memory_library.dart';
+import '../support/work_page_rig.dart' show WorkPageRig;
 
 class _NoPicker implements BackupPicker {
   @override
@@ -46,18 +47,13 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester) async {
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Fetch metadata'));
-    await tester.pumpAndSettle();
+    await WorkPageRig.press(tester, 'Fetch metadata');
   }
 
   testWidgets('a work that is not on the server cannot be fetched', (
     tester,
   ) async {
     await open(tester, synced: false);
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
     expect(find.text('Fetch metadata'), findsNothing);
   });
 

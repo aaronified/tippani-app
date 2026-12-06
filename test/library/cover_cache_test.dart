@@ -13,6 +13,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/work_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
 
@@ -344,14 +345,10 @@ void main() {
         'Choose a cover is offered only for a work that is on the server',
         (tester) async {
           await open(tester, synced: false);
-          await tester.tap(find.byType(PopupMenuButton<String>));
-          await tester.pumpAndSettle();
-          expect(find.text('Choose a cover'), findsNothing);
+          expect(await WorkPageRig.offers(tester, 'Choose a cover'), isFalse);
           await tester.pumpWidget(const SizedBox());
           await open(tester);
-          await tester.tap(find.byType(PopupMenuButton<String>));
-          await tester.pumpAndSettle();
-          expect(find.text('Choose a cover'), findsOneWidget);
+          expect(await WorkPageRig.offers(tester, 'Choose a cover'), isTrue);
         },
       );
 
@@ -359,9 +356,7 @@ void main() {
         'choosing one sends it and the work keeps the name the server gave',
         (tester) async {
           await open(tester);
-          await tester.tap(find.byType(PopupMenuButton<String>));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Choose a cover'));
+          await WorkPageRig.press(tester, 'Choose a cover');
           await tester.pumpAndSettle();
           expect(source.uploads, 1);
           expect((await lib.work(workId))!.cover, '0000000000000009.png');
@@ -373,9 +368,7 @@ void main() {
         (tester) async {
           await open(tester);
           source.uploadName = null;
-          await tester.tap(find.byType(PopupMenuButton<String>));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Choose a cover'));
+          await WorkPageRig.press(tester, 'Choose a cover');
           await tester.pumpAndSettle();
           expect(
             find.textContaining('did not take that picture'),

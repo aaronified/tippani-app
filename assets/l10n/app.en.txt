@@ -1979,3 +1979,7 @@ app.quote.more = More
 app.quote.from = From
 app.quote_context.around_it = The text around it, from the source file
 app.quote.delete_this = Delete this quote
+app.work_page.read_n.one = Read 1 quote
+app.work_page.read_n.other = Read {n} quotes
+app.work_page.n_named = {n} named
+app.work_page.delete_this = Delete this work

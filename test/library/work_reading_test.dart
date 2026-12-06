@@ -229,7 +229,7 @@ void main() {
 
     testWidgets('the favourites chip hides the rest', (tester) async {
       await open(tester);
-      await tester.tap(find.byTooltip('Favourites'));
+      await tester.tap(find.text('1 favourite'));
       await tester.pumpAndSettle();
       expect(find.text('early one'), findsOneWidget);
       expect(find.text('late one'), findsNothing);
@@ -239,7 +239,7 @@ void main() {
       'Read opens the document with translations on and notes off; the toggles work; share all sends the text',
       (tester) async {
         await open(tester);
-        await tester.tap(find.text('Read quotes'));
+        await tester.tap(find.byKey(const ValueKey('work-read-quotes')));
         await tester.pumpAndSettle();
         expect(find.byType(WorkReadScreen), findsOneWidget);
         expect(find.text('pehla'), findsOneWidget);
@@ -267,7 +267,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await tester.tap(find.text('Read quotes'));
+      await tester.tap(find.byKey(const ValueKey('work-read-quotes')));
       await tester.pumpAndSettle();
       double size() => tester
           .widget<SelectableText>(

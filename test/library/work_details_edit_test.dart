@@ -117,8 +117,6 @@ void main() {
     tester,
   ) async {
     await WorkPageRig.open(tester, paired: false);
-    await tester.tap(find.byTooltip('Show menu'));
-    await tester.pumpAndSettle();
     expect(find.text('Find it online'), findsNothing);
   });
 }
