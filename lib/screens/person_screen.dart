@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart';
+import '../detail/inline_edit.dart';
 import '../theme/danger.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -31,20 +33,18 @@ Future<void> openPersonPage(
   PhotoSource? photos,
 }) async {
   final dir = PeopleDirectoryScope.of(context);
-  final nav = Navigator.of(context);
   ChipFilter? chosen;
   void pick(ChipFilter f) => chosen = f;
   if (chip.kind == ChipKind.character) {
     final c = dir?.character(chip.name);
-    await nav.push<void>(
-      MaterialPageRoute(
-        builder: (_) => CharacterScreen(
-          id: c?.id ?? 0,
-          name: chip.name,
-          actor: chip.actor,
-          onFilter: pick,
-          photos: photos,
-        ),
+    await showDetailSheet<void>(
+      context,
+      (_) => CharacterScreen(
+        id: c?.id ?? 0,
+        name: chip.name,
+        actor: chip.actor,
+        onFilter: pick,
+        photos: photos,
       ),
     );
   } else {
@@ -52,15 +52,14 @@ Future<void> openPersonPage(
       chip.kind == ChipKind.author ? 'author' : 'speaker',
       chip.name,
     );
-    await nav.push<void>(
-      MaterialPageRoute(
-        builder: (_) => PersonScreen(
-          id: (p ?? dir?.anyPerson(chip.name))?.id ?? 0,
-          name: chip.name,
-          kind: chip.kind == ChipKind.author ? 'author' : 'speaker',
-          onFilter: pick,
-          photos: photos,
-        ),
+    await showDetailSheet<void>(
+      context,
+      (_) => PersonScreen(
+        id: (p ?? dir?.anyPerson(chip.name))?.id ?? 0,
+        name: chip.name,
+        kind: chip.kind == ChipKind.author ? 'author' : 'speaker',
+        onFilter: pick,
+        photos: photos,
       ),
     );
   }
@@ -318,7 +317,6 @@ class _PersonScreenState extends State<PersonScreen> {
   PersonDetail? _p;
   bool _loaded = false;
   String? _error;
-  bool _moreBio = false;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -538,123 +536,81 @@ class _PersonScreenState extends State<PersonScreen> {
     }
   }
 
-  Future<void> _edit() async {
-    final p = _p;
-    if (p == null) return;
-    final name = TextEditingController(text: p.name);
-    final sortName = TextEditingController(text: p.sortName);
-    final born = TextEditingController(text: p.born);
-    final died = TextEditingController(text: p.died);
-    final bio = TextEditingController(text: p.bio);
-    final links = TextEditingController(text: p.links);
-    final note = TextEditingController(text: p.note);
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.person.edit_details')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                textCapitalization: TextCapitalization.words,
-                controller: name,
-                decoration: InputDecoration(
-                  labelText: context.tr('common.field.name.label'),
-                ),
-              ),
-              TextField(
-                textCapitalization: TextCapitalization.words,
-                controller: sortName,
-                decoration: InputDecoration(
-                  labelText: context.tr('identity.field.sort'),
-                  helperText: context.tr('identity.row.sort.sub.person'),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      controller: born,
-                      decoration: InputDecoration(
-                        labelText: context.tr('common.field.born.label'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      controller: died,
-                      decoration: InputDecoration(
-                        labelText: context.tr('common.field.died.label'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              TextField(
-                textCapitalization: TextCapitalization.sentences,
-                controller: bio,
-                minLines: 3,
-                maxLines: 8,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.person.about'),
-                ),
-              ),
-              TextField(
-                textCapitalization: TextCapitalization.none,
-                controller: links,
-                minLines: 2,
-                maxLines: 5,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(
-                  labelText: context.tr('common.field.links.label'),
-                  helperText: context.tr(
-                    'app.people_console_actions.one_address_per_line',
-                  ),
-                ),
-              ),
-              TextField(
-                textCapitalization: TextCapitalization.sentences,
-                controller: note,
-                minLines: 1,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: context.tr('identity.field.note'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.save.label')),
-          ),
-        ],
+  /// Saves one field of the record. The server takes only what [PersonEdit] carries, so a single field is a
+  /// single-field save; a refusal is said in the server's words and keeps the field open.
+  Future<void> _saveField(PersonEdit e) async {
+    final s = _service;
+    if (s == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await s.save(_id, e);
+      await _dir?.refresh();
+      await _load();
+    } on ServerException catch (x) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(x.message)));
+      throw const KeepOpen();
+    }
+  }
+
+  List<Widget> _rows(BuildContext context, PersonDetail p, bool canEdit) {
+    final lock = canEdit ? null : context.tr('app.work.server_keeps_this');
+    return [
+      InlineText(
+        key: const ValueKey('person-sort'),
+        label: context.tr('identity.field.sort'),
+        value: p.sortName,
+        caps: TextCapitalization.words,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(sortName: v)),
       ),
-    );
-    if (go != true || name.text.trim().isEmpty) return;
-    await _run(
-      (s) => s.save(
-        _id,
-        PersonEdit(
-          name: name.text.trim(),
-          sortName: sortName.text.trim(),
-          born: born.text.trim(),
-          died: died.text.trim(),
-          bio: bio.text.trim(),
-          links: links.text.trim(),
-          note: note.text.trim(),
-        ),
+      InlineText(
+        key: const ValueKey('person-born'),
+        label: context.tr('common.field.born.label'),
+        value: p.born,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(born: v)),
       ),
-    );
+      InlineText(
+        key: const ValueKey('person-died'),
+        label: context.tr('common.field.died.label'),
+        value: p.died,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(died: v)),
+      ),
+      InlineText(
+        key: const ValueKey('person-about'),
+        label: context.tr('app.person.about'),
+        value: p.bio,
+        multiline: true,
+        stacked: true,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(bio: v)),
+      ),
+      InlineText(
+        key: const ValueKey('person-links'),
+        label: context.tr('common.field.links.label'),
+        value: p.links,
+        multiline: true,
+        stacked: true,
+        caps: TextCapitalization.none,
+        keyboard: TextInputType.url,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(links: v)),
+      ),
+      InlineText(
+        key: const ValueKey('person-note'),
+        label: context.tr('identity.field.note'),
+        value: p.note,
+        multiline: true,
+        stacked: true,
+        lockedReason: lock,
+        onSave: (v) => _saveField(PersonEdit(note: v)),
+      ),
+    ];
   }
 
   /// Makes the record the server did not hold, then asks its sources for a portrait and details: a name that is
@@ -695,327 +651,295 @@ class _PersonScreenState extends State<PersonScreen> {
         if (a.year == 0 || b.year == 0) return b.year.compareTo(a.year);
         return a.year.compareTo(b.year);
       });
-    return Scaffold(
-      appBar: ShellAppBar(
-        actions: [
-          if (canEdit)
-            PopupMenuButton<String>(
-              icon: const Icon(Ti.dotsVertical),
-              tooltip: context.tr('settings.appearance.contrast.more.label'),
-              onSelected: (v) {
-                switch (v) {
-                  case 'edit':
-                    _edit();
-                  case 'fetch':
-                    final messenger = ScaffoldMessenger.of(context);
-                    _run((s) async {
-                      final said = await s.fetch(_id);
-                      messenger.showSnackBar(SnackBar(content: Text(said)));
-                    });
-                  case 'portrait':
-                    _choose(signature: false);
-                  case 'noportrait':
-                    _run((s) => s.clearPortrait(_id));
-                  case 'lookupsignature':
-                    _lookUpSignature();
-                  case 'signature':
-                    _choose(signature: true);
-                  case 'nosignature':
-                    _run((s) => s.clearSignature(_id));
-                  case 'names':
-                    _names();
-                  case 'merge':
-                    _mergeInto();
-                  case 'remove':
-                    _remove();
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text(context.tr('app.person.edit_details')),
+    return DetailFrame(
+      title: name,
+      actions: [
+        if (canEdit)
+          PopupMenuButton<String>(
+            icon: const Icon(Ti.dotsVertical),
+            tooltip: context.tr('settings.appearance.contrast.more.label'),
+            onSelected: (v) {
+              switch (v) {
+                case 'fetch':
+                  final messenger = ScaffoldMessenger.of(context);
+                  _run((s) async {
+                    final said = await s.fetch(_id);
+                    messenger.showSnackBar(SnackBar(content: Text(said)));
+                  });
+                case 'portrait':
+                  _choose(signature: false);
+                case 'noportrait':
+                  _run((s) => s.clearPortrait(_id));
+                case 'lookupsignature':
+                  _lookUpSignature();
+                case 'signature':
+                  _choose(signature: true);
+                case 'nosignature':
+                  _run((s) => s.clearSignature(_id));
+                case 'names':
+                  _names();
+                case 'merge':
+                  _mergeInto();
+                case 'remove':
+                  _remove();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'fetch',
+                child: Text(
+                  context.tr('app.person.look_up_portrait_and_details'),
                 ),
+              ),
+              PopupMenuItem(
+                value: 'portrait',
+                child: Text(context.tr('app.person.choose_a_portrait')),
+              ),
+              if (p.image.isNotEmpty)
                 PopupMenuItem(
-                  value: 'fetch',
+                  value: 'noportrait',
+                  child: Text(context.tr('app.person.remove_the_portrait')),
+                ),
+              PopupMenuItem(
+                value: 'signature',
+                child: Text(context.tr('app.person.choose_a_signature')),
+              ),
+              PopupMenuItem(
+                value: 'lookupsignature',
+                child: Text(context.tr('app.person.look_up_a_signature')),
+              ),
+              if (p.signature.isNotEmpty)
+                PopupMenuItem(
+                  value: 'nosignature',
+                  child: Text(context.tr('app.person.remove_the_signature')),
+                ),
+              if (_console != null) ...[
+                PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'names',
                   child: Text(
-                    context.tr('app.person.look_up_portrait_and_details'),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'portrait',
-                  child: Text(context.tr('app.person.choose_a_portrait')),
-                ),
-                if (p.image.isNotEmpty)
-                  PopupMenuItem(
-                    value: 'noportrait',
-                    child: Text(context.tr('app.person.remove_the_portrait')),
-                  ),
-                PopupMenuItem(
-                  value: 'signature',
-                  child: Text(context.tr('app.person.choose_a_signature')),
-                ),
-                PopupMenuItem(
-                  value: 'lookupsignature',
-                  child: Text(context.tr('app.person.look_up_a_signature')),
-                ),
-                if (p.signature.isNotEmpty)
-                  PopupMenuItem(
-                    value: 'nosignature',
-                    child: Text(context.tr('app.person.remove_the_signature')),
-                  ),
-                if (_console != null) ...[
-                  PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: 'names',
-                    child: Text(
-                      context.tr(
-                        'app.people_console_actions.names_and_spellings',
-                      ),
+                    context.tr(
+                      'app.people_console_actions.names_and_spellings',
                     ),
                   ),
-                  PopupMenuItem(
-                    value: 'merge',
-                    child: Text(
-                      context.tr('app.person.merge_into_another_person'),
-                    ),
+                ),
+                PopupMenuItem(
+                  value: 'merge',
+                  child: Text(
+                    context.tr('app.person.merge_into_another_person'),
                   ),
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: Text(context.tr('app.person.remove_this_person')),
-                  ),
-                ],
+                ),
+                PopupMenuItem(
+                  value: 'remove',
+                  child: Text(context.tr('app.person.remove_this_person')),
+                ),
               ],
-            ),
-        ],
-      ),
-      body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _Parts.portrait(context, image, name),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+            ],
+          ),
+      ],
+      children: !_loaded
+          ? const [
+              Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ]
+          : [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _Parts.portrait(context, image, name),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InlineText(
+                            key: const ValueKey('person-name'),
+                            label: context.tr('common.field.name.label'),
+                            value: name,
+                            showLabel: false,
+                            caps: TextCapitalization.words,
+                            lockedReason: canEdit
+                                ? null
+                                : context.tr('app.work.server_keeps_this'),
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontFamily: quoteFont,
+                            ),
+                            onSave: (v) => v.isEmpty
+                                ? Future<void>.value()
+                                : _saveField(PersonEdit(name: v)),
+                          ),
+                          if (p != null && p.kinds.isNotEmpty) ...[
+                            const SizedBox(height: 2),
                             Text(
-                              name,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontFamily: quoteFont,
+                              p.kinds
+                                  .map(
+                                    (k) => k[0].toUpperCase() + k.substring(1),
+                                  )
+                                  .join(' · '),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.primary,
                               ),
                             ),
-                            if (p != null && p.kinds.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                p.kinds
-                                    .map(
-                                      (k) =>
-                                          k[0].toUpperCase() + k.substring(1),
-                                    )
-                                    .join(' · '),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: scheme.primary,
-                                ),
-                              ),
-                            ],
-                            if (years.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(years, style: theme.textTheme.bodyMedium),
-                            ],
-                            if (p != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  countWords('quote', p.quotes + p.sharedLines),
-                                  if (p.favourites > 0)
-                                    countWords('favourite', p.favourites),
-                                ].join(' · '),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
                           ],
-                        ),
+                          if (years.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(years, style: theme.textTheme.bodyMedium),
+                          ],
+                          if (p != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                countWords('quote', p.quotes + p.sharedLines),
+                                if (p.favourites > 0)
+                                  countWords('favourite', p.favourites),
+                              ].join(' · '),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      widget.onFilter(ChipFilter(widget.name));
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Ti.quote),
+                    label: Text(context.tr('app.person.show_their_quotes')),
+                  ),
+                ),
+              ),
+              if (p == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Text(
+                    _error ??
+                        (_id == 0
+                            ? context.tr(
+                                'app.person.your_server_has_no_page_for',
+                                {'name': name},
+                              )
+                            : context.tr(
+                                'app.person.the_server_could_not_be_reached',
+                              )),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (p == null && _id == 0 && (_service?.available ?? false))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('add-to-library'),
+                      onPressed: _addToLibrary,
+                      icon: const Icon(Ti.plus),
+                      label: Text(
+                        context.tr('app.person.add_to_library', {'name': name}),
+                      ),
+                    ),
+                  ),
+                ),
+              if (p != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: SurfaceCard(
+                    child: Column(children: _rows(context, p, canEdit)),
+                  ),
+                ),
+              if (p != null && p.links.isNotEmpty)
+                _Parts.links(context, p.links),
+              if (p != null && p.signature.isNotEmpty) ...[
+                _Parts.heading(
+                  context,
+                  context.tr('common.field.signature.label'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: StoredPicture(
+                    name: p.signature,
+                    height: 56,
+                    fit: BoxFit.contain,
+                    tint: scheme.onSurface,
+                  ),
+                ),
+              ],
+              if (p != null)
+                _Parts.aliases(
+                  context,
+                  p.aliases,
+                  onSplit: _console == null ? null : _split,
+                ),
+              if (credits.isNotEmpty) ...[
+                _Parts.heading(
+                  context,
+                  context.tr('metadata.section.works.label'),
+                ),
+                SizedBox(
+                  height: 216,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final c in credits)
+                        _WorkCard(
+                          title: c.title,
+                          cover: c.cover,
+                          line: [
+                            if (c.role.isNotEmpty) c.role,
+                            if (c.year > 0) '${c.year}',
+                          ].join(' · '),
+                          onTap: () {
+                            widget.onFilter(ChipFilter(c.title));
+                            Navigator.of(context).pop();
+                          },
+                        ),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
-                      onPressed: () {
-                        widget.onFilter(ChipFilter(widget.name));
-                        Navigator.of(context).pop();
-                      },
-                      icon: const Icon(Ti.quote),
-                      label: Text(context.tr('app.person.show_their_quotes')),
-                    ),
-                  ),
-                ),
-                if (p == null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: Text(
-                      _error ??
-                          (_id == 0
-                              ? context.tr(
-                                  'app.person.your_server_has_no_page_for',
-                                  {'name': name},
-                                )
-                              : context.tr(
-                                  'app.person.the_server_could_not_be_reached',
-                                )),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                if (p == null && _id == 0 && (_service?.available ?? false))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('add-to-library'),
-                        onPressed: _addToLibrary,
-                        icon: const Icon(Ti.plus),
-                        label: Text(
-                          context.tr('app.person.add_to_library', {
-                            'name': name,
-                          }),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (p != null && p.bio.isNotEmpty) ...[
-                  _Parts.heading(context, 'About'),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      p.bio,
-                      maxLines: _moreBio ? null : 6,
-                      overflow: _moreBio ? null : TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (p.bio.length > 280)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () => setState(() => _moreBio = !_moreBio),
-                          child: Text(
-                            _moreBio
-                                ? context.tr('common.action.show-less.label')
-                                : context.tr('context.more'),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-                if (p != null && p.links.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    context.tr('common.field.links.label'),
-                  ),
-                  _Parts.links(context, p.links),
-                ],
-                if (p != null && p.signature.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    context.tr('common.field.signature.label'),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: StoredPicture(
-                      name: p.signature,
-                      height: 56,
-                      fit: BoxFit.contain,
-                      tint: scheme.onSurface,
-                    ),
-                  ),
-                ],
-                if (p != null)
-                  _Parts.aliases(
-                    context,
-                    p.aliases,
-                    onSplit: _console == null ? null : _split,
-                  ),
-                if (credits.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    context.tr('metadata.section.works.label'),
-                  ),
-                  SizedBox(
-                    height: 216,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        for (final c in credits)
-                          _WorkCard(
-                            title: c.title,
-                            cover: c.cover,
-                            line: [
-                              if (c.role.isNotEmpty) c.role,
-                              if (c.year > 0) '${c.year}',
-                            ].join(' · '),
-                            onTap: () {
-                              widget.onFilter(ChipFilter(c.title));
-                              Navigator.of(context).pop();
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (p != null && p.roles.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    context.tr('app.person.parts_played'),
-                  ),
-                  for (final r in p.roles)
-                    ListTile(
-                      leading: StoredPicture(
-                        name: r.characterImage,
-                        width: 40,
-                        height: 40,
-                        circle: true,
-                        fallback: CircleAvatar(
-                          backgroundColor: scheme.tertiaryContainer,
-                          child: Text(
-                            r.character.isEmpty
-                                ? '?'
-                                : r.character.characters.first.toUpperCase(),
-                          ),
-                        ),
-                      ),
-                      title: Text(r.character.isEmpty ? '—' : r.character),
-                      subtitle: Text(r.workTitle),
-                      onTap: () {
-                        widget.onFilter(ChipFilter(r.workTitle));
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                ],
-                if (p != null && p.note.isNotEmpty) ...[
-                  _Parts.heading(context, context.tr('identity.field.note')),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(p.note),
-                  ),
-                ],
-                if (p != null)
-                  _Parts.lines(context, p.lines, p.quotes, p.sharedLines),
               ],
-            ),
+              if (p != null && p.roles.isNotEmpty) ...[
+                _Parts.heading(context, context.tr('app.person.parts_played')),
+                for (final r in p.roles)
+                  ListTile(
+                    leading: StoredPicture(
+                      name: r.characterImage,
+                      width: 40,
+                      height: 40,
+                      circle: true,
+                      fallback: CircleAvatar(
+                        backgroundColor: scheme.tertiaryContainer,
+                        child: Text(
+                          r.character.isEmpty
+                              ? '?'
+                              : r.character.characters.first.toUpperCase(),
+                        ),
+                      ),
+                    ),
+                    title: Text(r.character.isEmpty ? '—' : r.character),
+                    subtitle: Text(r.workTitle),
+                    onTap: () {
+                      widget.onFilter(ChipFilter(r.workTitle));
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+              if (p != null)
+                _Parts.lines(context, p.lines, p.quotes, p.sharedLines),
+            ],
     );
   }
 }
@@ -1121,7 +1045,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
   CharacterDetail? _c;
   bool _loaded = false;
   String? _error;
-  bool _moreText = false;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -1185,21 +1108,59 @@ class _CharacterScreenState extends State<CharacterScreen> {
     await _load();
   }
 
-  Future<void> _editDetails() async {
+  /// Saves one field of the character. A refusal is said in the server's words and keeps the field open.
+  Future<void> _saveField(CharacterEdit e) async {
     final c = _console, ch = _c;
     if (c == null || ch == null) return;
-    final e = await characterForm(
-      context,
-      name: ch.name,
-      description: ch.description,
-      born: ch.born,
-      links: ch.links,
-      note: ch.note,
-    );
-    if (e == null || !mounted) return;
-    if (await consoleCall(context, () => c.saveCharacter(ch.id, e))) {
-      await _afterChange();
+    if (!await consoleCall(context, () => c.saveCharacter(ch.id, e))) {
+      throw const KeepOpen();
     }
+    await _afterChange();
+  }
+
+  List<Widget> _rows(BuildContext context, CharacterDetail ch) {
+    final lock = _console == null
+        ? context.tr('app.work.server_keeps_this')
+        : null;
+    return [
+      InlineText(
+        key: const ValueKey('character-born'),
+        label: context.tr('common.field.born.label'),
+        value: ch.born,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) => _saveField(CharacterEdit(born: v)),
+      ),
+      InlineText(
+        key: const ValueKey('character-about'),
+        label: context.tr('app.person.about'),
+        value: ch.description,
+        multiline: true,
+        stacked: true,
+        lockedReason: lock,
+        onSave: (v) => _saveField(CharacterEdit(description: v)),
+      ),
+      InlineText(
+        key: const ValueKey('character-links'),
+        label: context.tr('common.field.links.label'),
+        value: ch.links,
+        multiline: true,
+        stacked: true,
+        caps: TextCapitalization.none,
+        keyboard: TextInputType.url,
+        lockedReason: lock,
+        onSave: (v) => _saveField(CharacterEdit(links: v)),
+      ),
+      InlineText(
+        key: const ValueKey('character-note'),
+        label: context.tr('identity.field.note'),
+        value: ch.note,
+        multiline: true,
+        stacked: true,
+        lockedReason: lock,
+        onSave: (v) => _saveField(CharacterEdit(note: v)),
+      ),
+    ];
   }
 
   Future<void> _names() async {
@@ -1446,18 +1407,17 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   void _openActor(String actor) {
     final info = _dir?.person('actor', actor) ?? _dir?.anyPerson(actor);
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PersonScreen(
-          id: info?.id ?? 0,
-          name: actor,
-          kind: 'actor',
-          onFilter: (f) {
-            widget.onFilter(f);
-            Navigator.of(context).pop();
-          },
-          photos: widget.photos,
-        ),
+    showDetailSheet<void>(
+      context,
+      (_) => PersonScreen(
+        id: info?.id ?? 0,
+        name: actor,
+        kind: 'actor',
+        onFilter: (f) {
+          widget.onFilter(f);
+          Navigator.of(context).pop();
+        },
+        photos: widget.photos,
       ),
     );
   }
@@ -1475,281 +1435,250 @@ class _CharacterScreenState extends State<CharacterScreen> {
       if (a.actor.isNotEmpty && !actors.contains(a.actor)) actors.add(a.actor);
     }
     if (actors.isEmpty && widget.actor.isNotEmpty) actors.add(widget.actor);
-    return Scaffold(
-      appBar: ShellAppBar(
-        actions: [
-          if (c != null && _console != null)
-            PopupMenuButton<String>(
-              icon: const Icon(Ti.dotsVertical),
-              tooltip: context.tr('settings.appearance.contrast.more.label'),
-              onSelected: (v) {
-                switch (v) {
-                  case 'edit':
-                    _editDetails();
-                  case 'names':
-                    _names();
-                  case 'picture':
-                    _picture();
-                  case 'nopicture':
-                    _noPicture();
-                  case 'addwork':
-                    _addToWork();
-                  case 'merge':
-                    _mergeInto();
-                  case 'remove':
-                    _remove();
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text(context.tr('app.person.edit_details')),
+    return DetailFrame(
+      title: name,
+      actions: [
+        if (c != null && _console != null)
+          PopupMenuButton<String>(
+            icon: const Icon(Ti.dotsVertical),
+            tooltip: context.tr('settings.appearance.contrast.more.label'),
+            onSelected: (v) {
+              switch (v) {
+                case 'names':
+                  _names();
+                case 'picture':
+                  _picture();
+                case 'nopicture':
+                  _noPicture();
+                case 'addwork':
+                  _addToWork();
+                case 'merge':
+                  _mergeInto();
+                case 'remove':
+                  _remove();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'names',
+                child: Text(
+                  context.tr('app.people_console_actions.names_and_spellings'),
                 ),
+              ),
+              PopupMenuItem(
+                value: 'picture',
+                child: Text(context.tr('anthologies.front.cover.choose')),
+              ),
+              if (c.image.isNotEmpty)
                 PopupMenuItem(
-                  value: 'names',
-                  child: Text(
-                    context.tr(
-                      'app.people_console_actions.names_and_spellings',
-                    ),
-                  ),
+                  value: 'nopicture',
+                  child: Text(context.tr('anthologies.front.cover.remove')),
                 ),
-                PopupMenuItem(
-                  value: 'picture',
-                  child: Text(context.tr('anthologies.front.cover.choose')),
+              PopupMenuItem(
+                value: 'addwork',
+                child: Text(context.tr('identity.character.works.add.label')),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'merge',
+                child: Text(
+                  context.tr('app.person.merge_into_another_character'),
                 ),
-                if (c.image.isNotEmpty)
-                  PopupMenuItem(
-                    value: 'nopicture',
-                    child: Text(context.tr('anthologies.front.cover.remove')),
-                  ),
-                PopupMenuItem(
-                  value: 'addwork',
-                  child: Text(context.tr('identity.character.works.add.label')),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'merge',
-                  child: Text(
-                    context.tr('app.person.merge_into_another_character'),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'remove',
-                  child: Text(context.tr('app.person.remove_this_character')),
-                ),
-              ],
-            ),
-        ],
-      ),
-      body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Row(
-                    children: [
-                      _Parts.portrait(context, image, name),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontFamily: quoteFont,
-                              ),
+              ),
+              PopupMenuItem(
+                value: 'remove',
+                child: Text(context.tr('app.person.remove_this_character')),
+              ),
+            ],
+          ),
+      ],
+      children: !_loaded
+          ? const [
+              Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ]
+          : [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: Row(
+                  children: [
+                    _Parts.portrait(context, image, name),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InlineText(
+                            key: const ValueKey('character-name'),
+                            label: context.tr('common.field.name.label'),
+                            value: name,
+                            showLabel: false,
+                            caps: TextCapitalization.words,
+                            lockedReason: c == null || _console == null
+                                ? context.tr('app.work.server_keeps_this')
+                                : null,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontFamily: quoteFont,
                             ),
-                            Text(
-                              context.tr('common.field.character.label'),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.primary,
-                              ),
+                            onSave: (v) => v.isEmpty
+                                ? Future<void>.value()
+                                : _saveField(CharacterEdit(name: v)),
+                          ),
+                          Text(
+                            context.tr('common.field.character.label'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
                             ),
-                            if (c != null && c.born.isNotEmpty)
-                              Text(
-                                context.tr('app.person.born_born', {
-                                  'born': c.born,
-                                }),
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            if (c != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  countWords('quote', c.quotes + c.sharedLines),
-                                  if (c.favourites > 0)
-                                    countWords('favourite', c.favourites),
-                                ].join(' · '),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
+                          ),
+                          if (c != null && c.born.isNotEmpty)
+                            Text(
+                              context.tr('app.person.born_born', {
+                                'born': c.born,
+                              }),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          if (c != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                countWords('quote', c.quotes + c.sharedLines),
+                                if (c.favourites > 0)
+                                  countWords('favourite', c.favourites),
+                              ].join(' · '),
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      widget.onFilter(ChipFilter(widget.name));
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Ti.quote),
+                    label: Text(context.tr('app.person.show_their_quotes')),
                   ),
                 ),
+              ),
+              if (c == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
-                      onPressed: () {
-                        widget.onFilter(ChipFilter(widget.name));
-                        Navigator.of(context).pop();
-                      },
-                      icon: const Icon(Ti.quote),
-                      label: Text(context.tr('app.person.show_their_quotes')),
+                  child: Text(
+                    _error ??
+                        (_id == 0
+                            ? context.tr(
+                                'app.person.your_server_has_no_page_for',
+                                {'name': name},
+                              )
+                            : context.tr(
+                                'app.person.the_server_could_not_be_reached',
+                              )),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-                if (c == null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: Text(
-                      _error ??
-                          (_id == 0
-                              ? context.tr(
-                                  'app.person.your_server_has_no_page_for',
-                                  {'name': name},
-                                )
-                              : context.tr(
-                                  'app.person.the_server_could_not_be_reached',
-                                )),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+              if (c == null && _id == 0 && _console != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('add-to-library'),
+                      onPressed: _create,
+                      icon: const Icon(Ti.plus),
+                      label: Text(
+                        context.tr('app.person.add_to_library', {'name': name}),
                       ),
                     ),
                   ),
-                if (c == null && _id == 0 && _console != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('add-to-library'),
-                        onPressed: _create,
-                        icon: const Icon(Ti.plus),
-                        label: Text(
-                          context.tr('app.person.add_to_library', {
-                            'name': name,
-                          }),
-                        ),
+                ),
+              if (c != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: SurfaceCard(
+                    child: Column(children: _rows(context, c)),
+                  ),
+                ),
+              if (c != null && c.links.isNotEmpty)
+                _Parts.links(context, c.links),
+              if (actors.isNotEmpty) ...[
+                _Parts.heading(
+                  context,
+                  actors.length == 1
+                      ? context.tr('identity.seg.played')
+                      : context.tr('app.person.played_by_across_adaptations'),
+                ),
+                for (final a in actors)
+                  ListTile(
+                    leading: StoredPicture(
+                      name: _dir?.anyPerson(a)?.image ?? '',
+                      width: 40,
+                      height: 40,
+                      circle: true,
+                      fallback: CircleAvatar(
+                        backgroundColor: scheme.secondaryContainer,
+                        child: Text(a.characters.first.toUpperCase()),
                       ),
                     ),
-                  ),
-                if (c != null && c.description.isNotEmpty) ...[
-                  _Parts.heading(context, 'About'),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      c.description,
-                      maxLines: _moreText ? null : 6,
-                      overflow: _moreText ? null : TextOverflow.ellipsis,
+                    title: Text(a),
+                    subtitle: Text(
+                      [
+                        for (final x
+                            in c?.appearances ?? const <CastAppearance>[])
+                          if (x.actor == a) x.workTitle,
+                      ].join(' · '),
                     ),
+                    trailing: const Icon(Ti.chevronRight),
+                    onTap: () => _openActor(a),
                   ),
-                  if (c.description.length > 280)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () =>
-                              setState(() => _moreText = !_moreText),
-                          child: Text(
-                            _moreText
-                                ? context.tr('common.action.show-less.label')
-                                : context.tr('context.more'),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-                if (actors.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    actors.length == 1
-                        ? context.tr('identity.seg.played')
-                        : context.tr('app.person.played_by_across_adaptations'),
-                  ),
-                  for (final a in actors)
-                    ListTile(
-                      leading: StoredPicture(
-                        name: _dir?.anyPerson(a)?.image ?? '',
-                        width: 40,
-                        height: 40,
-                        circle: true,
-                        fallback: CircleAvatar(
-                          backgroundColor: scheme.secondaryContainer,
-                          child: Text(a.characters.first.toUpperCase()),
-                        ),
-                      ),
-                      title: Text(a),
-                      subtitle: Text(
-                        [
-                          for (final x
-                              in c?.appearances ?? const <CastAppearance>[])
-                            if (x.actor == a) x.workTitle,
-                        ].join(' · '),
-                      ),
-                      trailing: const Icon(Ti.chevronRight),
-                      onTap: () => _openActor(a),
-                    ),
-                ],
-                if (c != null && c.links.isNotEmpty) ...[
-                  _Parts.heading(
-                    context,
-                    context.tr('common.field.links.label'),
-                  ),
-                  _Parts.links(context, c.links),
-                ],
-                if (c != null)
-                  _Parts.aliases(
-                    context,
-                    c.aliases,
-                    onSplit: _console == null ? null : _split,
-                  ),
-                if (c != null && c.appearances.isNotEmpty) ...[
-                  _Parts.heading(context, context.tr('app.person.appears_in')),
-                  for (final a in c.appearances)
-                    ListTile(
-                      title: Text(a.workTitle),
-                      subtitle: a.actor.isEmpty
-                          ? null
-                          : Text(
-                              context.tr('app.person.played_by_actor', {
-                                'actor': a.actor,
-                              }),
-                            ),
-                      trailing: _console != null && a.castId > 0
-                          ? IconButton(
-                              tooltip: context.tr(
-                                'app.person.remove_from_this_work',
-                              ),
-                              icon: Icon(Ti.unlink),
-                              onPressed: () => _leaveWork(a),
-                            )
-                          : null,
-                      onTap: () {
-                        widget.onFilter(ChipFilter(a.workTitle));
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                ],
-                if (c != null && c.note.isNotEmpty) ...[
-                  _Parts.heading(context, context.tr('identity.field.note')),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(c.note),
-                  ),
-                ],
-                if (c != null)
-                  _Parts.lines(context, c.lines, c.quotes, c.sharedLines),
               ],
-            ),
+              if (c != null)
+                _Parts.aliases(
+                  context,
+                  c.aliases,
+                  onSplit: _console == null ? null : _split,
+                ),
+              if (c != null && c.appearances.isNotEmpty) ...[
+                _Parts.heading(context, context.tr('app.person.appears_in')),
+                for (final a in c.appearances)
+                  ListTile(
+                    title: Text(a.workTitle),
+                    subtitle: a.actor.isEmpty
+                        ? null
+                        : Text(
+                            context.tr('app.person.played_by_actor', {
+                              'actor': a.actor,
+                            }),
+                          ),
+                    trailing: _console != null && a.castId > 0
+                        ? IconButton(
+                            tooltip: context.tr(
+                              'app.person.remove_from_this_work',
+                            ),
+                            icon: Icon(Ti.unlink),
+                            onPressed: () => _leaveWork(a),
+                          )
+                        : null,
+                    onTap: () {
+                      widget.onFilter(ChipFilter(a.workTitle));
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
+              if (c != null)
+                _Parts.lines(context, c.lines, c.quotes, c.sharedLines),
+            ],
     );
   }
 }

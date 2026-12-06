@@ -125,6 +125,16 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses [field]'s pencil on the page, types over what is there, and presses its tick.
+Future<void> _change(WidgetTester tester, String field, String text) async {
+  await tester.tap(find.byTooltip('Edit $field'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), text);
+  await tester.pump();
+  await tester.tap(find.byTooltip('Save $field'));
+  await _settle(tester);
+}
+
 Future<void> _openMenu(WidgetTester tester, String item) async {
   await tester.tap(find.byTooltip('More').first);
   await tester.pumpAndSettle();
@@ -410,18 +420,12 @@ void main() {
       tester,
     ) async {
       final r = await _openPerson(tester);
-      await _openMenu(tester, 'Edit details');
       expect(
-        find.widgetWithText(TextField, 'Melville, Herman'),
+        find.text('Melville, Herman'),
         findsOneWidget,
-        reason: 'the stored sort name is in the box',
+        reason: 'the stored sort name is on the page',
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Melville, Herman'),
-        'Melville, H.',
-      );
-      await tester.tap(find.text('Save'));
-      await _settle(tester);
+      await _change(tester, 'Sorts as', 'Melville, H.');
       expect(r.server.personWrites.last.$1, 'PUT /people/id/3');
       expect(
         (r.server.personWrites.last.$2 as Map)['sort_name'],
@@ -434,13 +438,7 @@ void main() {
       tester,
     ) async {
       final r = await _openPerson(tester);
-      await _openMenu(tester, 'Edit details');
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Melville, Herman'),
-        '',
-      );
-      await tester.tap(find.text('Save'));
-      await _settle(tester);
+      await _change(tester, 'Sorts as', '');
       expect((r.server.personWrites.last.$2 as Map)['sort_name'], '');
     });
   });
@@ -451,12 +449,11 @@ void main() {
     ) async {
       final r = await _openPerson(tester);
       final before = r.server.peopleReads;
-      await _openMenu(tester, 'Edit details');
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Herman Melville'),
-        'H. Melville',
-      );
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Edit Name'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'H. Melville');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save Name'));
       await _settle(tester);
       expect(r.server.peopleReads, greaterThan(before));
     });

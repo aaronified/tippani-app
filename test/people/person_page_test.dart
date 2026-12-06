@@ -14,6 +14,7 @@ import 'package:tippani/people/people_directory.dart';
 import 'package:tippani/people/people_service.dart';
 import 'package:tippani/screens/library_widgets.dart';
 import 'package:tippani/screens/work_details_section.dart';
+import 'package:tippani/screens/person_screen.dart';
 import 'package:tippani/screens/quote_chips_row.dart';
 import 'package:tippani/settings/settings_store.dart';
 
@@ -388,8 +389,12 @@ void main() {
       await tester.tap(find.text('Nobody Known'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add Nobody Known to your library'));
-      await _until(tester, find.text('That name cannot be filed.'));
-      expect(find.text('That name cannot be filed.'), findsOneWidget);
+      final said = find.descendant(
+        of: find.byType(PersonScreen),
+        matching: find.text('That name cannot be filed.'),
+      );
+      await _until(tester, said);
+      expect(said, findsOneWidget);
       expect(find.text('Add Nobody Known to your library'), findsOneWidget);
     });
 
@@ -526,8 +531,14 @@ void main() {
         expect(find.text('The narrator.'), findsOneWidget);
         expect(find.text('Call-me-Ishmael'), findsOneWidget);
         expect(find.text('PLAYED BY'), findsOneWidget);
-        await tester.tap(find.text('Richard Basehart').first);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(CharacterScreen),
+            matching: find.text('Richard Basehart'),
+          ),
+        );
         await tester.pumpAndSettle();
+        await _settle(tester);
         expect(
           find.text('Actor'),
           findsOneWidget,

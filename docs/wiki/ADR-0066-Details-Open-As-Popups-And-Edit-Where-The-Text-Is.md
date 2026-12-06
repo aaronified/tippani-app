@@ -18,4 +18,5 @@ On a quote in a work the author is shown with a greyed pencil, which says "The a
 
 - `QuoteFormScreen` still exists for adding a quote and for the quote menu's Edit; the popup does not reach it.
 - A quote on its own keeps the app's fields (words, translation, who said it, place, tags, colour, language). The server also holds a kind for a standalone quote (speech, letter, essay, poem, song, proverb) and the occasion, date, recipient and source title that go with it. The phone's quote has none of those columns, so they are not shown here; adding them is a schema and sync change, a separate decision.
-- The Person and Character pages are still full screens; they follow in later steps.
+- The Person and Character popups have no works rail and no per-work edits: the credit cards still open the work's quotes. The server's person model has no per-work fields to edit, so a rail would have shown cards with nothing to change.
+- The Name pencil on a person without a server record is greyed (the server keeps the record).
