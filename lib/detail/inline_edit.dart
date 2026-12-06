@@ -263,6 +263,9 @@ class _InlineTextState extends State<InlineText> {
         : Padding(
             padding: const EdgeInsets.only(bottom: 2),
             child: Text(
+              textAlign: widget.stacked || !widget.showLabel
+                  ? TextAlign.start
+                  : TextAlign.end,
               empty
                   ? (widget.placeholder ?? context.tr('app.detail.not_said'))
                   : widget.quoted
@@ -347,7 +350,14 @@ class _InlineTextState extends State<InlineText> {
       child: Row(
         children: [
           SizedBox(width: 112, child: label),
-          Expanded(child: shown),
+          Expanded(
+            child: _editing
+                ? shown
+                : Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: shown,
+                  ),
+          ),
           keys,
         ],
       ),
@@ -370,9 +380,14 @@ class InlineDraft<T> extends StatefulWidget {
     required this.open,
     required this.onSave,
     this.same,
+    this.showLabel = true,
   });
 
   final String label;
+
+  /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
+  /// value starts at the edge.
+  final bool showLabel;
   final T saved;
   final Widget Function(BuildContext context, T value, bool editing) view;
   final Future<void> Function(BuildContext anchor, T draft, ValueChanged<T> set)
@@ -442,15 +457,16 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
-          SizedBox(
-            width: 112,
-            child: Text(
-              widget.label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+          if (widget.showLabel)
+            SizedBox(
+              width: 112,
+              child: Text(
+                widget.label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
           Expanded(
             child: KeyedSubtree(
               key: _anchor,
@@ -468,7 +484,12 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
                     )
                   : Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: view,
+                      child: widget.showLabel
+                          ? Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: view,
+                            )
+                          : view,
                     ),
             ),
           ),

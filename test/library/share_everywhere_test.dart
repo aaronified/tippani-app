@@ -92,7 +92,7 @@ void main() {
         tester,
         QuoteScreen(store: lib, quoteId: q.id, picker: picker),
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Share'));
+      await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
       expectTheShareScreen();
       expect(find.text('Picture'), findsOneWidget);

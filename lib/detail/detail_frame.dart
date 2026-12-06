@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
@@ -69,7 +70,11 @@ class DetailFrame extends StatelessWidget {
             bar!
           else
             ColoredBox(
-              color: scheme.surfaceContainerHigh,
+              // the mockup's header is the accent tint at 28% over the sheet, so it reads as one block with the grip
+              color: Color.alphaBlend(
+                scheme.primaryContainer.withValues(alpha: 0.28),
+                scheme.surface,
+              ),
               child: Column(
                 children: [
                   Padding(
@@ -178,4 +183,49 @@ class _FadedListState extends State<_FadedList> {
       ),
     );
   }
+}
+
+/// A section's caption over its card: small, spaced capitals, on the popup's own side inset.
+class DetailLabel extends StatelessWidget {
+  const DetailLabel(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text.toUpperCase(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                letterSpacing: 0.8,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A grouped card in a popup. It stands in from the popup's edges by the same 16 the text uses, so a card and the
+/// lines above it share one left edge.
+class DetailCard extends StatelessWidget {
+  const DetailCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
 }

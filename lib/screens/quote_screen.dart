@@ -37,7 +37,6 @@ import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import '../theme/tabler.dart';
-import '../theme/material_surface.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -69,6 +68,17 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Work? _work;
   bool _loaded = false;
   bool _speaking = false;
+  bool _more = false;
+
+  bool _canAnthology(Quote q) =>
+      widget.anthologies?.available == true && q.serverId != null;
+
+  /// What does not fit the four tiles: shown under More, so the row stays the same width on every quote.
+  bool get _hasMore {
+    final q = _quote;
+    return q != null && (_canAnthology(q) || canPlayFromHere(q.audio));
+  }
+
   late final Speaker _speaker = widget.speaker ?? PlatformSpeaker();
 
   @override
@@ -430,9 +440,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // nobody said a proverb, so the kind hides the speaker (what was typed is kept)
               if (!(q.workId == null && q.kindFields.kind == 'proverb'))
@@ -441,6 +450,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   child: InlineDraft<List<String>>(
                     key: const ValueKey('quote-who'),
                     label: who,
+                    showLabel: false,
                     saved: names,
                     same: listEquals,
                     view: (ctx, v, editing) => v.isEmpty
@@ -519,57 +529,76 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: _copy,
-              icon: const Icon(Ti.copy),
-              label: Text(context.tr('common.action.copy.label')),
-            ),
-            if (widget.anthologies?.available == true && q.serverId != null)
-              FilledButton.tonalIcon(
-                onPressed: () => addToAnthologyDialog(
-                  context,
-                  widget.anthologies!,
-                  kind: entryKindOf(realmOfQuote(_work)),
-                  itemId: q.serverId!,
-                ),
-                icon: const Icon(Ti.books),
-                label: Text(context.tr('common.action.anthology.label')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              _ActionTile(
+                icon: Ti.copy,
+                label: context.tr('common.action.copy.label'),
+                onTap: _copy,
               ),
-            if (canPlayFromHere(q.audio))
-              FilledButton.tonalIcon(
-                onPressed: _playFromHere,
-                icon: const Icon(Ti.playerPlayFilled),
-                label: Text(context.tr('app.quote.play_from_here')),
+              const SizedBox(width: 8),
+              _ActionTile(
+                icon: Ti.share2,
+                label: context.tr('common.action.share.label'),
+                onTap: _share,
               ),
-            FilledButton.tonalIcon(
-              onPressed: _speak,
-              icon: Icon(_speaking ? Ti.playerStopFilled : Ti.volume),
-              label: Text(
-                _speaking
+              const SizedBox(width: 8),
+              _ActionTile(
+                icon: _speaking ? Ti.playerStopFilled : Ti.volume,
+                label: _speaking
                     ? context.tr('settings.jobs.current.stop.label')
                     : context.tr('speech.play.aria'),
+                onTap: _speak,
               ),
-            ),
-            FilledButton.tonalIcon(
-              onPressed: _share,
-              icon: const Icon(Ti.share2),
-              label: Text(context.tr('common.action.share.label')),
-            ),
-          ],
+              if (_hasMore) ...[
+                const SizedBox(width: 8),
+                _ActionTile(
+                  icon: Ti.plus,
+                  label: context.tr('app.quote.more'),
+                  on: _more,
+                  onTap: () => setState(() => _more = !_more),
+                ),
+              ],
+            ],
+          ),
         ),
+        if (_hasMore && _more)
+          DetailCard(
+            child: Column(
+              children: [
+                if (_canAnthology(q))
+                  ListTile(
+                    leading: const Icon(Ti.books),
+                    title: Text(context.tr('common.action.anthology.label')),
+                    onTap: () => addToAnthologyDialog(
+                      context,
+                      widget.anthologies!,
+                      kind: entryKindOf(realmOfQuote(_work)),
+                      itemId: q.serverId!,
+                    ),
+                  ),
+                if (canPlayFromHere(q.audio))
+                  ListTile(
+                    leading: const Icon(Ti.playerPlayFilled),
+                    title: Text(context.tr('app.quote.play_from_here')),
+                    onTap: _playFromHere,
+                  ),
+              ],
+            ),
+          ),
         const SizedBox(height: 12),
-        InlineText(
-          key: const ValueKey('quote-note'),
-          label: context.tr('identity.field.note'),
-          value: q.note,
-          multiline: true,
-          stacked: true,
-          onSave: (v) => _save((q) => q.toDraft(note: v)),
+        DetailLabel(context.tr('identity.field.note')),
+        DetailCard(
+          child: InlineText(
+            key: const ValueKey('quote-note'),
+            label: context.tr('common.field.note.label'),
+            value: q.note,
+            multiline: true,
+            stacked: true,
+            onSave: (v) => _save((q) => q.toDraft(note: v)),
+          ),
         ),
         QuoteContextSection(
           quote: q,
@@ -577,8 +606,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
           // the library opens on the character chosen in the viewer
           onFilter: (f) => Navigator.of(context).pop(f),
         ),
-        if (_work != null)
-          SurfaceCard(
+        if (_work != null) ...[
+          DetailLabel(context.tr('app.quote.from')),
+          DetailCard(
             child: ListTile(
               leading: const Icon(Ti.book2),
               title: Text(_work!.title),
@@ -587,17 +617,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
               onTap: _openWork,
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            context.tr('app.detail.about_quote').toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              letterSpacing: 0.8,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        SurfaceCard(
+        ],
+        DetailLabel(context.tr('app.detail.about_quote')),
+        DetailCard(
           child: Column(
             children: [
               InlineText(
@@ -691,6 +713,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 label: context.tr('common.field.colour.label'),
                 saved: q.color,
                 view: (ctx, v, editing) => Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     CircleAvatar(radius: 8, backgroundColor: quoteColour(v)),
                     const SizedBox(width: 8),
@@ -708,11 +731,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: OutlinedButton.icon(
-            style: dangerOutlinedStyle(context),
-            onPressed: _delete,
-            icon: const Icon(Ti.trash),
-            label: Text(context.tr('common.action.delete.label')),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              style: dangerOutlinedStyle(context),
+              onPressed: _delete,
+              icon: const Icon(Ti.trash),
+              label: Text(context.tr('app.quote.delete_this')),
+            ),
           ),
         ),
         Padding(
@@ -794,6 +820,51 @@ class _WhenRow extends StatelessWidget {
 }
 
 /// The small caption over a field that stands apart from the rows (who said it, who wrote it).
+/// One of the four equal tiles under the quote: a glyph over its word.
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.on = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Material(
+        color: on ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: Column(
+              children: [
+                Icon(icon),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Labelled extends StatelessWidget {
   const _Labelled({required this.label, required this.child});
 

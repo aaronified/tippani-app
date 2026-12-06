@@ -411,11 +411,11 @@ void main() {
         await open(tester);
         await addQuote(tester, 'doomed');
         await tapText(tester, 'doomed');
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tapText(tester, 'Keep it');
         expect(await lib.quotes(), hasLength(1));
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(

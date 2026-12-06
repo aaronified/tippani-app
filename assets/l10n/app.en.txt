@@ -1975,3 +1975,7 @@ app.detail.translate_busy = The translator is busy. Try again shortly.
 app.detail.translate_pair = That pair of languages is not available.
 app.detail.translate_failed = Could not translate this quote.
 app.share.png_wide = PNG · {n} px wide
+app.quote.more = More
+app.quote.from = From
+app.quote_context.around_it = The text around it, from the source file
+app.quote.delete_this = Delete this quote

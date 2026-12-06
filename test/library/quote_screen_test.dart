@@ -187,12 +187,12 @@ void main() {
       'delete asks first; keeping it changes nothing, deleting closes the screen',
       (tester) async {
         await open(tester);
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Keep it'));
         await tester.pumpAndSettle();
         expect(await lib.quote(quote.id), isNotNull);
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
@@ -225,7 +225,7 @@ void main() {
         ),
       );
       await open(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
+      await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
       expect(copied, contains('Simplify, simplify.'));
       expect(copied, contains('Thoreau'));
@@ -259,7 +259,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+      await tester.tap(find.text('Delete this quote'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -304,17 +304,17 @@ void main() {
       final about = find.text('ABOUT THIS QUOTE');
       // measured between two things on the page: focusing a field may scroll the whole list a little to show it
       final gap = tester.getTopLeft(about).dy - tester.getTopLeft(note).dy;
-      await tester.tap(find.byTooltip('Edit Your note'));
+      await tester.tap(find.byTooltip('Edit Note'));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(about).dy - tester.getTopLeft(note).dy, gap);
     });
 
     testWidgets('the red cross puts back what was there', (tester) async {
       await open(tester);
-      await tester.tap(find.byTooltip('Edit Your note'));
+      await tester.tap(find.byTooltip('Edit Note'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'something else');
-      await tester.tap(find.byTooltip('Discard Your note'));
+      await tester.tap(find.byTooltip('Discard Note'));
       await tester.pumpAndSettle();
       expect(find.text('my margin'), findsOneWidget);
       expect((await lib.quote(quote.id))!.note, 'my margin');
@@ -401,7 +401,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('“soon gone”'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+      await tester.tap(find.text('Delete this quote'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
