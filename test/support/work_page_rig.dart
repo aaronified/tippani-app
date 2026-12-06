@@ -91,9 +91,15 @@ class WorkPageRig {
       )
       .first;
 
-  /// Whether the button named [item] is built after scrolling the page down to it.
+  static const _cover = 'Choose a cover';
+
+  /// Whether the button named [item] is built after scrolling the page down to it. The cover is not a button: it is
+  /// the picture itself, which opens full screen with Change on it.
   static Future<bool> offers(WidgetTester tester, String item) async {
-    final button = find.widgetWithText(OutlinedButton, item);
+    if (item == _cover) {
+      return find.byKey(const ValueKey('work-cover')).evaluate().isNotEmpty;
+    }
+    final button = _button(item);
     try {
       await tester.scrollUntilVisible(
         button,
@@ -107,8 +113,27 @@ class WorkPageRig {
     return true;
   }
 
+  static Finder _button(String item) => find.byWidgetPredicate(
+    (w) =>
+        (w is OutlinedButton || w is TextButton) &&
+        find
+            .descendant(of: find.byWidget(w), matching: find.text(item))
+            .evaluate()
+            .isNotEmpty,
+  );
+
   static Future<void> press(WidgetTester tester, String item) async {
-    final button = find.widgetWithText(OutlinedButton, item);
+    if (item == _cover) {
+      await tester.tap(find.byKey(const ValueKey('work-cover')));
+      await tester.pumpAndSettle();
+      final change = find.text('Change');
+      if (change.evaluate().isNotEmpty) {
+        await tester.tap(change);
+        await tester.pumpAndSettle();
+      }
+      return;
+    }
+    final button = _button(item);
     await tester.scrollUntilVisible(button, 200, scrollable: pageScroll);
     await tester.tap(button);
     await tester.pumpAndSettle();

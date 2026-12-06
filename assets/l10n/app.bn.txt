@@ -2011,3 +2011,5 @@ app.person.remove_from_every_work = প্রতিটি রচনা থেক
 app.person.choose_a_picture = ছবি বাছুন
 app.person.split_a_spelling_out = একটি বানানকে আলাদা তথ্য করুন
 app.detail.circa = আনুমানিক
+app.work.show_the_cover = ছবি বড় করে দেখুন
+app.work.change_the_cover = বদলান

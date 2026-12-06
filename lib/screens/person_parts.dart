@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
+import '../detail/image_viewer.dart';
 import '../detail/inline_edit.dart';
 import '../detail/link_chips.dart';
 import '../l10n/l10n.dart';
@@ -37,10 +38,14 @@ class PersonHero extends StatelessWidget {
     required this.image,
     required this.name,
     required this.lines,
+    this.viewerActions = const [],
   });
 
   final String image, name;
   final List<String> lines;
+
+  /// What the full-screen picture offers (change it, frame it); empty when the reader cannot edit.
+  final List<ViewerAction> viewerActions;
 
   @override
   Widget build(BuildContext context) {
@@ -72,19 +77,15 @@ class PersonHero extends StatelessWidget {
           'name': name,
         }),
         child: GestureDetector(
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => Dialog(
-              backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.all(16),
-              child: InteractiveViewer(
-                child: StoredPicture(
-                  name: image,
-                  fit: BoxFit.contain,
-                  radius: 20,
-                  fallback: const SizedBox.shrink(),
-                ),
-              ),
+          onTap: () => showImageViewer(
+            context,
+            title: name,
+            actions: viewerActions,
+            image: StoredPicture(
+              name: image,
+              fit: BoxFit.contain,
+              radius: 20,
+              fallback: const SizedBox.shrink(),
             ),
           ),
           child: StoredPicture(

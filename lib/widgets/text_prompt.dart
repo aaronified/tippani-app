@@ -10,6 +10,7 @@ Future<String?> askText(
   required String label,
   required String action,
   TextInputType? keyboard,
+  String initial = '',
 }) => showDialog<String>(
   context: context,
   builder: (_) => _TextPrompt(
@@ -17,6 +18,7 @@ Future<String?> askText(
     label: label,
     action: action,
     keyboard: keyboard,
+    initial: initial,
   ),
 );
 
@@ -26,9 +28,10 @@ class _TextPrompt extends StatefulWidget {
     required this.label,
     required this.action,
     this.keyboard,
+    this.initial = '',
   });
 
-  final String title, label, action;
+  final String title, label, action, initial;
   final TextInputType? keyboard;
 
   @override
@@ -36,7 +39,7 @@ class _TextPrompt extends StatefulWidget {
 }
 
 class _TextPromptState extends State<_TextPrompt> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {

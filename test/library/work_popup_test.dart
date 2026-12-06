@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tippani/library/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/work_page_rig.dart';
@@ -22,9 +23,19 @@ void main() {
     await WorkPageRig.open(tester, record: book);
     expect(find.byTooltip('Show menu'), findsNothing);
     expect(find.byTooltip('Close'), findsOneWidget);
-    for (final label in ['Choose a cover', 'Share', 'Delete this work']) {
+    for (final label in ['Share', 'Delete this work']) {
       expect(await WorkPageRig.offers(tester, label), isTrue, reason: label);
     }
+  });
+
+  testWidgets('pressing the cover opens it full screen, with Change on it', (
+    tester,
+  ) async {
+    await WorkPageRig.open(tester, record: book, cover: '0123456789abcdef.jpg');
+    await tester.tap(find.byKey(const ValueKey('work-cover')));
+    await tester.pumpAndSettle();
+    expect(find.text('Change'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsWidgets);
   });
 
   testWidgets('Details lists the title first, with genres joined in one row', (
@@ -56,5 +67,42 @@ void main() {
     await WorkPageRig.open(tester, record: book);
     expect(find.text('LINKS'), findsOneWidget);
     expect(find.widgetWithText(ActionChip, 'Open Library'), findsOneWidget);
+  });
+
+  testWidgets('ids the record is pinned to become link chips', (tester) async {
+    await WorkPageRig.open(
+      tester,
+      kind: WorkKind.film,
+      record: {...book, 'tmdb_id': 603, 'imdb_id': 'tt0133093'},
+    );
+    expect(find.widgetWithText(ActionChip, 'TMDB'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'IMDb'), findsOneWidget);
+  });
+
+  testWidgets('the creator has a pencil and can be changed', (tester) async {
+    final rig = await WorkPageRig.open(tester, record: book);
+    await tester.tap(find.byTooltip('Edit Author'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'H. D. Thoreau');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save Author'));
+    await tester.pumpAndSettle();
+    expect((await rig.library.work(rig.workId))!.creator, 'H. D. Thoreau');
+  });
+
+  testWidgets('the year is picked from a date picker', (tester) async {
+    final rig = await WorkPageRig.open(tester, record: book);
+    await tester.tap(find.byTooltip('Edit Year'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('2024'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save Year'));
+    await tester.pumpAndSettle();
+    expect((await rig.library.work(rig.workId))!.year, 2024);
   });
 }

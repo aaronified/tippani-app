@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
 import '../detail/detail_frame.dart';
+import '../detail/inline_edit.dart';
+import '../theme/icon_sizes.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../people/people_directory.dart';
@@ -51,6 +53,9 @@ const castShown = 8;
 class _WorkDetailsSectionState extends State<WorkDetailsSection> {
   bool _moreText = false;
   bool _allCast = false;
+
+  /// The cast's edit mode: chips open their row to edit and wear a cross to remove, and what adds or fetches rows shows.
+  bool _editCast = false;
 
   bool get _editable =>
       widget.onChanged != null &&
@@ -315,7 +320,9 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: opens
+          onTap: _editCast && c.id > 0
+              ? () => _editRow(c)
+              : opens
               ? () => openPersonPage(
                   context,
                   chip: chip,
@@ -348,6 +355,25 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                 ),
                 const SizedBox(width: 8),
                 Flexible(child: Text(label, style: theme.textTheme.labelLarge)),
+                if (_editCast && c.id > 0) ...[
+                  const SizedBox(width: 4),
+                  InkResponse(
+                    onTap: () => _write((s) => s.removeCast(c.id)),
+                    radius: 14,
+                    child: Tooltip(
+                      message:
+                          '${context.tr('common.action.remove.label')} $label',
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Ti.x,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -368,14 +394,34 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
           _isBook
               ? context.tr('stats.breakdown.characters.label')
               : context.tr('common.field.cast.label'),
-          trailing: d.cast.isEmpty
-              ? null
-              : Text(
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (d.cast.isNotEmpty)
+                Text(
                   context.tr('app.work_page.n_named', {'n': d.cast.length}),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+              if (_editable)
+                _editCast
+                    ? IconButton(
+                        key: const ValueKey('cast-edit'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: context.tr('common.action.done.label'),
+                        icon: const Icon(Ti.check, size: IconSizes.inline),
+                        onPressed: () => setState(() => _editCast = false),
+                      )
+                    : PencilKey(
+                        key: const ValueKey('cast-edit'),
+                        label: _isBook
+                            ? context.tr('stats.breakdown.characters.label')
+                            : context.tr('common.field.cast.label'),
+                        onPressed: () => setState(() => _editCast = true),
+                      ),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -396,7 +442,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                   ),
                   onPressed: () => setState(() => _allCast = !_allCast),
                 ),
-              if (_editable) ...[
+              if (_editable && _editCast) ...[
                 ActionChip(
                   avatar: const Icon(Ti.plus, size: 16),
                   label: Text(

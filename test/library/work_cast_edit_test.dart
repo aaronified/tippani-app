@@ -85,6 +85,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(item));
     } else {
+      final done = find.byTooltip('Done');
+      if (done.evaluate().isEmpty) {
+        final pencil = find.byKey(const ValueKey('cast-edit'));
+        await tester.scrollUntilVisible(
+          pencil,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(pencil);
+        await tester.pumpAndSettle();
+      }
       final chip = find.widgetWithText(ActionChip, item);
       await tester.scrollUntilVisible(
         chip,

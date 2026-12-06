@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
+import '../detail/image_viewer.dart';
 import '../detail/inline_edit.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
@@ -704,6 +705,20 @@ class _PersonScreenState extends State<PersonScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                viewerActions: [
+                  if (canEdit) ...[
+                    ViewerAction(
+                      context.tr('app.person.choose_a_portrait'),
+                      () => _choose(signature: false),
+                      icon: Ti.photo,
+                    ),
+                    if (p.image.isNotEmpty)
+                      ViewerAction(
+                        context.tr('frame.reframe.label'),
+                        () => _reframe(p.image),
+                      ),
+                  ],
+                ],
                 lines: [
                   if (p != null && p.kinds.isNotEmpty) p.kinds.join(' · '),
                   if (lived.isNotEmpty) lived,
@@ -1347,6 +1362,17 @@ class _CharacterScreenState extends State<CharacterScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                viewerActions: [
+                  if (canTool) ...[
+                    ViewerAction(
+                      context.tr('app.person.choose_a_picture'),
+                      _picture,
+                      icon: Ti.photo,
+                    ),
+                    if (c.image.isNotEmpty)
+                      ViewerAction(context.tr('frame.reframe.label'), _reframe),
+                  ],
+                ],
                 lines: [
                   if (c != null)
                     trn('app.person.character_in_n_works', apps.length)

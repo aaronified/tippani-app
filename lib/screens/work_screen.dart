@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
+import '../detail/image_viewer.dart';
 import '../detail/link_chips.dart';
+import '../people/people_service.dart' show parseLinks;
 import '../detail/pickers.dart';
 import '../library/bulk_ops.dart' show WorkAsDraft;
 
@@ -352,26 +354,34 @@ class _WorkScreenState extends State<WorkScreen> {
           lockedReason: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
-      InlineText(
+      InlineDraft<int?>(
         key: const ValueKey('work-year'),
         label: context.tr('common.field.year.label'),
-        value: w.year == null ? '' : '${w.year}',
-        keyboard: TextInputType.number,
-        caps: TextCapitalization.none,
-        onSave: (v) async {
-          final y = int.tryParse(v);
-          if (v.isNotEmpty && y == null) {
-            ScaffoldMessenger.of(context)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.details_number_needed')),
-                ),
-              );
-            throw const KeepOpen();
-          }
-          await _saveLocal((w) => w.toDraft(year: y, clearYear: y == null));
+        saved: w.year,
+        view: (ctx, v, editing) => Text(
+          v == null ? ctx.tr('app.detail.not_said') : '$v',
+          textAlign: TextAlign.end,
+          style: v == null
+              ? TextStyle(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                )
+              : null,
+        ),
+        // a date picker, since a year is what a reader reads off a date; only the year is kept
+        open: (anchor, draft, set) async {
+          final now = DateTime.now();
+          final got = await showDatePicker(
+            context: anchor,
+            initialDate: DateTime(draft ?? now.year, 1, 1),
+            firstDate: DateTime(1000),
+            lastDate: DateTime(now.year + 5, 12, 31),
+            initialDatePickerMode: DatePickerMode.year,
+          );
+          if (got != null) set(got.year);
         },
+        onSave: (y) =>
+            _saveLocal((w) => w.toDraft(year: y, clearYear: y == null)),
       ),
       InlineText(
         key: const ValueKey('work-language'),
@@ -874,7 +884,11 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
       ),
     );
-    return ClipRRect(
+    final canChange =
+        w.serverId != null &&
+        (CoverScope.of(context) != null ||
+            WorkEditScope.of(context)?.available == true);
+    final small = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
         width: 72,
@@ -882,6 +896,38 @@ class _WorkScreenState extends State<WorkScreen> {
         child: w.cover.isEmpty
             ? tile
             : WorkCover(work: w, width: 72, height: 100, fallback: tile),
+      ),
+    );
+    if (w.cover.isEmpty && !canChange) return small;
+    return Semantics(
+      button: true,
+      label: context.tr('app.work.show_the_cover'),
+      child: GestureDetector(
+        key: const ValueKey('work-cover'),
+        onTap: () => w.cover.isEmpty
+            ? _chooseCover()
+            : showImageViewer(
+                context,
+                title: w.title,
+                image: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: WorkCover(
+                    work: w,
+                    width: MediaQuery.sizeOf(context).width - 32,
+                    height: MediaQuery.sizeOf(context).height * 0.7,
+                    fallback: tile,
+                  ),
+                ),
+                actions: [
+                  if (canChange)
+                    ViewerAction(
+                      context.tr('app.work.change_the_cover'),
+                      _chooseCover,
+                      icon: Ti.photo,
+                    ),
+                ],
+              ),
+        child: small,
       ),
     );
   }
@@ -910,9 +956,59 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   /// What is done to the work as a whole, as buttons on the page where it used to be a menu.
+  /// Links: the pages the record's own ids address, then what was pasted, as chips; the pencil edits the pasted ones and
+  /// "Find it online" (to pin a source) sits with them.
+  List<Widget> _linksSection(BuildContext context) {
+    final pasted = (_record?['links'] as String?) ?? '';
+    // a site the reader has already pasted a page for is not offered again from an id
+    final hosts = {for (final l in parseLinks(pasted)) Uri.parse(l.url).host};
+    final derived = [
+      for (final u in derivedWorkLinks(_record))
+        if (!hosts.contains(Uri.parse(u).host)) u,
+    ];
+    final all = [...derived, pasted].join('\n');
+    final has = parseLinks(all).isNotEmpty;
+    final edit = WorkEditScope.of(context)?.available == true;
+    if (!_canWrite && !has) return const [];
+    return [
+      DetailLabel(context.tr('common.field.links.label')),
+      if (has)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: LinkChips(all),
+        ),
+      DetailCard(
+        child: InlineText(
+          key: const ValueKey('work-links'),
+          label: context.tr('common.field.links.label'),
+          value: pasted,
+          multiline: true,
+          stacked: true,
+          caps: TextCapitalization.none,
+          lockedReason: _canWrite
+              ? null
+              : context.tr('app.work.server_keeps_this'),
+          onSave: (v) => _saveDetail(links: v),
+        ),
+      ),
+      if (_work?.serverId != null && edit)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(
+            children: [
+              _pill(
+                context,
+                label: context.tr('app.work.find_it_online'),
+                onPressed: _findOnline,
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
   Widget _pageActions(BuildContext context, Work w) {
     final onServer = w.serverId != null;
-    final edit = WorkEditScope.of(context)?.available == true;
     final rules = ContextRulesScope.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
@@ -920,24 +1016,6 @@ class _WorkScreenState extends State<WorkScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          if (onServer && MetadataScope.of(context)?.available == true)
-            _pill(
-              context,
-              label: context.tr('app.work.fetch_metadata'),
-              onPressed: _fetchMetadata,
-            ),
-          if (onServer && edit)
-            _pill(
-              context,
-              label: context.tr('app.work.find_it_online'),
-              onPressed: _findOnline,
-            ),
-          if (onServer && (CoverScope.of(context) != null || edit))
-            _pill(
-              context,
-              label: context.tr('app.work.choose_a_cover'),
-              onPressed: _chooseCover,
-            ),
           if (onServer && rules?.available == true)
             _pill(
               context,
@@ -1155,14 +1233,38 @@ class _WorkScreenState extends State<WorkScreen> {
             ]
           : [
               _hero(context, w!),
-              if (w.creator.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: CreatorPills(
-                    names: creditNames(w.creator),
-                    onTap: (f) => Navigator.of(context).pop(f),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: InlineDraft<String>(
+                  key: const ValueKey('work-creator'),
+                  label: creatorLabel(w.kind),
+                  showLabel: false,
+                  saved: w.creator,
+                  view: (ctx, v, editing) => v.trim().isEmpty
+                      ? Text(
+                          ctx.tr('app.detail.not_said'),
+                          style: TextStyle(
+                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        )
+                      : CreatorPills(
+                          names: creditNames(v),
+                          onTap: (f) => Navigator.of(context).pop(f),
+                        ),
+                  open: (anchor, draft, set) async {
+                    final got = await askText(
+                      context,
+                      title: creatorLabel(w.kind),
+                      label: creatorLabel(w.kind),
+                      action: context.tr('common.action.save.label'),
+                      initial: draft,
+                    );
+                    if (got != null) set(got.trim());
+                  },
+                  onSave: (v) => _saveLocal((w) => w.toDraft(creator: v)),
                 ),
+              ),
               _primary(context, w, favourites),
               DetailLabel(context.tr('app.person.about')),
               DetailCard(
@@ -1178,7 +1280,18 @@ class _WorkScreenState extends State<WorkScreen> {
                   onSave: (v) => _saveDetail(description: v),
                 ),
               ),
-              DetailLabel(context.tr('app.work.details')),
+              DetailLabel(
+                context.tr('app.work.details'),
+                trailing:
+                    w.serverId != null &&
+                        MetadataScope.of(context)?.available == true
+                    ? TextButton(
+                        key: const ValueKey('work-fetch-metadata'),
+                        onPressed: _fetchMetadata,
+                        child: Text(context.tr('app.work.fetch_metadata')),
+                      )
+                    : null,
+              ),
               DetailCard(child: Column(children: _detailRows(context, w))),
               WorkDetailsSection(
                 showOverview: false,
@@ -1187,30 +1300,7 @@ class _WorkScreenState extends State<WorkScreen> {
                 onFilter: (f) => Navigator.of(context).pop(f),
                 onChanged: _refetchDetails,
               ),
-              if (_canWrite ||
-                  ((_record?['links'] as String?)?.trim().isNotEmpty ??
-                      false)) ...[
-                DetailLabel(context.tr('common.field.links.label')),
-                if ((_record?['links'] as String?)?.trim().isNotEmpty ?? false)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: LinkChips(_record!['links'] as String),
-                  ),
-                DetailCard(
-                  child: InlineText(
-                    key: const ValueKey('work-links'),
-                    label: context.tr('common.field.links.label'),
-                    value: (_record?['links'] as String?) ?? '',
-                    multiline: true,
-                    stacked: true,
-                    caps: TextCapitalization.none,
-                    lockedReason: _canWrite
-                        ? null
-                        : context.tr('app.work.server_keeps_this'),
-                    onSave: (v) => _saveDetail(links: v),
-                  ),
-                ),
-              ],
+              ..._linksSection(context),
               _pageActions(context, w),
               if (_quotes.isNotEmpty)
                 Padding(
