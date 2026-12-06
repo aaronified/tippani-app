@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-06
+
 ### Added
 
 - Pictures open full screen: Pressing a cover, poster or portrait shows it over a checkerboard in the theme's colours, so a transparent logo is visible. Change, and Reframe for a person or character, are on it.
