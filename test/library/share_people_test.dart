@@ -105,8 +105,8 @@ void main() {
     tester,
   ) async {
     await _open(tester, _People(SharePeople.none));
-    expect(find.widgetWithText(FilterChip, 'Backdrop'), findsNothing);
-    expect(find.widgetWithText(FilterChip, 'Swap'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Portrait backdrop'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Swap sides'), findsNothing);
     expect(find.widgetWithText(FilterChip, 'Signature'), findsNothing);
     expect(find.widgetWithText(FilterChip, 'Quote colour'), findsOneWidget);
   });
@@ -114,7 +114,7 @@ void main() {
   testWidgets('with no people source the picture still opens', (tester) async {
     await _open(tester, null);
     expect(find.text('“Simplify, simplify.”'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Backdrop'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Portrait backdrop'), findsNothing);
   });
 
   testWidgets('a portrait and a signature offer Backdrop, Swap and Signature', (
@@ -128,17 +128,22 @@ void main() {
     );
     await _open(tester, people);
     expect(people.asked, 1);
-    expect(find.widgetWithText(FilterChip, 'Backdrop'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Swap'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilterChip, 'Portrait backdrop'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilterChip, 'Swap sides'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Signature'), findsOneWidget);
     // no characters, so no Actor / Character switch
     expect(find.text('Character'), findsNothing);
 
-    await tester.tap(find.widgetWithText(FilterChip, 'Backdrop'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Portrait backdrop'));
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Backdrop'))
+          .widget<FilterChip>(
+            find.widgetWithText(FilterChip, 'Portrait backdrop'),
+          )
           .selected,
       isTrue,
     );
@@ -149,10 +154,18 @@ void main() {
   ) async {
     final people = _People(SharePeople(faces: [ShareFace('Thoreau', _png)]));
     await _open(tester, people);
-    expect(find.widgetWithText(FilterChip, 'Backdrop'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilterChip, 'Portrait backdrop'),
+      findsOneWidget,
+    );
+    // the credit is switched under Include on a words format; the picture follows
+    await tester.tap(find.text('Plain text'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilterChip, 'Author'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilterChip, 'Backdrop'), findsNothing);
+    await tester.tap(find.text('Picture'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilterChip, 'Portrait backdrop'), findsNothing);
   });
 
   testWidgets('actor and character pictures offer the switch', (tester) async {

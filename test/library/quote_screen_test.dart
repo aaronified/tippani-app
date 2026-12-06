@@ -180,6 +180,9 @@ void main() {
       await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
       expect(find.text('Plain text'), findsOneWidget);
+      // the parts to include are chosen on the words formats
+      await tester.tap(find.text('Plain text'));
+      await tester.pumpAndSettle();
       expect(find.text('Include'), findsOneWidget);
     });
 

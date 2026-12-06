@@ -79,10 +79,13 @@ void main() {
     tester,
   ) async {
     await open(tester, const Size(390, 640));
-    final before = tester.getTopLeft(find.byTooltip('Save picture'));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    final before = tester.getTopLeft(find.text('Save'));
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -400),
+    );
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.byTooltip('Save picture')), before);
+    expect(tester.getTopLeft(find.text('Save')), before);
     expect(find.text('Share'), findsWidgets);
     expect(find.text('Copy'), findsOneWidget);
     expect(before.dy, greaterThan(500));
@@ -111,5 +114,65 @@ void main() {
       tester.widget<SharePicture>(find.byType(SharePicture)).material,
       ShareMaterial.office,
     );
+  });
+
+  testWidgets('the header names what is shared, and the cross leaves', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FakeSharer().around(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => openShare(
+                  context,
+                  QuoteShare(quote, work),
+                  picker: _Picker(),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quote · Walden, Thoreau'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quote · Walden, Thoreau'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('the caption says how big the file is, in pixels', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 780));
+    expect(find.textContaining('PNG · 1280 × '), findsOneWidget);
+  });
+
+  testWidgets('the picture offers look, material and toggles; the parts to '
+      'include live on the words formats', (tester) async {
+    await open(tester, const Size(390, 780));
+    expect(find.text('Include'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Quote colour'), findsOneWidget);
+    await tester.tap(find.text('Plain text'));
+    await tester.pumpAndSettle();
+    expect(find.text('Include'), findsOneWidget);
+    expect(find.textContaining('Plain text for X, SMS'), findsOneWidget);
+  });
+
+  testWidgets('Save is a labelled button beside Share and Copy', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 780));
+    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Copy'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Share'), findsOneWidget);
   });
 }

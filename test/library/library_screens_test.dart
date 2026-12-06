@@ -561,7 +561,7 @@ void main() {
       );
       await openShare(tester);
       await tapText(tester, 'Markdown');
-      await tester.tap(find.byTooltip('Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(picker.saved.keys, ['tippani-library.md']);
       expect(picker.saved.values.single, contains('type: quotes'));
@@ -615,7 +615,7 @@ void main() {
         expect(find.text('Markdown'), findsOneWidget);
         expect(find.text('A/B: C · 1 quote'), findsOneWidget);
         await tapText(tester, 'Markdown');
-        await tester.tap(find.byTooltip('Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(picker.saved.keys, ['tippani-A-B- C.md']);
         expect(picker.saved.values.single, contains('> mine'));
