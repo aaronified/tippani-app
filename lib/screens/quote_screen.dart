@@ -407,35 +407,39 @@ class _QuoteScreenState extends State<QuoteScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 4,
-                margin: const EdgeInsets.only(top: 6, right: 12),
-                height: 56,
-                decoration: BoxDecoration(
-                  color: quoteColour(q.color),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Expanded(
-                child: InlineText(
-                  key: const ValueKey('quote-words'),
-                  label: context.tr('app.quote_form.the_words'),
-                  value: q.text,
-                  multiline: true,
-                  showLabel: false,
-                  quoted: true,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontFamily: 'serif',
-                    height: 1.35,
+          // the bar runs the whole height of the quote, as in the design
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: quoteColour(q.color),
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  onSave: (v) =>
-                      _save((q) => q.toDraft(text: v.isEmpty ? q.text : v)),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: InlineText(
+                    key: const ValueKey('quote-words'),
+                    label: context.tr('app.quote_form.the_words'),
+                    value: q.text,
+                    multiline: true,
+                    showLabel: false,
+                    quoted: true,
+                    // lighter and smaller than a heading: a long quote has to fit more of itself on the first screen
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontFamily: 'serif',
+                      fontSize: 19,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                    onSave: (v) =>
+                        _save((q) => q.toDraft(text: v.isEmpty ? q.text : v)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         Padding(
@@ -809,7 +813,7 @@ class _WhenRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: FilterChip(
               key: const ValueKey('quote-circa'),
-              label: Text(context.tr('quotes.form.circa.label')),
+              label: Text(context.tr('app.detail.circa')),
               selected: circa,
               onSelected: onCirca,
             ),

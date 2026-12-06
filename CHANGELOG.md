@@ -7,6 +7,23 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Pictures open full screen: Pressing a cover, poster or portrait shows it over a checkerboard in the theme's colours, so a transparent logo is visible. Change, and Reframe for a person or character, are on it.
+
+### Changed
+
+- The work popup keeps each tool where it acts: Fetch metadata is beside Details, Choose a cover is on the cover, Find it online is under Links, and adding or fetching cast is behind the Cast pencil, where cast chips can also be edited or removed.
+- Work links come from its ids: The pages its TMDB, IMDb, TheTVDB, Open Library, Google Books and Fandom ids address show as chips beside the links you pasted.
+- The creator and the year are editable: The Author, Director or Studio has a pencil, and the year is chosen from a date picker.
+- Long quotes fit more: The quote text is a little smaller and lighter, and the colour bar covers its full height.
+
+### Fixed
+
+- Icons are readable in the dark theme: Header and tile icons no longer draw black on dark.
+- A date says Circa: The circa option on a quote's date reads "Circa".
+- Character and Author pencils sit right after their chips.
+
 ## [0.18.1] - 2026-12-06
 
 ### Fixed

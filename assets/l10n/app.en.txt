@@ -2013,3 +2013,6 @@ app.person.delete_this_person = Delete this person
 app.person.remove_from_every_work = Remove from every work
 app.person.choose_a_picture = Choose a picture
 app.person.split_a_spelling_out = Make a spelling its own record
+app.detail.circa = Circa
+app.work.show_the_cover = Show the cover
+app.work.change_the_cover = Change

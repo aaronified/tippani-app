@@ -77,3 +77,36 @@ class LinkChips extends StatelessWidget {
         launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),
   );
 }
+
+/// The pages a work's own record can address: the ids it is pinned to, written as the address each site keeps the
+/// title at. The web offers the same list to add by hand; here they are shown, so a work fetched from TMDB or TheTVDB
+/// has its page one press away without anyone pasting it. IGDB is absent because its address wants a slug the record
+/// does not keep.
+List<String> derivedWorkLinks(Map<String, Object?>? r) {
+  if (r == null) return const [];
+  String t(String k) => '${r[k] ?? ''}'.trim();
+  String n(String k) {
+    final v = t(k);
+    return v == '0' ? '' : v;
+  }
+
+  final show = t('media_type') == 'show';
+  final ol = t('openlibrary_id');
+  final isbn = t('isbn').replaceAll(RegExp(r'[^0-9Xx]'), '');
+  return [
+    if (t('imdb_id').isNotEmpty) 'https://www.imdb.com/title/${t('imdb_id')}/',
+    if (n('tmdb_id').isNotEmpty)
+      'https://www.themoviedb.org/${show ? 'tv' : 'movie'}/${n('tmdb_id')}',
+    if (n('tvdb_id').isNotEmpty)
+      'https://thetvdb.com/dereferrer/${show ? 'series' : 'movie'}/${n('tvdb_id')}',
+    if (t('fandom_wiki').isNotEmpty) 'https://${t('fandom_wiki')}.fandom.com',
+    if (ol.isNotEmpty)
+      ol.startsWith('/')
+          ? 'https://openlibrary.org$ol'
+          : 'https://openlibrary.org/works/$ol'
+    else if (isbn.isNotEmpty)
+      'https://openlibrary.org/isbn/$isbn',
+    if (t('google_id').isNotEmpty)
+      'https://books.google.com/books?id=${Uri.encodeComponent(t('google_id'))}',
+  ];
+}
