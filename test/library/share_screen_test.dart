@@ -254,8 +254,13 @@ void main() {
       'switching a part off takes it off the picture; switching one on puts it there',
       (tester) async {
         await open(tester);
+        // the parts are chosen under Include on the words formats, and the picture says the same parts
+        await tester.tap(find.text('Plain text'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilterChip, 'Translation'));
         await tester.tap(find.widgetWithText(FilterChip, 'Location'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Picture'));
         await tester.pumpAndSettle();
         expect(find.text('saral'), findsNothing);
         expect(find.text('ECONOMY  ·  P. 8'), findsOneWidget);
@@ -297,7 +302,7 @@ void main() {
       await open(tester);
       await waitFor(
         tester,
-        () => tester.tap(find.byTooltip('Save picture')),
+        () => tester.tap(find.widgetWithText(FilledButton, 'Save')),
         () => picker.saved.isNotEmpty,
       );
       expect(isPng(picker.saved.values.single), isTrue);
@@ -336,7 +341,7 @@ void main() {
       picker.accept = false;
       await waitFor(
         tester,
-        () => tester.tap(find.byTooltip('Save picture')),
+        () => tester.tap(find.widgetWithText(FilledButton, 'Save')),
         () => find.text('Nothing was saved.').evaluate().isNotEmpty,
       );
       expect(find.text('Nothing was saved.'), findsOneWidget);
@@ -360,7 +365,7 @@ void main() {
         await open(tester);
         await tester.tap(find.text('Markdown'));
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Save picture'), findsNothing);
+        expect(find.textContaining('PNG ·'), findsNothing);
         final box = find.widgetWithText(
           TextField,
           '> “Simplify, simplify.”',
