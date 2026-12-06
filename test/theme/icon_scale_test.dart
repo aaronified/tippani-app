@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tippani/screens/work_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app.dart';
@@ -132,6 +133,16 @@ void main() {
       _onScale('a work page');
 
       // a checked menu entry draws its mark in Tabler
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('work-order')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(WorkScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.tap(find.byKey(const ValueKey('work-order')));
       await tester.pumpAndSettle();
       _onScale('a menu with a checked entry');

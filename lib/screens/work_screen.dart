@@ -1007,7 +1007,7 @@ class _WorkScreenState extends State<WorkScreen> {
                     RatingStars(
                       halves: w.details.rating,
                       onChanged: _rate,
-                      size: 18,
+                      size: IconSizes.dense,
                     ),
                     const Spacer(),
                     _heart(context, w),
