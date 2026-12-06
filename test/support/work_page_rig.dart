@@ -78,11 +78,39 @@ class WorkPageRig {
     return WorkPageRig(server, lib, w.id);
   }
 
-  /// Opens the work's menu and presses [item].
+  /// Scrolls the page to the button named [item] and presses it. What the ⋮ menu held now lives on the page.
   static Future<void> menu(WidgetTester tester, String item) async {
-    await tester.tap(find.byTooltip('Show menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(item));
+    await press(tester, item);
+  }
+
+  /// The work page's own scrolling list (a library may be standing behind it).
+  static Finder get pageScroll => find
+      .descendant(
+        of: find.byType(WorkScreen),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+
+  /// Whether the button named [item] is built after scrolling the page down to it.
+  static Future<bool> offers(WidgetTester tester, String item) async {
+    final button = find.widgetWithText(OutlinedButton, item);
+    try {
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: pageScroll,
+        maxScrolls: 30,
+      );
+    } on Object {
+      return false;
+    }
+    return true;
+  }
+
+  static Future<void> press(WidgetTester tester, String item) async {
+    final button = find.widgetWithText(OutlinedButton, item);
+    await tester.scrollUntilVisible(button, 200, scrollable: pageScroll);
+    await tester.tap(button);
     await tester.pumpAndSettle();
   }
 }

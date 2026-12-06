@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/metadata/metadata_service.dart';
@@ -117,7 +118,12 @@ void main() {
     rig.server.bookCandidates = [walden];
     await WorkPageRig.menu(tester, 'Fetch metadata');
     expect(find.textContaining('No source is linked'), findsOneWidget);
-    await tester.tap(find.text('Find it online'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('Find it online'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Which one is it?'), findsOneWidget);
     expect(find.text('Walden'), findsOneWidget);
@@ -142,8 +148,6 @@ void main() {
     tester,
   ) async {
     await WorkPageRig.open(tester, synced: false);
-    await tester.tap(find.byTooltip('Show menu'));
-    await tester.pumpAndSettle();
     expect(find.text('Find it online'), findsNothing);
   });
 }

@@ -12,6 +12,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
 
@@ -491,9 +492,7 @@ void main() {
         );
         await tapText(tester, 'Works 1');
         await tapText(tester, 'Walden');
-        await tester.tap(find.byType(PopupMenuButton<String>));
-        await tester.pumpAndSettle();
-        await tapText(tester, 'Delete work');
+        await WorkPageRig.press(tester, 'Delete this work');
         expect(
           find.textContaining('Its 2 quotes are deleted with it'),
           findsOneWidget,
@@ -609,9 +608,7 @@ void main() {
         );
         await tapText(tester, 'Works 2');
         await tapText(tester, 'A/B: C');
-        await tester.tap(find.byType(PopupMenuButton<String>));
-        await tester.pumpAndSettle();
-        await tapText(tester, 'Share');
+        await WorkPageRig.press(tester, 'Share');
         expect(find.text('Markdown'), findsOneWidget);
         expect(find.text('A/B: C · 1 quote'), findsOneWidget);
         await tapText(tester, 'Markdown');

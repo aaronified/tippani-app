@@ -328,51 +328,30 @@ class _WorkScreenState extends State<WorkScreen> {
     if (mounted) await _load();
   }
 
-  /// The "Details" card: every field of the work, each with its own pencil. What the phone holds saves on the phone;
-  /// what the server holds is written to the server, and its pencil is greyed (saying why) when there is no server
-  /// to write to.
+  /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
+  /// holds saves on the phone; what the server holds is written to the server, and its pencil is greyed (saying
+  /// why) when there is no server to write to. The creator is the chip under the title, and the description and the
+  /// links have sections of their own.
   List<Widget> _detailRows(BuildContext context, Work w) {
     final d = w.details;
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
     final lock = _canWrite ? null : context.tr('app.work.server_keeps_this');
-    final text = _record == null
-        ? (String k, String shown) => shown
-        : (String k, String shown) =>
-              _record![k] is String ? (_record![k] as String) : shown;
-    return [
+    final rows = <Widget>[
       InlineText(
-        key: const ValueKey('work-description'),
-        label: context.tr('common.field.description.label'),
-        value: d.description,
-        multiline: true,
-        stacked: true,
-        lockedReason: lock,
-        onSave: (v) => _saveDetail(description: v),
+        key: const ValueKey('work-title'),
+        label: context.tr('common.field.title.label'),
+        value: w.title,
+        onSave: (v) =>
+            _saveLocal((w) => w.toDraft(title: v.isEmpty ? w.title : v)),
       ),
-      InlineText(
-        key: const ValueKey('work-creator'),
-        label: creatorLabel(w.kind),
-        value: w.creator,
-        caps: TextCapitalization.words,
-        onSave: (v) => _saveLocal((w) => w.toDraft(creator: v)),
-      ),
-      InlineDraft<WorkKind>(
-        key: const ValueKey('work-kind'),
-        label: context.tr('common.field.media-type.label'),
-        saved: w.kind,
-        view: (ctx, v, editing) => Text(workKindLabel(v)),
-        open: (anchor, draft, set) async {
-          final c = await pickOne(
-            anchor,
-            title: context.tr('common.field.media-type.label'),
-            options: [for (final k in WorkKind.values) workKindLabel(k)],
-            current: workKindLabel(draft),
-          );
-          if (c == null || c.isEmpty) return;
-          set(WorkKind.values.firstWhere((k) => workKindLabel(k) == c));
-        },
-        onSave: (v) => _saveLocal((w) => w.toDraft(kind: v)),
-      ),
+      if (isBook)
+        InlineText(
+          key: const ValueKey('work-subtitle'),
+          label: context.tr('common.field.subtitle.label'),
+          value: d.subtitle,
+          lockedReason: lock,
+          onSave: (v) => _saveDetail(subtitle: v),
+        ),
       InlineText(
         key: const ValueKey('work-year'),
         label: context.tr('common.field.year.label'),
@@ -400,14 +379,6 @@ class _WorkScreenState extends State<WorkScreen> {
         value: w.language,
         onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
       ),
-      if (isBook)
-        InlineText(
-          key: const ValueKey('work-subtitle'),
-          label: context.tr('common.field.subtitle.label'),
-          value: d.subtitle,
-          lockedReason: lock,
-          onSave: (v) => _saveDetail(subtitle: v),
-        ),
       InlineText(
         key: const ValueKey('work-series'),
         label: context.tr('common.field.series.label'),
@@ -468,11 +439,7 @@ class _WorkScreenState extends State<WorkScreen> {
                   fontStyle: FontStyle.italic,
                 ),
               )
-            : Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [for (final g in v) Chip(label: Text(g))],
-              ),
+            : Text(v.join(', '), textAlign: TextAlign.end),
         open: (anchor, draft, set) async {
           if (!_canWrite) {
             ScaffoldMessenger.of(anchor)
@@ -494,16 +461,14 @@ class _WorkScreenState extends State<WorkScreen> {
         },
         onSave: (v) => _saveDetail(genres: v),
       ),
-      InlineText(
-        key: const ValueKey('work-links'),
-        label: context.tr('common.field.links.label'),
-        value: text('links', ''),
-        multiline: true,
-        stacked: true,
-        caps: TextCapitalization.none,
-        lockedReason: lock,
-        onSave: (v) => _saveDetail(links: v),
-      ),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (var i = 0; i < rows.length; i++) ...[
+        if (i > 0)
+          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+        rows[i],
+      ],
     ];
   }
 
@@ -862,21 +827,262 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   /// The work's heart: filled when it is a favourite. It is the server's, so it works when the work is on the
-  /// server and the phone is paired; otherwise it shows and does nothing.
+  /// server and the phone is paired; otherwise it shows and does nothing. A plain glyph beside the stars, not a
+  /// button in a circle of its own.
   Widget _heart(BuildContext context, Work w) {
     final scheme = Theme.of(context).colorScheme;
     final svc = WorkEditScope.of(context);
     final can = svc != null && svc.available && w.serverId != null;
     final on = w.details.favorite;
-    return IconButton.filledTonal(
+    return IconButton(
       key: const ValueKey('work-heart'),
       tooltip: context.tr('app.work.favourite'),
+      visualDensity: VisualDensity.compact,
+      iconSize: IconSizes.dense,
       onPressed: can ? _toggleFavourite : null,
-      style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
       icon: Icon(
         on ? Ti.heartFilled : Ti.heart,
-        color: on ? scheme.primary : null,
+        color: on ? scheme.primary : scheme.onSurfaceVariant,
       ),
+    );
+  }
+
+  /// The cover at the hero's left; a tile in the accent's own colours, carrying the title, where there is none.
+  Widget _thumb(BuildContext context, Work w) {
+    final scheme = Theme.of(context).colorScheme;
+    final tile = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.primary, scheme.tertiary],
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Text(
+            w.title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 72,
+        height: 100,
+        child: w.cover.isEmpty
+            ? tile
+            : WorkCover(work: w, width: 72, height: 100, fallback: tile),
+      ),
+    );
+  }
+
+  Widget _pill(
+    BuildContext context, {
+    Key? key,
+    required String label,
+    IconData? icon,
+    required VoidCallback onPressed,
+    bool danger = false,
+  }) {
+    final color = danger ? dangerColor(context) : null;
+    return OutlinedButton.icon(
+      key: key,
+      onPressed: onPressed,
+      icon: icon == null ? null : Icon(icon, size: IconSizes.inline),
+      label: Text(label),
+      style: danger
+          ? OutlinedButton.styleFrom(
+              foregroundColor: color,
+              side: BorderSide(color: color!),
+            )
+          : null,
+    );
+  }
+
+  /// What is done to the work as a whole, as buttons on the page where it used to be a menu.
+  Widget _pageActions(BuildContext context, Work w) {
+    final onServer = w.serverId != null;
+    final edit = WorkEditScope.of(context)?.available == true;
+    final rules = ContextRulesScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (onServer && MetadataScope.of(context)?.available == true)
+            _pill(
+              context,
+              label: context.tr('app.work.fetch_metadata'),
+              onPressed: _fetchMetadata,
+            ),
+          if (onServer && edit)
+            _pill(
+              context,
+              label: context.tr('app.work.find_it_online'),
+              onPressed: _findOnline,
+            ),
+          if (onServer && (CoverScope.of(context) != null || edit))
+            _pill(
+              context,
+              label: context.tr('app.work.choose_a_cover'),
+              onPressed: _chooseCover,
+            ),
+          if (onServer && rules?.available == true)
+            _pill(
+              context,
+              label: context.tr('app.work.context_around_its_quotes'),
+              onPressed: () => showWorkContextRule(context, rules!, w),
+            ),
+          _pill(
+            context,
+            label: context.tr('common.action.share.label'),
+            icon: Ti.share2,
+            onPressed: () => shareLibrary(
+              context,
+              store: widget.store,
+              picker: widget.picker,
+              work: w,
+            ),
+          ),
+          _pill(
+            context,
+            key: const ValueKey('work-delete'),
+            label: context.tr('app.work_page.delete_this'),
+            icon: Ti.trash,
+            danger: true,
+            onPressed: _delete,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hero(BuildContext context, Work w) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _thumb(context, w),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  w.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    workKindLabel(w.kind),
+                    if (w.year != null) '${w.year}',
+                    if (w.language.isNotEmpty) w.language,
+                  ].join(' · '),
+                  style: text.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    RatingStars(
+                      halves: w.details.rating,
+                      onChanged: _rate,
+                      size: 18,
+                    ),
+                    const Spacer(),
+                    _heart(context, w),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ShelfButton(
+                      work: w,
+                      store: widget.store,
+                      onChanged: _load,
+                      pill: true,
+                    ),
+                    WorkFormats(work: w, quotes: _quotes.length),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Read 37 quotes" beside "Add a quote", then the quiet line of favourites, which narrows the list below to them.
+  Widget _primary(BuildContext context, Work w, int favourites) {
+    final scheme = Theme.of(context).colorScheme;
+    final n = _quotes.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (n > 0)
+                FilledButton.icon(
+                  key: const ValueKey('work-read-quotes'),
+                  onPressed: _read,
+                  icon: const Icon(Ti.quote, size: IconSizes.inline),
+                  label: Text(trn('app.work_page.read_n', n)),
+                ),
+              OutlinedButton.icon(
+                key: const ValueKey('work-add-quote'),
+                onPressed: _addQuote,
+                icon: const Icon(Ti.plus, size: IconSizes.inline),
+                label: Text(context.tr('app.work.add_a_quote')),
+              ),
+              WorkPlayButton(work: w),
+            ],
+          ),
+        ),
+        if (n > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
+            child: TextButton.icon(
+              key: const ValueKey('work-favourites'),
+              onPressed: () =>
+                  setState(() => _onlyFavourites = !_onlyFavourites),
+              style: TextButton.styleFrom(
+                foregroundColor: _onlyFavourites
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
+              ),
+              icon: Icon(Ti.star, size: IconSizes.inline),
+              label: Text(countWords('favourite', favourites)),
+            ),
+          ),
+      ],
     );
   }
 
@@ -922,12 +1128,7 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
     return DetailFrame(
       title: w?.title ?? '',
-      subtitle: w == null
-          ? null
-          : [
-              workKindLabel(w.kind),
-              if (w.year != null) '${w.year}',
-            ].join(' · '),
+      subtitle: w == null ? null : workKindLabel(w.kind),
       bar: _selecting
           ? bulkAppBar(
               context,
@@ -945,71 +1146,6 @@ class _WorkScreenState extends State<WorkScreen> {
               ).bar(context),
             )
           : null,
-      actions: [
-        if (w != null)
-          PopupMenuButton<String>(
-            icon: const Icon(Ti.dotsVertical),
-            onSelected: (v) {
-              switch (v) {
-                case 'share':
-                  shareLibrary(
-                    context,
-                    store: widget.store,
-                    picker: widget.picker,
-                    work: w,
-                  );
-                case 'fetch':
-                  _fetchMetadata();
-                case 'online':
-                  _findOnline();
-                case 'cover':
-                  _chooseCover();
-                case 'context':
-                  final rules = ContextRulesScope.of(context);
-                  if (rules != null) {
-                    showWorkContextRule(context, rules, w);
-                  }
-                case 'delete':
-                  _delete();
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'share',
-                child: Text(context.tr('common.action.share.label')),
-              ),
-              if (w.serverId != null &&
-                  WorkEditScope.of(context)?.available == true)
-                PopupMenuItem(
-                  value: 'online',
-                  child: Text(context.tr('app.work.find_it_online')),
-                ),
-              if (w.serverId != null &&
-                  MetadataScope.of(context)?.available == true)
-                PopupMenuItem(
-                  value: 'fetch',
-                  child: Text(context.tr('app.work.fetch_metadata')),
-                ),
-              if (w.serverId != null &&
-                  (CoverScope.of(context) != null ||
-                      WorkEditScope.of(context)?.available == true))
-                PopupMenuItem(
-                  value: 'cover',
-                  child: Text(context.tr('app.work.choose_a_cover')),
-                ),
-              if (w.serverId != null &&
-                  ContextRulesScope.of(context)?.available == true)
-                PopupMenuItem(
-                  value: 'context',
-                  child: Text(context.tr('app.work.context_around_its_quotes')),
-                ),
-              PopupMenuItem(
-                value: 'delete',
-                child: Text(context.tr('app.work.delete_work')),
-              ),
-            ],
-          ),
-      ],
       children: !_loaded
           ? const [
               Padding(
@@ -1018,122 +1154,64 @@ class _WorkScreenState extends State<WorkScreen> {
               ),
             ]
           : [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (w!.cover.isNotEmpty) ...[
-                          WorkCover(
-                            work: w,
-                            width: 96,
-                            height: 144,
-                            fallback: const SizedBox.shrink(),
-                          ),
-                          const SizedBox(width: 14),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              InlineText(
-                                key: const ValueKey('work-title'),
-                                label: context.tr('common.field.title.label'),
-                                value: w.title,
-                                showLabel: false,
-                                style: text.titleLarge,
-                                onSave: (v) => _saveLocal(
-                                  (w) =>
-                                      w.toDraft(title: v.isEmpty ? w.title : v),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                [
-                                  workKindLabel(w.kind),
-                                  if (w.year != null) '${w.year}',
-                                  if (w.language.isNotEmpty) w.language,
-                                ].join(' · '),
-                                style: text.bodyMedium,
-                              ),
-                              if (w.creator.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                CreatorPills(
-                                  names: creditNames(w.creator),
-                                  onTap: (f) => Navigator.of(context).pop(f),
-                                ),
-                              ],
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  RatingStars(
-                                    halves: w.details.rating,
-                                    onChanged: _rate,
-                                  ),
-                                  const Spacer(),
-                                  _heart(context, w),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: ShelfButton(
-                            work: w,
-                            store: widget.store,
-                            onChanged: _load,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        WorkFormats(work: w, quotes: _quotes.length),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    WorkPlayButton(work: w),
-                    FilledButton.tonalIcon(
-                      key: const ValueKey('work-add-quote'),
-                      onPressed: _addQuote,
-                      icon: const Icon(Ti.plus),
-                      label: Text(context.tr('app.work.add_a_quote')),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(
-                  context.tr('app.work.details').toUpperCase(),
-                  style: text.labelSmall?.copyWith(letterSpacing: 0.8),
-                ),
-              ),
-              SurfaceCard(child: Column(children: _detailRows(context, w))),
-              if ((_record?['links'] as String?)?.trim().isNotEmpty ?? false)
+              _hero(context, w!),
+              if (w.creator.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: LinkChips(_record!['links'] as String),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: CreatorPills(
+                    names: creditNames(w.creator),
+                    onTap: (f) => Navigator.of(context).pop(f),
+                  ),
                 ),
+              _primary(context, w, favourites),
+              DetailLabel(context.tr('app.person.about')),
+              DetailCard(
+                child: InlineText(
+                  key: const ValueKey('work-description'),
+                  label: context.tr('common.field.description.label'),
+                  value: w.details.description,
+                  multiline: true,
+                  stacked: true,
+                  lockedReason: _canWrite
+                      ? null
+                      : context.tr('app.work.server_keeps_this'),
+                  onSave: (v) => _saveDetail(description: v),
+                ),
+              ),
+              DetailLabel(context.tr('app.work.details')),
+              DetailCard(child: Column(children: _detailRows(context, w))),
               WorkDetailsSection(
                 showOverview: false,
+                chips: true,
                 work: w,
                 onFilter: (f) => Navigator.of(context).pop(f),
                 onChanged: _refetchDetails,
               ),
+              if (_canWrite ||
+                  ((_record?['links'] as String?)?.trim().isNotEmpty ??
+                      false)) ...[
+                DetailLabel(context.tr('common.field.links.label')),
+                if ((_record?['links'] as String?)?.trim().isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: LinkChips(_record!['links'] as String),
+                  ),
+                DetailCard(
+                  child: InlineText(
+                    key: const ValueKey('work-links'),
+                    label: context.tr('common.field.links.label'),
+                    value: (_record?['links'] as String?) ?? '',
+                    multiline: true,
+                    stacked: true,
+                    caps: TextCapitalization.none,
+                    lockedReason: _canWrite
+                        ? null
+                        : context.tr('app.work.server_keeps_this'),
+                    onSave: (v) => _saveDetail(links: v),
+                  ),
+                ),
+              ],
+              _pageActions(context, w),
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1171,32 +1249,6 @@ class _WorkScreenState extends State<WorkScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          ActionChip(
-                            key: const ValueKey('work-read-quotes'),
-                            avatar: const Icon(
-                              Ti.notes,
-                              size: IconSizes.inline,
-                            ),
-                            label: Text(context.tr('app.work.read_quotes')),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: _read,
-                          ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            avatar: const Icon(
-                              Ti.heart,
-                              size: IconSizes.inline,
-                            ),
-                            label: Text('$favourites'),
-                            tooltip: context.tr(
-                              'stats.overview.favourites.label',
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            selected: _onlyFavourites,
-                            onSelected: (v) =>
-                                setState(() => _onlyFavourites = v),
-                          ),
-                          const SizedBox(width: 8),
                           _sortPill(context),
                           const SizedBox(width: 8),
                           _menuChip<QuoteGroup>(

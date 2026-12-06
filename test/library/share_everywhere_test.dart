@@ -11,6 +11,7 @@ import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/screens/quote_screen.dart';
 import 'package:tippani/screens/work_screen.dart';
 
+import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_anthologies.dart';
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
@@ -178,9 +179,7 @@ void main() {
         tester,
         WorkScreen(store: lib, workId: walden.id, picker: picker),
       );
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share').last);
+      await WorkPageRig.press(tester, 'Share');
       await tester.pumpAndSettle();
       expectTheShareScreen();
       expect(find.text('Picture'), findsNothing);
@@ -212,9 +211,7 @@ void main() {
         tester,
         WorkScreen(store: lib, workId: walden.id, picker: picker),
       );
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share').last);
+      await WorkPageRig.press(tester, 'Share');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plain text'));
       await tester.pumpAndSettle();
