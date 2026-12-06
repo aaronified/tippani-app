@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-06
+
 ### Changed
 
 - One search box finds everything: The Library box now also offers the people and the tags your words name, as buttons under it. The separate search page, the globe beside the box and the search icon in the top bar are gone; the search box on Home opens the Library and searches there.
