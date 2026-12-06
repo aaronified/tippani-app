@@ -439,7 +439,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.only(top: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -879,7 +879,7 @@ class _Labelled extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 16, top: 4),
           child: Text(
             label.toUpperCase(),
             style: theme.textTheme.labelSmall?.copyWith(
