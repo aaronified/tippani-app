@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
+
 ## [0.18.2] - 2026-12-06
 
 ### Added

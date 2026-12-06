@@ -1041,6 +1041,7 @@ const Map<String, String> englishTokens = {
   'app.face_stack.max': '+{max}',
   'app.filtered_quotes.no_quotes_here': 'No quotes here.',
   'app.filtered_quotes.nothing_on_this_phone_matches': 'Nothing on this phone matches.',
+  'app.frame.what': 'framing',
   'app.harness.choose_a_tippani_backup': 'Choose a Tippani backup',
   'app.harness.save_your_backup': 'Save your backup',
   'app.home.connect_to_your_server': 'Connect to your server',

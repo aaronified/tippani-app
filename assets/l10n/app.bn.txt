@@ -2013,3 +2013,4 @@ app.person.split_a_spelling_out = একটি বানানকে আলা�
 app.detail.circa = আনুমানিক
 app.work.show_the_cover = ছবি বড় করে দেখুন
 app.work.change_the_cover = বদলান
+app.frame.what = ফ্রেমিং

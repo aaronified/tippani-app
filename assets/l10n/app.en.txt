@@ -2016,3 +2016,4 @@ app.person.split_a_spelling_out = Make a spelling its own record
 app.detail.circa = Circa
 app.work.show_the_cover = Show the cover
 app.work.change_the_cover = Change
+app.frame.what = framing

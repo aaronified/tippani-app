@@ -129,23 +129,26 @@ class _Viewer extends StatelessWidget {
   }
 }
 
+/// Draws the chequered ground a picture sits on, so a transparent one shows where it is clear.
+void paintChecks(Canvas canvas, Size size, Color a, Color b) {
+  const s = 16.0;
+  canvas.drawRect(Offset.zero & size, Paint()..color = a);
+  final p = Paint()..color = b;
+  for (var y = 0; y * s < size.height; y++) {
+    for (var x = 0; x * s < size.width; x++) {
+      if ((x + y).isOdd) {
+        canvas.drawRect(Rect.fromLTWH(x * s, y * s, s, s), p);
+      }
+    }
+  }
+}
+
 class _Checks extends CustomPainter {
   const _Checks(this.a, this.b);
   final Color a, b;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const s = 16.0;
-    canvas.drawRect(Offset.zero & size, Paint()..color = a);
-    final p = Paint()..color = b;
-    for (var y = 0; y * s < size.height; y++) {
-      for (var x = 0; x * s < size.width; x++) {
-        if ((x + y).isOdd) {
-          canvas.drawRect(Rect.fromLTWH(x * s, y * s, s, s), p);
-        }
-      }
-    }
-  }
+  void paint(Canvas canvas, Size size) => paintChecks(canvas, size, a, b);
 
   @override
   bool shouldRepaint(_Checks old) => old.a != a || old.b != b;
