@@ -73,14 +73,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// What the cast's ⋮ menus held is now on the page: the add and fetch chips at the end of the cast, and a long
+  /// press on a person's chip for its own row.
   Future<void> pressMenu(
     WidgetTester tester,
     String tooltip,
     String item,
   ) async {
-    await tester.tap(find.byTooltip(tooltip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(item));
+    if (tooltip == 'Row actions') {
+      await tester.longPress(find.textContaining(' as ').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+    } else {
+      final chip = find.widgetWithText(ActionChip, item);
+      await tester.scrollUntilVisible(
+        chip,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(chip);
+    }
     await tester.pumpAndSettle();
   }
 
@@ -125,11 +137,9 @@ void main() {
     tester,
   ) async {
     await open(tester, kind: WorkKind.book);
-    await tester.tap(find.byTooltip('Cast actions'));
-    await tester.pumpAndSettle();
     expect(find.text('Fetch cast from TheTVDB'), findsNothing);
     expect(find.text('Fetch cast from IMDb'), findsNothing);
-    await tester.tap(find.text('Add a character'));
+    await pressMenu(tester, 'Cast actions', 'Add a character');
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Actor'), findsNothing);
     await fill(tester, 'Character', 'Ishmael');
@@ -266,6 +276,6 @@ void main() {
     tester,
   ) async {
     await open(tester, synced: false);
-    expect(find.byTooltip('Cast actions'), findsNothing);
+    expect(find.text('Add to the cast'), findsNothing);
   });
 }

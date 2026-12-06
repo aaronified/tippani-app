@@ -280,11 +280,15 @@ class ShelfButton extends StatelessWidget {
     required this.work,
     required this.store,
     required this.onChanged,
+    this.pill = false,
   });
 
   final Work work;
   final LibraryStore store;
   final VoidCallback onChanged;
+
+  /// Draws the small status pill a popup's hero carries instead of the full-size tonal button; it opens the same card.
+  final bool pill;
 
   @override
   Widget build(BuildContext context) {
@@ -316,31 +320,56 @@ class ShelfButton extends StatelessWidget {
         : name(status);
     final source = DetailsScope.of(context);
     final edit = WorkEditScope.of(context);
-    return FilledButton.tonalIcon(
-      key: const ValueKey('shelf-button'),
-      icon: Icon(audio ? Ti.headphones : Ti.bookmark),
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onPressed: () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (sheet) => DetailsScope(
-          source: source,
-          child: WorkEditScope(
-            service: edit,
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: ShelfCard(
-                  work: work,
-                  store: store,
-                  onChanged: onChanged,
-                  hasAudio: hasAudio,
-                ),
+    final scheme = Theme.of(context).colorScheme;
+    void open() => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => DetailsScope(
+        source: source,
+        child: WorkEditScope(
+          service: edit,
+          child: SafeArea(
+            child: SingleChildScrollView(
+              child: ShelfCard(
+                work: work,
+                store: store,
+                onChanged: onChanged,
+                hasAudio: hasAudio,
               ),
             ),
           ),
         ),
       ),
+    );
+    if (pill) {
+      return Material(
+        key: const ValueKey('shelf-button'),
+        color: scheme.tertiaryContainer,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: scheme.onTertiaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return FilledButton.tonalIcon(
+      key: const ValueKey('shelf-button'),
+      icon: Icon(audio ? Ti.headphones : Ti.bookmark),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onPressed: open,
     );
   }
 }

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
-import '../detail/link_chips.dart';
+import 'person_parts.dart';
 import '../theme/danger.dart';
 
 import '../api/server_call.dart';
@@ -67,113 +67,8 @@ Future<void> openPersonPage(
   if (f != null) onFilter(f);
 }
 
-String _years(BuildContext context, String born, String died) {
-  if (born.isEmpty && died.isEmpty) return '';
-  if (died.isEmpty) return context.tr('app.person.born_born', {'born': born});
-  return '${born.isEmpty ? '?' : born} – $died';
-}
-
-/// What the people pages share: the big round picture, a section heading, the quotes and the links.
+/// What the people pages share: the quotes that name them and the pick of a spelling to split out.
 class _Parts {
-  static Widget heading(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-    child: Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.1,
-      ),
-    ),
-  );
-
-  static Widget portrait(
-    BuildContext context,
-    String image,
-    String name, {
-    double size = 104,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final fallback = CircleAvatar(
-      radius: size / 2,
-      backgroundColor: scheme.secondaryContainer,
-      child: Text(
-        name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
-        style: TextStyle(
-          fontFamily: quoteFont,
-          fontSize: size * 0.4,
-          color: scheme.onSecondaryContainer,
-        ),
-      ),
-    );
-    final pic = StoredPicture(
-      name: image,
-      width: size,
-      height: size,
-      circle: true,
-      fallback: fallback,
-    );
-    if (image.isEmpty) return fallback;
-    return Semantics(
-      button: true,
-      label: context.tr('app.person.show_the_picture_of_name', {'name': name}),
-      child: GestureDetector(
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (_) => Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: const EdgeInsets.all(16),
-            child: InteractiveViewer(
-              child: StoredPicture(
-                name: image,
-                fit: BoxFit.contain,
-                radius: 20,
-                fallback: const SizedBox.shrink(),
-              ),
-            ),
-          ),
-        ),
-        child: pic,
-      ),
-    );
-  }
-
-  static Widget links(BuildContext context, String text) => LinkChips(text);
-
-  /// The other spellings. With [onSplit] each is pressable, to make it a record of its own.
-  static Widget aliases(
-    BuildContext context,
-    List<String> aliases, {
-    ValueChanged<String>? onSplit,
-  }) {
-    if (aliases.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        heading(context, context.tr('app.person.also_written_as')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final a in aliases)
-                onSplit == null
-                    ? Chip(label: Text(a))
-                    : ActionChip(
-                        label: Text(a),
-                        tooltip: context.tr(
-                          'app.person.make_this_its_own_record',
-                        ),
-                        onPressed: () => onSplit(a),
-                      ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   static Widget lines(
     BuildContext context,
     List<LineOf> lines,
@@ -186,7 +81,7 @@ class _Parts {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        heading(context, context.tr('nav.tab.quotes.label')),
+        DetailLabel(context.tr('nav.tab.quotes.label')),
         for (final l in lines)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -255,6 +150,64 @@ class _Parts {
       ],
     );
   }
+
+  /// Asks which spelling to make a record of its own; null when the reader backs out.
+  static Future<String?> pickSpelling(
+    BuildContext context,
+    List<String> aliases,
+  ) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(context.tr('app.person.split_a_spelling_out')),
+      children: [
+        for (final a in aliases)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(a),
+            child: Text(a),
+          ),
+      ],
+    ),
+  );
+
+  /// The row under the strip once a work is chosen: it opens that work's quotes, as pressing its tile used to.
+  static Widget openWork(
+    BuildContext context,
+    String title,
+    String line,
+    VoidCallback onOpen,
+  ) => DetailCard(
+    child: ListTile(
+      title: Text(context.tr('app.person.open_work', {'title': title})),
+      subtitle: line.isEmpty ? null : Text(line),
+      trailing: const Icon(Ti.chevronRight),
+      onTap: onOpen,
+    ),
+  );
+
+  /// The caption's note that the card under it is the record itself, whichever work was chosen.
+  static Widget reaches(BuildContext context) => Text(
+    context.tr('app.person.reaches_every_work'),
+    style: Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+
+  /// Rows with a hairline between them, as the card in the mockup has.
+  static Widget divided(BuildContext context, List<Widget> rows) => Column(
+    children: [
+      for (var i = 0; i < rows.length; i++) ...[
+        if (i > 0)
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        rows[i],
+      ],
+    ],
+  );
+
+  static String cap(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 /// A person: portrait, dates, bio, links, signature, other spellings, the works they are credited on, the parts
@@ -293,6 +246,9 @@ class _PersonScreenState extends State<PersonScreen> {
   /// The record's id: the page's own, until the reader makes a record for a name the server did not hold.
   late int _id = widget.id;
   PersonDetail? _p;
+
+  /// The work chosen on the strip, an index into the credits; -1 is every work.
+  int _scope = -1;
   bool _loaded = false;
   String? _error;
   PeopleService? _service;
@@ -450,21 +406,6 @@ class _PersonScreenState extends State<PersonScreen> {
     return c != null && c.available ? c : null;
   }
 
-  Future<void> _names() async {
-    final c = _console, p = _p;
-    if (c == null || p == null) return;
-    if (await editSpellings(
-      context,
-      c,
-      character: false,
-      id: p.id,
-      names: [p.name, ...p.aliases],
-    )) {
-      await _dir?.refresh();
-      await _load();
-    }
-  }
-
   Future<void> _split(String alias) async {
     final c = _console, p = _p;
     if (c == null || p == null) return;
@@ -556,10 +497,20 @@ class _PersonScreenState extends State<PersonScreen> {
 
   List<Widget> _rows(BuildContext context, PersonDetail p, bool canEdit) {
     final lock = canEdit ? null : context.tr('app.work.server_keeps_this');
+    final console = _console;
     return [
       InlineText(
+        key: const ValueKey('person-name'),
+        label: context.tr('common.field.name.label'),
+        value: p.name,
+        caps: TextCapitalization.words,
+        lockedReason: lock,
+        onSave: (v) =>
+            v.isEmpty ? Future<void>.value() : _saveField(PersonEdit(name: v)),
+      ),
+      InlineText(
         key: const ValueKey('person-sort'),
-        label: context.tr('identity.field.sort'),
+        label: context.tr('app.person.sort_name'),
         value: p.sortName,
         caps: TextCapitalization.words,
         lockedReason: lock,
@@ -591,15 +542,14 @@ class _PersonScreenState extends State<PersonScreen> {
         onSave: (v) => _saveField(PersonEdit(bio: v)),
       ),
       InlineText(
-        key: const ValueKey('person-links'),
-        label: context.tr('common.field.links.label'),
-        value: p.links,
-        multiline: true,
-        stacked: true,
-        caps: TextCapitalization.none,
-        keyboard: TextInputType.url,
-        lockedReason: lock,
-        onSave: (v) => _saveField(PersonEdit(links: v)),
+        key: const ValueKey('person-aliases'),
+        label: context.tr('app.person.also_written_as'),
+        value: joinAliases(p.aliases),
+        caps: TextCapitalization.words,
+        lockedReason: console == null
+            ? context.tr('app.work.server_keeps_this')
+            : null,
+        onSave: (v) => _saveAliases(splitAliases(v)),
       ),
       InlineText(
         key: const ValueKey('person-note'),
@@ -611,6 +561,28 @@ class _PersonScreenState extends State<PersonScreen> {
         onSave: (v) => _saveField(PersonEdit(note: v)),
       ),
     ];
+  }
+
+  /// Keeps the other spellings: the name it prints under stays first, as the server's names box has it.
+  Future<void> _saveAliases(List<String> aliases) async {
+    final c = _console, p = _p;
+    if (c == null || p == null) return;
+    final names = [p.name, ...aliases.where((a) => a != p.name)];
+    if (!await consoleCall(
+      context,
+      () => c.setNames(character: false, id: p.id, names: names),
+    )) {
+      throw const KeepOpen();
+    }
+    await _dir?.refresh();
+    await _load();
+  }
+
+  Future<void> _splitOut() async {
+    final p = _p;
+    if (p == null || p.aliases.isEmpty) return;
+    final a = await _Parts.pickSpelling(context, p.aliases);
+    if (a != null && mounted) await _split(a);
   }
 
   /// Makes the record the server did not hold, then asks its sources for a portrait and details: a name that is
@@ -645,105 +617,82 @@ class _PersonScreenState extends State<PersonScreen> {
     final name = p?.name.isNotEmpty == true ? p!.name : widget.name;
     final image = p?.image ?? _dir?.anyPerson(widget.name)?.image ?? '';
     final canEdit = p != null && (_service?.available ?? false);
-    final years = _years(context, p?.born ?? '', p?.died ?? '');
     final credits = [...?p?.credits]
       ..sort((a, b) {
         if (a.year == 0 || b.year == 0) return b.year.compareTo(a.year);
         return a.year.compareTo(b.year);
       });
-    return DetailFrame(
-      title: name,
-      actions: [
-        if (canEdit)
-          PopupMenuButton<String>(
-            icon: const Icon(Ti.dotsVertical),
-            tooltip: context.tr('settings.appearance.contrast.more.label'),
-            onSelected: (v) {
-              switch (v) {
-                case 'fetch':
-                  final messenger = ScaffoldMessenger.of(context);
-                  _run((s) async {
-                    final said = await s.fetch(_id);
-                    messenger.showSnackBar(SnackBar(content: Text(said)));
-                  });
-                case 'portrait':
-                  _choose(signature: false);
-                case 'reframe':
-                  _reframe(p.image);
-                case 'noportrait':
-                  _run((s) => s.clearPortrait(_id));
-                case 'lookupsignature':
-                  _lookUpSignature();
-                case 'signature':
-                  _choose(signature: true);
-                case 'nosignature':
-                  _run((s) => s.clearSignature(_id));
-                case 'names':
-                  _names();
-                case 'merge':
-                  _mergeInto();
-                case 'remove':
-                  _remove();
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'fetch',
-                child: Text(
-                  context.tr('app.person.look_up_portrait_and_details'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'portrait',
-                child: Text(context.tr('app.person.choose_a_portrait')),
-              ),
-              if (p.image.isNotEmpty)
-                PopupMenuItem(
-                  value: 'reframe',
-                  child: Text(context.tr('frame.reframe.label')),
-                ),
-              if (p.image.isNotEmpty)
-                PopupMenuItem(
-                  value: 'noportrait',
-                  child: Text(context.tr('app.person.remove_the_portrait')),
-                ),
-              PopupMenuItem(
-                value: 'signature',
-                child: Text(context.tr('app.person.choose_a_signature')),
-              ),
-              PopupMenuItem(
-                value: 'lookupsignature',
-                child: Text(context.tr('app.person.look_up_a_signature')),
-              ),
-              if (p.signature.isNotEmpty)
-                PopupMenuItem(
-                  value: 'nosignature',
-                  child: Text(context.tr('app.person.remove_the_signature')),
-                ),
-              if (_console != null) ...[
-                PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'names',
-                  child: Text(
-                    context.tr(
-                      'app.people_console_actions.names_and_spellings',
-                    ),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'merge',
-                  child: Text(
-                    context.tr('app.person.merge_into_another_person'),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'remove',
-                  child: Text(context.tr('app.person.remove_this_person')),
-                ),
-              ],
-            ],
+    final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
+    String creditLine(PersonCredit c) => [
+      if (c.role.isNotEmpty) _Parts.cap(c.role),
+      if (c.year > 0) '${c.year}',
+    ].join(' · ');
+    final lived = p == null
+        ? ''
+        : p.died.isNotEmpty
+        ? '${p.born.isEmpty ? '?' : p.born} – ${p.died}'
+        : p.born;
+    final pills = <Widget>[
+      if (canEdit) ...[
+        ToolPill(
+          label: context.tr('app.person.choose_a_portrait'),
+          onPressed: () => _choose(signature: false),
+        ),
+        if (p.image.isNotEmpty)
+          ToolPill(
+            label: context.tr('frame.reframe.label'),
+            onPressed: () => _reframe(p.image),
+          ),
+        if (p.image.isNotEmpty)
+          ToolPill(
+            label: context.tr('app.person.remove_the_portrait'),
+            onPressed: () => _run((s) => s.clearPortrait(_id)),
+          ),
+        ToolPill(
+          label: context.tr('app.person.look_up_portrait_and_details'),
+          onPressed: () {
+            final messenger = ScaffoldMessenger.of(context);
+            _run((s) async {
+              final said = await s.fetch(_id);
+              messenger.showSnackBar(SnackBar(content: Text(said)));
+            });
+          },
+        ),
+        ToolPill(
+          label: context.tr('app.person.choose_a_signature'),
+          onPressed: () => _choose(signature: true),
+        ),
+        ToolPill(
+          label: context.tr('app.person.look_up_a_signature'),
+          onPressed: _lookUpSignature,
+        ),
+        if (p.signature.isNotEmpty)
+          ToolPill(
+            label: context.tr('app.person.remove_the_signature'),
+            onPressed: () => _run((s) => s.clearSignature(_id)),
+          ),
+        if (_console != null && p.aliases.isNotEmpty)
+          ToolPill(
+            label: context.tr('app.person.split_a_spelling_out'),
+            onPressed: _splitOut,
+          ),
+        if (_console != null)
+          ToolPill(
+            label: context.tr('app.person.merge_into_another_person'),
+            onPressed: _mergeInto,
+          ),
+        if (_console != null)
+          ToolPill(
+            label: context.tr('app.person.delete_this_person'),
+            icon: Ti.trash,
+            danger: true,
+            onPressed: _remove,
           ),
       ],
+    ];
+    return DetailFrame(
+      title: name,
+      subtitle: context.tr('app.person.kind_person'),
       children: !_loaded
           ? const [
               Padding(
@@ -752,81 +701,64 @@ class _PersonScreenState extends State<PersonScreen> {
               ),
             ]
           : [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _Parts.portrait(context, image, name),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InlineText(
-                            key: const ValueKey('person-name'),
-                            label: context.tr('common.field.name.label'),
-                            value: name,
-                            showLabel: false,
-                            caps: TextCapitalization.words,
-                            lockedReason: canEdit
-                                ? null
-                                : context.tr('app.work.server_keeps_this'),
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontFamily: quoteFont,
-                            ),
-                            onSave: (v) => v.isEmpty
-                                ? Future<void>.value()
-                                : _saveField(PersonEdit(name: v)),
-                          ),
-                          if (p != null && p.kinds.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              p.kinds
-                                  .map(
-                                    (k) => k[0].toUpperCase() + k.substring(1),
-                                  )
-                                  .join(' · '),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ],
-                          if (years.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(years, style: theme.textTheme.bodyMedium),
-                          ],
-                          if (p != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              [
-                                countWords('quote', p.quotes + p.sharedLines),
-                                if (p.favourites > 0)
-                                  countWords('favourite', p.favourites),
-                              ].join(' · '),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              PersonHero(
+                image: image,
+                name: name,
+                lines: [
+                  if (p != null && p.kinds.isNotEmpty) p.kinds.join(' · '),
+                  if (lived.isNotEmpty) lived,
+                ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FilledButton.tonalIcon(
+                  child: FilledButton.icon(
                     onPressed: () {
                       widget.onFilter(ChipFilter(widget.name));
                       Navigator.of(context).pop();
                     },
                     icon: const Icon(Ti.quote),
-                    label: Text(context.tr('app.person.show_their_quotes')),
+                    label: Text(
+                      p == null
+                          ? context.tr('app.person.show_their_quotes')
+                          : trn(
+                              'app.person.show_n_quotes',
+                              p.quotes + p.sharedLines,
+                            ),
+                    ),
                   ),
                 ),
               ),
+              if (credits.isNotEmpty) ...[
+                WorksRail(
+                  selected: scope + 1,
+                  onSelect: (i) => setState(() => _scope = i - 1),
+                  tiles: [
+                    RailTile(
+                      all: true,
+                      title: context.tr('app.person.all_works'),
+                      line: trn('app.person.n_in_the_library', credits.length),
+                    ),
+                    for (final c in credits)
+                      RailTile(
+                        title: c.title,
+                        cover: c.cover,
+                        line: creditLine(c),
+                      ),
+                  ],
+                ),
+                if (scope >= 0)
+                  _Parts.openWork(
+                    context,
+                    credits[scope].title,
+                    creditLine(credits[scope]),
+                    () {
+                      widget.onFilter(ChipFilter(credits[scope].title));
+                      Navigator.of(context).pop();
+                    },
+                  ),
+              ],
               if (p == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -860,22 +792,57 @@ class _PersonScreenState extends State<PersonScreen> {
                     ),
                   ),
                 ),
+              if (p != null) ...[
+                DetailLabel(
+                  context.tr('app.person.about'),
+                  trailing: _Parts.reaches(context),
+                ),
+                DetailCard(
+                  child: _Parts.divided(context, _rows(context, p, canEdit)),
+                ),
+              ],
+              if (p != null && p.roles.isNotEmpty) ...[
+                DetailLabel(context.tr('app.person.parts_played')),
+                DetailCard(
+                  child: _Parts.divided(context, [
+                    for (final r in p.roles)
+                      ListTile(
+                        leading: StoredPicture(
+                          name: r.characterImage,
+                          width: 40,
+                          height: 40,
+                          circle: true,
+                          fallback: CircleAvatar(
+                            backgroundColor: scheme.tertiaryContainer,
+                            child: Text(
+                              r.character.isEmpty
+                                  ? '?'
+                                  : r.character.characters.first.toUpperCase(),
+                            ),
+                          ),
+                        ),
+                        title: Text(r.character.isEmpty ? '—' : r.character),
+                        subtitle: Text(r.workTitle),
+                        onTap: () {
+                          widget.onFilter(ChipFilter(r.workTitle));
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                  ]),
+                ),
+              ],
               if (p != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: SurfaceCard(
-                    child: Column(children: _rows(context, p, canEdit)),
-                  ),
+                LinksSection(
+                  value: p.links,
+                  lockedReason: canEdit
+                      ? null
+                      : context.tr('app.work.server_keeps_this'),
+                  onSave: (v) => _saveField(PersonEdit(links: v)),
                 ),
-              if (p != null && p.links.isNotEmpty)
-                _Parts.links(context, p.links),
               if (p != null && p.signature.isNotEmpty) ...[
-                _Parts.heading(
-                  context,
-                  context.tr('common.field.signature.label'),
-                ),
+                DetailLabel(context.tr('common.field.signature.label')),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: StoredPicture(
                     name: p.signature,
                     height: 56,
@@ -885,140 +852,9 @@ class _PersonScreenState extends State<PersonScreen> {
                 ),
               ],
               if (p != null)
-                _Parts.aliases(
-                  context,
-                  p.aliases,
-                  onSplit: _console == null ? null : _split,
-                ),
-              if (credits.isNotEmpty) ...[
-                _Parts.heading(
-                  context,
-                  context.tr('metadata.section.works.label'),
-                ),
-                SizedBox(
-                  height: 216,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      for (final c in credits)
-                        _WorkCard(
-                          title: c.title,
-                          cover: c.cover,
-                          line: [
-                            if (c.role.isNotEmpty) c.role,
-                            if (c.year > 0) '${c.year}',
-                          ].join(' · '),
-                          onTap: () {
-                            widget.onFilter(ChipFilter(c.title));
-                            Navigator.of(context).pop();
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              if (p != null && p.roles.isNotEmpty) ...[
-                _Parts.heading(context, context.tr('app.person.parts_played')),
-                for (final r in p.roles)
-                  ListTile(
-                    leading: StoredPicture(
-                      name: r.characterImage,
-                      width: 40,
-                      height: 40,
-                      circle: true,
-                      fallback: CircleAvatar(
-                        backgroundColor: scheme.tertiaryContainer,
-                        child: Text(
-                          r.character.isEmpty
-                              ? '?'
-                              : r.character.characters.first.toUpperCase(),
-                        ),
-                      ),
-                    ),
-                    title: Text(r.character.isEmpty ? '—' : r.character),
-                    subtitle: Text(r.workTitle),
-                    onTap: () {
-                      widget.onFilter(ChipFilter(r.workTitle));
-                      Navigator.of(context).pop();
-                    },
-                  ),
-              ],
-              if (p != null)
                 _Parts.lines(context, p.lines, p.quotes, p.sharedLines),
+              if (pills.isNotEmpty) ToolStrip(children: pills),
             ],
-    );
-  }
-}
-
-class _WorkCard extends StatelessWidget {
-  const _WorkCard({
-    required this.title,
-    required this.cover,
-    required this.line,
-    required this.onTap,
-  });
-
-  final String title, cover, line;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: 12),
-      child: SizedBox(
-        width: 100,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StoredPicture(
-                name: cover,
-                width: 100,
-                height: 144,
-                radius: 10,
-                fallback: Container(
-                  width: 100,
-                  height: 144,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    title.isEmpty ? '?' : title.characters.first.toUpperCase(),
-                    style: TextStyle(
-                      fontFamily: quoteFont,
-                      fontSize: 32,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium,
-              ),
-              if (line.isNotEmpty)
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1050,6 +886,9 @@ class CharacterScreen extends StatefulWidget {
 class _CharacterScreenState extends State<CharacterScreen> {
   late int _id = widget.id;
   CharacterDetail? _c;
+
+  /// The work chosen on the strip, an index into the appearances; -1 is every work.
+  int _scope = -1;
   bool _loaded = false;
   String? _error;
   PeopleService? _service;
@@ -1131,6 +970,24 @@ class _CharacterScreenState extends State<CharacterScreen> {
         : null;
     return [
       InlineText(
+        key: const ValueKey('character-name'),
+        label: context.tr('common.field.name.label'),
+        value: ch.name,
+        caps: TextCapitalization.words,
+        lockedReason: lock,
+        onSave: (v) => v.isEmpty
+            ? Future<void>.value()
+            : _saveField(CharacterEdit(name: v)),
+      ),
+      InlineText(
+        key: const ValueKey('character-sort'),
+        label: context.tr('app.person.sort_name'),
+        value: ch.sortName,
+        caps: TextCapitalization.words,
+        lockedReason: lock,
+        onSave: (v) => _saveField(CharacterEdit(sortName: v)),
+      ),
+      InlineText(
         key: const ValueKey('character-born'),
         label: context.tr('common.field.born.label'),
         value: ch.born,
@@ -1148,15 +1005,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
         onSave: (v) => _saveField(CharacterEdit(description: v)),
       ),
       InlineText(
-        key: const ValueKey('character-links'),
-        label: context.tr('common.field.links.label'),
-        value: ch.links,
-        multiline: true,
-        stacked: true,
-        caps: TextCapitalization.none,
-        keyboard: TextInputType.url,
+        key: const ValueKey('character-aliases'),
+        label: context.tr('app.person.also_written_as'),
+        value: joinAliases(ch.aliases),
+        caps: TextCapitalization.words,
         lockedReason: lock,
-        onSave: (v) => _saveField(CharacterEdit(links: v)),
+        onSave: (v) => _saveAliases(splitAliases(v)),
       ),
       InlineText(
         key: const ValueKey('character-note'),
@@ -1170,18 +1024,25 @@ class _CharacterScreenState extends State<CharacterScreen> {
     ];
   }
 
-  Future<void> _names() async {
+  /// Keeps the other names: the name it prints under stays first, as the server's names box has it.
+  Future<void> _saveAliases(List<String> aliases) async {
     final c = _console, ch = _c;
     if (c == null || ch == null) return;
-    if (await editSpellings(
+    final names = [ch.name, ...aliases.where((a) => a != ch.name)];
+    if (!await consoleCall(
       context,
-      c,
-      character: true,
-      id: ch.id,
-      names: [ch.name, ...ch.aliases],
+      () => c.setNames(character: true, id: ch.id, names: names),
     )) {
-      await _afterChange();
+      throw const KeepOpen();
     }
+    await _afterChange();
+  }
+
+  Future<void> _splitOut() async {
+    final ch = _c;
+    if (ch == null || ch.aliases.isEmpty) return;
+    final a = await _Parts.pickSpelling(context, ch.aliases);
+    if (a != null && mounted) await _split(a);
   }
 
   Future<void> _split(String alias) async {
@@ -1469,70 +1330,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
       if (a.actor.isNotEmpty && !actors.contains(a.actor)) actors.add(a.actor);
     }
     if (actors.isEmpty && widget.actor.isNotEmpty) actors.add(widget.actor);
+    final apps = c?.appearances ?? const <CastAppearance>[];
+    final scope = _scope >= 0 && _scope < apps.length ? _scope : -1;
+    final canTool = c != null && _console != null;
     return DetailFrame(
       title: name,
-      actions: [
-        if (c != null && _console != null)
-          PopupMenuButton<String>(
-            icon: const Icon(Ti.dotsVertical),
-            tooltip: context.tr('settings.appearance.contrast.more.label'),
-            onSelected: (v) {
-              switch (v) {
-                case 'names':
-                  _names();
-                case 'picture':
-                  _picture();
-                case 'reframe':
-                  _reframe();
-                case 'nopicture':
-                  _noPicture();
-                case 'addwork':
-                  _addToWork();
-                case 'merge':
-                  _mergeInto();
-                case 'remove':
-                  _remove();
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'names',
-                child: Text(
-                  context.tr('app.people_console_actions.names_and_spellings'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'picture',
-                child: Text(context.tr('anthologies.front.cover.choose')),
-              ),
-              if (c.image.isNotEmpty)
-                PopupMenuItem(
-                  value: 'reframe',
-                  child: Text(context.tr('frame.reframe.label')),
-                ),
-              if (c.image.isNotEmpty)
-                PopupMenuItem(
-                  value: 'nopicture',
-                  child: Text(context.tr('anthologies.front.cover.remove')),
-                ),
-              PopupMenuItem(
-                value: 'addwork',
-                child: Text(context.tr('identity.character.works.add.label')),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'merge',
-                child: Text(
-                  context.tr('app.person.merge_into_another_character'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'remove',
-                child: Text(context.tr('app.person.remove_this_character')),
-              ),
-            ],
-          ),
-      ],
+      subtitle: context.tr('app.person.kind_character'),
       children: !_loaded
           ? const [
               Padding(
@@ -1541,76 +1344,76 @@ class _CharacterScreenState extends State<CharacterScreen> {
               ),
             ]
           : [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                child: Row(
-                  children: [
-                    _Parts.portrait(context, image, name),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InlineText(
-                            key: const ValueKey('character-name'),
-                            label: context.tr('common.field.name.label'),
-                            value: name,
-                            showLabel: false,
-                            caps: TextCapitalization.words,
-                            lockedReason: c == null || _console == null
-                                ? context.tr('app.work.server_keeps_this')
-                                : null,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontFamily: quoteFont,
-                            ),
-                            onSave: (v) => v.isEmpty
-                                ? Future<void>.value()
-                                : _saveField(CharacterEdit(name: v)),
-                          ),
-                          Text(
-                            context.tr('common.field.character.label'),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
-                          if (c != null && c.born.isNotEmpty)
-                            Text(
-                              context.tr('app.person.born_born', {
-                                'born': c.born,
-                              }),
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          if (c != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              [
-                                countWords('quote', c.quotes + c.sharedLines),
-                                if (c.favourites > 0)
-                                  countWords('favourite', c.favourites),
-                              ].join(' · '),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              PersonHero(
+                image: image,
+                name: name,
+                lines: [
+                  if (c != null)
+                    trn('app.person.character_in_n_works', apps.length)
+                  else
+                    context.tr('app.person.kind_character'),
+                ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FilledButton.tonalIcon(
+                  child: FilledButton.icon(
                     onPressed: () {
                       widget.onFilter(ChipFilter(widget.name));
                       Navigator.of(context).pop();
                     },
                     icon: const Icon(Ti.quote),
-                    label: Text(context.tr('app.person.show_their_quotes')),
+                    label: Text(
+                      c == null
+                          ? context.tr('app.person.show_their_quotes')
+                          : trn(
+                              'app.person.show_n_quotes',
+                              c.quotes + c.sharedLines,
+                            ),
+                    ),
                   ),
                 ),
               ),
+              if (apps.isNotEmpty) ...[
+                WorksRail(
+                  selected: scope + 1,
+                  onSelect: (i) => setState(() => _scope = i - 1),
+                  tiles: [
+                    RailTile(
+                      all: true,
+                      title: context.tr('app.person.all_works'),
+                      line: trn('app.person.n_in_the_library', apps.length),
+                    ),
+                    for (final a in apps)
+                      RailTile(
+                        title: a.workTitle,
+                        line: a.actor.isEmpty
+                            ? ''
+                            : context.tr('app.person.played_by_actor', {
+                                'actor': a.actor,
+                              }),
+                      ),
+                  ],
+                ),
+                if (scope >= 0) ...[
+                  _Parts.openWork(context, apps[scope].workTitle, '', () {
+                    widget.onFilter(ChipFilter(apps[scope].workTitle));
+                    Navigator.of(context).pop();
+                  }),
+                  if (canTool && apps[scope].castId > 0)
+                    ToolStrip(
+                      children: [
+                        ToolPill(
+                          label: context.tr('app.person.remove_from_this_work'),
+                          icon: Ti.unlink,
+                          danger: true,
+                          onPressed: () => _leaveWork(apps[scope]),
+                        ),
+                      ],
+                    ),
+                ],
+              ],
               if (c == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -1644,81 +1447,96 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     ),
                   ),
                 ),
-              if (c != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: SurfaceCard(
-                    child: Column(children: _rows(context, c)),
-                  ),
+              if (c != null) ...[
+                DetailLabel(
+                  context.tr('app.person.the_character'),
+                  trailing: _Parts.reaches(context),
                 ),
-              if (c != null && c.links.isNotEmpty)
-                _Parts.links(context, c.links),
+                DetailCard(child: _Parts.divided(context, _rows(context, c))),
+              ],
               if (actors.isNotEmpty) ...[
-                _Parts.heading(
-                  context,
+                DetailLabel(
                   actors.length == 1
                       ? context.tr('identity.seg.played')
                       : context.tr('app.person.played_by_across_adaptations'),
                 ),
-                for (final a in actors)
-                  ListTile(
-                    leading: StoredPicture(
-                      name: _dir?.anyPerson(a)?.image ?? '',
-                      width: 40,
-                      height: 40,
-                      circle: true,
-                      fallback: CircleAvatar(
-                        backgroundColor: scheme.secondaryContainer,
-                        child: Text(a.characters.first.toUpperCase()),
-                      ),
-                    ),
-                    title: Text(a),
-                    subtitle: Text(
-                      [
-                        for (final x
-                            in c?.appearances ?? const <CastAppearance>[])
-                          if (x.actor == a) x.workTitle,
-                      ].join(' · '),
-                    ),
-                    trailing: const Icon(Ti.chevronRight),
-                    onTap: () => _openActor(a),
-                  ),
-              ],
-              if (c != null)
-                _Parts.aliases(
-                  context,
-                  c.aliases,
-                  onSplit: _console == null ? null : _split,
-                ),
-              if (c != null && c.appearances.isNotEmpty) ...[
-                _Parts.heading(context, context.tr('app.person.appears_in')),
-                for (final a in c.appearances)
-                  ListTile(
-                    title: Text(a.workTitle),
-                    subtitle: a.actor.isEmpty
-                        ? null
-                        : Text(
-                            context.tr('app.person.played_by_actor', {
-                              'actor': a.actor,
-                            }),
+                DetailCard(
+                  child: _Parts.divided(context, [
+                    for (final a in actors)
+                      ListTile(
+                        leading: StoredPicture(
+                          name: _dir?.anyPerson(a)?.image ?? '',
+                          width: 40,
+                          height: 40,
+                          circle: true,
+                          fallback: CircleAvatar(
+                            backgroundColor: scheme.secondaryContainer,
+                            child: Text(a.characters.first.toUpperCase()),
                           ),
-                    trailing: _console != null && a.castId > 0
-                        ? IconButton(
-                            tooltip: context.tr(
-                              'app.person.remove_from_this_work',
-                            ),
-                            icon: Icon(Ti.unlink),
-                            onPressed: () => _leaveWork(a),
-                          )
-                        : null,
-                    onTap: () {
-                      widget.onFilter(ChipFilter(a.workTitle));
-                      Navigator.of(context).pop();
-                    },
-                  ),
+                        ),
+                        title: Text(a),
+                        subtitle: Text(
+                          [
+                            for (final x in apps)
+                              if (x.actor == a) x.workTitle,
+                          ].join(' · '),
+                        ),
+                        trailing: const Icon(Ti.chevronRight),
+                        onTap: () => _openActor(a),
+                      ),
+                  ]),
+                ),
               ],
+              if (c != null && c.links.isNotEmpty)
+                LinksSection(
+                  value: c.links,
+                  lockedReason: _console == null
+                      ? context.tr('app.work.server_keeps_this')
+                      : null,
+                  onSave: (v) => _saveField(CharacterEdit(links: v)),
+                ),
               if (c != null)
                 _Parts.lines(context, c.lines, c.quotes, c.sharedLines),
+              if (canTool)
+                ToolStrip(
+                  children: [
+                    ToolPill(
+                      label: context.tr('app.person.choose_a_picture'),
+                      onPressed: _picture,
+                    ),
+                    if (c.image.isNotEmpty)
+                      ToolPill(
+                        label: context.tr('frame.reframe.label'),
+                        onPressed: _reframe,
+                      ),
+                    if (c.image.isNotEmpty)
+                      ToolPill(
+                        label: context.tr('anthologies.front.cover.remove'),
+                        onPressed: _noPicture,
+                      ),
+                    ToolPill(
+                      label: context.tr('identity.character.works.add.label'),
+                      onPressed: _addToWork,
+                    ),
+                    if (c.aliases.isNotEmpty)
+                      ToolPill(
+                        label: context.tr('app.person.split_a_spelling_out'),
+                        onPressed: _splitOut,
+                      ),
+                    ToolPill(
+                      label: context.tr(
+                        'app.person.merge_into_another_character',
+                      ),
+                      onPressed: _mergeInto,
+                    ),
+                    ToolPill(
+                      label: context.tr('app.person.remove_from_every_work'),
+                      icon: Ti.trash,
+                      danger: true,
+                      onPressed: _remove,
+                    ),
+                  ],
+                ),
             ],
     );
   }

@@ -411,7 +411,7 @@ void main() {
       'a quote on the server offers its context, and asks nothing until pressed',
       (tester) async {
         await open(tester);
-        expect(find.text('Context'), findsOneWidget);
+        expect(find.text('Show where it comes from'), findsOneWidget);
         expect(source.asked, isEmpty);
         await openViewer(tester);
         expect(source.asked.first, (null, null));
@@ -425,10 +425,10 @@ void main() {
       'a quote not on the server, or no source, shows no Context section',
       (tester) async {
         await open(tester, synced: false);
-        expect(find.text('Context'), findsNothing);
+        expect(find.text('Show where it comes from'), findsNothing);
         await tester.pumpWidget(const SizedBox());
         await open(tester, withSource: false);
-        expect(find.text('Context'), findsNothing);
+        expect(find.text('Show where it comes from'), findsNothing);
       },
     );
 

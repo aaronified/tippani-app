@@ -12,6 +12,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
 
@@ -411,11 +412,11 @@ void main() {
         await open(tester);
         await addQuote(tester, 'doomed');
         await tapText(tester, 'doomed');
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tapText(tester, 'Keep it');
         expect(await lib.quotes(), hasLength(1));
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.text('Delete this quote'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
@@ -491,9 +492,7 @@ void main() {
         );
         await tapText(tester, 'Works 1');
         await tapText(tester, 'Walden');
-        await tester.tap(find.byType(PopupMenuButton<String>));
-        await tester.pumpAndSettle();
-        await tapText(tester, 'Delete work');
+        await WorkPageRig.press(tester, 'Delete this work');
         expect(
           find.textContaining('Its 2 quotes are deleted with it'),
           findsOneWidget,
@@ -561,7 +560,7 @@ void main() {
       );
       await openShare(tester);
       await tapText(tester, 'Markdown');
-      await tester.tap(find.byTooltip('Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(picker.saved.keys, ['tippani-library.md']);
       expect(picker.saved.values.single, contains('type: quotes'));
@@ -609,13 +608,11 @@ void main() {
         );
         await tapText(tester, 'Works 2');
         await tapText(tester, 'A/B: C');
-        await tester.tap(find.byType(PopupMenuButton<String>));
-        await tester.pumpAndSettle();
-        await tapText(tester, 'Share');
+        await WorkPageRig.press(tester, 'Share');
         expect(find.text('Markdown'), findsOneWidget);
         expect(find.text('A/B: C · 1 quote'), findsOneWidget);
         await tapText(tester, 'Markdown');
-        await tester.tap(find.byTooltip('Save'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
         await tester.pumpAndSettle();
         expect(picker.saved.keys, ['tippani-A-B- C.md']);
         expect(picker.saved.values.single, contains('> mine'));

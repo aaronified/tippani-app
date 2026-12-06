@@ -124,6 +124,8 @@ class _ShareScreenState extends State<ShareScreen> {
   bool _asked = false;
   late final _text = TextEditingController(text: _build());
   bool _busy = false;
+  // the picture's height in the file, known once it has been laid out (its width is fixed)
+  int? _pngHeight;
 
   // What the reader picked last time for the picture, kept on the phone (the web keeps the same three).
   String _pref(String bare) => PreferenceScope.instance.key(bare);
@@ -485,24 +487,115 @@ class _ShareScreenState extends State<ShareScreen> {
   /// Below this width the picture sits above its options; at or past it the picture stands beside them.
   static const double _wide = 720;
 
+  /// What the header says under "Share": what is being sent, and where it is from.
+  String _subline() {
+    final s = _subject;
+    if (s is QuoteShare) {
+      final w = s.work;
+      final from = w == null
+          ? s.quote.speaker.trim()
+          : [w.title, w.creator.trim()].where((e) => e.isNotEmpty).join(', ');
+      final head = context.tr('common.field.quote.label');
+      return from.isEmpty ? head : '$head · $from';
+    }
+    return s.summary.isEmpty ? '' : '${s.title} · ${s.summary}';
+  }
+
+  /// A chip of the share screen: outlined, and tonal with a tick once chosen (the share mockup).
+  Widget _chip(
+    String label,
+    bool selected,
+    ValueChanged<bool> onSelected, {
+    String? tooltip,
+    bool choice = false,
+    double height = 36,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final tonal = scheme.secondaryContainer;
+    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurface;
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: fg,
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: BorderSide(
+        color: selected ? Colors.transparent : scheme.outlineVariant,
+      ),
+    );
+    final text = Text(label, style: style);
+    final tick = selected ? Icon(Ti.check, size: 16, color: fg) : null;
+    final box = BoxConstraints.tightFor(width: 16, height: 16);
+    Widget chip = choice
+        ? ChoiceChip(
+            label: text,
+            selected: selected,
+            onSelected: onSelected,
+            showCheckmark: false,
+            avatar: tick,
+            avatarBoxConstraints: box,
+            shape: shape,
+            side: shape.side,
+            backgroundColor: Colors.transparent,
+            selectedColor: tonal,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: (height - 20) / 2,
+            ),
+          )
+        : FilterChip(
+            label: text,
+            selected: selected,
+            onSelected: onSelected,
+            showCheckmark: false,
+            avatar: tick,
+            avatarBoxConstraints: box,
+            shape: shape,
+            side: shape.side,
+            backgroundColor: Colors.transparent,
+            selectedColor: tonal,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: (height - 20) / 2,
+            ),
+          );
+    if (tooltip != null) chip = Tooltip(message: tooltip, child: chip);
+    return chip;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final picture = _format == ShareFormat.picture;
     final book = _format == ShareFormat.epub;
     final look = _look ?? theme.brightness;
-    final summary = _subject.summary.isEmpty
-        ? ''
-        : '${_subject.title} · ${_subject.summary}';
+    final subline = _subline();
     return Scaffold(
       appBar: ShellAppBar(
+        leading: IconButton(
+          tooltip: context.tr('common.action.close.label'),
+          icon: const Icon(Ti.x),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(context.tr('common.action.share.label')),
-            if (summary.isNotEmpty)
+            Text(
+              context.tr('common.action.share.label'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (subline.isNotEmpty)
               Text(
-                summary,
+                subline,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -515,16 +608,18 @@ class _ShareScreenState extends State<ShareScreen> {
       // THE PICTURE IS THE FIRST THING ON SCREEN AND THE ACTIONS NEVER SCROLL AWAY (the share mockup): the formats are
       // one row, the body scrolls, and Share / Copy / Save are pinned under it.
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: EdgeFadeRow(
               children: [
                 for (final f in _subject.formats)
-                  ChoiceChip(
-                    label: Text(context.tr(f.label)),
-                    selected: _format == f,
-                    onSelected: (_) => _choose(f),
+                  _chip(
+                    context.tr(f.label),
+                    _format == f,
+                    (_) => _choose(f),
+                    choice: true,
                   ),
               ],
             ),
@@ -534,40 +629,63 @@ class _ShareScreenState extends State<ShareScreen> {
                 ? LayoutBuilder(
                     builder: (context, box) => box.maxWidth >= _wide
                         ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
                                 flex: 46,
-                                child: ListView(
+                                child: Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     16,
                                     0,
                                     8,
                                     12,
                                   ),
-                                  children: [_stage(theme, look)],
+                                  child: _stage(theme, look, fill: true),
                                 ),
                               ),
                               Expanded(
                                 flex: 54,
-                                child: ListView(
+                                child: SingleChildScrollView(
                                   padding: const EdgeInsets.fromLTRB(
                                     8,
                                     0,
                                     16,
                                     12,
                                   ),
-                                  children: [_tune(theme, look)],
+                                  child: _tune(theme, look),
                                 ),
                               ),
                             ],
                           )
-                        : ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        // The stage takes the free height, so the gap between the caption and the options is
+                        // whatever is left; when the screen is short the stage scrolls and the options stay.
+                        : Column(
                             children: [
-                              _stage(theme, look),
-                              const SizedBox(height: 12),
-                              _tune(theme, look),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
+                                  child: _stage(theme, look, fill: false),
+                                ),
+                              ),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: box.maxHeight * 0.6,
+                                ),
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
+                                  child: _tune(theme, look),
+                                ),
+                              ),
                             ],
                           ),
                   )
@@ -583,50 +701,63 @@ class _ShareScreenState extends State<ShareScreen> {
     );
   }
 
-  /// The picture on a tinted stage, with what the file will be.
-  Widget _stage(ThemeData theme, Brightness look) {
+  /// The picture on a tinted stage, with what the file will be. [fill]: the stage takes the height it is given
+  /// (the wide layout); otherwise it is as tall as its picture.
+  Widget _stage(ThemeData theme, Brightness look, {required bool fill}) {
     final scheme = theme.colorScheme;
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: RepaintBoundary(
-                  key: _cardKey,
-                  child: SharePicture(
-                    quote: _quote!,
-                    work: _work,
-                    on: _on,
-                    dark: look == Brightness.dark,
-                    material: _material,
-                    tint: _tint,
-                    faces: _faces,
-                    facesInMeta: _screenWork,
-                    backdrop: _backdrop,
-                    swap: _swap,
-                    signature: _signature ? _signatureFace : null,
-                  ),
-                ),
+    // the file's height is the picture's, which is only known once it has been laid out
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _cardKey.currentContext?.findRenderObject();
+      if (!mounted || box is! RenderBox || !box.hasSize) return;
+      final h = (box.size.height * shareScale).round();
+      if (h != _pngHeight) setState(() => _pngHeight = h);
+    });
+    final stage = Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: RepaintBoundary(
+              key: _cardKey,
+              child: SharePicture(
+                quote: _quote!,
+                work: _work,
+                on: _on,
+                dark: look == Brightness.dark,
+                material: _material,
+                tint: _tint,
+                faces: _faces,
+                facesInMeta: _screenWork,
+                backdrop: _backdrop,
+                swap: _swap,
+                signature: _signature ? _signatureFace : null,
               ),
             ),
           ),
         ),
+      ),
+    );
+    final w = (shareWidth * shareScale).round();
+    final h = _pngHeight;
+    return Column(
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        if (fill) Expanded(child: stage) else stage,
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            context.tr('app.share.png_wide', {
-              'n': (shareWidth * shareScale).round(),
-            }),
+            h == null
+                ? context.tr('app.share.png_wide', {'n': w})
+                : context.tr('app.share.png_size', {'w': w, 'h': h}),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -636,18 +767,23 @@ class _ShareScreenState extends State<ShareScreen> {
     );
   }
 
-  /// The picture's options: what it says, then look, material, faces and the toggles.
+  /// The picture's options: look, material, faces and the toggles (the share mockup). What the picture says is
+  /// chosen under Include on the words formats, which share the same parts.
   Widget _tune(ThemeData theme, Brightness look) {
-    Widget row(String label, Widget control) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    final scheme = theme.colorScheme;
+    final line = BorderSide(color: scheme.outlineVariant);
+    Widget row(String label, Widget control) => Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(border: Border(bottom: line)),
       child: Row(
         children: [
           SizedBox(
-            width: 84,
+            width: 76,
             child: Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -660,10 +796,23 @@ class _ShareScreenState extends State<ShareScreen> {
         ],
       ),
     );
+    ButtonStyle seg() => SegmentedButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+      side: line,
+      foregroundColor: scheme.onSurface,
+      selectedForegroundColor: scheme.onSecondaryContainer,
+      selectedBackgroundColor: scheme.secondaryContainer,
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -672,6 +821,7 @@ class _ShareScreenState extends State<ShareScreen> {
           row(
             context.tr('app.share.look'),
             SegmentedButton<Brightness>(
+              style: seg(),
               segments: [
                 ButtonSegment(
                   value: Brightness.light,
@@ -695,6 +845,20 @@ class _ShareScreenState extends State<ShareScreen> {
             Builder(
               builder: (anchor) => OutlinedButton(
                 key: const ValueKey('share-material'),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: scheme.surface,
+                  foregroundColor: scheme.onSurface,
+                  side: line,
+                  minimumSize: const Size(150, 36),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+                  textStyle: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 onPressed: () async {
                   final v = await pickOne(
                     anchor,
@@ -712,8 +876,12 @@ class _ShareScreenState extends State<ShareScreen> {
                 },
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(_material.label),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 96),
+                      child: Text(_material.label),
+                    ),
                     const SizedBox(width: 8),
                     const Icon(Ti.chevronDown, size: 16),
                   ],
@@ -723,8 +891,9 @@ class _ShareScreenState extends State<ShareScreen> {
           ),
           if (_people.faces.isNotEmpty && _people.characterFaces.isNotEmpty)
             row(
-              context.tr('share.image.facekind.info.title'),
+              context.tr('app.share.faces'),
               SegmentedButton<bool>(
+                style: seg(),
                 segments: [
                   ButtonSegment(
                     value: false,
@@ -743,68 +912,58 @@ class _ShareScreenState extends State<ShareScreen> {
                 },
               ),
             ),
-          if (_shownFields.isNotEmpty) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Text(
-                context.tr('app.share.include'),
-                style: theme.textTheme.labelLarge,
-              ),
-            ),
-            _includeChips(),
-          ],
-          const Divider(height: 16),
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 8,
               children: [
                 if (_faces.isNotEmpty) ...[
-                  FilterChip(
-                    label: Text(
-                      context.tr('share.image.portrait.backdrop.label'),
-                    ),
-                    tooltip: context.tr(
-                      'app.share.chip_a_small_round_photo_beside',
-                    ),
-                    selected: _backdrop,
-                    onSelected: (v) {
+                  _chip(
+                    context.tr('app.share.portrait_backdrop'),
+                    _backdrop,
+                    (v) {
                       setState(() => _backdrop = v);
                       _remember();
                     },
+                    tooltip: context.tr(
+                      'app.share.chip_a_small_round_photo_beside',
+                    ),
+                    height: 34,
                   ),
-                  FilterChip(
-                    label: Text(context.tr('share.image.sides.swap.label')),
-                    tooltip: context.tr('share.image.sides.info.body'),
-                    selected: _swap,
-                    onSelected: (v) {
+                  _chip(
+                    context.tr('app.share.swap_sides'),
+                    _swap,
+                    (v) {
                       setState(() => _swap = v);
                       _remember();
                     },
+                    tooltip: context.tr('share.image.sides.info.body'),
+                    height: 34,
                   ),
                 ],
                 if (_signatureFace != null)
-                  FilterChip(
-                    label: Text(context.tr('common.field.signature.label')),
-                    tooltip: context.tr(
-                      'app.share.puts_the_credited_person_s_signature',
-                    ),
-                    selected: _signature,
-                    onSelected: (v) {
+                  _chip(
+                    context.tr('common.field.signature.label'),
+                    _signature,
+                    (v) {
                       setState(() => _signature = v);
                       _remember();
                     },
+                    tooltip: context.tr(
+                      'app.share.puts_the_credited_person_s_signature',
+                    ),
+                    height: 34,
                   ),
-                FilterChip(
-                  label: Text(context.tr('share.image.colour.info.title')),
-                  tooltip: context.tr('app.share.adds_the_quote_s_colour_to'),
-                  selected: _tint,
-                  onSelected: (v) {
+                _chip(
+                  context.tr('share.image.colour.info.title'),
+                  _tint,
+                  (v) {
                     setState(() => _tint = v);
                     _remember();
                   },
+                  tooltip: context.tr('app.share.adds_the_quote_s_colour_to'),
+                  height: 34,
                 ),
               ],
             ),
@@ -816,16 +975,17 @@ class _ShareScreenState extends State<ShareScreen> {
 
   Widget _includeChips() => Wrap(
     spacing: 8,
-    runSpacing: 4,
+    runSpacing: 8,
     children: [
       for (final f in _shownFields)
-        FilterChip(
-          label: Text(context.tr(f.label)),
-          selected: _on.contains(f.id),
-          onSelected: (v) => _rebuild(() {
+        _chip(
+          context.tr(f.label),
+          _on.contains(f.id),
+          (v) => _rebuild(() {
             _on = {..._on};
             v ? _on.add(f.id) : _on.remove(f.id);
           }),
+          height: 34,
         ),
     ],
   );
@@ -848,6 +1008,72 @@ class _ShareScreenState extends State<ShareScreen> {
         ),
       ),
   ];
+
+  /// What a words format is, in a line, and a sample of its marks (the share mockup); null where there is none.
+  (String, String)? _words(ShareFormat f) => switch (f) {
+    ShareFormat.plain => (
+      context.tr('app.share.what_plain'),
+      context.tr('app.share.marks_plain'),
+    ),
+    ShareFormat.markdown => (
+      context.tr('app.share.what_markdown'),
+      context.tr('app.share.marks_markdown'),
+    ),
+    ShareFormat.whatsapp => (
+      context.tr('app.share.what_whatsapp'),
+      context.tr('app.share.marks_whatsapp'),
+    ),
+    ShareFormat.reddit => (
+      context.tr('app.share.what_reddit'),
+      context.tr('app.share.marks_reddit'),
+    ),
+    _ => null,
+  };
+
+  /// One quote's words: what the format is, the editable text, and a sample of its marks.
+  Widget _wordsCard(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final (what, marks) = _words(_format)!;
+    final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
+    final underline = UnderlineInputBorder(
+      borderSide: BorderSide(color: scheme.primary, width: 2),
+    );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(what, style: muted),
+          const SizedBox(height: 8),
+          TextField(
+            textCapitalization: TextCapitalization.sentences,
+            controller: _text,
+            minLines: 8,
+            maxLines: 18,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontFamily: 'SourceSerif4',
+              fontSize: 15,
+              height: 1.5,
+            ),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              contentPadding: const EdgeInsets.only(top: 2, bottom: 6),
+              border: underline,
+              enabledBorder: underline,
+              focusedBorder: underline,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(marks, style: muted.copyWith(fontFamily: 'monospace')),
+        ],
+      ),
+    );
+  }
 
   /// The words that will be sent, with the parts that can be switched on and off.
   List<Widget> _textBody(ThemeData theme) {
@@ -876,17 +1102,20 @@ class _ShareScreenState extends State<ShareScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(context.tr(_problem!)),
         ),
-      TextField(
-        textCapitalization: TextCapitalization.sentences,
-        controller: _text,
-        minLines: 8,
-        maxLines: 18,
-        decoration: InputDecoration(
-          labelText: context.tr('app.share.the_text'),
-          helperText: context.tr('app.share.you_can_edit_it_before_sending'),
-          alignLabelWithHint: true,
+      if (_subject is QuoteShare && _words(_format) != null)
+        _wordsCard(theme)
+      else
+        TextField(
+          textCapitalization: TextCapitalization.sentences,
+          controller: _text,
+          minLines: 8,
+          maxLines: 18,
+          decoration: InputDecoration(
+            labelText: context.tr('app.share.the_text'),
+            helperText: context.tr('app.share.you_can_edit_it_before_sending'),
+            alignLabelWithHint: true,
+          ),
         ),
-      ),
     ];
   }
 
@@ -903,64 +1132,81 @@ class _ShareScreenState extends State<ShareScreen> {
       VoidCallback share,
       VoidCallback? copy,
       VoidCallback save,
-      String saveTip,
       String copyTip,
-    ) => Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: ready ? share : null,
-                  icon: const Icon(Ti.share2),
-                  label: Text(context.tr('common.action.share.label')),
-                ),
-              ),
-              if (copy != null) ...[
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: copyTip,
-                  child: FilledButton.tonalIcon(
-                    onPressed: ready ? copy : null,
-                    icon: const Icon(Ti.copy),
-                    label: Text(context.tr('common.action.copy.label')),
+    ) {
+      final scheme = Theme.of(context).colorScheme;
+      final wide = MediaQuery.sizeOf(context).width >= _wide;
+      final size = ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          Theme.of(context).textTheme.labelLarge
+              ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      );
+      return Material(
+        color: scheme.surface,
+        child: DecoratedBox(
+          // a line above the actions on a phone, where they are pinned under a body that scrolls
+          decoration: BoxDecoration(
+            border: wide
+                ? null
+                : Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, wide ? 0 : 10, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: size,
+                      onPressed: ready ? share : null,
+                      icon: const Icon(Ti.share2),
+                      label: Text(context.tr('common.action.share.label')),
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: saveTip,
-                onPressed: ready ? save : null,
-                icon: const Icon(Ti.deviceFloppy),
+                  if (copy != null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: copyTip,
+                      child: FilledButton.tonalIcon(
+                        style: size,
+                        onPressed: ready ? copy : null,
+                        icon: const Icon(Ti.copy),
+                        label: Text(context.tr('common.action.copy.label')),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    style: size,
+                    onPressed: ready ? save : null,
+                    icon: const Icon(Ti.deviceFloppy),
+                    label: Text(context.tr('common.action.save.label')),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
+
     if (picture) {
       return bar(
         !_busy,
         _sharePicture,
         _copyPicture,
         _savePicture,
-        context.tr('app.share.save_picture'),
         context.tr('app.share.copy_picture'),
       );
     }
     if (book) {
-      return bar(
-        _book != null,
-        _shareBook,
-        null,
-        _saveBook,
-        context.tr('common.action.save.label'),
-        '',
-      );
+      return bar(_book != null, _shareBook, null, _saveBook, '');
     }
     return ListenableBuilder(
       listenable: _text,
@@ -969,7 +1215,6 @@ class _ShareScreenState extends State<ShareScreen> {
         _shareText,
         _copy,
         _saveText,
-        context.tr('common.action.save.label'),
         context.tr('common.action.copy.label'),
       ),
     );

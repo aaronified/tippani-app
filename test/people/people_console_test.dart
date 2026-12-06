@@ -91,8 +91,9 @@ Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses a tool pill at the foot of the page, scrolling to it first as a reader would.
 Future<void> _menu(WidgetTester tester, String item) async {
-  await tester.tap(find.byTooltip('More').first);
+  await tester.ensureVisible(find.text(item));
   await tester.pumpAndSettle();
   await tester.tap(find.text(item));
   await tester.pumpAndSettle();
@@ -280,11 +281,46 @@ void main() {
       return console;
     }
 
+    testWidgets(
+      'the other spellings are one row, and saving it keeps the name first',
+      (tester) async {
+        final console = await open(tester);
+        expect(
+          find.text('Person'),
+          findsOneWidget,
+          reason: 'the header says what this is',
+        );
+        expect(
+          find.byTooltip('More'),
+          findsNothing,
+          reason: 'no menu: the tools are on the page',
+        );
+        await tester.tap(find.byTooltip('Edit Also written as'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField),
+          'U. K. Le Guin, Ursula Kroeber',
+        );
+        await tester.pump();
+        await tester.tap(find.byTooltip('Save Also written as'));
+        await tester.pumpAndSettle();
+        expect(console.calls, [
+          'setNames p1 Ursula Le Guin|U. K. Le Guin|Ursula Kroeber',
+        ]);
+      },
+    );
+
     testWidgets('a spelling is made a record of its own after asking', (
       tester,
     ) async {
       final console = await open(tester);
-      await tester.tap(find.text('U. K. Le Guin'));
+      await _menu(tester, 'Make a spelling its own record');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('U. K. Le Guin'),
+        ),
+      );
       await tester.pumpAndSettle();
       await _tapText(tester, 'Split it out');
       expect(console.calls, ['split p1 U. K. Le Guin']);
@@ -304,7 +340,7 @@ void main() {
       tester,
     ) async {
       final console = await open(tester);
-      await _menu(tester, 'Remove this person');
+      await _menu(tester, 'Delete this person');
       await _tapText(tester, 'Remove');
       expect(console.calls, ['deletePerson 1']);
       expect(find.text('open'), findsOneWidget);
@@ -343,6 +379,30 @@ void main() {
       await tester.pumpAndSettle();
       return console;
     }
+
+    testWidgets(
+      'the other names are one row, and saving it keeps the name first',
+      (tester) async {
+        final console = await open(tester);
+        expect(
+          find.text('Character'),
+          findsOneWidget,
+          reason: 'the header says what this is',
+        );
+        expect(
+          find.byTooltip('More'),
+          findsNothing,
+          reason: 'no menu: the tools are on the page',
+        );
+        await tester.tap(find.byTooltip('Edit Also written as'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Richard, Rick');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Save Also written as'));
+        await tester.pumpAndSettle();
+        expect(console.calls, ['setNames c7 Rick Blaine|Richard|Rick']);
+      },
+    );
 
     testWidgets('details are edited in place and saved', (tester) async {
       final console = await open(tester);
@@ -394,11 +454,17 @@ void main() {
       tester,
     ) async {
       final console = await open(tester);
-      await tester.tap(find.text('Richard'));
+      await _menu(tester, 'Make a spelling its own record');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('Richard'),
+        ),
+      );
       await tester.pumpAndSettle();
       await _tapText(tester, 'Split it out');
       expect(console.calls, ['split c7 Richard']);
-      await _menu(tester, 'Remove this character');
+      await _menu(tester, 'Remove from every work');
       await _tapText(tester, 'Remove');
       expect(console.calls.last, 'deleteCharacter 7');
       expect(find.text('open'), findsOneWidget);

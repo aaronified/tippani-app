@@ -283,6 +283,8 @@ void main() {
       (tester) async {
         await open(tester);
         service.seed('Openings');
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Add to anthology'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Openings'));
@@ -297,6 +299,8 @@ void main() {
       final a = service.seed('Openings');
       await service.add(a.id, 'book', 42);
       service.calls.clear();
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add to anthology'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Openings'));
@@ -306,6 +310,8 @@ void main() {
 
     testWidgets('a new anthology can be made on the way', (tester) async {
       await open(tester);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add to anthology'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('A new anthology…'));

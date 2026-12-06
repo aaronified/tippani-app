@@ -129,8 +129,9 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses a tool pill at the foot of the page, scrolling to it first as a reader would.
 Future<void> _openMenu(WidgetTester tester, String item) async {
-  await tester.tap(find.byTooltip('More').first);
+  await tester.ensureVisible(find.text(item));
   await tester.pumpAndSettle();
   await tester.tap(find.text(item));
   await tester.pumpAndSettle();

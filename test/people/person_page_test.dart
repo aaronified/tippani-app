@@ -269,11 +269,10 @@ void main() {
         expect(find.text('Call me Ishmael.'), findsOneWidget);
         expect(find.text('Wikipedia'), findsOneWidget);
         expect(find.text('My site'), findsOneWidget);
-        expect(find.text('7 quotes · 1 favourite'), findsOneWidget);
         expect(got, isNull, reason: 'opening the page does not filter');
 
-        await tester.ensureVisible(find.text('Show their quotes'));
-        await tester.tap(find.text('Show their quotes'));
+        await tester.ensureVisible(find.text('Show 7 quotes'));
+        await tester.tap(find.text('Show 7 quotes'));
         await tester.pumpAndSettle();
         expect(got!.name, 'Herman Melville');
         expect(
@@ -281,6 +280,41 @@ void main() {
           findsNothing,
           reason: 'the page closed',
         );
+      },
+    );
+
+    testWidgets(
+      'the works strip starts on all works, and a work opens its quotes',
+      (tester) async {
+        _tall(tester);
+        final r = (await tester.runAsync(_rig))!;
+        ChipFilter? got;
+        await tester.pumpWidget(
+          _scoped(
+            r,
+            QuoteChipsRow(
+              quote: _quote(),
+              work: _work(WorkKind.book, creator: 'Herman Melville'),
+              onTap: (f) => got = f,
+            ),
+          ),
+        );
+        await _settle(tester);
+        await tester.tap(find.text('Herman Melville'));
+        await tester.pumpAndSettle();
+        await _settle(tester);
+        expect(find.text('All works'), findsOneWidget);
+        expect(find.text('1 in the library'), findsOneWidget);
+        expect(
+          find.text('Open Moby-Dick'),
+          findsNothing,
+          reason: 'every work is chosen',
+        );
+        await tester.tap(find.text('Author · 1851').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Moby-Dick'));
+        await tester.pumpAndSettle();
+        expect(got!.name, 'Moby-Dick');
       },
     );
 
@@ -307,9 +341,10 @@ void main() {
       expect(find.text('Show their quotes'), findsOneWidget);
     });
 
-    testWidgets('a name with no record can be added, and then has a menu', (
+    testWidgets('a name with no record can be added, and then has the tools', (
       tester,
     ) async {
+      _tall(tester);
       final r = (await tester.runAsync(_rig))!;
       await tester.pumpWidget(
         _scoped(
@@ -323,11 +358,11 @@ void main() {
       );
       await tester.tap(find.text('Nobody Known'));
       await tester.pumpAndSettle();
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.text('Choose a portrait'), findsNothing);
       await tester.tap(find.text('Add Nobody Known to your library'));
-      await _until(tester, find.byType(PopupMenuButton<String>));
+      await _until(tester, find.text('Choose a portrait'));
       expect(find.textContaining('has no page for Nobody Known'), findsNothing);
-      expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+      expect(find.text('Choose a portrait'), findsOneWidget);
       final sent = r.server.personWrites.map((w) => w.$1).toList();
       expect(sent, contains('POST /people/ensure'));
       expect(
@@ -362,7 +397,7 @@ void main() {
       await tester.tap(find.text('Unknown Author'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add Unknown Author to your library'));
-      await _until(tester, find.byType(PopupMenuButton<String>));
+      await _until(tester, find.text('Choose a portrait'));
       expect(
         r.server.personWrites
             .firstWhere((w) => w.$1 == 'POST /people/ensure')
@@ -486,10 +521,10 @@ void main() {
       );
       await tester.tap(find.text('Queequeg'));
       await tester.pumpAndSettle();
-      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.text('Choose a picture'), findsNothing);
       await tester.tap(find.text('Add Queequeg to your library'));
-      await _until(tester, find.byType(PopupMenuButton<String>));
-      expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+      await _until(tester, find.text('Choose a picture'));
+      expect(find.text('Choose a picture'), findsOneWidget);
       expect(
         r.server.personWrites.map((w) => w.$1),
         contains('POST /characters'),
@@ -540,7 +575,7 @@ void main() {
         await tester.pumpAndSettle();
         await _settle(tester);
         expect(
-          find.text('Actor'),
+          find.text('actor'),
           findsOneWidget,
           reason: 'the actor\'s own page',
         );

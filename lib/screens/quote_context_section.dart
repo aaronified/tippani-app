@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
@@ -29,32 +30,21 @@ class QuoteContextSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.tr('app.quote_context.context'),
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => openQuoteContext(
-                context,
-                quote: quote,
-                work: work,
-                onFilter: onFilter,
-              ),
-              icon: const Icon(Ti.article),
-              label: Text(
-                context.tr('app.quote_context.show_where_it_comes_from'),
-              ),
-            ),
-          ),
-        ],
+    final scheme = theme.colorScheme;
+    return DetailCard(
+      child: ListTile(
+        leading: Icon(Ti.article, color: scheme.primary),
+        title: Text(
+          context.tr('app.quote_context.show_where_it_comes_from'),
+          style: theme.textTheme.titleSmall,
+        ),
+        subtitle: Text(context.tr('app.quote_context.around_it')),
+        onTap: () => openQuoteContext(
+          context,
+          quote: quote,
+          work: work,
+          onFilter: onFilter,
+        ),
       ),
     );
   }

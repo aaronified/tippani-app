@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
+import '../detail/detail_frame.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../people/people_directory.dart';
@@ -20,6 +21,7 @@ class WorkDetailsSection extends StatefulWidget {
     this.onFilter,
     this.onChanged,
     this.showOverview = true,
+    this.chips = false,
   });
 
   final Work work;
@@ -27,6 +29,10 @@ class WorkDetailsSection extends StatefulWidget {
   /// Draws the description, genres and small facts. A page that edits them in rows of its own turns this off and
   /// leaves the cast here.
   final bool showOverview;
+
+  /// Draws the cast as the popup does: a captioned section of wrapped face chips, with no menu beside it. A press opens
+  /// the person's page; a long press opens the row's own menu, and what adds rows sits at the end of the chips.
+  final bool chips;
 
   /// Called after a cast change was written to the server, so the page can fetch the work again and redraw; null
   /// (or no server to write to) leaves the cast read-only.
@@ -250,9 +256,178 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     );
   }
 
+  /// The row's menu, floated where the chip is.
+  Future<void> _rowMenuAt(BuildContext chipContext, CastMember c) async {
+    final box = chipContext.findRenderObject() as RenderBox;
+    final overlay =
+        Overlay.of(chipContext).context.findRenderObject() as RenderBox;
+    final at = RelativeRect.fromRect(
+      box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+      Offset.zero & overlay.size,
+    );
+    final v = await showMenu<String>(
+      context: chipContext,
+      position: at,
+      items: [
+        PopupMenuItem(
+          value: 'edit',
+          child: Text(context.tr('common.action.edit.label')),
+        ),
+        if (!_isBook && c.actor.isNotEmpty)
+          PopupMenuItem(
+            value: 'performer',
+            child: Text(context.tr('app.cast.remove_performer')),
+          ),
+        PopupMenuItem(
+          value: 'remove',
+          child: Text(context.tr('common.action.remove.label')),
+        ),
+      ],
+    );
+    switch (v) {
+      case 'edit':
+        await _editRow(c);
+      case 'remove':
+        await _write((s) => s.removeCast(c.id));
+      case 'performer':
+        await _write((s) => s.removeCastActor(c.id));
+    }
+  }
+
+  /// One cast member as a chip: their face, then "Actor as Character" (the character alone for a book).
+  Widget _castChip(BuildContext context, CastMember c) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final label = c.actor.isEmpty
+        ? c.character
+        : c.character.isEmpty
+        ? c.actor
+        : '${c.actor} as ${c.character}';
+    final chip = c.character.isEmpty
+        ? QuoteChip(ChipKind.speaker, c.actor)
+        : QuoteChip(ChipKind.character, c.character, c.actor);
+    final initial = (c.character.isEmpty ? c.actor : c.character).trim();
+    final opens =
+        widget.onFilter != null && PeopleServiceScope.of(context) != null;
+    return Builder(
+      builder: (chipContext) => Material(
+        color: scheme.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: opens
+              ? () => openPersonPage(
+                  context,
+                  chip: chip,
+                  onFilter: widget.onFilter!,
+                )
+              : null,
+          onLongPress: _editable && c.id > 0
+              ? () => _rowMenuAt(chipContext, c)
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PersonFace(
+                  chip: chip,
+                  radius: 14,
+                  fallback: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: scheme.tertiaryContainer,
+                    child: Text(
+                      initial.isEmpty
+                          ? '?'
+                          : initial.characters.first.toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: Text(label, style: theme.textTheme.labelLarge)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chipsView(BuildContext context) {
+    final d = widget.work.details;
+    if (d.cast.isEmpty && !_editable) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final cast = _allCast ? d.cast : d.cast.take(castShown).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DetailLabel(
+          _isBook
+              ? context.tr('stats.breakdown.characters.label')
+              : context.tr('common.field.cast.label'),
+          trailing: d.cast.isEmpty
+              ? null
+              : Text(
+                  context.tr('app.work_page.n_named', {'n': d.cast.length}),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final c in cast) _castChip(context, c),
+              if (d.cast.length > castShown)
+                ActionChip(
+                  label: Text(
+                    _allCast
+                        ? context.tr('app.dashboard.show_fewer')
+                        : context.tr('app.work_details.show_all_n', {
+                            'n': d.cast.length,
+                          }),
+                  ),
+                  onPressed: () => setState(() => _allCast = !_allCast),
+                ),
+              if (_editable) ...[
+                ActionChip(
+                  avatar: const Icon(Ti.plus, size: 16),
+                  label: Text(
+                    context.tr(
+                      _isBook ? 'app.cast.add_character' : 'app.cast.add_cast',
+                    ),
+                  ),
+                  onPressed: _editRow,
+                ),
+                if (!_isBook) ...[
+                  ActionChip(
+                    label: Text(context.tr('app.cast.fetch_tvdb')),
+                    onPressed: _fromTvdb,
+                  ),
+                  ActionChip(
+                    label: Text(context.tr('app.cast.fetch_imdb')),
+                    onPressed: _fromImdb,
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.work.details;
+    if (widget.chips) return _chipsView(context);
     if (d.isEmpty && !_editable) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final isBook =

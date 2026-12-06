@@ -181,6 +181,8 @@ void main() {
 
     testWidgets('a quote with one starts the book at that time', (t) async {
       await open(t, withAudio: audio);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Play from here'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
@@ -193,6 +195,8 @@ void main() {
     ) async {
       await build(signedIn: false);
       await open(t, withAudio: audio);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Play from here'));
       await t.pumpAndSettle();
       expect(
@@ -204,6 +208,8 @@ void main() {
 
     testWidgets('with no listening part at all it says the same', (t) async {
       await open(t, withAudio: audio, withKit: false);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Play from here'));
       await t.pumpAndSettle();
       expect(
@@ -215,6 +221,8 @@ void main() {
     testWidgets('a book that is gone says so', (t) async {
       server.bookGone = true;
       await open(t, withAudio: audio);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Play from here'));
       await t.pumpAndSettle();
       expect(find.textContaining('no longer has this book'), findsOneWidget);

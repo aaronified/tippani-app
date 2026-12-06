@@ -11,6 +11,7 @@ import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/screens/quote_screen.dart';
 import 'package:tippani/screens/work_screen.dart';
 
+import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_anthologies.dart';
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
@@ -92,7 +93,7 @@ void main() {
         tester,
         QuoteScreen(store: lib, quoteId: q.id, picker: picker),
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Share'));
+      await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
       expectTheShareScreen();
       expect(find.text('Picture'), findsOneWidget);
@@ -121,7 +122,7 @@ void main() {
       await tester.tap(find.text('Markdown'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilledButton, 'Copy'), findsOneWidget);
-      await tester.tap(find.byTooltip('Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(picker.saved.keys.single, endsWith('.md'));
       expect(String.fromCharCodes(picker.saved.values.single), contains('> '));
@@ -178,9 +179,7 @@ void main() {
         tester,
         WorkScreen(store: lib, workId: walden.id, picker: picker),
       );
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share').last);
+      await WorkPageRig.press(tester, 'Share');
       await tester.pumpAndSettle();
       expectTheShareScreen();
       expect(find.text('Picture'), findsNothing);
@@ -212,9 +211,7 @@ void main() {
         tester,
         WorkScreen(store: lib, workId: walden.id, picker: picker),
       );
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Share').last);
+      await WorkPageRig.press(tester, 'Share');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plain text'));
       await tester.pumpAndSettle();
@@ -272,16 +269,10 @@ void main() {
     bool enabled(WidgetTester tester, String label) =>
         tester
             .widget<ButtonStyleButton>(
-              // Save is a glyph with a tooltip; the others carry their word
-              label == 'Save'
-                  ? find.ancestor(
-                      of: find.byTooltip('Save'),
-                      matching: find.bySubtype<ButtonStyleButton>(),
-                    )
-                  : find.ancestor(
-                      of: find.text(label),
-                      matching: find.bySubtype<ButtonStyleButton>(),
-                    ),
+              find.ancestor(
+                of: find.text(label),
+                matching: find.bySubtype<ButtonStyleButton>(),
+              ),
             )
             .onPressed !=
         null;
