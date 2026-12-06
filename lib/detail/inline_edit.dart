@@ -216,6 +216,7 @@ class _InlineTextState extends State<InlineText> {
                 child: TextField(
                   controller: _c,
                   focusNode: _focus,
+                  textCapitalization: TextCapitalization.sentences,
                   style: style,
                   strutStyle: StrutStyle.fromTextStyle(
                     style,
