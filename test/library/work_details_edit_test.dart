@@ -4,8 +4,8 @@ import 'package:tippani/library/models.dart';
 
 import '../support/work_page_rig.dart';
 
-/// What a reader does to a work's details on its page: open Edit details, change what the form offers, save. The
-/// server replaces the whole record on a save, so what the form does not show has to survive it.
+/// What a reader does to a work's details on its page: press a field's pencil, type over it, press its tick. The
+/// server replaces the whole record on a save, so what a field does not show has to survive it.
 void main() {
   const book = {
     'author': 'Henry David Thoreau',
@@ -21,42 +21,45 @@ void main() {
     'cover_path': 'abc.png',
   };
 
-  Future<void> fill(WidgetTester tester, String field, String text) async {
-    await tester.enterText(find.widgetWithText(TextField, field), text);
+  /// Presses [field]'s pencil, types [text] into the field that opens in place, and presses its tick.
+  Future<void> change(WidgetTester tester, String field, String text) async {
+    await tester.tap(find.byTooltip('Edit $field'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), text);
     await tester.pump();
   }
 
-  testWidgets('a book\'s details are changed, saved on the server, and shown', (
-    tester,
-  ) async {
-    final rig = await WorkPageRig.open(tester, record: book);
-    await WorkPageRig.menu(tester, 'Edit details');
-    // the form opens on what the server holds, links included
-    expect(find.text('Old words.'), findsOneWidget);
-    expect(find.text('https://example.org/walden'), findsOneWidget);
-    await fill(tester, 'Description', 'New words.');
-    await fill(tester, 'Genres', 'Essay, Nature');
-    await fill(tester, 'Series', 'Walden cycle');
-    await fill(tester, 'Series #', '2');
-    await fill(tester, 'Pages', '360');
-    await tester.tap(find.text('Save'));
+  Future<void> tick(WidgetTester tester, String field) async {
+    await tester.tap(find.byTooltip('Save $field'));
     await tester.pumpAndSettle();
-    final sent = rig.server.updated.last;
-    expect(sent.path, '/books/3');
-    expect(sent.body['description'], 'New words.');
-    expect(sent.body['genres'], ['Essay', 'Nature']);
-    expect(sent.body['series'], 'Walden cycle');
-    expect(sent.body['series_index'], 2);
-    expect(sent.body['pages'], 360);
-    // what the form never showed is sent back as it was
-    expect(sent.body['translator'], 'A. Translator');
-    expect(sent.body['cover_path'], 'abc.png');
-    expect(sent.body['isbn'], '9780142437681');
-    // the page shows what the server now holds
-    expect(find.text('New words.'), findsOneWidget);
-    expect(find.text('Nature'), findsOneWidget);
-    expect(find.text('Walden cycle'), findsOneWidget);
-  });
+  }
+
+  testWidgets(
+    'a book\'s details are changed in place, saved on the server, and shown',
+    (tester) async {
+      final rig = await WorkPageRig.open(tester, record: book);
+      expect(find.text('Old words.'), findsOneWidget);
+      expect(find.text('https://example.org/walden'), findsOneWidget);
+      await change(tester, 'Description', 'New words.');
+      await tick(tester, 'Description');
+      await change(tester, 'Series', 'Walden cycle');
+      await tick(tester, 'Series');
+      await change(tester, 'Pages', '360');
+      await tick(tester, 'Pages');
+      final sent = rig.server.updated.last;
+      expect(sent.path, '/books/3');
+      expect(sent.body['description'], 'New words.');
+      expect(sent.body['series'], 'Walden cycle');
+      expect(sent.body['pages'], 360);
+      // what the page never showed is sent back as it was
+      expect(sent.body['translator'], 'A. Translator');
+      expect(sent.body['cover_path'], 'abc.png');
+      expect(sent.body['isbn'], '9780142437681');
+      expect(sent.body['genres'], ['Essay']);
+      expect(find.text('New words.'), findsOneWidget);
+      expect(find.text('Walden cycle'), findsOneWidget);
+    },
+  );
 
   testWidgets('a film is not asked for pages or an ISBN', (tester) async {
     final rig = await WorkPageRig.open(
@@ -64,13 +67,10 @@ void main() {
       kind: WorkKind.film,
       record: {'director': 'Someone', 'description': 'A film.'},
     );
-    await WorkPageRig.menu(tester, 'Edit details');
-    expect(find.widgetWithText(TextField, 'Pages'), findsNothing);
-    expect(find.widgetWithText(TextField, 'ISBN'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
-    await fill(tester, 'Description', 'A better film.');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit Pages'), findsNothing);
+    expect(find.byTooltip('Edit ISBN'), findsNothing);
+    await change(tester, 'Description', 'A better film.');
+    await tick(tester, 'Description');
     final sent = rig.server.updated.last;
     expect(sent.path, '/movies/3');
     expect(sent.body['description'], 'A better film.');
@@ -82,36 +82,36 @@ void main() {
     'pages that are not a number are refused before anything is sent',
     (tester) async {
       final rig = await WorkPageRig.open(tester, record: book);
-      await WorkPageRig.menu(tester, 'Edit details');
-      await fill(tester, 'Pages', 'lots');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
+      await change(tester, 'Pages', 'lots');
+      await tick(tester, 'Pages');
       expect(find.textContaining('must be numbers'), findsOneWidget);
       expect(rig.server.updated, isEmpty);
     },
   );
 
-  testWidgets('a refusal is shown in the server\'s words and the form stays', (
-    tester,
-  ) async {
-    final rig = await WorkPageRig.open(tester, record: book);
-    await WorkPageRig.menu(tester, 'Edit details');
-    rig.server.failUpdatesWith = 409;
-    await fill(tester, 'Description', 'New words.');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(find.text('refused'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Description'), findsOneWidget);
-  });
+  testWidgets(
+    'a refusal is shown in the server\'s words and the field stays open',
+    (tester) async {
+      final rig = await WorkPageRig.open(tester, record: book);
+      rig.server.failUpdatesWith = 409;
+      await change(tester, 'Description', 'New words.');
+      await tick(tester, 'Description');
+      expect(find.textContaining('refused'), findsOneWidget);
+      expect(find.byTooltip('Save Description'), findsOneWidget);
+    },
+  );
 
-  testWidgets('a work that is not on the server cannot be edited here', (
-    tester,
-  ) async {
-    await WorkPageRig.open(tester, synced: false);
-    await tester.tap(find.byTooltip('Show menu'));
-    await tester.pumpAndSettle();
-    expect(find.text('Edit details'), findsNothing);
-  });
+  testWidgets(
+    'a work that is not on the server keeps its server fields locked',
+    (tester) async {
+      await WorkPageRig.open(tester, synced: false);
+      const why = 'The server keeps this. Pair the phone to change it.';
+      expect(find.byTooltip('Edit Series'), findsNothing);
+      await tester.tap(find.byTooltip(why).first);
+      await tester.pumpAndSettle();
+      expect(find.text(why), findsOneWidget);
+    },
+  );
 
   testWidgets('a phone that is no longer paired is not offered the edits', (
     tester,
@@ -119,7 +119,6 @@ void main() {
     await WorkPageRig.open(tester, paired: false);
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit details'), findsNothing);
     expect(find.text('Find it online'), findsNothing);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:tippani/theme/icon_sizes.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -33,7 +34,11 @@ Future<String?> pickColour(BuildContext anchor, String current) =>
                   ),
                   title: Text(quoteColourName(c)),
                   trailing: c == current
-                      ? Icon(Ti.check, size: 18, color: scheme.primary)
+                      ? Icon(
+                          Ti.check,
+                          size: IconSizes.inline,
+                          color: scheme.primary,
+                        )
                       : null,
                   onTap: () => Navigator.of(ctx).pop(c),
                 ),
@@ -222,7 +227,7 @@ class _SearchableState extends State<_Searchable> {
             textCapitalization: TextCapitalization.none,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              prefixIcon: const Icon(Ti.search, size: 18),
+              prefixIcon: const Icon(Ti.search, size: IconSizes.inline),
               hintText: widget.title,
               isDense: true,
               border: const OutlineInputBorder(),
@@ -243,7 +248,7 @@ class _SearchableState extends State<_Searchable> {
                 ListTile(
                   key: const ValueKey('picker-create'),
                   dense: true,
-                  leading: const Icon(Ti.plus, size: 18),
+                  leading: const Icon(Ti.plus, size: IconSizes.inline),
                   title: Text(context.tr('app.detail.create_x', {'x': typed})),
                   onTap: () {
                     if (widget.multi) {
@@ -261,13 +266,17 @@ class _SearchableState extends State<_Searchable> {
                   leading: widget.multi
                       ? Icon(
                           _has(o) ? Ti.check : Ti.plus,
-                          size: 18,
+                          size: IconSizes.inline,
                           color: _has(o) ? scheme.primary : scheme.outline,
                         )
                       : null,
                   title: Text(o),
                   trailing: !widget.multi && _has(o)
-                      ? Icon(Ti.check, size: 18, color: scheme.primary)
+                      ? Icon(
+                          Ti.check,
+                          size: IconSizes.inline,
+                          color: scheme.primary,
+                        )
                       : null,
                   onTap: () => widget.multi ? _toggle(o) : widget.onChosen([o]),
                 ),

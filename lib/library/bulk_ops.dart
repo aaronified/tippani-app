@@ -39,14 +39,20 @@ extension QuoteAsDraft on Quote {
 
 /// A work as a draft.
 extension WorkAsDraft on Work {
-  WorkDraft toDraft({String? creator, String? language, int? year}) =>
-      WorkDraft(
-        title: title,
-        kind: kind,
-        creator: creator ?? this.creator,
-        year: year ?? this.year,
-        language: language ?? this.language,
-      );
+  WorkDraft toDraft({
+    String? title,
+    WorkKind? kind,
+    String? creator,
+    String? language,
+    int? year,
+    bool clearYear = false,
+  }) => WorkDraft(
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    creator: creator ?? this.creator,
+    year: clearYear ? null : (year ?? this.year),
+    language: language ?? this.language,
+  );
 }
 
 /// A field of a quote the reader can set on many at once.

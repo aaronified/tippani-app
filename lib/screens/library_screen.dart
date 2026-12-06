@@ -366,15 +366,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _openWork(Work w) async {
-    final result = await Navigator.of(context).push<Object?>(
-      MaterialPageRoute(
-        builder: (_) => WorkScreen(
-          store: widget.store,
-          workId: w.id,
-          picker: widget.picker,
-          anthologies: widget.anthologies,
-          lookup: widget.lookup,
-        ),
+    final result = await showDetailSheet<Object?>(
+      context,
+      (_) => WorkScreen(
+        store: widget.store,
+        workId: w.id,
+        picker: widget.picker,
+        anthologies: widget.anthologies,
+        lookup: widget.lookup,
       ),
     );
     await _applyChip(result);

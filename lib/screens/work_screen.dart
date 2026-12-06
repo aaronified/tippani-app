@@ -6,7 +6,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../detail/detail_frame.dart' show showDetailSheet;
+import '../detail/detail_frame.dart';
+import '../detail/inline_edit.dart';
+import '../detail/pickers.dart';
+import '../library/bulk_ops.dart' show WorkAsDraft;
+
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'admin_widgets.dart' show confirmDialog;
 
@@ -23,7 +28,6 @@ import '../sync/fingerprint.dart' show Realm, realmOfKind;
 import '../library/cover_cache.dart';
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
-import 'work_details_form_screen.dart';
 import 'work_source_screen.dart';
 import '../widgets/check_item.dart';
 import '../widgets/text_prompt.dart';
@@ -126,6 +130,7 @@ class _WorkScreenState extends State<WorkScreen> {
       _loaded = true;
     });
     unawaited(_refreshDetails());
+    unawaited(_readRecord());
   }
 
   bool _askedDetails = false;
@@ -239,35 +244,266 @@ class _WorkScreenState extends State<WorkScreen> {
     if (mounted) await _load();
   }
 
-  /// The details form: what the server holds beyond the title (description, genres, series, publisher, pages,
-  /// ISBN, links), written back to the server and then pulled into this phone.
-  Future<void> _editDetails() async {
+  /// The server's whole record for this work, read once the page is open and the server can be asked. A detail is
+  /// saved by sending this record back with that one field changed, since the server reads a write without a field
+  /// as the field emptied.
+  Map<String, Object?>? _record;
+  bool _askedRecord = false;
+
+  bool get _canWrite =>
+      _work?.serverId != null && WorkEditScope.of(context)?.available == true;
+
+  Future<void> _readRecord() async {
+    final w = _work;
+    final service = WorkEditScope.of(context);
+    if (_askedRecord || w == null || w.serverId == null) return;
+    if (service == null || !service.available) return;
+    _askedRecord = true;
+    try {
+      final r = await service.record(w);
+      if (mounted) setState(() => _record = r);
+    } on ServerException {
+      // the rows stay as the phone kept them; saving says why when it is tried
+    }
+  }
+
+  /// Saves what the phone itself holds about the work (title, creator, kind, year, language), one field at a time.
+  Future<void> _saveLocal(WorkDraft Function(Work w) change) async {
+    final w = _work;
+    if (w == null) return;
+    await widget.store.updateWork(w.id, change(w));
+    await _load();
+  }
+
+  /// Saves one detail the server holds. The rest of the record goes back as it was read.
+  Future<void> _saveDetail({
+    String? description,
+    List<String>? genres,
+    String? series,
+    String? links,
+    String? publisher,
+    String? subtitle,
+    int? pages,
+    String? isbn,
+  }) async {
     final w = _work;
     final service = WorkEditScope.of(context);
     if (w == null || service == null) return;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => WorkDetailsFormScreen(work: w, service: service),
-      ),
-    );
-    if (saved != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final r = _record ?? await service.record(w);
+      String text(String k) => r[k] is String ? (r[k] as String).trim() : '';
+      final g = r['genres'];
+      final no = r['series_index'];
+      final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+      final edit = WorkDetailsEdit(
+        description: description ?? text('description'),
+        genres:
+            genres ?? (g is List ? g.whereType<String>().toList() : const []),
+        series: series ?? text('series'),
+        seriesIndex: no is num ? no.toDouble() : 0,
+        links: links ?? text('links'),
+        publisher: (isBook || w.kind == WorkKind.game)
+            ? (publisher ?? text('publisher'))
+            : null,
+        subtitle: isBook ? (subtitle ?? text('subtitle')) : null,
+        pages: isBook
+            ? (pages ?? (r['pages'] is int ? r['pages'] as int : 0))
+            : null,
+        isbn: isBook ? (isbn ?? text('isbn')) : null,
+      );
+      await service.saveDetails(w, edit);
+      _record = await service.record(w);
+    } on ServerException catch (e) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      throw const KeepOpen();
+    }
+    if (!mounted) return;
     await _refetchDetails();
     if (!mounted) return;
     await AutoSyncScope.of(context)?.syncNow();
     if (mounted) await _load();
   }
 
-  Future<void> _edit() async {
-    final saved = await Navigator.of(context).push<Work>(
-      MaterialPageRoute(
-        builder: (_) => WorkFormScreen(
-          store: widget.store,
-          work: _work,
-          lookup: widget.lookup,
-        ),
+  /// The "Details" card: every field of the work, each with its own pencil. What the phone holds saves on the phone;
+  /// what the server holds is written to the server, and its pencil is greyed (saying why) when there is no server
+  /// to write to.
+  List<Widget> _detailRows(BuildContext context, Work w) {
+    final d = w.details;
+    final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+    final lock = _canWrite ? null : context.tr('app.work.server_keeps_this');
+    final text = _record == null
+        ? (String k, String shown) => shown
+        : (String k, String shown) =>
+              _record![k] is String ? (_record![k] as String) : shown;
+    return [
+      InlineText(
+        key: const ValueKey('work-description'),
+        label: context.tr('common.field.description.label'),
+        value: d.description,
+        multiline: true,
+        stacked: true,
+        lockedReason: lock,
+        onSave: (v) => _saveDetail(description: v),
       ),
-    );
-    if (saved != null) await _load();
+      InlineText(
+        key: const ValueKey('work-creator'),
+        label: creatorLabel(w.kind),
+        value: w.creator,
+        caps: TextCapitalization.words,
+        onSave: (v) => _saveLocal((w) => w.toDraft(creator: v)),
+      ),
+      InlineDraft<WorkKind>(
+        key: const ValueKey('work-kind'),
+        label: context.tr('common.field.media-type.label'),
+        saved: w.kind,
+        view: (ctx, v, editing) => Text(workKindLabel(v)),
+        open: (anchor, draft, set) async {
+          final c = await pickOne(
+            anchor,
+            title: context.tr('common.field.media-type.label'),
+            options: [for (final k in WorkKind.values) workKindLabel(k)],
+            current: workKindLabel(draft),
+          );
+          if (c == null || c.isEmpty) return;
+          set(WorkKind.values.firstWhere((k) => workKindLabel(k) == c));
+        },
+        onSave: (v) => _saveLocal((w) => w.toDraft(kind: v)),
+      ),
+      InlineText(
+        key: const ValueKey('work-year'),
+        label: context.tr('common.field.year.label'),
+        value: w.year == null ? '' : '${w.year}',
+        keyboard: TextInputType.number,
+        caps: TextCapitalization.none,
+        onSave: (v) async {
+          final y = int.tryParse(v);
+          if (v.isNotEmpty && y == null) {
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.details_number_needed')),
+                ),
+              );
+            throw const KeepOpen();
+          }
+          await _saveLocal((w) => w.toDraft(year: y, clearYear: y == null));
+        },
+      ),
+      InlineText(
+        key: const ValueKey('work-language'),
+        label: context.tr('app.detail.language'),
+        value: w.language,
+        onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
+      ),
+      if (isBook)
+        InlineText(
+          key: const ValueKey('work-subtitle'),
+          label: context.tr('common.field.subtitle.label'),
+          value: d.subtitle,
+          lockedReason: lock,
+          onSave: (v) => _saveDetail(subtitle: v),
+        ),
+      InlineText(
+        key: const ValueKey('work-series'),
+        label: context.tr('common.field.series.label'),
+        value: d.series,
+        lockedReason: lock,
+        onSave: (v) => _saveDetail(series: v),
+      ),
+      if (isBook || w.kind == WorkKind.game)
+        InlineText(
+          key: const ValueKey('work-publisher'),
+          label: context.tr('common.field.publisher.label'),
+          value: d.publisher,
+          lockedReason: lock,
+          onSave: (v) => _saveDetail(publisher: v),
+        ),
+      if (isBook) ...[
+        InlineText(
+          key: const ValueKey('work-pages'),
+          label: context.tr('common.field.pages.label'),
+          value: d.pages > 0 ? '${d.pages}' : '',
+          keyboard: TextInputType.number,
+          caps: TextCapitalization.none,
+          lockedReason: lock,
+          onSave: (v) async {
+            final n = v.isEmpty ? 0 : int.tryParse(v);
+            if (n == null) {
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(context.tr('app.work.details_number_needed')),
+                  ),
+                );
+              throw const KeepOpen();
+            }
+            await _saveDetail(pages: n);
+          },
+        ),
+        InlineText(
+          key: const ValueKey('work-isbn'),
+          label: context.tr('common.field.isbn.label'),
+          value: d.isbn,
+          caps: TextCapitalization.none,
+          lockedReason: lock,
+          onSave: (v) => _saveDetail(isbn: v),
+        ),
+      ],
+      InlineDraft<List<String>>(
+        key: const ValueKey('work-genres'),
+        label: context.tr('common.field.genres.label'),
+        saved: d.genres,
+        same: listEquals,
+        view: (ctx, v, editing) => v.isEmpty
+            ? Text(
+                ctx.tr('app.detail.not_said'),
+                style: TextStyle(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+              )
+            : Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [for (final g in v) Chip(label: Text(g))],
+              ),
+        open: (anchor, draft, set) async {
+          if (!_canWrite) {
+            ScaffoldMessenger.of(anchor)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.server_keeps_this')),
+                ),
+              );
+            return;
+          }
+          await pickMany(
+            anchor,
+            title: context.tr('common.field.genres.label'),
+            options: d.genres,
+            chosen: draft,
+            onChanged: set,
+          );
+        },
+        onSave: (v) => _saveDetail(genres: v),
+      ),
+      InlineText(
+        key: const ValueKey('work-links'),
+        label: context.tr('common.field.links.label'),
+        value: text('links', ''),
+        multiline: true,
+        stacked: true,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) => _saveDetail(links: v),
+      ),
+    ];
   }
 
   Future<void> _addQuote() async {
@@ -683,8 +919,15 @@ class _WorkScreenState extends State<WorkScreen> {
       for (final q in _quotes)
         if (_picked.contains(q.id)) q,
     ];
-    return Scaffold(
-      appBar: _selecting
+    return DetailFrame(
+      title: w?.title ?? '',
+      subtitle: w == null
+          ? null
+          : [
+              workKindLabel(w.kind),
+              if (w.year != null) '${w.year}',
+            ].join(' · '),
+      bar: _selecting
           ? bulkAppBar(
               context,
               count: chosen.length,
@@ -700,310 +943,313 @@ class _WorkScreenState extends State<WorkScreen> {
                 done: _bulkDone,
               ).bar(context),
             )
-          : ShellAppBar(
-              title: Text(w?.title ?? ''),
-              actions: [
-                if (w != null) ...[
-                  IconButton(
-                    tooltip: context.tr('common.action.edit.label'),
-                    icon: const Icon(Ti.pencil),
-                    onPressed: _edit,
-                  ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Ti.dotsVertical),
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'share':
-                          shareLibrary(
-                            context,
-                            store: widget.store,
-                            picker: widget.picker,
+          : null,
+      actions: [
+        if (w != null)
+          PopupMenuButton<String>(
+            icon: const Icon(Ti.dotsVertical),
+            onSelected: (v) {
+              switch (v) {
+                case 'share':
+                  shareLibrary(
+                    context,
+                    store: widget.store,
+                    picker: widget.picker,
+                    work: w,
+                  );
+                case 'fetch':
+                  _fetchMetadata();
+                case 'online':
+                  _findOnline();
+                case 'cover':
+                  _chooseCover();
+                case 'context':
+                  final rules = ContextRulesScope.of(context);
+                  if (rules != null) {
+                    showWorkContextRule(context, rules, w);
+                  }
+                case 'delete':
+                  _delete();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'share',
+                child: Text(context.tr('common.action.share.label')),
+              ),
+              if (w.serverId != null &&
+                  WorkEditScope.of(context)?.available == true)
+                PopupMenuItem(
+                  value: 'online',
+                  child: Text(context.tr('app.work.find_it_online')),
+                ),
+              if (w.serverId != null &&
+                  MetadataScope.of(context)?.available == true)
+                PopupMenuItem(
+                  value: 'fetch',
+                  child: Text(context.tr('app.work.fetch_metadata')),
+                ),
+              if (w.serverId != null &&
+                  (CoverScope.of(context) != null ||
+                      WorkEditScope.of(context)?.available == true))
+                PopupMenuItem(
+                  value: 'cover',
+                  child: Text(context.tr('app.work.choose_a_cover')),
+                ),
+              if (w.serverId != null &&
+                  ContextRulesScope.of(context)?.available == true)
+                PopupMenuItem(
+                  value: 'context',
+                  child: Text(context.tr('app.work.context_around_its_quotes')),
+                ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(context.tr('app.work.delete_work')),
+              ),
+            ],
+          ),
+      ],
+      children: !_loaded
+          ? const [
+              Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ]
+          : [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (w!.cover.isNotEmpty) ...[
+                          WorkCover(
                             work: w,
-                          );
-                        case 'fetch':
-                          _fetchMetadata();
-                        case 'details':
-                          _editDetails();
-                        case 'online':
-                          _findOnline();
-                        case 'cover':
-                          _chooseCover();
-                        case 'context':
-                          final rules = ContextRulesScope.of(context);
-                          if (rules != null) {
-                            showWorkContextRule(context, rules, w);
-                          }
-                        case 'delete':
-                          _delete();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'share',
-                        child: Text(context.tr('common.action.share.label')),
-                      ),
-                      if (w.serverId != null &&
-                          WorkEditScope.of(context)?.available == true)
-                        PopupMenuItem(
-                          value: 'details',
-                          child: Text(context.tr('app.work.edit_details')),
-                        ),
-                      if (w.serverId != null &&
-                          WorkEditScope.of(context)?.available == true)
-                        PopupMenuItem(
-                          value: 'online',
-                          child: Text(context.tr('app.work.find_it_online')),
-                        ),
-                      if (w.serverId != null &&
-                          MetadataScope.of(context)?.available == true)
-                        PopupMenuItem(
-                          value: 'fetch',
-                          child: Text(context.tr('app.work.fetch_metadata')),
-                        ),
-                      if (w.serverId != null &&
-                          (CoverScope.of(context) != null ||
-                              WorkEditScope.of(context)?.available == true))
-                        PopupMenuItem(
-                          value: 'cover',
-                          child: Text(context.tr('app.work.choose_a_cover')),
-                        ),
-                      if (w.serverId != null &&
-                          ContextRulesScope.of(context)?.available == true)
-                        PopupMenuItem(
-                          value: 'context',
-                          child: Text(
-                            context.tr('app.work.context_around_its_quotes'),
+                            width: 96,
+                            height: 144,
+                            fallback: const SizedBox.shrink(),
+                          ),
+                          const SizedBox(width: 14),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              InlineText(
+                                key: const ValueKey('work-title'),
+                                label: context.tr('common.field.title.label'),
+                                value: w.title,
+                                showLabel: false,
+                                style: text.titleLarge,
+                                onSave: (v) => _saveLocal(
+                                  (w) =>
+                                      w.toDraft(title: v.isEmpty ? w.title : v),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  workKindLabel(w.kind),
+                                  if (w.year != null) '${w.year}',
+                                  if (w.language.isNotEmpty) w.language,
+                                ].join(' · '),
+                                style: text.bodyMedium,
+                              ),
+                              if (w.creator.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                CreatorPills(
+                                  names: creditNames(w.creator),
+                                  onTap: (f) => Navigator.of(context).pop(f),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  RatingStars(
+                                    halves: w.details.rating,
+                                    onChanged: _rate,
+                                  ),
+                                  const Spacer(),
+                                  _heart(context, w),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(context.tr('app.work.delete_work')),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-      floatingActionButton: w == null || _selecting
-          ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                WorkPlayButton(work: w),
-                const SizedBox(height: 10),
-                FloatingActionButton.extended(
-                  heroTag: 'work-add-quote',
-                  onPressed: _addQuote,
-                  icon: const Icon(Ti.plus),
-                  label: Text(context.tr('app.work.add_a_quote')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: ShelfButton(
+                            work: w,
+                            store: widget.store,
+                            onChanged: _load,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        WorkFormats(work: w, quotes: _quotes.length),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-      body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    WorkPlayButton(work: w),
+                    FilledButton.tonalIcon(
+                      key: const ValueKey('work-add-quote'),
+                      onPressed: _addQuote,
+                      icon: const Icon(Ti.plus),
+                      label: Text(context.tr('app.work.add_a_quote')),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Text(
+                  context.tr('app.work.details').toUpperCase(),
+                  style: text.labelSmall?.copyWith(letterSpacing: 0.8),
+                ),
+              ),
+              SurfaceCard(child: Column(children: _detailRows(context, w))),
+              WorkDetailsSection(
+                showOverview: false,
+                work: w,
+                onFilter: (f) => Navigator.of(context).pop(f),
+                onChanged: _refetchDetails,
+              ),
+              if (_quotes.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (w!.cover.isNotEmpty) ...[
-                            WorkCover(
-                              work: w,
-                              width: 96,
-                              height: 144,
-                              fallback: const SizedBox.shrink(),
-                            ),
-                            const SizedBox(width: 14),
-                          ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(w.title, style: text.titleLarge),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    workKindLabel(w.kind),
-                                    if (w.year != null) '${w.year}',
-                                    if (w.language.isNotEmpty) w.language,
-                                  ].join(' · '),
-                                  style: text.bodyMedium,
-                                ),
-                                if (w.creator.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  CreatorPills(
-                                    names: creditNames(w.creator),
-                                    onTap: (f) => Navigator.of(context).pop(f),
-                                  ),
-                                ],
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    RatingStars(
-                                      halves: w.details.rating,
-                                      onChanged: _rate,
-                                    ),
-                                    const Spacer(),
-                                    _heart(context, w),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      Text(
+                        [
+                          countWords('quote', _quotes.length),
+                          if (chapters > 0) countWords('chapter', chapters),
+                          countWords('favourite', favourites),
+                        ].join(' · '),
+                        style: text.titleSmall,
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: ShelfButton(
-                              work: w,
-                              store: widget.store,
-                              onChanged: _load,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          WorkFormats(work: w, quotes: _quotes.length),
-                        ],
-                      ),
+                      const SizedBox(height: 6),
                     ],
                   ),
                 ),
-                WorkDetailsSection(
-                  work: w,
-                  onFilter: (f) => Navigator.of(context).pop(f),
-                  onChanged: _refetchDetails,
-                ),
-                if (_quotes.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          [
-                            countWords('quote', _quotes.length),
-                            if (chapters > 0) countWords('chapter', chapters),
-                            countWords('favourite', favourites),
-                          ].join(' · '),
-                          style: text.titleSmall,
-                        ),
-                        const SizedBox(height: 6),
+              if (_quotes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (r) => const LinearGradient(
+                      colors: [
+                        Color(0x00FFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0xFFFFFFFF),
+                        Color(0x00FFFFFF),
                       ],
-                    ),
-                  ),
-                if (_quotes.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (r) => const LinearGradient(
-                        colors: [
-                          Color(0x00FFFFFF),
-                          Color(0xFFFFFFFF),
-                          Color(0xFFFFFFFF),
-                          Color(0x00FFFFFF),
+                      stops: [0, 0.05, 0.93, 1],
+                    ).createShader(r),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          ActionChip(
+                            key: const ValueKey('work-read-quotes'),
+                            avatar: const Icon(
+                              Ti.notes,
+                              size: IconSizes.inline,
+                            ),
+                            label: Text(context.tr('app.work.read_quotes')),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _read,
+                          ),
+                          const SizedBox(width: 8),
+                          FilterChip(
+                            avatar: const Icon(
+                              Ti.heart,
+                              size: IconSizes.inline,
+                            ),
+                            label: Text('$favourites'),
+                            tooltip: context.tr(
+                              'stats.overview.favourites.label',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            selected: _onlyFavourites,
+                            onSelected: (v) =>
+                                setState(() => _onlyFavourites = v),
+                          ),
+                          const SizedBox(width: 8),
+                          _sortPill(context),
+                          const SizedBox(width: 8),
+                          _menuChip<QuoteGroup>(
+                            key: const ValueKey('work-group'),
+                            title: context.tr('app.board.group'),
+                            values: QuoteGroup.values,
+                            value: _group,
+                            label: (v) => context.tr(v.label),
+                            onPicked: (v) => setState(() {
+                              _group = v;
+                              _folded.clear();
+                            }),
+                          ),
+                          const SizedBox(width: 16),
                         ],
-                        stops: [0, 0.05, 0.93, 1],
-                      ).createShader(r),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          children: [
-                            ActionChip(
-                              key: const ValueKey('work-read-quotes'),
-                              avatar: const Icon(
-                                Ti.notes,
-                                size: IconSizes.inline,
-                              ),
-                              label: Text(context.tr('app.work.read_quotes')),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: _read,
-                            ),
-                            const SizedBox(width: 8),
-                            FilterChip(
-                              avatar: const Icon(
-                                Ti.heart,
-                                size: IconSizes.inline,
-                              ),
-                              label: Text('$favourites'),
-                              tooltip: context.tr(
-                                'stats.overview.favourites.label',
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              selected: _onlyFavourites,
-                              onSelected: (v) =>
-                                  setState(() => _onlyFavourites = v),
-                            ),
-                            const SizedBox(width: 8),
-                            _sortPill(context),
-                            const SizedBox(width: 8),
-                            _menuChip<QuoteGroup>(
-                              key: const ValueKey('work-group'),
-                              title: context.tr('app.board.group'),
-                              values: QuoteGroup.values,
-                              value: _group,
-                              label: (v) => context.tr(v.label),
-                              onPicked: (v) => setState(() {
-                                _group = v;
-                                _folded.clear();
-                              }),
-                            ),
-                            const SizedBox(width: 16),
-                          ],
-                        ),
                       ),
                     ),
                   ),
-                if (_quotes.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      context.tr('app.work.no_quotes_saved'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                ),
+              if (_quotes.isEmpty)
+                Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    context.tr('app.work.no_quotes_saved'),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                if (_quotes.isNotEmpty && ordered.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      context.tr('app.work.no_favourites_in_this_work_yet'),
-                    ),
+                ),
+              if (_quotes.isNotEmpty && ordered.isEmpty)
+                Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    context.tr('app.work.no_favourites_in_this_work_yet'),
                   ),
-                for (final s in sections) ...[
-                  if (_heading(s.key).isNotEmpty)
-                    GroupHeader(
-                      key: ValueKey('quote-group-${s.key}'),
-                      title: _heading(s.key),
-                      count: _group == QuoteGroup.chapter
-                          ? null
-                          : s.quotes.length,
-                      collapsed: _folded.contains(s.key),
-                      onToggle: () => setState(() {
-                        if (!_folded.remove(s.key)) _folded.add(s.key);
-                      }),
-                      leading: _group == QuoteGroup.colour
-                          ? CircleAvatar(
-                              radius: 6,
-                              backgroundColor: quoteColour(s.key),
-                            )
-                          : null,
-                    ),
-                  if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
-                    for (final q in s.quotes) _tile(q),
-                ],
+                ),
+              for (final s in sections) ...[
+                if (_heading(s.key).isNotEmpty)
+                  GroupHeader(
+                    key: ValueKey('quote-group-${s.key}'),
+                    title: _heading(s.key),
+                    count: _group == QuoteGroup.chapter
+                        ? null
+                        : s.quotes.length,
+                    collapsed: _folded.contains(s.key),
+                    onToggle: () => setState(() {
+                      if (!_folded.remove(s.key)) _folded.add(s.key);
+                    }),
+                    leading: _group == QuoteGroup.colour
+                        ? CircleAvatar(
+                            radius: 6,
+                            backgroundColor: quoteColour(s.key),
+                          )
+                        : null,
+                  ),
+                if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
+                  for (final q in s.quotes) _tile(q),
               ],
-            ),
+            ],
     );
   }
 }

@@ -1,9 +1,16 @@
+import 'package:tippani/theme/icon_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
+
+/// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
+/// refusal does not cost the reader their words.
+class KeepOpen implements Exception {
+  const KeepOpen();
+}
 
 /// Tall enough for the tick and cross, so the pencil they replace takes the same room and nothing below moves.
 const double _keyHeight = 40;
@@ -47,14 +54,18 @@ class EditKeys extends StatelessWidget {
                     side: BorderSide.none,
                   )
                 : null,
-            icon: const Icon(Ti.check, size: 18),
+            icon: const Icon(Ti.check, size: IconSizes.inline),
             onPressed: onSave,
           ),
           IconButton(
             key: const ValueKey('edit-cross'),
             tooltip: context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Ti.x, size: 18, color: dangerColor(context)),
+            icon: Icon(
+              Ti.x,
+              size: IconSizes.inline,
+              color: dangerColor(context),
+            ),
             onPressed: onDiscard,
           ),
         ],
@@ -90,7 +101,7 @@ class PencilKey extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         icon: Icon(
           Ti.pencil,
-          size: 18,
+          size: IconSizes.inline,
           color: off
               ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
               : scheme.onSurfaceVariant,
@@ -120,11 +131,19 @@ class InlineText extends StatefulWidget {
     this.style,
     this.placeholder,
     this.quoted = false,
+    this.lockedReason,
+    this.keyboard,
+    this.caps = TextCapitalization.sentences,
   });
 
   final String label;
   final String value;
   final Future<void> Function(String value) onSave;
+
+  /// When set the pencil is greyed and says this instead of editing (a field the server owns, with no server to write to).
+  final String? lockedReason;
+  final TextInputType? keyboard;
+  final TextCapitalization caps;
 
   /// Draws the text between quotation marks, as a quote is read; the marks are not part of what is edited.
   final bool quoted;
@@ -177,13 +196,16 @@ class _InlineTextState extends State<InlineText> {
     final next = _c.text.trim();
     if (next == widget.value.trim()) return _discard();
     setState(() => _busy = true);
+    var keep = false;
     try {
       await widget.onSave(next);
+    } on KeepOpen {
+      keep = true;
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
-          _editing = false;
+          if (!keep) _editing = false;
         });
       }
     }
@@ -216,7 +238,8 @@ class _InlineTextState extends State<InlineText> {
                 child: TextField(
                   controller: _c,
                   focusNode: _focus,
-                  textCapitalization: TextCapitalization.sentences,
+                  textCapitalization: widget.caps,
+                  keyboardType: widget.keyboard,
                   style: style,
                   strutStyle: StrutStyle.fromTextStyle(
                     style,
@@ -277,7 +300,11 @@ class _InlineTextState extends State<InlineText> {
               onDiscard: _discard,
             ),
           )
-        : PencilKey(label: widget.label, onPressed: _begin);
+        : PencilKey(
+            label: widget.label,
+            onPressed: _begin,
+            whyNot: widget.lockedReason,
+          );
     final label = widget.showLabel
         ? Text(
             widget.label,
@@ -392,13 +419,16 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
     if (_busy) return;
     if (_same(_value, widget.saved)) return _discard();
     setState(() => _busy = true);
+    var keep = false;
     try {
       await widget.onSave(_value);
+    } on KeepOpen {
+      keep = true;
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
-          _editing = false;
+          if (!keep) _editing = false;
         });
       }
     }

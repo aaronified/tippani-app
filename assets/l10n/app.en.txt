@@ -1956,3 +1956,5 @@ app.detail.location_hint = e.g. p. 157
 app.detail.language = Language
 app.detail.no_one = No one
 app.detail.who = Who said it
+app.work.server_keeps_this = The server keeps this. Pair the phone to change it.
+app.work.details = Details

@@ -43,6 +43,7 @@ class DetailFrame extends StatelessWidget {
     this.actions = const [],
     required this.children,
     this.onClose,
+    this.bar,
   });
 
   final String title;
@@ -50,6 +51,9 @@ class DetailFrame extends StatelessWidget {
   final List<Widget> actions;
   final List<Widget> children;
   final VoidCallback? onClose;
+
+  /// Stands in for the header while something has the page's attention (a selection, with its own count and actions).
+  final PreferredSizeWidget? bar;
 
   @override
   Widget build(BuildContext context) {
@@ -61,55 +65,58 @@ class DetailFrame extends StatelessWidget {
       backgroundColor: scheme.surface,
       body: Column(
         children: [
-          ColoredBox(
-            color: scheme.surfaceContainerHigh,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
+          if (bar != null)
+            bar!
+          else
+            ColoredBox(
+              color: scheme.surfaceContainerHigh,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, style: theme.textTheme.titleMedium),
-                            if (subtitle != null && subtitle!.isNotEmpty)
-                              Text(
-                                subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: theme.textTheme.titleMedium),
+                              if (subtitle != null && subtitle!.isNotEmpty)
+                                Text(
+                                  subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      ...actions,
-                      IconButton(
-                        tooltip: context.tr('common.action.close.label'),
-                        icon: const Icon(Ti.x),
-                        onPressed:
-                            onClose ?? () => Navigator.of(context).maybePop(),
-                      ),
-                    ],
+                        ...actions,
+                        IconButton(
+                          tooltip: context.tr('common.action.close.label'),
+                          icon: const Icon(Ti.x),
+                          onPressed:
+                              onClose ?? () => Navigator.of(context).maybePop(),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(child: _FadedList(children: children)),
         ],
       ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart' show showDetailSheet;
+
 import '../theme/danger.dart';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -213,14 +215,13 @@ class QuoteMenu {
       case QuoteAction.work:
         final w = work;
         if (w == null) return;
-        await Navigator.of(context).push<Object?>(
-          MaterialPageRoute(
-            builder: (_) => WorkScreen(
-              store: store,
-              workId: w.id,
-              picker: picker,
-              anthologies: anthologies,
-            ),
+        await showDetailSheet<Object?>(
+          context,
+          (_) => WorkScreen(
+            store: store,
+            workId: w.id,
+            picker: picker,
+            anthologies: anthologies,
           ),
         );
         onChanged();

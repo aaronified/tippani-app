@@ -1953,3 +1953,5 @@ app.detail.location_hint = যেমন পৃ. ১৫৭
 app.detail.language = ভাষা
 app.detail.no_one = কেউ না
 app.detail.who = কে বলেছেন
+app.work.server_keeps_this = এটি সার্ভারে থাকে। বদলাতে ফোনটি জোড়া দিন।
+app.work.details = বিবরণ

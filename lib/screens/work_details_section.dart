@@ -19,9 +19,14 @@ class WorkDetailsSection extends StatefulWidget {
     required this.work,
     this.onFilter,
     this.onChanged,
+    this.showOverview = true,
   });
 
   final Work work;
+
+  /// Draws the description, genres and small facts. A page that edits them in rows of its own turns this off and
+  /// leaves the cast here.
+  final bool showOverview;
 
   /// Called after a cast change was written to the server, so the page can fetch the work again and redraw; null
   /// (or no server to write to) leaves the cast read-only.
@@ -268,7 +273,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (d.description.isNotEmpty) ...[
+          if (widget.showOverview && d.description.isNotEmpty) ...[
             Text(
               d.description,
               maxLines: _moreText ? null : 6,
@@ -287,7 +292,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
                 ),
               ),
           ],
-          if (d.genres.isNotEmpty) ...[
+          if (widget.showOverview && d.genres.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -295,7 +300,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
               children: [for (final g in d.genres) Chip(label: Text(g))],
             ),
           ],
-          if (facts.isNotEmpty) ...[
+          if (widget.showOverview && facts.isNotEmpty) ...[
             const SizedBox(height: 8),
             for (final f in facts)
               Padding(

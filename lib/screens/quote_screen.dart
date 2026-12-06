@@ -164,14 +164,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Future<void> _openWork() async {
     final w = _work;
     if (w == null) return;
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => WorkScreen(
-          store: widget.store,
-          workId: w.id,
-          picker: widget.picker,
-        ),
-      ),
+    await showDetailSheet<bool>(
+      context,
+      (_) =>
+          WorkScreen(store: widget.store, workId: w.id, picker: widget.picker),
     );
     await _load();
   }

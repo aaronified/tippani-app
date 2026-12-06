@@ -18,4 +18,4 @@ On a quote in a work the author is shown with a greyed pencil, which says "The a
 
 - `QuoteFormScreen` still exists for adding a quote and for the quote menu's Edit; the popup does not reach it.
 - A quote on its own keeps the app's fields (words, translation, who said it, place, tags, colour, language). The server also holds a kind for a standalone quote (speech, letter, essay, poem, song, proverb) and the occasion, date, recipient and source title that go with it. The phone's quote has none of those columns, so they are not shown here; adding them is a schema and sync change, a separate decision.
-- The Work, Person and Character pages are still full screens; they follow in later steps.
+- The Person and Character pages are still full screens; they follow in later steps.
