@@ -14,6 +14,7 @@ import '../library/quote_chips.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
+import '../people/frame_dialog.dart';
 import '../people/picture.dart';
 import '../theme/app_theme.dart';
 import 'people_console_actions.dart';
@@ -359,15 +360,37 @@ class _PersonScreenState extends State<PersonScreen> {
     }
     final path = await (widget.photos ?? DevicePhotos()).choose();
     if (path == null || !mounted) return;
-    final bytes = await (widget.readBytes ?? (p) => File(p).readAsBytes())(
-      path,
-    );
-    final fileName = path.split(RegExp(r'[\\/]')).last;
+    var bytes = await (widget.readBytes ?? (p) => File(p).readAsBytes())(path);
+    var fileName = path.split(RegExp(r'[\\/]')).last;
+    if (!signature) {
+      // a portrait is shown as a circle: a picture that would be cut is framed first, as on the website
+      if (!mounted) return;
+      final framed = await frameIfNeeded(context, bytes, widget.name);
+      if (framed == null || !mounted) return;
+      if (!identical(framed, bytes)) fileName = 'portrait.png';
+      bytes = framed;
+    }
     await _run(
       (s) => signature
           ? s.uploadSignature(_id, bytes, fileName)
           : s.uploadPortrait(_id, bytes, fileName),
     );
+  }
+
+  /// Moves or resizes the portrait already kept, from the phone's own copy of it, and keeps the result in its place.
+  Future<void> _reframe(String image) async {
+    final file = await _dir?.file(image);
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    final framed = await showFrame(
+      context,
+      bytes: bytes,
+      name: widget.name,
+      reframing: true,
+    );
+    if (framed == null) return;
+    await _run((s) => s.uploadPortrait(_id, framed, 'portrait.png'));
   }
 
   /// Looks for a signature, shows what was found and keeps it only when the reader accepts it.
@@ -645,6 +668,8 @@ class _PersonScreenState extends State<PersonScreen> {
                   });
                 case 'portrait':
                   _choose(signature: false);
+                case 'reframe':
+                  _reframe(p.image);
                 case 'noportrait':
                   _run((s) => s.clearPortrait(_id));
                 case 'lookupsignature':
@@ -672,6 +697,11 @@ class _PersonScreenState extends State<PersonScreen> {
                 value: 'portrait',
                 child: Text(context.tr('app.person.choose_a_portrait')),
               ),
+              if (p.image.isNotEmpty)
+                PopupMenuItem(
+                  value: 'reframe',
+                  child: Text(context.tr('frame.reframe.label')),
+                ),
               if (p.image.isNotEmpty)
                 PopupMenuItem(
                   value: 'noportrait',
@@ -1200,15 +1230,42 @@ class _CharacterScreenState extends State<CharacterScreen> {
     }
     final path = await (widget.photos ?? DevicePhotos()).choose();
     if (path == null || !mounted) return;
-    final bytes = await File(path).readAsBytes();
+    final read = await File(path).readAsBytes();
     if (!mounted) return;
+    final bytes = await frameIfNeeded(context, read, ch.name);
+    if (bytes == null || !mounted) return;
     if (await consoleCall(
       context,
       () => c.uploadCharacterImage(
         ch.id,
         bytes,
-        path.split(RegExp(r'[\\/]')).last,
+        identical(bytes, read)
+            ? path.split(RegExp(r'[\\/]')).last
+            : 'character.png',
       ),
+    )) {
+      await _afterChange();
+    }
+  }
+
+  /// Moves or resizes the picture already kept, from the phone's own copy of it, and keeps the result in its place.
+  Future<void> _reframe() async {
+    final c = _console, ch = _c;
+    if (c == null || ch == null || ch.image.isEmpty) return;
+    final file = await _dir?.file(ch.image);
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    final framed = await showFrame(
+      context,
+      bytes: bytes,
+      name: ch.name,
+      reframing: true,
+    );
+    if (framed == null || !mounted) return;
+    if (await consoleCall(
+      context,
+      () => c.uploadCharacterImage(ch.id, framed, 'character.png'),
     )) {
       await _afterChange();
     }
@@ -1425,6 +1482,8 @@ class _CharacterScreenState extends State<CharacterScreen> {
                   _names();
                 case 'picture':
                   _picture();
+                case 'reframe':
+                  _reframe();
                 case 'nopicture':
                   _noPicture();
                 case 'addwork':
@@ -1446,6 +1505,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 value: 'picture',
                 child: Text(context.tr('anthologies.front.cover.choose')),
               ),
+              if (c.image.isNotEmpty)
+                PopupMenuItem(
+                  value: 'reframe',
+                  child: Text(context.tr('frame.reframe.label')),
+                ),
               if (c.image.isNotEmpty)
                 PopupMenuItem(
                   value: 'nopicture',

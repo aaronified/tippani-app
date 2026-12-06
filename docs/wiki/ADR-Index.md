@@ -98,5 +98,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0067](ADR-0067-A-Link-Wears-Its-Providers-Bundled-Mark.md): A link wears its provider's mark, and the mark ships with the app
 - [ADR-0068](ADR-0068-Translate-Is-A-Press-On-The-Quote-And-The-Server-Does-The-Work.md): Translate is a press on the quote, and the server does the work
 - [ADR-0069](ADR-0069-The-Share-Screen-Shows-The-Picture-First-And-Pins-Its-Actions.md): The share screen shows the picture first and pins its actions
+- [ADR-0070](ADR-0070-A-Face-Is-Framed-On-The-Phone-Before-It-Is-Sent.md): A face is framed on the phone before it is sent
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
