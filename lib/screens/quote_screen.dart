@@ -414,7 +414,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
               children: [
                 Container(
                   width: 4,
-                  margin: const EdgeInsets.only(top: 6, bottom: 6),
                   decoration: BoxDecoration(
                     color: quoteColour(q.color),
                     borderRadius: BorderRadius.circular(2),
