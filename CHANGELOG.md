@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Kinds in the quote form: Adding or editing a quote that belongs to no work asks what kind it is (speech, letter, essay, poem, song, proverb or other) and then only the fields that kind has. What you typed for another kind stays, so changing the kind by mistake loses nothing.
 - Translate a quote: When your server offers it, a quote with no translation shows a Translate button under its Translation row. The translation is made by your own server only when you press, is kept with the quote, and can be edited. Admins switch it on in Settings > Server > Translation; it is off by default and needs a translation engine installed on the server.
 
 ### Changed
