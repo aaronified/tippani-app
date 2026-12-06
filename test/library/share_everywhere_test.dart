@@ -65,7 +65,7 @@ void main() {
 
   /// The one screen: its title, its format row, and (for words) the text box.
   void expectTheShareScreen() {
-    expect(find.text('Format'), findsOneWidget);
+    expect(find.text('Plain text'), findsOneWidget);
     expect(find.text('Plain text'), findsOneWidget);
     expect(find.text('Markdown'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Share'), findsOneWidget);
@@ -121,7 +121,7 @@ void main() {
       await tester.tap(find.text('Markdown'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilledButton, 'Copy'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect(picker.saved.keys.single, endsWith('.md'));
       expect(String.fromCharCodes(picker.saved.values.single), contains('> '));
@@ -272,10 +272,16 @@ void main() {
     bool enabled(WidgetTester tester, String label) =>
         tester
             .widget<ButtonStyleButton>(
-              find.ancestor(
-                of: find.text(label),
-                matching: find.bySubtype<ButtonStyleButton>(),
-              ),
+              // Save is a glyph with a tooltip; the others carry their word
+              label == 'Save'
+                  ? find.ancestor(
+                      of: find.byTooltip('Save'),
+                      matching: find.bySubtype<ButtonStyleButton>(),
+                    )
+                  : find.ancestor(
+                      of: find.text(label),
+                      matching: find.bySubtype<ButtonStyleButton>(),
+                    ),
             )
             .onPressed !=
         null;

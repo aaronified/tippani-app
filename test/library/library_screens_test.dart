@@ -523,7 +523,7 @@ void main() {
       await open(tester);
       await openShare(tester);
       expect(find.text('There are no quotes to export yet.'), findsOneWidget);
-      expect(find.text('Format'), findsNothing);
+      expect(find.text('Plain text'), findsNothing);
     });
 
     testWidgets('Share opens the share screen on every quote, and Markdown is '
@@ -536,7 +536,7 @@ void main() {
         },
       );
       await openShare(tester);
-      expect(find.text('Format'), findsOneWidget);
+      expect(find.text('Markdown'), findsOneWidget);
       expect(
         find.text('Tippani quotes · 1 quote'),
         findsOneWidget,
@@ -561,7 +561,8 @@ void main() {
       );
       await openShare(tester);
       await tapText(tester, 'Markdown');
-      await tapText(tester, 'Save');
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
       expect(picker.saved.keys, ['tippani-library.md']);
       expect(picker.saved.values.single, contains('type: quotes'));
       expect(find.text('Saved.'), findsOneWidget);
@@ -611,10 +612,11 @@ void main() {
         await tester.tap(find.byType(PopupMenuButton<String>));
         await tester.pumpAndSettle();
         await tapText(tester, 'Share');
-        expect(find.text('Format'), findsOneWidget);
+        expect(find.text('Markdown'), findsOneWidget);
         expect(find.text('A/B: C · 1 quote'), findsOneWidget);
         await tapText(tester, 'Markdown');
-        await tapText(tester, 'Save');
+        await tester.tap(find.byTooltip('Save'));
+        await tester.pumpAndSettle();
         expect(picker.saved.keys, ['tippani-A-B- C.md']);
         expect(picker.saved.values.single, contains('> mine'));
         expect(picker.saved.values.single, isNot(contains('not mine')));

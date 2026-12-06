@@ -179,7 +179,7 @@ void main() {
       expect(find.text('Share picture'), findsNothing);
       await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
-      expect(find.text('Format'), findsOneWidget);
+      expect(find.text('Plain text'), findsOneWidget);
       expect(find.text('Include'), findsOneWidget);
     });
 

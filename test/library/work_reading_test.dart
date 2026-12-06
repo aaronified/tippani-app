@@ -253,7 +253,7 @@ void main() {
         await tester.tap(find.byTooltip('Share all'));
         await tester.pumpAndSettle();
         // the one share screen, with the switches this page had
-        expect(find.text('Format'), findsOneWidget);
+        expect(find.text('Plain text'), findsOneWidget);
         await tester.tap(find.widgetWithText(FilledButton, 'Share'));
         await tester.pumpAndSettle();
         expect(sharer.texts.single, startsWith('Walden — Thoreau'));

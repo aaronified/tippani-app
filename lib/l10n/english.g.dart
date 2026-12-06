@@ -1687,6 +1687,7 @@ const Map<String, String> englishTokens = {
   'app.share.material': 'Material',
   'app.share.n_kb': '{n} KB',
   'app.share.picture_copied': 'Picture copied.',
+  'app.share.png_wide': 'PNG · {n} px wide',
   'app.share.puts_the_credited_person_s_signature': 'Puts the credited person\'s signature in the picture\'s bottom right corner.',
   'app.share.save_picture': 'Save picture',
   'app.share.saved': 'Saved.',

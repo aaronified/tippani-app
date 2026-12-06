@@ -18,6 +18,8 @@ import '../share/sharer.dart';
 import 'quote_card.dart' show captureCard;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../detail/pickers.dart' show pickOne;
+import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
@@ -480,158 +482,281 @@ class _ShareScreenState extends State<ShareScreen> {
   ShareFace? get _signatureFace =>
       !_creditOn || _useCharacters ? null : _people.signature;
 
+  /// Below this width the picture sits above its options; at or past it the picture stands beside them.
+  static const double _wide = 720;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final picture = _format == ShareFormat.picture;
     final book = _format == ShareFormat.epub;
     final look = _look ?? theme.brightness;
-    // Markdown of several quotes is Tippani's import file: it keeps everything, so there is nothing to switch
-    final keepsAll = _subject is QuotesShare && _format == ShareFormat.markdown;
-    final fetching = _fetching.contains(_format);
+    final summary = _subject.summary.isEmpty
+        ? ''
+        : '${_subject.title} · ${_subject.summary}';
     return Scaffold(
-      appBar: ShellAppBar(title: Text(context.tr('common.action.share.label'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: ShellAppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.tr('common.action.share.label')),
+            if (summary.isNotEmpty)
+              Text(
+                summary,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
+      ),
+      // THE PICTURE IS THE FIRST THING ON SCREEN AND THE ACTIONS NEVER SCROLL AWAY (the share mockup): the formats are
+      // one row, the body scrolls, and Share / Copy / Save are pinned under it.
+      body: Column(
         children: [
-          if (_subject.summary.isNotEmpty) ...[
-            Text(
-              '${_subject.title} · ${_subject.summary}',
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 16),
-          ],
-          Text(
-            context.tr('app.share.format'),
-            style: theme.textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final f in _subject.formats)
-                ChoiceChip(
-                  label: Text(context.tr(f.label)),
-                  selected: _format == f,
-                  onSelected: (_) => _choose(f),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (keepsAll) ...[
-            Text(context.tr('app.share.the_file_keeps_everything')),
-            const SizedBox(height: 16),
-          ] else if (_shownFields.isNotEmpty) ...[
-            Text(
-              context.tr('app.share.include'),
-              style: theme.textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: EdgeFadeRow(
               children: [
-                for (final f in _shownFields)
-                  FilterChip(
+                for (final f in _subject.formats)
+                  ChoiceChip(
                     label: Text(context.tr(f.label)),
-                    selected: _on.contains(f.id),
-                    onSelected: (v) => _rebuild(() {
-                      _on = {..._on};
-                      v ? _on.add(f.id) : _on.remove(f.id);
-                    }),
+                    selected: _format == f,
+                    onSelected: (_) => _choose(f),
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-          ],
-          if (picture) ...[
-            Row(
-              children: [
-                Text(
-                  context.tr('app.share.look'),
-                  style: theme.textTheme.labelLarge,
+          ),
+          Expanded(
+            child: picture
+                ? LayoutBuilder(
+                    builder: (context, box) => box.maxWidth >= _wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 46,
+                                child: ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    8,
+                                    12,
+                                  ),
+                                  children: [_stage(theme, look)],
+                                ),
+                              ),
+                              Expanded(
+                                flex: 54,
+                                child: ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    0,
+                                    16,
+                                    12,
+                                  ),
+                                  children: [_tune(theme, look)],
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            children: [
+                              _stage(theme, look),
+                              const SizedBox(height: 12),
+                              _tune(theme, look),
+                            ],
+                          ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    children: book ? _bookBody(theme) : _textBody(theme),
+                  ),
+          ),
+          _bar(context, picture: picture, book: book),
+        ],
+      ),
+    );
+  }
+
+  /// The picture on a tinted stage, with what the file will be.
+  Widget _stage(ThemeData theme, Brightness look) {
+    final scheme = theme.colorScheme;
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: RepaintBoundary(
+                  key: _cardKey,
+                  child: SharePicture(
+                    quote: _quote!,
+                    work: _work,
+                    on: _on,
+                    dark: look == Brightness.dark,
+                    material: _material,
+                    tint: _tint,
+                    faces: _faces,
+                    facesInMeta: _screenWork,
+                    backdrop: _backdrop,
+                    swap: _swap,
+                    signature: _signature ? _signatureFace : null,
+                  ),
                 ),
-                const SizedBox(width: 12),
-                SegmentedButton<Brightness>(
-                  segments: [
-                    ButtonSegment(
-                      value: Brightness.light,
-                      label: Text(context.tr('share.image.theme.light.label')),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            context.tr('app.share.png_wide', {
+              'n': (shareWidth * shareScale).round(),
+            }),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The picture's options: what it says, then look, material, faces and the toggles.
+  Widget _tune(ThemeData theme, Brightness look) {
+    Widget row(String label, Widget control) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: control,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row(
+            context.tr('app.share.look'),
+            SegmentedButton<Brightness>(
+              segments: [
+                ButtonSegment(
+                  value: Brightness.light,
+                  label: Text(context.tr('share.image.theme.light.label')),
+                ),
+                ButtonSegment(
+                  value: Brightness.dark,
+                  label: Text(context.tr('share.image.theme.dark.label')),
+                ),
+              ],
+              selected: {look},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) {
+                setState(() => _look = s.single);
+                _remember();
+              },
+            ),
+          ),
+          row(
+            context.tr('app.share.material'),
+            Builder(
+              builder: (anchor) => OutlinedButton(
+                key: const ValueKey('share-material'),
+                onPressed: () async {
+                  final v = await pickOne(
+                    anchor,
+                    title: context.tr('app.share.material'),
+                    options: [for (final m in ShareMaterial.values) m.label],
+                    current: _material.label,
+                  );
+                  if (v == null || v.isEmpty || !mounted) return;
+                  setState(
+                    () => _material = ShareMaterial.values.firstWhere(
+                      (m) => m.label == v,
                     ),
-                    ButtonSegment(
-                      value: Brightness.dark,
-                      label: Text(context.tr('share.image.theme.dark.label')),
-                    ),
+                  );
+                  _remember();
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_material.label),
+                    const SizedBox(width: 8),
+                    const Icon(Ti.chevronDown, size: 16),
                   ],
-                  selected: {look},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) {
-                    setState(() => _look = s.single);
-                    _remember();
-                  },
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text(
-                  context.tr('app.share.material'),
-                  style: theme.textTheme.labelLarge,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<ShareMaterial>(
-                    icon: const Icon(Ti.chevronDown),
-                    initialValue: _material,
-                    isExpanded: true,
-                    items: [
-                      for (final m in ShareMaterial.values)
-                        DropdownMenuItem(value: m, child: Text(m.label)),
-                    ],
-                    onChanged: (m) {
-                      if (m == null) return;
-                      setState(() => _material = m);
-                      _remember();
-                    },
+          ),
+          if (_people.faces.isNotEmpty && _people.characterFaces.isNotEmpty)
+            row(
+              context.tr('share.image.facekind.info.title'),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(context.tr('common.field.actor.label')),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_people.faces.isNotEmpty &&
-                _people.characterFaces.isNotEmpty) ...[
-              Row(
-                children: [
-                  Text(
-                    context.tr('share.image.facekind.info.title'),
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  const SizedBox(width: 12),
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(context.tr('common.field.actor.label')),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(context.tr('common.field.character.label')),
-                      ),
-                    ],
-                    selected: {_characters},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (s) {
-                      setState(() => _characters = s.single);
-                      _remember();
-                    },
+                  ButtonSegment(
+                    value: true,
+                    label: Text(context.tr('common.field.character.label')),
                   ),
                 ],
+                selected: {_characters},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) {
+                  setState(() => _characters = s.single);
+                  _remember();
+                },
               ),
-              const SizedBox(height: 12),
-            ],
-            Wrap(
+            ),
+          if (_shownFields.isNotEmpty) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Text(
+                context.tr('app.share.include'),
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+            _includeChips(),
+          ],
+          const Divider(height: 16),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
@@ -682,144 +807,169 @@ class _ShareScreenState extends State<ShareScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: RepaintBoundary(
-                    key: _cardKey,
-                    child: SharePicture(
-                      quote: _quote!,
-                      work: _work,
-                      on: _on,
-                      dark: look == Brightness.dark,
-                      material: _material,
-                      tint: _tint,
-                      faces: _faces,
-                      facesInMeta: _screenWork,
-                      backdrop: _backdrop,
-                      swap: _swap,
-                      signature: _signature ? _signatureFace : null,
-                    ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _includeChips() => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      for (final f in _shownFields)
+        FilterChip(
+          label: Text(context.tr(f.label)),
+          selected: _on.contains(f.id),
+          onSelected: (v) => _rebuild(() {
+            _on = {..._on};
+            v ? _on.add(f.id) : _on.remove(f.id);
+          }),
+        ),
+    ],
+  );
+
+  /// An anthology's EPUB: the file that was made, or what is wrong.
+  List<Widget> _bookBody(ThemeData theme) => [
+    if (_fetching.contains(_format))
+      const Center(child: CircularProgressIndicator())
+    else if (_problem != null)
+      Text(context.tr(_problem!))
+    else if (_book != null)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Ti.fileText),
+        title: Text(_book!.name),
+        subtitle: Text(
+          context.tr('app.share.n_kb', {
+            'n': (_book!.bytes.length / 1024).ceil(),
+          }),
+        ),
+      ),
+  ];
+
+  /// The words that will be sent, with the parts that can be switched on and off.
+  List<Widget> _textBody(ThemeData theme) {
+    // Markdown of several quotes is Tippani's import file: it keeps everything, so there is nothing to switch
+    final keepsAll = _subject is QuotesShare && _format == ShareFormat.markdown;
+    return [
+      if (keepsAll) ...[
+        Text(context.tr('app.share.the_file_keeps_everything')),
+        const SizedBox(height: 16),
+      ] else if (_shownFields.isNotEmpty) ...[
+        Text(
+          context.tr('app.share.include'),
+          style: theme.textTheme.labelLarge,
+        ),
+        const SizedBox(height: 8),
+        _includeChips(),
+        const SizedBox(height: 16),
+      ],
+      if (_fetching.contains(_format))
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: LinearProgressIndicator(),
+        ),
+      if (_problem != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(context.tr(_problem!)),
+        ),
+      TextField(
+        textCapitalization: TextCapitalization.sentences,
+        controller: _text,
+        minLines: 8,
+        maxLines: 18,
+        decoration: InputDecoration(
+          labelText: context.tr('app.share.the_text'),
+          helperText: context.tr('app.share.you_can_edit_it_before_sending'),
+          alignLabelWithHint: true,
+        ),
+      ),
+    ];
+  }
+
+  /// Share, Copy and Save, pinned under the body. Nothing to send while the server's file is on its way, after it
+  /// refused, or with the box emptied: an empty Share would send nothing and an empty Save would write an empty file
+  /// and say it saved.
+  Widget _bar(
+    BuildContext context, {
+    required bool picture,
+    required bool book,
+  }) {
+    Widget bar(
+      bool ready,
+      VoidCallback share,
+      VoidCallback? copy,
+      VoidCallback save,
+      String saveTip,
+      String copyTip,
+    ) => Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: ready ? share : null,
+                  icon: const Icon(Ti.share2),
+                  label: Text(context.tr('common.action.share.label')),
+                ),
+              ),
+              if (copy != null) ...[
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: copyTip,
+                  child: FilledButton.tonalIcon(
+                    onPressed: ready ? copy : null,
+                    icon: const Icon(Ti.copy),
+                    label: Text(context.tr('common.action.copy.label')),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _busy ? null : _sharePicture,
-                  icon: const Icon(Ti.share2),
-                  label: Text(context.tr('common.action.share.label')),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _copyPicture,
-                  icon: const Icon(Ti.copy),
-                  label: Text(context.tr('app.share.copy_picture')),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _savePicture,
-                  icon: const Icon(Ti.deviceFloppy),
-                  label: Text(context.tr('app.share.save_picture')),
-                ),
               ],
-            ),
-          ] else if (book) ...[
-            if (fetching)
-              const Center(child: CircularProgressIndicator())
-            else if (_problem != null)
-              Text(context.tr(_problem!))
-            else if (_book != null)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Ti.fileText),
-                title: Text(_book!.name),
-                subtitle: Text(
-                  context.tr('app.share.n_kb', {
-                    'n': (_book!.bytes.length / 1024).ceil(),
-                  }),
-                ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: saveTip,
+                onPressed: ready ? save : null,
+                icon: const Icon(Ti.deviceFloppy),
               ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _book == null ? null : _shareBook,
-                  icon: const Icon(Ti.share2),
-                  label: Text(context.tr('common.action.share.label')),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _book == null ? null : _saveBook,
-                  icon: const Icon(Ti.deviceFloppy),
-                  label: Text(context.tr('common.action.save.label')),
-                ),
-              ],
-            ),
-          ] else ...[
-            if (fetching)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: LinearProgressIndicator(),
-              ),
-            if (_problem != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(context.tr(_problem!)),
-              ),
-            TextField(
-              textCapitalization: TextCapitalization.sentences,
-              controller: _text,
-              minLines: 6,
-              maxLines: 14,
-              decoration: InputDecoration(
-                labelText: context.tr('app.share.the_text'),
-                helperText: context.tr(
-                  'app.share.you_can_edit_it_before_sending',
-                ),
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Nothing to send while the server's file is on its way, after it refused, or with the box emptied:
-            // an empty Share would send nothing and an empty Save would write an empty file and say it saved.
-            ListenableBuilder(
-              listenable: _text,
-              builder: (context, _) {
-                final ready = !fetching && _text.text.trim().isNotEmpty;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: ready ? _shareText : null,
-                      icon: const Icon(Ti.share2),
-                      label: Text(context.tr('common.action.share.label')),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: ready ? _copy : null,
-                      icon: const Icon(Ti.copy),
-                      label: Text(context.tr('common.action.copy.label')),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: ready ? _saveText : null,
-                      icon: const Icon(Ti.deviceFloppy),
-                      label: Text(context.tr('common.action.save.label')),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picture) {
+      return bar(
+        !_busy,
+        _sharePicture,
+        _copyPicture,
+        _savePicture,
+        context.tr('app.share.save_picture'),
+        context.tr('app.share.copy_picture'),
+      );
+    }
+    if (book) {
+      return bar(
+        _book != null,
+        _shareBook,
+        null,
+        _saveBook,
+        context.tr('common.action.save.label'),
+        '',
+      );
+    }
+    return ListenableBuilder(
+      listenable: _text,
+      builder: (context, _) => bar(
+        !_fetching.contains(_format) && _text.text.trim().isNotEmpty,
+        _shareText,
+        _copy,
+        _saveText,
+        context.tr('common.action.save.label'),
+        context.tr('common.action.copy.label'),
       ),
     );
   }

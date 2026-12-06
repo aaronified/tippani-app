@@ -1971,3 +1971,4 @@ app.detail.translating = অনুবাদ হচ্ছে…
 app.detail.translate_busy = অনুবাদক ব্যস্ত। একটু পরে আবার চেষ্টা করুন।
 app.detail.translate_pair = এই জোড়া ভাষার অনুবাদ নেই।
 app.detail.translate_failed = এই উদ্ধৃতি অনুবাদ করা গেল না।
+app.share.png_wide = PNG · {n} পিক্সেল চওড়া
