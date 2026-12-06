@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'account/account_service.dart';
 import 'account/preferences.dart';
 import 'app_controller.dart';
+import 'translate/translate_service.dart';
 import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
 import 'harness/harness.dart';
@@ -66,6 +67,12 @@ class _TippaniAppState extends State<TippaniApp> {
 
   AppController get controller => widget.controller;
   Harness get harness => widget.harness;
+
+  late final _translate = TranslateService.forServer(
+    paired: () => controller.paired,
+    capabilities: () => controller.check?.capabilities,
+    withClient: controller.withClient,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +166,10 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                     .listen
                                                                     ?.abs,
                                                               ),
-                                                          child: child!,
+                                                          child: TranslateScope(
+                                                            service: _translate,
+                                                            child: child!,
+                                                          ),
                                                         ),
                                                       ),
                                                     ),

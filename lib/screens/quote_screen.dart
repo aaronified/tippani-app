@@ -24,6 +24,8 @@ import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme/icon_sizes.dart';
+import '../translate/translate_service.dart';
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
 import '../detail/pickers.dart';
@@ -606,6 +608,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 stacked: true,
                 onSave: (v) => _save((q) => q.toDraft(translation: v)),
               ),
+              if (q.translation.trim().isEmpty)
+                _TranslateButton(
+                  text: q.text,
+                  language: q.language,
+                  onTranslated: (t) => _save((q) => q.toDraft(translation: t)),
+                ),
               if (q.workId == null)
                 ..._kindRows(context, q)
               else
@@ -811,6 +819,76 @@ class _Labelled extends StatelessWidget {
         ),
         child,
       ],
+    );
+  }
+}
+
+/// Asks the server to translate the quote, only when a reader presses it and only where the server offers it. The
+/// answer becomes the quote's own translation, so it is kept, synced and editable like one typed by hand.
+class _TranslateButton extends StatefulWidget {
+  const _TranslateButton({
+    required this.text,
+    required this.language,
+    required this.onTranslated,
+  });
+
+  final String text;
+  final String language;
+  final Future<void> Function(String translation) onTranslated;
+
+  @override
+  State<_TranslateButton> createState() => _TranslateButtonState();
+}
+
+class _TranslateButtonState extends State<_TranslateButton> {
+  bool _running = false;
+
+  Future<void> _press(TranslateService service, String from, String to) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final tr = context.tr;
+    setState(() => _running = true);
+    String? problem;
+    try {
+      final out = await service.translate(widget.text, from, to);
+      await widget.onTranslated(out);
+    } on TranslateException catch (e) {
+      problem = tr(switch (e.failure) {
+        TranslateFailure.busy => 'app.detail.translate_busy',
+        TranslateFailure.pairUnavailable => 'app.detail.translate_pair',
+        _ => 'app.detail.translate_failed',
+      });
+    }
+    if (mounted) setState(() => _running = false);
+    if (problem != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(problem)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = TranslateScope.of(context);
+    final from = languageCode(widget.language);
+    if (service == null || !service.offered() || from == null) {
+      return const SizedBox.shrink();
+    }
+    final to = targetLanguage(from, L10nScope.of(context)?.code ?? 'en');
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: TextButton.icon(
+          key: const ValueKey('quote-translate'),
+          onPressed: _running ? null : () => _press(service, from, to),
+          icon: const Icon(Ti.language, size: IconSizes.inline),
+          label: Text(
+            context.tr(
+              _running ? 'app.detail.translating' : 'app.detail.translate',
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

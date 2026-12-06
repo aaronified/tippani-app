@@ -61,6 +61,10 @@ class FakeServer {
   /// The log lines the server holds, newest first.
   final logLines = <Map<String, Object?>>[];
 
+  /// Whether an engine is installed on the stand-in server, and whether its admin switched it on.
+  bool translateInstalled = true;
+  bool translateOn = false;
+
   final requests = <http.Request>[];
 
   // ---- the library routes (POST /books, /movies, /annotations, /dialogues, /quotes) --------------------
@@ -1303,6 +1307,19 @@ class FakeServer {
         deleted.add('$route/$id');
         return _json({'ok': true});
       }
+    }
+    // the server's translation engine (Tippani ADR-0948): installed or not, and the admin's switch
+    if (path == '/admin/translate') {
+      if (r.method == 'PUT') {
+        if (!translateInstalled) return _json({'error': 'none'}, 409);
+        translateOn = (jsonDecode(r.body) as Map)['enabled'] == true;
+        if (translateOn) {
+          features.add('translate');
+        } else {
+          features.remove('translate');
+        }
+      }
+      return _json({'installed': translateInstalled, 'enabled': translateOn});
     }
     if (r.method == 'GET' && path == '/auth/me') {
       return _json({

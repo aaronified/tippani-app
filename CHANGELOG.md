@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Translate a quote: When your server offers it, a quote with no translation shows a Translate button under its Translation row. The translation is made by your own server only when you press, is kept with the quote, and can be edited. Admins switch it on in Settings > Server > Translation; it is off by default and needs a translation engine installed on the server.
+
 ### Changed
 
 - Links wear their site's mark: A link to IMDb, TMDB, TheTVDB, Letterboxd, IGDB, Wikipedia, Fandom, Wikidata, Wikimedia, Open Library, Google Books or Amazon shows that site's mark beside its name, on a work, a person and a character. The marks are bundled, so the app contacts no site to draw them. Any other address keeps the plain link glyph. A work's links now also show as chips under its details.
