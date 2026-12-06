@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-06
+
 ### Fixed
 
 - The quote popup matches its design: The header is tinted, cards and captions share one left edge, Character and Author are chips under their captions, Copy, Share and Read aloud are three equal tiles with More for the rest, the note and the "Show where it comes from" door are cards, the work has a From card, and values sit at the right of their rows.
