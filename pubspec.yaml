@@ -82,6 +82,7 @@ flutter:
     - assets/tessdata_config.json
     - assets/tessdata/
     - assets/share/
+    - assets/provider_marks/
     - assets/l10n/
     - assets/textures/
     - assets/fonts/tabler/LICENSE

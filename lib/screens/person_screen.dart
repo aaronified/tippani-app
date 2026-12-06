@@ -5,9 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
+import '../detail/link_chips.dart';
 import '../theme/danger.dart';
-
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api/server_call.dart';
 import '../capture/photo_source.dart';
@@ -138,29 +137,7 @@ class _Parts {
     );
   }
 
-  static Widget links(BuildContext context, String text) {
-    final links = parseLinks(text);
-    if (links.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          for (final l in links)
-            ActionChip(
-              avatar: const Icon(Ti.externalLink, size: IconSizes.inline),
-              label: Text(l.label),
-              tooltip: l.url,
-              onPressed: () => launchUrl(
-                Uri.parse(l.url),
-                mode: LaunchMode.externalApplication,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  static Widget links(BuildContext context, String text) => LinkChips(text);
 
   /// The other spellings. With [onSplit] each is pressable, to make it a record of its own.
   static Widget aliases(

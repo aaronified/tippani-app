@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
+import '../detail/link_chips.dart';
 import '../detail/pickers.dart';
 import '../library/bulk_ops.dart' show WorkAsDraft;
 
@@ -1122,6 +1123,11 @@ class _WorkScreenState extends State<WorkScreen> {
                 ),
               ),
               SurfaceCard(child: Column(children: _detailRows(context, w))),
+              if ((_record?['links'] as String?)?.trim().isNotEmpty ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: LinkChips(_record!['links'] as String),
+                ),
               WorkDetailsSection(
                 showOverview: false,
                 work: w,

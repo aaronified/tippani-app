@@ -95,6 +95,7 @@ Tippani is three repositories.
 - **[Tabler Icons](https://tabler.io/icons)** by Paweł Kuna (MIT): every icon in the app. The licence is in
   [assets/fonts/tabler/LICENSE](assets/fonts/tabler/LICENSE), and the app lists it under Settings, in the version line at the bottom.
   `assets/fonts/tabler/*.ttf` hold only the icons the app draws.
+- The marks beside links to IMDb, TMDB, Letterboxd, IGDB, Wikipedia, Fandom, Wikidata, Wikimedia, Open Library and Google Books are from [Simple Icons](https://simpleicons.org) (CC0-1.0). The Amazon mark is the letterform from [Font Awesome Free 6.7.2](https://fontawesome.com) by @fontawesome, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: the smile was removed.
 - Inter, Source Serif 4, Newsreader and the other faces are under the SIL Open Font Licence, with their licences beside them.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0) for text recognition.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0, with the MIT onnxruntime inside it) runs Tippani's own speech model, [OpenAI Whisper](https://github.com/openai/whisper) (MIT; its Hugging Face card says Apache-2.0), with the [Silero VAD](https://github.com/snakers4/silero-vad) voice detector (MIT). The model is downloaded from your Tippani server, not shipped in the app. The licence texts are in [assets/licences](assets/licences) and in Settings.
