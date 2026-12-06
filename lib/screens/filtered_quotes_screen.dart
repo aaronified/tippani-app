@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart' show showDetailSheet;
+
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
@@ -102,14 +104,13 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
                       onChanged: _load,
                     ),
                     onTap: () async {
-                      await Navigator.of(context).push<Object?>(
-                        MaterialPageRoute(
-                          builder: (_) => QuoteScreen(
-                            store: widget.store,
-                            quoteId: q.id,
-                            picker: widget.picker,
-                            anthologies: widget.anthologies,
-                          ),
+                      await showDetailSheet<Object?>(
+                        context,
+                        (_) => QuoteScreen(
+                          store: widget.store,
+                          quoteId: q.id,
+                          picker: widget.picker,
+                          anthologies: widget.anthologies,
                         ),
                       );
                       await _load();

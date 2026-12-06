@@ -1,0 +1,457 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../l10n/l10n.dart';
+import '../theme/danger.dart';
+import '../theme/tabler.dart';
+
+/// Tall enough for the tick and cross, so the pencil they replace takes the same room and nothing below moves.
+const double _keyHeight = 40;
+
+/// The pair that ends an edit: a tick that confirms and a cross that discards.
+///
+/// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
+/// that looks ready when nothing has changed does not teach the reader to stop looking at it. The cross is always the
+/// danger colour, because it is the half that throws something away; it does not wait for a change to say so.
+class EditKeys extends StatelessWidget {
+  const EditKeys({
+    super.key,
+    required this.label,
+    required this.armed,
+    required this.onSave,
+    required this.onDiscard,
+  });
+
+  /// What is being edited, for the buttons' names ("Save translation").
+  final String label;
+  final bool armed;
+  final VoidCallback onSave;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: _keyHeight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton.outlined(
+            key: const ValueKey('edit-tick'),
+            tooltip: context.tr('app.detail.save_x', {'x': label}),
+            visualDensity: VisualDensity.compact,
+            style: armed
+                ? IconButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    side: BorderSide.none,
+                  )
+                : null,
+            icon: const Icon(Ti.check, size: 18),
+            onPressed: onSave,
+          ),
+          IconButton(
+            key: const ValueKey('edit-cross'),
+            tooltip: context.tr('app.detail.discard_x', {'x': label}),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Ti.x, size: 18, color: dangerColor(context)),
+            onPressed: onDiscard,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The pencil beside a value. [enabled] false greys it and, when pressed, says why in [whyNot] instead of doing
+/// nothing in silence.
+class PencilKey extends StatelessWidget {
+  const PencilKey({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.whyNot,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  /// When set the pencil is greyed and pressing it shows this as a message.
+  final String? whyNot;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final off = whyNot != null;
+    return SizedBox(
+      height: _keyHeight,
+      child: IconButton(
+        tooltip: off ? whyNot : context.tr('app.detail.edit_x', {'x': label}),
+        visualDensity: VisualDensity.compact,
+        icon: Icon(
+          Ti.pencil,
+          size: 18,
+          color: off
+              ? scheme.onSurfaceVariant.withValues(alpha: 0.4)
+              : scheme.onSurfaceVariant,
+        ),
+        onPressed: off
+            ? () => ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(SnackBar(content: Text(whyNot!)))
+            : onPressed,
+      ),
+    );
+  }
+}
+
+/// A field whose own text becomes the editor: the pencil turns the words where they stand into a text box with no box
+/// around it, so nothing around them moves, and the tick and cross take the pencil's place. Enter saves a one-line
+/// field, Escape discards, and the tick lights once the text differs.
+class InlineText extends StatefulWidget {
+  const InlineText({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onSave,
+    this.multiline = false,
+    this.stacked = false,
+    this.showLabel = true,
+    this.style,
+    this.placeholder,
+    this.quoted = false,
+  });
+
+  final String label;
+  final String value;
+  final Future<void> Function(String value) onSave;
+
+  /// Draws the text between quotation marks, as a quote is read; the marks are not part of what is edited.
+  final bool quoted;
+  final bool multiline;
+
+  /// The label sits above the text (for long text) instead of beside it.
+  final bool stacked;
+  final bool showLabel;
+  final TextStyle? style;
+
+  /// What an empty field says; defaults to "not said".
+  final String? placeholder;
+
+  @override
+  State<InlineText> createState() => _InlineTextState();
+}
+
+class _InlineTextState extends State<InlineText> {
+  late final _c = TextEditingController(text: widget.value);
+  final _focus = FocusNode();
+  bool _editing = false;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(InlineText old) {
+    super.didUpdateWidget(old);
+    if (!_editing && old.value != widget.value) _c.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _begin() {
+    setState(() => _editing = true);
+    _c.selection = TextSelection.collapsed(offset: _c.text.length);
+    _focus.requestFocus();
+  }
+
+  void _discard() {
+    _c.text = widget.value;
+    setState(() => _editing = false);
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final next = _c.text.trim();
+    if (next == widget.value.trim()) return _discard();
+    setState(() => _busy = true);
+    try {
+      await widget.onSave(next);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _editing = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = widget.style ?? theme.textTheme.bodyLarge!;
+    final empty = widget.value.trim().isEmpty;
+    final text = _editing
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: scheme.primary, width: 2),
+                ),
+              ),
+              child: Focus(
+                onKeyEvent: (_, e) {
+                  if (e.logicalKey.keyLabel == 'Escape' && e is KeyDownEvent) {
+                    _discard();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: TextField(
+                  controller: _c,
+                  focusNode: _focus,
+                  style: style,
+                  strutStyle: StrutStyle.fromTextStyle(
+                    style,
+                    forceStrutHeight: true,
+                  ),
+                  maxLines: widget.multiline ? null : 1,
+                  minLines: 1,
+                  cursorColor: scheme.primary,
+                  textInputAction: widget.multiline
+                      ? TextInputAction.newline
+                      : TextInputAction.done,
+                  onSubmitted: widget.multiline ? null : (_) => _save(),
+                  decoration: InputDecoration.collapsed(
+                    hintText:
+                        widget.placeholder ?? context.tr('app.detail.not_said'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              empty
+                  ? (widget.placeholder ?? context.tr('app.detail.not_said'))
+                  : widget.quoted
+                  ? '“${widget.value}”'
+                  : widget.value,
+              strutStyle: StrutStyle.fromTextStyle(
+                style,
+                forceStrutHeight: true,
+              ),
+              style: empty
+                  ? style.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    )
+                  : style,
+            ),
+          );
+    final shown = _editing && widget.quoted
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('“', style: style),
+              Expanded(child: text),
+              Text('”', style: style),
+            ],
+          )
+        : text;
+    final keys = _editing
+        ? ListenableBuilder(
+            listenable: _c,
+            builder: (_, _) => EditKeys(
+              label: widget.label,
+              armed: _c.text.trim() != widget.value.trim(),
+              onSave: _save,
+              onDiscard: _discard,
+            ),
+          )
+        : PencilKey(label: widget.label, onPressed: _begin);
+    final label = widget.showLabel
+        ? Text(
+            widget.label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          )
+        : null;
+    if (widget.stacked || widget.showLabel == false) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (label != null)
+              Row(
+                children: [
+                  Expanded(child: label),
+                  keys,
+                ],
+              )
+            else
+              const SizedBox.shrink(),
+            if (label != null)
+              text
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: text),
+                  keys,
+                ],
+              ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(width: 112, child: label),
+          Expanded(child: shown),
+          keys,
+        ],
+      ),
+    );
+  }
+}
+
+/// A field whose value is chosen from a picker rather than typed. The pencil opens the picker straight away; what is
+/// chosen shows in the row at once, with the tick and cross beside it, and nothing is stored until the tick. Touching
+/// the value reopens the picker.
+///
+/// [open] gets the anchor to float the picker beside, the current draft, and a function that records a new one, so a
+/// picker that chooses as you tap (tags) and one that closes on a choice (colour) both fit.
+class InlineDraft<T> extends StatefulWidget {
+  const InlineDraft({
+    super.key,
+    required this.label,
+    required this.saved,
+    required this.view,
+    required this.open,
+    required this.onSave,
+    this.same,
+  });
+
+  final String label;
+  final T saved;
+  final Widget Function(BuildContext context, T value, bool editing) view;
+  final Future<void> Function(BuildContext anchor, T draft, ValueChanged<T> set)
+  open;
+  final Future<void> Function(T value) onSave;
+
+  /// Whether two values are the same one; defaults to `==`.
+  final bool Function(T a, T b)? same;
+
+  @override
+  State<InlineDraft<T>> createState() => _InlineDraftState<T>();
+}
+
+class _InlineDraftState<T> extends State<InlineDraft<T>> {
+  T? _draft;
+  bool _editing = false;
+  bool _busy = false;
+  final _anchor = GlobalKey();
+
+  bool _same(T a, T b) => (widget.same ?? (x, y) => x == y)(a, b);
+  T get _value => _editing ? _draft as T : widget.saved;
+
+  Future<void> _open() async {
+    final at = _anchor.currentContext;
+    if (at == null) return;
+    await widget.open(at, _value, (v) {
+      if (mounted) setState(() => _draft = v);
+    });
+  }
+
+  void _begin() {
+    setState(() {
+      _editing = true;
+      _draft = widget.saved;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _open();
+    });
+  }
+
+  void _discard() => setState(() => _editing = false);
+
+  Future<void> _save() async {
+    if (_busy) return;
+    if (_same(_value, widget.saved)) return _discard();
+    setState(() => _busy = true);
+    try {
+      await widget.onSave(_value);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _editing = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final view = widget.view(context, _value, _editing);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 112,
+            child: Text(
+              widget.label,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: KeyedSubtree(
+              key: _anchor,
+              child: _editing
+                  ? InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: _open,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(color: theme.colorScheme.primary),
+                          child: view,
+                        ),
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: view,
+                    ),
+            ),
+          ),
+          if (_editing)
+            EditKeys(
+              label: widget.label,
+              armed: !_same(_value, widget.saved),
+              onSave: _save,
+              onDiscard: _discard,
+            )
+          else
+            PencilKey(label: widget.label, onPressed: _begin),
+        ],
+      ),
+    );
+  }
+}

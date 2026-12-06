@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- A quote opens as a popup and is edited where it is: The quote page is now a sheet over the page you came from (a card on a wide screen). Each field has its own pencil; pressing it turns the text itself into the editor, with a tick that lights once something changed and a red cross to discard. Colour, tags, who said it and the place in the work open a list beside the field. The Edit button and the separate edit screen are gone from a quote; the author shows with a greyed pencil, because it comes from the work.
 - One search box finds everything: The Library box now also offers the people and the tags your words name, as buttons under it. The separate search page, the globe beside the box and the search icon in the top bar are gone; the search box on Home opens the Library and searches there.
 - A quote on its own is headed by who said it: On the Quotes board, a quote that is from no work now shows the speaker's round portrait and name at the top, with the place and the date under it, instead of the "Note" badge. The speaker chip under the words is gone, since the name is said once; pressing the header does what the chip did. A quote with no speaker keeps the "Note" header.
 

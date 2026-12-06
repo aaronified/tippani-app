@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart' show showDetailSheet;
+
 import '../anthologies/anthologies.dart';
 import '../boards/board_service.dart';
 import '../harness/harness.dart' show BackupPicker, SystemBackupPicker;
@@ -137,14 +139,13 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   Future<void> _open(Quote q) async {
-    await Navigator.of(context).push<Object?>(
-      MaterialPageRoute(
-        builder: (_) => QuoteScreen(
-          store: widget.store,
-          quoteId: q.id,
-          picker: widget.picker ?? const SystemBackupPicker(),
-          anthologies: widget.anthologies,
-        ),
+    await showDetailSheet<Object?>(
+      context,
+      (_) => QuoteScreen(
+        store: widget.store,
+        quoteId: q.id,
+        picker: widget.picker ?? const SystemBackupPicker(),
+        anthologies: widget.anthologies,
       ),
     );
     await _load();

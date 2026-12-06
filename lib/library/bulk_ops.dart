@@ -7,6 +7,9 @@ import '../l10n/l10n.dart';
 /// A quote as a draft, so an edit can start from what it already says.
 extension QuoteAsDraft on Quote {
   QuoteDraft toDraft({
+    String? text,
+    String? translation,
+    String? note,
     String? color,
     bool? favorite,
     List<String>? tags,
@@ -16,14 +19,14 @@ extension QuoteAsDraft on Quote {
     String? location,
     int? workId,
   }) => QuoteDraft(
-    text: text,
+    text: text ?? this.text,
     workId: workId ?? this.workId,
-    translation: translation,
+    translation: translation ?? this.translation,
     language: language ?? this.language,
     speaker: speaker ?? this.speaker,
     chapter: chapter ?? this.chapter,
     location: location ?? this.location,
-    note: note,
+    note: note ?? this.note,
     color: color ?? this.color,
     favorite: favorite ?? this.favorite,
     notedAt: notedAt,

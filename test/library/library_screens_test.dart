@@ -387,17 +387,21 @@ void main() {
       await open(tester);
       await addQuote(tester, 'before');
       await tapText(tester, 'before');
-      await tester.tap(find.byTooltip('Edit'));
+      // each field is edited where it stands, and saved by its own tick
+      await tester.tap(find.byTooltip('Edit The words'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit quote'), findsOneWidget);
-      await tester.enterText(field('The words'), 'after');
+      await tester.enterText(find.byType(TextField).last, 'after');
+      await tester.tap(find.byTooltip('Save The words'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit Colour'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('colour-blue')));
-      await tester.pump();
-      await tapText(tester, 'Save');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save Colour'));
+      await tester.pumpAndSettle();
       final q = (await lib.quotes()).single;
       expect(q.text, 'after');
       expect(q.color, 'blue');
-      // saving returns to the quote's own screen, which shows it in quotation marks
       expect(find.text('“after”'), findsOneWidget);
     });
 
@@ -407,13 +411,19 @@ void main() {
         await open(tester);
         await addQuote(tester, 'doomed');
         await tapText(tester, 'doomed');
-        await tester.tap(find.byTooltip('Delete'));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
         await tester.pumpAndSettle();
         await tapText(tester, 'Keep it');
         expect(await lib.quotes(), hasLength(1));
-        await tester.tap(find.byTooltip('Delete'));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
         await tester.pumpAndSettle();
-        await tapText(tester, 'Delete');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Delete'),
+          ),
+        );
+        await tester.pumpAndSettle();
         expect(await lib.quotes(), isEmpty);
         expect(find.textContaining('No quotes yet'), findsOneWidget);
       },

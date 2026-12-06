@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/screens/quote_screen.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/library/quote_chips.dart';
@@ -270,7 +271,13 @@ void main() {
         await open(tester);
         await tester.tap(find.text('Call me Ishmael.'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(PersonChip, 'Ishmael'));
+        // the library stays under the popup, so the chip is the one inside the popup
+        await tester.tap(
+          find.descendant(
+            of: find.byType(QuoteScreen),
+            matching: find.widgetWithText(PersonChip, 'Ishmael'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Call me Ishmael.'), findsOneWidget);
         expect(find.text('Simplify.'), findsNothing);
