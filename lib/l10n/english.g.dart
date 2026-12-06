@@ -991,6 +991,7 @@ const Map<String, String> englishTokens = {
   'app.detail.chapter': 'Chapter',
   'app.detail.chapter_hint': 'e.g. Chapter 12',
   'app.detail.character': 'Character',
+  'app.detail.circa': 'Circa',
   'app.detail.create_x': 'Create “{x}”',
   'app.detail.date': 'Date',
   'app.detail.date_hint': '2024, 2024-05 or 2024-05-17',

@@ -104,7 +104,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Save Date'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('The date is approximate'));
+      await tester.tap(find.text('Circa'));
       await tester.pumpAndSettle();
       final k = (await lib.quote(quote.id))!.kindFields;
       expect(k.occasionDate, '1854-08');

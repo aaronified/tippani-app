@@ -562,7 +562,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: FilterChip(
                           key: const ValueKey('form-circa'),
-                          label: Text(context.tr('quotes.form.circa.label')),
+                          label: Text(context.tr('app.detail.circa')),
                           selected: _circa,
                           onSelected: (v) => setState(() => _circa = v),
                         ),

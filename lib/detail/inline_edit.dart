@@ -467,7 +467,8 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
                 ),
               ),
             ),
-          Expanded(
+          // a chip stands by itself, so its pencil follows it; a labelled row's value takes the room and ends at the edge
+          (widget.showLabel ? Expanded.new : Flexible.new)(
             child: KeyedSubtree(
               key: _anchor,
               child: _editing

@@ -41,9 +41,16 @@ ThemeData buildTheme(
     scaffoldBackgroundColor: ground ? Colors.transparent : scheme.surface,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
-    iconTheme: const IconThemeData(size: IconSizes.standard),
+    // a colour is named: without one a bare Icon falls back to black, which is invisible on a dark surface
+    iconTheme: IconThemeData(
+      size: IconSizes.standard,
+      color: scheme.onSurfaceVariant,
+    ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(iconSize: IconSizes.standard),
+      style: IconButton.styleFrom(
+        iconSize: IconSizes.standard,
+        foregroundColor: scheme.onSurfaceVariant,
+      ),
     ),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
