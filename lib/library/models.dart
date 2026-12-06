@@ -1,4 +1,5 @@
 import '../listen/portion/quote_audio.dart';
+import 'kind_fields.dart';
 
 /// What kinds of work a quote can come from. A quote with no work is a standalone one (a proverb, a line
 /// from a letter), which Tippani calls a quote and keeps on boards.
@@ -451,6 +452,7 @@ class Quote {
     this.syncedHash,
     this.boardId,
     this.audio,
+    this.kindFields = KindFields.none,
   });
 
   final int id;
@@ -491,6 +493,9 @@ class Quote {
   /// The board a standalone quote is filed on (null: none). A quote from a work is never on a board.
   final int? boardId;
 
+  /// A standalone quote's kind and the fields only some kinds show. Every quote holds all of them.
+  final KindFields kindFields;
+
   /// Where in the audiobook the quote was said (ADR-0057): null for a quote with no audio time. It is kept
   /// whole and never compared in the sync fingerprint, so a quote made before it existed does not change.
   final QuoteAudio? audio;
@@ -516,6 +521,7 @@ class Quote {
     syncedHash: syncedHash,
     boardId: boardId,
     audio: audio,
+    kindFields: kindFields,
   );
 
   Quote withBoard(int? board) => Quote(
@@ -539,6 +545,7 @@ class Quote {
     syncedHash: syncedHash,
     boardId: board,
     audio: audio,
+    kindFields: kindFields,
   );
 
   Quote withSyncedHash(String? hash) => Quote(
@@ -562,6 +569,7 @@ class Quote {
     syncedHash: hash,
     boardId: boardId,
     audio: audio,
+    kindFields: kindFields,
   );
 
   Map<String, Object?> toJson() => {
@@ -585,6 +593,7 @@ class Quote {
     'synced_hash': syncedHash,
     'board_id': boardId,
     if (audio != null) 'audio': audio!.toJson(),
+    if (!kindFields.isEmpty) 'kind_fields': kindFields.toServer(),
   };
 }
 
@@ -666,6 +675,7 @@ class QuoteDraft {
     this.tags = const [],
     this.boardId,
     this.audio,
+    this.kindFields,
   });
 
   final String text;
@@ -690,6 +700,9 @@ class QuoteDraft {
   /// Where in the audiobook the quote was said. NULL MEANS KEEP, never clear: a draft made by a screen that does
   /// not know about audio time (the quote form, a bulk edit) leaves what the quote holds untouched (ADR-0057).
   final QuoteAudio? audio;
+
+  /// Null keeps what the quote holds, like [audio]: a screen that does not know about kinds must not clear them.
+  final KindFields? kindFields;
 }
 
 /// How many of each thing the library holds.

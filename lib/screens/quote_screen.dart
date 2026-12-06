@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
+import '../library/kind_fields.dart';
 import '../library/models.dart';
 import '../library/share_format.dart';
 import '../listen/listen_scope.dart';
@@ -15,18 +16,28 @@ import 'listen/player_screen.dart' show openPlayer;
 import '../speech/speaker.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
 import 'anthologies_screen.dart' show addToAnthologyDialog;
-import 'quote_card.dart';
 import 'quote_chips_row.dart';
 import 'quote_context_section.dart';
-import 'quote_form_screen.dart';
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import 'quote_menu.dart' show deleteQuoteWithUndo;
 import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme/icon_sizes.dart';
+import '../translate/translate_service.dart';
+import '../detail/detail_frame.dart';
+import '../detail/inline_edit.dart';
+import '../detail/pickers.dart';
+import '../library/bulk_ops.dart' show QuoteAsDraft;
+import '../library/quote_chips.dart';
+import '../people/people_directory.dart';
+import 'quote_chips_row.dart' show PersonChip, pressChip;
+
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
-import '../theme/icon_sizes.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -54,7 +65,6 @@ class QuoteScreen extends StatefulWidget {
 }
 
 class _QuoteScreenState extends State<QuoteScreen> {
-  final _cardKey = GlobalKey();
   Quote? _quote;
   Work? _work;
   bool _loaded = false;
@@ -154,28 +164,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
     await _load();
   }
 
-  Future<void> _edit() async {
-    final q = _quote;
-    if (q == null) return;
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => QuoteFormScreen(store: widget.store, quote: q),
-      ),
-    );
-    await _load();
-  }
-
   Future<void> _openWork() async {
     final w = _work;
     if (w == null) return;
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => WorkScreen(
-          store: widget.store,
-          workId: w.id,
-          picker: widget.picker,
-        ),
-      ),
+    await showDetailSheet<bool>(
+      context,
+      (_) =>
+          WorkScreen(store: widget.store, workId: w.id, picker: widget.picker),
     );
     await _load();
   }
@@ -210,178 +205,528 @@ class _QuoteScreenState extends State<QuoteScreen> {
     openShare(context, QuoteShare(q, _work), picker: widget.picker);
   }
 
+  /// Saves one field and reloads. Every edit on this page is one field at a time, so a quote is never half saved.
+  Future<void> _save(QuoteDraft Function(Quote q) change) async {
+    final q = _quote;
+    if (q == null) return;
+    await widget.store.updateQuote(q.id, change(q));
+    await _load();
+  }
+
+  Future<void> _saveKind(KindFields Function(KindFields f) change) =>
+      _save((q) => q.toDraft(kindFields: change(q.kindFields)));
+
+  /// A standalone quote's kind and the fields that kind shows. Every quote holds all of them: the kind only decides
+  /// which are drawn, so a kind changed by mistake and changed back has lost nothing.
+  List<Widget> _kindRows(BuildContext context, Quote q) {
+    final f = q.kindFields;
+    final scheme = Theme.of(context).colorScheme;
+    Widget text(
+      String key,
+      String label,
+      String value,
+      Future<void> Function(String v) onSave, {
+      TextCapitalization caps = TextCapitalization.sentences,
+    }) => InlineText(
+      key: ValueKey(key),
+      label: label,
+      value: value,
+      caps: caps,
+      onSave: onSave,
+    );
+    return [
+      InlineDraft<String>(
+        key: const ValueKey('quote-kind'),
+        label: context.tr('app.detail.kind'),
+        saved: f.kind,
+        view: (ctx, v, editing) => Text(
+          ctx.tr(quoteKindToken(v)),
+          style: v.isEmpty
+              ? TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                )
+              : null,
+        ),
+        open: (anchor, draft, set) async {
+          final labels = {
+            for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
+          };
+          final c = await pickOne(
+            anchor,
+            title: context.tr('app.detail.kind'),
+            options: labels.keys.toList(),
+            current: context.tr(quoteKindToken(draft)),
+          );
+          if (c == null) return;
+          set(labels[c] ?? '');
+        },
+        onSave: (v) => _saveKind((f) => f.copyWith(kind: v)),
+      ),
+      for (final field in fieldsOfKind(f.kind))
+        switch (field) {
+          // who said it is drawn with the quote's header
+          KindField.speaker => const SizedBox.shrink(),
+          KindField.occasion => text(
+            'quote-occasion',
+            context.tr('common.field.occasion.label'),
+            q.chapter,
+            (v) => _save((q) => q.toDraft(chapter: v)),
+          ),
+          KindField.place => text(
+            'quote-place',
+            context.tr('common.field.place.label'),
+            q.location,
+            (v) => _save((q) => q.toDraft(location: v)),
+          ),
+          KindField.region => text(
+            'quote-region',
+            context.tr('common.field.region.label'),
+            f.region,
+            (v) => _saveKind((f) => f.copyWith(region: v)),
+          ),
+          KindField.recipient => text(
+            'quote-recipient',
+            context.tr('common.field.recipient.label'),
+            f.recipient,
+            (v) => _saveKind((f) => f.copyWith(recipient: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.workTitle => text(
+            'quote-work-title',
+            context.tr('common.field.work-title.label'),
+            f.workTitle,
+            (v) => _saveKind((f) => f.copyWith(workTitle: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.locator => text(
+            'quote-locator',
+            context.tr('common.field.locator.label'),
+            f.locator,
+            (v) => _saveKind((f) => f.copyWith(locator: v)),
+            caps: TextCapitalization.none,
+          ),
+          KindField.sourceAuthor => text(
+            'quote-source-author',
+            context.tr('common.field.source-author.label'),
+            f.sourceAuthor,
+            (v) => _saveKind((f) => f.copyWith(sourceAuthor: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.when => _WhenRow(
+            date: f.occasionDate,
+            circa: f.occasionCirca,
+            onDate: (v) => _saveKind((f) => f.copyWith(occasionDate: v)),
+            onCirca: (v) => _saveKind((f) => f.copyWith(occasionCirca: v)),
+          ),
+        },
+    ];
+  }
+
+  /// The names offered for "who said it": the work's cast and what other quotes in it already name, or, for a quote of
+  /// its own, the people the library knows.
+  Future<List<String>> _speakerHints() async {
+    final seen = <String>{};
+    final out = <String>[];
+    void add(String s) {
+      final n = s.trim();
+      if (n.isNotEmpty && seen.add(n.toLowerCase())) out.add(n);
+    }
+
+    final w = _work;
+    for (final c in w?.details.cast ?? const <CastMember>[]) {
+      add(c.character);
+    }
+    if (w == null) {
+      for (final n
+          in PeopleDirectoryScope.of(context)?.names('speaker') ??
+              const <String>[]) {
+        add(n);
+      }
+    }
+    for (final other in await widget.store.quotes(workId: w?.id, limit: 500)) {
+      for (final n in other.speaker.split(RegExp(r'\s*[,;&]\s*'))) {
+        add(n);
+      }
+    }
+    return out;
+  }
+
+  static List<String> _names(String s) => [
+    for (final n in s.split(RegExp(r'\s*[,;&]\s*')))
+      if (n.trim().isNotEmpty) n.trim(),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final q = _quote;
     final theme = Theme.of(context);
     if (!_loaded || q == null) {
-      return Scaffold(
-        appBar: ShellAppBar(),
-        body: _loaded
-            ? Center(
-                child: Text(context.tr('app.quote.this_quote_is_not_here_any')),
-              )
-            : const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final place = [
-      q.chapter,
-      q.location,
-    ].where((s) => s.isNotEmpty).join(' · ');
-    return Scaffold(
-      appBar: ShellAppBar(
-        title: Text(context.tr('common.field.quote.label')),
-        actions: [
-          IconButton(
-            tooltip: q.favorite
-                ? context.tr('common.action.favourite.off.label')
-                : context.tr('common.field.favourite.label'),
-            icon: Icon(q.favorite ? Ti.starFilled : Ti.star),
-            onPressed: _favourite,
-          ),
-          IconButton(
-            tooltip: context.tr('common.action.copy.label'),
-            icon: const Icon(Ti.copy),
-            onPressed: _copy,
-          ),
-          IconButton(
-            tooltip: context.tr('common.action.edit.label'),
-            icon: const Icon(Ti.pencil),
-            onPressed: _edit,
-          ),
-          IconButton(
-            tooltip: context.tr('common.action.delete.label'),
-            icon: Icon(Ti.trash, color: dangerColor(context)),
-            onPressed: _delete,
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      return DetailFrame(
+        title: context.tr('common.field.quote.label'),
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: RepaintBoundary(
-                key: _cardKey,
-                child: Container(
-                  // A solid ground, so the rounded corners of the picture are not transparent (a chat app
-                  // paints transparency black).
-                  color: theme.colorScheme.surface,
-                  padding: const EdgeInsets.all(16),
-                  child: QuoteCard(quote: q, work: _work),
-                ),
-              ),
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Center(
+              child: _loaded
+                  ? Text(context.tr('app.quote.this_quote_is_not_here_any'))
+                  : const CircularProgressIndicator(),
             ),
           ),
-          const SizedBox(height: 12),
-          QuoteChipsRow(
-            quote: q,
-            work: _work,
-            // the library opens on this name
-            onTap: (f) => Navigator.of(context).pop(f),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+        ],
+      );
+    }
+    final scheme = theme.colorScheme;
+    final inWork = _work != null;
+    final who = inWork
+        ? context.tr('app.detail.character')
+        : context.tr('app.detail.speaker');
+    final names = _names(q.speaker);
+    return DetailFrame(
+      title: context.tr('common.field.quote.label'),
+      subtitle: _work?.title,
+      actions: [
+        IconButton(
+          tooltip: q.favorite
+              ? context.tr('common.action.favourite.off.label')
+              : context.tr('common.field.favourite.label'),
+          icon: Icon(q.favorite ? Ti.starFilled : Ti.star),
+          onPressed: _favourite,
+        ),
+      ],
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.anthologies?.available == true && q.serverId != null)
-                FilledButton.tonalIcon(
-                  onPressed: () => addToAnthologyDialog(
-                    context,
-                    widget.anthologies!,
-                    kind: entryKindOf(realmOfQuote(_work)),
-                    itemId: q.serverId!,
-                  ),
-                  icon: const Icon(Ti.books),
-                  label: Text(context.tr('common.action.anthology.label')),
-                ),
-              if (canPlayFromHere(q.audio))
-                FilledButton.tonalIcon(
-                  onPressed: _playFromHere,
-                  icon: const Icon(Ti.playerPlayFilled),
-                  label: Text(context.tr('app.quote.play_from_here')),
-                ),
-              FilledButton.tonalIcon(
-                onPressed: _speak,
-                icon: Icon(_speaking ? Ti.playerStopFilled : Ti.volume),
-                label: Text(
-                  _speaking
-                      ? context.tr('settings.jobs.current.stop.label')
-                      : context.tr('speech.play.aria'),
+              Container(
+                width: 4,
+                margin: const EdgeInsets.only(top: 6, right: 12),
+                height: 56,
+                decoration: BoxDecoration(
+                  color: quoteColour(q.color),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              FilledButton.tonalIcon(
-                onPressed: _share,
-                icon: const Icon(Ti.share2),
-                label: Text(context.tr('common.action.share.label')),
+              Expanded(
+                child: InlineText(
+                  key: const ValueKey('quote-words'),
+                  label: context.tr('app.quote_form.the_words'),
+                  value: q.text,
+                  multiline: true,
+                  showLabel: false,
+                  quoted: true,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontFamily: 'serif',
+                    height: 1.35,
+                  ),
+                  onSave: (v) =>
+                      _save((q) => q.toDraft(text: v.isEmpty ? q.text : v)),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          if (q.note.isNotEmpty) ...[
-            Text(
-              context.tr('identity.field.note'),
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(q.note),
-            const SizedBox(height: 16),
-          ],
-          QuoteContextSection(
-            quote: q,
-            work: _work,
-            // the library opens on the character chosen in the viewer
-            onFilter: (f) => Navigator.of(context).pop(f),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              // nobody said a proverb, so the kind hides the speaker (what was typed is kept)
+              if (!(q.workId == null && q.kindFields.kind == 'proverb'))
+                _Labelled(
+                  label: who,
+                  child: InlineDraft<List<String>>(
+                    key: const ValueKey('quote-who'),
+                    label: who,
+                    saved: names,
+                    same: listEquals,
+                    view: (ctx, v, editing) => v.isEmpty
+                        ? Text(
+                            editing
+                                ? ctx.tr('app.detail.who')
+                                : ctx.tr('app.detail.no_one'),
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final n in v)
+                                PersonChip(
+                                  chip: QuoteChip(
+                                    inWork
+                                        ? ChipKind.character
+                                        : ChipKind.speaker,
+                                    n,
+                                  ),
+                                  onTap: () => pressChip(
+                                    ctx,
+                                    QuoteChip(
+                                      inWork
+                                          ? ChipKind.character
+                                          : ChipKind.speaker,
+                                      n,
+                                    ),
+                                    (f) => Navigator.of(context).pop(f),
+                                  ),
+                                ),
+                            ],
+                          ),
+                    open: (anchor, draft, set) async {
+                      final options = await _speakerHints();
+                      if (!anchor.mounted) return;
+                      await pickMany(
+                        anchor,
+                        title: who,
+                        options: options,
+                        chosen: draft,
+                        onChanged: set,
+                      );
+                    },
+                    onSave: (v) =>
+                        _save((q) => q.toDraft(speaker: v.join(', '))),
+                  ),
+                ),
+              if (inWork && _work!.creator.isNotEmpty)
+                _Labelled(
+                  label: context.tr('app.detail.author'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PersonChip(
+                          chip: QuoteChip(ChipKind.author, _work!.creator),
+                          onTap: () => pressChip(
+                            context,
+                            QuoteChip(ChipKind.author, _work!.creator),
+                            (f) => Navigator.of(context).pop(f),
+                          ),
+                        ),
+                        PencilKey(
+                          label: context.tr('app.detail.author'),
+                          onPressed: () {},
+                          whyNot: context.tr('app.detail.author_from_work'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
-          if (_work != null)
-            SurfaceCard(
-              child: ListTile(
-                leading: const Icon(Ti.book2),
-                title: Text(_work!.title),
-                subtitle: Text(
-                  [
-                    if (_work!.creator.isNotEmpty) _work!.creator,
-                    if (place.isNotEmpty) place,
-                  ].join(' · '),
-                ),
-                trailing: const Icon(Ti.chevronRight),
-                onTap: _openWork,
-              ),
-            )
-          else if (place.isNotEmpty)
-            Row(
-              children: [
-                Icon(
-                  Ti.mapPin,
-                  size: IconSizes.inline,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Text(place)),
-              ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: _copy,
+              icon: const Icon(Ti.copy),
+              label: Text(context.tr('common.action.copy.label')),
             ),
-          if (q.tags.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [for (final t in q.tags) Chip(label: Text('#$t'))],
+            if (widget.anthologies?.available == true && q.serverId != null)
+              FilledButton.tonalIcon(
+                onPressed: () => addToAnthologyDialog(
+                  context,
+                  widget.anthologies!,
+                  kind: entryKindOf(realmOfQuote(_work)),
+                  itemId: q.serverId!,
+                ),
+                icon: const Icon(Ti.books),
+                label: Text(context.tr('common.action.anthology.label')),
+              ),
+            if (canPlayFromHere(q.audio))
+              FilledButton.tonalIcon(
+                onPressed: _playFromHere,
+                icon: const Icon(Ti.playerPlayFilled),
+                label: Text(context.tr('app.quote.play_from_here')),
+              ),
+            FilledButton.tonalIcon(
+              onPressed: _speak,
+              icon: Icon(_speaking ? Ti.playerStopFilled : Ti.volume),
+              label: Text(
+                _speaking
+                    ? context.tr('settings.jobs.current.stop.label')
+                    : context.tr('speech.play.aria'),
+              ),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: _share,
+              icon: const Icon(Ti.share2),
+              label: Text(context.tr('common.action.share.label')),
             ),
           ],
-          const SizedBox(height: 24),
-          Center(
+        ),
+        const SizedBox(height: 12),
+        InlineText(
+          key: const ValueKey('quote-note'),
+          label: context.tr('identity.field.note'),
+          value: q.note,
+          multiline: true,
+          stacked: true,
+          onSave: (v) => _save((q) => q.toDraft(note: v)),
+        ),
+        QuoteContextSection(
+          quote: q,
+          work: _work,
+          // the library opens on the character chosen in the viewer
+          onFilter: (f) => Navigator.of(context).pop(f),
+        ),
+        if (_work != null)
+          SurfaceCard(
+            child: ListTile(
+              leading: const Icon(Ti.book2),
+              title: Text(_work!.title),
+              subtitle: Text(_work!.creator),
+              trailing: const Icon(Ti.chevronRight),
+              onTap: _openWork,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            context.tr('app.detail.about_quote').toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              letterSpacing: 0.8,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        SurfaceCard(
+          child: Column(
+            children: [
+              InlineText(
+                key: const ValueKey('quote-translation'),
+                label: context.tr('common.field.translation.label'),
+                value: q.translation,
+                multiline: true,
+                stacked: true,
+                onSave: (v) => _save((q) => q.toDraft(translation: v)),
+              ),
+              if (q.translation.trim().isEmpty)
+                _TranslateButton(
+                  text: q.text,
+                  language: q.language,
+                  onTranslated: (t) => _save((q) => q.toDraft(translation: t)),
+                ),
+              if (q.workId == null)
+                ..._kindRows(context, q)
+              else
+                InlineDraft<List<String>>(
+                  key: const ValueKey('quote-position'),
+                  label: context.tr('app.detail.position'),
+                  saved: [q.chapter, q.location],
+                  same: listEquals,
+                  view: (ctx, v, editing) {
+                    final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
+                    return Text(
+                      t.isEmpty ? ctx.tr('app.detail.not_said') : t,
+                      style: t.isEmpty
+                          ? TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontStyle: FontStyle.italic,
+                            )
+                          : null,
+                    );
+                  },
+                  open: (anchor, draft, set) => editParts(
+                    anchor,
+                    title: context.tr('app.detail.position'),
+                    parts: [
+                      (
+                        label: context.tr('app.detail.chapter'),
+                        hint: context.tr('app.detail.chapter_hint'),
+                        value: draft[0],
+                      ),
+                      (
+                        label: context.tr('common.field.locator.label'),
+                        hint: context.tr('app.detail.location_hint'),
+                        value: draft[1],
+                      ),
+                    ],
+                    onChanged: set,
+                  ),
+                  onSave: (v) =>
+                      _save((q) => q.toDraft(chapter: v[0], location: v[1])),
+                ),
+              InlineDraft<List<String>>(
+                key: const ValueKey('quote-tags'),
+                label: context.tr('common.field.tags.label'),
+                saved: q.tags,
+                same: listEquals,
+                view: (ctx, v, editing) => v.isEmpty
+                    ? Text(
+                        ctx.tr('app.detail.not_said'),
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [for (final t in v) Chip(label: Text('#$t'))],
+                      ),
+                open: (anchor, draft, set) async {
+                  final title = context.tr('common.field.tags.label');
+                  final options = await widget.store.tags();
+                  if (!anchor.mounted) return;
+                  await pickMany(
+                    anchor,
+                    title: title,
+                    options: options,
+                    chosen: draft,
+                    onChanged: set,
+                  );
+                },
+                onSave: (v) => _save((q) => q.toDraft(tags: v)),
+              ),
+              InlineDraft<String>(
+                key: const ValueKey('quote-colour'),
+                label: context.tr('common.field.colour.label'),
+                saved: q.color,
+                view: (ctx, v, editing) => Row(
+                  children: [
+                    CircleAvatar(radius: 8, backgroundColor: quoteColour(v)),
+                    const SizedBox(width: 8),
+                    Text(quoteColourName(v)),
+                  ],
+                ),
+                open: (anchor, draft, set) async {
+                  final c = await pickColour(anchor, draft);
+                  if (c != null) set(c);
+                },
+                onSave: (v) => _save((q) => q.toDraft(color: v)),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: OutlinedButton.icon(
+            style: dangerOutlinedStyle(context),
+            onPressed: _delete,
+            icon: const Icon(Ti.trash),
+            label: Text(context.tr('common.action.delete.label')),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Center(
             child: Text(
               context.tr('app.quote.noted_x', {'x': _date(q.notedAt)}),
               style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -389,5 +734,161 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final d = t.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     return '${d.year}-${two(d.month)}-${two(d.day)}';
+  }
+}
+
+/// A quote's date as the server keeps it (a year, a year and month, or a full day) with the pill that says it is
+/// only about right.
+class _WhenRow extends StatelessWidget {
+  const _WhenRow({
+    required this.date,
+    required this.circa,
+    required this.onDate,
+    required this.onCirca,
+  });
+
+  final String date;
+  final bool circa;
+  final Future<void> Function(String v) onDate;
+  final Future<void> Function(bool v) onCirca;
+
+  static final _shape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InlineText(
+          key: const ValueKey('quote-when'),
+          label: context.tr('app.detail.date'),
+          value: date,
+          placeholder: context.tr('app.detail.date_hint'),
+          caps: TextCapitalization.none,
+          keyboard: TextInputType.datetime,
+          onSave: (v) async {
+            if (v.isNotEmpty && !_shape.hasMatch(v)) {
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(content: Text(context.tr('app.detail.date_shape'))),
+                );
+              throw const KeepOpen();
+            }
+            await onDate(v);
+          },
+        ),
+        if (date.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: FilterChip(
+              key: const ValueKey('quote-circa'),
+              label: Text(context.tr('quotes.form.circa.label')),
+              selected: circa,
+              onSelected: onCirca,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The small caption over a field that stands apart from the rows (who said it, who wrote it).
+class _Labelled extends StatelessWidget {
+  const _Labelled({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              letterSpacing: 0.8,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// Asks the server to translate the quote, only when a reader presses it and only where the server offers it. The
+/// answer becomes the quote's own translation, so it is kept, synced and editable like one typed by hand.
+class _TranslateButton extends StatefulWidget {
+  const _TranslateButton({
+    required this.text,
+    required this.language,
+    required this.onTranslated,
+  });
+
+  final String text;
+  final String language;
+  final Future<void> Function(String translation) onTranslated;
+
+  @override
+  State<_TranslateButton> createState() => _TranslateButtonState();
+}
+
+class _TranslateButtonState extends State<_TranslateButton> {
+  bool _running = false;
+
+  Future<void> _press(TranslateService service, String from, String to) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final tr = context.tr;
+    setState(() => _running = true);
+    String? problem;
+    try {
+      final out = await service.translate(widget.text, from, to);
+      await widget.onTranslated(out);
+    } on TranslateException catch (e) {
+      problem = tr(switch (e.failure) {
+        TranslateFailure.busy => 'app.detail.translate_busy',
+        TranslateFailure.pairUnavailable => 'app.detail.translate_pair',
+        _ => 'app.detail.translate_failed',
+      });
+    }
+    if (mounted) setState(() => _running = false);
+    if (problem != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(problem)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = TranslateScope.of(context);
+    final from = languageCode(widget.language);
+    if (service == null || !service.offered() || from == null) {
+      return const SizedBox.shrink();
+    }
+    final to = targetLanguage(from, L10nScope.of(context)?.code ?? 'en');
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: TextButton.icon(
+          key: const ValueKey('quote-translate'),
+          onPressed: _running ? null : () => _press(service, from, to),
+          icon: const Icon(Ti.language, size: IconSizes.inline),
+          label: Text(
+            context.tr(
+              _running ? 'app.detail.translating' : 'app.detail.translate',
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -297,7 +297,7 @@ void main() {
       await open(tester);
       await waitFor(
         tester,
-        () => tester.tap(find.text('Save picture')),
+        () => tester.tap(find.byTooltip('Save picture')),
         () => picker.saved.isNotEmpty,
       );
       expect(isPng(picker.saved.values.single), isTrue);
@@ -310,7 +310,7 @@ void main() {
       await open(tester);
       await waitFor(
         tester,
-        () => tester.tap(find.text('Copy picture')),
+        () => tester.tap(find.text('Copy')),
         () => copiedImages.isNotEmpty,
       );
       expect(isPng(copiedImages.single.png), isTrue);
@@ -324,7 +324,7 @@ void main() {
       copyImageWorks = false;
       await waitFor(
         tester,
-        () => tester.tap(find.text('Copy picture')),
+        () => tester.tap(find.text('Copy')),
         () =>
             find.text('The picture could not be copied.').evaluate().isNotEmpty,
       );
@@ -336,7 +336,7 @@ void main() {
       picker.accept = false;
       await waitFor(
         tester,
-        () => tester.tap(find.text('Save picture')),
+        () => tester.tap(find.byTooltip('Save picture')),
         () => find.text('Nothing was saved.').evaluate().isNotEmpty,
       );
       expect(find.text('Nothing was saved.'), findsOneWidget);
@@ -360,7 +360,7 @@ void main() {
         await open(tester);
         await tester.tap(find.text('Markdown'));
         await tester.pumpAndSettle();
-        expect(find.text('Save picture'), findsNothing);
+        expect(find.byTooltip('Save picture'), findsNothing);
         final box = find.widgetWithText(
           TextField,
           '> “Simplify, simplify.”',

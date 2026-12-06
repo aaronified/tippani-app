@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../detail/detail_frame.dart';
+
 import '../theme/danger.dart';
 
 import '../api/cached_read.dart';
@@ -118,29 +120,26 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
       );
 
   void _open(String name, int id, {required bool character}) {
-    Navigator.of(context)
-        .push<void>(
-          MaterialPageRoute(
-            builder: (_) => character
-                ? CharacterScreen(
-                    id: id,
-                    name: name,
-                    onFilter: (f) {
-                      widget.onFilter(f);
-                      Navigator.of(context).pop();
-                    },
-                  )
-                : PersonScreen(
-                    id: id,
-                    name: name,
-                    onFilter: (f) {
-                      widget.onFilter(f);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-          ),
-        )
-        .then((_) => _read(live: true));
+    showDetailSheet<void>(
+      context,
+      (_) => character
+          ? CharacterScreen(
+              id: id,
+              name: name,
+              onFilter: (f) {
+                widget.onFilter(f);
+                Navigator.of(context).pop();
+              },
+            )
+          : PersonScreen(
+              id: id,
+              name: name,
+              onFilter: (f) {
+                widget.onFilter(f);
+                Navigator.of(context).pop();
+              },
+            ),
+    ).then((_) => _read(live: true));
   }
 
   Future<void> _merge() async {

@@ -109,6 +109,33 @@ void main() {
     );
   });
 
+  test('a standalone quote with no kind fields fingerprints as it did before they existed', () {
+    final bare = serverQuoteFields({
+      'quote': 'q',
+      'speaker': 'S',
+      'occasion': 'O',
+      'place': 'P',
+    }, Realm.loose);
+    expect(bare.keys.where((k) => k.startsWith('kf_')), isEmpty);
+    final kinded = serverQuoteFields({
+      'quote': 'q',
+      'speaker': 'S',
+      'occasion': 'O',
+      'place': 'P',
+      'kind': 'letter',
+      'recipient': 'Theo',
+    }, Realm.loose);
+    expect(fingerprint(kinded), isNot(fingerprint(bare)));
+    // a work's quote never carries them, whatever its row says
+    expect(
+      serverQuoteFields({
+        'quote': 'q',
+        'kind': 'letter',
+      }, Realm.book).keys.where((k) => k.startsWith('kf_')),
+      isEmpty,
+    );
+  });
+
   test('a work: no year and year 0 are the same; a book and an "other" are the same; a film is not a show', () {
     Work w(WorkKind k, {int? year}) => Work(
       id: 1,

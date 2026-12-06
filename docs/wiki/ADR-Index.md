@@ -94,5 +94,10 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0062](ADR-0062-Checks-Lists-Duplicate-Works-And-A-Merge-Carries-The-Editions.md): Checks lists duplicate works, and a merge carries the editions
 - [ADR-0064](ADR-0064-One-Search-Box-Finds-Everything.md): One search box finds everything, and the separate search page is gone
 - [ADR-0065](ADR-0065-One-Place-Answers-Where-A-Poster-Is-On-The-Phone.md): One place answers where a poster is on the phone
+- [ADR-0066](ADR-0066-Details-Open-As-Popups-And-Edit-Where-The-Text-Is.md): A detail page opens as a popup, and each field is edited where its text is
+- [ADR-0067](ADR-0067-A-Link-Wears-Its-Providers-Bundled-Mark.md): A link wears its provider's mark, and the mark ships with the app
+- [ADR-0068](ADR-0068-Translate-Is-A-Press-On-The-Quote-And-The-Server-Does-The-Work.md): Translate is a press on the quote, and the server does the work
+- [ADR-0069](ADR-0069-The-Share-Screen-Shows-The-Picture-First-And-Pins-Its-Actions.md): The share screen shows the picture first and pins its actions
+- [ADR-0070](ADR-0070-A-Face-Is-Framed-On-The-Phone-Before-It-Is-Sent.md): A face is framed on the phone before it is sent
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

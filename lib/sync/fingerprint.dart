@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../library/kind_fields.dart';
 import '../library/models.dart';
 
 /// Which of the server's tables an item lives in. Their ids overlap (book 5 and film 5 both exist), so an id
@@ -79,6 +80,7 @@ Fields quoteFields(Quote q, Realm realm) => {
   'color': quoteColors.contains(q.color) ? q.color : 'yellow',
   'favorite': q.favorite,
   'tags': _tags(q.tags),
+  ..._kindKeys(realm == Realm.loose ? q.kindFields.toServer() : const {}),
 };
 
 /// The same shape, read from a row of the server's `/annotations`, `/dialogues` or `/quotes` list.
@@ -103,8 +105,19 @@ Fields serverQuoteFields(Map row, Realm realm) {
     'color': quoteColors.contains(color) ? color : 'yellow',
     'favorite': row['favorite'] == true,
     'tags': _tags(row['tags']),
+    ..._kindKeys(
+      realm == Realm.loose ? KindFields.fromServer(row).toServer() : const {},
+    ),
   };
 }
+
+/// A standalone quote's kind fields, and only the ones that say something. A fingerprint written before these
+/// existed had no such keys, so leaving the empty ones out keeps every quote's agreement with the server intact
+/// instead of marking the whole library changed on the first sync after the upgrade.
+Map<String, Object?> _kindKeys(Map<String, Object?> all) => {
+  for (final e in all.entries)
+    if (e.value != '' && e.value != false) 'kf_${e.key}': e.value,
+};
 
 /// A short, stable fingerprint of [fields] (FNV-1a over their canonical JSON). It is only ever compared with
 /// another fingerprint made the same way, so a collision would need two different quotes to agree on 64 bits.

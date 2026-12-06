@@ -7,6 +7,21 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Frame a portrait or a character picture: A picture chosen from your phone that would be cut by the circle opens a framing screen first, where you drag, pinch or slide to zoom, and can fill the circle or fit the whole picture. A new Reframe item in the person's and the character's menu does the same for the picture already kept. A picture chosen from a link still goes by its address.
+- Kinds in the quote form: Adding or editing a quote that belongs to no work asks what kind it is (speech, letter, essay, poem, song, proverb or other) and then only the fields that kind has. What you typed for another kind stays, so changing the kind by mistake loses nothing.
+- Translate a quote: When your server offers it, a quote with no translation shows a Translate button under its Translation row. The translation is made by your own server only when you press, is kept with the quote, and can be edited. Admins switch it on in Settings > Server > Translation; it is off by default and needs a translation engine installed on the server.
+
+### Changed
+
+- Share shows the picture first: The picture is the first thing on the share screen, with its look, material, faces and toggles in one card under it (beside it on a wide screen). Formats are a single row, and Share, Copy and Save stay at the bottom while you scroll. Material opens the app's own list.
+- Links wear their site's mark: A link to IMDb, TMDB, TheTVDB, Letterboxd, IGDB, Wikipedia, Fandom, Wikidata, Wikimedia, Open Library, Google Books or Amazon shows that site's mark beside its name, on a work, a person and a character. The marks are bundled, so the app contacts no site to draw them. Any other address keeps the plain link glyph. A work's links now also show as chips under its details.
+- A standalone quote has a kind and the fields that go with it: Choose Speech, Letter, Essay, Poem, Song, Proverb or Other and the quote's page shows only what that kind asks for (who it was to for a letter, the source title and page for an essay, the region for a proverb), with the date as a year, a year and month or a day and a circa pill. Every quote keeps every field, so changing the kind by mistake and back loses nothing. The kind and its fields sync with the server and travel in a backup.
+- A person and a character open as popups and are edited where they are: Name, Sorts as, Born, Died, About, Links and Note each have a pencil, tick and red cross, and the actor's page opens from a character as another popup. Links still open from a row beneath the card. Edit details is gone from both menus; a refused save keeps the field open with what you typed.
+- A work opens as a popup and is edited where it is: The work page is a sheet too. Its title and every detail (creator, kind, year, language, subtitle, series, publisher, pages, ISBN, genres, links and the description) has its own pencil, tick and red cross. A refused value (a page count that is not a number, or a server that says no) keeps the field open with what you typed. Details the server holds are greyed, saying why, when the phone is not paired. The Edit details item and the separate details form are gone from the work page.
+- A quote opens as a popup and is edited where it is: The quote page is now a sheet over the page you came from (a card on a wide screen). Each field has its own pencil; pressing it turns the text itself into the editor, with a tick that lights once something changed and a red cross to discard. Colour, tags, who said it and the place in the work open a list beside the field. The Edit button and the separate edit screen are gone from a quote; the author shows with a greyed pencil, because it comes from the work.
+
 ## [0.17.0] - 2026-12-06
 
 ### Changed

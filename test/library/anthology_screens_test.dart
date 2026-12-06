@@ -295,7 +295,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.calls, contains('export ${a.id} md'));
     expect(find.text('# Openings\n'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     expect(picker.saved, ['tippani-Openings.md']);
     expect(find.text('Saved.'), findsOneWidget);
@@ -308,7 +308,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Share'));
     await tester.pumpAndSettle();
     expect(sharer.files.map((f) => f.name), ['Openings.epub']);
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     expect(picker.saved.last, 'Openings.epub');
   });

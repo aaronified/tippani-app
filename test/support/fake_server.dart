@@ -61,6 +61,10 @@ class FakeServer {
   /// The log lines the server holds, newest first.
   final logLines = <Map<String, Object?>>[];
 
+  /// Whether an engine is installed on the stand-in server, and whether its admin switched it on.
+  bool translateInstalled = true;
+  bool translateOn = false;
+
   final requests = <http.Request>[];
 
   // ---- the library routes (POST /books, /movies, /annotations, /dialogues, /quotes) --------------------
@@ -189,6 +193,8 @@ class FakeServer {
   final characterDetails = <int, Map<String, Object?>>{};
 
   /// Every write to a person: the route (`PUT /people/id/3`) and what was sent.
+  /// Every picture file uploaded for a person or a character: the route, the file name as sent, and the request body.
+  final pictureUploads = <(String, String, List<int>)>[];
   final personWrites = <(String, Object?)>[];
 
   /// A picture fetched from an address (`image_url` on a person or a character) answers 502 with these words when set,
@@ -1042,6 +1048,16 @@ class FakeServer {
       peopleReads++;
       return _json({'people': people[r.url.queryParameters['kind']] ?? []});
     }
+    final pictureRoute = RegExp(
+      r'^/(?:people/id/(\d+)/portrait|characters/(\d+)/image/upload)$',
+    ).firstMatch(path);
+    if (pictureRoute != null && r.method == 'POST') {
+      // a picture the reader chose or framed: the route, the file's name as sent, and its bytes
+      final raw = utf8.decode(r.bodyBytes, allowMalformed: true);
+      final name = RegExp(r'filename="([^"]*)"').firstMatch(raw)?[1] ?? '';
+      pictureUploads.add((path, name, r.bodyBytes));
+      return _json({'image_path': linkedPicture});
+    }
     final person = RegExp(r'^/people/id/(\d+)(/.*)?$').firstMatch(path);
     if (person != null) {
       final id = int.parse(person[1]!);
@@ -1303,6 +1319,19 @@ class FakeServer {
         deleted.add('$route/$id');
         return _json({'ok': true});
       }
+    }
+    // the server's translation engine (Tippani ADR-0948): installed or not, and the admin's switch
+    if (path == '/admin/translate') {
+      if (r.method == 'PUT') {
+        if (!translateInstalled) return _json({'error': 'none'}, 409);
+        translateOn = (jsonDecode(r.body) as Map)['enabled'] == true;
+        if (translateOn) {
+          features.add('translate');
+        } else {
+          features.remove('translate');
+        }
+      }
+      return _json({'installed': translateInstalled, 'enabled': translateOn});
     }
     if (r.method == 'GET' && path == '/auth/me') {
       return _json({

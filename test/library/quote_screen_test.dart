@@ -154,13 +154,12 @@ void main() {
       await open(tester);
       expect(find.text('“Simplify, simplify.”'), findsOneWidget);
       expect(find.text('saral'), findsOneWidget);
-      expect(
-        find.text('— Thoreau, Walden (Thoreau), Economy, p. 8'),
-        findsOneWidget,
-      );
+      // who said it, where in the work, and the work, each in its own place
+      expect(find.text('Thoreau'), findsWidgets);
+      expect(find.text('Economy · p. 8'), findsOneWidget);
       expect(find.text('my margin'), findsOneWidget);
       expect(find.text('#life'), findsOneWidget);
-      expect(find.text('Walden'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Walden'), findsOneWidget);
       expect(find.text('Noted 2026-11-06'), findsOneWidget);
     });
 
@@ -180,7 +179,7 @@ void main() {
       expect(find.text('Share picture'), findsNothing);
       await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
-      expect(find.text('Format'), findsOneWidget);
+      expect(find.text('Plain text'), findsOneWidget);
       expect(find.text('Include'), findsOneWidget);
     });
 
@@ -188,14 +187,19 @@ void main() {
       'delete asks first; keeping it changes nothing, deleting closes the screen',
       (tester) async {
         await open(tester);
-        await tester.tap(find.byTooltip('Delete'));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Keep it'));
         await tester.pumpAndSettle();
         expect(await lib.quote(quote.id), isNotNull);
-        await tester.tap(find.byTooltip('Delete'));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Delete'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Delete'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(await lib.quote(quote.id), isNull);
       },
@@ -221,7 +225,7 @@ void main() {
         ),
       );
       await open(tester);
-      await tester.tap(find.byTooltip('Copy'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
       await tester.pumpAndSettle();
       expect(copied, contains('Simplify, simplify.'));
       expect(copied, contains('Thoreau'));
@@ -255,9 +259,14 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Delete'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(await lib.quotes(), isEmpty);
       await tester.tap(find.text('Undo'));
@@ -270,22 +279,97 @@ void main() {
       expect(back.color, 'blue');
     });
 
-    testWidgets('edit opens the form, and the screen shows what was saved', (
+    testWidgets(
+      'the words are edited where they stand, and only the tick saves them',
+      (tester) async {
+        await open(tester);
+        await tester.tap(find.byTooltip('Edit The words'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Simplify.');
+        await tester.pump();
+        // typing alone stores nothing
+        expect((await lib.quote(quote.id))!.text, 'Simplify, simplify.');
+        await tester.tap(find.byTooltip('Save The words'));
+        await tester.pumpAndSettle();
+        expect(find.text('“Simplify.”'), findsOneWidget);
+        expect((await lib.quote(quote.id))!.text, 'Simplify.');
+      },
+    );
+
+    testWidgets('pressing a pencil does not move anything on the page', (
       tester,
     ) async {
       await open(tester);
-      await tester.tap(find.byTooltip('Edit'));
+      final note = find.byKey(const ValueKey('quote-note'));
+      final about = find.text('ABOUT THIS QUOTE');
+      // measured between two things on the page: focusing a field may scroll the whole list a little to show it
+      final gap = tester.getTopLeft(about).dy - tester.getTopLeft(note).dy;
+      await tester.tap(find.byTooltip('Edit Your note'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'The words'),
-        'Simplify.',
-      );
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('“Simplify.”'), findsOneWidget);
+      expect(tester.getTopLeft(about).dy - tester.getTopLeft(note).dy, gap);
     });
 
-    testWidgets('a quote deleted from its editor takes the screen with it', (
+    testWidgets('the red cross puts back what was there', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Edit Your note'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'something else');
+      await tester.tap(find.byTooltip('Discard Your note'));
+      await tester.pumpAndSettle();
+      expect(find.text('my margin'), findsOneWidget);
+      expect((await lib.quote(quote.id))!.note, 'my margin');
+    });
+
+    testWidgets('a colour is chosen by name from a list beside the field', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Edit Colour'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('pink'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save Colour'));
+      await tester.pumpAndSettle();
+      expect((await lib.quote(quote.id))!.color, 'pink');
+    });
+
+    testWidgets('tags are ticked in a searchable list, and a new one made', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Edit Tags'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('picker-search')),
+        'calm',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('picker-create')));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5)); // outside: the list closes
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save Tags'));
+      await tester.pumpAndSettle();
+      expect((await lib.quote(quote.id))!.tags, containsAll(['life', 'calm']));
+    });
+
+    testWidgets('the author comes from the work, and says so when pressed', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(
+        find.byTooltip(
+          'The author comes from the work. Change it on the work.',
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.text('The author comes from the work. Change it on the work.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('deleting from the popup closes it and leaves the page', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 2000);
@@ -317,11 +401,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('“soon gone”'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Edit'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Delete'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(await store.quote(gone.id), isNull);
@@ -331,7 +418,7 @@ void main() {
 
     testWidgets('the work row opens the work', (tester) async {
       await open(tester);
-      await tester.tap(find.text('Walden'));
+      await tester.tap(find.widgetWithText(ListTile, 'Walden'));
       await tester.pumpAndSettle();
       expect(find.text('Add a quote'), findsOneWidget);
     });

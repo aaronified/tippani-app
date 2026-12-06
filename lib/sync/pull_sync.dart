@@ -2,6 +2,7 @@ import '../api/api_client.dart';
 import '../app_controller.dart';
 import '../harness/app_log.dart';
 import '../library/library_store.dart';
+import '../library/kind_fields.dart';
 import '../library/models.dart';
 import '../listen/portion/quote_audio.dart';
 import '../listen/portion/quote_audio_waiting.dart';
@@ -774,6 +775,10 @@ class PullSync {
       source: old?.source ?? 'import',
       // the server's audio time (only a book's annotation has one); none keeps what the phone holds
       audio: QuoteAudio.fromJson(row['audio']),
+      // a standalone quote's kind and its kind's fields; a work's quote has none
+      kindFields: (old?.workId ?? workId) == null
+          ? KindFields.fromServer(row)
+          : null,
       tags: [
         if (rawTags is List)
           for (final t in rawTags)
@@ -824,6 +829,7 @@ class PullSync {
               'speaker': q.speaker,
               'occasion': q.chapter,
               'place': q.location,
+              ...q.kindFields.toServer(),
             },
           },
         };

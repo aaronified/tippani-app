@@ -315,6 +315,7 @@ class PushSync {
         'speaker': q.speaker,
         'occasion': q.chapter,
         'place': q.location,
+        ...q.kindFields.toServer(),
       };
     }
     if (_isScreen(w.kind)) {

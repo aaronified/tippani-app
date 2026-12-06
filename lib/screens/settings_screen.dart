@@ -24,6 +24,7 @@ import '../api/abs_gateway.dart';
 import '../api/speech_models.dart';
 import 'abs_gateway_screen.dart';
 import 'speech_models_admin_screen.dart';
+import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
 import 'prefs_entries.dart';
 import 'tags_screen.dart';
@@ -232,6 +233,20 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (controller.isAdmin)
+                      ListTile(
+                        leading: const Icon(Ti.language),
+                        title: Text(context.tr('app.translate_admin.title')),
+                        subtitle: Text(
+                          context.tr('app.translate_admin.row_subtitle'),
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                TranslateAdminScreen(controller: controller),
+                          ),
+                        ),
+                      ),
                     if (harness.tools != null) ...[
                       ListTile(
                         leading: const Icon(Ti.chartBar),

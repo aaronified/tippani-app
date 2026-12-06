@@ -390,9 +390,9 @@ void main() {
       await library(tester);
       await _openMenu(tester);
       await _press(tester, 'Open the work');
-      // the work's own page has its Edit in the bar and its quotes beneath
-      expect(find.byTooltip('Edit'), findsOneWidget);
-      expect(find.text('Simplify, simplify.'), findsOneWidget);
+      // the work's own page edits its title in place, with its quotes beneath
+      expect(find.byTooltip('Edit Title'), findsOneWidget);
+      expect(find.text('Simplify, simplify.'), findsWidgets);
     });
 
     testWidgets('Add to anthology opens the chooser for this quote', (

@@ -121,27 +121,45 @@ class LineOf {
 
 /// A link on a person or character: its address and where it points (a provider's name, or the host).
 class PageLink {
-  const PageLink(this.url, this.label);
+  const PageLink(this.url, this.label, [this.mark = '']);
 
   final String url;
   final String label;
+
+  /// The slug of the bundled mark for the provider the address belongs to; '' for any other site.
+  final String mark;
 }
 
 /// The providers a link is recognised by, in the order the web lists them: a name for the chip.
-final _providers = <(String, String)>[
-  (r'(^|\.)imdb\.com$', 'IMDb'),
-  (r'(^|\.)themoviedb\.org$', 'TMDB'),
-  (r'(^|\.)thetvdb\.com$', 'TheTVDB'),
-  (r'(^|\.)letterboxd\.com$', tx('vocab.source.letterboxd.label')),
-  (r'(^|\.)igdb\.com$', 'IGDB'),
-  (r'(^|\.)wikipedia\.org$', tx('vocab.source.wikipedia.label')),
-  (r'(^|\.)(fandom|wikia)\.com$', tx('vocab.source.fandom.label')),
-  (r'(^|\.)wikidata\.org$', tx('vocab.source.wikidata.label')),
-  (r'(^|\.)wikimedia\.org$', tx('vocab.source.wikimedia.label')),
-  (r'(^|\.)openlibrary\.org$', tx('vocab.source.openlibrary.label')),
-  (r'^books\.google\.[a-z.]+$', tx('vocab.source.google.label')),
-  (r'(^|\.)amazon\.[a-z.]+$', tx('vocab.source.amazon.label')),
+final _providers = <(String, String, String)>[
+  (r'(^|\.)imdb\.com$', 'IMDb', 'imdb'),
+  (r'(^|\.)themoviedb\.org$', 'TMDB', 'tmdb'),
+  (r'(^|\.)thetvdb\.com$', 'TheTVDB', 'tvdb'),
+  (
+    r'(^|\.)letterboxd\.com$',
+    tx('vocab.source.letterboxd.label'),
+    'letterboxd',
+  ),
+  (r'(^|\.)igdb\.com$', 'IGDB', 'igdb'),
+  (r'(^|\.)wikipedia\.org$', tx('vocab.source.wikipedia.label'), 'wikipedia'),
+  (r'(^|\.)(fandom|wikia)\.com$', tx('vocab.source.fandom.label'), 'fandom'),
+  (r'(^|\.)wikidata\.org$', tx('vocab.source.wikidata.label'), 'wikidata'),
+  (r'(^|\.)wikimedia\.org$', tx('vocab.source.wikimedia.label'), 'wikimedia'),
+  (
+    r'(^|\.)openlibrary\.org$',
+    tx('vocab.source.openlibrary.label'),
+    'openlibrary',
+  ),
+  (r'^books\.google\.[a-z.]+$', tx('vocab.source.google.label'), 'google'),
+  (r'(^|\.)amazon\.[a-z.]+$', tx('vocab.source.amazon.label'), 'amazon'),
 ];
+
+String _markOf(String host) {
+  for (final (re, _, slug) in _providers) {
+    if (RegExp(re, caseSensitive: false).hasMatch(host)) return slug;
+  }
+  return '';
+}
 
 /// The stored links field (free text, an address per line, an optional ` | name` after it) as chips: a recognised
 /// provider gets its name, anything else the host, a name the reader gave wins.
@@ -168,7 +186,7 @@ List<PageLink> parseLinks(String text) {
       var name = '';
       if (i == tokens.length - 1) name = label;
       if (name.isEmpty) {
-        for (final (re, n) in _providers) {
+        for (final (re, n, _) in _providers) {
           if (RegExp(re, caseSensitive: false).hasMatch(uri.host)) {
             name = n;
             break;
@@ -179,6 +197,7 @@ List<PageLink> parseLinks(String text) {
         PageLink(
           tok,
           name.isEmpty ? uri.host.replaceFirst(RegExp(r'^www\.'), '') : name,
+          _markOf(uri.host),
         ),
       );
     }

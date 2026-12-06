@@ -344,15 +344,17 @@ void main() {
       return console;
     }
 
-    testWidgets('details are edited in a form and saved', (tester) async {
+    testWidgets('details are edited in place and saved', (tester) async {
       final console = await open(tester);
-      await _menu(tester, 'Edit details');
-      expect(find.widgetWithText(TextField, 'Rick Blaine'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit About'));
+      await tester.pumpAndSettle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Runs a bar.'),
+        find.byType(TextField),
         'Runs a bar in Casablanca.',
       );
-      await _tapText(tester, 'Save');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save About'));
+      await tester.pumpAndSettle();
       expect(console.calls.single, startsWith('saveCharacter 7'));
       expect(console.calls.single, contains('Runs a bar in Casablanca.'));
     });

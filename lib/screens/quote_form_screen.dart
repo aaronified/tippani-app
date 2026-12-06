@@ -7,6 +7,8 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
+import '../detail/pickers.dart' show pickOne;
+import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/suggestions.dart';
@@ -109,6 +111,17 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   late final _note = TextEditingController(text: widget.quote?.note);
   late final _language = TextEditingController(text: widget.quote?.language);
   late final _tags = TextEditingController(text: widget.quote?.tags.join(', '));
+  // A quote of no work holds every kind field, and its kind only decides which are drawn: change the kind by mistake
+  // and nothing typed is lost.
+  late final _kf0 = widget.quote?.kindFields ?? KindFields.none;
+  late String _kind = _kf0.kind;
+  late bool _circa = _kf0.occasionCirca;
+  late final _date = TextEditingController(text: _kf0.occasionDate);
+  late final _region = TextEditingController(text: _kf0.region);
+  late final _recipient = TextEditingController(text: _kf0.recipient);
+  late final _workTitle = TextEditingController(text: _kf0.workTitle);
+  late final _locator = TextEditingController(text: _kf0.locator);
+  late final _sourceAuthor = TextEditingController(text: _kf0.sourceAuthor);
   late int? _workId = widget.quote?.workId ?? widget.workId;
   late String _color = widget.quote?.color ?? 'yellow';
   late bool _favourite = widget.quote?.favorite ?? false;
@@ -170,6 +183,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       _note,
       _language,
       _tags,
+      _date,
+      _region,
+      _recipient,
+      _workTitle,
+      _locator,
+      _sourceAuthor,
     ]) {
       c.dispose();
     }
@@ -315,7 +334,21 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     if (t != null) _put(t);
   }
 
+  KindFields _kindFields() => KindFields(
+    kind: _kind,
+    occasionDate: _date.text.trim(),
+    occasionCirca: _circa && _date.text.trim().isNotEmpty,
+    region: _region.text.trim(),
+    recipient: _recipient.text.trim(),
+    workTitle: _workTitle.text.trim(),
+    locator: _locator.text.trim(),
+    sourceAuthor: _sourceAuthor.text.trim(),
+  );
+
+  static final _dateShape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
+
   QuoteDraft _draft() => QuoteDraft(
+    kindFields: _workId == null ? _kindFields() : null,
     text: _text.text,
     workId: _workId,
     translation: _translation.text,
@@ -333,6 +366,11 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   );
 
   Future<void> _save() async {
+    final when = _date.text.trim();
+    if (_workId == null && when.isNotEmpty && !_dateShape.hasMatch(when)) {
+      setState(() => _error = context.tr('app.detail.date_shape'));
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -378,6 +416,162 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     if (sure != true) return;
     await widget.store.deleteQuote(widget.quote!.id);
     if (mounted) Navigator.of(context).pop(true);
+  }
+
+  /// Who said it, then the chapter and page, for a quote that belongs to a work.
+  List<Widget> _workFieldWidgets(BuildContext context) => [
+    // who said it: the characters of this work and of the rest of its series, and who has spoken there before
+    ComboField(
+      controller: _speaker,
+      multi: true,
+      labelText: context.tr('anthologies.form.fields.credit.label'),
+      options: () => _speakerHints,
+    ),
+    const SizedBox(height: 12),
+    Row(
+      children: [
+        Expanded(
+          child: ComboField(
+            controller: _chapter,
+            labelText: context.tr('app.quote_form.chapter'),
+            textCapitalization: TextCapitalization.sentences,
+            options: () => _chapterHints,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: _location,
+            textCapitalization: TextCapitalization.none,
+            decoration: InputDecoration(
+              labelText: context.tr('app.quote_form.page_or_position'),
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 12),
+  ];
+
+  /// A quote of its own: what kind of thing it is, then only the fields that kind asks for.
+  List<Widget> _kindFieldWidgets(BuildContext context) {
+    Widget box(
+      TextEditingController c,
+      String label, {
+      TextCapitalization caps = TextCapitalization.sentences,
+      TextInputType? keyboard,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        textCapitalization: caps,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Builder(
+          builder: (anchor) => OutlinedButton(
+            key: const ValueKey('form-kind'),
+            onPressed: () async {
+              final labels = {
+                for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
+              };
+              final c = await pickOne(
+                anchor,
+                title: context.tr('app.detail.kind'),
+                options: labels.keys.toList(),
+                current: context.tr(quoteKindToken(_kind)),
+              );
+              if (c != null && mounted) setState(() => _kind = labels[c] ?? '');
+            },
+            child: Row(
+              children: [
+                Text('${context.tr('app.detail.kind')}: '),
+                Expanded(child: Text(context.tr(quoteKindToken(_kind)))),
+                const Icon(Ti.chevronDown, size: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
+      for (final f in fieldsOfKind(_kind))
+        switch (f) {
+          KindField.speaker => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ComboField(
+              controller: _speaker,
+              multi: true,
+              labelText: context.tr('anthologies.form.fields.credit.label'),
+              options: () => _speakerHints,
+            ),
+          ),
+          KindField.occasion => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ComboField(
+              controller: _chapter,
+              labelText: context.tr('common.field.occasion.label'),
+              textCapitalization: TextCapitalization.sentences,
+              options: () => _chapterHints,
+            ),
+          ),
+          KindField.place => box(
+            _location,
+            context.tr('common.field.place.label'),
+          ),
+          KindField.region => box(
+            _region,
+            context.tr('common.field.region.label'),
+          ),
+          KindField.recipient => box(
+            _recipient,
+            context.tr('common.field.recipient.label'),
+            caps: TextCapitalization.words,
+          ),
+          KindField.workTitle => box(
+            _workTitle,
+            context.tr('common.field.work-title.label'),
+            caps: TextCapitalization.words,
+          ),
+          KindField.locator => box(
+            _locator,
+            context.tr('common.field.locator.label'),
+            caps: TextCapitalization.none,
+          ),
+          KindField.sourceAuthor => box(
+            _sourceAuthor,
+            context.tr('common.field.source-author.label'),
+            caps: TextCapitalization.words,
+          ),
+          KindField.when => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              box(
+                _date,
+                context.tr('app.detail.date'),
+                caps: TextCapitalization.none,
+                keyboard: TextInputType.datetime,
+              ),
+              ListenableBuilder(
+                listenable: _date,
+                builder: (context, _) => _date.text.trim().isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FilterChip(
+                          key: const ValueKey('form-circa'),
+                          label: Text(context.tr('quotes.form.circa.label')),
+                          selected: _circa,
+                          onSelected: (v) => setState(() => _circa = v),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        },
+    ];
   }
 
   @override
@@ -506,45 +700,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          // who said it: the characters of this work and of the rest of its series, and who has spoken there before
-          ComboField(
-            controller: _speaker,
-            multi: true,
-            labelText: context.tr('anthologies.form.fields.credit.label'),
-            options: () => _speakerHints,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ComboField(
-                  controller: _chapter,
-                  labelText: context.tr(
-                    _workId == null
-                        ? 'app.quote_form.occasion'
-                        : 'app.quote_form.chapter',
-                  ),
-                  textCapitalization: TextCapitalization.sentences,
-                  options: () => _chapterHints,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _location,
-                  textCapitalization: TextCapitalization.none,
-                  decoration: InputDecoration(
-                    labelText: context.tr(
-                      _workId == null
-                          ? 'app.quote_form.place'
-                          : 'app.quote_form.page_or_position',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          if (_workId == null)
+            ..._kindFieldWidgets(context)
+          else
+            ..._workFieldWidgets(context),
           TextField(
             controller: _translation,
             minLines: 1,

@@ -1,5 +1,6 @@
 import '../listen/mirror/edition_store.dart';
 import '../sync/fingerprint.dart' show realmOfKind;
+import 'kind_fields.dart';
 import 'library_store.dart';
 import 'models.dart';
 import '../l10n/l10n.dart';
@@ -7,6 +8,9 @@ import '../l10n/l10n.dart';
 /// A quote as a draft, so an edit can start from what it already says.
 extension QuoteAsDraft on Quote {
   QuoteDraft toDraft({
+    String? text,
+    String? translation,
+    String? note,
     String? color,
     bool? favorite,
     List<String>? tags,
@@ -15,15 +19,16 @@ extension QuoteAsDraft on Quote {
     String? chapter,
     String? location,
     int? workId,
+    KindFields? kindFields,
   }) => QuoteDraft(
-    text: text,
+    text: text ?? this.text,
     workId: workId ?? this.workId,
-    translation: translation,
+    translation: translation ?? this.translation,
     language: language ?? this.language,
     speaker: speaker ?? this.speaker,
     chapter: chapter ?? this.chapter,
     location: location ?? this.location,
-    note: note,
+    note: note ?? this.note,
     color: color ?? this.color,
     favorite: favorite ?? this.favorite,
     notedAt: notedAt,
@@ -31,19 +36,26 @@ extension QuoteAsDraft on Quote {
     tags: tags ?? this.tags,
     boardId: boardId,
     audio: audio,
+    kindFields: kindFields ?? this.kindFields,
   );
 }
 
 /// A work as a draft.
 extension WorkAsDraft on Work {
-  WorkDraft toDraft({String? creator, String? language, int? year}) =>
-      WorkDraft(
-        title: title,
-        kind: kind,
-        creator: creator ?? this.creator,
-        year: year ?? this.year,
-        language: language ?? this.language,
-      );
+  WorkDraft toDraft({
+    String? title,
+    WorkKind? kind,
+    String? creator,
+    String? language,
+    int? year,
+    bool clearYear = false,
+  }) => WorkDraft(
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    creator: creator ?? this.creator,
+    year: clearYear ? null : (year ?? this.year),
+    language: language ?? this.language,
+  );
 }
 
 /// A field of a quote the reader can set on many at once.

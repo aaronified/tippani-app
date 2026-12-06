@@ -156,7 +156,7 @@ void main() {
     await tester.pumpWidget(_tile(_quote(), []));
     await tester.tap(find.byTooltip('Share'));
     await tester.pumpAndSettle();
-    expect(find.text('Format'), findsOneWidget);
+    expect(find.text('Plain text'), findsOneWidget);
     await tester.tap(find.text('Plain text'));
     await tester.pumpAndSettle();
     final text = tester
