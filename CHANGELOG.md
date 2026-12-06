@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
 ### Added
 
 - Frame a portrait or a character picture: A picture chosen from your phone that would be cut by the circle opens a framing screen first, where you drag, pinch or slide to zoom, and can fill the circle or fit the whole picture. A new Reframe item in the person's and the character's menu does the same for the picture already kept. A picture chosen from a link still goes by its address.
