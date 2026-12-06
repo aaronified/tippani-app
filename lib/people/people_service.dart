@@ -274,6 +274,7 @@ class CharacterDetail {
     required this.id,
     required this.name,
     this.description = '',
+    this.sortName = '',
     this.born = '',
     this.links = '',
     this.note = '',
@@ -288,7 +289,7 @@ class CharacterDetail {
 
   final int id;
   final String name;
-  final String description, born, links, note, image;
+  final String description, sortName, born, links, note, image;
   final List<String> aliases;
   final List<CastAppearance> appearances;
   final List<LineOf> lines;
@@ -300,6 +301,7 @@ class CharacterDetail {
       id: _int(j['id']),
       name: '${j['name'] ?? ''}',
       description: '${j['description'] ?? ''}',
+      sortName: '${j['sort_name'] ?? ''}',
       born: '${j['born'] ?? ''}',
       links: '${j['links'] ?? ''}',
       note: '${j['note'] ?? ''}',

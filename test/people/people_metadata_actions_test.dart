@@ -135,11 +135,19 @@ Future<void> _change(WidgetTester tester, String field, String text) async {
   await _settle(tester);
 }
 
+/// Presses a tool pill at the foot of the page, scrolling to it first as a reader would.
 Future<void> _openMenu(WidgetTester tester, String item) async {
-  await tester.tap(find.byTooltip('More').first);
+  await tester.ensureVisible(find.text(item));
   await tester.pumpAndSettle();
   await tester.tap(find.text(item));
   await tester.pumpAndSettle();
+}
+
+/// Picks a work on the strip and presses "Remove from this work" under it.
+Future<void> _leave(WidgetTester tester, String work) async {
+  await tester.tap(find.text(work));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Remove from this work'));
 }
 
 Future<_Rig> _openPerson(WidgetTester tester) async {
@@ -279,8 +287,6 @@ void main() {
       await _settle(tester);
       expect(r.server.signatureUploads.single, contains('wikidata'));
       expect(r.server.personDetails[3]!['signature_path'], isNotEmpty);
-      await tester.tap(find.byTooltip('More').first);
-      await tester.pumpAndSettle();
       expect(find.text('Remove the signature'), findsOneWidget);
     });
 
@@ -338,7 +344,7 @@ void main() {
         expect(
           find.text('Played by Humphrey Bogart'),
           findsOneWidget,
-          reason: 'listed under Appears in',
+          reason: 'named on its tile in the strip',
         );
       },
     );
@@ -360,7 +366,7 @@ void main() {
       (tester) async {
         final r = await _openCharacter(tester);
         r.server.quotesNamingCharacter[22] = 3;
-        await tester.tap(find.byTooltip('Remove from this work').last);
+        await _leave(tester, 'Moby-Dick');
         await _settle(tester);
         expect(
           find.text('3 quotes on Moby-Dick still name Ishmael'),
@@ -386,7 +392,7 @@ void main() {
     testWidgets('the speaker can be cleared instead', (tester) async {
       final r = await _openCharacter(tester);
       r.server.quotesNamingCharacter[22] = 1;
-      await tester.tap(find.byTooltip('Remove from this work').last);
+      await _leave(tester, 'Moby-Dick');
       await _settle(tester);
       await tester.tap(find.text('or leave the quote with no speaker'));
       await _settle(tester);
@@ -395,7 +401,7 @@ void main() {
 
     testWidgets('a work with no quotes on it is left at once', (tester) async {
       final r = await _openCharacter(tester);
-      await tester.tap(find.byTooltip('Remove from this work').last);
+      await _leave(tester, 'Moby-Dick');
       await _settle(tester);
       expect(r.server.characterWrites.single.$2, '');
       expect(find.text('Taken off Moby-Dick'), findsOneWidget);
@@ -406,7 +412,7 @@ void main() {
     ) async {
       final r = await _openCharacter(tester);
       r.server.quotesNamingCharacter[22] = 2;
-      await tester.tap(find.byTooltip('Remove from this work').last);
+      await _leave(tester, 'Moby-Dick');
       await _settle(tester);
       await tester.tap(find.text('Cancel'));
       await _settle(tester);
@@ -425,7 +431,7 @@ void main() {
         findsOneWidget,
         reason: 'the stored sort name is on the page',
       );
-      await _change(tester, 'Sorts as', 'Melville, H.');
+      await _change(tester, 'Sort name', 'Melville, H.');
       expect(r.server.personWrites.last.$1, 'PUT /people/id/3');
       expect(
         (r.server.personWrites.last.$2 as Map)['sort_name'],
@@ -438,7 +444,7 @@ void main() {
       tester,
     ) async {
       final r = await _openPerson(tester);
-      await _change(tester, 'Sorts as', '');
+      await _change(tester, 'Sort name', '');
       expect((r.server.personWrites.last.$2 as Map)['sort_name'], '');
     });
   });
