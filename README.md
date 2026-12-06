@@ -35,7 +35,11 @@
 - **See who said it.** Each quote shows round portraits for its author, speaker, character and the actor behind the character. Press one to open that
   person's or character's page.
 - **Share a picture of a quote.** The same picture the server makes: the quote, who said it, the signature, and the backdrop. Share it, save it, or copy it.
-- **Find a quote fast.** Search the whole library, filter by tag, person or colour, sort and group works, and select many quotes at once.
+- **Find a quote fast.** One search box finds works, quotes and notes, forgives a typo, and offers the people and tags your words name. Filter by tag,
+  person or colour, sort and group works, and select many quotes at once.
+- **Listen to audiobooks.** With a Tippani server that holds an Audiobookshelf library, play it in the app with chapters, a sleep timer, bookmarks that
+  are transcribed on the phone, a home-screen widget and Android Auto. Download a book to listen offline; its poster and details come with it, and
+  tapping it in Downloads opens the player, paused. The mini player takes its colours from the poster.
 - **Remember them.** A Daily Quiz and Practice on Home, statistics with a calendar of what you saved and recalled, anthologies you can order, annotate and
   practise, and boards.
 - **Keep the shelf.** Mark a book, film or game as reading, paused, abandoned or finished, with progress and each time you read it.
@@ -66,6 +70,16 @@ flutter analyze && flutter test
 
 [Developing](docs/wiki/Developing.md) covers the rest: the token system for the app's words, the test support, and previewing every screen without a
 phone.
+
+## Sister projects
+
+Tippani is three repositories.
+
+| Repository | What it is |
+| --- | --- |
+| [tippani](https://github.com/aaronified/tippani) | The server: one Go binary with the web app inside, for your library, search, quizzes and backups. |
+| [tippani-app](https://github.com/aaronified/tippani-app) | This repository: the Android app, on its own or paired with the server. |
+| [tippani.koreader](https://github.com/aaronified/tippani.koreader) | The KOReader plugin that syncs progress and notes and delivers books. Planned; the repository is private until the first version works. |
 
 ## About the project
 
