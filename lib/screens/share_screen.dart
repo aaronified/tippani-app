@@ -576,9 +576,10 @@ class _ShareScreenState extends State<ShareScreen> {
                     children: book ? _bookBody(theme) : _textBody(theme),
                   ),
           ),
-          _bar(context, picture: picture, book: book),
         ],
       ),
+      // in the Scaffold's own slot so a message rises above the buttons instead of covering them
+      bottomNavigationBar: _bar(context, picture: picture, book: book),
     );
   }
 
