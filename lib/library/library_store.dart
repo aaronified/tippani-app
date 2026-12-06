@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import '../listen/portion/quote_audio.dart';
+import 'kind_fields.dart';
 import '../search/search_terms.dart';
 import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
@@ -212,7 +213,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -243,6 +244,13 @@ class SqliteLibraryStore implements LibraryStore {
           // Where in the audiobook a quote was said (ADR-0057). Empty for every quote already here.
           await db.execute(
             "ALTER TABLE quotes ADD COLUMN audio TEXT NOT NULL DEFAULT ''",
+          );
+        }
+        if (from < 10) {
+          // A standalone quote's kind and the fields only some kinds show, as one JSON column (empty for every quote
+          // already here).
+          await db.execute(
+            "ALTER TABLE quotes ADD COLUMN kind_fields TEXT NOT NULL DEFAULT ''",
           );
         }
         if (from < 9) await _createSearchIndex(db);
@@ -410,7 +418,8 @@ class SqliteLibraryStore implements LibraryStore {
         synced_hash TEXT,
         board_id INTEGER REFERENCES boards(id) ON DELETE SET NULL,
         board_synced INTEGER,
-        audio TEXT NOT NULL DEFAULT ''
+        audio TEXT NOT NULL DEFAULT '',
+        kind_fields TEXT NOT NULL DEFAULT ''
       )''');
     await db.execute('CREATE INDEX quotes_work ON quotes(work_id)');
     await db.execute('CREATE INDEX quotes_noted ON quotes(noted_at)');
@@ -647,6 +656,7 @@ class SqliteLibraryStore implements LibraryStore {
       syncedHash: r['synced_hash'] as String?,
       boardId: r['board_id'] as int?,
       audio: QuoteAudio.decode(r['audio']),
+      kindFields: KindFields.decode(r['kind_fields']),
     );
   }
 
@@ -688,6 +698,8 @@ class SqliteLibraryStore implements LibraryStore {
     // A draft with no audio leaves the column as it is (ADR-0057): a screen that does not know about audio time
     // must not clear it.
     if (d.audio != null) 'audio': QuoteAudio.encode(d.audio),
+    // the same rule for the kind fields: a draft that does not carry them leaves them
+    if (d.kindFields != null) 'kind_fields': KindFields.encode(d.kindFields),
   };
 
   Future<void> _writeTags(
@@ -1437,6 +1449,11 @@ class SqliteLibraryStore implements LibraryStore {
               ? m['board_id']
               : null,
           'audio': QuoteAudio.encode(QuoteAudio.fromJson(m['audio'])),
+          'kind_fields': m['kind_fields'] is Map
+              ? KindFields.encode(
+                  KindFields.fromServer(m['kind_fields'] as Map),
+                )
+              : '',
         });
         final tags = m['tags'];
         await _writeTags(

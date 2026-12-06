@@ -203,6 +203,29 @@ void main() {
     },
   );
 
+  test('a standalone quote comes down with its kind and its fields', () async {
+    final r = await rig();
+    r.server.seed('/quotes', {
+      'quote': 'অতি সন্ন্যাসীতে গাজন নষ্ট',
+      'kind': 'proverb',
+      'region': 'Sylhet',
+      'recipient': 'kept though a proverb has none',
+      'occasion_date': '1890',
+      'occasion_circa': true,
+      'note': '',
+      'color': 'yellow',
+      'favorite': false,
+      'tags': <String>[],
+    });
+    await r.pull.sync();
+    final k = (await r.lib.quotes()).single.kindFields;
+    expect(k.kind, 'proverb');
+    expect(k.region, 'Sylhet');
+    expect(k.recipient, 'kept though a proverb has none');
+    expect(k.occasionDate, '1890');
+    expect(k.occasionCirca, isTrue);
+  });
+
   test(
     'a second sync with nothing new changes nothing and sends nothing',
     () async {

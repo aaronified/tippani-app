@@ -4,6 +4,7 @@ import 'package:tippani/api/api_client.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/app_log.dart';
+import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/sync/push_sync.dart';
@@ -184,6 +185,30 @@ void main() {
     expect(u['place'], 'London');
     expect(u.containsKey('book_id'), isFalse);
     expect((await r.lib.quote(q.id))!.serverId, u['id']);
+  });
+
+  test('a standalone quote sends its kind and every field of it', () async {
+    final r = await rig();
+    await r.lib.addQuote(
+      const QuoteDraft(
+        text: 'Dear Theo',
+        kindFields: KindFields(
+          kind: 'letter',
+          recipient: 'Theo',
+          occasionDate: '1888-08',
+          occasionCirca: true,
+          region: 'Provence',
+        ),
+      ),
+    );
+    await r.sync.push();
+    final u = r.server.created['/quotes']!.single;
+    expect(u['kind'], 'letter');
+    expect(u['recipient'], 'Theo');
+    expect(u['occasion_date'], '1888-08');
+    expect(u['occasion_circa'], true);
+    // a field the kind does not show is still the quote's, and goes up
+    expect(u['region'], 'Provence');
   });
 
   test(

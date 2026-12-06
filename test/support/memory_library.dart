@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:tippani/library/bulk_ops.dart' show QuoteAsDraft;
 import 'package:tippani/library/library_store.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/listen/portion/quote_audio.dart';
 import 'package:tippani/sync/fingerprint.dart';
 
@@ -179,6 +180,7 @@ class MemoryLibrary implements LibraryStore {
           : null,
       // like the real store: a draft with no audio keeps what the quote has
       audio: d.audio ?? old?.audio,
+      kindFields: d.kindFields ?? old?.kindFields ?? KindFields.none,
     );
   }
 
@@ -283,6 +285,7 @@ class MemoryLibrary implements LibraryStore {
       syncedHash: q.syncedHash,
       boardId: q.boardId,
       audio: audio,
+      kindFields: q.kindFields,
     );
   }
 
@@ -564,6 +567,7 @@ class MemoryLibrary implements LibraryStore {
         serverId: q.serverId,
         syncedHash: q.syncedHash,
         audio: q.audio,
+        kindFields: q.kindFields,
       );
     }
     _notify();

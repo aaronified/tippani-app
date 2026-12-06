@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
+import '../library/kind_fields.dart';
 import '../library/models.dart';
 import '../library/share_format.dart';
 import '../listen/listen_scope.dart';
@@ -210,6 +211,116 @@ class _QuoteScreenState extends State<QuoteScreen> {
     await _load();
   }
 
+  Future<void> _saveKind(KindFields Function(KindFields f) change) =>
+      _save((q) => q.toDraft(kindFields: change(q.kindFields)));
+
+  /// A standalone quote's kind and the fields that kind shows. Every quote holds all of them: the kind only decides
+  /// which are drawn, so a kind changed by mistake and changed back has lost nothing.
+  List<Widget> _kindRows(BuildContext context, Quote q) {
+    final f = q.kindFields;
+    final scheme = Theme.of(context).colorScheme;
+    Widget text(
+      String key,
+      String label,
+      String value,
+      Future<void> Function(String v) onSave, {
+      TextCapitalization caps = TextCapitalization.sentences,
+    }) => InlineText(
+      key: ValueKey(key),
+      label: label,
+      value: value,
+      caps: caps,
+      onSave: onSave,
+    );
+    return [
+      InlineDraft<String>(
+        key: const ValueKey('quote-kind'),
+        label: context.tr('app.detail.kind'),
+        saved: f.kind,
+        view: (ctx, v, editing) => Text(
+          ctx.tr(quoteKindToken(v)),
+          style: v.isEmpty
+              ? TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                )
+              : null,
+        ),
+        open: (anchor, draft, set) async {
+          final labels = {
+            for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
+          };
+          final c = await pickOne(
+            anchor,
+            title: context.tr('app.detail.kind'),
+            options: labels.keys.toList(),
+            current: context.tr(quoteKindToken(draft)),
+          );
+          if (c == null) return;
+          set(labels[c] ?? '');
+        },
+        onSave: (v) => _saveKind((f) => f.copyWith(kind: v)),
+      ),
+      for (final field in fieldsOfKind(f.kind))
+        switch (field) {
+          // who said it is drawn with the quote's header
+          KindField.speaker => const SizedBox.shrink(),
+          KindField.occasion => text(
+            'quote-occasion',
+            context.tr('common.field.occasion.label'),
+            q.chapter,
+            (v) => _save((q) => q.toDraft(chapter: v)),
+          ),
+          KindField.place => text(
+            'quote-place',
+            context.tr('common.field.place.label'),
+            q.location,
+            (v) => _save((q) => q.toDraft(location: v)),
+          ),
+          KindField.region => text(
+            'quote-region',
+            context.tr('common.field.region.label'),
+            f.region,
+            (v) => _saveKind((f) => f.copyWith(region: v)),
+          ),
+          KindField.recipient => text(
+            'quote-recipient',
+            context.tr('common.field.recipient.label'),
+            f.recipient,
+            (v) => _saveKind((f) => f.copyWith(recipient: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.workTitle => text(
+            'quote-work-title',
+            context.tr('common.field.work-title.label'),
+            f.workTitle,
+            (v) => _saveKind((f) => f.copyWith(workTitle: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.locator => text(
+            'quote-locator',
+            context.tr('common.field.locator.label'),
+            f.locator,
+            (v) => _saveKind((f) => f.copyWith(locator: v)),
+            caps: TextCapitalization.none,
+          ),
+          KindField.sourceAuthor => text(
+            'quote-source-author',
+            context.tr('common.field.source-author.label'),
+            f.sourceAuthor,
+            (v) => _saveKind((f) => f.copyWith(sourceAuthor: v)),
+            caps: TextCapitalization.words,
+          ),
+          KindField.when => _WhenRow(
+            date: f.occasionDate,
+            circa: f.occasionCirca,
+            onDate: (v) => _saveKind((f) => f.copyWith(occasionDate: v)),
+            onCirca: (v) => _saveKind((f) => f.copyWith(occasionCirca: v)),
+          ),
+        },
+    ];
+  }
+
   /// The names offered for "who said it": the work's cast and what other quotes in it already name, or, for a quote of
   /// its own, the people the library knows.
   Future<List<String>> _speakerHints() async {
@@ -321,59 +432,62 @@ class _QuoteScreenState extends State<QuoteScreen> {
             spacing: 16,
             runSpacing: 8,
             children: [
-              _Labelled(
-                label: who,
-                child: InlineDraft<List<String>>(
-                  key: const ValueKey('quote-who'),
+              // nobody said a proverb, so the kind hides the speaker (what was typed is kept)
+              if (!(q.workId == null && q.kindFields.kind == 'proverb'))
+                _Labelled(
                   label: who,
-                  saved: names,
-                  same: listEquals,
-                  view: (ctx, v, editing) => v.isEmpty
-                      ? Text(
-                          editing
-                              ? ctx.tr('app.detail.who')
-                              : ctx.tr('app.detail.no_one'),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        )
-                      : Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            for (final n in v)
-                              PersonChip(
-                                chip: QuoteChip(
-                                  inWork
-                                      ? ChipKind.character
-                                      : ChipKind.speaker,
-                                  n,
-                                ),
-                                onTap: () => pressChip(
-                                  ctx,
-                                  QuoteChip(
+                  child: InlineDraft<List<String>>(
+                    key: const ValueKey('quote-who'),
+                    label: who,
+                    saved: names,
+                    same: listEquals,
+                    view: (ctx, v, editing) => v.isEmpty
+                        ? Text(
+                            editing
+                                ? ctx.tr('app.detail.who')
+                                : ctx.tr('app.detail.no_one'),
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final n in v)
+                                PersonChip(
+                                  chip: QuoteChip(
                                     inWork
                                         ? ChipKind.character
                                         : ChipKind.speaker,
                                     n,
                                   ),
-                                  (f) => Navigator.of(context).pop(f),
+                                  onTap: () => pressChip(
+                                    ctx,
+                                    QuoteChip(
+                                      inWork
+                                          ? ChipKind.character
+                                          : ChipKind.speaker,
+                                      n,
+                                    ),
+                                    (f) => Navigator.of(context).pop(f),
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                  open: (anchor, draft, set) async {
-                    final options = await _speakerHints();
-                    if (!anchor.mounted) return;
-                    await pickMany(
-                      anchor,
-                      title: who,
-                      options: options,
-                      chosen: draft,
-                      onChanged: set,
-                    );
-                  },
-                  onSave: (v) => _save((q) => q.toDraft(speaker: v.join(', '))),
+                            ],
+                          ),
+                    open: (anchor, draft, set) async {
+                      final options = await _speakerHints();
+                      if (!anchor.mounted) return;
+                      await pickMany(
+                        anchor,
+                        title: who,
+                        options: options,
+                        chosen: draft,
+                        onChanged: set,
+                      );
+                    },
+                    onSave: (v) =>
+                        _save((q) => q.toDraft(speaker: v.join(', '))),
+                  ),
                 ),
-              ),
               if (inWork && _work!.creator.isNotEmpty)
                 _Labelled(
                   label: context.tr('app.detail.author'),
@@ -492,43 +606,46 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 stacked: true,
                 onSave: (v) => _save((q) => q.toDraft(translation: v)),
               ),
-              InlineDraft<List<String>>(
-                key: const ValueKey('quote-position'),
-                label: context.tr('app.detail.position'),
-                saved: [q.chapter, q.location],
-                same: listEquals,
-                view: (ctx, v, editing) {
-                  final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
-                  return Text(
-                    t.isEmpty ? ctx.tr('app.detail.not_said') : t,
-                    style: t.isEmpty
-                        ? TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          )
-                        : null,
-                  );
-                },
-                open: (anchor, draft, set) => editParts(
-                  anchor,
-                  title: context.tr('app.detail.position'),
-                  parts: [
-                    (
-                      label: context.tr('app.detail.chapter'),
-                      hint: context.tr('app.detail.chapter_hint'),
-                      value: draft[0],
-                    ),
-                    (
-                      label: context.tr('common.field.locator.label'),
-                      hint: context.tr('app.detail.location_hint'),
-                      value: draft[1],
-                    ),
-                  ],
-                  onChanged: set,
+              if (q.workId == null)
+                ..._kindRows(context, q)
+              else
+                InlineDraft<List<String>>(
+                  key: const ValueKey('quote-position'),
+                  label: context.tr('app.detail.position'),
+                  saved: [q.chapter, q.location],
+                  same: listEquals,
+                  view: (ctx, v, editing) {
+                    final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
+                    return Text(
+                      t.isEmpty ? ctx.tr('app.detail.not_said') : t,
+                      style: t.isEmpty
+                          ? TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontStyle: FontStyle.italic,
+                            )
+                          : null,
+                    );
+                  },
+                  open: (anchor, draft, set) => editParts(
+                    anchor,
+                    title: context.tr('app.detail.position'),
+                    parts: [
+                      (
+                        label: context.tr('app.detail.chapter'),
+                        hint: context.tr('app.detail.chapter_hint'),
+                        value: draft[0],
+                      ),
+                      (
+                        label: context.tr('common.field.locator.label'),
+                        hint: context.tr('app.detail.location_hint'),
+                        value: draft[1],
+                      ),
+                    ],
+                    onChanged: set,
+                  ),
+                  onSave: (v) =>
+                      _save((q) => q.toDraft(chapter: v[0], location: v[1])),
                 ),
-                onSave: (v) =>
-                    _save((q) => q.toDraft(chapter: v[0], location: v[1])),
-              ),
               InlineDraft<List<String>>(
                 key: const ValueKey('quote-tags'),
                 label: context.tr('common.field.tags.label'),
@@ -609,6 +726,62 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final d = t.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     return '${d.year}-${two(d.month)}-${two(d.day)}';
+  }
+}
+
+/// A quote's date as the server keeps it (a year, a year and month, or a full day) with the pill that says it is
+/// only about right.
+class _WhenRow extends StatelessWidget {
+  const _WhenRow({
+    required this.date,
+    required this.circa,
+    required this.onDate,
+    required this.onCirca,
+  });
+
+  final String date;
+  final bool circa;
+  final Future<void> Function(String v) onDate;
+  final Future<void> Function(bool v) onCirca;
+
+  static final _shape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InlineText(
+          key: const ValueKey('quote-when'),
+          label: context.tr('app.detail.date'),
+          value: date,
+          placeholder: context.tr('app.detail.date_hint'),
+          caps: TextCapitalization.none,
+          keyboard: TextInputType.datetime,
+          onSave: (v) async {
+            if (v.isNotEmpty && !_shape.hasMatch(v)) {
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(content: Text(context.tr('app.detail.date_shape'))),
+                );
+              throw const KeepOpen();
+            }
+            await onDate(v);
+          },
+        ),
+        if (date.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: FilterChip(
+              key: const ValueKey('quote-circa'),
+              label: Text(context.tr('quotes.form.circa.label')),
+              selected: circa,
+              onSelected: onCirca,
+            ),
+          ),
+      ],
+    );
   }
 }
 

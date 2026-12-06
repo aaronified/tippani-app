@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/library/library_store.dart';
 import 'package:tippani/library/models.dart';
 
@@ -573,6 +574,45 @@ void main() {
       await store.replaceAll(data);
       expect((await store.work(w.id))!.serverId, 9);
       expect(await store.unsyncedWorks(), isEmpty);
+    });
+  });
+
+  group('a standalone quote\'s kind and fields', () {
+    test('they are kept, survive an edit that does not carry them, and survive a backup', () async {
+      const f = KindFields(
+        kind: 'letter',
+        recipient: 'Theo',
+        occasionDate: '1888-08',
+        occasionCirca: true,
+        region: 'Provence',
+      );
+      final q = await store.addQuote(
+        const QuoteDraft(text: 'Dear Theo', kindFields: f),
+      );
+      expect((await store.quote(q.id))!.kindFields, f);
+      // a screen that knows nothing about kinds saves the quote again: the fields are left alone
+      await store.updateQuote(q.id, const QuoteDraft(text: 'Dear Theo,'));
+      expect((await store.quote(q.id))!.kindFields, f);
+      await store.replaceAll(await store.exportAll());
+      expect((await store.quote(q.id))!.kindFields, f);
+      // changing only the kind keeps the rest
+      await store.updateQuote(
+        q.id,
+        QuoteDraft(
+          text: 'Dear Theo,',
+          kindFields: f.copyWith(kind: 'proverb'),
+        ),
+      );
+      final now = (await store.quote(q.id))!.kindFields;
+      expect(
+        [now.kind, now.recipient, now.region],
+        ['proverb', 'Theo', 'Provence'],
+      );
+    });
+
+    test('a quote that has none reads back as none', () async {
+      final q = await store.addQuote(const QuoteDraft(text: 'plain'));
+      expect((await store.quote(q.id))!.kindFields.isEmpty, isTrue);
     });
   });
 
