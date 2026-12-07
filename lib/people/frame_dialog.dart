@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
-import '../theme/danger.dart';
-import '../theme/tabler.dart';
+import '../detail/image_viewer.dart' show paintChecks;
+import '../detail/inline_edit.dart' show EditKeys;
 import 'framing.dart';
 
 /// Opens the frame editor for a picture of a person or a character and answers the framed PNG, or null when the
@@ -147,20 +147,14 @@ class _FrameDialogState extends State<FrameDialog> {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
-                  IconButton(
-                    key: const ValueKey('frame-cancel'),
-                    tooltip: context.tr('common.action.cancel.label'),
-                    color: dangerColor(context),
-                    onPressed: _saving
-                        ? null
+                  // the app's one tick-and-cross pair: the tick lights when the framing differs from what is kept
+                  EditKeys(
+                    label: context.tr('app.frame.what'),
+                    armed: _armed && !_saving,
+                    onSave: _armed && !_saving
+                        ? _keep
                         : () => Navigator.of(context).pop(),
-                    icon: const Icon(Ti.x),
-                  ),
-                  IconButton.filled(
-                    key: const ValueKey('frame-keep'),
-                    tooltip: context.tr('frame.save.tip'),
-                    onPressed: _armed ? _keep : null,
-                    icon: const Icon(Ti.check),
+                    onDiscard: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
@@ -210,6 +204,8 @@ class _FrameDialogState extends State<FrameDialog> {
                                     p,
                                     _edges,
                                     theme.colorScheme.scrim,
+                                    theme.colorScheme.surfaceContainer,
+                                    theme.colorScheme.surfaceContainerHighest,
                                   ),
                                   size: Size.infinite,
                                 ),
@@ -277,14 +273,22 @@ class _FrameDialogState extends State<FrameDialog> {
 
 /// The framed picture, with what the circle will cut dimmed.
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.img, this.place, this.edges, this.scrim);
+  _FramePainter(
+    this.img,
+    this.place,
+    this.edges,
+    this.scrim,
+    this.checkA,
+    this.checkB,
+  );
   final ui.Image img;
   final Placement place;
   final Edges edges;
-  final Color scrim;
+  final Color scrim, checkA, checkB;
 
   @override
   void paint(Canvas canvas, Size size) {
+    paintChecks(canvas, size, checkA, checkB);
     paintFrame(canvas, img, place, edges, size.width);
     final outside = Path()
       ..addRect(Offset.zero & size)

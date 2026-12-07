@@ -657,36 +657,17 @@ class _ShareScreenState extends State<ShareScreen> {
                               ),
                             ],
                           )
-                        // The stage takes the free height, so the gap between the caption and the options is
-                        // whatever is left; when the screen is short the stage scrolls and the options stay.
-                        : Column(
-                            children: [
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    0,
-                                    16,
-                                    12,
-                                  ),
-                                  child: _stage(theme, look, fill: false),
-                                ),
-                              ),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: box.maxHeight * 0.6,
-                                ),
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    0,
-                                    16,
-                                    12,
-                                  ),
-                                  child: _tune(theme, look),
-                                ),
-                              ),
-                            ],
+                        // Picture and options are packed one under the other and scroll together, so a small quote
+                        // leaves no empty screen between them; the actions stay pinned below.
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Column(
+                              children: [
+                                _stage(theme, look, fill: false),
+                                const SizedBox(height: 12),
+                                _tune(theme, look),
+                              ],
+                            ),
                           ),
                   )
                 : ListView(
@@ -714,8 +695,8 @@ class _ShareScreenState extends State<ShareScreen> {
     });
     final stage = Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 220),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+      constraints: fill ? const BoxConstraints(minHeight: 220) : null,
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: fill ? 20 : 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(20),

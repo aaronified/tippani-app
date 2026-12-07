@@ -36,7 +36,7 @@ Future<T?> showDetailSheet<T>(BuildContext context, WidgetBuilder builder) {
 
 /// The popup's body: one tinted header (the grip is part of it), then a scrolling body whose top and bottom edges fade
 /// where more lies past them.
-class DetailFrame extends StatelessWidget {
+class DetailFrame extends StatefulWidget {
   const DetailFrame({
     super.key,
     required this.title,
@@ -45,7 +45,16 @@ class DetailFrame extends StatelessWidget {
     required this.children,
     this.onClose,
     this.bar,
+    this.leading,
+    this.squeezedSubtitle,
   });
+
+  /// What the subtitle says once the header has squeezed (a work's author and year); [subtitle] while it is open.
+  final String? squeezedSubtitle;
+
+  /// A picture standing at the header's left (a cover). It is handed how far the page has scrolled, 0 at the top and 1 once
+  /// the header has squeezed to its smallest, and draws itself at the size that asks for.
+  final Widget Function(BuildContext context, double squeeze)? leading;
 
   final String title;
   final String? subtitle;
@@ -57,9 +66,97 @@ class DetailFrame extends StatelessWidget {
   final PreferredSizeWidget? bar;
 
   @override
+  State<DetailFrame> createState() => _DetailFrameState();
+}
+
+class _DetailFrameState extends State<DetailFrame> {
+  final _scroll = ScrollController();
+  final _squeeze = ValueNotifier<double>(0);
+
+  /// How far the page scrolls before the header has finished squeezing.
+  static const _distance = 90.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.hasClients) {
+        _squeeze.value = (_scroll.offset / _distance).clamp(0.0, 1.0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _squeeze.dispose();
+    super.dispose();
+  }
+
+  Widget _header(BuildContext context, double t) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final leading = widget.leading;
+    final subtitle = t > 0.5 && widget.squeezedSubtitle != null
+        ? widget.squeezedSubtitle
+        : widget.subtitle;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
+      child: Row(
+        crossAxisAlignment: leading == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          if (leading != null) ...[
+            leading(context, t),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: leading == null ? 0 : 4 * (1 - t)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.title,
+                    maxLines: leading == null || t > 0.5 ? 1 : 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: leading == null
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                  ),
+                  if (subtitle != null && subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ...widget.actions,
+          IconButton(
+            tooltip: context.tr('common.action.close.label'),
+            icon: const Icon(Ti.x),
+            onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final bar = widget.bar;
     // A Scaffold, not a bare Material: a message shown from inside the popup (a play error, "Copied") has to land in the
     // popup, and the page behind it would draw it underneath.
     return Scaffold(
@@ -67,7 +164,7 @@ class DetailFrame extends StatelessWidget {
       body: Column(
         children: [
           if (bar != null)
-            bar!
+            bar
           else
             ColoredBox(
               // the mockup's header is the accent tint at 28% over the sheet, so it reads as one block with the grip
@@ -88,41 +185,16 @@ class DetailFrame extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: theme.textTheme.titleMedium),
-                              if (subtitle != null && subtitle!.isNotEmpty)
-                                Text(
-                                  subtitle!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        ...actions,
-                        IconButton(
-                          tooltip: context.tr('common.action.close.label'),
-                          icon: const Icon(Ti.x),
-                          onPressed:
-                              onClose ?? () => Navigator.of(context).maybePop(),
-                        ),
-                      ],
-                    ),
+                  ValueListenableBuilder<double>(
+                    valueListenable: _squeeze,
+                    builder: (context, t, _) => _header(context, t),
                   ),
                 ],
               ),
             ),
-          Expanded(child: _FadedList(children: children)),
+          Expanded(
+            child: _FadedList(controller: _scroll, children: widget.children),
+          ),
         ],
       ),
     );
@@ -130,7 +202,8 @@ class DetailFrame extends StatelessWidget {
 }
 
 class _FadedList extends StatefulWidget {
-  const _FadedList({required this.children});
+  const _FadedList({required this.children, required this.controller});
+  final ScrollController controller;
   final List<Widget> children;
 
   @override
@@ -176,6 +249,7 @@ class _FadedListState extends State<_FadedList> {
             stops: const [0, 0.05, 0.95, 1],
           ).createShader(r),
           child: ListView(
+            controller: widget.controller,
             padding: const EdgeInsets.only(top: 8, bottom: 24),
             children: widget.children,
           ),

@@ -39,6 +39,7 @@ class WorkPageRig {
     bool synced = true,
     bool paired = true,
     String cover = '',
+    String creator = '',
     Widget Function(Widget page)? around,
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
@@ -64,7 +65,9 @@ class WorkPageRig {
     }))!;
     server.seed(route, {'title': 'Walden', ...record}, id: serverId);
     final lib = MemoryLibrary();
-    final w = await lib.addWork(WorkDraft(title: 'Walden', kind: kind));
+    final w = await lib.addWork(
+      WorkDraft(title: 'Walden', kind: kind, creator: creator),
+    );
     if (synced) await lib.setWorkServerId(w.id, serverId);
     if (cover.isNotEmpty) await lib.setWorkCover(w.id, cover);
     Widget page = MaterialApp(

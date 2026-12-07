@@ -42,7 +42,9 @@ Future<void> _open(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Server'));
+  await tester.tap(find.text('Settings'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Library'));
   await tester.pumpAndSettle();
 }
 

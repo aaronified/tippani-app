@@ -1,3 +1,5 @@
+import 'support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -291,6 +293,7 @@ void main() {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
         expect(check.asked, 1, reason: 'the check on open');
+        await openSettingsGroup(tester, 'About and updates');
         await tester.tap(find.text('Check for updates'));
         await tester.pumpAndSettle();
         expect(check.asked, 2);

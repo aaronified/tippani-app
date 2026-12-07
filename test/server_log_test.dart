@@ -1,3 +1,5 @@
+import 'support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -396,38 +398,27 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Settings'));
-          await tester.pumpAndSettle();
-        }
-
-        Future<void> serverTab() async {
-          await tester.tap(
-            find.descendant(
-              of: find.byType(NavigationBar),
-              matching: find.text('Server'),
-            ),
-          );
-          await tester.pumpAndSettle();
         }
 
         await settingsFor(FakeServer(admin: false));
 
-        // the app's log is the app's: in Settings, for everyone
-        await scrollToBottom(tester);
+        // the app's log is the app's: under About, for everyone
+        await openSettingsGroup(tester, 'About and updates');
         expect(find.text('App log'), findsOneWidget);
         expect(find.text('Server log'), findsNothing);
-        await serverTab();
-        await scrollToBottom(tester);
-        expect(find.text('Server log'), findsNothing);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Administration'), findsNothing);
 
         await settingsFor(FakeServer(admin: true));
 
-        await scrollToBottom(tester);
+        await openSettingsGroup(tester, 'About and updates');
         expect(find.text('App log'), findsOneWidget);
         expect(find.text('Server log'), findsNothing);
-        // the server's own log is on the Server tab, for an admin
-        await serverTab();
-        await scrollToBottom(tester);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        // the server's own log is under Administration, for an admin
+        await openSettingsGroup(tester, 'Administration');
         expect(find.text('Server log'), findsOneWidget);
       },
     );
@@ -450,11 +441,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Settings'));
-        await tester.pumpAndSettle();
-
-        await scrollToBottom(tester);
-
+        await openSettingsGroup(tester, 'About and updates');
         await tester.tap(find.text('App log'));
         await tester.pumpAndSettle();
         expect(find.textContaining('APP-ONLY-LINE'), findsOneWidget);
@@ -462,15 +449,9 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('Server'),
-          ),
-        );
+        await tester.pageBack();
         await tester.pumpAndSettle();
-        await scrollToBottom(tester);
-
+        await openSettingsGroup(tester, 'Administration');
         await tester.tap(find.text('Server log'));
         await tester.pumpAndSettle();
         expect(find.textContaining('SERVER-ONLY-LINE'), findsOneWidget);

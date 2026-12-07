@@ -1,3 +1,5 @@
+import '../support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,8 +108,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Server'));
-      await tester.pumpAndSettle();
+      await openSettingsGroup(tester, 'Sync and devices');
     }
 
     testWidgets('an unpaired phone is not offered the push', (tester) async {

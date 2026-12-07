@@ -89,26 +89,33 @@ void main() {
     ]);
   });
 
-  testWidgets('the bar has Boards, Server and Settings, each with an icon', (
-    tester,
-  ) async {
-    await open(tester);
-    final bar = find.byType(NavigationBar);
-    for (final label in ['Boards', 'Server', 'Settings']) {
-      expect(
-        find.descendant(of: bar, matching: find.text(label)),
-        findsOneWidget,
-        reason: label,
-      );
-    }
-    for (final gone in ['Library', 'Catalogue', 'Quotes', 'Anthologies']) {
-      expect(
-        find.descendant(of: bar, matching: find.text(gone)),
-        findsNothing,
-        reason: '$gone is a board now, not a tab',
-      );
-    }
-  });
+  testWidgets(
+    'the bar has Boards and Settings, each with an icon, and no Server tab',
+    (tester) async {
+      await open(tester);
+      final bar = find.byType(NavigationBar);
+      for (final label in ['Boards', 'Settings']) {
+        expect(
+          find.descendant(of: bar, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      for (final gone in [
+        'Server',
+        'Library',
+        'Catalogue',
+        'Quotes',
+        'Anthologies',
+      ]) {
+        expect(
+          find.descendant(of: bar, matching: find.text(gone)),
+          findsNothing,
+          reason: '$gone is a board now, not a tab',
+        );
+      }
+    },
+  );
 
   testWidgets(
     'without the means to reach anthologies there is no Anthologies board',

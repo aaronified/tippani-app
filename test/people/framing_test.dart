@@ -231,7 +231,7 @@ void main() {
       );
       await _fromPhone(tester, 'Choose a portrait');
       expect(find.byKey(const ValueKey('frame-stage')), findsOneWidget);
-      await tester.tap(find.byTooltip('Use this framing'));
+      await tester.tap(find.byTooltip('Save framing'));
       await _settle(tester);
       expect(r.server.pictureUploads, hasLength(1));
       expect(r.server.pictureUploads.single.$1, '/people/id/3/portrait');
@@ -245,7 +245,7 @@ void main() {
         chosen: (w: 400, h: 100),
       );
       await _fromPhone(tester, 'Choose a portrait');
-      await tester.tap(find.byTooltip('Cancel'));
+      await tester.tap(find.byTooltip('Discard framing'));
       await _settle(tester);
       expect(r.server.pictureUploads, isEmpty);
     });
@@ -276,7 +276,7 @@ void main() {
       expect(find.byKey(const ValueKey('frame-stage')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('frame-fit')));
       await tester.pump();
-      await tester.tap(find.byTooltip('Use this framing'));
+      await tester.tap(find.byTooltip('Save framing'));
       await _settle(tester);
       expect(r.server.pictureUploads.single.$1, '/people/id/3/portrait');
       expect(r.server.pictureUploads.single.$2, 'portrait.png');
@@ -290,7 +290,7 @@ void main() {
       );
       await _openMenu(tester, 'Reframe');
       await _settle(tester);
-      await tester.tap(find.byTooltip('Use this framing'));
+      await tester.tap(find.byTooltip('Save framing'));
       await _settle(tester);
       expect(r.server.pictureUploads, isEmpty);
     });
@@ -307,7 +307,7 @@ void main() {
       );
       await _fromPhone(tester, 'Choose a picture');
       expect(find.byKey(const ValueKey('frame-stage')), findsOneWidget);
-      await tester.tap(find.byTooltip('Use this framing'));
+      await tester.tap(find.byTooltip('Save framing'));
       await _settle(tester);
       expect(r.server.pictureUploads.single.$1, '/characters/7/image/upload');
       expect(r.server.pictureUploads.single.$2, 'character.png');
@@ -323,7 +323,7 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('frame-fit')));
       await tester.pump();
-      await tester.tap(find.byTooltip('Use this framing'));
+      await tester.tap(find.byTooltip('Save framing'));
       await _settle(tester);
       expect(r.server.pictureUploads.single.$2, 'character.png');
     });

@@ -1,3 +1,5 @@
+import '../support/settings_nav.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -240,17 +242,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Backup and restore'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.text('Backup and restore'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Backup and restore'));
-      await tester.pumpAndSettle();
+      await openSettingsEntry(tester, 'Backup and restore');
     }
 
     Map<String, Object?> libraryWith(String text) => {

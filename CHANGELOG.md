@@ -7,6 +7,22 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- A Downloads tab: Everything downloaded to this phone sits in one list under the bottom bar, grouped by where it came from: your Audiobookshelf books, with the total, then the speech model for reading aloud. Open a book, stop one that is coming, or delete one, from there.
+
+### Changed
+
+- Settings and Server are one screen: The connection to your server comes first, then a few groups (Library, Sync and devices, Preferences, Audiobooks and voice, Look, Administration, About and updates) instead of one long list. The Server tab and the separate Audiobookshelf tab are gone; Audiobookshelf is under Audiobooks and voice, and the broken-link mark now sits on the Settings tab.
+- The work popup's top bar is the cover and the title: They are no longer repeated in the page below, and the bar squeezes to a small cover, the title, and the author and year beneath it as you scroll.
+- Editing a book that is linked to Audiobookshelf updates it there too: Changed fields only, and a cover you set. If Audiobookshelf cannot be reached, the edit still saves here and the reason is written to the log.
+
+### Fixed
+
+- The share screen packs a short quote: The picture, its size and the options sit together at the top instead of leaving empty screen between them.
+- The full-screen cover is the real picture: A square audiobook cover is no longer drawn filled out to portrait there.
+- The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
+
 ## [0.18.2] - 2026-12-06
 
 ### Added

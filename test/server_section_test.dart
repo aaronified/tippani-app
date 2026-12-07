@@ -38,52 +38,52 @@ Future<(AppController, FakeServer)> open(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Server'));
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Settings'),
+    ),
+  );
   await tester.pumpAndSettle();
   return (c, server);
 }
 
-void main() {
-  testWidgets('the bar has Boards, Server and Settings', (tester) async {
-    await open(tester);
-    for (final label in ['Boards', 'Server', 'Settings']) {
-      expect(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-        reason: label,
-      );
-    }
-  });
+Finder inBar(String label) =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
+Future<void> openGroup(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+void main() {
   testWidgets(
-    'the Server tab is the server\'s, and the app\'s own settings are on their own tab',
+    'the bar has Boards and Settings, and no tab of its own for the server',
     (tester) async {
       await open(tester);
-      expect(find.text('Connect to your server'), findsOneWidget);
-      expect(find.text('Not connected to a server yet.'), findsOneWidget);
-      expect(find.text('Read aloud'), findsNothing);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('Settings'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Connect to your server'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Read aloud'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Read aloud'), findsOneWidget);
+      expect(inBar('Boards'), findsOneWidget);
+      expect(inBar('Settings'), findsOneWidget);
+      expect(inBar('Server'), findsNothing);
     },
   );
 
   testWidgets(
-    'everything the account keeps on the server is on the Server tab; Settings keeps only the app\'s own',
+    'Settings opens on the connection and a few groups, and each group holds its own rows',
+    (tester) async {
+      await open(tester);
+      expect(find.text('Connect to your server'), findsOneWidget);
+      expect(find.text('Not connected to a server yet.'), findsOneWidget);
+      for (final group in ['Look', 'About and updates']) {
+        expect(find.text(group), findsOneWidget, reason: group);
+      }
+      expect(find.text('App colours'), findsNothing);
+      await openGroup(tester, 'Look');
+      expect(find.text('App colours'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'what the account keeps on the server is under Preferences, not on the first screen',
     (tester) async {
       tester.view.physicalSize = const Size(800, 3600);
       tester.view.devicePixelRatio = 1;
@@ -113,10 +113,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Server'));
+      await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
       final kept = [
-        'Your settings on the server',
         'Account',
         'Language',
         'Text and quotes',
@@ -128,36 +127,23 @@ void main() {
       for (final entry in kept) {
         expect(
           find.text(entry),
-          findsOneWidget,
-          reason: '$entry on the Server tab',
+          findsNothing,
+          reason: '$entry is a level down',
         );
       }
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('Settings'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openGroup(tester, 'Preferences');
       for (final entry in kept) {
         expect(
           find.text(entry),
-          findsNothing,
-          reason: '$entry is not on Settings',
+          findsOneWidget,
+          reason: '$entry in Preferences',
         );
       }
-      await tester.scrollUntilVisible(
-        find.text('Read aloud'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Read aloud'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'a phone with no pairing still has its settings on the Server tab, and the server tab says when it shows the phone\'s copy',
+    'a phone with no pairing still has its preferences, and Settings says when it shows the phone\'s copy',
     (tester) async {
       tester.view.physicalSize = const Size(800, 3600);
       tester.view.devicePixelRatio = 1;
@@ -182,8 +168,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Server'));
+      await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
+      await openGroup(tester, 'Preferences');
       expect(find.text('Colours'), findsOneWidget);
       expect(find.text('Daily review'), findsOneWidget);
       expect(
@@ -193,10 +180,12 @@ void main() {
       );
       expect(brokenLink, findsNothing);
 
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       c.offline.servedFrom.value = DateTime.utc(2026, 11, 13);
       await tester.pump();
       await tester.pump();
-      // no banner in the screen: the words are said once, by the toast, and the Server tab wears the mark
+      // no banner in the screen: the words are said once, by the toast, and the Settings tab wears the mark
       expect(
         find.textContaining('Showing what this phone last saw'),
         findsOneWidget,
@@ -211,7 +200,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.bySemanticsLabel('Server not reachable'),
+          matching: find.bySemanticsLabel(RegExp('Server not reachable')),
         ),
         findsOneWidget,
       );
@@ -244,8 +233,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Server'));
+      await tester.tap(inBar('Settings'));
       await tester.pumpAndSettle();
+      await openGroup(tester, 'Preferences');
       await tester.tap(find.text('Colours'));
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsOneWidget);
@@ -308,6 +298,7 @@ void main() {
     'a paired phone shows who it is paired as, and the things that need the server',
     (tester) async {
       await open(tester, url: 'https://q.example.org', pair: true);
+      await openGroup(tester, 'Sync and devices');
       expect(find.text('Paired devices'), findsOneWidget);
       expect(find.textContaining('Paired as'), findsOneWidget);
       expect(find.text('Pair this phone'), findsNothing);
@@ -366,29 +357,39 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Server'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
     await tester.pumpAndSettle();
     return (c, server);
   }
 
-  testWidgets(
-    'a reader who is not an administrator has Jobs on the Server tab',
-    (tester) async {
-      final (c, _) = await openPaired(tester, admin: false);
-      expect(c.isAdmin, isFalse);
-      expect(find.text('Jobs'), findsOneWidget);
-      await tester.tap(find.text('Jobs'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AdminJobsScreen), findsOneWidget);
-    },
-  );
+  testWidgets('a reader who is not an administrator has Jobs under Library', (
+    tester,
+  ) async {
+    final (c, _) = await openPaired(tester, admin: false);
+    expect(c.isAdmin, isFalse);
+    expect(find.text('Administration'), findsNothing);
+    await openGroup(tester, 'Library');
+    expect(find.text('Jobs'), findsOneWidget);
+    await tester.tap(find.text('Jobs'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminJobsScreen), findsOneWidget);
+  });
 
   testWidgets(
     'an administrator reaches Jobs through Run the server, not twice',
     (tester) async {
       final (c, _) = await openPaired(tester, admin: true);
       expect(c.isAdmin, isTrue);
+      await openGroup(tester, 'Library');
       expect(find.text('Jobs'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openGroup(tester, 'Administration');
       expect(find.text('Run the server'), findsOneWidget);
     },
   );

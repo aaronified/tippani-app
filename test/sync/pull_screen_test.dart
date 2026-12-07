@@ -1,3 +1,5 @@
+import '../support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -153,8 +155,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Server'));
-      await tester.pumpAndSettle();
+      await openSettingsGroup(tester, 'Sync and devices');
     }
 
     /// A quote the phone and the server both hold, whose note each side has written differently, and which

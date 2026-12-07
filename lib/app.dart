@@ -25,7 +25,7 @@ import 'screens/checks_screen.dart';
 import 'screens/library_screen.dart';
 import 'listen/listen_kit.dart';
 import 'screens/listen/mini_player.dart';
-import 'screens/server_tab.dart';
+import 'screens/downloads_tab.dart';
 import 'screens/settings_screen.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
@@ -411,6 +411,15 @@ class _ShellState extends State<Shell> {
             label: context.tr('tour.step.boards.name'),
           ),
         ),
+      // everything downloaded, from every source, grouped
+      if (widget.harness.listen != null)
+        (
+          screen: DownloadsTab(kit: widget.harness.listen!),
+          destination: NavigationDestination(
+            icon: const Icon(Ti.cloudDownload),
+            label: context.tr('app.nav.downloads'),
+          ),
+        ),
       // Without a library (a test of the server screens alone) there is nothing else to open on, so the server
       // screen stands in; with one, the server is a section of Settings.
       if (library == null)
@@ -422,18 +431,6 @@ class _ShellState extends State<Shell> {
             label: context.tr('nav.tab.home.label'),
           ),
         ),
-      // the server: the connection, sync, the library on the server, administration
-      (
-        screen: ServerTab(
-          controller: widget.controller,
-          harness: widget.harness,
-        ),
-        destination: NavigationDestination(
-          key: _tourKeys.server,
-          icon: const ServerLinkBadge(child: Icon(Ti.server)),
-          label: context.tr('settings.section.server.label'),
-        ),
-      ),
       // the app's own settings
       (
         screen: SettingsScreen(
@@ -443,8 +440,8 @@ class _ShellState extends State<Shell> {
         ),
         destination: NavigationDestination(
           key: _tourKeys.settings,
-          icon: const Icon(Ti.settings),
-          selectedIcon: const Icon(Ti.settingsFilled),
+          icon: const ServerLinkBadge(child: Icon(Ti.settings)),
+          selectedIcon: const ServerLinkBadge(child: Icon(Ti.settingsFilled)),
           label: context.tr('nav.tab.settings.label'),
         ),
       ),
