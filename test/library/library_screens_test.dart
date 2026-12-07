@@ -112,7 +112,7 @@ Future<void> addQuote(
 void main() {
   group('the library tab', () {
     testWidgets(
-      'the app opens on the library, with the server a tab of its own',
+      'the app opens on the library, and the server is the first thing in Settings',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final store = SettingsStore(
@@ -133,8 +133,8 @@ void main() {
         await tester.pumpAndSettle();
         // the app opens on the Library: the books
         expect(find.text('No books yet.'), findsOneWidget);
-        expect(find.text('Server'), findsOneWidget, reason: 'a tab of its own');
-        await tapText(tester, 'Server');
+        expect(find.text('Settings'), findsOneWidget);
+        await tapText(tester, 'Settings');
         expect(find.text('Connect to your server'), findsOneWidget);
       },
     );

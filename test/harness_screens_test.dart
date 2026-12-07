@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/settings_nav.dart';
+
 import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app.dart';
@@ -102,21 +105,8 @@ Future<void> open(WidgetTester tester, Rig r) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> goSettings(WidgetTester tester, String entry) async {
-  await tester.tap(find.text('Settings'));
-  await tester.pumpAndSettle();
-  // Settings is a long list: bring the entry into view before tapping it.
-  await tester.scrollUntilVisible(
-    find.text(entry),
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
-  // a group of settings is built whole, so it is found before it is on screen
-  await tester.ensureVisible(find.text(entry));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(entry));
-  await tester.pumpAndSettle();
-}
+Future<void> goSettings(WidgetTester tester, String entry) =>
+    openSettingsEntry(tester, entry);
 
 void main() {
   group('what is new after an update', () {

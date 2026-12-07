@@ -1,3 +1,5 @@
+import '../support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -160,22 +162,14 @@ void main() {
     await press(tester, 'Next');
     await press(tester, 'Next'); // server
     expect(tab(tester), 2);
-    await press(tester, 'Next'); // settings
-    expect(tab(tester), 3);
+    await press(tester, 'Next'); // settings: the server's stops are in it too
+    expect(tab(tester), 2);
   });
 
   testWidgets('Take the tour in Settings plays it again', (tester) async {
     await open(tester);
     await press(tester, 'Skip');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Take the tour'));
-    await tester.pumpAndSettle();
+    await openSettingsEntry(tester, 'Take the tour');
     expect(welcome, findsOneWidget);
     expect(find.text('1 of 7'), findsOneWidget);
     await press(tester, 'Skip');

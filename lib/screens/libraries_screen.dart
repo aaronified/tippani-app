@@ -20,11 +20,25 @@ class AbsTab extends StatelessWidget {
   final ListenKit kit;
 
   @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [AbsEntries(kit: kit)],
+  );
+}
+
+/// The Audiobookshelf rows themselves, with no scrolling of their own, so Settings can show them under its Audiobooks
+/// group.
+class AbsEntries extends StatelessWidget {
+  const AbsEntries({super.key, required this.kit});
+
+  final ListenKit kit;
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: kit.abs,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(16),
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ..._serverRoute(context),
           const SizedBox(height: 8),

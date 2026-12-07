@@ -9,7 +9,6 @@ class TourKeys {
   final add = GlobalKey(debugLabel: 'tour-add');
   final home = GlobalKey(debugLabel: 'tour-home');
   final boards = GlobalKey(debugLabel: 'tour-boards');
-  final server = GlobalKey(debugLabel: 'tour-server');
   final settings = GlobalKey(debugLabel: 'tour-settings');
 }
 
@@ -63,16 +62,16 @@ List<TourStep> tourSteps(
     id: 'server',
     title: context.tr('app.tour.server_title'),
     body: context.tr('app.tour.server_body'),
-    target: keys.server,
-    before: () => openTabOf(keys.server),
+    target: keys.settings,
+    before: () => openTabOf(keys.settings),
   ),
   if (canSync)
     TourStep(
       id: 'sync',
       title: context.tr('app.tour.sync_title'),
       body: context.tr('app.tour.sync_body'),
-      target: keys.server,
-      before: () => openTabOf(keys.server),
+      target: keys.settings,
+      before: () => openTabOf(keys.settings),
     ),
   TourStep(
     id: 'settings',

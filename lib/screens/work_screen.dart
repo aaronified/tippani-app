@@ -858,7 +858,8 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   /// The cover at the hero's left; a tile in the accent's own colours, carrying the title, where there is none.
-  Widget _thumb(BuildContext context, Work w) {
+  Widget _thumb(BuildContext context, Work w, [double squeeze = 0]) {
+    final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
     final scheme = Theme.of(context).colorScheme;
     final tile = DecoratedBox(
       decoration: BoxDecoration(
@@ -891,11 +892,11 @@ class _WorkScreenState extends State<WorkScreen> {
     final small = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
-        width: 72,
-        height: 100,
+        width: width,
+        height: height,
         child: w.cover.isEmpty
             ? tile
-            : WorkCover(work: w, width: 72, height: 100, fallback: tile),
+            : WorkCover(work: w, width: width, height: height, fallback: tile),
       ),
     );
     if (w.cover.isEmpty && !canChange) return small;
@@ -1042,39 +1043,15 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   Widget _hero(BuildContext context, Work w) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _thumb(context, w),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  w.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    workKindLabel(w.kind),
-                    if (w.year != null) '${w.year}',
-                    if (w.language.isNotEmpty) w.language,
-                  ].join(' · '),
-                  style: text.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 2),
                 Row(
                   children: [
                     RatingStars(
@@ -1201,7 +1178,16 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
     return DetailFrame(
       title: w?.title ?? '',
-      subtitle: w == null ? null : workKindLabel(w.kind),
+      subtitle: w == null
+          ? null
+          : [
+              workKindLabel(w.kind),
+              if (w.year != null) '${w.year}',
+              if (w.language.isNotEmpty) w.language,
+            ].join(' · '),
+      leading: w == null || !_loaded
+          ? null
+          : (context, squeeze) => _thumb(context, w, squeeze),
       bar: _selecting
           ? bulkAppBar(
               context,

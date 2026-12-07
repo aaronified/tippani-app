@@ -28,6 +28,45 @@ void main() {
     }
   });
 
+  testWidgets(
+    'the top bar is the title and the cover, said once, and it squeezes when the page is scrolled',
+    (tester) async {
+      await WorkPageRig.open(
+        tester,
+        record: book,
+        cover: '0123456789abcdef.jpg',
+      );
+      // the title is not repeated in the page under the bar
+      final named = find
+          .text('Walden')
+          .evaluate()
+          .where(
+            (e) => find
+                .ancestor(
+                  of: find.byElementPredicate((x) => x == e),
+                  matching: find.byKey(const ValueKey('work-cover')),
+                )
+                .evaluate()
+                .isEmpty,
+          );
+      expect(named, hasLength(2), reason: 'the bar, and the Title row');
+      tester.view.physicalSize = const Size(800, 800);
+      await tester.pumpAndSettle();
+      final bar = tester.getTopLeft(find.byKey(const ValueKey('work-cover')));
+      final before = tester.getSize(find.byKey(const ValueKey('work-cover')));
+      expect(bar.dy, lessThan(200), reason: 'the cover stands in the top bar');
+      await tester.drag(WorkPageRig.pageScroll, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      final after = tester.getSize(find.byKey(const ValueKey('work-cover')));
+      expect(after.height, lessThan(before.height - 20));
+      expect(
+        find.text('Walden'),
+        findsWidgets,
+        reason: 'still named in the bar',
+      );
+    },
+  );
+
   testWidgets('pressing the cover opens it full screen, with Change on it', (
     tester,
   ) async {

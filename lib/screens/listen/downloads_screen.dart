@@ -96,93 +96,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       child: ListView(
                         children: [
                           for (final d in list)
-                            ListTile(
-                              onTap: d.isDone ? () => _open(d) : null,
-                              leading: AbsCover(
-                                uri: switch (kit.player.posterOf(d.itemId)) {
-                                  final path? => Uri.file(path),
-                                  null => null,
-                                },
-                              ),
-                              title: Text(
-                                d.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (downloadCredit(d).isNotEmpty)
-                                    Text(
-                                      downloadCredit(d),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  Text(
-                                    d.isDone
-                                        ? context.tr(
-                                            'app.listen.dl_tracks_size',
-                                            {
-                                              'n': d.tracks,
-                                              'size': bytesLabel(d.bytesTotal),
-                                            },
-                                          )
-                                        : d.problem != null
-                                        ? context.tr(
-                                            downloadProblemToken(d.problem!),
-                                          )
-                                        : d.stage ==
-                                                  DownloadStage.downloading &&
-                                              d.bytesPerSecond > 0
-                                        ? context.tr(
-                                            'app.listen.dl_progress_rate',
-                                            {
-                                              'percent': (d.fraction * 100)
-                                                  .round(),
-                                              'rate': rateLabel(
-                                                d.bytesPerSecond,
-                                              ),
-                                            },
-                                          )
-                                        : context.tr('app.listen.dl_progress', {
-                                            'percent': (d.fraction * 100)
-                                                .round(),
-                                          }),
-                                  ),
-                                  if (d.isActive)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: LinearProgressIndicator(
-                                        value: d.fraction == 0
-                                            ? null
-                                            : d.fraction,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              trailing: d.isActive
-                                  ? IconButton(
-                                      tooltip: context.tr(
-                                        'app.listen.dl_cancel',
-                                      ),
-                                      icon: Icon(
-                                        Ti.x,
-                                        color: dangerColor(context),
-                                      ),
-                                      onPressed: () =>
-                                          stopDownloadAsking(context, kit, d),
-                                    )
-                                  : IconButton(
-                                      tooltip: context.tr(
-                                        'app.listen.delete_download',
-                                      ),
-                                      icon: Icon(
-                                        Ti.trash,
-                                        color: dangerColor(context),
-                                      ),
-                                      onPressed: () =>
-                                          deleteDownloadAsking(context, kit, d),
-                                    ),
+                            DownloadTile(
+                              kit: kit,
+                              item: d,
+                              onOpen: () => _open(d),
                             ),
                         ],
                       ),
@@ -202,6 +119,82 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ),
         );
       },
+    );
+  }
+}
+
+/// One downloaded audiobook: its poster, title, credit, size or progress, and a way to stop it or delete it. Shared by
+/// this screen and the Downloads tab so the two cannot drift.
+class DownloadTile extends StatelessWidget {
+  const DownloadTile({
+    super.key,
+    required this.kit,
+    required this.item,
+    required this.onOpen,
+  });
+
+  final ListenKit kit;
+  final DownloadItem item;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: item.isDone ? onOpen : null,
+      leading: AbsCover(
+        uri: switch (kit.player.posterOf(item.itemId)) {
+          final path? => Uri.file(path),
+          null => null,
+        },
+      ),
+      title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (downloadCredit(item).isNotEmpty)
+            Text(
+              downloadCredit(item),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          Text(
+            item.isDone
+                ? context.tr('app.listen.dl_tracks_size', {
+                    'n': item.tracks,
+                    'size': bytesLabel(item.bytesTotal),
+                  })
+                : item.problem != null
+                ? context.tr(downloadProblemToken(item.problem!))
+                : item.stage == DownloadStage.downloading &&
+                      item.bytesPerSecond > 0
+                ? context.tr('app.listen.dl_progress_rate', {
+                    'percent': (item.fraction * 100).round(),
+                    'rate': rateLabel(item.bytesPerSecond),
+                  })
+                : context.tr('app.listen.dl_progress', {
+                    'percent': (item.fraction * 100).round(),
+                  }),
+          ),
+          if (item.isActive)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: LinearProgressIndicator(
+                value: item.fraction == 0 ? null : item.fraction,
+              ),
+            ),
+        ],
+      ),
+      trailing: item.isActive
+          ? IconButton(
+              tooltip: context.tr('app.listen.dl_cancel'),
+              icon: Icon(Ti.x, color: dangerColor(context)),
+              onPressed: () => stopDownloadAsking(context, kit, item),
+            )
+          : IconButton(
+              tooltip: context.tr('app.listen.delete_download'),
+              icon: Icon(Ti.trash, color: dangerColor(context)),
+              onPressed: () => deleteDownloadAsking(context, kit, item),
+            ),
     );
   }
 }

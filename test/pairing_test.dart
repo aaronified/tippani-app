@@ -1,3 +1,5 @@
+import 'support/settings_nav.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -408,9 +410,7 @@ void main() {
         final r = await rig(s);
         await r.controller.pair('ABCD2345', 'My Android phone');
         await open(tester, r);
-        await tester.tap(find.text('Server'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Paired devices'));
+        await openSettingsEntry(tester, 'Paired devices');
         await tester.pumpAndSettle();
         expect(find.text('Old tablet'), findsOneWidget);
         expect(find.text('This phone'), findsOneWidget);
@@ -446,9 +446,7 @@ void main() {
         final r = await rig(s);
         await r.controller.pair('ABCD2345', 'My Android phone');
         await open(tester, r);
-        await tester.tap(find.text('Server'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Paired devices'));
+        await openSettingsEntry(tester, 'Paired devices');
         await tester.pumpAndSettle();
 
         await tester.tap(
@@ -493,9 +491,7 @@ void main() {
         final r = await rig(s);
         await r.controller.pair('ABCD2345', 'My Android phone');
         await open(tester, r);
-        await tester.tap(find.text('Server'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Paired devices'));
+        await openSettingsEntry(tester, 'Paired devices');
         await tester.pumpAndSettle();
         expect(find.textContaining('too old to say which'), findsOneWidget);
       },
@@ -521,9 +517,7 @@ void main() {
       final r = await rig(FakeServer());
       await r.controller.pair('ABCD2345', 'My Android phone');
       await open(tester, r);
-      await tester.tap(find.text('Server'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Unpair this phone'));
+      await openSettingsEntry(tester, 'Unpair this phone');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
