@@ -46,7 +46,11 @@ class DetailFrame extends StatefulWidget {
     this.onClose,
     this.bar,
     this.leading,
+    this.squeezedSubtitle,
   });
+
+  /// What the subtitle says once the header has squeezed (a work's author and year); [subtitle] while it is open.
+  final String? squeezedSubtitle;
 
   /// A picture standing at the header's left (a cover). It is handed how far the page has scrolled, 0 at the top and 1 once
   /// the header has squeezed to its smallest, and draws itself at the size that asks for.
@@ -93,7 +97,9 @@ class _DetailFrameState extends State<DetailFrame> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final leading = widget.leading;
-    final subtitle = widget.subtitle;
+    final subtitle = t > 0.5 && widget.squeezedSubtitle != null
+        ? widget.squeezedSubtitle
+        : widget.subtitle;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
       child: Row(

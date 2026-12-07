@@ -35,6 +35,7 @@ void main() {
         tester,
         record: book,
         cover: '0123456789abcdef.jpg',
+        creator: 'Henry Thoreau',
       );
       // the title is not repeated in the page under the bar
       final named = find
@@ -59,10 +60,14 @@ void main() {
       await tester.pumpAndSettle();
       final after = tester.getSize(find.byKey(const ValueKey('work-cover')));
       expect(after.height, lessThan(before.height - 20));
+      expect(find.text('Walden'), findsWidgets, reason: 'named in the bar');
+      // the squeezed bar's subtext is the author (and the year), drawn in the bar and not in the page under it
+      final said = find.textContaining('Henry Thoreau');
+      expect(said, findsWidgets);
       expect(
-        find.text('Walden'),
-        findsWidgets,
-        reason: 'still named in the bar',
+        tester.getTopLeft(said.first).dy,
+        inExclusiveRange(0, 120),
+        reason: 'in the bar',
       );
     },
   );

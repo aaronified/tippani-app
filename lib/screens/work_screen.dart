@@ -1185,6 +1185,12 @@ class _WorkScreenState extends State<WorkScreen> {
               if (w.year != null) '${w.year}',
               if (w.language.isNotEmpty) w.language,
             ].join(' · '),
+      squeezedSubtitle: w == null
+          ? null
+          : [
+              if (w.creator.trim().isNotEmpty) w.creator.trim(),
+              if (w.year != null) '${w.year}',
+            ].join(' · '),
       leading: w == null || !_loaded
           ? null
           : (context, squeeze) => _thumb(context, w, squeeze),

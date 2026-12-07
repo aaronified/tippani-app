@@ -14,7 +14,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Changed
 
 - Settings and Server are one screen: The connection to your server comes first, then a few groups (Library, Sync and devices, Preferences, Audiobooks and voice, Look, Administration, About and updates) instead of one long list. The Server tab and the separate Audiobookshelf tab are gone; Audiobookshelf is under Audiobooks and voice, and the broken-link mark now sits on the Settings tab.
-- The work popup's top bar is the cover and the title: They are no longer repeated in the page below, and the bar squeezes to a small cover and one line of title as you scroll.
+- The work popup's top bar is the cover and the title: They are no longer repeated in the page below, and the bar squeezes to a small cover, the title, and the author and year beneath it as you scroll.
 - Editing a book that is linked to Audiobookshelf updates it there too: Changed fields only, and a cover you set. If Audiobookshelf cannot be reached, the edit still saves here and the reason is written to the log.
 
 ### Fixed
