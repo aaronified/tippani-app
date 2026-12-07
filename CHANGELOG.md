@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-07
+
 ### Added
 
 - A Downloads tab: Everything downloaded to this phone sits in one list under the bottom bar, grouped by where it came from: your Audiobookshelf books, with the total, then the speech model for reading aloud. Open a book, stop one that is coming, or delete one, from there.
