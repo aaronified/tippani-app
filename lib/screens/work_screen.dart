@@ -911,12 +911,7 @@ class _WorkScreenState extends State<WorkScreen> {
                 title: w.title,
                 image: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: WorkCover(
-                    work: w,
-                    width: MediaQuery.sizeOf(context).width - 32,
-                    height: MediaQuery.sizeOf(context).height * 0.7,
-                    fallback: tile,
-                  ),
+                  child: OriginalCover(work: w, fallback: tile),
                 ),
                 actions: [
                   if (canChange)

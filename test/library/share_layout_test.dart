@@ -75,6 +75,15 @@ void main() {
     expect(picture, lessThan(look));
   });
 
+  testWidgets('a short quote leaves no empty screen before the options', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 900));
+    final picture = tester.getBottomLeft(find.byType(SharePicture)).dy;
+    final look = tester.getTopLeft(find.text('Look')).dy;
+    expect(look - picture, lessThan(120));
+  });
+
   testWidgets('Share, Copy and Save stay put while the options scroll', (
     tester,
   ) async {

@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- The share screen packs a short quote: The picture, its size and the options sit together at the top instead of leaving empty screen between them.
+- The full-screen cover is the real picture: A square audiobook cover is no longer drawn filled out to portrait there.
 - The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
 
 ## [0.18.2] - 2026-12-06
