@@ -7,17 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
-### Added
-
-- A Downloads tab: Everything downloaded to this phone sits in one list under the bottom bar, grouped by where it came from: your Audiobookshelf books, with the total, then the speech model for reading aloud. Open a book, stop one that is coming, or delete one, from there.
-
 ### Changed
 
 - A sync brings only what changed: With a server that offers it, the app asks for what changed since its last sync instead of reading the whole library each time, so a sync with one edit on the web moves a few hundred bytes instead of megabytes. The first sync reads the library once, a page at a time; a server that was restored or has not been asked for a long time is read once more from the start, and nothing you have not synced is lost on the way. An older server is synced as before. A highlight's place in the audiobook set on the phone goes up with the next sync even when nothing else about it changed.
 - Covers on the shelf come small: With a server that can make them, each tile downloads a copy of its cover at the size it is drawn (120 or 240 pixels wide) instead of the full picture, and asks for a bigger one if the tile grows. Portraits, character pictures, board and anthology pictures and your avatar come small the same way. The work page, the full-screen view and the portrait framing still use the original picture. The small copies are left out of the phone's backup.
-- Settings and Server are one screen: The connection to your server comes first, then a few groups (Library, Sync and devices, Preferences, Audiobooks and voice, Look, Administration, About and updates) instead of one long list. The Server tab and the separate Audiobookshelf tab are gone; Audiobookshelf is under Audiobooks and voice, and the broken-link mark now sits on the Settings tab.
-- The work popup's top bar is the cover and the title: They are no longer repeated in the page below, and the bar squeezes to a small cover, the title, and the author and year beneath it as you scroll.
-- Editing a book that is linked to Audiobookshelf updates it there too: Changed fields only, and a cover you set. If Audiobookshelf cannot be reached, the edit still saves here and the reason is written to the log.
 
 ### Fixed
 
@@ -25,9 +18,6 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Covers are lighter and come at once: Each cover is decoded at the size of its tile instead of the size the server keeps it, a cover already on the phone shows in the first frame instead of its letter first, only a few are downloaded at a time (the ones you stopped on first, and none for tiles you scrolled past), and a square cover's blurred bands are drawn once instead of on every frame.
 - A cover that failed to download comes back by itself: A tile left on the screen tries again after two minutes instead of keeping its letter until the screen is reopened.
 - Textured cards scroll more smoothly: Quote cards of nearly the same height share one drawn texture instead of each making its own, and a row of tags or a popup page that fits draws no fade at its edges.
-- The share screen packs a short quote: The picture, its size and the options sit together at the top instead of leaving empty screen between them.
-- The full-screen cover is the real picture: A square audiobook cover is no longer drawn filled out to portrait there.
-- The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
 - Every quote is shown and counted, however many you have: The Quotes board, a search, a filtered list and a board no longer stop at the newest 200, 500 or 1000; they load more as you scroll, Select all takes every one, and a work's page counts all of its quotes, chapters and favourites.
 - An older quote added to an anthology shows its words: A quote added with no server connected is found however many newer quotes there are, not only when it is among the newest 200.
 - A big library opens and searches faster: Home counts its tiles, favourites and this day in earlier years without reading every quote, tabs and boards are built only when you open them, all screens share one list of works, and the search box waits until you stop typing before it searches.
@@ -38,6 +28,24 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A sync that brought changes down no longer runs a second time: What a sync writes itself is no longer taken for your edits, and the server's list of works is read once a sync, not twice.
 - Mirroring a big Audiobookshelf library is quick and quiet: Its books are added a page at a time, and their covers and details are fetched in one pass, with the screens reloading once a page instead of once a book.
 - A work with thousands of quotes opens and responds quickly: Its page draws only the quotes on the screen, and selecting one no longer puts them all in order again.
+
+## [0.18.3] - 2026-12-07
+
+### Added
+
+- A Downloads tab: Everything downloaded to this phone sits in one list under the bottom bar, grouped by where it came from: your Audiobookshelf books, with the total, then the speech model for reading aloud. Open a book, stop one that is coming, or delete one, from there.
+
+### Changed
+
+- Settings and Server are one screen: The connection to your server comes first, then a few groups (Library, Sync and devices, Preferences, Audiobooks and voice, Look, Administration, About and updates) instead of one long list. The Server tab and the separate Audiobookshelf tab are gone; Audiobookshelf is under Audiobooks and voice, and the broken-link mark now sits on the Settings tab.
+- The work popup's top bar is the cover and the title: They are no longer repeated in the page below, and the bar squeezes to a small cover, the title, and the author and year beneath it as you scroll.
+- Editing a book that is linked to Audiobookshelf updates it there too: Changed fields only, and a cover you set. If Audiobookshelf cannot be reached, the edit still saves here and the reason is written to the log.
+
+### Fixed
+
+- The share screen packs a short quote: The picture, its size and the options sit together at the top instead of leaving empty screen between them.
+- The full-screen cover is the real picture: A square audiobook cover is no longer drawn filled out to portrait there.
+- The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
 
 ## [0.18.2] - 2026-12-06
 
