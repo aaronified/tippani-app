@@ -896,7 +896,14 @@ class _WorkScreenState extends State<WorkScreen> {
         height: height,
         child: w.cover.isEmpty
             ? tile
-            : WorkCover(work: w, width: width, height: height, fallback: tile),
+            // the owner's: the work page shows the cover as the server holds it, never a small copy (ADR-0073)
+            : WorkCover(
+                work: w,
+                width: width,
+                height: height,
+                fallback: tile,
+                original: true,
+              ),
       ),
     );
     if (w.cover.isEmpty && !canChange) return small;

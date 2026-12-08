@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../library/cover_cache.dart';
 import 'people_directory.dart';
 
 /// A picture the server names (a portrait, a character's still, a signature, a cover), read from the phone's own
@@ -37,12 +38,15 @@ class StoredPicture extends StatefulWidget {
 class _StoredPictureState extends State<StoredPicture> {
   Future<File?>? _file;
   String _for = '';
+  int? _px;
+  double _ratio = 1;
   PeopleDirectory? _dir;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dir = PeopleDirectoryScope.of(context);
+    _ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     _look();
   }
 
@@ -52,10 +56,17 @@ class _StoredPictureState extends State<StoredPicture> {
     _look();
   }
 
+  /// A picture in a box of its own size is drawn from a small copy; one with no size (a viewer's) is the original.
   void _look() {
-    if (widget.name == _for && _file != null) return;
+    final px = boxPixels(widget.width, widget.height, _ratio);
+    if (widget.name == _for && px == _px && _file != null) return;
     _for = widget.name;
-    _file = widget.name.isEmpty ? null : _dir?.file(widget.name);
+    _px = px;
+    _file = widget.name.isEmpty
+        ? null
+        : px == null
+        ? _dir?.file(widget.name)
+        : _dir?.tile(widget.name, px);
   }
 
   @override

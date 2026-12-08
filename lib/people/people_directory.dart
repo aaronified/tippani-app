@@ -61,8 +61,13 @@ abstract class PeopleDirectory implements Listenable {
   /// character. '' when there is none.
   String anyFaceOf(String name);
 
-  /// The file of a picture the server names, fetched once and kept; null while it is not there.
+  /// The file of a picture the server names, fetched once and kept; null while it is not there. The picture as the
+  /// server holds it: what a viewer and the framing editor read.
   Future<File?> file(String name);
+
+  /// [file] for a picture drawn [pixels] device pixels across ([boxPixels]): a small copy where the server makes one
+  /// (they are kept in the same folder as the covers, so the same `?w=`), the original otherwise.
+  Future<File?> tile(String name, int pixels) => file(name);
 
   /// Completes once the lists have been read (from the phone's own copy, and from the server if it answers).
   Future<void> ready();
@@ -362,6 +367,9 @@ class PairedPeopleDirectory extends ChangeNotifier implements PeopleDirectory {
   Future<File?> file(String name) => _covers.fileFor(name);
 
   @override
+  Future<File?> tile(String name, int pixels) => _covers.tileFor(name, pixels);
+
+  @override
   Future<void> ready() async {
     _ensure();
     await _loading;
@@ -424,11 +432,14 @@ class PersonFace extends StatefulWidget {
 class _PersonFaceState extends State<PersonFace> {
   PeopleDirectory? _dir;
   String _name = '';
+  int? _px;
+  double _ratio = 1;
   Future<File?>? _file;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     final d = PeopleDirectoryScope.of(context);
     if (!identical(d, _dir)) {
       _dir?.removeListener(_changed);
@@ -461,9 +472,16 @@ class _PersonFaceState extends State<PersonFace> {
         : widget.chip != null
         ? d.faceOf(widget.chip!)
         : d.anyFaceOf(widget.anyName ?? '');
-    if (name == _name) return;
+    final size = widget.radius * 2;
+    final px = boxPixels(size, size, _ratio);
+    if (name == _name && px == _px) return;
     _name = name;
-    _file = name.isEmpty ? null : d!.file(name);
+    _px = px;
+    _file = name.isEmpty
+        ? null
+        : px == null
+        ? d!.file(name)
+        : d!.tile(name, px);
   }
 
   @override

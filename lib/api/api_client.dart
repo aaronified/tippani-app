@@ -286,6 +286,18 @@ class ApiClient {
       (await _checked(() => _client.get(_uri(path), headers: _headers)))
           .bodyBytes;
 
+  /// [getBytes] with the answer's `Content-Type` (its media type alone, lower case; '' when none was sent): what a
+  /// picture is when the server may send another kind than was asked for (a cover's small copy, ADR-0073).
+  Future<({Uint8List bytes, String type})> getTypedBytes(String path) async {
+    final r = await _checked(() => _client.get(_uri(path), headers: _headers));
+    final type = (r.headers['content-type'] ?? '')
+        .split(';')
+        .first
+        .trim()
+        .toLowerCase();
+    return (bytes: r.bodyBytes, type: type);
+  }
+
   /// GET [path] as a stream of bytes, from byte [from] on (a `Range` request), for a file too big to hold in memory.
   /// The answer is 206 when the server honours the range and 200 with the whole file when it does not; the caller reads
   /// the status to know which. Every failure is an [ApiException], as for the other calls. Nothing is cached.

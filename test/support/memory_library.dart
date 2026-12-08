@@ -234,6 +234,7 @@ class MemoryLibrary implements LibraryStore {
     _wrote();
     final q = _quotes[id];
     if (q != null) _quotes[id] = q.withServerId(null).withSyncedHash(null);
+    _audioOnServer.remove(id);
   }
 
   @override
@@ -862,6 +863,36 @@ class MemoryLibrary implements LibraryStore {
     'version': SqliteLibraryStore.schemaVersion,
     'works': [for (final w in _works.values) w.toJson()],
     'quotes': [for (final q in _quotes.values) q.toJson()],
+  };
+
+  /// The incremental sync's kept place and whose it is (ADR-0073).
+  (String, String)? _cursor;
+
+  @override
+  Future<String?> syncCursor(String owner) async =>
+      _cursor?.$1 == owner ? _cursor!.$2 : null;
+
+  @override
+  Future<void> setSyncCursor(String owner, String cursor) async =>
+      _cursor = (owner, cursor);
+
+  @override
+  Future<void> forgetSyncCursor() async => _cursor = null;
+
+  /// The quotes whose audio time the server is known to hold.
+  final _audioOnServer = <int>{};
+
+  @override
+  Future<void> setQuoteAudioOnServer(int id, bool held) async =>
+      held ? _audioOnServer.add(id) : _audioOnServer.remove(id);
+
+  @override
+  Future<Set<int>> quotesAudioNotOnServer() async => {
+    for (final q in _quotes.values)
+      if (q.serverId != null &&
+          q.audio != null &&
+          !_audioOnServer.contains(q.id))
+        q.id,
   };
 
   @override

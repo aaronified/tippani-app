@@ -28,11 +28,14 @@ class FileArt extends StatefulWidget {
 class _FileArtState extends State<FileArt> {
   Future<File?>? _file;
   String _for = '';
+  int? _px;
+  double _ratio = 1;
   CoverSource? _source;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     _look();
   }
 
@@ -44,12 +47,16 @@ class _FileArtState extends State<FileArt> {
 
   void _look() {
     final source = CoverScope.of(context);
-    if (identical(source, _source) && widget.name == _for) return;
+    final px = boxPixels(widget.width, widget.height, _ratio);
+    if (identical(source, _source) && widget.name == _for && px == _px) {
+      return;
+    }
     _source = source;
     _for = widget.name;
+    _px = px;
     _file = source == null || widget.name.isEmpty
         ? null
-        : source.fileFor(widget.name);
+        : pictureFor(source, widget.name, widget.width, widget.height, _ratio);
   }
 
   @override

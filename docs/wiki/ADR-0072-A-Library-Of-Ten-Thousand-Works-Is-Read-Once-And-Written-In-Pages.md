@@ -2,7 +2,8 @@
 
 - **Status:** Accepted. The owner's request, 8 December 2026: the app has to stay usable with 10,000+ books and 50,000+ quotes, a
   Grimmory or Audiobookshelf library mirrored into it; fix everything the scale audit found and leave nothing. It refines ADR-0015
-  to ADR-0019 (how sync reads and writes) and ADR-0028 (how a material is drawn); none of their rules change.
+  to ADR-0019 (how sync reads and writes) and ADR-0028 (how a material is drawn); none of their rules change. The two owner decisions
+  at its end were made in [ADR-0073](ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md), once the server had built them.
 
 **Decided.**
 

@@ -28,8 +28,14 @@ class AnthologyCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = CoverScope.of(context);
     if (name.isEmpty || source == null) return fallback;
-    return FutureBuilder<File?>(
-      future: source.fileFor(name),
+    Widget picture(double w, double h) => FutureBuilder<File?>(
+      future: pictureFor(
+        source,
+        name,
+        w,
+        h,
+        MediaQuery.devicePixelRatioOf(context),
+      ),
       builder: (context, snap) {
         final f = snap.data;
         if (f == null) return fallback;
@@ -42,6 +48,14 @@ class AnthologyCover extends StatelessWidget {
           errorBuilder: (_, _, _) => fallback,
         );
       },
+    );
+    if (width.isFinite && height.isFinite) return picture(width, height);
+    // a cover told to fill what it is given (a poster) asks for a picture the size of that
+    return LayoutBuilder(
+      builder: (context, box) => picture(
+        width.isFinite ? width : box.maxWidth,
+        height.isFinite ? height : box.maxHeight,
+      ),
     );
   }
 }

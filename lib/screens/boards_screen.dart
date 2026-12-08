@@ -37,7 +37,13 @@ class BoardPicture extends StatelessWidget {
     final source = CoverScope.of(context);
     if (name.isEmpty || source == null) return fallback;
     return FutureBuilder<File?>(
-      future: source.fileFor(name),
+      future: pictureFor(
+        source,
+        name,
+        width,
+        height,
+        MediaQuery.devicePixelRatioOf(context),
+      ),
       builder: (context, snap) {
         final f = snap.data;
         if (f == null) return fallback;

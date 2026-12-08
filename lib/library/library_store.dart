@@ -149,6 +149,26 @@ abstract interface class LibraryStore {
   Future<List<PendingDeletion>> pendingDeletions();
   Future<void> clearDeletion(int id);
 
+  /// Where the incremental sync stopped in [owner]'s change log on the server (the `next` it was last given), or null
+  /// when none is kept for [owner] ([AppController.owner]: that server and that account). A place kept for another
+  /// owner is never answered, so it cannot be replayed against another library (ADR-0073).
+  Future<String?> syncCursor(String owner);
+
+  /// Keeps [cursor] as [owner]'s place, replacing whatever was kept (for any owner).
+  Future<void> setSyncCursor(String owner, String cursor);
+
+  /// Forgets the kept place, so the next sync reads the whole library again: the pairing ended, or the library was
+  /// replaced from a backup. [replaceAll] does it itself.
+  Future<void> forgetSyncCursor();
+
+  /// Whether the server is known to hold an audio time for quote [id] (ADR-0057): set by the sync from each row it reads
+  /// and after it sends one. The change feed sends a row only when the server changed it, so a time the phone holds and
+  /// the server lacks is found from this, not from a row (ADR-0073). Not an edit; nothing is announced.
+  Future<void> setQuoteAudioOnServer(int id, bool held);
+
+  /// The linked quotes holding an audio time the server is not known to hold.
+  Future<Set<int>> quotesAudioNotOnServer();
+
   /// Forgets that a work or quote is on the server, so the next push sends it as new.
   Future<void> unlinkWork(int id);
   Future<void> unlinkQuote(int id);
@@ -303,7 +323,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 11;
+  static const schemaVersion = 12;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -383,6 +403,14 @@ class SqliteLibraryStore implements LibraryStore {
         }
         // last: it indexes columns some of the steps above add
         if (from < 11) await _createScale(db);
+        if (from < 12) {
+          await _createSyncCursor(db);
+          // whether the server holds a quote's audio time (ADR-0073): unknown, so 0, for every quote already here; the
+          // first sync after this reads the whole library and learns it
+          await db.execute(
+            'ALTER TABLE quotes ADD COLUMN audio_on_server INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       },
     );
     Future<bool> has(String name) async => (await db.rawQuery(
@@ -727,6 +755,15 @@ class SqliteLibraryStore implements LibraryStore {
         server_row TEXT NOT NULL DEFAULT ''
       )''');
 
+  /// Version 12: the incremental sync's place in the server's change log (ADR-0073). One row at most, with the owner
+  /// it belongs to; kept in the library's own file so the place and the rows it describes are copied, restored and lost
+  /// together.
+  static Future<void> _createSyncCursor(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_cursor (
+        owner TEXT NOT NULL,
+        cursor TEXT NOT NULL
+      )''');
+
   static Future<void> _createDeletions(Database db) => db.execute('''
       CREATE TABLE deletions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -773,7 +810,8 @@ class SqliteLibraryStore implements LibraryStore {
         board_id INTEGER REFERENCES boards(id) ON DELETE SET NULL,
         board_synced INTEGER,
         audio TEXT NOT NULL DEFAULT '',
-        kind_fields TEXT NOT NULL DEFAULT ''
+        kind_fields TEXT NOT NULL DEFAULT '',
+        audio_on_server INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('CREATE INDEX quotes_work ON quotes(work_id)');
     await db.execute('CREATE INDEX quotes_noted ON quotes(noted_at)');
@@ -790,6 +828,7 @@ class SqliteLibraryStore implements LibraryStore {
       )''');
     await _createSearchIndex(db);
     await _createScale(db);
+    await _createSyncCursor(db);
   }
 
   String _now() => _clock().toUtc().toIso8601String();
@@ -941,6 +980,45 @@ class SqliteLibraryStore implements LibraryStore {
   }
 
   @override
+  Future<String?> syncCursor(String owner) async {
+    final rows = await _ex.query(
+      'sync_cursor',
+      where: 'owner = ?',
+      whereArgs: [owner],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single['cursor'] as String?;
+  }
+
+  @override
+  Future<void> setSyncCursor(String owner, String cursor) => _txn((tx) async {
+    await tx.delete('sync_cursor');
+    await tx.insert('sync_cursor', {'owner': owner, 'cursor': cursor});
+  });
+
+  @override
+  Future<void> forgetSyncCursor() async {
+    await _ex.delete('sync_cursor');
+  }
+
+  @override
+  Future<void> setQuoteAudioOnServer(int id, bool held) async {
+    // only a row whose flag differs is written: the sync calls this for every row it reads that carries a time
+    await _ex.rawUpdate(
+      'UPDATE quotes SET audio_on_server = ? WHERE id = ? AND audio_on_server != ?',
+      [held ? 1 : 0, id, held ? 1 : 0],
+    );
+  }
+
+  @override
+  Future<Set<int>> quotesAudioNotOnServer() async => {
+    for (final r in await _ex.rawQuery(
+      "SELECT id FROM quotes WHERE server_id IS NOT NULL AND audio != '' AND audio_on_server = 0",
+    ))
+      r['id']! as int,
+  };
+
+  @override
   Future<void> unlinkWork(int id) async {
     await _ex.update(
       'works',
@@ -955,7 +1033,7 @@ class SqliteLibraryStore implements LibraryStore {
   Future<void> unlinkQuote(int id) async {
     await _ex.update(
       'quotes',
-      {'server_id': null, 'synced_hash': null},
+      {'server_id': null, 'synced_hash': null, 'audio_on_server': 0},
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -2011,6 +2089,8 @@ class SqliteLibraryStore implements LibraryStore {
     final works = data['works']! as List;
     final quotes = data['quotes']! as List;
     await _txn((tx) async {
+      // the server's rows in the file are the file's, not where the sync stopped: the next sync reads them all again
+      await tx.delete('sync_cursor');
       await tx.delete('quote_tags');
       await tx.delete('quotes');
       await tx.delete('works');

@@ -101,5 +101,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0070](ADR-0070-A-Face-Is-Framed-On-The-Phone-Before-It-Is-Sent.md): A face is framed on the phone before it is sent
 - [ADR-0071](ADR-0071-Settings-And-Server-Are-One-Screen-And-Downloads-Has-A-Tab.md): Settings and Server are one screen, and Downloads has a tab
 - [ADR-0072](ADR-0072-A-Library-Of-Ten-Thousand-Works-Is-Read-Once-And-Written-In-Pages.md): A library of ten thousand works is read once and written in pages
+- [ADR-0073](ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md): A sync reads what changed since the last one, and a shelf draws a small copy of each cover
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

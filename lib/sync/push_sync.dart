@@ -82,18 +82,39 @@ class PushSync {
     quotes: (await _store.unsyncedQuotes()).length,
   );
 
+  /// Whether a work waits to be sent: what decides, with the change feed, whether the phone first reads what the
+  /// server has new ([PullSync.catchUp]) so that a work the web made since is linked rather than sent twice.
+  Future<bool> hasUnsyncedWorks() async =>
+      (await _store.unsyncedWorks()).isNotEmpty;
+
   /// Pushes everything not yet on the server. [onProgress] gets (done, total) after each item.
-  Future<PushResult> push({void Function(int done, int total)? onProgress}) {
+  ///
+  /// With [serverTwins] (the default) the server's `/books` and `/movies` are read first when a work is to be sent, and a
+  /// work the server already has is linked to it instead ([_withoutTwins]). The automatic sync passes false with a
+  /// server that has the change feed: the feed's pages have just linked those twins ([PullSync.catchUp]), and reading
+  /// every list to find them is what the feed is for not doing (ADR-0073).
+  Future<PushResult> push({
+    void Function(int done, int total)? onProgress,
+    bool serverTwins = true,
+  }) {
     // A second call while one is running joins it: the reader's tap and the automatic sync never run two at once.
-    return _current ??= _push(onProgress).whenComplete(() => _current = null);
+    return _current ??= _push(
+      onProgress,
+      serverTwins,
+    ).whenComplete(() => _current = null);
   }
 
-  Future<PushResult> _push(void Function(int, int)? onProgress) async {
+  Future<PushResult> _push(
+    void Function(int, int)? onProgress,
+    bool serverTwins,
+  ) async {
     if (!_controller.paired) {
       return const PushResult(stoppedBy: ApiFailure.unauthorised);
     }
     final unsynced = await _store.unsyncedWorks();
-    final theirs = unsynced.isEmpty ? null : await _serverWorks();
+    final theirs = unsynced.isEmpty || !serverTwins
+        ? null
+        : await _serverWorks();
     final works = await _withoutTwins(unsynced, theirs);
     final quotes = await _store.unsyncedQuotes();
     // read once: the server id each work's quotes hang on, kept up to date as works go up below

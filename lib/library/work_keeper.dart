@@ -13,6 +13,10 @@ import 'models.dart';
 /// A cover the server cannot serve (a 404) is no sign that it is not answering: it is skipped and, when the caller
 /// passes [missed], not tried again until the app is next opened. Three works in a row whose details could not be
 /// fetched do mean it: the run stops and the rest waits for the next sync. Returns how many requests it made.
+/// How many pixels across a shelf's cover is kept at for reading with no server: a 56-point tile on a phone of up to
+/// four pixels a point needs no more, and it asks the server's 240-pixel copy.
+const shelfPixels = 224;
+
 Future<int> keepWorkExtras(
   LibraryStore library,
   CoverCache covers,
@@ -31,6 +35,11 @@ Future<int> keepWorkExtras(
       }
       return x.compareTo(y);
     });
+  // a cover replaced or cleared takes its small copies with it (the originals are kept as they always were)
+  await covers.dropThumbsExcept({
+    for (final w in works)
+      if (w.cover.isNotEmpty) w.cover,
+  });
   var made = 0;
   var failed = 0;
   for (final Work w in works) {
@@ -38,7 +47,9 @@ Future<int> keepWorkExtras(
     if (w.cover.isNotEmpty &&
         !(missed?.contains(w.cover) ?? false) &&
         !await covers.kept(w.cover)) {
-      final file = await covers.fileFor(w.cover);
+      // a shelf's tile is what has to read with no server: a small copy where the server makes them (ADR-0073), the
+      // original where it does not. The work page fetches the original when it is opened.
+      final file = await covers.tileFor(w.cover, shelfPixels);
       made++;
       if (file == null) missed?.add(w.cover);
       if (made >= limit) break;

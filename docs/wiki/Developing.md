@@ -196,6 +196,11 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
 - **A long answer is read off the screens' isolate.** `ApiClient` decodes an answer of `readAwayFrom` (256 KB) or more with `Isolate.run`.
 - **A write to the server is the server's own row with the phone's fields over it** (`_putQuote`, `_putWork`). The server's update replaces
   the whole record, and the phone holds only some of it, so building a body from the phone alone would wipe a sticker or a description.
+- **With a server that has the change feed** (`incremental-sync`, [ADR-0073](ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md)) the
+  lists are not read: `GET /sync/changes` is read a page at a time from the cursor kept in the library's file (`syncCursor`, per server and
+  account), each page written through the same per-row steps before the next is asked for. No cursor (a first sync, a reset) reads the whole
+  library and applies what is missing under the wipe guard; a linked row changed here that no page brought is compared with its own row read
+  alone. `FakeServer.offerChangeFeed` makes the fake speak the feed, from its own rows as a test changes them.
 - **Conflicts are never stored.** `PullScreen` holds them in memory; closing it forgets them, and the next sync finds them again.
 - **`setWorkServerId` and `markWorkSynced` do not touch `updated_at`.** Being linked or agreed is not an edit.
 - **The fake server** answers the list routes (`/books`, `/movies`, `/annotations`, `/dialogues`, `/quotes`, whose key is `utterances`),

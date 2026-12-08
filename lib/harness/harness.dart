@@ -350,6 +350,11 @@ class Harness {
       missedCovers.clear();
       await covers.clear();
     });
+    // the sync's place in the last server's change log is not this pairing's (ADR-0073); the place is kept per server
+    // and account as well, so this is the second lock, not the only one
+    if (library != null) {
+      controller.offline.whenCleared.add(library.forgetSyncCursor);
+    }
     final directory = PairedPeopleDirectory(controller, covers);
     pull?.onFaces = directory.rememberFaces;
     final prefs = PairedPreferences(controller, settings);
