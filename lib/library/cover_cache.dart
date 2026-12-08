@@ -658,30 +658,3 @@ class OriginalCover extends StatelessWidget {
     );
   }
 }
-
-/// The cover exactly as it was kept, uncropped and with nothing drawn round it (the shelf's poster fills a square
-/// cover out to portrait; the full-screen view shows the real picture).
-class OriginalCover extends StatelessWidget {
-  const OriginalCover({super.key, required this.work, required this.fallback});
-
-  final Work work;
-  final Widget fallback;
-
-  @override
-  Widget build(BuildContext context) {
-    final source = CoverScope.of(context);
-    if (source == null || work.cover.isEmpty) return fallback;
-    return FutureBuilder<File?>(
-      future: source.fileFor(work.cover),
-      builder: (context, snap) {
-        final file = snap.data;
-        if (file == null) return fallback;
-        return Image.file(
-          file,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => fallback,
-        );
-      },
-    );
-  }
-}
