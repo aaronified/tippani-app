@@ -1,6 +1,8 @@
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,35 +83,47 @@ int _compareText(String a, String b) =>
     a.toLowerCase().compareTo(b.toLowerCase());
 
 /// [works] in the order asked for. Never changes the list it is given.
+///
+/// Each work's lower-cased title (and maker, where that is the order) is worked out once before the sort, not twice in
+/// every comparison: ten thousand works are some 130,000 comparisons, and a lower-casing in each was most of the cost.
 List<Work> sortWorks(List<Work> works, WorkSort sort) {
-  final out = [...works];
-  int title(Work a, Work b) => _compareText(a.title, b.title);
+  final keyed = [
+    for (final w in works)
+      (
+        work: w,
+        title: w.title.toLowerCase(),
+        creator: sort == WorkSort.creator ? w.creator.toLowerCase() : '',
+      ),
+  ];
+  int title(_Keyed a, _Keyed b) => a.title.compareTo(b.title);
   switch (sort) {
     case WorkSort.title:
-      out.sort(title);
+      keyed.sort(title);
     case WorkSort.creator:
-      out.sort((a, b) {
-        final c = _compareText(a.creator, b.creator);
+      keyed.sort((a, b) {
+        final c = a.creator.compareTo(b.creator);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.yearNewest:
-      out.sort((a, b) {
-        final c = (b.year ?? -1 << 30).compareTo(a.year ?? -1 << 30);
+      keyed.sort((a, b) {
+        final c = (b.work.year ?? -1 << 30).compareTo(a.work.year ?? -1 << 30);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.yearOldest:
-      out.sort((a, b) {
-        final c = (a.year ?? 1 << 30).compareTo(b.year ?? 1 << 30);
+      keyed.sort((a, b) {
+        final c = (a.work.year ?? 1 << 30).compareTo(b.work.year ?? 1 << 30);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.added:
-      out.sort((a, b) {
-        final c = b.createdAt.compareTo(a.createdAt);
+      keyed.sort((a, b) {
+        final c = b.work.createdAt.compareTo(a.work.createdAt);
         return c != 0 ? c : title(a, b);
       });
   }
-  return out;
+  return [for (final k in keyed) k.work];
 }
+
+typedef _Keyed = ({Work work, String title, String creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.
@@ -241,6 +255,98 @@ class _WorksViewState extends State<WorksView> {
   Set<int> _video = const {};
   EditionStore? _editions;
 
+  /// The shelf worked out from [WorksView.works]: filtered, sorted, grouped and piled. Worked out again only when
+  /// something it is made of changes ([_arranged]), never on a press that only marks a row (a pick, a fold): at ten
+  /// thousand works the sort alone is tens of milliseconds, and a pick is a frame.
+  _Arrangement? _shelf;
+
+  /// The rows the list draws, headings and works (or lines of covers) in one run, so the list builds only the ones
+  /// on screen. Made from [_shelf] with the folds and the view; null when one of those changed.
+  List<_Row>? _rows;
+  Map<Key, int> _rowOf = const {};
+
+  _Arrangement _arranged() {
+    final loose =
+        widget.selected.isNotEmpty || widget.highlight.trim().isNotEmpty;
+    final was = _shelf;
+    if (was != null &&
+        identical(was.works, widget.works) &&
+        was.sort == _sort &&
+        was.group == _group &&
+        was.filter == _filter &&
+        was.stack == _stackSeries &&
+        was.loose == loose) {
+      return was;
+    }
+    if (was == null || !identical(was.works, widget.works)) _tiles.clear();
+    final kept = widget.works.where(_filter.keeps).toList();
+    final groups = groupWorks(
+      sortWorks(kept, _sort),
+      _group,
+      labelOf: (k) => k,
+    );
+    _rows = null;
+    return _shelf = _Arrangement(
+      works: widget.works,
+      sort: _sort,
+      group: _group,
+      filter: _filter,
+      stack: _stackSeries,
+      loose: loose,
+      kept: kept.length,
+      groups: [
+        for (final g in groups)
+          (
+            key: g.title,
+            count: g.works.length,
+            // While works are being picked for a bulk change, or a search is marking them, every work stands on
+            // its own, so the choice is exact and every match is seen.
+            items: loose
+                ? [for (final w in g.works) SingleWork(w)]
+                : stackWorks(g.works, series: _stackSeries),
+          ),
+      ],
+    );
+  }
+
+  /// Marks the rows to be made again: a fold, the view or the column count changed, and nothing else.
+  void _reflow(VoidCallback change) => setState(() {
+    change();
+    _rows = null;
+  });
+
+  List<_Row> _rowsOf(_Arrangement shelf) {
+    final have = _rows;
+    if (have != null) return have;
+    final rows = <_Row>[];
+    final at = <Key, int>{};
+    for (final g in shelf.groups) {
+      if (_group != WorkGroup.none) {
+        rows.add(_HeadingRow(g.key, g.count));
+        if (_folded.contains(g.key)) continue;
+      }
+      if (_grid) {
+        for (var i = 0; i < g.items.length; i += _columns) {
+          rows.add(
+            _CoverRow(
+              g.items.sublist(i, math.min(i + _columns, g.items.length)),
+              first: i == 0,
+              last: i + _columns >= g.items.length,
+            ),
+          );
+        }
+      } else {
+        for (final item in g.items) {
+          final row = _ItemRow(item);
+          at[row.key] = rows.length;
+          rows.add(row);
+        }
+      }
+    }
+    _rowOf = at;
+    return _rows = rows;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -298,6 +404,7 @@ class _WorksViewState extends State<WorksView> {
         _grid = p.getBool(_k('grid')) ?? false;
         _stackSeries = p.getBool(_k('stack')) ?? false;
         _columns = (p.getInt(_k('columns')) ?? 3).clamp(2, 4);
+        _rows = null;
       });
     } on Object {
       // the choices just are not kept
@@ -371,28 +478,42 @@ class _WorksViewState extends State<WorksView> {
     );
   }
 
-  /// [works] with the books that belong together gathered into piles. While works are being picked for a bulk change
-  /// every work stands on its own, so the choice is exact.
-  List<ShelfItem> _itemsOf(List<Work> works) =>
-      widget.selected.isNotEmpty || widget.highlight.trim().isNotEmpty
-      ? [for (final w in works) SingleWork(w)]
-      : stackWorks(works, series: _stackSeries);
+  /// Each work's row as last built, with what it was built from. A row whose work and facts are unchanged is the
+  /// same widget again, so a pick rebuilds the one row picked and not every row on the screen.
+  final _tiles = <int, ({Work work, Object facts, Widget tile})>{};
 
-  Widget _tile(Work w) => WorkTile(
-    work: w,
-    forms: WorkForms(
-      quotes: widget.quoteCounts[w.id] ?? 0,
-      audio: _audio.contains(w.id),
-      file: _file.contains(w.id),
-      video: _video.contains(w.id),
-    ),
-    highlight: widget.highlight,
-    selected: widget.selected.contains(w.id),
-    onLongPress: widget.onLongPress == null
-        ? null
-        : () => widget.onLongPress!(w),
-    onTap: () => widget.onOpen(w),
-  );
+  Widget _tile(Work w) {
+    final quotes = widget.quoteCounts[w.id] ?? 0;
+    final audio = _audio.contains(w.id);
+    final file = _file.contains(w.id);
+    final video = _video.contains(w.id);
+    final selected = widget.selected.contains(w.id);
+    final picks = widget.onLongPress != null;
+    final facts = (
+      quotes,
+      audio,
+      file,
+      video,
+      selected,
+      picks,
+      widget.highlight,
+    );
+    final have = _tiles[w.id];
+    if (have != null && identical(have.work, w) && have.facts == facts) {
+      return have.tile;
+    }
+    final tile = WorkTile(
+      work: w,
+      forms: WorkForms(quotes: quotes, audio: audio, file: file, video: video),
+      highlight: widget.highlight,
+      selected: selected,
+      // read at the press, so a row kept from an earlier build still does what the screen says now
+      onLongPress: picks ? () => widget.onLongPress?.call(w) : null,
+      onTap: () => widget.onOpen(w),
+    );
+    _tiles[w.id] = (work: w, facts: facts, tile: tile);
+    return tile;
+  }
 
   void _openStack(WorkStack stack) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -403,9 +524,8 @@ class _WorksViewState extends State<WorksView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final kept = widget.works.where(_filter.keeps).toList();
-    final sorted = sortWorks(kept, _sort);
-    final groups = groupWorks(sorted, _group, labelOf: _heading);
+    final shelf = _arranged();
+    final rows = _rowsOf(shelf);
 
     final toolbar = Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -437,7 +557,7 @@ class _WorksViewState extends State<WorksView> {
                   value: _group,
                   label: (v) => context.tr(v.label),
                   onPicked: (v) {
-                    setState(() {
+                    _reflow(() {
                       _group = v;
                       _folded.clear();
                     });
@@ -477,7 +597,7 @@ class _WorksViewState extends State<WorksView> {
                     foregroundColor: theme.colorScheme.onSurface,
                   ),
                   onPressed: () {
-                    setState(() => _grid = !_grid);
+                    _reflow(() => _grid = !_grid);
                     _keep('grid', _grid);
                   },
                 ),
@@ -519,7 +639,7 @@ class _WorksViewState extends State<WorksView> {
                     min: 2,
                     max: 4,
                     divisions: 2,
-                    onChanged: (v) => setState(() => _columns = 6 - v.round()),
+                    onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
                     onChangeEnd: (v) => _keep('columns', 6 - v.round()),
                   ),
                 ),
@@ -528,10 +648,10 @@ class _WorksViewState extends State<WorksView> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
             child: Text(
-              kept.length == widget.works.length
-                  ? context.tr('identity.crumb.works.other', {'n': kept.length})
+              shelf.kept == widget.works.length
+                  ? context.tr('identity.crumb.works.other', {'n': shelf.kept})
                   : context.tr('app.works_view.n_of_total_works', {
-                      'n': kept.length,
+                      'n': shelf.kept,
                       'total': widget.works.length,
                     }),
               style: theme.textTheme.labelMedium?.copyWith(
@@ -543,62 +663,129 @@ class _WorksViewState extends State<WorksView> {
       ),
     );
 
-    return ListView(
+    final empty = shelf.kept == 0;
+    // the toolbar, then the "nothing matches" line or the rows
+    final lead = empty ? 2 : 1;
+    return ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
-      children: [
-        toolbar,
-        if (kept.isEmpty)
-          Padding(
+      itemCount: lead + (empty ? 0 : rows.length),
+      // a row keeps its state (a cover already drawn) when rows above it come and go
+      findChildIndexCallback: (key) {
+        final i = _rowOf[key];
+        return i == null ? null : i + lead;
+      },
+      itemBuilder: (context, i) {
+        if (i == 0) return toolbar;
+        if (empty) {
+          return Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
               context.tr('app.works_view.no_works_match_choose_all_to'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
-          ),
-        for (final g in groups) ...[
-          if (g.title.isNotEmpty)
-            GroupHeader(
-              key: ValueKey('works-group-${g.title}'),
-              title: g.title,
-              count: g.works.length,
-              collapsed: _folded.contains(g.title),
-              onToggle: () => setState(() {
-                if (!_folded.remove(g.title)) _folded.add(g.title);
+          );
+        }
+        return switch (rows[i - lead]) {
+          _HeadingRow(:final key, :final count) => () {
+            final title = _heading(key);
+            return GroupHeader(
+              key: ValueKey('works-group-$title'),
+              title: title,
+              count: count,
+              collapsed: _folded.contains(key),
+              onToggle: () => _reflow(() {
+                if (!_folded.remove(key)) _folded.add(key);
               }),
-            ),
-          if (g.title.isNotEmpty && _folded.contains(g.title))
-            const SizedBox.shrink()
-          else if (_grid)
-            _CoverGrid(
-              items: _itemsOf(g.works),
-              columns: _columns,
-              onOpen: widget.onOpen,
-              onOpenStack: _openStack,
-              selected: widget.selected,
-              onLongPress: widget.onLongPress,
-              highlight: widget.highlight,
-            )
-          else
-            for (final item in _itemsOf(g.works))
-              switch (item) {
-                SingleWork(:final work) => _tile(work),
-                WorkStack() => StackListTile(
-                  stack: item,
-                  onOpen: () => _openStack(item),
-                ),
-              },
-        ],
-      ],
+            );
+          }(),
+          _CoverRow(:final items, :final first, :final last) => _CoverLine(
+            items: items,
+            columns: _columns,
+            first: first,
+            last: last,
+            onOpen: widget.onOpen,
+            onOpenStack: _openStack,
+            selected: widget.selected,
+            onLongPress: widget.onLongPress,
+            highlight: widget.highlight,
+          ),
+          final _ItemRow row => KeyedSubtree(
+            key: row.key,
+            child: switch (row.item) {
+              SingleWork(:final work) => _tile(work),
+              final WorkStack stack => StackListTile(
+                stack: stack,
+                onOpen: () => _openStack(stack),
+              ),
+            },
+          ),
+        };
+      },
     );
   }
 }
 
-/// A wall of covers, [columns] across, each with its title and maker under it and its shelf status on it.
-class _CoverGrid extends StatelessWidget {
-  const _CoverGrid({
+/// The shelf as worked out for one set of choices: what it was made from, and its groups with their works piled.
+class _Arrangement {
+  const _Arrangement({
+    required this.works,
+    required this.sort,
+    required this.group,
+    required this.filter,
+    required this.stack,
+    required this.loose,
+    required this.kept,
+    required this.groups,
+  });
+
+  final List<Work> works;
+  final WorkSort sort;
+  final WorkGroup group;
+  final WorkShelfFilter filter;
+  final bool stack, loose;
+  final int kept;
+  final List<({String key, int count, List<ShelfItem> items})> groups;
+}
+
+/// One row of the list.
+sealed class _Row {}
+
+/// A group's heading, by its untranslated key.
+class _HeadingRow extends _Row {
+  _HeadingRow(this.key, this.count);
+  final String key;
+  final int count;
+}
+
+/// A work or a pile, as a row of the list.
+class _ItemRow extends _Row {
+  _ItemRow(this.item);
+  final ShelfItem item;
+
+  ValueKey<Object> get key => switch (item) {
+    SingleWork(:final work) => ValueKey(('work', work.id)),
+    final WorkStack s => ValueKey(('stack', s.name)),
+  };
+}
+
+/// One line of a wall of covers; [first] and [last] say where its group starts and ends.
+class _CoverRow extends _Row {
+  _CoverRow(this.items, {required this.first, required this.last});
+  final List<ShelfItem> items;
+  final bool first, last;
+}
+
+/// One line of a wall of covers, [columns] across, each with its title and maker under it and its shelf status on it.
+/// A wall is drawn a line at a time so that only the lines on screen are built: ten thousand covers in one block were
+/// ten thousand pictures asked for at once. The spacing is the old wall's: 12 between covers, 14 between lines, 4
+/// above a group's first line and below its last.
+class _CoverLine extends StatelessWidget {
+  const _CoverLine({
     required this.items,
     required this.columns,
+    required this.first,
+    required this.last,
     required this.onOpen,
     required this.onOpenStack,
     required this.selected,
@@ -609,6 +796,7 @@ class _CoverGrid extends StatelessWidget {
   final String highlight;
   final List<ShelfItem> items;
   final int columns;
+  final bool first, last;
   final ValueChanged<Work> onOpen;
   final ValueChanged<WorkStack> onOpenStack;
   final Set<int> selected;
@@ -616,150 +804,133 @@ class _CoverGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: EdgeInsets.fromLTRB(16, first ? 4 : 14, 16, last ? 4 : 0),
       child: LayoutBuilder(
         builder: (context, box) {
           const gap = 12.0;
           final w = (box.maxWidth - gap * (columns - 1)) / columns;
           final h = w * 1.5;
-          return Wrap(
-            spacing: gap,
-            runSpacing: 14,
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final item in items)
-                if (item is WorkStack)
-                  StackGridCell(
-                    stack: item,
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: gap),
+                switch (items[i]) {
+                  final WorkStack stack => StackGridCell(
+                    stack: stack,
                     width: w,
                     height: h,
-                    onOpen: () => onOpenStack(item),
-                  )
-                else
-                  for (final work in [(item as SingleWork).work])
-                    SizedBox(
-                      width: w,
-                      child: InkWell(
-                        key: ValueKey('cover-${work.id}'),
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onOpen(work),
-                        onLongPress: onLongPress == null
-                            ? null
-                            : () => onLongPress!(work),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: WorkCover(
-                                    work: work,
-                                    width: w,
-                                    height: h,
-                                    fallback: MonogramCover(
-                                      work: work,
-                                      width: w,
-                                      height: h,
-                                    ),
-                                  ),
-                                ),
-                                if (selected.contains(work.id))
-                                  Positioned.fill(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(10),
-                                        color: scheme.primary.withValues(
-                                          alpha: 0.28,
-                                        ),
-                                        border: Border.all(
-                                          color: scheme.primary,
-                                          width: 3,
-                                        ),
-                                      ),
-                                      child: Align(
-                                        alignment: Alignment.topRight,
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(6),
-                                          child: Icon(
-                                            Ti.circleCheckFilled,
-                                            color: scheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (work.details.status.isNotEmpty)
-                                  Positioned(
-                                    left: 6,
-                                    bottom: 6,
-                                    right: 6,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.surface.withValues(
-                                          alpha: 0.88,
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        work.details.progress > 0 &&
-                                                work.details.status !=
-                                                    'completed'
-                                            ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                                            : shelfStatusLabel(
-                                                context,
-                                                work.details.status,
-                                              ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelSmall,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            matchText(
-                              context,
-                              work.title,
-                              highlight,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelLarge,
-                            ),
-                            if (work.creator.isNotEmpty)
-                              matchText(
-                                context,
-                                work.creator,
-                                highlight,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            if (hiddenWorkMatch(work, highlight)
-                                case final line?)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: MatchLineText(
-                                  line: line,
-                                  query: highlight,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    onOpen: () => onOpenStack(stack),
+                  ),
+                  SingleWork(:final work) => _cell(context, work, w, h),
+                },
+              ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, Work work, double w, double h) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: w,
+      child: InkWell(
+        key: ValueKey('cover-${work.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onOpen(work),
+        onLongPress: onLongPress == null ? null : () => onLongPress!(work),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: WorkCover(
+                    work: work,
+                    width: w,
+                    height: h,
+                    fallback: MonogramCover(work: work, width: w, height: h),
+                  ),
+                ),
+                if (selected.contains(work.id))
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: scheme.primary.withValues(alpha: 0.28),
+                        border: Border.all(color: scheme.primary, width: 3),
+                      ),
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Ti.circleCheckFilled,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (work.details.status.isNotEmpty)
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        work.details.progress > 0 &&
+                                work.details.status != 'completed'
+                            ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
+                            : shelfStatusLabel(context, work.details.status),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            matchText(
+              context,
+              work.title,
+              highlight,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge,
+            ),
+            if (work.creator.isNotEmpty)
+              matchText(
+                context,
+                work.creator,
+                highlight,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            if (hiddenWorkMatch(work, highlight) case final line?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: MatchLineText(line: line, query: highlight),
+              ),
+          ],
+        ),
       ),
     );
   }

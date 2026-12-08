@@ -1158,20 +1158,20 @@ class _WorkScreenState extends State<WorkScreen> {
       );
     }
     final text = Theme.of(context).textTheme;
-    final favourites = _quotes.where((q) => q.favorite).length;
-    final chapters = {
-      for (final q in _quotes)
-        if (q.chapter.trim().isNotEmpty) q.chapter.trim(),
-    }.length;
-    final shown = _onlyFavourites
-        ? _quotes.where((q) => q.favorite).toList()
-        : _quotes;
-    final ordered = _byPosition
-        ? (_reverse
-              ? orderQuotes(shown, QuoteOrder.reading).reversed.toList()
-              : orderQuotes(shown, QuoteOrder.reading))
-        : orderQuotes(shown, _reverse ? QuoteOrder.oldest : QuoteOrder.newest);
-    final sections = sectionQuotes(ordered, _group);
+    final v = _view();
+    final favourites = v.favourites;
+    final chapters = v.chapters;
+    final ordered = v.ordered;
+    final sections = v.sections;
+    // the long tail as rows, not widgets: a group (its heading) or a quote; the widgets are made as they are reached
+    final rows = <Object>[
+      if (_loaded)
+        for (final s in sections) ...[
+          if (_heading(s.key).isNotEmpty) s,
+          if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
+            ...s.quotes,
+        ],
+    ];
     final chosen = [
       for (final q in _quotes)
         if (_picked.contains(q.id)) q,
@@ -1211,6 +1211,13 @@ class _WorkScreenState extends State<WorkScreen> {
               ).bar(context),
             )
           : null,
+      // the quotes, a group's heading before its own, built only as they scroll into view
+      itemCount: rows.length,
+      itemBuilder: (context, i) => switch (rows[i]) {
+        final QuoteSection s => _groupHeader(s),
+        final Quote q => _tile(q),
+        _ => const SizedBox.shrink(),
+      },
       children: !_loaded
           ? const [
               Padding(
@@ -1362,29 +1369,76 @@ class _WorkScreenState extends State<WorkScreen> {
                     context.tr('app.work.no_favourites_in_this_work_yet'),
                   ),
                 ),
-              for (final s in sections) ...[
-                if (_heading(s.key).isNotEmpty)
-                  GroupHeader(
-                    key: ValueKey('quote-group-${s.key}'),
-                    title: _heading(s.key),
-                    count: _group == QuoteGroup.chapter
-                        ? null
-                        : s.quotes.length,
-                    collapsed: _folded.contains(s.key),
-                    onToggle: () => setState(() {
-                      if (!_folded.remove(s.key)) _folded.add(s.key);
-                    }),
-                    leading: _group == QuoteGroup.colour
-                        ? CircleAvatar(
-                            radius: 6,
-                            backgroundColor: quoteColour(s.key),
-                          )
-                        : null,
-                  ),
-                if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
-                  for (final q in s.quotes) _tile(q),
-              ],
             ],
+    );
+  }
+
+  /// The quotes as the page lays them out: counted, ordered and grouped. Worked out again only when the quotes or the
+  /// way they are shown change, not on every redraw: a selection redraws the page at each press, and a work of five
+  /// thousand quotes sorted afresh each time made every press wait.
+  ({
+    int favourites,
+    int chapters,
+    List<Quote> ordered,
+    List<QuoteSection> sections,
+  })
+  _view() {
+    final key = (_quotes, _onlyFavourites, _byPosition, _reverse, _group);
+    final kept = _viewKept;
+    if (kept != null &&
+        identical(kept.key.$1, key.$1) &&
+        kept.key.$2 == key.$2 &&
+        kept.key.$3 == key.$3 &&
+        kept.key.$4 == key.$4 &&
+        kept.key.$5 == key.$5) {
+      return kept.view;
+    }
+    final shown = _onlyFavourites
+        ? _quotes.where((q) => q.favorite).toList()
+        : _quotes;
+    final ordered = _byPosition
+        ? (_reverse
+              ? orderQuotes(shown, QuoteOrder.reading).reversed.toList()
+              : orderQuotes(shown, QuoteOrder.reading))
+        : orderQuotes(shown, _reverse ? QuoteOrder.oldest : QuoteOrder.newest);
+    final view = (
+      favourites: _quotes.where((q) => q.favorite).length,
+      chapters: {
+        for (final q in _quotes)
+          if (q.chapter.trim().isNotEmpty) q.chapter.trim(),
+      }.length,
+      ordered: ordered,
+      sections: sectionQuotes(ordered, _group),
+    );
+    _viewKept = (key: key, view: view);
+    return view;
+  }
+
+  ({
+    (List<Quote>, bool, bool, bool, QuoteGroup) key,
+    ({
+      int favourites,
+      int chapters,
+      List<Quote> ordered,
+      List<QuoteSection> sections,
+    })
+    view,
+  })?
+  _viewKept;
+
+  Widget _groupHeader(QuoteSection s) {
+    final key = s.key;
+    return GroupHeader(
+      key: ValueKey('quote-group-$key'),
+      title: _heading(key),
+      count: _group == QuoteGroup.chapter ? null : s.quotes.length,
+      collapsed: _folded.contains(key),
+      onToggle: () => setState(() {
+        if (!_folded.remove(key)) _folded.add(key);
+      }),
+      leading: _group == QuoteGroup.colour
+          ? CircleAvatar(radius: 6, backgroundColor: quoteColour(key))
+          : null,
     );
   }
 }

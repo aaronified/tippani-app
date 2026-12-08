@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -232,7 +233,7 @@ class ApiClient {
       if (kept == null) {
         throw const ApiException(ApiFailure.network, 'nothing kept for this');
       }
-      return jsonDecode(kept.body);
+      return _readKept(kept.body);
     }
     final live = mode == ReadMode.live;
     Future<http.Response> ask() => _client.get(_uri(path), headers: _headers);
@@ -241,10 +242,10 @@ class ApiClient {
     }
     try {
       final response = await _checked(ask);
-      final decoded = _decode(response);
+      final (text, decoded) = await _decodeText(response);
       try {
-        if (response.body.isNotEmpty) {
-          await cache.write(path, utf8.decode(response.bodyBytes));
+        if (text.isNotEmpty) {
+          await cache.write(path, text);
         } else {
           await cache.remove(
             path,
@@ -262,7 +263,7 @@ class ApiClient {
         final kept = cache.read(path);
         if (kept != null) {
           cache.markServed(kept.at);
-          return jsonDecode(kept.body);
+          return _readKept(kept.body);
         }
       }
       if (Zone.current[_shownKey] == true &&
@@ -367,10 +368,21 @@ class ApiClient {
     return answer;
   }
 
-  Object? _decode(http.Response response) {
-    if (response.body.isEmpty) return null;
+  /// An answer this long or longer is read on a worker isolate, not the one drawing the screens: a whole library's
+  /// list is tens of megabytes of JSON, which takes seconds to read, and every frame in those seconds would be lost.
+  /// A short answer is read where it is, since starting an isolate costs more than reading it.
+  static int readAwayFrom = 256 * 1024;
+
+  Future<Object?> _decode(http.Response response) async =>
+      (await _decodeText(response)).$2;
+
+  /// The answer's text and what its JSON says (null for an empty answer).
+  Future<(String, Object?)> _decodeText(http.Response response) async {
+    final bytes = response.bodyBytes;
+    if (bytes.isEmpty) return ('', null);
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes));
+      if (bytes.length < readAwayFrom) return _read(bytes);
+      return await Isolate.run(() => _read(bytes));
     } on FormatException {
       throw ApiException(
         ApiFailure.badResponse,
@@ -378,6 +390,17 @@ class ApiClient {
         response.statusCode,
       );
     }
+  }
+
+  /// A kept answer read back, away from the screens when it is long (see [readAwayFrom]).
+  static Future<Object?> _readKept(String body) async =>
+      body.length < readAwayFrom
+      ? jsonDecode(body)
+      : await Isolate.run(() => jsonDecode(body));
+
+  static (String, Object?) _read(Uint8List bytes) {
+    final text = utf8.decode(bytes);
+    return (text, jsonDecode(text));
   }
 
   /// Makes the request and turns every way it can fail into an [ApiException]. A good answer is returned as is.

@@ -15,6 +15,7 @@ import 'package:tippani/harness/files.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/library_backup.dart';
 import 'package:tippani/library/library_store.dart';
+import 'package:tippani/library/works_index.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_backup.dart';
 import 'package:tippani/settings/settings_store.dart';
@@ -70,9 +71,25 @@ class _MemoryLibrary implements LibraryStore {
     int? boardId,
     bool unfiled = false,
     bool standalone = false,
-    int limit = 200,
+    DateTime? onThisDay,
+    int? limit,
     int offset = 0,
   }) async => [];
+
+  @override
+  Future<int> countQuotes({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+  }) async => 0;
+
+  @override
+  Future<WorksIndex> worksIndex() async => WorksIndex(const []);
 
   @override
   Future<List<Board>> boards() async => [];
@@ -81,11 +98,18 @@ class _MemoryLibrary implements LibraryStore {
   Stream<void> get changes => const Stream.empty();
 
   @override
+  Stream<void> get updates => const Stream.empty();
+
+  @override
   Future<LibraryCounts> counts() async =>
       const LibraryCounts(works: 0, quotes: 0, favourites: 0, tags: 0);
 
   @override
   Future<Map<int, int>> quoteCounts() async => const {};
+
+  @override
+  Future<Map<int, ({bool cover, bool details})>> worksLackingMetadata() async =>
+      const {};
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

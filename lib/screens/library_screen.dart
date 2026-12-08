@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart' show showDetailSheet;
 
 import '../harness/harness.dart' show BackupPicker;
+import '../library/follow_library.dart';
 import '../library/library_store.dart';
+import '../library/works_index.dart';
 import '../anthologies/anthologies.dart';
 import '../library/models.dart';
 import '../tools/work_lookup.dart';
@@ -90,7 +93,14 @@ class LibraryScreen extends StatefulWidget {
   State<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class _LibraryScreenState extends State<LibraryScreen>
+    with FollowsLibrary<LibraryScreen> {
+  /// How many quotes are read at a time: the list reads the next page as the reader nears the end of it.
+  static const _pageSize = 60;
+
+  /// How long the box waits after a key before it searches: typing a word quickly is one search, not one per letter.
+  static const _typingPause = Duration(milliseconds: 250);
+
   late _Mode _mode = switch (widget.section) {
     LibrarySection.books || LibrarySection.catalogue => _Mode.works,
     _ => _Mode.quotes,
@@ -119,6 +129,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<Board> _boards = const [];
   List<String> _knownTags = const [];
   List<Quote> _quotes = const [];
+
+  /// Every quote the narrowing matches, however many of them [_quotes] has read so far.
+  int _total = 0;
+
+  /// Reads more of the same list from [offset] ([limit] null: all the rest); null before the first load.
+  Future<List<Quote>> Function(int offset, int? limit)? _more;
+
+  /// What the list was narrowed by when it was read: a load for the same narrowing keeps as many quotes as were
+  /// already read (so the reader keeps their place), a load for a new one starts at one page.
+  String? _narrowedBy;
+  bool _readingMore = false;
+
+  /// Bumped by every load, so a page read for an older list is not added to a newer one.
+  int _listGen = 0;
+  Timer? _typing;
   List<Work> _works = const [];
   Map<int, int> _quoteCounts = const {};
 
@@ -157,7 +182,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _load();
   }
 
-  Map<int, Work> _byId = const {};
+  WorksIndex _shelf = WorksIndex(const []);
+  Map<int, Work> get _byId => _shelf.byId;
   LibraryCounts? _counts;
   bool _loaded = false;
 
@@ -172,13 +198,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _searchFromOutside());
     }
     _load();
-    // The sections are separate screens over one library: a change made in one (or by a sync) shows in the others.
-    _changes = widget.store.changes.listen((_) => _load());
+    // The sections are separate screens over one library: a change made in one (or by a sync) shows in the others,
+    // through FollowsLibrary, which listens to the store's updates.
     widget.auto?.addListener(_onSync);
   }
 
-  StreamSubscription<void>? _changes;
+  @override
+  LibraryStore get library => widget.store;
+
   bool _wasSyncing = false;
+
+  /// Reads the library again: one load at a time, however often it is asked (FollowsLibrary).
+  Future<void> _load() {
+    _typing?.cancel();
+    _typing = null;
+    return reload();
+  }
+
+  /// A key in the search box: search once the reader pauses.
+  void _keyTyped() {
+    _typing?.cancel();
+    _typing = Timer(_typingPause, () {
+      _typing = null;
+      _load();
+    });
+  }
 
   void _searchFromOutside() {
     final words = widget.searchTo?.value;
@@ -197,16 +241,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
-    _changes?.cancel();
+    _typing?.cancel();
     widget.auto?.removeListener(_onSync);
     widget.searchTo?.removeListener(_searchFromOutside);
     _search.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  @override
+  Future<void> loadLibrary() async {
     final me = ++_request;
-    final all = await widget.store.works();
+    // the shelf every screen shares, read once until a work changes
+    final shelf = await widget.store.worksIndex();
+    final all = shelf.works;
     final counts = await widget.store.counts();
     final quoteCounts = await widget.store.quoteCounts();
     // suggestions only: a store that cannot list its tags just suggests none
@@ -234,18 +281,49 @@ class _LibraryScreenState extends State<LibraryScreen> {
               )
               .map((w) => w.id)
               .firstOrNull;
-    Future<List<Quote>> findQuotes(String words) => _mode == _Mode.quotes
-        ? widget.store.quotes(
-            query: words,
-            workId: sq.inWork != null ? (inWork ?? -1) : null,
-            favouritesOnly: _favourites,
-            tag: sq.tag ?? _tag,
-            boardId: _boardFilter != null && _boardFilter != _noBoard
-                ? _boardFilter
-                : null,
-            unfiled: _boardFilter == _noBoard,
-            standalone: widget.section == LibrarySection.quotes,
-          )
+    final mode = _mode;
+    final narrowedBy = [
+      mode,
+      _search.text,
+      _favourites,
+      _tag,
+      _boardFilter,
+      _groupByBoard,
+    ].join('\u0000');
+    // A page; or, for the same narrowing, as many as were read already (a reload keeps the reader's place); or every
+    // one when grouped by board, where each board's heading counts its own.
+    final int? want = _groupByBoard
+        ? null
+        : narrowedBy == _narrowedBy
+        ? math.max(_pageSize, _quotes.length)
+        : _pageSize;
+    Future<List<Quote>> readQuotes(String words, int offset, int? limit) =>
+        widget.store.quotes(
+          query: words,
+          workId: sq.inWork != null ? (inWork ?? -1) : null,
+          favouritesOnly: _favourites,
+          tag: sq.tag ?? _tag,
+          boardId: _boardFilter != null && _boardFilter != _noBoard
+              ? _boardFilter
+              : null,
+          unfiled: _boardFilter == _noBoard,
+          standalone: widget.section == LibrarySection.quotes,
+          limit: limit,
+          offset: offset,
+        );
+    Future<int> countQuotes(String words) => widget.store.countQuotes(
+      query: words,
+      workId: sq.inWork != null ? (inWork ?? -1) : null,
+      favouritesOnly: _favourites,
+      tag: sq.tag ?? _tag,
+      boardId: _boardFilter != null && _boardFilter != _noBoard
+          ? _boardFilter
+          : null,
+      unfiled: _boardFilter == _noBoard,
+      standalone: widget.section == LibrarySection.quotes,
+    );
+    Future<List<Quote>> findQuotes(String words) => mode == _Mode.quotes
+        ? readQuotes(words, 0, want)
         : Future.value(const <Quote>[]);
     Future<List<Work>> findWorks(String words) async => _mode == _Mode.works
         ? [
@@ -275,12 +353,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
         }
       }
     }
+    // the whole count only when a page came back full: a short page is all there is
+    final total = mode != _Mode.quotes
+        ? 0
+        : want == null || quotes.length < want
+        ? quotes.length
+        : await countQuotes(shown);
     final named = await LocalSearch(widget.store).lookups(byWord);
-    if (!mounted || me != _request) return;
+    // a newer ask is waiting (a key, a change): what this read is already out of date
+    if (!mounted || me != _request || reloadPending) return;
     setState(() {
       _people = named.people;
       _tagHits = named.tags;
-      _byId = {for (final w in all) w.id: w};
+      _shelf = shelf;
+      _total = total;
+      _narrowedBy = narrowedBy;
+      _listGen++;
+      _more = (offset, limit) => readQuotes(shown, offset, limit);
       _knownTags = knownTags;
       _boards = boards;
       _counts = counts;
@@ -294,9 +383,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     });
   }
 
-  /// What the search box can suggest after `tag:`, `by:` and `in:`.
+  /// What the search box can suggest after `tag:`, `by:` and `in:`. Asked on every key, so it is made once per
+  /// shelf, from the names the shared index already split out of the credits.
   SearchSources _searchSources() {
     final dir = PeopleDirectoryScope.of(context);
+    final kept = _sources;
+    if (kept != null &&
+        identical(kept.shelf, _shelf) &&
+        identical(kept.dir, dir) &&
+        identical(kept.tags, _knownTags)) {
+      return kept.sources;
+    }
     final seen = <String>{};
     final people = <String>[];
     void add(String n) {
@@ -304,18 +401,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (t.isNotEmpty && seen.add(t.toLowerCase())) people.add(t);
     }
 
-    for (final w in _byId.values) {
-      creditNames(w.creator).forEach(add);
-    }
+    _shelf.people.forEach(add);
     for (final k in const ['author', 'director', 'speaker', 'actor']) {
       (dir?.names(k) ?? const <String>[]).forEach(add);
     }
-    return SearchSources(
+    final made = SearchSources(
       tags: _knownTags,
       people: people,
-      works: [for (final w in _byId.values) w.title],
+      works: _shelf.titles,
     );
+    _sources = (shelf: _shelf, dir: dir, tags: _knownTags, sources: made);
+    return made;
   }
+
+  ({WorksIndex shelf, Object? dir, List<String> tags, SearchSources sources})?
+  _sources;
 
   Future<void> _addQuote() async {
     await Navigator.of(context).push<bool>(
@@ -514,13 +614,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       bar = bulkAppBar(
         context,
         count: quoteMode ? chosenQuotes.length : chosenWorks.length,
-        total: quoteMode ? _quotes.length : _works.length,
+        // every quote that matches, not only the ones read so far
+        total: quoteMode ? _total : _works.length,
         onClose: _endSelecting,
-        onAll: () => setState(
-          () => _picked.addAll(
-            quoteMode ? _quotes.map((q) => q.id) : _works.map((w) => w.id),
-          ),
-        ),
+        onAll: _selectAll,
         actions: quoteMode
             ? QuoteBulkActions(
                 store: widget.store,
@@ -547,6 +644,54 @@ class _LibraryScreenState extends State<LibraryScreen> {
       },
       child: _scaffold(context, bar, counts),
     );
+  }
+
+  /// Selects everything the list holds: the quotes not read yet are read first, so "all" is all, not a page.
+  Future<void> _selectAll() async {
+    if (_mode == _Mode.works) {
+      setState(() => _picked.addAll(_works.map((w) => w.id)));
+      return;
+    }
+    final more = _more;
+    if (more != null && _quotes.length < _total) {
+      final gen = _listGen;
+      final rest = await more(_quotes.length, null);
+      if (!mounted || gen != _listGen) return;
+      final have = {for (final q in _quotes) q.id};
+      setState(() {
+        _quotes = [
+          ..._quotes,
+          for (final q in rest)
+            if (have.add(q.id)) q,
+        ];
+        _total = _quotes.length;
+      });
+    }
+    if (mounted) setState(() => _picked.addAll(_quotes.map((q) => q.id)));
+  }
+
+  /// The next page of the list, as the reader nears the end of what is read.
+  Future<void> _readMore() async {
+    final more = _more;
+    if (more == null || _readingMore || _quotes.length >= _total) return;
+    _readingMore = true;
+    final gen = _listGen;
+    try {
+      final page = await more(_quotes.length, _pageSize);
+      if (!mounted || gen != _listGen) return;
+      final have = {for (final q in _quotes) q.id};
+      setState(() {
+        _quotes = [
+          ..._quotes,
+          for (final q in page)
+            if (have.add(q.id)) q,
+        ];
+        // the library shrank under the list: what is read is all there is
+        if (page.isEmpty) _total = _quotes.length;
+      });
+    } finally {
+      _readingMore = false;
+    }
   }
 
   PreferredSizeWidget _normalBar(BuildContext context) {
@@ -638,7 +783,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: TokenSearchField(
               controller: _search,
-              onChanged: _load,
+              onChanged: _keyTyped,
               hintText: _mode == _Mode.quotes
                   ? context.tr('app.library.search_words_people_works_and_tags')
                   : context.tr('app.metadata_tools.search_titles_and_creators'),
@@ -763,7 +908,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     FilterChip(
                       label: Text(context.tr('app.library.group_by_board')),
                       selected: _groupByBoard,
-                      onSelected: (v) => setState(() => _groupByBoard = v),
+                      onSelected: (v) {
+                        // grouped, every quote is read: each board's heading counts its own
+                        setState(() => _groupByBoard = v);
+                        _load();
+                      },
                     ),
                     if (widget.embedded)
                       ActionChip(
@@ -814,48 +963,64 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ),
   );
 
-  /// The quotes under a heading per board (in name order), then the rest under "Not on a board".
-  List<Widget> _groupedQuotes() {
-    final out = <Widget>[];
-    void heading(String text, int n, Color? dot) => out.add(
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Row(
-          children: [
-            if (dot != null) ...[
-              CircleAvatar(radius: 6, backgroundColor: dot),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-            ),
-            Text('$n'),
-          ],
-        ),
-      ),
-    );
+  /// The quotes under a heading per board (in name order), then the rest under "Not on a board". Every quote is read
+  /// while grouped, so each heading's count is the board's whole count. Built lazily, as the list scrolls.
+  Widget _groupedQuotes() {
+    final rows = <Object>[];
     for (final b in _boards) {
       final here = [
         for (final q in _quotes)
           if (q.boardId == b.id) q,
       ];
       if (here.isEmpty) continue;
-      heading(
-        b.name,
-        here.length,
-        b.color.isEmpty ? null : quoteColour(b.color),
-      );
-      out.addAll(here.map(_quoteTile));
+      rows
+        ..add((
+          text: b.name,
+          n: here.length,
+          dot: b.color.isEmpty ? null : quoteColour(b.color),
+        ))
+        ..addAll(here);
     }
     final rest = [
       for (final q in _quotes)
         if (q.boardId == null) q,
     ];
     if (rest.isNotEmpty) {
-      heading(context.tr('app.library.not_on_a_board'), rest.length, null);
-      out.addAll(rest.map(_quoteTile));
+      rows
+        ..add((
+          text: context.tr('app.library.not_on_a_board'),
+          n: rest.length,
+          dot: null,
+        ))
+        ..addAll(rest);
     }
-    return out;
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 88),
+      itemCount: rows.length,
+      itemBuilder: (context, i) => switch (rows[i]) {
+        final Quote q => _quoteTile(q),
+        (text: final String text, n: final int n, dot: final Color? dot) =>
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Row(
+              children: [
+                if (dot != null) ...[
+                  CircleAvatar(radius: 6, backgroundColor: dot),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    text,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text('$n'),
+              ],
+            ),
+          ),
+        _ => const SizedBox.shrink(),
+      },
+    );
   }
 
   Widget _list() {
@@ -928,11 +1093,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
             : 'books',
       );
     }
-    return ListView(
+    if (_groupByBoard) return _groupedQuotes();
+    // Built as it scrolls, and read a page at a time: nearing the end of what is read asks for the next page, and a
+    // last row says more is coming while it is read.
+    final more = _quotes.length < _total;
+    return ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
-      children: _groupByBoard
-          ? _groupedQuotes()
-          : [for (final q in _quotes) _quoteTile(q)],
+      itemCount: _quotes.length + (more ? 1 : 0),
+      itemBuilder: (context, i) {
+        if (more && i >= _quotes.length - _pageSize ~/ 3) _readMore();
+        if (i >= _quotes.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _quoteTile(_quotes[i]);
+      },
     );
   }
 }

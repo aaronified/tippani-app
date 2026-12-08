@@ -5,6 +5,7 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../listen/portion/quote_audio.dart';
 import 'fingerprint.dart';
+import 'paged_writes.dart';
 
 /// What one push did.
 class PushResult {
@@ -15,6 +16,7 @@ class PushResult {
     this.refused = const [],
     this.waiting = 0,
     this.stoppedBy,
+    this.serverWorks,
   });
 
   /// Works and quotes the server had never seen, now created there and remembered here.
@@ -32,6 +34,11 @@ class PushResult {
 
   /// Set when the push stopped early: nobody to talk to, or the server said stop.
   final ApiFailure? stoppedBy;
+
+  /// The server's `/books` and `/movies` lists as they stand after this push (what it read to find twins, with the
+  /// works it made added), so the pull that follows in the same sync need not read them a second time. Null when
+  /// the push did not read them (nothing new to send, or the lists could not be read).
+  final Map<Realm, List<Map<String, Object?>>>? serverWorks;
 
   bool get complete => stoppedBy == null && refused.isEmpty && waiting == 0;
   int get sent => worksSent + quotesSent;
@@ -85,9 +92,12 @@ class PushSync {
     if (!_controller.paired) {
       return const PushResult(stoppedBy: ApiFailure.unauthorised);
     }
-    final works = await _withoutTwins(await _store.unsyncedWorks());
+    final unsynced = await _store.unsyncedWorks();
+    final theirs = unsynced.isEmpty ? null : await _serverWorks();
+    final works = await _withoutTwins(unsynced, theirs);
     final quotes = await _store.unsyncedQuotes();
-    final byId = {for (final w in await _store.works()) w.id: w};
+    // read once: the server id each work's quotes hang on, kept up to date as works go up below
+    final byId = Map.of((await _store.worksIndex()).byId);
     final total = works.length + quotes.length;
     var done = 0;
     var worksSent = 0, quotesSent = 0, already = 0, handled = 0, waiting = 0;
@@ -112,6 +122,13 @@ class PushSync {
         await _store.setWorkServerId(w.id, outcome.id!);
         // What went up is what both sides now agree on.
         await _store.markWorkSynced(w.id, fingerprint(workFields(w)));
+        byId[w.id] = w.withServerId(outcome.id!);
+        // the server's list now holds it too: the row it answered with, over what was sent
+        theirs?[realmOfKind(w.kind)]!.add({
+          ..._workBody(w),
+          ...?outcome.row,
+          'id': outcome.id!,
+        });
         worksSent++;
       } else {
         refused.add(PushRefusal('work ${w.id}', outcome.reason));
@@ -123,9 +140,7 @@ class PushSync {
     if (stopped == null) {
       for (final q in quotes) {
         final work = q.workId == null ? null : byId[q.workId];
-        final serverWork = work == null
-            ? null
-            : (await _store.work(work.id))?.serverId;
+        final serverWork = work?.serverId;
         if (q.workId != null && (work == null || serverWork == null)) {
           // Its work was refused (or is gone): there is nothing to hang the quote on.
           waiting++;
@@ -175,6 +190,7 @@ class PushSync {
       refused: refused,
       waiting: waiting,
       stoppedBy: stopped,
+      serverWorks: theirs,
     );
     _log?.info(
       'push: ${result.worksSent} works and ${result.quotesSent} quotes sent, '
@@ -187,15 +203,10 @@ class PushSync {
     return result;
   }
 
-  /// Links a work that was never sent to the server's copy of it, when the server already has one with the
-  /// same title (and creator), and leaves it out of what is sent: sending it would make a second copy. The first
-  /// pull then compares the two and offers any difference as a conflict. If the server's lists cannot be read
-  /// the works are sent as they are, which stops at once if the server really is unreachable.
-  Future<List<Work>> _withoutTwins(List<Work> works) async {
-    if (works.isEmpty) return works;
-    final Map<Realm, List<Map<String, Object?>>>? theirs;
+  /// The server's `/books` and `/movies` lists, read once a push; null when they cannot be read.
+  Future<Map<Realm, List<Map<String, Object?>>>?> _serverWorks() async {
     try {
-      theirs = await _controller.withClient((c) async {
+      return await _controller.withClient((c) async {
         Future<List<Map<String, Object?>>> list(String path, String key) async {
           final a = await c.getJson(path);
           final l = a is Map ? a[key] : null;
@@ -212,38 +223,50 @@ class PushSync {
         };
       });
     } on ApiException {
-      return works;
+      return null;
     }
-    if (theirs == null) return works;
+  }
+
+  /// Links a work that was never sent to the server's copy of it, when the server already has one with the
+  /// same title (and creator), and leaves it out of what is sent: sending it would make a second copy. The first
+  /// pull then compares the two and offers any difference as a conflict. If the server's lists could not be read
+  /// ([theirs] null) the works are sent as they are, which stops at once if the server really is unreachable.
+  ///
+  /// The server's works are indexed once by realm and title ([WorkTwins]), so each work is a lookup, not a pass over
+  /// the whole server: the same twins as comparing every pair, in a thousandth of the time at ten thousand works.
+  Future<List<Work>> _withoutTwins(
+    List<Work> works,
+    Map<Realm, List<Map<String, Object?>>>? theirs,
+  ) async {
+    if (works.isEmpty || theirs == null) return works;
     final taken = <(Realm, int)>{
-      for (final w in await _store.works())
+      for (final w in (await _store.worksIndex()).works)
         if (w.serverId != null) (realmOfKind(w.kind), w.serverId!),
     };
-    final left = <Work>[];
-    for (final w in works) {
-      final realm = realmOfKind(w.kind);
-      Map<String, Object?>? twin;
+    final twins = WorkTwins<int>();
+    for (final realm in [Realm.book, Realm.screen]) {
       for (final row in theirs[realm]!) {
+        final id = row['id']! as int;
+        if (taken.contains((realm, id))) continue;
         final sf = serverWorkFields(row, realm);
-        if (!taken.contains((realm, row['id']! as int)) &&
-            sameWork(
-              w.title,
-              w.creator,
-              sf['title']! as String,
-              sf['creator']! as String,
-            )) {
-          twin = row;
-          break;
-        }
-      }
-      if (twin == null) {
-        left.add(w);
-      } else {
-        final id = twin['id']! as int;
-        taken.add((realm, id));
-        await _store.setWorkServerId(w.id, id);
+        twins.add(id, realm, sf['title']! as String, sf['creator']! as String);
       }
     }
+    final left = <Work>[];
+    final links = <(int, int)>[];
+    for (final w in works) {
+      final id = twins.claim(realmOfKind(w.kind), w.title, w.creator);
+      if (id == null) {
+        left.add(w);
+      } else {
+        links.add((w.id, id));
+      }
+    }
+    // the links are written a page at a time, each page one write
+    await pagedWrites(_store, links, (l) async {
+      await _store.setWorkServerId(l.$1, l.$2);
+      return null;
+    });
     return left;
   }
 
@@ -352,7 +375,7 @@ class PushSync {
       }
       final id = answer is Map ? answer['id'] : null;
       if (id is! int) return const _Outcome(stopped: ApiFailure.badResponse);
-      return _Outcome(id: id);
+      return _Outcome(id: id, row: Map<String, Object?>.from(answer as Map));
     } on ApiException catch (e) {
       if (e.status == 409) {
         final existing = e.body is Map ? (e.body as Map)['existing'] : null;
@@ -371,11 +394,15 @@ class PushSync {
 class _Outcome {
   const _Outcome({
     this.id,
+    this.row,
     this.duplicate = false,
     this.reason = '',
     this.stopped,
   });
   final int? id;
+
+  /// What the server answered a create with: the row it made.
+  final Map<String, Object?>? row;
   final bool duplicate;
   final String reason;
   final ApiFailure? stopped;

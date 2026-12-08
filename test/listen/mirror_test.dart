@@ -260,6 +260,67 @@ void main() {
       },
     );
 
+    test('a run of hundreds of books writes a page at a time, and none of it counts as the reader\'s edit', () async {
+      server.moreBooks.addAll([
+        for (var i = 0; i < 249; i++)
+          FakeAbs.makeBook('m$i', 'Book $i', 'Author $i'),
+      ]);
+      final big = AbsMirror(library: library, editions: editions);
+      var changes = 0, updates = 0;
+      final c = library.changes.listen((_) => changes++);
+      final u = library.updates.listen((_) => updates++);
+      final r = await big.run(client, ['lib-1']);
+      await c.cancel();
+      await u.cancel();
+      expect(r.created, 250);
+      expect(await library.works(), hasLength(250));
+      expect(await editions.forSource('abs'), hasLength(250));
+      expect(changes, 0, reason: 'the automatic sync is not woken per book');
+      // three pages of a hundred: the screens reload three times, not two hundred and fifty
+      expect(updates, 3);
+    });
+
+    test('filling hundreds of books reads the library once and writes a page at a time', () async {
+      server.moreBooks.addAll([
+        for (var i = 0; i < 99; i++)
+          FakeAbs.makeBook('m$i', 'Book $i', 'Author $i'),
+      ]);
+      final big = AbsMirror(library: library, editions: editions);
+      await big.run(client, ['lib-1']);
+      library.reads.clear();
+      var changes = 0, updates = 0, kept = 0;
+      final c = library.changes.listen((_) => changes++);
+      final u = library.updates.listen((_) => updates++);
+      final lefts = <int>[];
+      final left = await big.fillMetadata(
+        client,
+        limit: 800,
+        keepPicture: (b, n) async =>
+            '${(kept++).toString().padLeft(16, 'a')}.webp',
+        onLeft: lefts.add,
+      );
+      await c.cancel();
+      await u.cancel();
+      expect(left, 0);
+      expect(big.failed, 0, reason: big.lastFailure);
+      final works = await library.works();
+      expect(works.every((w) => w.cover.isNotEmpty), isTrue);
+      expect(works.every((w) => !w.details.isEmpty), isTrue);
+      expect(
+        library.reads.where((r) => r == 'work'),
+        isEmpty,
+        reason: 'what needs a look is found in one read, not one a book',
+      );
+      expect(
+        library.reads.where((r) => r == 'worksLackingMetadata'),
+        hasLength(1),
+      );
+      expect(changes, 0);
+      // forty a page: three writes, and the count of what waits after each
+      expect(updates, 3);
+      expect(lefts, [60, 20, 0]);
+    });
+
     test('the preview counts what a run would see', () async {
       expect(await mirror.count(client, ['lib-1']), 143);
     });

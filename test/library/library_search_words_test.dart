@@ -36,6 +36,8 @@ Future<void> _open(WidgetTester tester) async {
 
 Future<void> _type(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField).first, text);
+  // the box searches once the reader pauses
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.pumpAndSettle();
 }
 

@@ -248,9 +248,10 @@ class AutoSync extends ChangeNotifier with WidgetsBindingObserver {
     PullResult result;
     try {
       final sent = await _push.push();
+      // the server's works lists the push read are the pull's too: one read of them a run, not two
       result = sent.stoppedBy != null
           ? PullResult(stoppedBy: sent.stoppedBy)
-          : await _pull.sync();
+          : await _pull.sync(works: sent.serverWorks);
     } on Object catch (e) {
       _log?.warn('automatic sync failed: $e');
       result = const PullResult(stoppedBy: ApiFailure.server);
@@ -267,7 +268,9 @@ class AutoSync extends ChangeNotifier with WidgetsBindingObserver {
       }
       _lastSynced = _clock();
       _conflicts = result.conflicts;
-      // a change announced while this run was out is not covered by it: it stays due
+      // A change announced while this run was out is not covered by it: it stays due. Only the reader's own edits
+      // count: what the run itself writes (a pull's rows, a cover, a link) is written in bulk and announces no change,
+      // so a run that brought rows down does not start a second one.
       if (_changeCount == changesAtStart) {
         await _markDirty(false);
       } else {

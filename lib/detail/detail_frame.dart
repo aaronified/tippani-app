@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
+import '../widgets/edge_fade_row.dart' show EdgeMask;
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
 /// wide one. The page stays on the screen it was opened from, so closing it puts the reader back where they were.
@@ -47,7 +48,9 @@ class DetailFrame extends StatefulWidget {
     this.bar,
     this.leading,
     this.squeezedSubtitle,
-  });
+    this.itemCount = 0,
+    this.itemBuilder,
+  }) : assert(itemCount == 0 || itemBuilder != null);
 
   /// What the subtitle says once the header has squeezed (a work's author and year); [subtitle] while it is open.
   final String? squeezedSubtitle;
@@ -59,7 +62,14 @@ class DetailFrame extends StatefulWidget {
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+
+  /// The page's top: its sections, built at once.
   final List<Widget> children;
+
+  /// The page's long tail after [children] (a work's quotes), built only as it scrolls into view: a work with five
+  /// thousand quotes builds the dozen on the screen, not five thousand. [itemBuilder] is handed 0 to [itemCount] - 1.
+  final int itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
   final VoidCallback? onClose;
 
   /// Stands in for the header while something has the page's attention (a selection, with its own count and actions).
@@ -193,7 +203,12 @@ class _DetailFrameState extends State<DetailFrame> {
               ),
             ),
           Expanded(
-            child: _FadedList(controller: _scroll, children: widget.children),
+            child: _FadedList(
+              controller: _scroll,
+              itemCount: widget.itemCount,
+              itemBuilder: widget.itemBuilder,
+              children: widget.children,
+            ),
           ),
         ],
       ),
@@ -202,9 +217,16 @@ class _DetailFrameState extends State<DetailFrame> {
 }
 
 class _FadedList extends StatefulWidget {
-  const _FadedList({required this.children, required this.controller});
+  const _FadedList({
+    required this.children,
+    required this.controller,
+    this.itemCount = 0,
+    this.itemBuilder,
+  });
   final ScrollController controller;
   final List<Widget> children;
+  final int itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
 
   @override
   State<_FadedList> createState() => _FadedListState();
@@ -235,23 +257,23 @@ class _FadedListState extends State<_FadedList> {
       onNotification: (n) => _measure(n.metrics),
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) => _measure(n.metrics),
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              _top ? Colors.transparent : Colors.black,
-              Colors.black,
-              Colors.black,
-              _bottom ? Colors.transparent : Colors.black,
-            ],
-            stops: const [0, 0.05, 0.95, 1],
-          ).createShader(r),
-          child: ListView(
+        // no layer while the list fits: a sheet of a few rows is drawn as it is
+        child: EdgeMask(
+          axis: Axis.vertical,
+          before: _top,
+          after: _bottom,
+          share: 0.05,
+          // built as it scrolls: the sections first, then the long tail, each only once it nears the screen
+          child: ListView.builder(
             controller: widget.controller,
             padding: const EdgeInsets.only(top: 8, bottom: 24),
-            children: widget.children,
+            itemCount: widget.children.length + widget.itemCount,
+            itemBuilder: (context, i) {
+              final top = widget.children;
+              return i < top.length
+                  ? top[i]
+                  : widget.itemBuilder!(context, i - top.length);
+            },
           ),
         ),
       ),

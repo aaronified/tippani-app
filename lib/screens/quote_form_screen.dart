@@ -220,14 +220,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     final id = _workId;
     final qs = id == null
         ? const <Quote>[]
-        : await widget.store.quotes(workId: id, limit: 1 << 30);
+        : await widget.store.quotes(workId: id);
     final scope = seriesOf(_works.where((w) => w.id == id).firstOrNull, _works);
     final inSeries = <Quote>[...qs];
     for (final w in scope) {
       if (w.id != id) {
-        inSeries.addAll(
-          await widget.store.quotes(workId: w.id, limit: 1 << 30),
-        );
+        inSeries.addAll(await widget.store.quotes(workId: w.id));
       }
     }
     if (mounted) {

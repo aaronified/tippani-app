@@ -6,6 +6,7 @@ import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import 'fingerprint.dart';
+import 'paged_writes.dart';
 
 /// What one board sync did.
 class BoardResult {
@@ -365,55 +366,61 @@ class BoardSync {
     };
     var filed = 0;
     final refused = <String>[];
-    for (final f in await _store.filings()) {
+    ApiFailure? stopped;
+    // every standalone quote on the server is looked at: a page at a time, each page one write that is not the
+    // reader's edit, and a move the server has to be told of made after its page is written
+    await pagedWrites(_store, await _store.filings(), (f) async {
       final row = bySid[f.quoteServerId];
-      if (row == null) continue;
+      if (row == null) return null;
       final raw = row['board_id'];
       final there = raw is int && raw > 0 ? raw : null;
       final here = f.boardServerId;
       if (here == there) {
         if (f.agreed != there) await _store.markQuoteFiled(f.quoteId, there);
-        continue;
+        return null;
       }
       if (here == f.agreed || there != f.agreed) {
         // only the server moved it, or both did (the server's wins)
         final local = there == null ? null : byBoardServer[there];
-        if (there != null && local == null) continue;
+        if (there != null && local == null) return null;
         await _store.setQuoteBoard(f.quoteId, local);
         await _store.markQuoteFiled(f.quoteId, there);
         filed++;
-        continue;
+        return null;
       }
       // only the phone moved it: the server's current row with the board changed
-      try {
-        final ok = await _controller.withClient((c) async {
-          // The server has no GET /quotes/{id}; the one-row read is `?id=` on the list.
-          final found = await c.getJson('/quotes?id=${f.quoteServerId}');
-          final rows = found is Map ? found['utterances'] : null;
-          // A server older than 1.15.0 ignores `?id=` and answers the whole list. Saving the first
-          // row of that would overwrite another quote, so exactly the one asked for is accepted.
-          final row = rows is List && rows.length == 1 ? rows.single : null;
-          if (row is! Map || row['id'] != f.quoteServerId) return false;
-          final body = Map<String, Object?>.from(row)..remove('board_id');
-          if (here != null) body['board_id'] = here;
-          await c.putJson('/quotes/${f.quoteServerId}', body);
-          return true;
-        });
-        if (ok == true) {
-          await _store.markQuoteFiled(f.quoteId, here);
-          filed++;
+      return () async {
+        try {
+          final ok = await _controller.withClient((c) async {
+            // The server has no GET /quotes/{id}; the one-row read is `?id=` on the list.
+            final found = await c.getJson('/quotes?id=${f.quoteServerId}');
+            final rows = found is Map ? found['utterances'] : null;
+            // A server older than 1.15.0 ignores `?id=` and answers the whole list. Saving the first
+            // row of that would overwrite another quote, so exactly the one asked for is accepted.
+            final row = rows is List && rows.length == 1 ? rows.single : null;
+            if (row is! Map || row['id'] != f.quoteServerId) return false;
+            final body = Map<String, Object?>.from(row)..remove('board_id');
+            if (here != null) body['board_id'] = here;
+            await c.putJson('/quotes/${f.quoteServerId}', body);
+            return true;
+          });
+          if (ok == true) {
+            await _store.markQuoteFiled(f.quoteId, here);
+            filed++;
+          }
+        } on ApiException catch (e) {
+          if (e.status == 400 || e.status == 409 || e.status == 404) {
+            refused.add('quote ${f.quoteId}: ${e.detail}');
+          } else {
+            stopped = e.failure;
+            return false;
+          }
         }
-      } on ApiException catch (e) {
-        if (e.status == 400 || e.status == 409 || e.status == 404) {
-          refused.add('quote ${f.quoteId}: ${e.detail}');
-        } else {
-          return BoardResult(
-            filed: filed,
-            refused: refused,
-            stoppedBy: e.failure,
-          );
-        }
-      }
+        return true;
+      };
+    });
+    if (stopped != null) {
+      return BoardResult(filed: filed, refused: refused, stoppedBy: stopped);
     }
     return BoardResult(filed: filed, refused: refused);
   }

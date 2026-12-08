@@ -354,16 +354,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
         add(n);
       }
     }
-    for (final other in await widget.store.quotes(workId: w?.id, limit: 500)) {
-      for (final n in other.speaker.split(RegExp(r'\s*[,;&]\s*'))) {
+    // every name said in the work (in the library, for a quote with none), most recently noted first: read as the
+    // distinct "who said it" fields, not as every quote
+    for (final said in await widget.store.speakers(workId: w?.id)) {
+      for (final n in said.split(_nameSplit)) {
         add(n);
       }
     }
     return out;
   }
 
+  static final _nameSplit = RegExp(r'\s*[,;&]\s*');
+
   static List<String> _names(String s) => [
-    for (final n in s.split(RegExp(r'\s*[,;&]\s*')))
+    for (final n in s.split(_nameSplit))
       if (n.trim().isNotEmpty) n.trim(),
   ];
 

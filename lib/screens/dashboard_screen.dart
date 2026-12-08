@@ -12,11 +12,11 @@ import '../anthologies/anthologies.dart';
 import '../app_controller.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../imports/import_service.dart';
+import '../library/follow_library.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../quiz/quiz.dart';
 import '../sync/auto_sync.dart';
-import '../library/quote_chips.dart' show creditNames;
 import '../widgets/token_search.dart';
 import 'quote_menu.dart';
 import 'library_widgets.dart' show QuoteTile;
@@ -153,12 +153,22 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with FollowsLibrary<DashboardScreen> {
   static const _favouritesShown = 4;
 
-  List<Work> _works = const [];
-  List<Quote> _quotes = const [];
-  final _byId = <int, Work>{};
+  /// How many of the day's quotes are shown under On this day.
+  static const _todayShown = 5;
+
+  // What Home shows, each read from the store as it is shown: counts, a few quotes, one at random. The whole
+  // library is never loaded: at fifty thousand quotes that was tens of megabytes held for six numbers.
+  Map<WorkKind, ({int works, int quotes})> _kinds = const {};
+  int _total = 0;
+  List<Quote> _today = const [];
+  int _todayCount = 0;
+  List<Quote> _favourites = const [];
+  int _favouriteCount = 0;
+  Map<int, Work> _byId = const {};
   bool _loaded = false;
   QuizScores? _scores;
   String? _scoresError;
@@ -166,21 +176,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Quote? _shuffled;
   bool _allFavourites = false;
   int _pendingImports = 0;
-  StreamSubscription<void>? _changes;
-
   DateTime get _now => (widget.clock ?? DateTime.now)();
   math.Random get _random => widget.random ?? math.Random();
 
   @override
   void initState() {
     super.initState();
-    _changes = widget.store.changes.listen((_) => _loadLibrary());
     widget.quiz.addListener(_rebuild);
     widget.controller.addListener(_pairingChanged);
     _loadLibrary();
     _loadScores();
     _loadImports();
-    _loadSearchSources();
     widget.quiz.drain();
   }
 
@@ -191,20 +197,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _loadSearchSources() async {
     try {
       final tags = await widget.store.tags();
-      final works = await widget.store.works();
-      final seen = <String>{};
-      final people = <String>[];
-      for (final w in works) {
-        for (final n in creditNames(w.creator)) {
-          if (seen.add(n.toLowerCase())) people.add(n);
-        }
-      }
+      // the shared index has the credited names split out already
+      final shelf = await widget.store.worksIndex();
       if (mounted) {
         setState(() {
           _sources = SearchSources(
             tags: tags,
-            people: people,
-            works: [for (final w in works) w.title],
+            people: shelf.people,
+            works: shelf.titles,
           );
         });
       }
@@ -230,7 +230,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
-    _changes?.cancel();
     widget.quiz.removeListener(_rebuild);
     widget.controller.removeListener(_pairingChanged);
     _searchBox.dispose();
@@ -248,23 +247,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _loadLibrary() async {
-    final works = await widget.store.works();
-    final quotes = await widget.store.quotes(limit: 100000);
-    if (!mounted) return;
+  @override
+  LibraryStore get library => widget.store;
+
+  /// Reads Home's library parts again: one read at a time, however many changes arrive (FollowsLibrary).
+  Future<void> _loadLibrary() => reload();
+
+  @override
+  Future<void> loadLibrary() async {
+    final store = widget.store;
+    final now = _now;
+    final shelf = await store.worksIndex();
+    final kinds = await store.kindCounts();
+    final total = await store.countQuotes();
+    final todayCount = await store.countQuotes(onThisDay: now);
+    final today = todayCount == 0
+        ? const <Quote>[]
+        : await store.quotes(onThisDay: now, limit: _todayShown);
+    final favouriteCount = await store.countQuotes(favouritesOnly: true);
+    // the first few, or every one once the reader has asked to see them all
+    final favourites = favouriteCount == 0
+        ? const <Quote>[]
+        : await store.quotes(
+            favouritesOnly: true,
+            limit: _allFavourites ? null : _favouritesShown,
+          );
+    // a shuffled quote that has been deleted or changed is let go, or shown as it is now
+    final s = _shuffled;
+    final shuffled = s == null ? null : await store.quote(s.id);
+    if (!mounted || reloadPending) return;
     setState(() {
-      _works = works;
-      _quotes = quotes;
-      _byId
-        ..clear()
-        ..addEntries(works.map((w) => MapEntry(w.id, w)));
+      _byId = shelf.byId;
+      _kinds = kinds;
+      _total = total;
+      _today = today;
+      _todayCount = todayCount;
+      _favourites = favourites;
+      _favouriteCount = favouriteCount;
+      _shuffled = shuffled;
       _loaded = true;
-      // a shuffled quote that has been deleted or changed is let go
-      final s = _shuffled;
-      if (s != null) {
-        _shuffled = quotes.where((q) => q.id == s.id).firstOrNull;
-      }
     });
+    // the box's suggestions follow the shelf (cheap: the shared index is already read)
+    unawaited(_loadSearchSources());
   }
 
   Future<void> _loadScores() async {
@@ -320,13 +344,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _loadLibrary();
   }
 
-  void _shuffle() {
-    if (_quotes.isEmpty) return;
-    Quote pick;
-    do {
-      pick = _quotes[_random.nextInt(_quotes.length)];
-    } while (_quotes.length > 1 && pick.id == _shuffled?.id);
-    setState(() => _shuffled = pick);
+  /// A quote at random: a number is drawn, and only that one quote is read (newest first, the order the library
+  /// lists them in), a different one from the quote on show when there is more than one.
+  Future<void> _shuffle() async {
+    final n = _total;
+    if (n == 0) return;
+    Quote? pick;
+    for (var tries = 0; tries < 8; tries++) {
+      final at = await widget.store.quotes(
+        limit: 1,
+        offset: _random.nextInt(n),
+      );
+      if (at.isEmpty) continue;
+      pick = at.single;
+      if (n == 1 || pick.id != _shuffled?.id) break;
+    }
+    if (pick == null || !mounted) return;
+    final shown = pick;
+    setState(() => _shuffled = shown);
   }
 
   Widget _quoteTile(Quote q) => QuoteTile(
@@ -354,14 +389,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = _now;
-    final today = onThisDay(_quotes, now);
-    final favourites = [
-      for (final q in _quotes)
-        if (q.favorite) q,
-    ];
+    final today = _today;
     final shownFavourites = _allFavourites
-        ? favourites
-        : favourites.take(_favouritesShown).toList();
+        ? _favourites
+        : _favourites.take(_favouritesShown).toList();
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
@@ -422,22 +453,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _heading(
               context,
               context.tr('app.dashboard.on_this_day'),
-              '${today.length}',
+              '$_todayCount',
             ),
-            for (final q in today.take(5)) _quoteTile(q),
+            for (final q in today.take(_todayShown)) _quoteTile(q),
           ],
-          if (favourites.isNotEmpty) ...[
+          if (_favourites.isNotEmpty) ...[
             _heading(
               context,
               context.tr('stats.overview.favourites.label'),
-              '★ ${favourites.length}',
+              '★ $_favouriteCount',
             ),
             for (final q in shownFavourites) _quoteTile(q),
-            if (favourites.length > _favouritesShown)
+            if (_favouriteCount > _favouritesShown)
               Center(
                 child: TextButton(
-                  onPressed: () =>
-                      setState(() => _allFavourites = !_allFavourites),
+                  onPressed: () {
+                    setState(() => _allFavourites = !_allFavourites);
+                    // the rest of the favourites are read when asked for
+                    _loadLibrary();
+                  },
                   child: Text(
                     _allFavourites
                         ? context.tr('app.dashboard.show_fewer')
@@ -445,14 +479,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             'app.dashboard.view_more_favourites_shown',
                             {
                               'favourites_shown':
-                                  favourites.length - _favouritesShown,
+                                  _favouriteCount - _favouritesShown,
                             },
                           ),
                   ),
                 ),
               ),
           ],
-          if (_loaded && _quotes.isEmpty)
+          if (_loaded && _total == 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 32, 32, 0),
               child: Text(
@@ -496,20 +530,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _tiles(BuildContext context) {
     var books = 0, titles = 0, bookQuotes = 0, screenQuotes = 0;
-    for (final w in _works) {
-      if (_isScreen(w)) {
-        titles++;
+    // counted by the store, by kind: nothing is loaded to count it
+    for (final MapEntry(key: kind, value: n) in _kinds.entries) {
+      if (_isScreenKind(kind)) {
+        titles += n.works;
+        screenQuotes += n.quotes;
       } else {
-        books++;
-      }
-    }
-    for (final q in _quotes) {
-      final w = _byId[q.workId];
-      if (w == null) continue;
-      if (_isScreen(w)) {
-        screenQuotes++;
-      } else {
-        bookQuotes++;
+        books += n.works;
+        bookQuotes += n.quotes;
       }
     }
     return Padding(
@@ -544,10 +572,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  bool _isScreen(Work w) =>
-      w.kind == WorkKind.film ||
-      w.kind == WorkKind.show ||
-      w.kind == WorkKind.game;
+  bool _isScreenKind(WorkKind k) =>
+      k == WorkKind.film || k == WorkKind.show || k == WorkKind.game;
 
   Widget _tile(
     BuildContext context, {
@@ -949,7 +975,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: _quotes.isEmpty ? null : _shuffle,
+              onPressed: _total == 0 ? null : _shuffle,
               icon: const Icon(Ti.arrowsShuffle),
               label: Text(shuffled == null ? 'Shuffle' : 'Another one'),
             ),

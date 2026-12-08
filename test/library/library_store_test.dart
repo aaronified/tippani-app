@@ -1086,4 +1086,44 @@ void main() {
       expect(await store.quotes(query: 'wonder'), isEmpty);
     });
   });
+
+  group('what a metadata fill has to fetch', () {
+    test('one read finds every work missing its cover or its details, as each work itself says', () async {
+      final bare = await store.addWork(const WorkDraft(title: 'Bare'));
+      final covered = await store.addWork(const WorkDraft(title: 'Covered'));
+      await store.setWorkCover(covered.id, 'aaaaaaaaaaaaaaaa.jpg');
+      final described = await store.addWork(
+        const WorkDraft(title: 'Described'),
+      );
+      await store.setWorkDetails(
+        described.id,
+        WorkDetails(description: 'Long. ' * 400, genres: const ['Essay']),
+      );
+      final whole = await store.addWork(const WorkDraft(title: 'Whole'));
+      await store.setWorkCover(whole.id, 'bbbbbbbbbbbbbbbb.jpg');
+      await store.setWorkDetails(
+        whole.id,
+        const WorkDetails(publisher: 'Ticknor'),
+      );
+      final rated = await store.addWork(const WorkDraft(title: 'Rated'));
+      await store.setWorkCover(rated.id, 'cccccccccccccccc.jpg');
+      await store.setWorkRating(rated.id, 7);
+      // a backup's empty record comes back as a record, not as nothing
+      final data = await store.exportAll();
+      await store.replaceAll(data);
+
+      final lacking = await store.worksLackingMetadata();
+      expect(lacking, {
+        for (final w in await store.works())
+          if (w.cover.isEmpty || w.details.isEmpty)
+            w.id: (cover: w.cover.isEmpty, details: w.details.isEmpty),
+      });
+      expect(
+        lacking.keys,
+        unorderedEquals([bare.id, covered.id, described.id]),
+      );
+      expect(lacking[covered.id], (cover: false, details: true));
+      expect(lacking[described.id], (cover: true, details: false));
+    });
+  });
 }

@@ -1062,4 +1062,48 @@ void main() {
       expect((await r.lib.quote(q.id))!.serverId, noteId);
     });
   });
+
+  group('a sync writes in pages, and none of it is the reader\'s edit', () {
+    test('twelve hundred works and their quotes come down with no change announced, and the screens told a page at a time', () async {
+      final r = await rig();
+      for (var i = 0; i < 1200; i++) {
+        final id = r.server.seed('/books', {
+          'title': 'Book $i',
+          'author': 'Someone',
+        });
+        r.server.seed('/annotations', annotation(id, 'Line $i.'));
+      }
+      var changes = 0, updates = 0;
+      final a = r.lib.changes.listen((_) => changes++);
+      final b = r.lib.updates.listen((_) => updates++);
+      final result = await r.pull.sync();
+      await a.cancel();
+      await b.cancel();
+      expect(result.worksAdded, 1200);
+      expect(result.quotesAdded, 1200);
+      expect(await r.lib.works(), hasLength(1200));
+      expect(changes, 0, reason: 'nothing here was the reader\'s edit');
+      // three pages of works and three of quotes: the screens reload six times, not twelve hundred
+      expect(updates, inInclusiveRange(2, 8));
+    });
+
+    test('works and quotes changed on the server are written over the phone\'s with no change announced', () async {
+      final r = await rig();
+      final a = await agreed(r);
+      r.server.edit('/books', a.bookId, {'title': 'Walden; or, Life'});
+      r.server.edit('/annotations', a.noteId, {'note': 'From the web.'});
+      var changes = 0, updates = 0;
+      final c = r.lib.changes.listen((_) => changes++);
+      final u = r.lib.updates.listen((_) => updates++);
+      final result = await r.pull.sync();
+      await c.cancel();
+      await u.cancel();
+      expect(result.worksUpdated, 1);
+      expect(result.quotesUpdated, 1);
+      expect((await r.lib.work(a.work.id))!.title, 'Walden; or, Life');
+      expect((await r.lib.quote(a.quote.id))!.note, 'From the web.');
+      expect(changes, 0);
+      expect(updates, greaterThan(0));
+    });
+  });
 }

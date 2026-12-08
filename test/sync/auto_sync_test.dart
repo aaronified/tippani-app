@@ -444,6 +444,65 @@ void main() {
     });
 
     testAuto(
+      'a run that brings down changed works and quotes does not start a second run',
+      (tester, r) async {
+        // a book and a quote both sides agree on, then edited on the web
+        final w = await r.lib.addWork(
+          const WorkDraft(title: 'Walden', creator: 'Thoreau'),
+        );
+        final q = await r.lib.addQuote(
+          QuoteDraft(text: 'Simplify.', workId: w.id),
+        );
+        await r.auto.syncNow();
+        expect((await r.lib.work(w.id))!.serverId, isNotNull);
+        final book = (await r.lib.work(w.id))!.serverId!;
+        final note = (await r.lib.quote(q.id))!.serverId!;
+        r.server.edit('/books', book, {
+          'title': 'Walden; or, Life in the Woods',
+        });
+        r.server.edit('/annotations', note, {'note': 'Written on the web.'});
+        r.clock.advance(const Duration(days: 2));
+
+        await r.auto.start(r.lib.changes);
+        await settle(tester, const Duration(seconds: 6));
+        final after = reads(r);
+        expect(
+          (await r.lib.work(w.id))!.title,
+          'Walden; or, Life in the Woods',
+        );
+        expect((await r.lib.quote(q.id))!.note, 'Written on the web.');
+
+        await settle(tester, const Duration(seconds: 20));
+        expect(
+          reads(r),
+          after,
+          reason: 'what the run wrote is not the reader\'s edit: nothing is left to send',
+        );
+        expect(r.auto.dirty, isFalse);
+      },
+    );
+
+    testAuto(
+      'a run reads the server\'s works once, though it sends new ones first',
+      (tester, r) async {
+        await r.lib.addWork(const WorkDraft(title: 'Dune', creator: 'Herbert'));
+        r.server.seed('/movies', {
+          'title': 'Alien',
+          'director': 'Scott',
+          'media_type': 'movie',
+        });
+        await r.auto.syncNow();
+        expect(reads(r), 1);
+        expect(r.server.paths.where((p) => p == 'GET /movies'), hasLength(1));
+        // and the pull saw the work the push made: nothing came down twice, nothing was taken for gone
+        final works = await r.lib.works();
+        expect(works.map((w) => w.title), unorderedEquals(['Alien', 'Dune']));
+        expect(works.every((w) => w.serverId != null), isTrue);
+        expect(r.server.created['/books'], hasLength(1));
+      },
+    );
+
+    testAuto(
       'left on, it makes the daily run when the day is up, and not before',
       (tester, r) async {
         await r.auto.start(r.lib.changes);

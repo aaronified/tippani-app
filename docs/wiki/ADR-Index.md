@@ -100,5 +100,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0069](ADR-0069-The-Share-Screen-Shows-The-Picture-First-And-Pins-Its-Actions.md): The share screen shows the picture first and pins its actions
 - [ADR-0070](ADR-0070-A-Face-Is-Framed-On-The-Phone-Before-It-Is-Sent.md): A face is framed on the phone before it is sent
 - [ADR-0071](ADR-0071-Settings-And-Server-Are-One-Screen-And-Downloads-Has-A-Tab.md): Settings and Server are one screen, and Downloads has a tab
+- [ADR-0072](ADR-0072-A-Library-Of-Ten-Thousand-Works-Is-Read-Once-And-Written-In-Pages.md): A library of ten thousand works is read once and written in pages
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

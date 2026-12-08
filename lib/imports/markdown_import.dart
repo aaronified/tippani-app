@@ -142,7 +142,7 @@ Future<MarkdownImportResult> importMarkdown(
       }
     }
     final have = <String>{
-      for (final q in await library.quotes(workId: workId, limit: 100000))
+      for (final q in await library.quotes(workId: workId))
         if (q.workId == workId) _fold(q.text),
     };
     for (final d in b.quotes) {

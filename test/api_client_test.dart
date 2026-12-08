@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -197,5 +198,79 @@ void main() {
   test('JSON that is not a capabilities answer is a bad response', () async {
     final c = clientFor((r) async => json('{"hello":"world"}'));
     expect(await failureOf(c.capabilities), ApiFailure.badResponse);
+  });
+
+  group('a whole library\'s answer', () {
+    // fifty thousand quotes come down as tens of megabytes of JSON
+    String library(int n) => jsonEncode({
+      'annotations': [
+        for (var i = 0; i < n; i++)
+          {
+            'id': i,
+            'book_id': i % 977,
+            'quote':
+                'Line number $i of a long and patient book, ünïcödé and all.',
+            'note': '',
+            'tags': ['one', 'two'],
+          },
+      ],
+    });
+
+    test('is read whole, the same as a short one', () async {
+      final body = library(20000);
+      // long enough to be read away from the screens
+      expect(utf8.encode(body).length, greaterThan(256 * 1024));
+      final c = clientFor((_) async => json(body));
+      final got = await c.getJson('/annotations') as Map;
+      final rows = got['annotations'] as List;
+      expect(rows, hasLength(20000));
+      expect((rows.last as Map)['quote'], contains('ünïcödé'));
+    });
+
+    test('that is not JSON is a bad response, as a short one is', () async {
+      final body = '${library(20000)}}garbage';
+      final c = clientFor((_) async => json(body));
+      expect(
+        await failureOf(() => c.getJson('/annotations')),
+        ApiFailure.badResponse,
+      );
+    });
+
+    test('is read without stopping the screens', () async {
+      final bytes = utf8.encode(library(150000));
+      // how long reading it takes where the screens are drawn: the quicker of two reads, so the first one's warming
+      // up does not make the bar too easy
+      var inPlace = const Duration(days: 1);
+      for (var i = 0; i < 2; i++) {
+        final watch = Stopwatch()..start();
+        jsonDecode(utf8.decode(bytes));
+        if (watch.elapsed < inPlace) inPlace = watch.elapsed;
+      }
+      final c = clientFor(
+        (_) async => http.Response.bytes(
+          bytes,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+      // a frame's worth of work, asked for every two milliseconds while the answer is read
+      var longest = Duration.zero;
+      var last = Stopwatch()..start();
+      final frames = Timer.periodic(const Duration(milliseconds: 2), (_) {
+        if (last.elapsed > longest) longest = last.elapsed;
+        last = Stopwatch()..start();
+      });
+      final got = await c.getJsonLive('/annotations') as Map;
+      // the stall the read ended in counts too
+      if (last.elapsed > longest) longest = last.elapsed;
+      frames.cancel();
+      expect((got['annotations'] as List), hasLength(150000));
+      expect(
+        longest,
+        lessThan(inPlace * 0.5),
+        reason:
+            'the longest stall was $longest; reading it in place takes $inPlace',
+      );
+    });
   });
 }

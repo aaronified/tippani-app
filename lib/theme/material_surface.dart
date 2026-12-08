@@ -323,6 +323,9 @@ class MaterialPainter extends CustomPainter {
     if (size.isEmpty) return;
     final w = (size.width * pixelRatio).ceil();
     final h = (size.height * pixelRatio).ceil();
+    // Composed at a height a little taller than the card's own, shared by every card within a few percent of it: quote
+    // cards are as tall as their words, and keyed on the exact height nearly every new card was a new image.
+    final tall = heightBucket(h);
     final image = SurfaceImages.obtain(
       (
         name,
@@ -332,15 +335,15 @@ class MaterialPainter extends CustomPainter {
         dark,
         tile == null ? 0 : identityHashCode(tile),
         w,
-        h,
+        tall,
         pixelRatio,
         radius,
       ),
       w,
-      h,
+      tall,
       (c) {
         c.scale(w / size.width, h / size.height);
-        _layers(c, size);
+        _layers(c, Size(size.width, size.height * tall / h));
       },
       mayCompose: watch?.settle(size) ?? true,
     );
@@ -348,12 +351,59 @@ class MaterialPainter extends CustomPainter {
       _layers(canvas, size);
       return;
     }
-    canvas.drawImageRect(
+    if (tall == h) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+        Offset.zero & size,
+        _imagePaint,
+      );
+      return;
+    }
+    // Fitted to the card by its middle: the corners are drawn as composed, so the rounding meets the card's edge
+    // exactly, and only the rows between them are pressed together (by a few percent at most).
+    final scale = w / size.width;
+    final top = math.max(radius.topLeft.y, radius.topRight.y) * scale;
+    final bottom = math.max(radius.bottomLeft.y, radius.bottomRight.y) * scale;
+    final side = math.max(
+      math.max(radius.topLeft.x, radius.bottomLeft.x),
+      math.max(radius.topRight.x, radius.bottomRight.x),
+    );
+    final centre = Rect.fromLTRB(
+      math.min(side * scale + 1, w / 2 - 1).clamp(0, w / 2),
+      top.ceilToDouble() + 1,
+      math.max(w - side * scale - 1, w / 2 + 1).clamp(w / 2, w.toDouble()),
+      tall - bottom.ceilToDouble() - 1,
+    );
+    if (centre.height <= 0 || top + bottom + 2 >= h || centre.width <= 0) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, w.toDouble(), tall.toDouble()),
+        Offset.zero & size,
+        _imagePaint,
+      );
+      return;
+    }
+    canvas
+      ..save()
+      ..scale(1 / scale, size.height / h);
+    canvas.drawImageNine(
       image,
+      centre,
       Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      Offset.zero & size,
       _imagePaint,
     );
+    canvas.restore();
+  }
+
+  /// The height, in device pixels, a surface [h] tall is composed at: [h] itself up to 96, and above that the next of a
+  /// run of heights each 4% taller than the last, so a card is never pressed by more than that to fit.
+  @visibleForTesting
+  static int heightBucket(int h) {
+    if (h <= 96) return h;
+    final steps = (math.log(h / 96) / math.log(1.04)).ceil();
+    final tall = (96 * math.pow(1.04, steps)).ceil();
+    return tall < h ? h : tall;
   }
 
   /// The surface drawn layer by layer: what the image is composed from.

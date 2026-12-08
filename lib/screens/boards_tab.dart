@@ -80,6 +80,9 @@ class _BoardsTabState extends State<BoardsTab> {
   void initState() {
     super.initState();
     widget.goTo.addListener(_goTo);
+    // The tab is built the first time it is opened, which can be by the very button that asked for a board (Home's
+    // tiles, its search): the ask is already waiting.
+    if (widget.goTo.value != null) _goTo();
   }
 
   @override

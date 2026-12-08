@@ -19,9 +19,23 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A library of ten thousand books scrolls smoothly: The list and the wall of covers draw only what is on the screen, and picking a book, folding a group or loading its forms no longer sorts the whole shelf again.
+- Covers are lighter and come at once: Each cover is decoded at the size of its tile instead of the size the server keeps it, a cover already on the phone shows in the first frame instead of its letter first, only a few are downloaded at a time (the ones you stopped on first, and none for tiles you scrolled past), and a square cover's blurred bands are drawn once instead of on every frame.
+- A cover that failed to download comes back by itself: A tile left on the screen tries again after two minutes instead of keeping its letter until the screen is reopened.
+- Textured cards scroll more smoothly: Quote cards of nearly the same height share one drawn texture instead of each making its own, and a row of tags or a popup page that fits draws no fade at its edges.
 - The share screen packs a short quote: The picture, its size and the options sit together at the top instead of leaving empty screen between them.
 - The full-screen cover is the real picture: A square audiobook cover is no longer drawn filled out to portrait there.
 - The framing editor shows transparency: A picture with a clear background sits on a chequered ground, so a black logo on transparent is visible, and the tick and cross are the same pair as everywhere else, the tick lighting when the framing has changed.
+- Every quote is shown and counted, however many you have: The Quotes board, a search, a filtered list and a board no longer stop at the newest 200, 500 or 1000; they load more as you scroll, Select all takes every one, and a work's page counts all of its quotes, chapters and favourites.
+- An older quote added to an anthology shows its words: A quote added with no server connected is found however many newer quotes there are, not only when it is among the newest 200.
+- A big library opens and searches faster: Home counts its tiles, favourites and this day in earlier years without reading every quote, tabs and boards are built only when you open them, all screens share one list of works, and the search box waits until you stop typing before it searches.
+- A misspelt search is corrected quickly: The words the library uses are kept in an index, so "Did you mean" over fifty thousand quotes takes a moment instead of several seconds.
+- Syncing and fetching a lot at once no longer stalls the screens: Many changes written together are saved in one go and the screens reload once, and the library's database writes through a log, which keeps reading and writing from waiting on each other.
+- A first sync of a big library no longer freezes the app: The server's lists are read in the background, works and quotes are saved a few hundred at a time with a pause between for the screens to draw, and the library is read once a sync instead of three times.
+- Works and quotes you added offline find the server's copies quickly: Matching a thousand of them against ten thousand on the server takes under a second instead of about a minute with the app frozen, and finds the same matches.
+- A sync that brought changes down no longer runs a second time: What a sync writes itself is no longer taken for your edits, and the server's list of works is read once a sync, not twice.
+- Mirroring a big Audiobookshelf library is quick and quiet: Its books are added a page at a time, and their covers and details are fetched in one pass, with the screens reloading once a page instead of once a book.
+- A work with thousands of quotes opens and responds quickly: Its page draws only the quotes on the screen, and selecting one no longer puts them all in order again.
 
 ## [0.18.2] - 2026-12-06
 

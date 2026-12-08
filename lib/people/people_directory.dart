@@ -29,8 +29,11 @@ class CharacterInfo {
   final String image;
 }
 
-String foldName(String s) =>
-    s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+final _spaces = RegExp(r'\s+');
+
+/// [s] as a name is compared: trimmed, lower case, each run of spaces one space. Called for every face on every card,
+/// so the pattern is made once.
+String foldName(String s) => s.trim().toLowerCase().replaceAll(_spaces, ' ');
 
 /// Everyone with a face the server holds: authors, actors and speakers by name, and characters by name, kept on
 /// the phone so a quote shows the same round portraits as on the web with no server in reach.

@@ -10,6 +10,8 @@ import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
 import 'models.dart';
 import 'search_match.dart' show workMatches;
+import 'works_index.dart';
+import '../search/typo_correct.dart';
 
 /// The app's own library of works and quotes, kept on the phone. It is what lets the app work with no
 /// server: capture, browse, search, edit, tag and the quiz all read and write this and nothing else.
@@ -22,8 +24,17 @@ abstract interface class LibraryStore {
   /// Deletes a work and every quote that came from it.
   Future<void> deleteWork(int id);
 
-  /// Works, by title, optionally of one kind and matching a query word by word (see workMatches).
+  /// Works, by title, optionally of one kind and matching a query word by word (see workMatches). Every one: there
+  /// is no cap. A fresh list each call, which the caller may sort.
   Future<List<Work>> works({WorkKind? kind, String query = ''});
+
+  /// Every work, with the lookups the screens and the search make in them (by id, by credited name). Shared: the
+  /// same index comes back until a work is written, so the screens that each need the whole shelf read it once.
+  Future<WorksIndex> worksIndex();
+
+  /// How many works of each kind there are, and how many quotes are from works of that kind (a kind with neither
+  /// is not in the map). For Home's tiles, which count the library without reading it.
+  Future<Map<WorkKind, ({int works, int quotes})>> kindCounts();
 
   Future<Quote> addQuote(QuoteDraft draft);
   Future<Quote?> quote(int id);
@@ -42,7 +53,12 @@ abstract interface class LibraryStore {
   /// one of these). [tag] keeps only quotes with that tag.
   ///
   /// [standalone] keeps only quotes with no work behind them (a line from a speech, a proverb, something a
-  /// friend said): the quote board.
+  /// friend said): the quote board. [onThisDay] keeps the quotes noted on that date's month and day (in the phone's
+  /// time zone) in an earlier year: Home's "On this day".
+  ///
+  /// EVERY MATCHING QUOTE unless [limit] is given: there is no default cap. A screen that shows a long list asks for
+  /// a page at a time ([limit] and [offset], in the same order) and says how many there are with [countQuotes]; a
+  /// list that has to be whole (one work's quotes, an export) leaves [limit] out.
   Future<List<Quote>> quotes({
     int? workId,
     String query = '',
@@ -51,8 +67,44 @@ abstract interface class LibraryStore {
     int? boardId,
     bool unfiled = false,
     bool standalone = false,
-    int limit = 200,
+    DateTime? onThisDay,
+    int? limit,
     int offset = 0,
+  });
+
+  /// How many quotes [quotes] gives with the same narrowing: the whole count, however many a screen has loaded.
+  Future<int> countQuotes({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+  });
+
+  /// The quotes linked to the server's row [serverId]. The server numbers each table on its own, so a highlight and
+  /// a line can share one: the caller tells them apart by their works.
+  Future<List<Quote>> quotesByServerId(int serverId);
+
+  /// Who said the quotes of [workId] (of every quote, when null): each "who said it" field as typed, once, the most
+  /// recently noted first. For a form to suggest.
+  Future<List<String>> speakers({int? workId});
+
+  /// The languages the quotes are marked with, each once.
+  Future<List<String>> quoteLanguages();
+
+  /// How many quotes wear each tag, by the tag's name.
+  Future<Map<String, int>> tagCounts();
+
+  /// The library's own words that could stand for [terms] in a typo correction ([SearchVocabularyIndex.correct]),
+  /// with how many works and quotes each is in: the result of correcting [terms] against it is the same as against
+  /// every word of the library, but only the words that could matter are read. [includeQuotes] false reads only the
+  /// works' words.
+  Future<SearchVocabularyIndex> typoVocabulary(
+    List<SearchTerm> terms, {
+    bool includeQuotes = true,
   });
 
   Future<List<String>> tags();
@@ -60,6 +112,11 @@ abstract interface class LibraryStore {
 
   /// How many quotes each work has, by work id (a work with none is not in the map).
   Future<Map<int, int>> quoteCounts();
+
+  /// The works that have no cover or no details yet, by id, with which of the two each lacks (a work with both is
+  /// not in the map). One read, for a metadata fill (the Audiobookshelf mirror's) to find what it has to fetch
+  /// without asking for each work in turn.
+  Future<Map<int, ({bool cover, bool details})>> worksLackingMetadata();
 
   /// What the paired server has never been given: works and quotes whose `server_id` is empty, oldest first.
   Future<List<Work>> unsyncedWorks();
@@ -157,8 +214,37 @@ abstract interface class LibraryStore {
   /// Records the server's board the quote was filed on at the last agreement.
   Future<void> markQuoteFiled(int quoteId, int? serverBoard);
 
-  /// Fires after the reader changes the library (add, edit, delete, favourite). Not for what a sync writes.
+  /// Fires after the reader changes the library (add, edit, delete, favourite). Not for what a sync writes: a
+  /// sync, a mirror or a fill writes inside [bulk], which never fires this. The automatic sync counts these as the
+  /// reader's edits, to send.
   Stream<void> get changes;
+
+  /// Fires whenever what a screen shows may have changed: after each of [changes], once at the end of a [bulk] that
+  /// wrote anything, and shortly after a run of covers arrives. THE ONE A SCREEN LISTENS TO; a screen that listens to
+  /// [changes] misses what a sync brings down.
+  Stream<void> get updates;
+
+  /// Runs [body] as ONE write: every read and write it makes through this store is in one transaction, which is
+  /// committed when [body] completes and rolled back, with nothing written, if it throws (the error is rethrown).
+  ///
+  /// ```dart
+  /// Future<T> bulk<T>(Future<T> Function() body, {bool edit = false});
+  /// ```
+  ///
+  /// * NO [changes] FIRES FOR ANY ROW IT WRITES, and none at the end unless [edit] is true. A sync, the
+  ///   Audiobookshelf mirror and a metadata fill call it with [edit] false: what they write is not the reader's edit,
+  ///   so the automatic sync does not count it and start a second run.
+  /// * [updates] fires ONCE at the end, after the commit, if [body] wrote anything; never per row. The screens reload
+  ///   once.
+  /// * [edit] true is for the reader's own changes made many at a time (a bulk delete, a merge, a retag): one
+  ///   [changes] and one [updates] at the end, instead of one of each per row.
+  /// * A [bulk] inside a [bulk] joins the outer one (and its [edit] makes the outer one an edit).
+  /// * Calls made from outside [body] while it runs (another screen reading) wait for it to finish, so keep a bulk
+  ///   to writing: do the network fetching first and write a page of rows (hundreds to a few thousand) per bulk, not
+  ///   one bulk around a whole download. [body] must not wait on anything that itself waits on this store from
+  ///   outside [body] (a screen's reload): that would wait forever.
+  /// * The other stores (editions, settings) are not part of the transaction.
+  Future<T> bulk<T>(Future<T> Function() body, {bool edit = false});
 
   /// Replaces everything with what [exportAll] gave. Validated first and written in one transaction, so a
   /// damaged file changes nothing.
@@ -204,7 +290,11 @@ class SqliteLibraryStore implements LibraryStore {
     this._db, {
     DateTime Function()? clock,
     this._indexed = false,
+    this._worded = false,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Whether the word index and its vocabulary exist ([_createWordIndex]).
+  final bool _worded;
 
   final Database _db;
 
@@ -213,7 +303,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -232,7 +322,16 @@ class SqliteLibraryStore implements LibraryStore {
       path,
       version: schemaVersion,
       singleInstance: singleInstance,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        // WAL: a write appends to the log instead of rewriting pages, and synchronous=NORMAL syncs at checkpoints, not
+        // at each commit; safe against a crash of the app (only a power cut can lose the last commits, never corrupt).
+        // Nothing copies the database file: the app's backup is exportAll's JSON. Android's own backup copies the
+        // folder with the log beside it, and checkpoint() folds the log in after every bulk write and a restore.
+        // An in-memory database answers 'memory' and stays as it is.
+        await db.rawQuery('PRAGMA journal_mode = WAL');
+        await db.execute('PRAGMA synchronous = NORMAL');
+      },
       onCreate: (db, v) async => _create(db),
       onUpgrade: (db, from, to) async {
         if (from < 2) {
@@ -282,12 +381,148 @@ class SqliteLibraryStore implements LibraryStore {
             "ALTER TABLE works ADD COLUMN cover TEXT NOT NULL DEFAULT ''",
           );
         }
+        // last: it indexes columns some of the steps above add
+        if (from < 11) await _createScale(db);
       },
     );
-    final indexed = (await db.rawQuery(
+    Future<bool> has(String name) async => (await db.rawQuery(
+      'SELECT 1 FROM sqlite_master WHERE name = ?',
+      [name],
+    )).isNotEmpty;
+    return SqliteLibraryStore(
+      db,
+      clock: clock,
+      indexed: await has('quotes_fts'),
+      worded: await has('quote_vocab') && await has('work_vocab'),
+    );
+  }
+
+  /// Version 11, for a library of ten thousand works: the indexes a board's count and a tag's clean-up look up by,
+  /// the search index's update triggers narrowed to the columns it holds (a sync marking a row synced no longer
+  /// rewrites its index entry), and the library's own words ([_createWordIndex]).
+  static Future<void> _createScale(Database db) async {
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS quotes_board ON quotes(board_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS quote_tags_tag ON quote_tags(tag_id)',
+    );
+    final fts = (await db.rawQuery(
       "SELECT 1 FROM sqlite_master WHERE name = 'quotes_fts'",
     )).isNotEmpty;
-    return SqliteLibraryStore(db, clock: clock, indexed: indexed);
+    if (fts) {
+      await db.execute('DROP TRIGGER IF EXISTS quotes_fts_au');
+      await db.execute('''
+        CREATE TRIGGER quotes_fts_au AFTER UPDATE OF text, translation, note, speaker ON quotes BEGIN
+          INSERT INTO quotes_fts(quotes_fts, rowid, text, translation, note, speaker)
+          VALUES ('delete', old.id, old.text, old.translation, old.note, old.speaker);
+          INSERT INTO quotes_fts(rowid, text, translation, note, speaker)
+          VALUES (new.id, new.text, new.translation, new.note, new.speaker);
+        END''');
+      await db.execute('DROP TRIGGER IF EXISTS works_fts_au');
+      await db.execute('''
+        CREATE TRIGGER works_fts_au AFTER UPDATE OF title, creator ON works BEGIN
+          INSERT INTO works_fts(works_fts, rowid, title, creator)
+          VALUES ('delete', old.id, old.title, old.creator);
+          INSERT INTO works_fts(rowid, title, creator) VALUES (new.id, new.title, new.creator);
+        END''');
+    }
+    await _createWordIndex(db);
+  }
+
+  /// The words of a work that typo correction reads ([SearchVocabularyIndex.fromLibrary]): its title and creator,
+  /// and from its details the subtitle, series, publisher, genres and cast. [r] is the row (`new`, `old`, `w`).
+  static String _workWords(String r) =>
+      "$r.title || ' ' || $r.creator || ' ' || (CASE WHEN json_valid($r.details) THEN "
+      "coalesce(json_extract($r.details, '\$.subtitle'), '') || ' ' || "
+      "coalesce(json_extract($r.details, '\$.series'), '') || ' ' || "
+      "coalesce(json_extract($r.details, '\$.publisher'), '') || ' ' || "
+      "coalesce((SELECT group_concat(g.value, ' ') FROM json_each($r.details, '\$.genres') g), '') || ' ' || "
+      "coalesce((SELECT group_concat(coalesce(json_extract(c.value, '\$.character'), '') || ' ' || "
+      "coalesce(json_extract(c.value, '\$.actor'), ''), ' ') FROM json_each($r.details, '\$.cast') c), '') "
+      "ELSE '' END)";
+
+  /// THE LIBRARY'S OWN WORDS, kept by SQLite as the rows change, for typo correction: a word index (unicode61, one
+  /// token per word, case folded, accents kept) over the quotes' text, translation, note and speaker and over the
+  /// works' words ([_workWords]), and a vocabulary table over each that lists every word with how many rows hold it.
+  /// A search that finds nothing reads the few words near what was typed from these instead of loading the whole
+  /// library and splitting it into words (seconds, at fifty thousand quotes). Without FTS5 nothing is made and the
+  /// correction reads the rows, as before.
+  static Future<void> _createWordIndex(Database db) async {
+    const tokenizer = "tokenize='unicode61 remove_diacritics 0'";
+    try {
+      await db.execute(
+        "CREATE VIRTUAL TABLE quote_words USING fts5(text, translation, note, speaker, content='quotes', content_rowid='id', $tokenizer)",
+      );
+      await db.execute(
+        "CREATE VIRTUAL TABLE work_words USING fts5(words, content='', $tokenizer)",
+      );
+      await db.execute(
+        "CREATE VIRTUAL TABLE quote_vocab USING fts5vocab(quote_words, 'row')",
+      );
+      await db.execute(
+        "CREATE VIRTUAL TABLE work_vocab USING fts5vocab(work_words, 'row')",
+      );
+      await db.execute('''
+        CREATE TRIGGER quote_words_ai AFTER INSERT ON quotes BEGIN
+          INSERT INTO quote_words(rowid, text, translation, note, speaker)
+          VALUES (new.id, new.text, new.translation, new.note, new.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER quote_words_ad AFTER DELETE ON quotes BEGIN
+          INSERT INTO quote_words(quote_words, rowid, text, translation, note, speaker)
+          VALUES ('delete', old.id, old.text, old.translation, old.note, old.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER quote_words_au AFTER UPDATE OF text, translation, note, speaker ON quotes BEGIN
+          INSERT INTO quote_words(quote_words, rowid, text, translation, note, speaker)
+          VALUES ('delete', old.id, old.text, old.translation, old.note, old.speaker);
+          INSERT INTO quote_words(rowid, text, translation, note, speaker)
+          VALUES (new.id, new.text, new.translation, new.note, new.speaker);
+        END''');
+      await db.execute('''
+        CREATE TRIGGER work_words_ai AFTER INSERT ON works BEGIN
+          INSERT INTO work_words(rowid, words) VALUES (new.id, ${_workWords('new')});
+        END''');
+      await db.execute('''
+        CREATE TRIGGER work_words_ad AFTER DELETE ON works BEGIN
+          INSERT INTO work_words(work_words, rowid, words) VALUES ('delete', old.id, ${_workWords('old')});
+        END''');
+      await db.execute('''
+        CREATE TRIGGER work_words_au AFTER UPDATE OF title, creator, details ON works BEGIN
+          INSERT INTO work_words(work_words, rowid, words) VALUES ('delete', old.id, ${_workWords('old')});
+          INSERT INTO work_words(rowid, words) VALUES (new.id, ${_workWords('new')});
+        END''');
+      await db.execute(
+        "INSERT INTO quote_words(quote_words) VALUES ('rebuild')",
+      );
+      await db.execute(
+        'INSERT INTO work_words(rowid, words) SELECT w.id, ${_workWords('w')} FROM works w',
+      );
+    } on DatabaseException {
+      for (final t in [
+        'quote_words_ai',
+        'quote_words_ad',
+        'quote_words_au',
+        'work_words_ai',
+        'work_words_ad',
+        'work_words_au',
+      ]) {
+        await db.execute('DROP TRIGGER IF EXISTS $t');
+      }
+      for (final t in [
+        'quote_vocab',
+        'work_vocab',
+        'quote_words',
+        'work_words',
+      ]) {
+        try {
+          await db.execute('DROP TABLE IF EXISTS $t');
+        } on DatabaseException {
+          // never made: nothing to drop
+        }
+      }
+    }
   }
 
   /// The FTS5 index over quotes (text, translation, note, speaker) and works (title, creator). The trigram tokenizer
@@ -358,9 +593,128 @@ class SqliteLibraryStore implements LibraryStore {
   }
 
   final _changes = StreamController<void>.broadcast(sync: true);
+  final _updates = StreamController<void>.broadcast(sync: true);
 
   @override
   Stream<void> get changes => _changes.stream;
+
+  @override
+  Stream<void> get updates => _updates.stream;
+
+  // ---- one write at a time, and who is told -----------------------------------------------------------
+
+  /// The [bulk] the current code runs inside, found through its zone: only the calls made from [bulk]'s body (and
+  /// what they await) are in it, so a screen reading at the same time is not.
+  final _bulkKey = Object();
+
+  _Bulk? get _bulk {
+    final b = Zone.current[_bulkKey];
+    return b is _Bulk ? b : null;
+  }
+
+  /// Where a read or a write goes: the bulk's transaction inside a [bulk], else the database.
+  DatabaseExecutor get _ex => _bulk?.tx ?? _db;
+
+  /// [f] in a transaction of its own, or in the bulk's when inside one (sqflite has no nested transactions).
+  Future<T> _txn<T>(Future<T> Function(DatabaseExecutor tx) f) {
+    final b = _bulk;
+    return b != null ? f(b.tx) : _db.transaction(f);
+  }
+
+  /// The reader changed something: [changes] and [updates] fire now, or inside a [bulk] it is noted for its end.
+  /// [works]: a work was written, so the shared works index is read again.
+  void _edited({bool works = false}) {
+    if (works) _worksGen++;
+    final b = _bulk;
+    if (b != null) {
+      b.wrote = true;
+      return;
+    }
+    _changes.add(null);
+    _updates.add(null);
+  }
+
+  /// Something that is not the reader's edit was written (a server id, a sync's agreement, details): no one is told
+  /// now; inside a [bulk], [updates] fires at its end.
+  void _quiet({bool works = false}) {
+    if (works) _worksGen++;
+    final b = _bulk;
+    if (b != null) b.wrote = true;
+  }
+
+  @override
+  Future<T> bulk<T>(Future<T> Function() body, {bool edit = false}) async {
+    final outer = _bulk;
+    if (outer != null) {
+      if (edit) outer.edit = true;
+      return body();
+    }
+    final b = _Bulk(edit);
+    final T result;
+    try {
+      result = await _db.transaction((tx) {
+        b.tx = tx;
+        return runZoned(body, zoneValues: {_bulkKey: b});
+      });
+    } catch (_) {
+      // rolled back: what the body read or wrote of the works is gone with it
+      _worksGen++;
+      rethrow;
+    }
+    if (b.wrote) {
+      _worksGen++;
+      await checkpoint();
+      if (b.edit) _changes.add(null);
+      _updates.add(null);
+    }
+    return result;
+  }
+
+  /// The journal mode SQLite is in: 'wal' for a library on disk, 'memory' for one in memory.
+  Future<String> journalMode() async =>
+      '${(await _db.rawQuery('PRAGMA journal_mode')).single.values.first}';
+
+  /// Folds the write-ahead log into the database file, so the file alone is the whole library (for anything that
+  /// copies it: Android's own backup). Done after every [bulk] that wrote and after a restore; cheap when the log
+  /// is short, a no-op for a database in memory.
+  Future<void> checkpoint() async {
+    try {
+      await _db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+    } on DatabaseException {
+      // busy: SQLite checkpoints by itself as the log grows
+    }
+  }
+
+  // ---- the works, read once and shared -------------------------------------------------------------------
+
+  /// Bumped by every write to the works table: the shared [WorksIndex] is kept only while it has not moved.
+  int _worksGen = 0;
+  Future<WorksIndex>? _index;
+  int _indexGen = -1;
+
+  @override
+  Future<WorksIndex> worksIndex() {
+    // inside a bulk the rows may yet be rolled back, so nothing read there is kept for anyone else
+    if (_bulk != null) return _readIndex();
+    final kept = _index;
+    if (kept != null && _indexGen == _worksGen) return kept;
+    final gen = _worksGen;
+    final reading = _readIndex();
+    _index = reading;
+    _indexGen = gen;
+    reading.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_index, reading)) _index = null;
+      },
+    );
+    return reading;
+  }
+
+  Future<WorksIndex> _readIndex() async {
+    final rows = await _ex.query('works', orderBy: 'title COLLATE NOCASE, id');
+    return WorksIndex([for (final r in rows) _work(r)]);
+  }
 
   static Future<void> _createBoards(Database db) => db.execute('''
       CREATE TABLE boards (
@@ -435,6 +789,7 @@ class SqliteLibraryStore implements LibraryStore {
         PRIMARY KEY (quote_id, tag_id)
       )''');
     await _createSearchIndex(db);
+    await _createScale(db);
   }
 
   String _now() => _clock().toUtc().toIso8601String();
@@ -477,7 +832,7 @@ class SqliteLibraryStore implements LibraryStore {
   @override
   Future<Work> addWork(WorkDraft d) async {
     final now = _now();
-    final id = await _db.insert('works', {
+    final id = await _ex.insert('works', {
       'kind': d.kind.name,
       'title': _title(d.title),
       'creator': d.creator.trim(),
@@ -486,19 +841,19 @@ class SqliteLibraryStore implements LibraryStore {
       'created_at': now,
       'updated_at': now,
     });
-    _changes.add(null);
+    _edited(works: true);
     return (await work(id))!;
   }
 
   @override
   Future<Work?> work(int id) async {
-    final rows = await _db.query('works', where: 'id = ?', whereArgs: [id]);
+    final rows = await _ex.query('works', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : _work(rows.single);
   }
 
   @override
   Future<Work> updateWork(int id, WorkDraft d) async {
-    final n = await _db.update(
+    final n = await _ex.update(
       'works',
       {
         'kind': d.kind.name,
@@ -512,13 +867,13 @@ class SqliteLibraryStore implements LibraryStore {
       whereArgs: [id],
     );
     if (n == 0) throw const LibraryException('no such work');
-    _changes.add(null);
+    _edited(works: true);
     return (await work(id))!;
   }
 
   @override
   Future<void> deleteWork(int id) async {
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       final rows = await tx.query('works', where: 'id = ?', whereArgs: [id]);
       if (rows.isNotEmpty) {
         final w = _work(rows.single);
@@ -535,10 +890,11 @@ class SqliteLibraryStore implements LibraryStore {
           await _note(tx, quoteRoute(realm), q['server_id']! as int);
         }
       }
+      final tags = await _tagsOf(tx, 'work_id = ?', [id]);
       await tx.delete('works', where: 'id = ?', whereArgs: [id]);
+      await _dropUnusedTags(tx, tags);
     });
-    await _dropUnusedTags();
-    _changes.add(null);
+    _edited(works: true);
   }
 
   Future<void> _note(DatabaseExecutor tx, String route, int serverId) =>
@@ -550,19 +906,27 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> dropWork(int id) async {
-    await _db.delete('works', where: 'id = ?', whereArgs: [id]);
-    await _dropUnusedTags();
+    await _txn((tx) async {
+      final tags = await _tagsOf(tx, 'work_id = ?', [id]);
+      await tx.delete('works', where: 'id = ?', whereArgs: [id]);
+      await _dropUnusedTags(tx, tags);
+    });
+    _quiet(works: true);
   }
 
   @override
   Future<void> dropQuote(int id) async {
-    await _db.delete('quotes', where: 'id = ?', whereArgs: [id]);
-    await _dropUnusedTags();
+    await _txn((tx) async {
+      final tags = await _tagsOf(tx, 'id = ?', [id]);
+      await tx.delete('quotes', where: 'id = ?', whereArgs: [id]);
+      await _dropUnusedTags(tx, tags);
+    });
+    _quiet();
   }
 
   @override
   Future<List<PendingDeletion>> pendingDeletions() async => [
-    for (final r in await _db.query('deletions', orderBy: 'id'))
+    for (final r in await _ex.query('deletions', orderBy: 'id'))
       PendingDeletion(
         r['id']! as int,
         r['route']! as String,
@@ -572,27 +936,30 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> clearDeletion(int id) async {
-    await _db.delete('deletions', where: 'id = ?', whereArgs: [id]);
+    await _ex.delete('deletions', where: 'id = ?', whereArgs: [id]);
+    _quiet();
   }
 
   @override
   Future<void> unlinkWork(int id) async {
-    await _db.update(
+    await _ex.update(
       'works',
       {'server_id': null, 'synced_hash': null},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet(works: true);
   }
 
   @override
   Future<void> unlinkQuote(int id) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'server_id': null, 'synced_hash': null},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   /// A LIKE pattern that matches [raw] literally: a `%` or `_` the reader types is the character they mean.
@@ -601,25 +968,38 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<List<Work>> works({WorkKind? kind, String query = ''}) async {
-    final where = <String>[];
-    final args = <Object?>[];
-    if (kind != null) {
-      where.add('kind = ?');
-      args.add(kind.name);
-    }
-    final rows = await _db.query(
-      'works',
-      where: where.isEmpty ? null : where.join(' AND '),
-      whereArgs: args,
-      orderBy: 'title COLLATE NOCASE, id',
-    );
-    final all = [for (final r in rows) _work(r)];
-    // read in Dart, not SQL: the series, cast, genres and the rest sit in the work's details, not in columns
-    if (query.trim().isEmpty) return all;
+    // from the shared index: the shelf is read once until a work is written, not once per screen and per keystroke
+    final all = (await worksIndex()).works;
+    final q = query.trim();
     return [
       for (final w in all)
-        if (workMatches(w, query)) w,
+        // the query is read in Dart, not SQL: the series, cast, genres and the rest sit in the work's details
+        if ((kind == null || w.kind == kind) &&
+            (q.isEmpty || workMatches(w, query)))
+          w,
     ];
+  }
+
+  @override
+  Future<Map<WorkKind, ({int works, int quotes})>> kindCounts() async {
+    final works = <WorkKind, int>{};
+    final quotes = <WorkKind, int>{};
+    for (final r in await _ex.rawQuery(
+      'SELECT kind, COUNT(*) AS n FROM works GROUP BY kind',
+    )) {
+      final k = workKindOf(r['kind']);
+      works[k] = (works[k] ?? 0) + (r['n']! as int);
+    }
+    for (final r in await _ex.rawQuery(
+      'SELECT w.kind AS kind, COUNT(*) AS n FROM quotes q JOIN works w ON w.id = q.work_id GROUP BY w.kind',
+    )) {
+      final k = workKindOf(r['kind']);
+      quotes[k] = (quotes[k] ?? 0) + (r['n']! as int);
+    }
+    return {
+      for (final k in {...works.keys, ...quotes.keys})
+        k: (works: works[k] ?? 0, quotes: quotes[k] ?? 0),
+    };
   }
 
   // ---- quotes -------------------------------------------------------------------------------------
@@ -721,9 +1101,32 @@ class SqliteLibraryStore implements LibraryStore {
     }
   }
 
-  Future<void> _dropUnusedTags() => _db.execute(
-    'DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM quote_tags)',
-  );
+  /// The tags the quotes matching [where] wear, read before they change: the only tags a change to them can leave
+  /// unused.
+  Future<List<int>> _tagsOf(
+    DatabaseExecutor tx,
+    String where,
+    List<Object?> args,
+  ) async => [
+    for (final r in await tx.rawQuery(
+      'SELECT DISTINCT tag_id FROM quote_tags WHERE quote_id IN (SELECT id FROM quotes WHERE $where)',
+      args,
+    ))
+      r['tag_id']! as int,
+  ];
+
+  /// Drops those of [ids] that no quote wears any more: a tag nothing uses is gone. Only these are looked at, by the
+  /// index on quote_tags(tag_id), instead of every tag against every quote on each delete.
+  Future<void> _dropUnusedTags(DatabaseExecutor tx, List<int> ids) async {
+    for (var i = 0; i < ids.length; i += 500) {
+      final some = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+      await tx.rawDelete(
+        'DELETE FROM tags WHERE id IN (${List.filled(some.length, '?').join(',')}) '
+        'AND NOT EXISTS (SELECT 1 FROM quote_tags qt WHERE qt.tag_id = tags.id)',
+        some,
+      );
+    }
+  }
 
   Future<void> _checkWork(DatabaseExecutor tx, int? workId) async {
     if (workId == null) return;
@@ -737,7 +1140,7 @@ class SqliteLibraryStore implements LibraryStore {
   Future<Quote> addQuote(QuoteDraft d) async {
     final now = _now();
     final row = _quoteRow(d);
-    final id = await _db.transaction((tx) async {
+    final id = await _txn((tx) async {
       await _checkWork(tx, d.workId);
       final id = await tx.insert('quotes', {
         ...row,
@@ -747,20 +1150,20 @@ class SqliteLibraryStore implements LibraryStore {
       await _writeTags(tx, id, d.tags);
       return id;
     });
-    _changes.add(null);
+    _edited();
     return (await quote(id))!;
   }
 
   @override
   Future<Quote?> quote(int id) async {
-    final rows = await _db.rawQuery('$_quoteSelect WHERE q.id = ?', [id]);
+    final rows = await _ex.rawQuery('$_quoteSelect WHERE q.id = ?', [id]);
     return rows.isEmpty ? null : _quote(rows.single);
   }
 
   @override
   Future<Quote> updateQuote(int id, QuoteDraft d) async {
     final row = _quoteRow(d);
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       await _checkWork(tx, d.workId);
       final n = await tx.update(
         'quotes',
@@ -769,16 +1172,17 @@ class SqliteLibraryStore implements LibraryStore {
         whereArgs: [id],
       );
       if (n == 0) throw const LibraryException('no such quote');
+      final before = await _tagsOf(tx, 'id = ?', [id]);
       await _writeTags(tx, id, d.tags);
+      await _dropUnusedTags(tx, before);
     });
-    await _dropUnusedTags();
-    _changes.add(null);
+    _edited();
     return (await quote(id))!;
   }
 
   @override
   Future<void> deleteQuote(int id) async {
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       final rows = await tx.rawQuery(
         'SELECT q.server_id AS sid, w.kind AS kind FROM quotes q LEFT JOIN works w ON w.id = q.work_id WHERE q.id = ?',
         [id],
@@ -790,10 +1194,11 @@ class SqliteLibraryStore implements LibraryStore {
             : realmOfKind(workKindOf(kind));
         await _note(tx, quoteRoute(realm), rows.single['sid']! as int);
       }
+      final tags = await _tagsOf(tx, 'id = ?', [id]);
       await tx.delete('quotes', where: 'id = ?', whereArgs: [id]);
+      await _dropUnusedTags(tx, tags);
     });
-    await _dropUnusedTags();
-    _changes.add(null);
+    _edited();
   }
 
   @override
@@ -805,7 +1210,7 @@ class SqliteLibraryStore implements LibraryStore {
     }
     final w = gone.workId == null ? null : await work(gone.workId!);
     final route = quoteRoute(w == null ? Realm.loose : realmOfKind(w.kind));
-    final pending = await _db.query(
+    final pending = await _ex.query(
       'deletions',
       where: 'route = ? AND server_id = ?',
       whereArgs: [route, sid],
@@ -814,7 +1219,7 @@ class SqliteLibraryStore implements LibraryStore {
       await addQuote(gone.toDraft());
       return false;
     }
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       await _checkWork(tx, gone.workId);
       await tx.delete(
         'deletions',
@@ -831,23 +1236,23 @@ class SqliteLibraryStore implements LibraryStore {
       });
       await _writeTags(tx, gone.id, gone.tags);
     });
-    _changes.add(null);
+    _edited();
     return true;
   }
 
   @override
   Future<void> setFavorite(int id, bool favorite) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'favorite': favorite ? 1 : 0, 'updated_at': _now()},
       where: 'id = ?',
       whereArgs: [id],
     );
-    _changes.add(null);
+    _edited();
   }
 
-  @override
-  Future<List<Quote>> quotes({
+  /// The WHERE of [quotes] and [countQuotes], its arguments, and the index matches to rank by.
+  ({List<String> where, List<Object?> args, List<String> ranked}) _narrow({
     int? workId,
     String query = '',
     bool favouritesOnly = false,
@@ -855,9 +1260,8 @@ class SqliteLibraryStore implements LibraryStore {
     int? boardId,
     bool unfiled = false,
     bool standalone = false,
-    int limit = 200,
-    int offset = 0,
-  }) async {
+    DateTime? onThisDay,
+  }) {
     final where = <String>[];
     final args = <Object?>[];
     if (workId != null) {
@@ -871,6 +1275,15 @@ class SqliteLibraryStore implements LibraryStore {
       args.add(boardId);
     }
     if (unfiled) where.add('q.board_id IS NULL');
+    if (onThisDay != null) {
+      // noted on this month and day, in an earlier year, both read in the phone's own time zone (as toLocal is)
+      final d = onThisDay.toLocal();
+      String two(int n) => n.toString().padLeft(2, '0');
+      where.add(
+        "strftime('%m-%d', q.noted_at, 'localtime') = ? AND CAST(strftime('%Y', q.noted_at, 'localtime') AS INTEGER) <> ?",
+      );
+      args.addAll(['${two(d.month)}-${two(d.day)}', d.year]);
+    }
     if (tag != null && tag.trim().isNotEmpty) {
       where.add(
         'q.id IN (SELECT qt.quote_id FROM quote_tags qt JOIN tags t ON t.id = qt.tag_id WHERE t.name = ? COLLATE NOCASE)',
@@ -900,6 +1313,33 @@ class SqliteLibraryStore implements LibraryStore {
       );
       args.addAll([p, p, p, p, p, p, p]);
     }
+    return (where: where, args: args, ranked: ranked);
+  }
+
+  @override
+  Future<List<Quote>> quotes({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+    int? limit,
+    int offset = 0,
+  }) async {
+    final n = _narrow(
+      workId: workId,
+      query: query,
+      favouritesOnly: favouritesOnly,
+      tag: tag,
+      boardId: boardId,
+      unfiled: unfiled,
+      standalone: standalone,
+      onThisDay: onThisDay,
+    );
+    final ranked = n.ranked;
     // best match first when the words came from the index: bm25 over the quote's own words (lower is better), the
     // quotes found only through their work or tag after those, and date order within a tie. No words, date order.
     const rank =
@@ -908,12 +1348,13 @@ class SqliteLibraryStore implements LibraryStore {
         ? 'q.noted_at DESC, q.id DESC'
         : '($rank IS NULL), $rank, q.noted_at DESC, q.id DESC';
     final match = ranked.join(' ');
-    final rows = await _db.rawQuery(
-      '$_quoteSelect ${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY $order LIMIT ? OFFSET ?',
+    final rows = await _ex.rawQuery(
+      // LIMIT -1 is SQLite's "no limit": with none given, every matching quote comes back
+      '$_quoteSelect ${n.where.isEmpty ? '' : 'WHERE ${n.where.join(' AND ')}'} ORDER BY $order LIMIT ? OFFSET ?',
       [
-        ...args,
+        ...n.args,
         if (ranked.isNotEmpty) ...[match, match],
-        limit,
+        limit ?? -1,
         offset,
       ],
     );
@@ -921,8 +1362,141 @@ class SqliteLibraryStore implements LibraryStore {
   }
 
   @override
+  Future<int> countQuotes({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+  }) async {
+    final n = _narrow(
+      workId: workId,
+      query: query,
+      favouritesOnly: favouritesOnly,
+      tag: tag,
+      boardId: boardId,
+      unfiled: unfiled,
+      standalone: standalone,
+      onThisDay: onThisDay,
+    );
+    return Sqflite.firstIntValue(
+          await _ex.rawQuery(
+            'SELECT COUNT(*) FROM quotes q ${n.where.isEmpty ? '' : 'WHERE ${n.where.join(' AND ')}'}',
+            n.args,
+          ),
+        ) ??
+        0;
+  }
+
+  @override
+  Future<List<Quote>> quotesByServerId(int serverId) async => [
+    for (final r in await _ex.rawQuery(
+      '$_quoteSelect WHERE q.server_id = ? ORDER BY q.id',
+      [serverId],
+    ))
+      _quote(r),
+  ];
+
+  @override
+  Future<List<String>> speakers({int? workId}) async => [
+    for (final r in await _ex.rawQuery(
+      "SELECT speaker FROM quotes WHERE speaker <> ''${workId == null ? '' : ' AND work_id = ?'} "
+      'GROUP BY speaker ORDER BY MAX(noted_at) DESC, MAX(id) DESC',
+      [?workId],
+    ))
+      r['speaker']! as String,
+  ];
+
+  @override
+  Future<List<String>> quoteLanguages() async => [
+    for (final r in await _ex.rawQuery(
+      "SELECT DISTINCT language FROM quotes WHERE language <> '' ORDER BY language",
+    ))
+      r['language']! as String,
+  ];
+
+  @override
+  Future<Map<String, int>> tagCounts() async => {
+    for (final r in await _ex.rawQuery(
+      'SELECT t.name AS name, COUNT(*) AS n FROM quote_tags qt JOIN tags t ON t.id = qt.tag_id GROUP BY t.id ORDER BY t.name COLLATE NOCASE',
+    ))
+      r['name']! as String: r['n']! as int,
+  };
+
+  @override
+  Future<SearchVocabularyIndex> typoVocabulary(
+    List<SearchTerm> terms, {
+    bool includeQuotes = true,
+  }) async {
+    if (!_worded) {
+      // no word index on this SQLite: every word, from the rows (slow on a big library, and the old way)
+      return SearchVocabularyIndex.fromLibrary(
+        (await worksIndex()).works,
+        includeQuotes ? await quotes() : const <Quote>[],
+      );
+    }
+    // Only the words that could matter: a word that holds what was typed (which leaves it alone), or one near
+    // enough in length that holds a piece of it. A word within k edits keeps at least one of k + 1 pieces whole
+    // (each edit can break only one), so this loses no word the correction could choose.
+    final any = <String>[];
+    final args = <Object?>[];
+    for (var i = 0; i < terms.length; i++) {
+      final t = terms[i];
+      if (t.phrase) continue;
+      final runes = t.text.runes.toList();
+      final k = editBudget(runes.length);
+      if (k == 0) continue;
+      final pieces = <String>[];
+      for (var p = 0; p <= k; p++) {
+        final from = runes.length * p ~/ (k + 1);
+        final to = runes.length * (p + 1) ~/ (k + 1);
+        if (to > from) {
+          pieces.add(String.fromCharCodes(runes.sublist(from, to)));
+        }
+      }
+      // the last word may be half typed: measured against the start of a longer word, so no upper bound
+      final last = i == terms.length - 1;
+      any.add(
+        '(instr(term, ?) > 0 OR (length(term) >= ?${last ? '' : ' AND length(term) <= ?'} '
+        'AND (${[for (final _ in pieces) 'instr(term, ?) > 0'].join(' OR ')})))',
+      );
+      args.addAll([
+        t.text,
+        runes.length - k,
+        if (!last) runes.length + k,
+        ...pieces,
+      ]);
+    }
+    final df = <String, int>{};
+    if (any.isEmpty) return SearchVocabularyIndex(df);
+    final near = any.join(' OR ');
+    final rows = await _ex.rawQuery(
+      'SELECT term, SUM(doc) AS doc FROM ('
+      'SELECT term, doc FROM work_vocab WHERE $near'
+      '${includeQuotes ? ' UNION ALL SELECT term, doc FROM quote_vocab WHERE $near' : ''}'
+      ') GROUP BY term',
+      [...args, if (includeQuotes) ...args],
+    );
+    for (final r in rows) {
+      df[r['term']! as String] = (r['doc']! as num).toInt();
+    }
+    if (includeQuotes) {
+      // a quote's tags are its words too; the tags table is small, so it is read whole
+      for (final MapEntry(key: name, value: n) in (await tagCounts()).entries) {
+        for (final w in vocabularyWords(name)) {
+          df[w] = (df[w] ?? 0) + n;
+        }
+      }
+    }
+    return SearchVocabularyIndex(df);
+  }
+
+  @override
   Future<List<String>> tags() async {
-    final rows = await _db.rawQuery(
+    final rows = await _ex.rawQuery(
       'SELECT name FROM tags ORDER BY name COLLATE NOCASE',
     );
     return [for (final r in rows) r['name']! as String];
@@ -930,27 +1504,54 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<Map<int, int>> quoteCounts() async => {
-    for (final r in await _db.rawQuery(
+    for (final r in await _ex.rawQuery(
       'SELECT work_id, COUNT(*) AS n FROM quotes WHERE work_id IS NOT NULL GROUP BY work_id',
     ))
       r['work_id'] as int: r['n'] as int,
   };
 
   @override
+  Future<Map<int, ({bool cover, bool details})>> worksLackingMetadata() async {
+    // Details are only ever stored as '' or as a whole record's JSON (setWorkDetails, setWorkRating, a restore), and
+    // a record with nothing in it holds no text and no list: its JSON is a few hundred characters of keys. So only a
+    // short one can be empty, and only those are read; a long one has something in it.
+    final rows = await _ex.rawQuery(
+      "SELECT id, cover, CASE WHEN length(details) < $_emptyDetailsLength THEN details END AS details "
+      "FROM works WHERE cover = '' OR length(details) < $_emptyDetailsLength",
+    );
+    final out = <int, ({bool cover, bool details})>{};
+    for (final r in rows) {
+      final raw = r['details'];
+      final cover = (r['cover'] as String? ?? '').isEmpty;
+      final details = raw is String && _details(raw).isEmpty;
+      if (cover || details) {
+        out[r['id']! as int] = (cover: cover, details: details);
+      }
+    }
+    return out;
+  }
+
+  /// Longer than any details record with nothing in it can be written (see [worksLackingMetadata]).
+  static const _emptyDetailsLength = 600;
+
+  @override
   Future<LibraryCounts> counts() async {
-    Future<int> n(String sql) async =>
-        Sqflite.firstIntValue(await _db.rawQuery(sql)) ?? 0;
+    // one trip to the database, not four
+    final r = (await _ex.rawQuery(
+      'SELECT (SELECT COUNT(*) FROM works) AS works, (SELECT COUNT(*) FROM quotes) AS quotes, '
+      '(SELECT COUNT(*) FROM quotes WHERE favorite = 1) AS favourites, (SELECT COUNT(*) FROM tags) AS tags',
+    )).single;
     return LibraryCounts(
-      works: await n('SELECT COUNT(*) FROM works'),
-      quotes: await n('SELECT COUNT(*) FROM quotes'),
-      favourites: await n('SELECT COUNT(*) FROM quotes WHERE favorite = 1'),
-      tags: await n('SELECT COUNT(*) FROM tags'),
+      works: r['works']! as int,
+      quotes: r['quotes']! as int,
+      favourites: r['favourites']! as int,
+      tags: r['tags']! as int,
     );
   }
 
   @override
   Future<List<Work>> unsyncedWorks() async {
-    final rows = await _db.query(
+    final rows = await _ex.query(
       'works',
       where: 'server_id IS NULL',
       orderBy: 'id',
@@ -960,7 +1561,7 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<List<Quote>> unsyncedQuotes() async {
-    final rows = await _db.rawQuery(
+    final rows = await _ex.rawQuery(
       '$_quoteSelect WHERE q.server_id IS NULL ORDER BY q.id',
     );
     return [for (final r in rows) _quote(r)];
@@ -968,28 +1569,33 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setWorkServerId(int id, int serverId) async {
-    await _db.update(
+    await _ex.update(
       'works',
       {'server_id': serverId},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet(works: true);
   }
 
   @override
   Future<void> setQuoteServerId(int id, int serverId) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'server_id': serverId},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   @override
   Future<List<Board>> boards() async => [
-    for (final r in await _db.rawQuery(
-      'SELECT b.id, b.name, b.color, b.server_id, b.synced_hash, b.server_row, (SELECT COUNT(*) FROM quotes q WHERE q.board_id = b.id) AS n FROM boards b ORDER BY b.name COLLATE NOCASE',
+    for (final r in await _ex.rawQuery(
+      // one pass over the board index for every board's count, not a count run once per board
+      'SELECT b.id, b.name, b.color, b.server_id, b.synced_hash, b.server_row, COALESCE(c.n, 0) AS n FROM boards b '
+      'LEFT JOIN (SELECT board_id, COUNT(*) AS n FROM quotes WHERE board_id IS NOT NULL GROUP BY board_id) c '
+      'ON c.board_id = b.id ORDER BY b.name COLLATE NOCASE',
     ))
       Board(
         id: r['id']! as int,
@@ -1016,7 +1622,7 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> linkBoard(int id, int serverId, String hash, Map row) async {
-    await _db.update(
+    await _ex.update(
       'boards',
       {
         'server_id': serverId,
@@ -1026,6 +1632,7 @@ class SqliteLibraryStore implements LibraryStore {
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   @override
@@ -1037,7 +1644,7 @@ class SqliteLibraryStore implements LibraryStore {
     Map row,
   ) async {
     final c = quoteColors.contains(color) ? color : '';
-    final id = await _db.insert('boards', {
+    final id = await _ex.insert('boards', {
       'name': name,
       'color': c,
       'created_at': _now(),
@@ -1045,6 +1652,7 @@ class SqliteLibraryStore implements LibraryStore {
       'synced_hash': hash,
       'server_row': jsonEncode(row),
     });
+    _quiet();
     return Board(
       id: id,
       name: name,
@@ -1063,7 +1671,7 @@ class SqliteLibraryStore implements LibraryStore {
     String hash,
     Map row,
   ) async {
-    await _db.update(
+    await _ex.update(
       'boards',
       {
         'name': name,
@@ -1074,26 +1682,29 @@ class SqliteLibraryStore implements LibraryStore {
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   @override
   Future<void> dropBoard(int id) async {
-    await _db.delete('boards', where: 'id = ?', whereArgs: [id]);
+    await _ex.delete('boards', where: 'id = ?', whereArgs: [id]);
+    _quiet();
   }
 
   @override
   Future<void> unlinkBoard(int id) async {
-    await _db.update(
+    await _ex.update(
       'boards',
       {'server_id': null, 'synced_hash': null, 'server_row': ''},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   @override
   Future<List<Filing>> filings() async => [
-    for (final r in await _db.rawQuery(
+    for (final r in await _ex.rawQuery(
       'SELECT q.id, q.server_id, q.board_id, q.board_synced, b.server_id AS bsid '
       'FROM quotes q LEFT JOIN boards b ON b.id = q.board_id '
       'WHERE q.work_id IS NULL AND q.server_id IS NOT NULL',
@@ -1109,22 +1720,24 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setQuoteBoard(int quoteId, int? boardId) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'board_id': boardId},
       where: 'id = ?',
       whereArgs: [quoteId],
     );
+    _quiet();
   }
 
   @override
   Future<void> markQuoteFiled(int quoteId, int? serverBoard) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'board_synced': serverBoard},
       where: 'id = ?',
       whereArgs: [quoteId],
     );
+    _quiet();
   }
 
   String _boardName(String raw) {
@@ -1138,12 +1751,12 @@ class SqliteLibraryStore implements LibraryStore {
   Future<Board> addBoard(String name, {String color = ''}) async {
     final n = _boardName(name);
     try {
-      final id = await _db.insert('boards', {
+      final id = await _ex.insert('boards', {
         'name': n,
         'color': quoteColors.contains(color) ? color : '',
         'created_at': _now(),
       });
-      _changes.add(null);
+      _edited();
       return Board(
         id: id,
         name: n,
@@ -1157,14 +1770,14 @@ class SqliteLibraryStore implements LibraryStore {
   @override
   Future<void> renameBoard(int id, String name) async {
     try {
-      final n = await _db.update(
+      final n = await _ex.update(
         'boards',
         {'name': _boardName(name)},
         where: 'id = ?',
         whereArgs: [id],
       );
       if (n == 0) throw const LibraryException('no such board');
-      _changes.add(null);
+      _edited();
     } on DatabaseException {
       throw const LibraryException('a board with that name already exists');
     }
@@ -1172,18 +1785,18 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> recolourBoard(int id, String color) async {
-    await _db.update(
+    await _ex.update(
       'boards',
       {'color': quoteColors.contains(color) ? color : ''},
       where: 'id = ?',
       whereArgs: [id],
     );
-    _changes.add(null);
+    _edited();
   }
 
   @override
   Future<void> deleteBoard(int id) async {
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       final r = await tx.query(
         'boards',
         columns: ['server_id'],
@@ -1194,7 +1807,7 @@ class SqliteLibraryStore implements LibraryStore {
       if (sid != null) await _note(tx, '/boards', sid);
       await tx.delete('boards', where: 'id = ?', whereArgs: [id]);
     });
-    _changes.add(null);
+    _edited();
   }
 
   @override
@@ -1202,16 +1815,17 @@ class SqliteLibraryStore implements LibraryStore {
     // what the server says never carries the phone's rating, so the one kept stays
     final kept = await _ratingOf(id);
     final next = details.copyWith(rating: kept);
-    await _db.update(
+    await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet(works: true);
   }
 
   Future<int> _ratingOf(int id) async {
-    final rows = await _db.query(
+    final rows = await _ex.query(
       'works',
       columns: ['details'],
       where: 'id = ?',
@@ -1222,7 +1836,7 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setWorkRating(int id, int halves) async {
-    final rows = await _db.query(
+    final rows = await _ex.query(
       'works',
       columns: ['details'],
       where: 'id = ?',
@@ -1231,29 +1845,37 @@ class SqliteLibraryStore implements LibraryStore {
     if (rows.isEmpty) return;
     final next = _details(rows.first['details'])
         .copyWith(rating: halves.clamp(0, 10));
-    await _db.update(
+    await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
       where: 'id = ?',
       whereArgs: [id],
     );
-    _changes.add(null);
+    _edited(works: true);
   }
 
   @override
   Future<void> setWorkCover(int id, String name) async {
-    await _db.update(
+    await _ex.update(
       'works',
       {'cover': name},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _worksGen++;
+    // inside a bulk the screens are told once at its end
+    final b = _bulk;
+    if (b != null) {
+      b.wrote = true;
+      return;
+    }
     // Many covers can arrive in a row (a mirror fetching a library's): the screens are told once, shortly after the
-    // last. A debounce, not a retry.
+    // last. A debounce, not a retry. A cover is not the reader's edit, so only [updates] fires: the automatic sync
+    // has nothing to send for it.
     _coverChanged?.cancel();
     _coverChanged = Timer(const Duration(milliseconds: 400), () {
       _coverChanged = null;
-      _changes.add(null);
+      if (!_updates.isClosed) _updates.add(null);
     });
   }
 
@@ -1261,39 +1883,42 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> markWorkSynced(int id, String hash) async {
-    await _db.update(
+    await _ex.update(
       'works',
       {'synced_hash': hash},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet(works: true);
   }
 
   @override
   Future<void> setQuoteAudio(int id, QuoteAudio audio) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'audio': QuoteAudio.encode(audio)},
       where: 'id = ?',
       whereArgs: [id],
     );
     // no change announced: the sync calls this, and an announcement would start another run
+    _quiet();
   }
 
   @override
   Future<void> markQuoteSynced(int id, String hash) async {
-    await _db.update(
+    await _ex.update(
       'quotes',
       {'synced_hash': hash},
       where: 'id = ?',
       whereArgs: [id],
     );
+    _quiet();
   }
 
   @override
   Future<Work> adoptWork(WorkDraft d, int serverId, String hash) async {
     final now = _now();
-    final id = await _db.insert('works', {
+    final id = await _ex.insert('works', {
       'kind': d.kind.name,
       'title': _title(d.title),
       'creator': d.creator.trim(),
@@ -1304,6 +1929,7 @@ class SqliteLibraryStore implements LibraryStore {
       'server_id': serverId,
       'synced_hash': hash,
     });
+    _quiet(works: true);
     return (await work(id))!;
   }
 
@@ -1311,7 +1937,7 @@ class SqliteLibraryStore implements LibraryStore {
   Future<Quote> adoptQuote(QuoteDraft d, int serverId, String hash) async {
     final now = _now();
     final row = _quoteRow(d);
-    final id = await _db.transaction((tx) async {
+    final id = await _txn((tx) async {
       await _checkWork(tx, d.workId);
       final id = await tx.insert('quotes', {
         ...row,
@@ -1323,6 +1949,7 @@ class SqliteLibraryStore implements LibraryStore {
       await _writeTags(tx, id, d.tags);
       return id;
     });
+    _quiet();
     return (await quote(id))!;
   }
 
@@ -1331,7 +1958,7 @@ class SqliteLibraryStore implements LibraryStore {
   @override
   Future<Map<String, Object?>> exportAll() async {
     final ws = await works();
-    final qs = await quotes(limit: 1 << 30);
+    final qs = await quotes();
     return {
       'version': schemaVersion,
       'works': [for (final w in ws) w.toJson()],
@@ -1383,7 +2010,7 @@ class SqliteLibraryStore implements LibraryStore {
     validate(data);
     final works = data['works']! as List;
     final quotes = data['quotes']! as List;
-    await _db.transaction((tx) async {
+    await _txn((tx) async {
       await tx.delete('quote_tags');
       await tx.delete('quotes');
       await tx.delete('works');
@@ -1406,9 +2033,12 @@ class SqliteLibraryStore implements LibraryStore {
           // a second board of the same name in the file is left out
         }
       }
+      // The rows go in as one batch: one trip to the database for the lot instead of one per row, which at fifty
+      // thousand quotes is the difference between a restore of seconds and one of minutes.
+      final rows = tx.batch();
       for (final w in works) {
         final m = w as Map;
-        await tx.insert('works', {
+        rows.insert('works', {
           'id': m['id'],
           'kind': workKindOf(m['kind']).name,
           'title': (m['title'] as String).trim(),
@@ -1425,9 +2055,10 @@ class SqliteLibraryStore implements LibraryStore {
               : '',
         });
       }
+      final tagged = <(int, List<String>)>[];
       for (final q in quotes) {
         final m = q as Map;
-        await tx.insert('quotes', {
+        rows.insert('quotes', {
           'id': m['id'],
           'work_id': m['work_id'],
           'text': (m['text'] as String).trim(),
@@ -1456,9 +2087,7 @@ class SqliteLibraryStore implements LibraryStore {
               : '',
         });
         final tags = m['tags'];
-        await _writeTags(
-          tx,
-          m['id'] as int,
+        final clean = _cleanTags(
           tags is List
               ? [
                   for (final t in tags)
@@ -1466,9 +2095,38 @@ class SqliteLibraryStore implements LibraryStore {
                 ]
               : const [],
         );
+        if (clean.isNotEmpty) tagged.add((m['id'] as int, clean));
+        // the same tag names, made once each
+        for (final t in clean) {
+          rows.rawInsert('INSERT OR IGNORE INTO tags (name) VALUES (?)', [t]);
+        }
       }
+      await rows.commit(noResult: true);
+      if (tagged.isEmpty) return;
+      // tag names are unique in SQLite's NOCASE, which folds A-Z only: the ids are looked up the same way
+      final ids = <String, int>{
+        for (final r in await tx.rawQuery('SELECT id, name FROM tags'))
+          _nocase(r['name']! as String): r['id']! as int,
+      };
+      final links = tx.batch();
+      for (final (quote, tags) in tagged) {
+        for (final t in tags) {
+          links.rawInsert(
+            'INSERT OR IGNORE INTO quote_tags (quote_id, tag_id) VALUES (?, ?)',
+            [quote, ids[_nocase(t)]],
+          );
+        }
+      }
+      await links.commit(noResult: true);
     });
+    _quiet(works: true);
+    if (_bulk == null) await checkpoint();
   }
+
+  /// [s] as SQLite's NOCASE compares it: A to Z folded, nothing else.
+  static String _nocase(String s) => String.fromCharCodes([
+    for (final c in s.codeUnits) c >= 65 && c <= 90 ? c + 32 : c,
+  ]);
 
   String _str(Object? v) => v is String ? v.trim() : '';
 
@@ -1477,7 +2135,23 @@ class SqliteLibraryStore implements LibraryStore {
       _now();
 
   Future<void> close() async {
+    _coverChanged?.cancel();
+    await checkpoint();
     await _changes.close();
+    await _updates.close();
     await _db.close();
   }
+}
+
+/// A [SqliteLibraryStore.bulk] in progress.
+class _Bulk {
+  _Bulk(this.edit);
+
+  late final DatabaseExecutor tx;
+
+  /// Whether it ends with [LibraryStore.changes] (the reader's own changes, many at once).
+  bool edit;
+
+  /// Whether anything was written, so [LibraryStore.updates] fires at the end.
+  bool wrote = false;
 }

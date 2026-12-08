@@ -7,7 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/anthologies/anthologies.dart';
 import 'package:tippani/anthologies/offline_anthologies.dart';
 import 'package:tippani/api/offline_cache.dart';
+import 'package:tippani/harness/harness.dart' show passageOf;
+import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
+
+import '../support/memory_library.dart';
 
 // Anthologies with no server (ADR-0022). A reader makes and edits them where there is no signal; what they did
 // shows at once from the phone's copy, and goes to the server, in the order it was done, the next time it
@@ -392,6 +396,28 @@ void main() {
       );
     },
   );
+
+  test('an older quote added with no server shows its words, however many quotes are newer', () async {
+    // the phone's own library, as the app wires it: three hundred quotes, the one added the oldest of them
+    final lib = MemoryLibrary();
+    final old = await lib.addQuote(
+      QuoteDraft(text: 'Well begun is half done.', notedAt: DateTime.utc(2001)),
+    );
+    await lib.setQuoteServerId(old.id, 3);
+    for (var i = 0; i < 300; i++) {
+      await lib.addQuote(
+        QuoteDraft(text: 'newer $i', notedAt: DateTime.utc(2020, 1, 1, 0, i)),
+      );
+    }
+    final r = await _rig(lookup: (kind, id) => passageOf(lib, kind, id));
+    r.server.up = true;
+    final made = await r.service.create('Proverbs', '');
+    await r.service.list();
+    r.server.up = false;
+    await r.service.add(made.id, 'utterance', 3);
+    final open = await r.service.get(made.id);
+    expect(open.entries.single.quote, 'Well begun is half done.');
+  });
 
   test(
     'notes and removals made with no server are applied here and sent in order',

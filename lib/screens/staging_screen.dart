@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'listen/bookmarks_waiting_row.dart';
 
 import 'package:flutter/material.dart';
@@ -1530,7 +1532,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                   w.title.toLowerCase().contains(needle) ||
                   w.creator.toLowerCase().contains(needle))
                 w,
-          ].take(60).toList();
+          ];
     return _sheet(context, context.tr('staging.bulk.move.label'), [
       TextField(
         textCapitalization: TextCapitalization.none,
@@ -1548,18 +1550,32 @@ class _MoveSheetState extends State<_MoveSheet> {
           padding: EdgeInsets.all(16),
           child: Center(child: CircularProgressIndicator()),
         ),
-      for (final w in shown)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(w.kind == 'book' ? Ti.book2 : Ti.movie),
-          title: Text(w.title),
-          subtitle: Text(
-            [
-              if (w.creator.isNotEmpty) w.creator,
-              if (w.year > 0) '${w.year}',
-            ].join(' · '),
+      // Every work that matches, in a list of its own built as it scrolls: a shelf of ten thousand is all there, not
+      // the first sixty. It takes up to half the screen; typing narrows it.
+      if (shown.isNotEmpty)
+        SizedBox(
+          height: math.min(
+            shown.length * 72.0,
+            MediaQuery.sizeOf(context).height / 2,
           ),
-          onTap: () => Navigator.of(context).pop(w),
+          child: ListView.builder(
+            itemCount: shown.length,
+            itemBuilder: (context, i) {
+              final w = shown[i];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(w.kind == 'book' ? Ti.book2 : Ti.movie),
+                title: Text(w.title),
+                subtitle: Text(
+                  [
+                    if (w.creator.isNotEmpty) w.creator,
+                    if (w.year > 0) '${w.year}',
+                  ].join(' · '),
+                ),
+                onTap: () => Navigator.of(context).pop(w),
+              );
+            },
+          ),
         ),
       if (widget.groups.isNotEmpty) ...[
         const Divider(),

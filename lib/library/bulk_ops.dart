@@ -96,62 +96,72 @@ class BulkOps {
   /// Where the audiobook and file editions of works are kept; a merge moves them with the quotes.
   final EditionStore? editions;
 
-  Future<BulkResult> recolour(List<Quote> quotes, String color) async {
-    var n = 0;
-    for (final q in quotes) {
-      if (q.color == color) continue;
-      await store.updateQuote(q.id, q.toDraft(color: color));
-      n++;
-    }
-    return BulkResult(n, skipped: quotes.length - n);
-  }
+  /// Each change is ONE write to the library ([LibraryStore.bulk]): every row in one transaction, and one notice at
+  /// the end instead of one per row, so a change to a thousand quotes reloads each screen once, not a thousand
+  /// times. [edit] true: the reader's edit, which the automatic sync sends.
+  Future<T> _together<T>(Future<T> Function() body, {bool edit = true}) =>
+      store.bulk(body, edit: edit);
 
-  Future<BulkResult> favourite(List<Quote> quotes, bool on) async {
-    var n = 0;
-    for (final q in quotes) {
-      if (q.favorite == on) continue;
-      await store.setFavorite(q.id, on);
-      n++;
-    }
-    return BulkResult(n, skipped: quotes.length - n);
-  }
+  Future<BulkResult> recolour(List<Quote> quotes, String color) async =>
+      _together(() async {
+        var n = 0;
+        for (final q in quotes) {
+          if (q.color == color) continue;
+          await store.updateQuote(q.id, q.toDraft(color: color));
+          n++;
+        }
+        return BulkResult(n, skipped: quotes.length - n);
+      });
 
-  Future<BulkResult> addTag(List<Quote> quotes, String tag) async {
-    final t = tag.trim().replaceFirst(RegExp(r'^#'), '');
-    if (t.isEmpty) return BulkResult(0, skipped: quotes.length);
-    var n = 0;
-    for (final q in quotes) {
-      if (q.tags.any((x) => x.toLowerCase() == t.toLowerCase())) continue;
-      await store.updateQuote(q.id, q.toDraft(tags: [...q.tags, t]));
-      n++;
-    }
-    return BulkResult(n, skipped: quotes.length - n);
-  }
+  Future<BulkResult> favourite(List<Quote> quotes, bool on) async =>
+      _together(() async {
+        var n = 0;
+        for (final q in quotes) {
+          if (q.favorite == on) continue;
+          await store.setFavorite(q.id, on);
+          n++;
+        }
+        return BulkResult(n, skipped: quotes.length - n);
+      });
 
-  Future<BulkResult> removeTag(List<Quote> quotes, String tag) async {
-    final t = tag.trim().toLowerCase();
-    var n = 0;
-    for (final q in quotes) {
-      if (!q.tags.any((x) => x.toLowerCase() == t)) continue;
-      await store.updateQuote(
-        q.id,
-        q.toDraft(
-          tags: [
-            for (final x in q.tags)
-              if (x.toLowerCase() != t) x,
-          ],
-        ),
-      );
-      n++;
-    }
-    return BulkResult(n, skipped: quotes.length - n);
-  }
+  Future<BulkResult> addTag(List<Quote> quotes, String tag) async =>
+      _together(() async {
+        final t = tag.trim().replaceFirst(RegExp(r'^#'), '');
+        if (t.isEmpty) return BulkResult(0, skipped: quotes.length);
+        var n = 0;
+        for (final q in quotes) {
+          if (q.tags.any((x) => x.toLowerCase() == t.toLowerCase())) continue;
+          await store.updateQuote(q.id, q.toDraft(tags: [...q.tags, t]));
+          n++;
+        }
+        return BulkResult(n, skipped: quotes.length - n);
+      });
+
+  Future<BulkResult> removeTag(List<Quote> quotes, String tag) async =>
+      _together(() async {
+        final t = tag.trim().toLowerCase();
+        var n = 0;
+        for (final q in quotes) {
+          if (!q.tags.any((x) => x.toLowerCase() == t)) continue;
+          await store.updateQuote(
+            q.id,
+            q.toDraft(
+              tags: [
+                for (final x in q.tags)
+                  if (x.toLowerCase() != t) x,
+              ],
+            ),
+          );
+          n++;
+        }
+        return BulkResult(n, skipped: quotes.length - n);
+      });
 
   Future<BulkResult> setQuoteField(
     List<Quote> quotes,
     QuoteField field,
     String value,
-  ) async {
+  ) async => _together(() async {
     final v = value.trim();
     var n = 0;
     for (final q in quotes) {
@@ -171,13 +181,13 @@ class BulkOps {
       n++;
     }
     return BulkResult(n, skipped: quotes.length - n);
-  }
+  });
 
   Future<BulkResult> setWorkField(
     List<Work> works,
     WorkField field,
     String value,
-  ) async {
+  ) async => _together(() async {
     final v = value.trim();
     final year = field == WorkField.year ? int.tryParse(v) : null;
     if (field == WorkField.year && v.isNotEmpty && year == null) {
@@ -209,49 +219,54 @@ class BulkOps {
       n++;
     }
     return BulkResult(n, skipped: works.length - n);
-  }
+  });
 
   /// Files standalone quotes on [boardId] (null: on none). A quote from a work is never on a board, so those
   /// are left alone and counted.
-  Future<BulkResult> moveToBoard(List<Quote> quotes, int? boardId) async {
-    var n = 0, left = 0;
-    for (final q in quotes) {
-      if (q.workId != null || q.boardId == boardId) {
-        left++;
-        continue;
-      }
-      await store.setQuoteBoard(q.id, boardId);
-      n++;
-    }
-    return BulkResult(
-      n,
-      skipped: left,
-      note: quotes.any((q) => q.workId != null)
-          ? tx('app.bulk_ops.quotes_from_a_book_or_film')
-          : '',
-    );
-  }
+  Future<BulkResult> moveToBoard(List<Quote> quotes, int? boardId) async =>
+      _together(() async {
+        var n = 0, left = 0;
+        for (final q in quotes) {
+          if (q.workId != null || q.boardId == boardId) {
+            left++;
+            continue;
+          }
+          await store.setQuoteBoard(q.id, boardId);
+          n++;
+        }
+        return BulkResult(
+          n,
+          skipped: left,
+          note: quotes.any((q) => q.workId != null)
+              ? tx('app.bulk_ops.quotes_from_a_book_or_film')
+              : '',
+        );
+      }, edit: false);
 
   /// Deletes the quotes and hands back what each said, so [restore] can put them back.
-  Future<List<QuoteDraft>> delete(List<Quote> quotes) async {
-    final drafts = [for (final q in quotes) q.toDraft()];
-    for (final q in quotes) {
-      await store.deleteQuote(q.id);
-    }
-    return drafts;
-  }
+  Future<List<QuoteDraft>> delete(List<Quote> quotes) async =>
+      _together(() async {
+        final drafts = [for (final q in quotes) q.toDraft()];
+        for (final q in quotes) {
+          await store.deleteQuote(q.id);
+        }
+        return drafts;
+      });
 
   /// Puts back what [delete] removed. They are new rows (the server's bin holds the old ones), with all they said.
-  Future<void> restore(List<QuoteDraft> drafts) async {
+  Future<void> restore(List<QuoteDraft> drafts) async => _together(() async {
     for (final d in drafts) {
       await store.addQuote(d);
     }
-  }
+  });
 
   /// Moves the quotes of every work in [sources] onto [target] and deletes the emptied works. Only works of the
   /// same family as the target (books with books, films, shows and games together) are merged, because a book's
   /// highlight and a film's line are different things on the server.
-  Future<BulkResult> mergeWorks(Work target, List<Work> sources) async {
+  Future<BulkResult> mergeWorks(
+    Work target,
+    List<Work> sources,
+  ) async => _together(() async {
     final realm = realmOfKind(target.kind);
     var merged = 0, left = 0;
     var hasCover = target.cover.isNotEmpty;
@@ -260,7 +275,7 @@ class BulkOps {
         left++;
         continue;
       }
-      final qs = await store.quotes(workId: s.id, limit: 1 << 30);
+      final qs = await store.quotes(workId: s.id);
       for (final q in qs) {
         await store.updateQuote(q.id, q.toDraft(workId: target.id));
       }
@@ -283,7 +298,7 @@ class BulkOps {
           ? 'Only works of the same kind are merged (books with books, films and shows together).'
           : '',
     );
-  }
+  });
 }
 
 /// Whether [a] and [b] could be merged (the same family of work).

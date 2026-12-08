@@ -381,7 +381,7 @@ void main() {
   });
 }
 
-class _Source implements CoverSource {
+class _Source extends CoverSource {
   _Source(this.file);
   final File? file;
   String? uploadName;

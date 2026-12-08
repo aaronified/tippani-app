@@ -116,17 +116,25 @@ class MirrorController extends ChangeNotifier {
     _filling = true;
     notifyListeners();
     try {
-      var left = 1;
-      var rounds = 0;
-      while (left > 0 && rounds++ < 20) {
-        left = await mirror.fillMetadata(client, keepPicture: keep);
-        _toFetch = left;
-        notifyListeners();
-      }
+      // one pass over what needs a look, a page at a time; what is past the run's share waits for the next opening
+      _toFetch = await mirror.fillMetadata(
+        client,
+        keepPicture: keep,
+        limit: fillPerRun,
+        onLeft: (n) {
+          _toFetch = n;
+          notifyListeners();
+        },
+      );
+      notifyListeners();
     } finally {
       _filling = false;
     }
   }
+
+  /// How many books one run fills at most (the twenty calls of forty it was), so opening the app does not spend
+  /// minutes on a large library.
+  static const fillPerRun = 800;
 
   bool _filling = false;
   int _toFetch = 0;

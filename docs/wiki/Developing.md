@@ -92,8 +92,11 @@ reads and writes; `SqliteLibraryStore` is SQLite through `sqflite`, with the dat
   translation, language, who said it, chapter, location, a note, a colour, a favourite flag, when it was met, and where it came from
   (`manual`, `capture`, `import`). A quote with no work is a standalone one. Deleting a work deletes its quotes (foreign keys are on).
 - **Tags** are case-insensitive and shared; a tag nothing uses is dropped.
-- **Search** is `LIKE` for quotes and Dart for works, not full text: Android's SQLite does not promise FTS5, and a personal library is small. The box is read word by word (every word must match, a quoted run is a phrase, [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md)). A `%` or `_` typed in
+- **Search** reads FTS5 trigram indexes in the SQLite bundled with the app ([ADR-0061](ADR-0061-The-Phones-Search-Reads-An-FTS5-Index-In-A-SQLite-Bundled-With-The-App.md)), with `LIKE` for a term too short for a trigram. "Did you mean" reads the library's own words from two word indexes (`quote_words`, `work_words`) through `fts5vocab` tables, and checks only the words that share a piece with the typed one, so it reads a few hundred words, not every quote. The box is read word by word (every word must match, a quoted run is a phrase, [ADR-0043](ADR-0043-The-Phone-Search-Does-What-The-Servers-Does.md)). A `%` or `_` typed in
   a search is the character, not a wildcard. It matches the words, translation, note, speaker, the work's title and creator, and tags.
+- **No list is cut short.** `quotes()` and `works()` return everything unless a page is asked for (`limit`, `offset`); a screen that pages asks `countQuotes()` with the same filters for the whole count. A quote is found by its server id with `quotesByServerId`, never by searching the newest few. Home's figures are queries of their own (`kindCounts`, `countQuotes(onThisDay:)`, `countQuotes(favouritesOnly:)`), and the works are read once into a `WorksIndex` (`worksIndex()`) that every screen and the search share until a work is written.
+- **Two streams, and `bulk`.** `changes` fires for the reader's own edits and is what the automatic sync counts; `updates` fires for any write at all, and is what the screens follow. A sync, a mirror or a fill that writes many rows wraps them in `bulk(() async { ... })`: one transaction, no `changes`, and one `updates` at the end. `bulk(..., edit: true)` is for the reader's own changes made at once (the selection bar, a retag): one `changes` and one `updates`. Fetch from the network before a bulk, not inside it: the database waits for the transaction.
+- **The log mode.** The database runs in WAL with `synchronous = NORMAL`, and the log is folded into the file (`checkpoint()`) after every bulk that wrote, after a restore and on close, so a copy of the file alone (Android's own backup) is the whole library.
 - **Every id also has a `server_id`**, empty until a paired server has the row. That is where sync will hang.
 - **Backup.** `LibraryBackup` is a `BackupContributor`. Restoring REPLACES the library. Every section of a backup is checked before
   any is written (`BackupContributor.check`), so a backup with a damaged library changes nothing, settings included.
@@ -107,8 +110,10 @@ reads and writes; `SqliteLibraryStore` is SQLite through `sqflite`, with the dat
 reads only a `LibraryStore`, so it works with no server. `quote_form_screen.dart` and `work_form_screen.dart` add and change a quote
 or a work; `work_screen.dart` is one work with its quotes; `library_widgets.dart` holds the quote tile; `quote_menu.dart` holds the one menu every quote card has ([ADR-0029](ADR-0029-A-Quotes-Menu-Holds-Every-Action-Its-Card-Does-Not-Show.md)), and `shareLibrary` opens the share screen for the library or a work.
 
-- **A search that finishes late must not win.** `_load` numbers its requests and only the newest fills the list; a test makes an old
-  search finish after a newer one.
+- **One load at a time, and a late one never wins.** A screen that shows the library mixes in `FollowsLibrary`
+  (`lib/library/follow_library.dart`): it reloads on `updates`, runs at most one load with one more queued however many notices arrive,
+  and waits while it is out of sight. The search box searches 250 ms after the last key. A long list is read a page of 60 at a time as
+  it scrolls, and Select all reads the rest first.
 - **Errors sit at the top of a form**, not under the last field, where a phone's keyboard would hide them.
 - **Export is Tippani's own Markdown** (`markdown_export.dart`, modelled on the server's `export_handlers.go` and `export_quotes.go`):
   a book is `type: book` with quotes under `## chapter` headings, a film, show or game says `type: movie|show|game`, quotes with no
@@ -179,8 +184,16 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
   `test/sync/fingerprint_test.dart`. A field the server cannot keep must be left out of the compared form (a film quote's chapter is).
 - **Ids mean nothing without the table.** Book 5 and film 5 both exist, and so do annotation 5, dialogue 5 and quote 5. Every lookup is by
   `(Realm, id)`; `test/sync/pull_sync_test.dart` has a test with colliding ids.
-- **Everything is read before anything changes**, so a connection that fails half way changes nothing. Writes then go one item at a time; a
-  refused write (400, 409) is reported and the sync goes on, a 404 counts the item as gone on the server, anything else stops it.
+- **Everything is read before anything changes**, so a connection that fails half way changes nothing. The library is read once a sync (the
+  works index, then every quote), and the rows are written a page at a time (`pagedWrites` in `paged_writes.dart`, 500 a page), each page one
+  `bulk` that is not the reader's edit: no `changes`, so the automatic sync never starts a second run for what it wrote itself. A row that has to
+  talk to the server hands that back to run after its page is written, so no transaction is held across a request. A refused write (400, 409)
+  is reported and the sync goes on, a 404 counts the item as gone on the server, anything else stops it.
+- **Twins are found by lookup, not by comparing every pair.** `WorkTwins` and `QuoteTwins` in `fingerprint.dart` index the candidates once by
+  realm (or work) and squashed title (or words) and give exactly the first match a pairwise scan would; `test/sync/twin_matching_test.dart`
+  keeps the pairwise rule as its oracle. The push hands the `/books` and `/movies` lists it read (with what it made) to the pull that follows,
+  so a run reads them once, unless a work's delete goes first.
+- **A long answer is read off the screens' isolate.** `ApiClient` decodes an answer of `readAwayFrom` (256 KB) or more with `Isolate.run`.
 - **A write to the server is the server's own row with the phone's fields over it** (`_putQuote`, `_putWork`). The server's update replaces
   the whole record, and the phone holds only some of it, so building a body from the phone alone would wipe a sticker or a description.
 - **Conflicts are never stored.** `PullScreen` holds them in memory; closing it forgets them, and the next sync finds them again.
@@ -280,8 +293,8 @@ transitions and scrolling feel on iOS):
 
 `Shell` (`lib/app.dart`) builds Library, Catalogue and Quotes from one `LibraryScreen` with a `LibrarySection` each, then Anthologies where the harness has an
 `AnthologyService`, then Settings. The icons are the web app's four SVGs in `NavSection` (`nav_icons.dart`), tinted by the icon theme of the bar. The
-screens sit in an `IndexedStack`, so each listens to `LibraryStore.changes` and to the automatic sync finishing to stay current when another section
-or a sync changes the library. A harness with no library (a test of the server screens alone) shows a Home tab instead.
+screens sit in an `IndexedStack`, built the first time each is opened and kept from then on (a board of the Boards tab likewise, in `SwipePager`),
+and each follows `LibraryStore.updates` while it is in sight and reloads once when it comes back. A harness with no library (a test of the server screens alone) shows a Home tab instead.
 
 ## The changelog in the app
 

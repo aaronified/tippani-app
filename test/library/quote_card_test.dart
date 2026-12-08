@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
@@ -174,13 +175,8 @@ void main() {
     await tester.pumpWidget(_tile(_quote(tags: tags), []));
     await tester.pump();
     await tester.pump();
-    final fade = tester.widget<ShaderMask>(
-      find.descendant(
-        of: find.byType(EdgeFadeRow),
-        matching: find.byType(ShaderMask),
-      ),
-    );
-    expect(fade, isNotNull);
+    // the fade is a mask layer over the row; a row that fits draws none
+    expect(tester.layers.whereType<ShaderMaskLayer>(), hasLength(1));
     final scroll = find.descendant(
       of: find.byType(EdgeFadeRow),
       matching: find.byType(SingleChildScrollView),
