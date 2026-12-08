@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-12-08
+
 ### Changed
 
 - A sync brings only what changed: With a server that offers it, the app asks for what changed since its last sync instead of reading the whole library each time, so a sync with one edit on the web moves a few hundred bytes instead of megabytes. The first sync reads the library once, a page at a time; a server that was restored or has not been asked for a long time is read once more from the start, and nothing you have not synced is lost on the way. An older server is synced as before. A highlight's place in the audiobook set on the phone goes up with the next sync even when nothing else about it changed.
