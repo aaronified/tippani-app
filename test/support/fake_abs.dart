@@ -234,6 +234,18 @@ class FakeAbs {
       return _minted();
     }
 
+    // A cover needs no token, as on the real server; the books of [moreBooks] have one each too.
+    final cover = RegExp(r'^/api/items/([^/]+)/cover$').firstMatch(path);
+    if (cover != null &&
+        cover[1] != 'li-1' &&
+        moreBooks.any((b) => b['id'] == cover[1])) {
+      if (coverMissing) return http.Response('', 404);
+      return http.Response.bytes(
+        const [0x52, 0x49, 0x46, 0x46],
+        200,
+        headers: const {'content-type': 'image/webp'},
+      );
+    }
     // A cover needs no token, as on the real server.
     if (path == '/api/items/li-1/cover') {
       if (coverMissing) return http.Response('', 404);
@@ -366,6 +378,24 @@ class FakeAbs {
               ]
             : <Object?>[],
       });
+    }
+    // the books of [moreBooks]: their own pages and covers, for a fill over many
+    final more = RegExp(r'^/api/items/([^/]+)$').firstMatch(path);
+    if (more != null && more[1] != 'li-1') {
+      final b = moreBooks.where((b) => b['id'] == more[1]).firstOrNull;
+      if (b != null) {
+        return _json({
+          ...b,
+          'media': {
+            ...(b['media']! as Map),
+            'metadata': {
+              ...((b['media']! as Map)['metadata']! as Map),
+              'description': 'About ${b['id']}.',
+              'genres': ['Fiction'],
+            },
+          },
+        });
+      }
     }
     if (path == '/api/items/li-1') {
       if (bookGone) return http.Response('Not found', 404);

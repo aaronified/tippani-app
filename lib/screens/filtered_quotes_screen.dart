@@ -44,8 +44,16 @@ class FilteredQuotesScreen extends StatefulWidget {
 }
 
 class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
+  /// Read a page at a time, the next as the reader nears the end: a tag can be on thousands of quotes.
+  static const _pageSize = 60;
+
   List<Quote>? _quotes;
-  final _works = <int, Work?>{};
+
+  /// Every quote that matches, however many are read so far.
+  int _total = 0;
+  Map<int, Work> _works = const {};
+  bool _readingMore = false;
+  int _gen = 0;
 
   @override
   void initState() {
@@ -53,19 +61,53 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
     _load();
   }
 
+  Future<List<Quote>> _read(int offset, int limit) => widget.store.quotes(
+    tag: widget.tag,
+    query: widget.query,
+    limit: limit,
+    offset: offset,
+  );
+
+  /// Reads the list again, as many as were read already (a change keeps the reader's place).
   Future<void> _load() async {
-    final quotes = await widget.store.quotes(
-      tag: widget.tag,
-      query: widget.query,
-      limit: 1000,
-    );
-    for (final q in quotes) {
-      final id = q.workId;
-      if (id != null && !_works.containsKey(id)) {
-        _works[id] = await widget.store.work(id);
-      }
+    final gen = ++_gen;
+    final want = _quotes == null || _quotes!.length < _pageSize
+        ? _pageSize
+        : _quotes!.length;
+    final quotes = await _read(0, want);
+    final total = quotes.length < want
+        ? quotes.length
+        : await widget.store.countQuotes(tag: widget.tag, query: widget.query);
+    // the works from the shelf every screen shares, not one read per quote
+    final works = (await widget.store.worksIndex()).byId;
+    if (!mounted || gen != _gen) return;
+    setState(() {
+      _quotes = quotes;
+      _total = total;
+      _works = works;
+    });
+  }
+
+  Future<void> _readMore() async {
+    final have = _quotes;
+    if (have == null || _readingMore || have.length >= _total) return;
+    _readingMore = true;
+    final gen = _gen;
+    try {
+      final page = await _read(have.length, _pageSize);
+      if (!mounted || gen != _gen) return;
+      final ids = {for (final q in have) q.id};
+      setState(() {
+        _quotes = [
+          ...have,
+          for (final q in page)
+            if (ids.add(q.id)) q,
+        ];
+        if (page.isEmpty) _total = _quotes!.length;
+      });
+    } finally {
+      _readingMore = false;
     }
-    if (mounted) setState(() => _quotes = quotes);
   }
 
   @override
@@ -83,40 +125,50 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
                 'app.filtered_quotes.nothing_on_this_phone_matches',
               ),
             )
-          : ListView(
+          : ListView.builder(
               padding: const EdgeInsets.only(top: 8, bottom: 24),
-              children: [
-                for (final q in quotes)
-                  QuoteTile(
+              itemCount: quotes.length + (quotes.length < _total ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (quotes.length < _total && i >= quotes.length - 20) {
+                  _readMore();
+                }
+                if (i >= quotes.length) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final q = quotes[i];
+                return QuoteTile(
+                  quote: q,
+                  work: _works[q.workId],
+                  onChip: (_) {},
+                  onFavourite: () async {
+                    await widget.store.setFavorite(q.id, !q.favorite);
+                    await _load();
+                  },
+                  menu: QuoteMenu(
+                    store: widget.store,
                     quote: q,
                     work: _works[q.workId],
-                    onChip: (_) {},
-                    onFavourite: () async {
-                      await widget.store.setFavorite(q.id, !q.favorite);
-                      await _load();
-                    },
-                    menu: QuoteMenu(
-                      store: widget.store,
-                      quote: q,
-                      work: _works[q.workId],
-                      picker: widget.picker,
-                      anthologies: widget.anthologies,
-                      onChanged: _load,
-                    ),
-                    onTap: () async {
-                      await showDetailSheet<Object?>(
-                        context,
-                        (_) => QuoteScreen(
-                          store: widget.store,
-                          quoteId: q.id,
-                          picker: widget.picker,
-                          anthologies: widget.anthologies,
-                        ),
-                      );
-                      await _load();
-                    },
+                    picker: widget.picker,
+                    anthologies: widget.anthologies,
+                    onChanged: _load,
                   ),
-              ],
+                  onTap: () async {
+                    await showDetailSheet<Object?>(
+                      context,
+                      (_) => QuoteScreen(
+                        store: widget.store,
+                        quoteId: q.id,
+                        picker: widget.picker,
+                        anthologies: widget.anthologies,
+                      ),
+                    );
+                    await _load();
+                  },
+                );
+              },
             ),
     );
   }

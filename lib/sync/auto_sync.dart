@@ -247,10 +247,7 @@ class AutoSync extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     PullResult result;
     try {
-      final sent = await _push.push();
-      result = sent.stoppedBy != null
-          ? PullResult(stoppedBy: sent.stoppedBy)
-          : await _pull.sync();
+      result = await _run();
     } on Object catch (e) {
       _log?.warn('automatic sync failed: $e');
       result = const PullResult(stoppedBy: ApiFailure.server);
@@ -267,7 +264,9 @@ class AutoSync extends ChangeNotifier with WidgetsBindingObserver {
       }
       _lastSynced = _clock();
       _conflicts = result.conflicts;
-      // a change announced while this run was out is not covered by it: it stays due
+      // A change announced while this run was out is not covered by it: it stays due. Only the reader's own edits
+      // count: what the run itself writes (a pull's rows, a cover, a link) is written in bulk and announces no change,
+      // so a run that brought rows down does not start a second one.
       if (_changeCount == changesAtStart) {
         await _markDirty(false);
       } else {
@@ -290,6 +289,32 @@ class AutoSync extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     if (again) scheduleSoon();
     return result;
+  }
+
+  /// One run: what is only here goes up, then the server is read. With a server that has the change feed (ADR-0073)
+  /// the feed is read first when a work waits to be sent, so a work the web made since the last run is linked to the
+  /// phone's copy and not sent again; the push then reads no list, and the sync after it reads only what changed (the
+  /// rows the push made among them).
+  Future<PullResult> _run() async {
+    PullResult? caught;
+    final PushResult sent;
+    if (_pull.incremental) {
+      if (await _push.hasUnsyncedWorks()) {
+        caught = await _pull.catchUp();
+        if (caught.stoppedBy != null) return caught;
+      }
+      sent = await _push.push(serverTwins: false);
+    } else {
+      sent = await _push.push();
+    }
+    if (sent.stoppedBy != null) {
+      return caught == null
+          ? PullResult(stoppedBy: sent.stoppedBy)
+          : caught.and(PullResult(stoppedBy: sent.stoppedBy));
+    }
+    // the server's works lists the push read are the pull's too: one read of them a run, not two
+    final pulled = await _pull.sync(works: sent.serverWorks);
+    return caught == null ? pulled : caught.and(pulled);
   }
 
   /// Settles one conflict the reader's way. Null when it worked (it is then off the list), or a plain-words

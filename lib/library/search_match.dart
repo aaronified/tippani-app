@@ -4,6 +4,8 @@ import '../search/search_terms.dart';
 import 'models.dart';
 import 'quote_chips.dart' show creditNames;
 
+final _spaces = RegExp(r'\s+');
+
 /// Where a library search matched, so the list can show why a result is there (README in this folder).
 ///
 /// Two things come from a match. The letters typed are highlighted wherever the result already shows them (a
@@ -64,7 +66,7 @@ String snippetAround(
   int after = 36,
   int whole = 60,
 }) {
-  final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final clean = text.replaceAll(_spaces, ' ').trim();
   if (clean.length <= whole) return clean;
   final at = matchIndex(clean, query);
   if (at < 0) return '${clean.substring(0, whole).trimRight()}…';

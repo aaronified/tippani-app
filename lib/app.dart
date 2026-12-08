@@ -277,6 +277,17 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
+  /// The tabs that have been opened, by the kind of screen each is: built from then on (and kept, with their place),
+  /// and not before. A tab never opened never reads the library; at ten thousand works that was every tab's whole
+  /// load at once, on one database, when the app opened.
+  final _opened = <Type>{};
+
+  Widget _builtTab(Widget screen, bool open) {
+    final kind = screen.runtimeType;
+    if (open) _opened.add(kind);
+    return _opened.contains(kind) ? screen : const SizedBox.shrink();
+  }
+
   void _goTo(LibrarySection part) {
     final i = _tabsNow.indexWhere((t) => t.screen is BoardsTab);
     if (i < 0) return;
@@ -457,7 +468,13 @@ class _ShellState extends State<Shell> {
             bottom: false,
             child: IndexedStack(
               index: _index.clamp(0, tabs.length - 1),
-              children: [for (final t in tabs) t.screen],
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  _builtTab(
+                    tabs[i].screen,
+                    i == _index.clamp(0, tabs.length - 1),
+                  ),
+              ],
             ),
           ),
         ),

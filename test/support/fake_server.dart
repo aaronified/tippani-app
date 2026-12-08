@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:tippani/api/api_client.dart';
 
+import 'png.dart';
+
 /// A stand-in for a Tippani server, answering the routes the app calls the way the real one does
 /// (`internal/httpapi`): capabilities, pairing, the device list, `/auth/me` and the admin log. State is
 /// plain fields a test sets, and `requests` records what was asked, so a test can assert on the wire.
@@ -241,6 +243,42 @@ class FakeServer {
   /// Every `GET /covers/{name}` asked for, in order.
   final coverReads = <String>[];
 
+  /// The same asks with their query, as sent (`0123456789abcdef.png?w=120`).
+  final coverAsks = <String>[];
+
+  /// How wide and tall each cover in [covers] is, for the ones a test made with [coverPicture]: what lets the fake
+  /// answer `?w=` the way the server does.
+  final coverSizes = <String, (int, int)>{};
+
+  /// Puts a cover of [width] by [height] on the server as [name] (a real PNG that does not compress away) and returns its
+  /// bytes.
+  List<int> coverPicture(String name, int width, int height) {
+    final png = noisePng(width, height, seed: name.hashCode);
+    covers[name] = png;
+    coverSizes[name] = (width, height);
+    return png;
+  }
+
+  /// The width the server makes for `?w=` [raw] (Tippani ADR-0951): 120, 240 or 480, any other positive number rounded
+  /// up to the next of them; null for the original (above 480, nought, below, not a number, absent).
+  static int? _coverWidth(String? raw) {
+    final n = int.tryParse(raw ?? '');
+    if (n == null || n <= 0 || n > 480) return null;
+    return const [120, 240, 480].firstWhere((w) => w >= n);
+  }
+
+  /// The small copy of cover [name] for `?w=` [raw], or null when the original is the answer: a server without
+  /// `cover-thumbnails` ignores `w`, a width that is not one is the original, and a picture is never made larger.
+  List<int>? _smallCover(String name, String? raw) {
+    if (!features.contains('cover-thumbnails')) return null;
+    // the server shrinks what the standard library reads: a WebP or an SVG is answered with the original
+    if (!RegExp(r'\.(jpg|png|gif)$').hasMatch(name)) return null;
+    final w = _coverWidth(raw);
+    final size = coverSizes[name];
+    if (w == null || size == null || size.$1 <= w) return null;
+    return noisePng(w, (size.$2 * w / size.$1).round(), seed: name.hashCode);
+  }
+
   /// Every cover upload accepted: the route (`/books/3/cover`) and the form body it came in.
   final coverUploads = <String>[];
 
@@ -407,16 +445,223 @@ class FakeServer {
   bool ignoreIdFilter = false;
 
   /// A list read. `?id=` narrows it to one row, as the server's `quote-by-id` does: there is no
-  /// `GET /quotes/{id}`, so a single quote is asked for this way.
-  http.Response _read(String path, [String? only]) {
+  /// `GET /quotes/{id}`, so a single quote is asked for this way. `limit` (1 to 1000) and `offset` page it, newest first,
+  /// as the server's `applyPaging` does; a bad one is a 400.
+  http.Response _read(
+    String path, [
+    String? only,
+    String? limit,
+    String? offset,
+  ]) {
     if (failReadsWith != null) {
       return _json({'error': 'try later'}, failReadsWith!);
     }
+    var rows = [
+      for (final r in created[path] ?? const <Map<String, Object?>>[])
+        if (only == null || ignoreIdFilter || '${r['id']}' == only) r,
+    ];
+    if (limit != null || offset != null) {
+      final l = limit == null ? null : int.tryParse(limit);
+      final o = offset == null ? 0 : int.tryParse(offset);
+      if ((limit != null && (l == null || l < 1 || l > 1000)) ||
+          o == null ||
+          o < 0) {
+        return _json({'error': 'limit or offset out of range'}, 400);
+      }
+      // the server's order: the newest first
+      rows = rows.reversed.skip(o).take(l ?? rows.length).toList();
+    }
+    return _json({_listKeys[path]!: rows});
+  }
+
+  // ---- the change feed (GET /sync/changes, Tippani ADR-0950) --------------------------------------------
+
+  /// Offers the change feed: `incremental-sync` in the features and `incremental_sync` [protocol] in `/capabilities`.
+  void offerChangeFeed({int protocol = 1}) {
+    if (!features.contains('incremental-sync')) {
+      features.add('incremental-sync');
+    }
+    syncProtocol = protocol;
+  }
+
+  /// What `/capabilities` says as `incremental_sync`, or nothing when null.
+  int? syncProtocol;
+
+  /// The reader's log epoch, as the server keeps it: a cursor from another epoch is answered with a reset. [restoreLibrary]
+  /// changes it, as a restore of the server's backup does.
+  String syncEpoch = 'a1b2c3d4';
+
+  /// How far deletions have been pruned ([pruneDeletions]).
+  int syncPruned = 0;
+
+  int _seq = 0;
+
+  /// The log: one entry per row, the last thing that happened to it (`book:3` to its number and whether it is gone).
+  final _log = <String, ({int seq, bool gone})>{};
+
+  /// Each row as the log last saw it, to find what changed since: a test edits [created] and [boards] directly, as the
+  /// web would, and the log follows as the server's triggers do.
+  var _seen = <String, String>{};
+
+  /// Every `GET /sync/changes` asked, its query as sent.
+  final feedReads = <String>[];
+
+  /// The feed's pages answer with this status instead, from the [failFeedAfter]th page on (counting from 0), when set.
+  int? failFeedWith;
+  int failFeedAfter = 0;
+
+  /// Whether the log is looked at again for every page of a run, so a row changed while the phone pages comes again
+  /// later in the same run (as on the server). Off by default: a test of ten thousand rows looks once a run.
+  bool rescanEachPage = false;
+
+  /// The last `next` handed out with `more` true: the page after it continues a run.
+  String? _continues;
+
+  static const _feedKinds = {
+    '/books': 'book',
+    '/movies': 'movie',
+    '/annotations': 'annotation',
+    '/dialogues': 'dialogue',
+    '/quotes': 'utterance',
+  };
+
+  /// Brings the log up to date with the rows as they are now.
+  void scanChanges() {
+    final now = <String, String>{};
+    for (final MapEntry(key: route, value: kind) in _feedKinds.entries) {
+      for (final r in created[route] ?? const <Map<String, Object?>>[]) {
+        now['$kind:${r['id']}'] = jsonEncode(r);
+      }
+    }
+    for (final b in boards) {
+      now['board:${b['id']}'] = jsonEncode(b);
+    }
+    for (final MapEntry(:key, :value) in now.entries) {
+      if (_seen[key] != value) _log[key] = (seq: ++_seq, gone: false);
+    }
+    for (final key in _seen.keys) {
+      if (!now.containsKey(key)) _log[key] = (seq: ++_seq, gone: true);
+    }
+    _seen = now;
+  }
+
+  /// As a restore of the server's backup: a new epoch, so every cursor given out before is answered with a reset.
+  void restoreLibrary() {
+    syncEpoch = 'r${syncEpoch.hashCode.abs()}';
+  }
+
+  /// As the server's prune after its retention: every deletion in the log is dropped and the floor raised past them.
+  void pruneDeletions() {
+    scanChanges();
+    final gone = [
+      for (final e in _log.entries)
+        if (e.value.gone) e,
+    ];
+    for (final e in gone) {
+      _log.remove(e.key);
+      if (e.value.seq > syncPruned) syncPruned = e.value.seq;
+    }
+  }
+
+  http.Response _feed(http.Request r) {
+    final q = r.url.queryParameters;
+    feedReads.add(r.url.query);
+    final page = feedReads.length - 1;
+    if (failFeedWith != null && page >= failFeedAfter) {
+      return _json({'error': 'try later'}, failFeedWith!);
+    }
+    var limit = 500;
+    if (q.containsKey('limit')) {
+      final l = int.tryParse(q['limit']!);
+      if (l == null || l < 1 || l > 1000) {
+        return _json({'error': 'limit must be 1 to 1000'}, 400);
+      }
+      limit = l;
+    }
+    final raw = (q['since'] ?? '').trim();
+    final bootstrap = raw.isEmpty;
+    var since = 0, floor = 0;
+    if (!bootstrap) {
+      final parts = raw.split('.');
+      final a = parts.length == 4 ? int.tryParse(parts[2]) : null;
+      final b = parts.length == 4 ? int.tryParse(parts[3]) : null;
+      if (parts.length != 4 || parts[0] != '1' || a == null || b == null) {
+        return _json({
+          'error': 'since is not a cursor this server gave out',
+        }, 400);
+      }
+      if (parts[1] != syncEpoch) {
+        return _json({'reset': true, 'reason': 'restored'});
+      }
+      since = a;
+      floor = b;
+      if (syncPruned > (since > floor ? since : floor)) {
+        return _json({'reset': true, 'reason': 'too old'});
+      }
+    }
+    if (rescanEachPage || bootstrap || raw != _continues) scanChanges();
+    final entries = [
+      for (final e in _log.entries)
+        if (e.value.seq > since) (e.key, e.value.seq, e.value.gone),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    final more = entries.length > limit;
+    final taken = more ? entries.sublist(0, limit) : entries;
+    final next = taken.isEmpty ? since : taken.last.$2;
+    final live = <String, List<int>>{};
+    final deleted = <Map<String, Object?>>[];
+    for (final (key, _, gone) in taken) {
+      final kind = key.substring(0, key.indexOf(':'));
+      final id = int.parse(key.substring(key.indexOf(':') + 1));
+      if (gone) {
+        if (!bootstrap) deleted.add({'kind': kind, 'id': id});
+      } else {
+        live.putIfAbsent(kind, () => []).add(id);
+      }
+    }
+    List<Map<String, Object?>> rowsOf(String route, Iterable<int> ids) {
+      final want = ids.toSet();
+      return [
+        for (final r in created[route] ?? const <Map<String, Object?>>[])
+          if (want.contains(r['id'])) r,
+      ];
+    }
+
+    final annotations = rowsOf('/annotations', live['annotation'] ?? []);
+    final dialogues = rowsOf('/dialogues', live['dialogue'] ?? []);
+    final utterances = rowsOf('/quotes', live['utterance'] ?? []);
+    // a quote brings its work, and a standalone quote its board
+    final books = rowsOf('/books', {
+      ...?live['book'],
+      for (final a in annotations)
+        if (a['book_id'] is int) a['book_id'] as int,
+    });
+    final movies = rowsOf('/movies', {
+      ...?live['movie'],
+      for (final d in dialogues)
+        if (d['movie_id'] is int) d['movie_id'] as int,
+    });
+    final boardIds = {
+      ...?live['board'],
+      for (final u in utterances)
+        if (u['board_id'] is int && (u['board_id'] as int) > 0)
+          u['board_id'] as int,
+    };
+    final cursor = '1.$syncEpoch.$next.$syncPruned';
+    _continues = more ? cursor : null;
     return _json({
-      _listKeys[path]!: [
-        for (final r in created[path] ?? const <Map<String, Object?>>[])
-          if (only == null || ignoreIdFilter || '${r['id']}' == only) r,
+      'books': books,
+      'movies': movies,
+      'annotations': annotations,
+      'dialogues': dialogues,
+      'utterances': utterances,
+      'boards': [
+        for (final b in boards)
+          if (boardIds.contains(b['id'])) b,
       ],
+      'deleted': deleted,
+      'next': cursor,
+      'more': more,
+      'reset': false,
     });
   }
 
@@ -762,6 +1007,7 @@ class FakeServer {
         'api_revision': revision,
         'min_client_revision': 1,
         'features': features,
+        'incremental_sync': ?syncProtocol,
       });
     }
     if (r.method == 'POST' && path == '/auth/devices/claim') {
@@ -1203,17 +1449,34 @@ class FakeServer {
     final cover = RegExp(r'^/covers/([^/]+)$').firstMatch(path);
     if (r.method == 'GET' && cover != null) {
       coverReads.add(cover[1]!);
+      coverAsks.add(r.url.hasQuery ? '${cover[1]}?${r.url.query}' : cover[1]!);
       if (failCoversWith != null) {
         return _json({'error': 'try later'}, failCoversWith!);
       }
       final bytes = covers[cover[1]!];
-      return bytes == null
-          ? _json({'error': 'not found'}, 404)
-          : http.Response.bytes(
-              bytes,
-              200,
-              headers: {'content-type': 'image/png'},
-            );
+      if (bytes == null) return _json({'error': 'not found'}, 404);
+      final small = _smallCover(cover[1]!, r.url.queryParameters['w']);
+      return http.Response.bytes(
+        small ?? bytes,
+        200,
+        headers: {
+          // as the server types them: an original by its extension, a small copy as it was made (a GIF's as a PNG)
+          'content-type': small != null
+              ? (cover[1]!.endsWith('.jpg') ? 'image/jpeg' : 'image/png')
+              : switch (cover[1]!.substring(cover[1]!.lastIndexOf('.') + 1)) {
+                  'jpg' => 'image/jpeg',
+                  'gif' => 'image/gif',
+                  'webp' => 'image/webp',
+                  'svg' => 'image/svg+xml',
+                  _ => 'image/png',
+                },
+          if (features.contains('cover-thumbnails')) ...{
+            'cache-control': 'public, max-age=31536000, immutable',
+            'etag':
+                '"${cover[1]}-w${small == null ? 0 : _coverWidth(r.url.queryParameters['w'])}-1"',
+          },
+        },
+      );
     }
     final upload = RegExp(r'^(/books|/movies)/(\d+)/cover$').firstMatch(path);
     if (r.method == 'POST' && upload != null) {
@@ -1243,7 +1506,18 @@ class FakeServer {
       return _create(path, jsonDecode(r.body) as Map);
     }
     if (r.method == 'GET' && _listKeys.containsKey(path)) {
-      return _read(path, r.url.queryParameters['id']);
+      return _read(
+        path,
+        r.url.queryParameters['id'],
+        r.url.queryParameters['limit'],
+        r.url.queryParameters['offset'],
+      );
+    }
+    if (r.method == 'GET' && path == '/sync/changes') {
+      if (!features.contains('incremental-sync')) {
+        return _json({'error': 'no such route'}, 404);
+      }
+      return _feed(r);
     }
     final shelf = RegExp(r'^(/books|/movies)/(\d+)/status$').firstMatch(path);
     if (shelf != null && r.method == 'PUT') {
@@ -1522,7 +1796,27 @@ class FakeServer {
     }, 404);
   }
 
-  MockClient get client => MockClient(handle);
+  /// Every answer the fake gave: the method, the path with its query, and how many bytes its body was. What a test
+  /// reads to say how much a sync moved.
+  final served = <({String method, String path, int bytes})>[];
+
+  /// The bytes of every answer to a GET whose path (without the query) is [path].
+  int bytesServed(String path) => [
+    for (final s in served)
+      if (s.method == 'GET' && s.path.split('?').first == path) s.bytes,
+  ].fold(0, (a, b) => a + b);
+
+  MockClient get client => MockClient((r) async {
+    final answer = await handle(r);
+    served.add((
+      method: r.method,
+      path:
+          r.url.path.replaceFirst(RegExp(r'^.*?/api'), '') +
+          (r.url.hasQuery ? '?${r.url.query}' : ''),
+      bytes: answer.bodyBytes.length,
+    ));
+    return answer;
+  });
 
   ApiClient Function(Uri, String?) get factory =>
       (base, token) => ApiClient(base: base, token: token, client: client);

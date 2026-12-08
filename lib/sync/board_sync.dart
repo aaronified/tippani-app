@@ -6,6 +6,7 @@ import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import 'fingerprint.dart';
+import 'paged_writes.dart';
 
 /// What one board sync did.
 class BoardResult {
@@ -284,6 +285,209 @@ class BoardSync {
     return result;
   }
 
+  // ---- the change feed (ADR-0073) ----------------------------------------------------------------------------
+  //
+  // With the change feed the server's boards come a page at a time, and only those that changed. The rules are the
+  // ones above; what differs is where each piece of knowledge comes from: a board the server deleted is named in the
+  // page instead of being missing from a list, and a board the phone changed whose server row did not come is compared
+  // with the row kept at the last agreement, since the server has not changed it since.
+
+  /// Sends the boards the reader deleted here, before the feed is read, so its pages already show their quotes moved.
+  /// The quotes go to another board the phone knows is on the server (the server needs somewhere to put them).
+  Future<BoardResult> sendDeletions() async {
+    var there = 0;
+    final refused = <String>[];
+    final pending = [
+      for (final d in await _store.pendingDeletions())
+        if (d.route == '/boards') d,
+    ];
+    if (pending.isEmpty) return const BoardResult();
+    final gone = {for (final d in pending) d.serverId};
+    final elsewhere = [
+      for (final b in await _store.boards())
+        if (b.serverId != null && !gone.contains(b.serverId)) b.serverId!,
+    ];
+    for (final d in pending) {
+      final moveTo = elsewhere.firstOrNull;
+      try {
+        await _controller.withClient(
+          (c) => c.delete(
+            '/boards/${d.serverId}',
+            body: moveTo == null ? null : {'move_to': moveTo},
+          ),
+        );
+        there++;
+      } on ApiException catch (e) {
+        if (e.status == 400 || e.status == 409) {
+          refused.add('deleting board ${d.serverId}: ${e.detail}');
+        } else if (e.status != 404) {
+          return BoardResult(
+            removedThere: there,
+            stoppedBy: e.failure,
+            refused: refused,
+          );
+        }
+      }
+      await _store.clearDeletion(d.id);
+    }
+    return BoardResult(removedThere: there, refused: refused);
+  }
+
+  /// Takes the server's board [rows] from one page of the feed, and the ids it says were deleted. Only the phone is
+  /// written: what has to go to the server goes in [sendLocal], once every page is in. Call inside a bulk.
+  Future<BoardResult> applyPage(
+    List<Map<String, Object?>> rows,
+    Iterable<int> deleted,
+  ) async {
+    var added = 0, updated = 0, here = 0;
+    var mine = await _store.boards();
+    final gone = deleted.toSet();
+    for (final b in mine) {
+      if (b.serverId == null || !gone.contains(b.serverId)) continue;
+      if (b.syncedHash == fingerprint(boardFields(b.name, b.color))) {
+        await _store.dropBoard(b.id);
+        here++;
+      } else {
+        // changed here since: kept, and sent as new
+        await _store.unlinkBoard(b.id);
+      }
+    }
+    if (here > 0 || gone.isNotEmpty) mine = await _store.boards();
+    for (final row in rows) {
+      final id = row['id']! as int;
+      if (gone.contains(id)) continue;
+      final sf = serverBoardFields(row);
+      final sfp = fingerprint(sf);
+      final b = mine.where((b) => b.serverId == id).firstOrNull;
+      if (b != null) {
+        final lfp = fingerprint(boardFields(b.name, b.color));
+        if (lfp == sfp) {
+          if (b.syncedHash != lfp || _rowKey(b.serverRow) != _rowKey(row)) {
+            await _store.linkBoard(b.id, id, lfp, row);
+          }
+        } else if (b.syncedHash == sfp) {
+          // only the phone moved: the row is kept for the send, the agreement as it was
+          if (_rowKey(b.serverRow) != _rowKey(row)) {
+            await _store.linkBoard(b.id, id, b.syncedHash!, row);
+          }
+        } else {
+          // only the server moved, or both did (the server's wins)
+          await _store.applyBoard(
+            b.id,
+            sf['name']! as String,
+            sf['color']! as String,
+            sfp,
+            row,
+          );
+          updated++;
+        }
+        continue;
+      }
+      final name = sf['name']! as String;
+      if (name.isEmpty) continue;
+      // a board here of the same name that was never linked is the same board
+      final twin = mine
+          .where(
+            (b) =>
+                b.serverId == null &&
+                b.name.trim().toLowerCase() == name.toLowerCase(),
+          )
+          .firstOrNull;
+      if (twin != null) {
+        await _store.applyBoard(
+          twin.id,
+          twin.name,
+          sf['color']! as String,
+          sfp,
+          row,
+        );
+        await _store.linkBoard(twin.id, id, sfp, row);
+        updated++;
+      } else if (!mine.any((b) => b.name.toLowerCase() == name.toLowerCase())) {
+        await _store.adoptBoard(name, sf['color']! as String, id, sfp, row);
+        added++;
+      } else {
+        continue;
+      }
+      mine = await _store.boards();
+    }
+    return BoardResult(added: added, updated: updated, removedHere: here);
+  }
+
+  /// Sends what changed here and was not settled by a page: a board made here (linked to the server's board of the
+  /// same name if a page brought one, else made there), and a linked board renamed or recoloured here, written over
+  /// the server's row as last kept.
+  Future<BoardResult> sendLocal() async {
+    var sent = 0;
+    final refused = <String>[];
+    for (final b in await _store.boards()) {
+      final lf = boardFields(b.name, b.color);
+      final lfp = fingerprint(lf);
+      if (b.serverId == null) {
+        final made = await _create(b, lf);
+        if (made.stopped != null) {
+          return BoardResult(
+            sent: sent,
+            refused: refused,
+            stoppedBy: made.stopped,
+          );
+        }
+        if (made.row != null) {
+          await _store.linkBoard(b.id, made.row!['id']! as int, lfp, made.row!);
+          sent++;
+        } else {
+          refused.add('board ${b.id}: ${made.reason}');
+        }
+        continue;
+      }
+      if (b.syncedHash == lfp) continue;
+      final put = await _put(b, b.serverRow, lf);
+      if (put.stopped != null) {
+        return BoardResult(
+          sent: sent,
+          refused: refused,
+          stoppedBy: put.stopped,
+        );
+      }
+      if (put.reason == null) {
+        await _store.linkBoard(b.id, b.serverId!, lfp, put.row ?? b.serverRow);
+        sent++;
+      } else {
+        refused.add('board ${b.id}: ${put.reason}');
+      }
+    }
+    return BoardResult(sent: sent, refused: refused);
+  }
+
+  /// After the whole library was read from the feed (a first sync, or after the server said to start again): a linked
+  /// board none of its pages named is gone from the server, and goes here as it does after a full read, with the same
+  /// guard against a server that looks wiped. [seen] is every board id the pages carried. Answers how many went here,
+  /// and how many the guard kept (the caller then keeps no place in the feed, so they are looked at again).
+  Future<({int removed, int heldBack})> missing(Set<int> seen) async {
+    final mine = await _store.boards();
+    final linked = mine.where((b) => b.serverId != null).length;
+    final gone = [
+      for (final b in mine)
+        if (b.serverId != null && !seen.contains(b.serverId)) b,
+    ];
+    if (gone.isEmpty) return (removed: 0, heldBack: 0);
+    if (gone.length >= 3 && gone.length * 2 > linked) {
+      return (removed: 0, heldBack: gone.length);
+    }
+    var here = 0;
+    await _store.bulk(() async {
+      for (final b in gone) {
+        if (b.syncedHash == fingerprint(boardFields(b.name, b.color))) {
+          await _store.dropBoard(b.id);
+          here++;
+        } else {
+          await _store.unlinkBoard(b.id);
+        }
+      }
+    });
+    return (removed: here, heldBack: 0);
+  }
+
   /// The server's board row as text, without the quote count.
   static String _rowKey(Map row) => jsonEncode({
     for (final e in row.entries)
@@ -340,9 +544,14 @@ class BoardSync {
   /// Compares where each standalone quote is filed here and there, and moves whichever side is behind. [rows] is
   /// the server's `/quotes` list as read for this sync; with [stale] it is read again, because deleting a board
   /// on the server moved the quotes that were on it.
+  ///
+  /// With [unchangedWhenAbsent] (the change feed's last pass) a quote with no row in [read] is taken to be where the
+  /// server had it at the last agreement, since the server would have sent its row had it moved: a quote moved here is
+  /// then sent.
   Future<BoardResult> filing(
     List<Map<String, Object?>> read, {
     bool stale = false,
+    bool unchangedWhenAbsent = false,
   }) async {
     var rows = read;
     if (stale) {
@@ -365,55 +574,61 @@ class BoardSync {
     };
     var filed = 0;
     final refused = <String>[];
-    for (final f in await _store.filings()) {
+    ApiFailure? stopped;
+    // every standalone quote on the server is looked at: a page at a time, each page one write that is not the
+    // reader's edit, and a move the server has to be told of made after its page is written
+    await pagedWrites(_store, await _store.filings(), (f) async {
       final row = bySid[f.quoteServerId];
-      if (row == null) continue;
-      final raw = row['board_id'];
+      if (row == null && !unchangedWhenAbsent) return null;
+      final raw = row == null ? f.agreed : row['board_id'];
       final there = raw is int && raw > 0 ? raw : null;
       final here = f.boardServerId;
       if (here == there) {
         if (f.agreed != there) await _store.markQuoteFiled(f.quoteId, there);
-        continue;
+        return null;
       }
       if (here == f.agreed || there != f.agreed) {
         // only the server moved it, or both did (the server's wins)
         final local = there == null ? null : byBoardServer[there];
-        if (there != null && local == null) continue;
+        if (there != null && local == null) return null;
         await _store.setQuoteBoard(f.quoteId, local);
         await _store.markQuoteFiled(f.quoteId, there);
         filed++;
-        continue;
+        return null;
       }
       // only the phone moved it: the server's current row with the board changed
-      try {
-        final ok = await _controller.withClient((c) async {
-          // The server has no GET /quotes/{id}; the one-row read is `?id=` on the list.
-          final found = await c.getJson('/quotes?id=${f.quoteServerId}');
-          final rows = found is Map ? found['utterances'] : null;
-          // A server older than 1.15.0 ignores `?id=` and answers the whole list. Saving the first
-          // row of that would overwrite another quote, so exactly the one asked for is accepted.
-          final row = rows is List && rows.length == 1 ? rows.single : null;
-          if (row is! Map || row['id'] != f.quoteServerId) return false;
-          final body = Map<String, Object?>.from(row)..remove('board_id');
-          if (here != null) body['board_id'] = here;
-          await c.putJson('/quotes/${f.quoteServerId}', body);
-          return true;
-        });
-        if (ok == true) {
-          await _store.markQuoteFiled(f.quoteId, here);
-          filed++;
+      return () async {
+        try {
+          final ok = await _controller.withClient((c) async {
+            // The server has no GET /quotes/{id}; the one-row read is `?id=` on the list.
+            final found = await c.getJson('/quotes?id=${f.quoteServerId}');
+            final rows = found is Map ? found['utterances'] : null;
+            // A server older than 1.15.0 ignores `?id=` and answers the whole list. Saving the first
+            // row of that would overwrite another quote, so exactly the one asked for is accepted.
+            final row = rows is List && rows.length == 1 ? rows.single : null;
+            if (row is! Map || row['id'] != f.quoteServerId) return false;
+            final body = Map<String, Object?>.from(row)..remove('board_id');
+            if (here != null) body['board_id'] = here;
+            await c.putJson('/quotes/${f.quoteServerId}', body);
+            return true;
+          });
+          if (ok == true) {
+            await _store.markQuoteFiled(f.quoteId, here);
+            filed++;
+          }
+        } on ApiException catch (e) {
+          if (e.status == 400 || e.status == 409 || e.status == 404) {
+            refused.add('quote ${f.quoteId}: ${e.detail}');
+          } else {
+            stopped = e.failure;
+            return false;
+          }
         }
-      } on ApiException catch (e) {
-        if (e.status == 400 || e.status == 409 || e.status == 404) {
-          refused.add('quote ${f.quoteId}: ${e.detail}');
-        } else {
-          return BoardResult(
-            filed: filed,
-            refused: refused,
-            stoppedBy: e.failure,
-          );
-        }
-      }
+        return true;
+      };
+    });
+    if (stopped != null) {
+      return BoardResult(filed: filed, refused: refused, stoppedBy: stopped);
     }
     return BoardResult(filed: filed, refused: refused);
   }

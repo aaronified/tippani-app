@@ -83,6 +83,15 @@ class AppController extends ChangeNotifier {
   /// Who this phone is paired as, for display.
   String? get username => paired ? _settings.username : null;
 
+  /// Which library on which server this phone is paired to, as one string (the address and the account), or null when
+  /// it is not paired. What the phone keeps of one library (the sync's place in its change log) is kept under it, so it
+  /// is never read against another server or another account.
+  String? get owner {
+    final url = serverUrl;
+    if (!paired || url == null) return null;
+    return '${_trimmed(url)}|${_settings.username ?? ''}';
+  }
+
   /// True after the server refused the token (the device was unpaired from the web Settings). The home
   /// screen says so and offers to pair again.
   bool get revoked => _revoked;

@@ -83,72 +83,79 @@ class AbsMirror {
       var page = 0;
       while (true) {
         final p = await client.books(libId, page: page, limit: pageSize);
-        for (final b in p.books) {
-          // a book listed twice in one run (a library changing under the run) is one book
-          if (!seen.add(b.id)) continue;
-          count++;
-          final have = known[b.id];
-          if (have != null) {
-            already++;
-            if (have.state == EditionState.missing) {
-              await editions.put(have.copyWith(state: EditionState.linked));
+        // A page of books is one write to the library (not the reader's edit, so the automatic sync does not count
+        // it and the screens reload once), then one to the editions: ten thousand books are a hundred writes, not
+        // ten thousand, each of which made every screen read the library again.
+        final puts = <Edition>[];
+        await library.bulk(() async {
+          for (final b in p.books) {
+            // a book listed twice in one run (a library changing under the run) is one book
+            if (!seen.add(b.id)) continue;
+            count++;
+            final have = known[b.id];
+            if (have != null) {
+              already++;
+              if (have.state == EditionState.missing) {
+                puts.add(have.copyWith(state: EditionState.linked));
+              }
+              continue;
             }
-            continue;
-          }
-          final candidates = byTitle[normalise(b.title)] ?? const [];
-          Work? strong;
-          Work? weak;
-          for (final w in candidates) {
-            switch (matchOf(
-              title: b.title,
-              creator: b.author,
-              otherTitle: w.title,
-              otherCreator: w.creator,
-            )) {
-              case MatchStrength.strong:
-                strong ??= w;
-              case MatchStrength.weak:
-                weak ??= w;
-              case MatchStrength.none:
-                break;
-            }
-          }
-          if (strong != null) {
-            await editions.put(
-              Edition(
-                workId: strong.id,
-                type: EditionType.audio,
-                sourceId: sourceId,
-                remoteId: b.id,
-                matchedBy: 'title_creator',
-                batchId: batch,
-              ),
-            );
-            linked++;
-          } else {
-            final w = await library.addWork(
-              WorkDraft(
+            final candidates = byTitle[normalise(b.title)] ?? const [];
+            Work? strong;
+            Work? weak;
+            for (final w in candidates) {
+              switch (matchOf(
                 title: b.title,
-                kind: WorkKind.book,
                 creator: b.author,
-                year: int.tryParse(b.year),
-                language: b.language,
-              ),
-            );
-            byTitle.putIfAbsent(normalise(w.title), () => []).add(w);
-            await editions.put(
-              Edition(
-                workId: w.id,
-                type: EditionType.audio,
-                sourceId: sourceId,
-                remoteId: b.id,
-                batchId: batch,
-              ),
-            );
-            created++;
-            if (weak != null) dupes.add(b.title);
+                otherTitle: w.title,
+                otherCreator: w.creator,
+              )) {
+                case MatchStrength.strong:
+                  strong ??= w;
+                case MatchStrength.weak:
+                  weak ??= w;
+                case MatchStrength.none:
+                  break;
+              }
+            }
+            if (strong != null) {
+              puts.add(
+                Edition(
+                  workId: strong.id,
+                  type: EditionType.audio,
+                  sourceId: sourceId,
+                  remoteId: b.id,
+                  matchedBy: 'title_creator',
+                  batchId: batch,
+                ),
+              );
+              linked++;
+            } else {
+              final w = await library.addWork(
+                WorkDraft(
+                  title: b.title,
+                  kind: WorkKind.book,
+                  creator: b.author,
+                  year: int.tryParse(b.year),
+                  language: b.language,
+                ),
+              );
+              byTitle.putIfAbsent(normalise(w.title), () => []).add(w);
+              puts.add(
+                Edition(
+                  workId: w.id,
+                  type: EditionType.audio,
+                  sourceId: sourceId,
+                  remoteId: b.id,
+                  batchId: batch,
+                ),
+              );
+              created++;
+              if (weak != null) dupes.add(b.title);
+            }
           }
-        }
+        });
+        await editions.putAll(puts);
         onProgress?.call(count);
         if ((page + 1) * pageSize >= p.total || p.books.isEmpty) break;
         page++;
@@ -156,13 +163,13 @@ class AbsMirror {
     }
 
     // an item the source no longer lists is marked missing; the work and its quotes stay
-    var missing = 0;
-    for (final e in known.values) {
-      if (!seen.contains(e.remoteId) && e.state != EditionState.missing) {
-        await editions.put(e.copyWith(state: EditionState.missing));
-        missing++;
-      }
-    }
+    final gone = [
+      for (final e in known.values)
+        if (!seen.contains(e.remoteId) && e.state != EditionState.missing)
+          e.copyWith(state: EditionState.missing),
+    ];
+    await editions.putAll(gone);
+    final missing = gone.length;
 
     await editions.finishBatch(
       batch,
@@ -186,61 +193,78 @@ class AbsMirror {
   ///
   /// At most [limit] books a call, so opening the app does not spend minutes on a large library; each call takes
   /// the next ones, and [onProgress] hears how many are done. Returns how many books still need a look.
+  ///
+  /// What needs a look is found with ONE read of the library ([LibraryStore.worksLackingMetadata]), not a read per
+  /// book, and the books are fetched [page] at a time: a page's covers and details are fetched first and then
+  /// written as one write, which is not the reader's edit (the automatic sync has nothing to send for it) and tells
+  /// the screens once. [onLeft] hears how many still wait after each page.
   Future<int> fillMetadata(
     AbsClient client, {
     required Future<String> Function(Uint8List bytes, String fileName)
     keepPicture,
     int limit = 40,
+    int page = 40,
     void Function(int done)? onProgress,
+    void Function(int left)? onLeft,
   }) async {
-    var done = 0;
-    var left = 0;
+    final lacking = await library.worksLackingMetadata();
+    final todo = <(Edition, ({bool cover, bool details}))>[];
+    final works = <int>{};
     for (final e in await editions.forSource(sourceId)) {
       if (e.state == EditionState.missing) continue;
-      final w = await library.work(e.workId);
-      if (w == null) continue;
-      final needsCover = w.cover.isEmpty;
-      final needsDetails = w.details.isEmpty;
-      if (!needsCover && !needsDetails) continue;
+      final need = lacking[e.workId];
+      if (need == null) continue;
       // asked once a session: a book with no cover there would take a place in every call otherwise
       if (_tried.contains(e.remoteId)) continue;
-      if (done >= limit) {
-        left++;
-        continue;
-      }
-      done++;
-      _tried.add(e.remoteId);
-      // One book that fails (a reply the app does not read, a full disk) must not stop the others; the failures are
-      // counted and the last one kept, so the Server tab can say what went wrong.
-      if (needsDetails) {
-        try {
-          final d = await client.book(e.remoteId);
-          await library.setWorkDetails(w.id, _detailsOf(d));
-        } on Object catch (x) {
-          failed++;
-          lastFailure = '$x';
-        }
-      }
-      if (needsCover) {
-        try {
-          final bytes = await client.coverBytes(e.remoteId);
-          if (bytes == null) {
-            failed++;
-            lastFailure = 'no cover came back for ${e.remoteId}';
-          } else {
-            await library.setWorkCover(
-              w.id,
-              await keepPicture(bytes, 'cover.webp'),
-            );
-          }
-        } on Object catch (x) {
-          failed++;
-          lastFailure = '$x';
-        }
-      }
-      onProgress?.call(done);
+      // two books of one work: the first fills it
+      if (!works.add(e.workId)) continue;
+      todo.add((e, need));
     }
-    return left;
+    final take = todo.length < limit ? todo.length : limit;
+    var done = 0;
+    for (var from = 0; from < take; from += page) {
+      final writes = <Future<void> Function()>[];
+      final upTo = from + page < take ? from + page : take;
+      for (final (e, need) in todo.sublist(from, upTo)) {
+        _tried.add(e.remoteId);
+        // One book that fails (a reply the app does not read, a full disk) must not stop the others; the failures
+        // are counted and the last one kept, so the Server tab can say what went wrong.
+        if (need.details) {
+          try {
+            final d = _detailsOf(await client.book(e.remoteId));
+            writes.add(() => library.setWorkDetails(e.workId, d));
+          } on Object catch (x) {
+            failed++;
+            lastFailure = '$x';
+          }
+        }
+        if (need.cover) {
+          try {
+            final bytes = await client.coverBytes(e.remoteId);
+            if (bytes == null) {
+              failed++;
+              lastFailure = 'no cover came back for ${e.remoteId}';
+            } else {
+              final name = await keepPicture(bytes, 'cover.webp');
+              writes.add(() => library.setWorkCover(e.workId, name));
+            }
+          } on Object catch (x) {
+            failed++;
+            lastFailure = '$x';
+          }
+        }
+      }
+      await library.bulk(() async {
+        for (final w in writes) {
+          await w();
+        }
+      });
+      for (; done < upTo; done++) {
+        onProgress?.call(done + 1);
+      }
+      onLeft?.call(todo.length - done);
+    }
+    return todo.length - take;
   }
 
   final _tried = <String>{};
@@ -300,26 +324,37 @@ class AbsMirror {
   /// the editions it linked. Returns the titles it left because the reader had touched them.
   Future<List<String>> undo(int batchId) async {
     final left = <String>[];
-    for (final e in await editions.inBatch(batchId)) {
-      if (e.matchedBy != 'created') {
-        await editions.remove(e.sourceId, e.remoteId);
-        continue;
-      }
-      final w = await library.work(e.workId);
-      if (w == null) {
-        await editions.remove(e.sourceId, e.remoteId);
-        continue;
-      }
-      final quotes = await library.quotes(workId: w.id, limit: 1);
-      final edited = w.updatedAt.isAfter(w.createdAt);
-      if (quotes.isNotEmpty || edited) {
-        left.add(w.title);
-        continue;
-      }
-      await library.deleteWork(w.id);
-      await editions.remove(e.sourceId, e.remoteId);
+    final all = await editions.inBatch(batchId);
+    final counts = await library.quoteCounts();
+    final drop = <Edition>[];
+    // the reader's own undo, so the automatic sync hears of it: once, at the end of each page, not once a work
+    for (var from = 0; from < all.length; from += _undoPage) {
+      final page = all.skip(from).take(_undoPage);
+      await library.bulk(edit: true, () async {
+        for (final e in page) {
+          if (e.matchedBy != 'created') {
+            drop.add(e);
+            continue;
+          }
+          final w = await library.work(e.workId);
+          if (w == null) {
+            drop.add(e);
+            continue;
+          }
+          final edited = w.updatedAt.isAfter(w.createdAt);
+          if ((counts[w.id] ?? 0) > 0 || edited) {
+            left.add(w.title);
+            continue;
+          }
+          await library.deleteWork(w.id);
+          drop.add(e);
+        }
+      });
     }
+    await editions.removeAll(drop);
     await editions.markUndone(batchId);
     return left;
   }
+
+  static const _undoPage = 500;
 }

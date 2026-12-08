@@ -2,39 +2,52 @@ import 'models.dart';
 
 /// Compares two strings the way a reader counts: case does not matter and a run of digits is a number, so
 /// "p. 8" comes before "p. 10" and "Chapter 2" before "Chapter 10".
-int naturalCompare(String a, String b) {
-  final x = _parts(a.toLowerCase());
-  final y = _parts(b.toLowerCase());
+int naturalCompare(String a, String b) =>
+    _compareParts(_naturalParts(a), _naturalParts(b));
+
+final _digitRuns = RegExp(r'\d+|\D+');
+
+/// [s] cut into its runs of digits and of everything else, each with its number when it is one: what
+/// [naturalCompare] compares, worked out once per string rather than once per comparison when a list is sorted.
+List<(String, int?)> _naturalParts(String s) => [
+  for (final m in _digitRuns.allMatches(s.toLowerCase()))
+    (m.group(0)!, int.tryParse(m.group(0)!)),
+];
+
+int _compareParts(List<(String, int?)> x, List<(String, int?)> y) {
   for (var i = 0; i < x.length && i < y.length; i++) {
-    final p = x[i], q = y[i];
-    final pn = int.tryParse(p), qn = int.tryParse(q);
+    final (p, pn) = x[i];
+    final (q, qn) = y[i];
     final c = pn != null && qn != null ? pn.compareTo(qn) : p.compareTo(q);
     if (c != 0) return c;
   }
   return x.length.compareTo(y.length);
 }
 
-final _digitRuns = RegExp(r'\d+|\D+');
-
-List<String> _parts(String s) => [
-  for (final m in _digitRuns.allMatches(s)) m.group(0)!,
-];
-
 /// [quotes] as they read in the work: by chapter (a quote with no chapter last), then by where in the chapter,
-/// then by when the reader met it.
+/// then by when the reader met it. Each quote's chapter and place are cut into their parts once, so a work of five
+/// thousand quotes sorts in milliseconds rather than splitting two strings for every one of sixty thousand
+/// comparisons.
 List<Quote> readingOrder(List<Quote> quotes) {
-  final sorted = List.of(quotes);
-  sorted.sort((a, b) {
-    final ac = a.chapter.trim(), bc = b.chapter.trim();
-    if (ac.isEmpty != bc.isEmpty) return ac.isEmpty ? 1 : -1;
-    var c = naturalCompare(ac, bc);
+  final keyed = [
+    for (final q in quotes)
+      (
+        q: q,
+        empty: q.chapter.trim().isEmpty,
+        chapter: _naturalParts(q.chapter.trim()),
+        place: _naturalParts(q.location),
+      ),
+  ];
+  keyed.sort((a, b) {
+    if (a.empty != b.empty) return a.empty ? 1 : -1;
+    var c = _compareParts(a.chapter, b.chapter);
     if (c != 0) return c;
-    c = naturalCompare(a.location, b.location);
+    c = _compareParts(a.place, b.place);
     if (c != 0) return c;
-    c = a.notedAt.compareTo(b.notedAt);
-    return c != 0 ? c : a.id.compareTo(b.id);
+    c = a.q.notedAt.compareTo(b.q.notedAt);
+    return c != 0 ? c : a.q.id.compareTo(b.q.id);
   });
-  return sorted;
+  return [for (final k in keyed) k.q];
 }
 
 /// A chapter and its quotes. [name] is empty for the quotes that have none.

@@ -4,7 +4,6 @@ import '../library/quote_chips.dart' show ChipKind, QuoteChip, creditNames;
 import '../library/search_match.dart' show quoteScore, workScore;
 import 'search_models.dart';
 import 'search_terms.dart';
-import 'typo_correct.dart';
 
 /// The search page's search, on the phone's own library. It reads what the server's search reads: every typed word
 /// must match (the start of a word, or inside one) in some field of the same work or quote, a quoted run is one
@@ -52,9 +51,11 @@ class LocalSearch {
   }) async {
     final terms = searchTerms(words);
     if (terms.isEmpty) return null;
-    final index = SearchVocabularyIndex.fromLibrary(
-      await store.works(),
-      includeQuotes ? await store.quotes(limit: 1 << 30) : const <Quote>[],
+    // only the library words near what was typed, from the store's own word index: not every work and quote read
+    // and split into words on each keystroke that finds nothing
+    final index = await store.typoVocabulary(
+      terms,
+      includeQuotes: includeQuotes,
     );
     final fixed = index.correct(terms);
     return fixed == null ? null : termsText(fixed);
@@ -65,8 +66,9 @@ class LocalSearch {
     SearchScope scope,
     List<SearchFacet> facets,
   ) async {
-    final all = await store.works();
-    final byId = {for (final w in all) w.id: w};
+    final shelf = await store.worksIndex();
+    final all = shelf.works;
+    final byId = shelf.byId;
     final q = words.trim();
     final terms = searchTerms(q);
 
@@ -147,7 +149,7 @@ class LocalSearch {
     final quotesOut = <(int, QuoteHit)>[];
     final notesOut = <(int, QuoteHit)>[];
     if (scope.inHighlights || scope.inLines || scope.inStandalone) {
-      for (final qu in await store.quotes(query: q, limit: 1 << 30)) {
+      for (final qu in await store.quotes(query: q)) {
         final w = byId[qu.workId];
         final screen = w != null && _screen(w);
         final kind = w == null
@@ -188,40 +190,39 @@ class LocalSearch {
     final tags = <TagGroup>[];
     final genres = <GenreGroup>[];
     if (q.length >= 2 && terms.isNotEmpty && facets.isEmpty) {
-      // authors and directors whose name matches
-      final seen = <String>{};
-      for (final w in all) {
-        for (final n in creditNames(w.creator)) {
-          if (!allTermsIn([n], terms) || !seen.add(n.toLowerCase())) continue;
-          people.add(
-            PersonGroup(
-              name: n,
-              role: _screen(w) ? 'director' : 'author',
-              works: [
-                for (final x in all)
-                  if (creditNames(x.creator).any((c) => _same(c, n)))
-                    WorkHit(
-                      localId: x.id,
-                      title: x.title,
-                      creator: x.creator,
-                      year: x.year,
-                      cover: x.cover,
-                      screen: _screen(x),
-                    ),
-              ],
-            ),
-          );
-        }
+      // authors and directors whose name matches, from the shared index of who is credited on what
+      for (final n in shelf.people) {
+        if (!allTermsIn([n], terms)) continue;
+        final on = shelf.byPerson[n.toLowerCase()] ?? const <Work>[];
+        if (on.isEmpty) continue;
+        people.add(
+          PersonGroup(
+            name: n,
+            role: _screen(on.first) ? 'director' : 'author',
+            works: [
+              for (final x in on)
+                WorkHit(
+                  localId: x.id,
+                  title: x.title,
+                  creator: x.creator,
+                  year: x.year,
+                  cover: x.cover,
+                  screen: _screen(x),
+                ),
+            ],
+          ),
+        );
       }
       for (final t in await store.tags()) {
         if (!allTermsIn([t], terms)) continue;
-        final withTag = await store.quotes(tag: t, limit: 1 << 30);
+        // the count is every quote with the tag; five of them are shown
+        final withTag = await store.quotes(tag: t, limit: 5);
         tags.add(
           TagGroup(
             name: t,
-            count: withTag.length,
+            count: await store.countQuotes(tag: t),
             quotes: [
-              for (final qu in withTag.take(5))
+              for (final qu in withTag)
                 QuoteHit(
                   localId: qu.id,
                   text: qu.text,
@@ -293,15 +294,11 @@ class LocalSearch {
     if (words.trim().length < 2 || terms.isEmpty) {
       return (people: const <QuoteChip>[], tags: const <String>[]);
     }
-    final seen = <String>{};
-    final people = <QuoteChip>[];
-    for (final w in await store.works()) {
-      for (final n in creditNames(w.creator)) {
-        if (allTermsIn([n], terms) && seen.add(n.toLowerCase())) {
-          people.add(QuoteChip(ChipKind.author, n));
-        }
-      }
-    }
+    // the credited names are worked out once per shelf and kept with the shared index, not per keystroke
+    final people = <QuoteChip>[
+      for (final n in (await store.worksIndex()).people)
+        if (allTermsIn([n], terms)) QuoteChip(ChipKind.author, n),
+    ];
     final tags = [
       for (final t in await store.tags())
         if (allTermsIn([t], terms)) t,
@@ -311,8 +308,7 @@ class LocalSearch {
 
   /// What the facets can be, from what is on the phone.
   Future<SearchVocabulary> vocabulary() async {
-    final works = await store.works();
-    final quotes = await store.quotes(limit: 1 << 30);
+    final works = (await store.worksIndex()).works;
     List<String> sorted(Iterable<String> v) {
       final seen = <String>{};
       final out = [
@@ -334,9 +330,11 @@ class LocalSearch {
         for (final w in works)
           if (_screen(w)) ...creditNames(w.creator),
       ]),
-      'speaker': sorted([for (final q in quotes) ...creditNames(q.speaker)]),
+      'speaker': sorted([
+        for (final s in await store.speakers()) ...creditNames(s),
+      ]),
       'language': sorted([
-        for (final q in quotes) q.language,
+        ...await store.quoteLanguages(),
         for (final w in works) w.language,
       ]),
       'colour': const ['yellow', 'green', 'blue', 'pink', 'orange', 'purple'],

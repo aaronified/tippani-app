@@ -16,10 +16,11 @@ import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
 
-/// A library whose search for `alpha` does not answer until [gate] is completed, so a test can make an old
-/// search finish after a newer one.
+/// A library whose search for `alpha` does not answer until [gate] is completed (and for `beta` until [betaGate]
+/// is), so a test can make an old search finish after a newer one was asked for.
 class SlowLibrary extends MemoryLibrary {
   final gate = Completer<void>();
+  Completer<void> betaGate = Completer<void>()..complete();
 
   @override
   Future<List<Quote>> quotes({
@@ -30,10 +31,12 @@ class SlowLibrary extends MemoryLibrary {
     int? boardId,
     bool unfiled = false,
     bool standalone = false,
-    int limit = 200,
+    DateTime? onThisDay,
+    int? limit,
     int offset = 0,
   }) async {
     if (query == 'alpha') await gate.future;
+    if (query == 'beta') await betaGate.future;
     return super.quotes(
       workId: workId,
       query: query,
@@ -42,6 +45,7 @@ class SlowLibrary extends MemoryLibrary {
       boardId: boardId,
       unfiled: unfiled,
       standalone: standalone,
+      onThisDay: onThisDay,
       limit: limit,
       offset: offset,
     );
@@ -226,10 +230,16 @@ void main() {
         await addQuote(tester, 'alpha words');
         await addQuote(tester, 'beta words');
         await tester.enterText(find.byType(TextField).first, 'alpha');
+        await tester.pump(
+          const Duration(milliseconds: 300),
+        ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
         expect(find.text('alpha words'), findsOneWidget);
         expect(find.text('beta words'), findsNothing);
         await tester.enterText(find.byType(TextField).first, 'gamma');
+        await tester.pump(
+          const Duration(milliseconds: 300),
+        ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
         expect(find.text('Nothing matches.'), findsOneWidget);
         await tester.tap(find.byTooltip('Clear'));
@@ -255,6 +265,9 @@ void main() {
           },
         );
         await tester.enterText(find.byType(TextField).first, 'tro');
+        await tester.pump(
+          const Duration(milliseconds: 300),
+        ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
         // the first matched in its words, which the card shows: no line of its own
         expect(
@@ -299,6 +312,9 @@ void main() {
         );
         await tapText(tester, 'Works 3');
         await tester.enterText(find.byType(TextField).first, 'tro');
+        await tester.pump(
+          const Duration(milliseconds: 300),
+        ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
         expect(
           find.textContaining('Sapiens', findRichText: true),
@@ -321,7 +337,7 @@ void main() {
     testWidgets(
       'a slow search that finishes late does not overwrite a newer one',
       (tester) async {
-        final slow = SlowLibrary();
+        final slow = SlowLibrary()..betaGate = Completer<void>();
         await slow.addQuote(const QuoteDraft(text: 'alpha one'));
         await slow.addQuote(const QuoteDraft(text: 'beta one'));
         await tester.pumpWidget(
@@ -330,12 +346,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // the reader pauses on "alpha" long enough for its search to start, and it is slow
         await tester.enterText(find.byType(TextField).first, 'alpha');
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.enterText(find.byType(TextField).first, 'beta');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        // One search at a time: the newer one waits for the slow one, and the slow one's answer, already out of
+        // date, is never shown; the list stays as it was until the newer answer comes.
+        slow.gate.complete();
         await tester.pumpAndSettle();
         expect(find.text('beta one'), findsOneWidget);
-        slow.gate.complete();
+        expect(find.text('alpha one'), findsOneWidget);
+        slow.betaGate.complete();
         await tester.pumpAndSettle();
         expect(find.text('beta one'), findsOneWidget);
         expect(find.text('alpha one'), findsNothing);

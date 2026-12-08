@@ -11,7 +11,23 @@ class PrefsEffects {
 
   /// The pattern that splits a credit ("Pratchett & Gaiman") into names, as the reader chose which
   /// separators count. [slash] adds "/" for a speaker field.
+  ///
+  /// Made once per [current] and kept: a shelf of ten thousand works splits ten thousand credits, and a pattern
+  /// compiled for each was most of the cost. Setting [current] (or [apply]) makes the next call build it again.
   static RegExp creditPattern({bool slash = false}) {
+    if (!identical(_madeFor, current)) {
+      _madeFor = current;
+      _plain = _build(false);
+      _slashed = _build(true);
+    }
+    return slash ? _slashed! : _plain!;
+  }
+
+  static ServerPrefs? _madeFor;
+  static RegExp? _plain;
+  static RegExp? _slashed;
+
+  static RegExp _build(bool slash) {
     final parts = <String>[];
     for (final t in current.creditSeparators) {
       switch (t) {

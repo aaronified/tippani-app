@@ -119,30 +119,36 @@ class QuoteTile extends StatelessWidget {
       ),
       onPressed: onFavourite,
     );
-    final words = IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            width: 5,
+    // The bar in the quote's colour runs the height of the words. It stands behind them, pinned to their top and
+    // bottom, rather than being measured first: a card measured twice was every card in a long list laid out twice.
+    final words = Stack(
+      children: [
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 0,
+          width: 5,
+          child: DecoratedBox(
             decoration: BoxDecoration(
               color: quoteColour(quote.color),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: matchText(
-              context,
-              quote.text,
-              highlight,
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-              style: quoteStyle(context, size: 17, language: quote.language),
-            ),
+        ),
+        // as wide as the card gives, as the row it replaces was
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsetsDirectional.only(start: 17),
+          child: matchText(
+            context,
+            quote.text,
+            highlight,
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+            style: quoteStyle(context, size: 17, language: quote.language),
           ),
-        ],
-      ),
+        ),
+      ],
     );
 
     return Padding(
@@ -517,6 +523,7 @@ class WorkTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
       if (work.year != null) '${work.year}',
@@ -562,13 +569,12 @@ class WorkTile extends StatelessWidget {
                       Row(
                         children: [
                           FaceStack(
-                            names: creditNames(work.creator),
+                            names: makers,
                             ringColor:
                                 theme.cardTheme.color ??
                                 scheme.surfaceContainerLow,
                           ),
-                          if (work.creator.isNotEmpty &&
-                              creditNames(work.creator).isNotEmpty)
+                          if (work.creator.isNotEmpty && makers.isNotEmpty)
                             const SizedBox(width: 6),
                           Expanded(
                             child: matchText(
@@ -790,7 +796,7 @@ Future<void> shareLibrary(
   Work? work,
 }) async {
   final works = work == null ? await store.works() : [work];
-  final quotes = await store.quotes(workId: work?.id, limit: 1 << 30);
+  final quotes = await store.quotes(workId: work?.id);
   if (!context.mounted) return;
   if (quotes.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(

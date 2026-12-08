@@ -8,6 +8,8 @@
 // counter), `MaterialPainter.debugPaints`, `ThemeMemo.builds`, and the rebuilds Flutter reports for `SurfaceCard` and
 // `QuoteTile`. The look of the result stays with `materials_test.dart`, which draws real pixels.
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +72,7 @@ const _drawOps = {
   'drawDRRect',
   'drawImage',
   'drawImageRect',
+  'drawImageNine',
   'drawPath',
   'drawPaint',
   'drawCircle',
@@ -111,7 +114,10 @@ _Recorded _paintOnce(
   for (final i in canvas.invocations) {
     final m = i.invocation.memberName.toString();
     if (m == 'Symbol("saveLayer")') r.layers++;
-    if (m == 'Symbol("drawImageRect")') r.images++;
+    // a composed surface is one image draw: whole, or fitted to its card by the middle
+    if (m == 'Symbol("drawImageRect")' || m == 'Symbol("drawImageNine")') {
+      r.images++;
+    }
     if (_drawOps.any((d) => m == 'Symbol("$d")')) r.draws++;
     for (final a in i.invocation.positionalArguments) {
       if (a is Paint && a.shader != null) r.shaders++;
@@ -387,6 +393,95 @@ void main() {
       expect(r.images, 0);
       expect(r.draws, greaterThan(3));
     });
+  });
+
+  group('cards of many heights', () {
+    testWidgets('share a few composed images between them, not one each', (
+      tester,
+    ) async {
+      await _loadTiles(tester);
+      // forty quote cards, each a little taller than the last, as words of different lengths make them
+      for (var i = 0; i < 40; i++) {
+        _paintOnce('paper', Size(360, 180.0 + i * 2), pixelRatio: 3);
+      }
+      expect(
+        SurfaceImages.composed,
+        lessThanOrEqualTo(10),
+        reason:
+            'the tallest is 43% taller than the shortest: in steps of 4% that '
+            'is ten images, not forty',
+      );
+      expect(SurfaceImages.composed, greaterThan(1));
+    });
+
+    testWidgets(
+      'look as they would drawn at their own height: the same light, and corners that meet the edge',
+      (tester) async {
+        await _loadTiles(tester);
+        const size = Size(180, 113); // not a height any image is composed at
+        Future<List<int>> draw({required bool composed}) async {
+          SurfaceImages.clear();
+          SurfaceImages.composer = composed
+              ? SurfaceImages.defaultComposer
+              : (p, w, h) => throw StateError('draw the layers');
+          final painter = MaterialPainter(
+            color: Colors.teal,
+            accent: Colors.red,
+            name: 'paper',
+            textile: textiles['paper']!,
+            phys: factoryPhys['paper']!,
+            dark: false,
+            tile: TileCache.peek(textiles['paper']!.file),
+            radius: BorderRadius.circular(16),
+            pixelRatio: 2,
+          );
+          final recorder = ui.PictureRecorder();
+          final canvas = Canvas(recorder)..scale(2);
+          painter.paint(canvas, size);
+          expect(SurfaceImages.composed, composed ? 1 : 0);
+          final picture = recorder.endRecording();
+          return (await tester.runAsync(() async {
+            final img = await picture.toImage(360, 226);
+            final data = await img.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            return data!.buffer.asUint8List().toList();
+          }))!;
+        }
+
+        final layered = await draw(composed: false);
+        final image = await draw(composed: true);
+        addTearDown(
+          () => SurfaceImages.composer = SurfaceImages.defaultComposer,
+        );
+        // compared in blocks of 12 pixels: the grain is pressed by a percent or two, the light must not move
+        var worst = 0.0;
+        for (var by = 0; by < 226 ~/ 12; by++) {
+          for (var bx = 0; bx < 360 ~/ 12; bx++) {
+            for (var ch = 0; ch < 4; ch++) {
+              var a = 0, b = 0;
+              for (var y = by * 12; y < by * 12 + 12; y++) {
+                for (var x = bx * 12; x < bx * 12 + 12; x++) {
+                  a += layered[(y * 360 + x) * 4 + ch];
+                  b += image[(y * 360 + x) * 4 + ch];
+                }
+              }
+              worst = math.max(worst, (a - b).abs() / 144);
+            }
+          }
+        }
+        expect(worst, lessThan(6), reason: 'the most any block moved, of 255');
+        // the rounded corners are where they were: clear outside, the colour inside
+        int alpha(List<int> px, int x, int y) => px[(y * 360 + x) * 4 + 3];
+        for (final (x, y) in [(1, 1), (358, 1), (1, 224), (358, 224)]) {
+          expect(alpha(image, x, y), alpha(layered, x, y), reason: '($x, $y)');
+          expect(alpha(image, x, y), lessThan(40));
+        }
+        for (final (x, y) in [(12, 12), (347, 12), (12, 213), (347, 213)]) {
+          expect(alpha(image, x, y), greaterThan(200), reason: '($x, $y)');
+        }
+      },
+    );
   });
 
   group('a surface that changes size', () {

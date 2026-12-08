@@ -21,6 +21,7 @@ class Capabilities {
     required this.apiRevision,
     required this.minClientRevision,
     required this.features,
+    this.incrementalSync,
   });
 
   /// The server's own version string, for display.
@@ -35,6 +36,10 @@ class Capabilities {
   /// Named capabilities, stable once published, so a screen can light up or hide on a string rather
   /// than probing for a 404.
   final Set<String> features;
+
+  /// The version of the change feed `GET /sync/changes` speaks (`incremental_sync`), or null for a server that has none
+  /// (Tippani ADR-0950; the app's side is ADR-0073).
+  final int? incrementalSync;
 
   bool has(String feature) => features.contains(feature);
 
@@ -53,6 +58,9 @@ class Capabilities {
       features: features is List
           ? features.whereType<String>().toSet()
           : <String>{},
+      incrementalSync: json['incremental_sync'] is int
+          ? json['incremental_sync'] as int
+          : null,
     );
   }
 }
@@ -77,3 +85,19 @@ Compatibility compatibilityOf(
   if (builtFor < server.minClientRevision) return Compatibility.appTooOld;
   return Compatibility.ok;
 }
+
+/// The version of the change feed this build reads. A server that numbers its feed differently is synced the old way,
+/// by reading every list: a feed whose shape changed would be misread, and the old way still works on every server.
+const int incrementalSyncProtocol = 1;
+
+/// Whether [server] offers the change feed this app speaks (`GET /sync/changes`, ADR-0073): the feature named AND the
+/// feed's own version this build reads. Null (not asked yet) or an older server: no.
+bool serverHasIncrementalSync(Capabilities? server) =>
+    server != null &&
+    server.has('incremental-sync') &&
+    server.incrementalSync == incrementalSyncProtocol;
+
+/// Whether [server] can send a cover small (`GET /covers/{file}?w=N`, Tippani ADR-0951). An older server ignores `w`
+/// and sends the original, so a small download is only counted on when this says so.
+bool serverHasCoverThumbnails(Capabilities? server) =>
+    server != null && server.has('cover-thumbnails');

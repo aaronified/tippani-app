@@ -80,4 +80,52 @@ void main() {
       );
     });
   });
+
+  group('what a server can do for the sync and the covers', () {
+    Capabilities? read(Map<String, Object?> extra) => Capabilities.fromJson({
+      'version': '3.16.0',
+      'api_revision': 20,
+      'features': ['device-tokens'],
+      ...extra,
+    });
+
+    test('the change feed is used only when it is named and is the version this app reads', () {
+      expect(
+        serverHasIncrementalSync(
+          read({
+            'features': ['incremental-sync'],
+            'incremental_sync': 1,
+          }),
+        ),
+        isTrue,
+      );
+      // named, with a feed of another shape
+      expect(
+        serverHasIncrementalSync(
+          read({
+            'features': ['incremental-sync'],
+            'incremental_sync': 2,
+          }),
+        ),
+        isFalse,
+      );
+      // an older server, and one that only says the number
+      expect(serverHasIncrementalSync(read({})), isFalse);
+      expect(serverHasIncrementalSync(read({'incremental_sync': 1})), isFalse);
+      expect(serverHasIncrementalSync(null), isFalse);
+    });
+
+    test('small covers are asked for only of a server that names them', () {
+      expect(
+        serverHasCoverThumbnails(
+          read({
+            'features': ['cover-thumbnails'],
+          }),
+        ),
+        isTrue,
+      );
+      expect(serverHasCoverThumbnails(read({})), isFalse);
+      expect(serverHasCoverThumbnails(null), isFalse);
+    });
+  });
 }

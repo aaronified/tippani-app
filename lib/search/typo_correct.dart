@@ -101,6 +101,10 @@ class SearchVocabularyIndex {
 
 final _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
+/// The words of [text] as the vocabulary holds them: lower-cased runs of letters and digits.
+Iterable<String> vocabularyWords(String text) =>
+    _word.allMatches(text.toLowerCase()).map((m) => m.group(0)!);
+
 /// How many edits a word of [n] letters may be from a library word: none under 3 letters, 1 up to 5, else 2.
 int editBudget(int n) => n < 3
     ? 0

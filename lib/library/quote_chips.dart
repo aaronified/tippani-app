@@ -45,8 +45,9 @@ class ChipFilter {
   final String name;
 }
 
-String _fold(String s) =>
-    s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+final _space = RegExp(r'\s+');
+
+String _fold(String s) => s.trim().toLowerCase().replaceAll(_space, ' ');
 
 /// The names in a "who said it" field: one, or several where the reader typed an ensemble ("Rick, Ilsa and Victor"),
 /// in the order typed, each once.

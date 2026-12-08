@@ -435,7 +435,13 @@ class _Avatar extends StatelessWidget {
     final covers = CoverScope.of(context);
     if (file.isEmpty || covers == null) return initial;
     return FutureBuilder<File?>(
-      future: covers.fileFor(file),
+      future: pictureFor(
+        covers,
+        file,
+        96,
+        96,
+        MediaQuery.devicePixelRatioOf(context),
+      ),
       builder: (context, snap) {
         final f = snap.data;
         if (f == null) return initial;

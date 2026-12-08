@@ -73,7 +73,13 @@ abstract interface class EditionStore {
   Future<Edition?> byRemote(String sourceId, String remoteId);
   Future<List<Edition>> forSource(String sourceId);
   Future<void> put(Edition e);
+
+  /// [put] for many, as one write: a mirror run's page of books.
+  Future<void> putAll(List<Edition> all);
   Future<void> remove(String sourceId, String remoteId);
+
+  /// [remove] for many, as one write.
+  Future<void> removeAll(List<Edition> all);
 
   /// Every work that has at least one edition of [type].
   Future<Set<int>> workIdsWith(EditionType type);
@@ -119,8 +125,22 @@ class MemoryEditionStore implements EditionStore {
       _editions[_key(e.sourceId, e.remoteId)] = e;
 
   @override
+  Future<void> putAll(List<Edition> all) async {
+    for (final e in all) {
+      await put(e);
+    }
+  }
+
+  @override
   Future<void> remove(String sourceId, String remoteId) async =>
       _editions.remove(_key(sourceId, remoteId));
+
+  @override
+  Future<void> removeAll(List<Edition> all) async {
+    for (final e in all) {
+      await remove(e.sourceId, e.remoteId);
+    }
+  }
 
   @override
   Future<Set<int>> workIdsWith(EditionType type) async => {
@@ -286,7 +306,13 @@ class SqliteEditionStore implements EditionStore {
   ];
 
   @override
-  Future<void> put(Edition e) => _db.insert('editions', {
+  Future<void> put(Edition e) => _db.insert(
+    'editions',
+    _row(e),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+
+  static Map<String, Object?> _row(Edition e) => {
     'source_id': e.sourceId,
     'remote_id': e.remoteId,
     'work_id': e.workId,
@@ -294,7 +320,35 @@ class SqliteEditionStore implements EditionStore {
     'state': e.state.name,
     'matched_by': e.matchedBy,
     'batch_id': e.batchId,
-  }, conflictAlgorithm: ConflictAlgorithm.replace);
+  };
+
+  @override
+  Future<void> putAll(List<Edition> all) async {
+    if (all.isEmpty) return;
+    final b = _db.batch();
+    for (final e in all) {
+      b.insert(
+        'editions',
+        _row(e),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await b.commit(noResult: true);
+  }
+
+  @override
+  Future<void> removeAll(List<Edition> all) async {
+    if (all.isEmpty) return;
+    final b = _db.batch();
+    for (final e in all) {
+      b.delete(
+        'editions',
+        where: 'source_id = ? AND remote_id = ?',
+        whereArgs: [e.sourceId, e.remoteId],
+      );
+    }
+    await b.commit(noResult: true);
+  }
 
   @override
   Future<void> remove(String sourceId, String remoteId) => _db.delete(

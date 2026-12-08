@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../api/capabilities.dart';
 import '../app_controller.dart';
 import '../harness/app_log.dart';
 import '../library/library_store.dart';
@@ -8,6 +9,7 @@ import '../listen/portion/quote_audio.dart';
 import '../listen/portion/quote_audio_waiting.dart';
 import 'board_sync.dart';
 import 'fingerprint.dart';
+import 'paged_writes.dart';
 import 'push_sync.dart' show PushRefusal;
 import '../l10n/l10n.dart';
 
@@ -109,6 +111,35 @@ class PullResult {
 
   int get brought =>
       worksAdded + quotesAdded + worksUpdated + quotesUpdated + boards;
+
+  /// This result and [later]'s together, as one run (the feed read before a push, then the sync after it): counts
+  /// added, the later's conflicts (it found them afresh) and its stop.
+  PullResult and(PullResult later) => PullResult(
+    worksAdded: worksAdded + later.worksAdded,
+    quotesAdded: quotesAdded + later.quotesAdded,
+    worksUpdated: worksUpdated + later.worksUpdated,
+    quotesUpdated: quotesUpdated + later.quotesUpdated,
+    worksSent: worksSent + later.worksSent,
+    quotesSent: quotesSent + later.quotesSent,
+    conflicts: [
+      ...conflicts.where(
+        (c) => !later.conflicts.any(
+          (l) => l.isWork == c.isWork && l.localId == c.localId,
+        ),
+      ),
+      ...later.conflicts,
+    ],
+    refused: [...refused, ...later.refused],
+    goneOnServer: goneOnServer + later.goneOnServer,
+    skipped: skipped + later.skipped,
+    deletedThere: deletedThere + later.deletedThere,
+    deletedHere: deletedHere + later.deletedHere,
+    relinked: relinked + later.relinked,
+    heldBack: heldBack + later.heldBack,
+    linked: linked + later.linked,
+    boards: boards + later.boards,
+    stoppedBy: later.stoppedBy,
+  );
   int get sent => worksSent + quotesSent;
 }
 
@@ -127,6 +158,116 @@ class _Fetched {
   _Fetched(this.works, this.quotes);
   final Map<Realm, List<Map<String, Object?>>> works;
   final Map<Realm, List<Map<String, Object?>>> quotes;
+}
+
+/// What one sync knows of the phone's library, read once at its start and kept up to date as it writes (ADR-0072).
+class _Run {
+  _Run(this.works, {required this.feed}) {
+    for (final w in works.values) {
+      if (w.serverId != null) {
+        workBySid[(realmOfKind(w.kind), w.serverId!)] = w;
+      } else {
+        // the phone's works never sent, indexed once: a server work finds its twin by a lookup, not a pass over them all
+        workTwins.add(w, realmOfKind(w.kind), w.title, w.creator);
+      }
+    }
+  }
+
+  /// Every work on the phone, by id.
+  final Map<int, Work> works;
+
+  /// Whether the rows come from the change feed, which can send one row twice in a run (a work again with each of its
+  /// quotes, a row changed while the phone was paging): what is written is then read back, so the second time sees it.
+  final bool feed;
+
+  /// Whether the feed was read from the start (a first sync, or after the server said to start again).
+  bool bootstrap = false;
+
+  final workBySid = <(Realm, int), Work>{};
+  final workTwins = WorkTwins<Work>();
+  final quoteBySid = <(Realm, int), Quote>{};
+  final quoteTwins = QuoteTwins<Quote>();
+
+  /// Every quote on the phone that is linked to the server, and every one linked by this sync, for [PullSync._gone].
+  final linked = <Quote>[];
+  List<WaitingAudio>? waiting;
+
+  /// The works and quotes a row of this sync was compared with, by their id here.
+  final decidedWorks = <int>{}, decidedQuotes = <int>{};
+
+  void putWork(Work w) {
+    works[w.id] = w;
+    if (w.serverId != null) workBySid[(realmOfKind(w.kind), w.serverId!)] = w;
+  }
+
+  void putQuote(Quote q) {
+    final sid = q.serverId;
+    if (sid == null) return;
+    quoteBySid[(realmOfQuote(q.workId == null ? null : works[q.workId]), sid)] =
+        q;
+  }
+}
+
+/// One page of `GET /sync/changes`: the changed rows of each kind, what was deleted, and where to ask from next.
+class _FeedPage {
+  _FeedPage(
+    this.books,
+    this.movies,
+    this.quotes,
+    this.boards,
+    this.deleted,
+    this.next,
+    this.more,
+  );
+
+  final List<Map<String, Object?>> books, movies, boards;
+
+  /// Highlights, film lines and standalone quotes, each with its realm.
+  final List<(Realm, Map<String, Object?>)> quotes;
+
+  /// (kind, id): book, movie, annotation, dialogue, utterance, board.
+  final List<(String, int)> deleted;
+  final String next;
+  final bool more;
+
+  /// Reads a page, or null for anything that is not one: every one of the seven lists must be there, with `next` and
+  /// `more`, so a page that lost a list is never read as "nothing changed".
+  static _FeedPage? parse(Object? json) {
+    if (json is! Map) return null;
+    const keys = [
+      'books',
+      'movies',
+      'annotations',
+      'dialogues',
+      'utterances',
+      'boards',
+      'deleted',
+    ];
+    if (keys.any((k) => json[k] is! List)) return null;
+    final next = json['next'], more = json['more'];
+    if (next is! String || next.isEmpty || more is! bool) return null;
+    List<Map<String, Object?>> rows(String key) => [
+      for (final x in json[key] as List)
+        if (x is Map && x['id'] is int) Map<String, Object?>.from(x),
+    ];
+    return _FeedPage(
+      rows('books'),
+      rows('movies'),
+      [
+        for (final r in rows('annotations')) (Realm.book, r),
+        for (final r in rows('dialogues')) (Realm.screen, r),
+        for (final r in rows('utterances')) (Realm.loose, r),
+      ],
+      rows('boards'),
+      [
+        for (final d in json['deleted'] as List)
+          if (d is Map && d['kind'] is String && d['id'] is int)
+            (d['kind'] as String, d['id'] as int),
+      ],
+      next,
+      more,
+    );
+  }
 }
 
 class _Put {
@@ -177,50 +318,69 @@ class PullSync {
 
   /// Runs a sync. A second call while one is running joins it rather than starting another, so the reader's tap
   /// and the automatic sync never run two at once.
-  Future<PullResult> sync() =>
-      _current ??= _sync().whenComplete(() => _current = null);
+  ///
+  /// [works] is the server's `/books` and `/movies` lists as a push made just before this read them
+  /// ([PushResult.serverWorks]): they are used instead of reading them again, unless a work deleted here goes to the
+  /// server first, which the lists would still hold.
+  ///
+  /// With a server that offers the change feed ([incremental]) the lists are not read: the sync reads what changed
+  /// since the last one ([ADR-0073](docs/wiki/ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md)), and [works] is
+  /// not needed.
+  Future<PullResult> sync({Map<Realm, List<Map<String, Object?>>>? works}) =>
+      _current ??= (incremental ? _changes() : _sync(works)).whenComplete(
+        () => _current = null,
+      );
 
-  Future<_Fetched?> _fetch() => _controller.withClient((c) async {
-    Future<List<Map<String, Object?>>> list(String path, String key) async {
-      final a = await c.getJson(path);
-      final l = a is Map ? a[key] : null;
-      if (l is! List) {
-        throw const ApiException(
-          ApiFailure.badResponse,
-          'not a list from the server',
+  Future<_Fetched?> _fetch(Map<Realm, List<Map<String, Object?>>>? works) =>
+      _controller.withClient((c) async {
+        Future<List<Map<String, Object?>>> list(String path, String key) async {
+          final a = await c.getJson(path);
+          final l = a is Map ? a[key] : null;
+          if (l is! List) {
+            throw const ApiException(
+              ApiFailure.badResponse,
+              'not a list from the server',
+            );
+          }
+          return [
+            for (final x in l)
+              if (x is Map && x['id'] is int) Map<String, Object?>.from(x),
+          ];
+        }
+
+        return _Fetched(
+          works ??
+              {
+                Realm.book: await list('/books', 'books'),
+                Realm.screen: await list('/movies', 'movies'),
+              },
+          {
+            Realm.book: await list('/annotations', 'annotations'),
+            Realm.screen: await list('/dialogues', 'dialogues'),
+            Realm.loose: await list('/quotes', 'utterances'),
+          },
         );
-      }
-      return [
-        for (final x in l)
-          if (x is Map && x['id'] is int) Map<String, Object?>.from(x),
-      ];
-    }
+      });
 
-    return _Fetched(
-      {
-        Realm.book: await list('/books', 'books'),
-        Realm.screen: await list('/movies', 'movies'),
-      },
-      {
-        Realm.book: await list('/annotations', 'annotations'),
-        Realm.screen: await list('/dialogues', 'dialogues'),
-        Realm.loose: await list('/quotes', 'utterances'),
-      },
-    );
-  });
-
-  Future<PullResult> _sync() async {
+  Future<PullResult> _sync(
+    Map<Realm, List<Map<String, Object?>>>? works,
+  ) async {
     if (!_controller.paired) {
       return const PullResult(stoppedBy: ApiFailure.unauthorised);
     }
     final t = _Tally();
     // What the reader deleted goes first, so the lists read next cannot bring it back.
-    await _sendDeletions(t);
+    final deletions = await _store.pendingDeletions();
+    // lists read before a work's delete went up would bring it back down: read again
+    if (deletions.any((d) => d.route == '/books' || d.route == '/movies')) {
+      works = null;
+    }
+    await _sendDeletions(deletions, t);
     if (t.stopped != null) return _finish(t);
     // Everything else is read before anything is changed, so a connection that fails half way changes nothing.
     final _Fetched? got;
     try {
-      got = await _fetch();
+      got = await _fetch(works);
     } on ApiException catch (e) {
       t.stopped = e.failure;
       return _finish(t);
@@ -229,20 +389,541 @@ class PullSync {
       t.stopped = ApiFailure.unauthorised;
       return _finish(t);
     }
-    _passFaces(got);
-    await _syncWorks(got, t);
-    if (t.stopped == null) await _syncQuotes(got, t);
+    _passFaces([for (final rows in got.quotes.values) ...rows]);
+    // The library is read once a sync: the works here (kept up to date as the sync writes them), the quotes at the
+    // start of their step. Every write goes a page at a time, each page one write that is not the reader's edit.
+    final run = _Run(Map.of((await _store.worksIndex()).byId), feed: false);
+    await _worksStep(
+      [
+        for (final realm in [Realm.book, Realm.screen])
+          for (final row in got.works[realm]!) (realm, row),
+      ],
+      t,
+      run,
+    );
+    if (t.stopped == null) {
+      await _readQuotes(run);
+      await _quotesStep(
+        [
+          for (final realm in Realm.values)
+            for (final row in got.quotes[realm]!) (realm, row),
+        ],
+        t,
+        run,
+      );
+    }
     if (t.stopped == null) await _syncBoards(got, t);
-    if (t.stopped == null) await _syncGone(got, t);
+    if (t.stopped == null) {
+      await _gone(
+        {
+          for (final r in [Realm.book, Realm.screen])
+            r: {for (final w in got.works[r]!) w['id']! as int},
+        },
+        {
+          for (final r in Realm.values)
+            r: {for (final q in got.quotes[r]!) q['id']! as int},
+        },
+        t,
+        run,
+      );
+    }
     return _finish(t);
   }
 
-  void _passFaces(_Fetched got) {
+  // ---- the change feed (ADR-0073) ---------------------------------------------------------------------------
+
+  /// Whether this sync reads the server's change feed instead of every list: the server offers the feed this app
+  /// speaks, and the phone is paired (the place in the feed is kept per server and account).
+  bool get incremental =>
+      serverHasIncrementalSync(_controller.check?.capabilities) &&
+      _controller.owner != null;
+
+  /// Brings the phone up to date with the change feed and does nothing else: what the reader deleted goes up, then
+  /// the pages are read and written. The automatic sync runs this before a push that has new works to send, so a work
+  /// the web made since the last sync is linked to the phone's copy of it rather than sent a second time (a full sync
+  /// read every list for that). Joins a sync already running.
+  Future<PullResult> catchUp() =>
+      _current ??= _changes(sendLocal: false)
+          .whenComplete(() => _current = null);
+
+  Future<PullResult> _changes({bool sendLocal = true}) async {
+    final owner = _controller.owner;
+    if (!_controller.paired || owner == null) {
+      return const PullResult(stoppedBy: ApiFailure.unauthorised);
+    }
+    final t = _Tally();
+    // What the reader deleted goes first, so the pages read next cannot bring it back; and a deleted board's quotes are
+    // moved on the server before the pages say where they are.
+    await _sendDeletions(await _store.pendingDeletions(), t);
+    if (t.stopped != null) return _finish(t);
+    final boards = BoardSync(_store, _controller, log: _log);
+    _addBoards(t, await boards.sendDeletions());
+    if (t.stopped != null) return _finish(t);
+    final run = await _feed(t, owner, boards);
+    if (run == null || t.stopped != null || !sendLocal) return _finish(t);
+    // What changed here and that no page brought the server's row for: sent, or offered as a conflict. After a read of
+    // the whole library there is none (every linked row came, and one that did not is gone).
+    if (!run.bootstrap) await _localEdits(t, run);
+    if (t.stopped == null) _addBoards(t, await boards.sendLocal());
+    if (t.stopped == null) {
+      _addBoards(t, await boards.filing(const [], unchangedWhenAbsent: true));
+    }
+    return _finish(t);
+  }
+
+  void _addBoards(_Tally t, BoardResult b, [String what = 'a board']) {
+    t.boards += b.changed;
+    for (final r in b.refused) {
+      t.refused.add(PushRefusal(what, r));
+    }
+    if (b.stoppedBy != null) t.stopped = b.stoppedBy;
+  }
+
+  /// Reads the feed from the kept place, a page at a time, writing each page before the next is asked for; the place
+  /// is kept after each page is written, so a sync that stops keeps every page before it and a crash reads one page
+  /// again (every row is written as an upsert, so twice is the same as once).
+  ///
+  /// With no place kept (the first sync with this server and account, or after the server said to start again) the feed
+  /// is the whole library, and the place is kept only once the last page is written: what the phone holds that no page
+  /// named is then gone from the server, and is removed as after a full read, with the same guard against a server that
+  /// looks wiped. A read of the whole library that stops is read again from the start next time, never continued, so
+  /// that step is never skipped.
+  ///
+  /// Returns null when it stopped ([t] says why).
+  Future<_Run?> _feed(_Tally t, String owner, BoardSync boards) async {
+    String? since = await _store.syncCursor(owner);
+    var bootstrap = since == null;
+    final run = _Run(Map.of((await _store.worksIndex()).byId), feed: true);
+    await _readQuotes(run);
+    final seenWorks = {Realm.book: <int>{}, Realm.screen: <int>{}};
+    final seenQuotes = {for (final r in Realm.values) r: <int>{}};
+    final seenBoards = <int>{};
+    var pages = 0;
+    while (true) {
+      final Object? got;
+      try {
+        final at = since;
+        got = await _controller.withClient<Object?>(
+          (c) => c.getJson(
+            at == null
+                ? '/sync/changes?limit=$syncPage'
+                : '/sync/changes?since=${Uri.encodeQueryComponent(at)}&limit=$syncPage',
+          ),
+        );
+      } on ApiException catch (e) {
+        t.stopped = e.failure;
+        return null;
+      }
+      if (got == null) {
+        t.stopped = ApiFailure.unauthorised;
+        return null;
+      }
+      if (got is Map && got['reset'] == true) {
+        // A place the server no longer honours (its library was restored, or the place is older than the deletions it
+        // keeps): forgotten, and the whole library read once. A read from the start is never told to start again.
+        if (bootstrap) {
+          t.stopped = ApiFailure.badResponse;
+          return null;
+        }
+        _log?.info(
+          'sync: the server asked for the whole library to be read again',
+        );
+        await _store.forgetSyncCursor();
+        since = null;
+        bootstrap = true;
+        continue;
+      }
+      final page = _FeedPage.parse(got);
+      if (page == null) {
+        t.stopped = ApiFailure.badResponse;
+        return null;
+      }
+      pages++;
+      await _page(page, t, run, boards);
+      if (t.stopped != null) return null;
+      if (bootstrap) {
+        for (final r in page.books) {
+          seenWorks[Realm.book]!.add(r['id']! as int);
+        }
+        for (final r in page.movies) {
+          seenWorks[Realm.screen]!.add(r['id']! as int);
+        }
+        for (final (realm, r) in page.quotes) {
+          seenQuotes[realm]!.add(r['id']! as int);
+        }
+        for (final r in page.boards) {
+          seenBoards.add(r['id']! as int);
+        }
+      }
+      since = page.next;
+      if (!bootstrap) await _store.setSyncCursor(owner, page.next);
+      if (!page.more) break;
+      // a breath between pages, so a frame can be drawn
+      await Future<void>.delayed(Duration.zero);
+    }
+    if (bootstrap) {
+      final heldBefore = t.heldBack;
+      await _gone(seenWorks, seenQuotes, t, run);
+      final missing = await boards.missing(seenBoards);
+      t.boards += missing.removed;
+      if (t.heldBack > heldBefore || missing.heldBack > 0) {
+        // The server looked wiped, so what it no longer has was kept here. No place is kept either: a place would make
+        // the next sync read only what changed after it, and the rows held back would never be looked at again. The
+        // next sync reads the whole library again and decides afresh.
+        _log?.info(
+          'sync: the server looked wiped; nothing removed, and the whole library is read again next time',
+        );
+      } else {
+        await _store.setSyncCursor(owner, since);
+      }
+    }
+    run.bootstrap = bootstrap;
+    _log?.info(
+      'sync: read $pages page${pages == 1 ? '' : 's'} of the change feed${bootstrap ? ', the whole library' : ''}',
+    );
+    return run;
+  }
+
+  /// Writes one page of the feed: its works, then its boards, then its quotes (a quote's work and board came on the same
+  /// page), then what it says was deleted, then where its standalone quotes are filed.
+  Future<void> _page(
+    _FeedPage page,
+    _Tally t,
+    _Run run,
+    BoardSync boards,
+  ) async {
+    _passFaces([for (final (_, r) in page.quotes) r]);
+    await _worksStep(
+      [
+        for (final r in page.books) (Realm.book, r),
+        for (final r in page.movies) (Realm.screen, r),
+      ],
+      t,
+      run,
+    );
+    if (t.stopped != null) return;
+    final goneBoards = [
+      for (final (kind, id) in page.deleted)
+        if (kind == 'board') id,
+    ];
+    if (page.boards.isNotEmpty || goneBoards.isNotEmpty) {
+      _addBoards(
+        t,
+        await _store.bulk(() => boards.applyPage(page.boards, goneBoards)),
+      );
+    }
+    await _quotesStep(page.quotes, t, run);
+    if (t.stopped != null) return;
+    await _deleted(page.deleted, t, run);
+    final loose = [
+      for (final (realm, r) in page.quotes)
+        if (realm == Realm.loose) r,
+    ];
+    if (loose.isNotEmpty) {
+      _addBoards(t, await boards.filing(loose), 'a quote\'s board');
+    }
+  }
+
+  /// What a page says the server deleted. A quote goes here if it was not changed here since they last agreed, and is
+  /// otherwise kept and sent again as new; a work goes when nothing is left under it. The server takes a work's quotes
+  /// with it, so a deleted work's quotes are settled with it, whichever page their own deletions come on. Ids the phone
+  /// never held are passed over. No wipe guard: these are deletions the server named, not rows that went missing.
+  Future<void> _deleted(List<(String, int)> gone, _Tally t, _Run run) async {
+    if (gone.isEmpty) return;
+    await _store.bulk(() async {
+      for (final (kind, id) in gone) {
+        final realm = switch (kind) {
+          'annotation' => Realm.book,
+          'dialogue' => Realm.screen,
+          'utterance' => Realm.loose,
+          _ => null,
+        };
+        if (realm == null) continue;
+        final held = run.quoteBySid.remove((realm, id));
+        if (held != null) await _goneQuote(held.id, realm, t);
+      }
+      Map<int, List<(Realm, int)>>? under;
+      for (final (kind, id) in gone) {
+        final realm = switch (kind) {
+          'book' => Realm.book,
+          'movie' => Realm.screen,
+          _ => null,
+        };
+        if (realm == null) continue;
+        final held = run.workBySid.remove((realm, id));
+        if (held == null) continue;
+        under ??= () {
+          final by = <int, List<(Realm, int)>>{};
+          for (final e in run.quoteBySid.entries) {
+            final w = e.value.workId;
+            if (w != null) by.putIfAbsent(w, () => []).add(e.key);
+          }
+          return by;
+        }();
+        for (final key in under[held.id] ?? const <(Realm, int)>[]) {
+          final q = run.quoteBySid.remove(key);
+          if (q != null) await _goneQuote(q.id, key.$1, t);
+        }
+        final w = await _store.work(held.id);
+        if (w == null) continue;
+        if (await _store.countQuotes(workId: w.id) == 0 &&
+            w.syncedHash != null &&
+            w.syncedHash == fingerprint(workFields(w))) {
+          await _store.dropWork(w.id);
+          run.works.remove(w.id);
+          t.deletedHere++;
+        } else {
+          await _store.unlinkWork(w.id);
+          run.works[w.id] = w.withServerId(null);
+          t.relinked++;
+        }
+      }
+    });
+  }
+
+  /// A quote the server no longer has: removed here when unchanged since they agreed, else kept and unlinked (sent
+  /// up again as new). Read afresh, so an edit made while the sync ran is not lost.
+  Future<void> _goneQuote(int id, Realm realm, _Tally t) async {
+    final q = await _store.quote(id);
+    if (q == null) return;
+    if (q.syncedHash != null &&
+        q.syncedHash == fingerprint(quoteFields(q, realm))) {
+      await _store.dropQuote(q.id);
+      t.deletedHere++;
+    } else {
+      await _store.unlinkQuote(q.id);
+      t.relinked++;
+    }
+  }
+
+  /// The works and quotes changed here since they last agreed with the server (or never agreed), that no page of this
+  /// sync brought: the server has not changed them since the last sync, so the feed will not send them, and each is
+  /// compared with the server's row read for it ([_serverRows]; a full read compared them with the lists). One that is
+  /// gone there is kept and sent as new. A book quote whose audio time the server is not known to hold is read the same
+  /// way, so the time goes up although nothing else changed (the full read sent it from the list).
+  Future<void> _localEdits(_Tally t, _Run run) async {
+    for (final realm in [Realm.book, Realm.screen]) {
+      final works = [
+        for (final w in run.works.values)
+          if (w.serverId != null &&
+              realmOfKind(w.kind) == realm &&
+              !run.decidedWorks.contains(w.id) &&
+              w.syncedHash != fingerprint(workFields(w)))
+            w,
+      ];
+      if (works.isEmpty) continue;
+      final rows = await _serverRows(
+        workRoute(realm),
+        realm == Realm.book ? 'books' : 'movies',
+        [for (final w in works) w.serverId!],
+        listed: run.workBySid.keys.where((k) => k.$1 == realm).length,
+        t: t,
+        one: (id) async {
+          try {
+            final got = await _get('${workRoute(realm)}/$id');
+            if (got is! Map || got['id'] != id) {
+              throw const ApiException(ApiFailure.badResponse);
+            }
+            return Map<String, Object?>.from(got);
+          } on ApiException catch (e) {
+            if (e.status == 404) return null;
+            rethrow;
+          }
+        },
+      );
+      if (rows == null) return;
+      for (final w in works) {
+        final row = rows[w.serverId!];
+        if (row == null) {
+          // gone there, and changed here: kept, and sent as new
+          await _store.bulk(() => _store.unlinkWork(w.id));
+          run.putWork(w.withServerId(null));
+          t.relinked++;
+          continue;
+        }
+        if (!await _settleWork(w, realm, row, t, run)) return;
+      }
+    }
+    final audioUnsent = serverHasQuoteAudio(_controller.check?.capabilities)
+        ? await _store.quotesAudioNotOnServer()
+        : const <int>{};
+    for (final realm in Realm.values) {
+      final quotes = [
+        for (final MapEntry(key: (r, _), value: q) in run.quoteBySid.entries)
+          if (r == realm &&
+              !run.decidedQuotes.contains(q.id) &&
+              (q.syncedHash != fingerprint(quoteFields(q, realm)) ||
+                  (realm == Realm.book && audioUnsent.contains(q.id))))
+            q,
+      ];
+      if (quotes.isEmpty) continue;
+      final key = _listKey(realm);
+      final rows = await _serverRows(
+        quoteRoute(realm),
+        key,
+        [for (final q in quotes) q.serverId!],
+        listed: run.quoteBySid.keys.where((k) => k.$1 == realm).length,
+        t: t,
+        // there is no GET of one quote on every route; the list's `?id=` is the one-row read
+        one: (id) async {
+          final got = await _get('${quoteRoute(realm)}?id=$id');
+          final l = got is Map ? got[key] : null;
+          if (l is! List) throw const ApiException(ApiFailure.badResponse);
+          // a server older than the filter answers the whole list: the row is picked out of it all the same
+          final row = l
+              .whereType<Map>()
+              .where((r) => r['id'] == id)
+              .firstOrNull;
+          return row == null ? null : Map<String, Object?>.from(row);
+        },
+      );
+      if (rows == null) return;
+      for (final q in quotes) {
+        final row = rows[q.serverId!];
+        if (row == null) {
+          await _store.bulk(() => _goneQuote(q.id, realm, t));
+          continue;
+        }
+        await _quotesStep([(realm, row)], t, run);
+        if (t.stopped != null) return;
+      }
+    }
+  }
+
+  /// Rows asked for by one call each, at most: past this many, the list is read instead when that takes fewer calls.
+  static const _oneByOne = 8;
+
+  /// The server's rows for [ids] on the list at [route] (whose rows are under [key]), by id; null for one that is gone.
+  /// Null altogether when the sync must stop ([t] says why).
+  ///
+  /// Each is read on its own ([one]) unless there are more than [_oneByOne] of them and reading the list a page at a
+  /// time takes under a third as many calls ([listed] is about how many rows the list holds: what the phone has linked
+  /// of it). The list's rows are the shape `?id=` answers with, so the result is the same either way. A row the pages
+  /// did not carry is read on its own before it is called gone: the list is in newest-first order, and a row deleted on
+  /// the web while the phone paged moves every later row up a place, so absence from the pages proves nothing.
+  Future<Map<int, Map<String, Object?>?>?> _serverRows(
+    String route,
+    String key,
+    List<int> ids, {
+    required int listed,
+    required _Tally t,
+    required Future<Map<String, Object?>?> Function(int id) one,
+  }) async {
+    final found = <int, Map<String, Object?>?>{};
+    final want = ids.toSet();
+    try {
+      final pages = (listed / listPage).ceil().clamp(1, 1 << 20);
+      if (want.length > _oneByOne && want.length > 3 * pages) {
+        for (var offset = 0; ; offset += listPage) {
+          final got = await _get('$route?limit=$listPage&offset=$offset');
+          final l = got is Map ? got[key] : null;
+          if (l is! List) throw const ApiException(ApiFailure.badResponse);
+          for (final r in l) {
+            if (r is Map && want.contains(r['id'])) {
+              found[r['id']! as int] = Map<String, Object?>.from(r);
+            }
+          }
+          if (l.length < listPage || found.length == want.length) break;
+        }
+      }
+      for (final id in want) {
+        if (!found.containsKey(id)) found[id] = await one(id);
+      }
+    } on ApiException catch (e) {
+      t.stopped = e.failure;
+      return null;
+    }
+    return found;
+  }
+
+  /// The size of a page of a list read by [_serverRows]: the most the server gives at once.
+  static const listPage = 1000;
+
+  /// One read, or an [ApiException] (unauthorised when the phone is no longer paired).
+  Future<Object?> _get(String path) async {
+    var answered = false;
+    final got = await _controller.withClient<Object?>((c) async {
+      final a = await c.getJson(path);
+      answered = true;
+      return a;
+    });
+    if (!answered) throw const ApiException(ApiFailure.unauthorised);
+    return got;
+  }
+
+  static String _listKey(Realm r) => switch (r) {
+    Realm.book => 'annotations',
+    Realm.screen => 'dialogues',
+    Realm.loose => 'utterances',
+  };
+
+  /// Compares one work changed here with the server's row for it, read on its own ([_localEdits]): sent, marked
+  /// agreed, or offered as a conflict. Only the fields that sync are read from the row (it is the work's own record,
+  /// not a list's row, so the shelf and the cover are left to the feed). False when the sync must stop.
+  Future<bool> _settleWork(
+    Work w,
+    Realm realm,
+    Map<String, Object?> row,
+    _Tally t,
+    _Run run,
+  ) async {
+    final sf = serverWorkFields(row, realm);
+    final sfp = fingerprint(sf);
+    final lf = workFields(w);
+    final lfp = fingerprint(lf);
+    switch (_decide(w.syncedHash, lfp, sfp)) {
+      case _Verdict.same:
+        await _store.bulk(() => _store.markWorkSynced(w.id, lfp));
+        run.putWork(w.withSyncedHash(lfp));
+      case _Verdict.pull:
+        run.putWork(await _applyWork(w, sf, sfp));
+        t.worksUpdated++;
+      case _Verdict.push:
+        final p = await _putWork(w, realm, w.serverId!);
+        if (p.ok) {
+          await _store.bulk(() => _store.markWorkSynced(w.id, lfp));
+          run.putWork(w.withSyncedHash(lfp));
+          t.worksSent++;
+          return true;
+        }
+        return _note(t, 'work ${w.id}', p);
+      case _Verdict.conflict:
+        t.conflicts.add(
+          SyncConflict(
+            isWork: true,
+            localId: w.id,
+            realm: realm,
+            serverId: w.serverId!,
+            title: w.title,
+            diffs: _diffs(lf, sf),
+            serverFields: sf,
+            serverRow: row,
+          ),
+        );
+    }
+    return true;
+  }
+
+  /// Every quote on the phone, read once a sync into [run]: those on the server by their id there, the rest indexed for
+  /// their twins.
+  Future<void> _readQuotes(_Run run) async {
+    for (final q in await _store.quotes()) {
+      if (q.serverId != null) {
+        run.putQuote(q);
+        run.linked.add(q);
+      } else {
+        run.quoteTwins.add(q, q.workId, q.text);
+      }
+    }
+    run.waiting = _waiting?.load();
+  }
+
+  void _passFaces(List<Map<String, Object?>> quoteRows) {
     final sink = onFaces;
     if (sink == null) return;
     final faces = <String, String>{};
-    for (final rows in got.quotes.values) {
-      for (final r in rows) {
+    {
+      for (final r in quoteRows) {
         final imgs = r['character_images'];
         if (imgs is! List) continue;
         for (final i in imgs) {
@@ -317,97 +998,105 @@ class PullSync {
 
   // ---- works --------------------------------------------------------------------------------------
 
-  Future<void> _syncWorks(_Fetched got, _Tally t) async {
-    final all = await _store.works();
-    final local = {
-      for (final w in all)
-        if (w.serverId != null) (realmOfKind(w.kind), w.serverId!): w,
-    };
-    final unlinked = [
-      for (final w in all)
-        if (w.serverId == null) w,
-    ];
-    for (final realm in [Realm.book, Realm.screen]) {
-      for (final row in got.works[realm]!) {
-        final id = row['id']! as int;
-        final sf = serverWorkFields(row, realm);
-        final sfp = fingerprint(sf);
-        var w = local[(realm, id)];
-        if (w == null) {
-          // A phone work never sent, that the server already has: the same work, not a second one.
-          final twin = unlinked
-              .where(
-                (u) =>
-                    realmOfKind(u.kind) == realm &&
-                    sameWork(
-                      u.title,
-                      u.creator,
-                      sf['title']! as String,
-                      sf['creator']! as String,
-                    ),
-              )
-              .firstOrNull;
-          if (twin != null) {
-            unlinked.remove(twin);
-            await _store.setWorkServerId(twin.id, id);
-            w = twin.withServerId(id);
-            t.linked++;
-          }
-        }
-        final cover = _coverOf(row, realm);
-        if (w == null) {
-          final adopted = await _store.adoptWork(_workDraft(sf, null), id, sfp);
-          if (cover.isNotEmpty) await _store.setWorkCover(adopted.id, cover);
-          await _keepShelf(adopted, row);
-          t.worksAdded++;
-          continue;
-        }
-        // A cover the phone holds and the server has none for (one fetched from Audiobookshelf, say) is kept: the
-        // server's "no cover" is not a removal, and taking it would blank the picture a moment after it arrived.
-        // A cover the reader removes through the app is cleared on the phone by that very action.
-        if (w.cover != cover && !(cover.isEmpty && w.cover.isNotEmpty)) {
-          await _store.setWorkCover(w.id, cover);
-        }
-        await _keepShelf(w, row);
-        final lf = workFields(w);
-        final lfp = fingerprint(lf);
-        switch (_decide(w.syncedHash, lfp, sfp)) {
-          case _Verdict.same:
-            if (w.syncedHash != lfp) await _store.markWorkSynced(w.id, lfp);
-          case _Verdict.pull:
-            await _applyWork(w, sf, sfp);
-            t.worksUpdated++;
-          case _Verdict.push:
-            final p = await _putWork(w, realm, id);
-            if (p.ok) {
-              await _store.markWorkSynced(w.id, lfp);
-              t.worksSent++;
-            } else if (!_note(t, 'work ${w.id}', p)) {
-              return;
-            }
-          case _Verdict.conflict:
-            t.conflicts.add(
-              SyncConflict(
-                isWork: true,
-                localId: w.id,
-                realm: realm,
-                serverId: id,
-                title: w.title,
-                diffs: _diffs(lf, sf),
-                serverFields: sf,
-                serverRow: row,
-              ),
-            );
+  /// Brings [rows] (the server's work rows, with their realm) into the phone's library; [run] is the library as this
+  /// sync knows it, and what this step writes is written into it too.
+  Future<void> _worksStep(
+    List<(Realm, Map<String, Object?>)> rows,
+    _Tally t,
+    _Run run,
+  ) async {
+    await pagedWrites(_store, rows, (e) async {
+      final (realm, row) = e;
+      final id = row['id']! as int;
+      final sf = serverWorkFields(row, realm);
+      final sfp = fingerprint(sf);
+      var w = run.workBySid[(realm, id)];
+      if (w == null) {
+        // A phone work never sent, that the server already has: the same work, not a second one.
+        final twin = run.workTwins.claim(
+          realm,
+          sf['title']! as String,
+          sf['creator']! as String,
+        );
+        if (twin != null) {
+          await _store.setWorkServerId(twin.id, id);
+          w = twin.withServerId(id);
+          run.putWork(w);
+          t.linked++;
         }
       }
-    }
+      final cover = _coverOf(row, realm);
+      if (w == null) {
+        final adopted = await _store.adoptWork(_workDraft(sf, null), id, sfp);
+        run.putWork(adopted);
+        if (cover.isNotEmpty) await _store.setWorkCover(adopted.id, cover);
+        await _keepShelf(adopted, row);
+        run.decidedWorks.add(adopted.id);
+        if (run.feed) await _reread(run, adopted.id);
+        t.worksAdded++;
+        return null;
+      }
+      run.decidedWorks.add(w.id);
+      // A cover the phone holds and the server has none for (one fetched from Audiobookshelf, say) is kept: the
+      // server's "no cover" is not a removal, and taking it would blank the picture a moment after it arrived.
+      // A cover the reader removes through the app is cleared on the phone by that very action.
+      if (w.cover != cover && !(cover.isEmpty && w.cover.isNotEmpty)) {
+        await _store.setWorkCover(w.id, cover);
+      }
+      await _keepShelf(w, row);
+      final lf = workFields(w);
+      final lfp = fingerprint(lf);
+      switch (_decide(w.syncedHash, lfp, sfp)) {
+        case _Verdict.same:
+          if (w.syncedHash != lfp) await _store.markWorkSynced(w.id, lfp);
+        case _Verdict.pull:
+          run.putWork(await _applyWork(w, sf, sfp));
+          t.worksUpdated++;
+        case _Verdict.push:
+          final phone = w;
+          if (run.feed) await _reread(run, phone.id);
+          return () async {
+            final p = await _putWork(phone, realm, id);
+            if (p.ok) {
+              await _store.markWorkSynced(phone.id, lfp);
+              if (run.feed) await _reread(run, phone.id);
+              t.worksSent++;
+              return true;
+            }
+            return _note(t, 'work ${phone.id}', p);
+          };
+        case _Verdict.conflict:
+          t.conflicts.add(
+            SyncConflict(
+              isWork: true,
+              localId: w.id,
+              realm: realm,
+              serverId: id,
+              title: w.title,
+              diffs: _diffs(lf, sf),
+              serverFields: sf,
+              serverRow: row,
+            ),
+          );
+      }
+      if (run.feed) await _reread(run, w.id);
+      return null;
+    });
+  }
+
+  /// Reads work [id] back into [run] after this sync wrote it: the feed can send the same work again in this run (with
+  /// each quote of it), and the second time must see what the first wrote.
+  Future<void> _reread(_Run run, int id) async {
+    final now = await _store.work(id);
+    if (now != null) run.putWork(now);
   }
 
   /// Where in the audiobook a book quote was said (ADR-0057), kept apart from the fingerprint so quotes made before it
   /// existed do not look changed. The server's value is taken when the phone has none; a bookmark quote that is
   /// waiting in Pending imports gets its value when the approved quote arrives; and a value only the phone has is sent up
-  /// by itself, with the server's own row otherwise as it is, so it can never carry a text change along. Returns false
-  /// when the sync must stop.
+  /// by itself, with the server's own row otherwise as it is, so it can never carry a text change along. Whether the
+  /// server holds a time is kept with the quote, from its row, so the change feed (which sends no row the server did
+  /// not change) still finds a time to send. Returns false when the sync must stop.
   Future<bool> _audioStep(
     Quote q,
     Realm realm,
@@ -417,12 +1106,28 @@ class PullSync {
     _Tally t, {
     bool send = true,
   }) async {
-    if (realm != Realm.book) return true;
+    final later = await _audioHere(q, realm, row, work, waiting, t, send: send);
+    return later == null || await later();
+  }
+
+  /// [_audioStep]'s writes on the phone, made now; the send to the server, when one is due, handed back to be made
+  /// once the page is written.
+  Future<Later?> _audioHere(
+    Quote q,
+    Realm realm,
+    Map row,
+    Work? work,
+    List<WaitingAudio>? waiting,
+    _Tally t, {
+    bool send = true,
+  }) async {
+    if (realm != Realm.book) return null;
     final theirs = QuoteAudio.fromJson(row['audio']);
     var mine = q.audio;
     if (mine == null && theirs != null) {
       await _store.setQuoteAudio(q.id, theirs);
-      return true;
+      await _store.setQuoteAudioOnServer(q.id, true);
+      return null;
     }
     if (mine == null && waiting != null && work != null) {
       final hit = waiting
@@ -435,19 +1140,23 @@ class PullSync {
         await _waiting?.remove(hit);
       }
     }
-    if (!send ||
-        mine == null ||
-        theirs != null ||
-        !serverHasQuoteAudio(_controller.check?.capabilities)) {
-      return true;
-    }
-    final p = await _write(
-      (c) => c.putJson('${quoteRoute(realm)}/${row['id']}', {
-        ...row,
-        'audio': mine!.toJson(),
-      }),
-    );
-    return p.ok || _note(t, 'quote ${q.id}', p);
+    if (mine == null) return null;
+    final speaks = serverHasQuoteAudio(_controller.check?.capabilities);
+    // what the server holds is what its row says; a time sent here is marked when the next sync reads the row back
+    await _store.setQuoteAudioOnServer(q.id, theirs != null);
+    if (!send || theirs != null || !speaks) return null;
+    final audio = mine;
+    return () async {
+      final p = await _write(
+        (c) => c.putJson('${quoteRoute(realm)}/${row['id']}', {
+          ...row,
+          'audio': audio.toJson(),
+        }),
+      );
+      // nothing is marked on success: the write puts the row in the change log, and the next sync reads it back with the
+      // time in it and marks it then (and if the time did not stick, sends it again)
+      return p.ok || _note(t, 'quote ${q.id}', p);
+    };
   }
 
   /// Keeps the shelf status and progress, and the genres, the server holds for a work (read-only here), so the
@@ -515,10 +1224,14 @@ class PullSync {
     );
   }
 
-  Future<void> _applyWork(Work w, Fields sf, String sfp) async {
-    await _store.updateWork(w.id, _workDraft(sf, w));
-    await _store.markWorkSynced(w.id, sfp);
-  }
+  /// Writes the server's version of a work over the phone's, as one write that is not the reader's edit; the work as
+  /// it now is.
+  Future<Work> _applyWork(Work w, Fields sf, String sfp) =>
+      _store.bulk(() async {
+        final now = await _store.updateWork(w.id, _workDraft(sf, w));
+        await _store.markWorkSynced(w.id, sfp);
+        return now.withSyncedHash(sfp);
+      });
 
   Future<_Put> _putWork(Work w, Realm realm, int serverId) => _write((c) async {
     final path = '${workRoute(realm)}/$serverId';
@@ -542,119 +1255,117 @@ class PullSync {
 
   // ---- quotes -------------------------------------------------------------------------------------
 
-  Future<void> _syncQuotes(_Fetched got, _Tally t) async {
-    final works = {for (final w in await _store.works()) w.id: w};
-    final localWork = {
-      for (final w in works.values)
-        if (w.serverId != null) (realmOfKind(w.kind), w.serverId!): w,
-    };
-    final allQuotes = await _store.quotes(limit: 1 << 30);
-    final local = {
-      for (final q in allQuotes)
-        if (q.serverId != null)
-          (
-            realmOfQuote(q.workId == null ? null : works[q.workId]),
-            q.serverId!,
-          ): q,
-    };
-    final unlinked = [
-      for (final q in allQuotes)
-        if (q.serverId == null) q,
-    ];
-    final waiting = _waiting?.load();
-    for (final realm in Realm.values) {
-      for (final row in got.quotes[realm]!) {
-        final id = row['id']! as int;
-        final sf = serverQuoteFields(row, realm);
-        final sfp = fingerprint(sf);
-        var q = local[(realm, id)];
-        if (q == null) {
-          final parent = _parent(row, realm);
-          final work = parent == null ? null : localWork[(realm, parent)];
-          if ((sf['text']! as String).isEmpty ||
-              (realm != Realm.loose && work == null)) {
-            t.skipped++;
-            continue;
-          }
-          // A phone quote never sent, that the server already has (same words, same work): the same quote.
-          final twin = unlinked
-              .where(
-                (u) =>
-                    u.workId == work?.id &&
-                    sameWords(u.text, sf['text']! as String),
-              )
-              .firstOrNull;
-          if (twin != null) {
-            unlinked.remove(twin);
-            await _store.setQuoteServerId(twin.id, id);
-            q = twin.withServerId(id);
-            t.linked++;
-          } else {
-            final adopted = await _store.adoptQuote(
-              _quoteDraft(sf, row, work?.id, null),
-              id,
-              sfp,
-            );
-            t.quotesAdded++;
-            if (!await _audioStep(adopted, realm, row, work, waiting, t)) {
-              return;
-            }
-            continue;
-          }
+  /// Brings [rows] (the server's quote rows, with their realm) into the phone's library, after the works step: a
+  /// quote hangs on its work's server id. [run] is the library as this sync knows it ([_readQuotes]), and what this
+  /// step writes is written into it too.
+  Future<void> _quotesStep(
+    List<(Realm, Map<String, Object?>)> rows,
+    _Tally t,
+    _Run run,
+  ) async {
+    final works = run.works;
+    final waiting = run.waiting;
+    await pagedWrites(_store, rows, (e) async {
+      final (realm, row) = e;
+      final id = row['id']! as int;
+      final sf = serverQuoteFields(row, realm);
+      final sfp = fingerprint(sf);
+      var q = run.quoteBySid[(realm, id)];
+      if (q == null) {
+        final parent = _parent(row, realm);
+        final work = parent == null ? null : run.workBySid[(realm, parent)];
+        if ((sf['text']! as String).isEmpty ||
+            (realm != Realm.loose && work == null)) {
+          t.skipped++;
+          return null;
         }
-        final lf = quoteFields(q, realm);
-        final lfp = fingerprint(lf);
-        // a push carries the audio time itself, and the row it was made from is out of date after it
-        var pushed = false;
-        switch (_decide(q.syncedHash, lfp, sfp)) {
-          case _Verdict.same:
-            if (q.syncedHash != lfp) await _store.markQuoteSynced(q.id, lfp);
-          case _Verdict.pull:
-            await _applyQuote(q, realm, sf, row, sfp);
-            t.quotesUpdated++;
-          case _Verdict.push:
-            final p = await _putQuote(q, realm, row);
-            if (p.ok) {
-              pushed = true;
-              await _store.markQuoteSynced(q.id, lfp);
-              t.quotesSent++;
-            } else if (!_note(t, 'quote ${q.id}', p)) {
-              return;
-            }
-          case _Verdict.conflict:
-            final text = q.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-            t.conflicts.add(
-              SyncConflict(
-                isWork: false,
-                localId: q.id,
-                realm: realm,
-                serverId: id,
-                title: text.length > 60 ? '${text.substring(0, 60)}…' : text,
-                diffs: _diffs(lf, sf),
-                serverFields: sf,
-                serverRow: row,
-              ),
-            );
-        }
-        if (!await _audioStep(
-          q,
-          realm,
-          row,
-          q.workId == null ? null : works[q.workId],
-          waiting,
-          t,
-          send: !pushed,
-        )) {
-          return;
+        // A phone quote never sent, that the server already has (same words, same work): the same quote.
+        final twin = run.quoteTwins.claim(work?.id, sf['text']! as String);
+        if (twin != null) {
+          await _store.setQuoteServerId(twin.id, id);
+          q = twin.withServerId(id);
+          run.putQuote(q);
+          run.linked.add(q);
+          t.linked++;
+        } else {
+          final adopted = await _store.adoptQuote(
+            _quoteDraft(sf, row, work?.id, null),
+            id,
+            sfp,
+          );
+          run.putQuote(adopted);
+          run.linked.add(adopted);
+          run.decidedQuotes.add(adopted.id);
+          t.quotesAdded++;
+          return _audioHere(adopted, realm, row, work, waiting, t);
         }
       }
-    }
+      run.decidedQuotes.add(q.id);
+      final lf = quoteFields(q, realm);
+      final lfp = fingerprint(lf);
+      final work = q.workId == null ? null : works[q.workId];
+      switch (_decide(q.syncedHash, lfp, sfp)) {
+        case _Verdict.same:
+          if (q.syncedHash != lfp) {
+            await _store.markQuoteSynced(q.id, lfp);
+            run.putQuote(q.withSyncedHash(lfp));
+          }
+        case _Verdict.pull:
+          await _applyQuote(q, realm, sf, row, sfp);
+          if (run.feed) {
+            final now = await _store.quote(q.id);
+            if (now != null) run.putQuote(now);
+          }
+          t.quotesUpdated++;
+        case _Verdict.push:
+          final phone = q;
+          return () async {
+            // a push carries the audio time itself, and the row it was made from is out of date after it
+            var pushed = false;
+            final p = await _putQuote(phone, realm, row);
+            if (p.ok) {
+              pushed = true;
+              await _store.markQuoteSynced(phone.id, lfp);
+              run.putQuote(phone.withSyncedHash(lfp));
+              t.quotesSent++;
+            } else if (!_note(t, 'quote ${phone.id}', p)) {
+              return false;
+            }
+            return _audioStep(
+              phone,
+              realm,
+              row,
+              work,
+              waiting,
+              t,
+              send: !pushed,
+            );
+          };
+        case _Verdict.conflict:
+          final text = q.text.trim().replaceAll(_spaces, ' ');
+          t.conflicts.add(
+            SyncConflict(
+              isWork: false,
+              localId: q.id,
+              realm: realm,
+              serverId: id,
+              title: text.length > 60 ? '${text.substring(0, 60)}…' : text,
+              diffs: _diffs(lf, sf),
+              serverFields: sf,
+              serverRow: row,
+            ),
+          );
+      }
+      return _audioHere(q, realm, row, work, waiting, t);
+    });
   }
+
+  static final _spaces = RegExp(r'\s+');
 
   /// Tells the server about what the reader deleted here. A 404 means it is gone already; a refusal is
   /// reported and the item may come back down on the pull that follows; anything else stops the sync.
-  Future<void> _sendDeletions(_Tally t) async {
-    for (final d in await _store.pendingDeletions()) {
+  Future<void> _sendDeletions(List<PendingDeletion> pending, _Tally t) async {
+    for (final d in pending) {
       // A board is deleted with the quotes moved first, which needs the server's board list (see BoardSync).
       if (d.route == '/boards') continue;
       final p = await _write((c) async {
@@ -675,36 +1386,37 @@ class PullSync {
     }
   }
 
-  /// Applies what was deleted on the server. A quote or work the server no longer lists is removed here only
+  /// Applies what was deleted on the server, after a read of the whole library (every list, or every page of the feed
+  /// from the start). A quote or work the server no longer lists is removed here only
   /// if it has not been changed here since they last agreed; otherwise it is kept and unlinked, so it goes up
   /// again as new. A work is removed only when no quote is left under it. And if so many are missing that the
   /// server looks wiped (ten or more, and over half of everything linked), nothing is removed: that is a
   /// restore or a mistake, not the reader deleting things.
-  Future<void> _syncGone(_Fetched got, _Tally t) async {
-    final workIds = {
-      for (final r in [Realm.book, Realm.screen])
-        r: {for (final w in got.works[r]!) w['id']! as int},
-    };
-    final quoteIds = {
-      for (final r in Realm.values)
-        r: {for (final q in got.quotes[r]!) q['id']! as int},
-    };
-    final works = {for (final w in await _store.works()) w.id: w};
-    final quotes = await _store.quotes(limit: 1 << 30);
-    final goneQuotes = <(Quote, Realm)>[];
+  ///
+  /// [workIds] and [quoteIds] are the server's ids that were read, by realm; [run] is what the sync already read and
+  /// wrote (every work by id; every linked quote), so nothing is read again to find what is gone; each one that is gone
+  /// is read afresh before it is removed, so an edit made while the sync ran is not lost.
+  Future<void> _gone(
+    Map<Realm, Set<int>> workIds,
+    Map<Realm, Set<int>> quoteIds,
+    _Tally t,
+    _Run run,
+  ) async {
+    final works = run.works;
+    final goneQuotes = <(int, Realm)>[];
     var linked = 0;
-    for (final q in quotes) {
+    for (final q in run.linked) {
       if (q.serverId == null) continue;
       linked++;
       final realm = realmOfQuote(q.workId == null ? null : works[q.workId]);
-      if (!quoteIds[realm]!.contains(q.serverId)) goneQuotes.add((q, realm));
+      if (!quoteIds[realm]!.contains(q.serverId)) goneQuotes.add((q.id, realm));
     }
-    final goneWorks = <Work>[];
+    final goneWorks = <int>[];
     for (final w in works.values) {
       if (w.serverId == null) continue;
       linked++;
       if (!workIds[realmOfKind(w.kind)]!.contains(w.serverId)) {
-        goneWorks.add(w);
+        goneWorks.add(w.id);
       }
     }
     final gone = goneQuotes.length + goneWorks.length;
@@ -713,19 +1425,17 @@ class PullSync {
       t.heldBack += gone;
       return;
     }
-    for (final (q, realm) in goneQuotes) {
-      if (q.syncedHash != null &&
-          q.syncedHash == fingerprint(quoteFields(q, realm))) {
-        await _store.dropQuote(q.id);
-        t.deletedHere++;
-      } else {
-        await _store.unlinkQuote(q.id);
-        t.relinked++;
-      }
-    }
-    for (final w in goneWorks) {
-      final left = await _store.quotes(workId: w.id, limit: 1);
-      if (left.isEmpty &&
+    await pagedWrites(_store, goneQuotes, (e) async {
+      final (id, realm) = e;
+      await _goneQuote(id, realm, t);
+      return null;
+    });
+    if (goneWorks.isEmpty) return;
+    final counts = await _store.quoteCounts();
+    await pagedWrites(_store, goneWorks, (id) async {
+      final w = await _store.work(id);
+      if (w == null) return null;
+      if ((counts[w.id] ?? 0) == 0 &&
           w.syncedHash != null &&
           w.syncedHash == fingerprint(workFields(w))) {
         await _store.dropWork(w.id);
@@ -734,7 +1444,8 @@ class PullSync {
         await _store.unlinkWork(w.id);
         t.relinked++;
       }
-    }
+      return null;
+    });
   }
 
   int? _parent(Map row, Realm realm) {
@@ -787,16 +1498,17 @@ class PullSync {
     );
   }
 
+  /// Writes the server's version of a quote over the phone's, as one write that is not the reader's edit.
   Future<void> _applyQuote(
     Quote q,
     Realm realm,
     Fields sf,
     Map row,
     String sfp,
-  ) async {
+  ) => _store.bulk(() async {
     await _store.updateQuote(q.id, _quoteDraft(sf, row, q.workId, q));
     await _store.markQuoteSynced(q.id, sfp);
-  }
+  });
 
   /// The server's own row with the phone's fields written over it, so a sticker or a chapter number the
   /// phone never held survives the edit.

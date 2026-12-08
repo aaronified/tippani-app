@@ -14,8 +14,9 @@ import 'package:flutter/physics.dart';
 /// * Setting [tab] (an arrow, a dot) slides to the page in 0.3 s. With the phone's reduce-motion setting on it switches
 ///   at once; a drag still tracks the finger.
 ///
-/// The page is [tab], an index into [children]. Every page stays built while another shows, so it keeps its scroll
-/// position.
+/// The page is [tab], an index into [children]. A page is built the first time it comes into view (shown, or slid
+/// partly into view by a drag), not before: a board never looked at never reads the library. Once built it stays
+/// built while another shows, so it keeps its scroll position.
 class SwipePager extends StatefulWidget {
   const SwipePager({
     super.key,
@@ -76,6 +77,9 @@ class _SwipePagerState extends State<SwipePager>
 
   /// The tab the pager is at or heading for.
   late int _at = widget.tab.value;
+
+  /// The pages that have been in view, and so are built (and stay built).
+  final _built = <int>{};
 
   /// The offset of the pages in px: page i is in view at i * [_w]. Only
   /// meaningful while [_moving].
@@ -342,16 +346,22 @@ class _SwipePagerState extends State<SwipePager>
   }
 
   /// Page [i] [x] px from the middle; fully out of view it is not drawn or
-  /// touched, but stays built.
-  Widget _page(int i, double x, Color background) => Offstage(
-    offstage: _w > 0 && x.abs() >= _w,
-    // Offstage alone leaves a hidden page's animations running.
-    child: TickerMode(
-      enabled: !(_w > 0 && x.abs() >= _w),
-      child: Transform.translate(
-        offset: Offset(x, 0),
-        child: ColoredBox(color: background, child: widget.children[i]),
+  /// touched, but stays built once it has been in view. One never in view is
+  /// not built at all.
+  Widget _page(int i, double x, Color background) {
+    final hidden = _w > 0 && x.abs() >= _w;
+    if (!hidden || i == _at) _built.add(i);
+    if (!_built.contains(i)) return const SizedBox.shrink();
+    return Offstage(
+      offstage: hidden,
+      // Offstage alone leaves a hidden page's animations running.
+      child: TickerMode(
+        enabled: !hidden,
+        child: Transform.translate(
+          offset: Offset(x, 0),
+          child: ColoredBox(color: background, child: widget.children[i]),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

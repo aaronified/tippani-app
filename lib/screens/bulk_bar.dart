@@ -534,9 +534,11 @@ class WorkBulkActions {
 
   Future<void> _delete(BuildContext context) async {
     final n = works.length;
+    // one count of every work's quotes, not every quote of each work read to be counted
+    final each = await store.quoteCounts();
     var quotes = 0;
     for (final w in works) {
-      quotes += (await store.quotes(workId: w.id, limit: 1 << 30)).length;
+      quotes += each[w.id] ?? 0;
     }
     if (!context.mounted) return;
     final sure = await showDialog<bool>(

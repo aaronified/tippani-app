@@ -1,5 +1,7 @@
 import 'package:tippani/library/search_match.dart' show workMatches;
+import 'package:tippani/library/works_index.dart';
 import 'package:tippani/search/search_terms.dart';
+import 'package:tippani/search/typo_correct.dart';
 
 import 'dart:async';
 
@@ -30,12 +32,104 @@ class MemoryLibrary implements LibraryStore {
   var _deletionId = 1;
   var _quiet = false;
   final _changes = StreamController<void>.broadcast(sync: true);
+  final _updates = StreamController<void>.broadcast(sync: true);
 
   @override
   Stream<void> get changes => _changes.stream;
 
+  @override
+  Stream<void> get updates => _updates.stream;
+
+  /// Every read a screen made of this library, by method, in order: what a test counts when it asks how many times
+  /// a screen loaded (`library.reads.where((r) => r == 'quotes')`), the way a reader would notice a slow screen.
+  final reads = <String>[];
+
+  /// While a [bulk] runs: whether it is the reader's edit, and whether anything was written.
+  ({bool edit, bool wrote})? _bulk;
+
   void _notify() {
-    if (!_quiet) _changes.add(null);
+    if (_quiet) return _wrote();
+    final b = _bulk;
+    if (b != null) {
+      _bulk = (edit: b.edit, wrote: true);
+      return;
+    }
+    _changes.add(null);
+    _updates.add(null);
+  }
+
+  /// A write that is not the reader's edit: noted for the end of a [bulk], silent outside one (as the store is).
+  void _wrote() {
+    final b = _bulk;
+    if (b != null) _bulk = (edit: b.edit, wrote: true);
+  }
+
+  @override
+  Future<T> bulk<T>(Future<T> Function() body, {bool edit = false}) async {
+    final outer = _bulk;
+    if (outer != null) {
+      if (edit) _bulk = (edit: true, wrote: outer.wrote);
+      return body();
+    }
+    // a failure takes back everything the body wrote, as the store's transaction does
+    final works = Map.of(_works), quotes = Map.of(_quotes);
+    final boards = Map.of(_boards), filed = Map.of(_filed);
+    final deletions = List.of(_deletions);
+    _bulk = (edit: edit, wrote: false);
+    try {
+      final r = await body();
+      final b = _bulk!;
+      _bulk = null;
+      if (b.wrote) {
+        if (b.edit) _changes.add(null);
+        _updates.add(null);
+      }
+      return r;
+    } catch (_) {
+      _bulk = null;
+      _works
+        ..clear()
+        ..addAll(works);
+      _quotes
+        ..clear()
+        ..addAll(quotes);
+      _boards
+        ..clear()
+        ..addAll(boards);
+      _filed
+        ..clear()
+        ..addAll(filed);
+      _deletions
+        ..clear()
+        ..addAll(deletions);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<WorksIndex> worksIndex() async {
+    reads.add('worksIndex');
+    return WorksIndex(await _sortedWorks());
+  }
+
+  Future<List<Work>> _sortedWorks() async => _works.values.toList()
+    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+
+  @override
+  Future<Map<WorkKind, ({int works, int quotes})>> kindCounts() async {
+    reads.add('kindCounts');
+    final works = <WorkKind, int>{}, quotes = <WorkKind, int>{};
+    for (final w in _works.values) {
+      works[w.kind] = (works[w.kind] ?? 0) + 1;
+    }
+    for (final q in _quotes.values) {
+      final w = _works[q.workId];
+      if (w != null) quotes[w.kind] = (quotes[w.kind] ?? 0) + 1;
+    }
+    return {
+      for (final k in {...works.keys, ...quotes.keys})
+        k: (works: works[k] ?? 0, quotes: quotes[k] ?? 0),
+    };
   }
 
   @override
@@ -59,7 +153,10 @@ class MemoryLibrary implements LibraryStore {
   }
 
   @override
-  Future<Work?> work(int id) async => _works[id];
+  Future<Work?> work(int id) async {
+    reads.add('work');
+    return _works[id];
+  }
 
   @override
   Future<Work> updateWork(int id, WorkDraft d) async {
@@ -105,34 +202,44 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> dropWork(int id) async {
+    _wrote();
     _works.remove(id);
     _quotes.removeWhere((_, q) => q.workId == id);
   }
 
   @override
-  Future<void> dropQuote(int id) async => _quotes.remove(id);
+  Future<void> dropQuote(int id) async {
+    _wrote();
+    _quotes.remove(id);
+  }
 
   @override
   Future<List<PendingDeletion>> pendingDeletions() async => List.of(_deletions);
 
   @override
-  Future<void> clearDeletion(int id) async =>
-      _deletions.removeWhere((d) => d.id == id);
+  Future<void> clearDeletion(int id) async {
+    _wrote();
+    _deletions.removeWhere((d) => d.id == id);
+  }
 
   @override
   Future<void> unlinkWork(int id) async {
+    _wrote();
     final w = _works[id];
     if (w != null) _works[id] = w.withServerId(null).withSyncedHash(null);
   }
 
   @override
   Future<void> unlinkQuote(int id) async {
+    _wrote();
     final q = _quotes[id];
     if (q != null) _quotes[id] = q.withServerId(null).withSyncedHash(null);
+    _audioOnServer.remove(id);
   }
 
   @override
   Future<List<Work>> works({WorkKind? kind, String query = ''}) async {
+    reads.add('works');
     return [
       for (final w in _works.values)
         if ((kind == null || w.kind == kind) &&
@@ -262,6 +369,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setQuoteAudio(int id, QuoteAudio audio) async {
+    _wrote();
     final q = _quotes[id];
     if (q == null) return;
     _quotes[id] = Quote(
@@ -298,11 +406,68 @@ class MemoryLibrary implements LibraryStore {
     int? boardId,
     bool unfiled = false,
     bool standalone = false,
-    int limit = 200,
+    DateTime? onThisDay,
+    int? limit,
     int offset = 0,
   }) async {
+    reads.add('quotes');
+    final all = _matching(
+      workId: workId,
+      query: query,
+      favouritesOnly: favouritesOnly,
+      tag: tag,
+      boardId: boardId,
+      unfiled: unfiled,
+      standalone: standalone,
+      onThisDay: onThisDay,
+    );
+    final page = all.skip(offset);
+    return (limit == null ? page : page.take(limit)).toList();
+  }
+
+  @override
+  Future<int> countQuotes({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+  }) async {
+    reads.add('countQuotes');
+    return _matching(
+      workId: workId,
+      query: query,
+      favouritesOnly: favouritesOnly,
+      tag: tag,
+      boardId: boardId,
+      unfiled: unfiled,
+      standalone: standalone,
+      onThisDay: onThisDay,
+    ).length;
+  }
+
+  List<Quote> _matching({
+    int? workId,
+    String query = '',
+    bool favouritesOnly = false,
+    String? tag,
+    int? boardId,
+    bool unfiled = false,
+    bool standalone = false,
+    DateTime? onThisDay,
+  }) {
     final terms = searchTerms(query);
+    final day = onThisDay?.toLocal();
     bool matches(Quote q) {
+      if (day != null) {
+        final n = q.notedAt.toLocal();
+        if (n.month != day.month || n.day != day.day || n.year == day.year) {
+          return false;
+        }
+      }
       if (workId != null && q.workId != workId) return false;
       if (standalone && q.workId != null) return false;
       if (favouritesOnly && !q.favorite) return false;
@@ -324,12 +489,56 @@ class MemoryLibrary implements LibraryStore {
       ], terms);
     }
 
-    final all = _quotes.values.where(matches).toList()
-      ..sort((a, b) {
-        final c = b.notedAt.compareTo(a.notedAt);
-        return c != 0 ? c : b.id.compareTo(a.id);
-      });
-    return all.skip(offset).take(limit).toList();
+    return _quotes.values.where(matches).toList()..sort((a, b) {
+      final c = b.notedAt.compareTo(a.notedAt);
+      return c != 0 ? c : b.id.compareTo(a.id);
+    });
+  }
+
+  @override
+  Future<List<Quote>> quotesByServerId(int serverId) async => [
+    for (final q in _quotes.values)
+      if (q.serverId == serverId) q,
+  ];
+
+  @override
+  Future<List<String>> speakers({int? workId}) async {
+    final seen = <String>{};
+    return [
+      for (final q in _matching(workId: workId))
+        if (q.speaker.isNotEmpty && seen.add(q.speaker)) q.speaker,
+    ];
+  }
+
+  @override
+  Future<List<String>> quoteLanguages() async => {
+    for (final q in _quotes.values)
+      if (q.language.isNotEmpty) q.language,
+  }.toList()..sort();
+
+  @override
+  Future<Map<String, int>> tagCounts() async {
+    final out = <String, int>{};
+    final spelling = <String, String>{};
+    for (final q in _quotes.values) {
+      for (final t in q.tags) {
+        final key = spelling.putIfAbsent(t.toLowerCase(), () => t);
+        out[key] = (out[key] ?? 0) + 1;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<SearchVocabularyIndex> typoVocabulary(
+    List<SearchTerm> terms, {
+    bool includeQuotes = true,
+  }) async {
+    reads.add('typoVocabulary');
+    return SearchVocabularyIndex.fromLibrary(
+      await _sortedWorks(),
+      includeQuotes ? _quotes.values : const <Quote>[],
+    );
   }
 
   @override
@@ -337,6 +546,16 @@ class MemoryLibrary implements LibraryStore {
     final all = {for (final q in _quotes.values) ...q.tags}.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return all;
+  }
+
+  @override
+  Future<Map<int, ({bool cover, bool details})>> worksLackingMetadata() async {
+    reads.add('worksLackingMetadata');
+    return {
+      for (final w in _works.values)
+        if (w.cover.isEmpty || w.details.isEmpty)
+          w.id: (cover: w.cover.isEmpty, details: w.details.isEmpty),
+    };
   }
 
   @override
@@ -371,12 +590,14 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setWorkServerId(int id, int serverId) async {
+    _wrote();
     final w = _works[id];
     if (w != null) _works[id] = w.withServerId(serverId);
   }
 
   @override
   Future<void> setQuoteServerId(int id, int serverId) async {
+    _wrote();
     final q = _quotes[id];
     if (q != null) _quotes[id] = q.withServerId(serverId);
   }
@@ -453,6 +674,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> linkBoard(int id, int serverId, String hash, Map row) async {
+    _wrote();
     final b = _boards[id];
     if (b != null) {
       _boards[id] = _board(b, serverId: serverId, hash: hash, row: row);
@@ -467,6 +689,7 @@ class MemoryLibrary implements LibraryStore {
     String hash,
     Map row,
   ) async {
+    _wrote();
     final b = Board(
       id: _nextBoard++,
       name: name,
@@ -487,6 +710,7 @@ class MemoryLibrary implements LibraryStore {
     String hash,
     Map row,
   ) async {
+    _wrote();
     final b = _boards[id];
     if (b != null) {
       _boards[id] = _board(
@@ -501,6 +725,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> unlinkBoard(int id) async {
+    _wrote();
     final b = _boards[id];
     if (b != null) {
       _boards[id] = Board(id: b.id, name: b.name, color: b.color);
@@ -509,6 +734,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> dropBoard(int id) async {
+    _wrote();
     _boards.remove(id);
     for (final q in _quotes.values.where((q) => q.boardId == id).toList()) {
       _quotes[q.id] = q.withBoard(null);
@@ -532,12 +758,14 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setQuoteBoard(int quoteId, int? boardId) async {
+    _wrote();
     final q = _quotes[quoteId];
     if (q != null) _quotes[quoteId] = q.withBoard(boardId);
   }
 
   @override
   Future<void> markQuoteFiled(int quoteId, int? serverBoard) async {
+    _wrote();
     _filed[quoteId] = serverBoard;
   }
 
@@ -575,6 +803,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setWorkDetails(int id, WorkDetails details) async {
+    _wrote();
     final w = _works[id];
     if (w != null) {
       _works[id] = w.withDetails(details.copyWith(rating: w.details.rating));
@@ -583,6 +812,7 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setWorkRating(int id, int halves) async {
+    _wrote();
     final w = _works[id];
     if (w != null) {
       _works[id] = w.withDetails(
@@ -593,18 +823,21 @@ class MemoryLibrary implements LibraryStore {
 
   @override
   Future<void> setWorkCover(int id, String name) async {
+    _wrote();
     final w = _works[id];
     if (w != null) _works[id] = w.withCover(name);
   }
 
   @override
   Future<void> markWorkSynced(int id, String hash) async {
+    _wrote();
     final w = _works[id];
     if (w != null) _works[id] = w.withSyncedHash(hash);
   }
 
   @override
   Future<void> markQuoteSynced(int id, String hash) async {
+    _wrote();
     final q = _quotes[id];
     if (q != null) _quotes[id] = q.withSyncedHash(hash);
   }
@@ -630,6 +863,36 @@ class MemoryLibrary implements LibraryStore {
     'version': SqliteLibraryStore.schemaVersion,
     'works': [for (final w in _works.values) w.toJson()],
     'quotes': [for (final q in _quotes.values) q.toJson()],
+  };
+
+  /// The incremental sync's kept place and whose it is (ADR-0073).
+  (String, String)? _cursor;
+
+  @override
+  Future<String?> syncCursor(String owner) async =>
+      _cursor?.$1 == owner ? _cursor!.$2 : null;
+
+  @override
+  Future<void> setSyncCursor(String owner, String cursor) async =>
+      _cursor = (owner, cursor);
+
+  @override
+  Future<void> forgetSyncCursor() async => _cursor = null;
+
+  /// The quotes whose audio time the server is known to hold.
+  final _audioOnServer = <int>{};
+
+  @override
+  Future<void> setQuoteAudioOnServer(int id, bool held) async =>
+      held ? _audioOnServer.add(id) : _audioOnServer.remove(id);
+
+  @override
+  Future<Set<int>> quotesAudioNotOnServer() async => {
+    for (final q in _quotes.values)
+      if (q.serverId != null &&
+          q.audio != null &&
+          !_audioOnServer.contains(q.id))
+        q.id,
   };
 
   @override

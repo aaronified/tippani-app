@@ -336,6 +336,15 @@ void main() {
         expect(find.byType(Image), findsOneWidget);
       });
 
+      testWidgets(
+        'the work page shows the cover as the server holds it, never a small copy',
+        (tester) async {
+          await open(tester, cover: name);
+          expect(source.asked, isNotEmpty);
+          expect(source.asked.toSet(), {'original'});
+        },
+      );
+
       testWidgets('a work with none shows no picture', (tester) async {
         await open(tester);
         expect(find.byType(Image), findsNothing);
@@ -381,14 +390,26 @@ void main() {
   });
 }
 
-class _Source implements CoverSource {
+class _Source extends CoverSource {
   _Source(this.file);
   final File? file;
   String? uploadName;
   int uploads = 0;
 
+  /// What each ask was for: `original`, or `tile <pixels>`.
+  final asked = <String>[];
+
   @override
-  Future<File?> fileFor(String name) async => file;
+  Future<File?> fileFor(String name) async {
+    asked.add('original');
+    return file;
+  }
+
+  @override
+  Future<File?> tileFor(String name, int pixels) async {
+    asked.add('tile $pixels');
+    return file;
+  }
 
   @override
   Future<String?> upload(Work work, Uint8List bytes, String fileName) async {

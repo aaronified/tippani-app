@@ -350,6 +350,11 @@ class Harness {
       missedCovers.clear();
       await covers.clear();
     });
+    // the sync's place in the last server's change log is not this pairing's (ADR-0073); the place is kept per server
+    // and account as well, so this is the second lock, not the only one
+    if (library != null) {
+      controller.offline.whenCleared.add(library.forgetSyncCursor);
+    }
     final directory = PairedPeopleDirectory(controller, covers);
     pull?.onFaces = directory.rememberFaces;
     final prefs = PairedPreferences(controller, settings);
@@ -359,7 +364,7 @@ class Harness {
       settings,
       lookup: library == null
           ? null
-          : (kind, id) => _passageOf(library, kind, id),
+          : (kind, id) => passageOf(library, kind, id),
       keepPicture: covers.keepLocal,
       discardPicture: covers.discard,
     );
@@ -698,13 +703,13 @@ class _NoPicker implements BackupPicker {
 
 /// What the phone knows about the quote the server calls [serverId] in its [kind] table, drawn the way an
 /// anthology's passage is, so one added with no server shows its words at once (ADR-0022).
-Future<Map<String, Object?>?> _passageOf(
+Future<Map<String, Object?>?> passageOf(
   LibraryStore library,
   String kind,
   int serverId,
 ) async {
-  for (final q in await library.quotes()) {
-    if (q.serverId != serverId) continue;
+  // looked up by the server's id: an anthology can hold a quote from any year, not only the newest few
+  for (final q in await library.quotesByServerId(serverId)) {
     final w = q.workId == null ? null : await library.work(q.workId!);
     if (entryKindOf(realmOfQuote(w)) != kind) continue;
     return {

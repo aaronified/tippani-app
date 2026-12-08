@@ -134,14 +134,20 @@ String fingerprint(Fields fields) {
   return h.toRadixString(16).padLeft(16, '0');
 }
 
-String _squash(String s) =>
-    s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+final _spaces = RegExp(r'\s+');
+
+/// [s] case and spacing aside: what [sameWork] and [sameWords] compare, and so the key a list of candidates is
+/// indexed by ([WorkTwins], [QuoteTwins]) to find the same matches without comparing every pair.
+String squash(String s) => s.trim().toLowerCase().replaceAll(_spaces, ' ');
+
+String _squash(String s) => squash(s);
 
 /// Two works (in the same realm) are taken for one when their titles read alike, case and spacing aside, and
 /// their creators agree or one side has none. Used to link a phone work that was never sent to the server's copy
 /// instead of bringing that copy down as a second one.
 bool sameWork(String titleA, String creatorA, String titleB, String creatorB) {
-  if (_squash(titleA).isEmpty || _squash(titleA) != _squash(titleB)) {
+  final t = _squash(titleA);
+  if (t.isEmpty || t != _squash(titleB)) {
     return false;
   }
   final a = _squash(creatorA), b = _squash(creatorB);
@@ -149,9 +155,61 @@ bool sameWork(String titleA, String creatorA, String titleB, String creatorB) {
 }
 
 /// Two quotes' words are the same, case and spacing aside.
-bool sameWords(String a, String b) =>
-    _squash(a).isNotEmpty && _squash(a) == _squash(b);
+bool sameWords(String a, String b) {
+  final s = _squash(a);
+  return s.isNotEmpty && s == _squash(b);
+}
 
 /// A short key for a quote's words, case and spacing aside, so a list can remember which words it means without
 /// keeping them.
 String wordsKey(String text) => fingerprint({'words': _squash(text)});
+
+/// Candidates for [sameWork], indexed once by realm and squashed title, so finding the one that matches is a lookup
+/// instead of a scan of every candidate: a thousand works never sent against a server of ten thousand is a thousand
+/// lookups, not ten million comparisons. [claim] gives exactly what scanning the candidates in [add]'s order for the
+/// first [sameWork] would, and takes it, so each candidate is matched once.
+class WorkTwins<T> {
+  final _by = <(Realm, String), List<(T, String)>>{};
+
+  /// Adds [item] (in the order a scan would meet it) with its realm, title and creator.
+  void add(T item, Realm realm, String title, String creator) {
+    final t = squash(title);
+    // a title that squashes to nothing matches nothing (see sameWork)
+    if (t.isEmpty) return;
+    _by.putIfAbsent((realm, t), () => []).add((item, squash(creator)));
+  }
+
+  /// The first candidate in [realm] that [sameWork] takes for the work called [title] by [creator], taken out of the
+  /// candidates; null when there is none.
+  T? claim(Realm realm, String title, String creator) {
+    final list = _by[(realm, squash(title))];
+    if (list == null) return null;
+    final c = squash(creator);
+    for (var i = 0; i < list.length; i++) {
+      final theirs = list[i].$2;
+      if (c.isEmpty || theirs.isEmpty || c == theirs) {
+        return list.removeAt(i).$1;
+      }
+    }
+    return null;
+  }
+}
+
+/// Candidates for [sameWords], indexed once by their work and squashed words (see [WorkTwins]).
+class QuoteTwins<T> {
+  final _by = <(int?, String), List<T>>{};
+
+  /// Adds [item] (in the order a scan would meet it) with its work and its words.
+  void add(T item, int? workId, String text) {
+    final s = squash(text);
+    if (s.isEmpty) return;
+    _by.putIfAbsent((workId, s), () => []).add(item);
+  }
+
+  /// The first candidate of [workId] whose words [sameWords] takes for [text], taken out of the candidates; null
+  /// when there is none.
+  T? claim(int? workId, String text) {
+    final list = _by[(workId, squash(text))];
+    return list == null || list.isEmpty ? null : list.removeAt(0);
+  }
+}
