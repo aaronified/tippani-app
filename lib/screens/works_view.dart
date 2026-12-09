@@ -12,10 +12,13 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/work_filters.dart';
 import '../library/work_stacks.dart';
 import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
+import 'status_bar.dart';
+import 'work_filter_ui.dart';
 import 'work_stack_view.dart';
 import 'shelf_card.dart';
 import '../widgets/check_item.dart';
@@ -58,6 +61,20 @@ enum WorkShelfFilter {
 
   const WorkShelfFilter(this.label);
   final String label;
+
+  /// What the reader chose here before the filters of ADR-0074, as a choice of states (kept so an old choice carries over).
+  WorkFilters get asFilters => switch (this) {
+    WorkShelfFilter.all => WorkFilters.none,
+    WorkShelfFilter.inProgress => const WorkFilters(states: {WorkState.active}),
+    WorkShelfFilter.notStarted => const WorkFilters(
+      states: {WorkState.notStarted},
+    ),
+    WorkShelfFilter.paused => const WorkFilters(states: {WorkState.paused}),
+    WorkShelfFilter.finished => const WorkFilters(states: {WorkState.finished}),
+    WorkShelfFilter.abandoned => const WorkFilters(
+      states: {WorkState.abandoned},
+    ),
+  };
 
   bool keeps(Work w) {
     final s = w.details.status;
@@ -238,7 +255,7 @@ class WorksView extends StatefulWidget {
 class _WorksViewState extends State<WorksView> {
   WorkSort _sort = WorkSort.title;
   WorkGroup _group = WorkGroup.none;
-  WorkShelfFilter _filter = WorkShelfFilter.all;
+  WorkFilters _filters = WorkFilters.none;
   bool _grid = false;
 
   /// Whether books of one series are gathered into a pile. Episodes of a show always are.
@@ -253,6 +270,10 @@ class _WorksViewState extends State<WorksView> {
   Set<int> _audio = const {};
   Set<int> _file = const {};
   Set<int> _video = const {};
+
+  /// The same three sets as the filters read them; a new one each time they are read again.
+  WorkFormSets _sets = WorkFormSets.none;
+  bool get _catalogue => widget.sectionKey == 'catalogue';
   EditionStore? _editions;
 
   /// The shelf worked out from [WorksView.works]: filtered, sorted, grouped and piled. Worked out again only when
@@ -273,13 +294,14 @@ class _WorksViewState extends State<WorksView> {
         identical(was.works, widget.works) &&
         was.sort == _sort &&
         was.group == _group &&
-        was.filter == _filter &&
+        was.filters == _filters &&
+        identical(was.sets, _sets) &&
         was.stack == _stackSeries &&
         was.loose == loose) {
       return was;
     }
     if (was == null || !identical(was.works, widget.works)) _tiles.clear();
-    final kept = widget.works.where(_filter.keeps).toList();
+    final kept = _filters.apply(widget.works, _sets);
     final groups = groupWorks(
       sortWorks(kept, _sort),
       _group,
@@ -290,7 +312,8 @@ class _WorksViewState extends State<WorksView> {
       works: widget.works,
       sort: _sort,
       group: _group,
-      filter: _filter,
+      filters: _filters,
+      sets: _sets,
       stack: _stackSeries,
       loose: loose,
       kept: kept.length,
@@ -375,6 +398,7 @@ class _WorksViewState extends State<WorksView> {
       _audio = audio;
       _file = file;
       _video = video;
+      _sets = WorkFormSets(audio: audio, file: file, video: video);
     });
   }
 
@@ -400,7 +424,15 @@ class _WorksViewState extends State<WorksView> {
       setState(() {
         _sort = pick(WorkSort.values, 'sort', WorkSort.title);
         _group = pick(WorkGroup.values, 'group', WorkGroup.none);
-        _filter = pick(WorkShelfFilter.values, 'filter', WorkShelfFilter.all);
+        // the filters of ADR-0074; a choice made on the old row of chips carries over as a choice of state
+        final kept = p.getString(_k('filters'));
+        _filters = kept != null
+            ? WorkFilters.decode(kept)
+            : pick(
+                WorkShelfFilter.values,
+                'filter',
+                WorkShelfFilter.all,
+              ).asFilters;
         _grid = p.getBool(_k('grid')) ?? false;
         _stackSeries = p.getBool(_k('stack')) ?? false;
         _columns = (p.getInt(_k('columns')) ?? 3).clamp(2, 4);
@@ -414,7 +446,9 @@ class _WorksViewState extends State<WorksView> {
   void _keep(String name, Object value) {
     final p = _p;
     if (p == null) return;
-    if (value is Enum) {
+    if (value is String) {
+      p.setString(_k(name), value);
+    } else if (value is Enum) {
       p.setString(_k(name), value.name);
     } else if (value is bool) {
       p.setBool(_k(name), value);
@@ -422,6 +456,21 @@ class _WorksViewState extends State<WorksView> {
       p.setInt(_k(name), value);
     }
   }
+
+  void _setFilters(WorkFilters f) {
+    setState(() => _filters = f);
+    _keep('filters', f.encode());
+  }
+
+  void _openSheet(WorkFacet? facet) => showWorkFilterSheet(
+    context,
+    works: widget.works,
+    sets: _sets,
+    filters: _filters,
+    catalogue: _catalogue,
+    onChanged: _setFilters,
+    focus: facet,
+  );
 
   String _heading(String key) {
     switch (_group) {
@@ -604,25 +653,19 @@ class _WorksViewState extends State<WorksView> {
               ],
             ),
           ),
-          const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 8,
-              children: [
-                for (final f in WorkShelfFilter.values)
-                  ChoiceChip(
-                    key: ValueKey('works-filter-${f.name}'),
-                    label: Text(context.tr(f.label)),
-                    selected: _filter == f,
-                    onSelected: (_) {
-                      setState(() => _filter = f);
-                      _keep('filter', f);
-                    },
-                  ),
-              ],
-            ),
+          const SizedBox(height: 8),
+          WorkLensRow(
+            catalogue: _catalogue,
+            filters: _filters,
+            onChanged: _setFilters,
           ),
+          const SizedBox(height: 8),
+          WorkFilterDock(
+            catalogue: _catalogue,
+            filters: _filters,
+            onOpen: _openSheet,
+          ),
+          const SizedBox(height: 4),
           if (_grid)
             Row(
               children: [
@@ -645,19 +688,12 @@ class _WorksViewState extends State<WorksView> {
                 ),
               ],
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-            child: Text(
-              shelf.kept == widget.works.length
-                  ? context.tr('identity.crumb.works.other', {'n': shelf.kept})
-                  : context.tr('app.works_view.n_of_total_works', {
-                      'n': shelf.kept,
-                      'total': widget.works.length,
-                    }),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+          WorkFilterStrip(
+            catalogue: _catalogue,
+            filters: _filters,
+            shown: shelf.kept,
+            total: widget.works.length,
+            onChanged: _setFilters,
           ),
         ],
       ),
@@ -679,10 +715,21 @@ class _WorksViewState extends State<WorksView> {
         if (empty) {
           return Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              context.tr('app.works_view.no_works_match_choose_all_to'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
+            child: Column(
+              spacing: 8,
+              children: [
+                Text(
+                  context.tr('app.filters.nothing_matches'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (!_filters.isEmpty)
+                  FilledButton.tonal(
+                    key: const ValueKey('works-empty-clear'),
+                    onPressed: () => _setFilters(WorkFilters.none),
+                    child: Text(context.tr('app.filters.clear_all')),
+                  ),
+              ],
             ),
           );
         }
@@ -732,7 +779,8 @@ class _Arrangement {
     required this.works,
     required this.sort,
     required this.group,
-    required this.filter,
+    required this.filters,
+    required this.sets,
     required this.stack,
     required this.loose,
     required this.kept,
@@ -742,7 +790,8 @@ class _Arrangement {
   final List<Work> works;
   final WorkSort sort;
   final WorkGroup group;
-  final WorkShelfFilter filter;
+  final WorkFilters filters;
+  final WorkFormSets sets;
   final bool stack, loose;
   final int kept;
   final List<({String key, int count, List<ShelfItem> items})> groups;
@@ -849,7 +898,9 @@ class _CoverLine extends StatelessWidget {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(10),
+                  ),
                   child: WorkCover(
                     work: work,
                     width: w,
@@ -877,33 +928,9 @@ class _CoverLine extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (work.details.status.isNotEmpty)
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        work.details.progress > 0 &&
-                                work.details.status != 'completed'
-                            ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                            : shelfStatusLabel(context, work.details.status),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall,
-                      ),
-                    ),
-                  ),
               ],
             ),
+            WorkStatusBar(work: work, width: w),
             const SizedBox(height: 6),
             matchText(
               context,
