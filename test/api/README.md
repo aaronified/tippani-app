@@ -2,6 +2,7 @@
 
 Tests for `lib/api`.
 
+- `grimmory_gateway_test.dart`: the Grimmory routes as the app calls them, through a mock HTTP client.
 - `abs_gateway_test.dart`: the Audiobookshelf routes as the app calls them, through a mock HTTP client.
 - `cache_first_test.dart`: a screen draws the kept copy first, then the server's answer.
 - `offline_cache_test.dart`: what the phone keeps of server answers.

@@ -21,8 +21,10 @@ import '../harness/harness.dart';
 import '../harness/log_screen.dart';
 import '../harness/server_log_screen.dart';
 import '../api/abs_gateway.dart';
+import '../api/grimmory_gateway.dart';
 import '../api/speech_models.dart';
 import 'abs_gateway_screen.dart';
+import 'grimmory_gateway_screen.dart';
 import 'speech_models_admin_screen.dart';
 import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
@@ -512,6 +514,16 @@ class SettingsScreen extends StatelessWidget {
             ),
             onTap: () =>
                 openAbsServerSettings(context, controller, harness.listen?.abs),
+          ),
+          ListTile(
+            leading: const Icon(Ti.books),
+            title: Text(context.tr('app.grimmory_gateway.title')),
+            subtitle: Text(
+              serverHasGrimmory(controller.check?.capabilities)
+                  ? context.tr('app.grimmory_gateway.row_subtitle')
+                  : context.tr('app.grimmory_gateway.too_old'),
+            ),
+            onTap: () => openGrimmorySettings(context, controller),
           ),
           ListTile(
             leading: const Icon(Ti.microphone),

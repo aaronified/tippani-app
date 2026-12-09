@@ -1,0 +1,18 @@
+# ADR-0076: The phone sets up the server's Grimmory in Settings, Server, Grimmory, with the rating scale and a switch for sending
+
+- **Status:** Accepted. The owner, 9 December 2026, approved the mockup ("The mockup is fine to build") and said "Grimmory has a 10 star rating scale". The server routes are [Tippani ADR-0955 to ADR-0958](https://github.com/aaronified/tippani/blob/main/docs/wiki/ADR-0955-A-First-Read-Only-Grimmory-Sync-With-Each-Book-S-File-Types.md); the screen follows the Audiobookshelf one ([ADR-0046](ADR-0046-The-Server-Holds-The-Audiobookshelf-Sign-In-And-Is-Set-Up-From-A-Settings-Screen.md)).
+
+## Decided
+
+1. **Settings > Server > Grimmory**, a screen of its own, beside the Audiobookshelf one. It is shown with the other server settings only for a paired phone. A server that does not list the feature `grimmory-sync` gets the row with the words "too old" and a screen that asks nothing.
+2. **The same shape as the Audiobookshelf screen.** Address, username and password with Connect (one attempt, the password cleared at once and never kept on the phone), a connected card with the last sync, the libraries to tick, Sync now, and Disconnect, which keeps every book, quote and rating. A saved sign-in that Grimmory no longer accepts shows the same screen with a plain warning and Sign in. Offline mode, an unreadable connection and every refusal are shown in the server's own words and stay on the screen. Nothing is greyed out while a request runs ([ADR-0041](ADR-0041-List-Actions-Never-Lock-The-Screen.md)).
+3. **Two ratings settings under the libraries.** A chooser for how many stars Grimmory counts to (Not set, 5 stars, 10 points) and a switch, "Send my ratings and reading state to Grimmory". Both change on the screen at once and go to the server in the background as `PATCH /integrations/grimmory` naming only what changed; the server's own words about them (`rating_words`, `push_words`) replace the local ones when its answer lands. A refusal stays on the screen in the server's words and the screen reads the server's state again, so the control never keeps a value the server does not hold.
+4. **The scale is the reader's to say, once, and the app does not say it for them.** The owner has said Grimmory counts to 10, so the line under the chooser says that half stars map one to one onto 1 to 10 (four and a half stars is 9). The server's default stays "Not set" until the reader presses 10 points, because that press is the reader's consent to change what every linked book inherits and what is sent. Until then the screen says that Grimmory's public rating is shown as the inherited one and nothing is sent back.
+5. **The last sync's words stay on the card**, including why sending was switched off, because the server records a refused write as a finished sync with the reason in its message. A sync that failed says "did not finish" with the reason, in the error colour.
+6. **The text says that an audiobook rating stays in Tippani**, since Audiobookshelf has nowhere to keep one ([Tippani ADR-0956](https://github.com/aaronified/tippani/blob/main/docs/wiki/ADR-0956-A-Work-Has-Two-Own-Ratings-One-For-The-Book-And-One-For-The-Audiobook.md)).
+
+## What it costs
+
+- It reads and writes nothing the phone did not already read: no new local storage, no schema step.
+- It needs the server release that has the Grimmory routes (feature `grimmory-sync`, API revision 21, and revision 22 for the ratings settings); an older server shows the "too old" words.
+- The Bengali strings are written and not reviewed. The sign-in and the status shapes are as the server wrote them and were not run against a real Grimmory.
