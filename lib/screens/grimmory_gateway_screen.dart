@@ -64,6 +64,15 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   final _address = TextEditingController();
   final _user = TextEditingController();
   final _password = TextEditingController();
+
+  // The database setup (ADR-0077): the same questions an arr app asks for a database, all in sight. The address starts as the
+  // host of the Grimmory address (a guess to edit), the port and the name as the usual 3306 and grimmory; the administrator
+  // login goes to the server once and is cleared from the field the moment it is pressed.
+  final _dbHost = TextEditingController();
+  final _dbPort = TextEditingController(text: '$grimmoryDatabasePort');
+  final _dbName = TextEditingController(text: grimmoryDatabaseName);
+  final _dbAdminUser = TextEditingController();
+  final _dbAdminPassword = TextEditingController();
   late final BackgroundQueue _queue;
 
   GrimmoryConnection? _status;
@@ -72,6 +81,16 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   bool _loading = true;
   bool _connecting = false;
   bool _disconnecting = false;
+
+  /// A setup request is running: the screen says so and stays usable.
+  bool _dbBusy = false;
+
+  /// Under the setup form: why the server turned the request down before trying (a missing field), or why it could not be
+  /// asked at all. A failed setup's own words are the status's, and stay there.
+  String? _dbProblem;
+
+  /// One sentence on what the last turn-off did to the read-only login, kept until the next action.
+  String? _dbNote;
 
   /// The server's words when the connection could not be read.
   String? _loadProblem;
@@ -102,6 +121,11 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     _address.dispose();
     _user.dispose();
     _password.dispose();
+    _dbHost.dispose();
+    _dbPort.dispose();
+    _dbName.dispose();
+    _dbAdminUser.dispose();
+    _dbAdminPassword.dispose();
     super.dispose();
   }
 
@@ -119,6 +143,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       final s = await widget.call((a) => a.status());
       if (!mounted) return;
       _fillForm(s);
+      _guessDatabaseHost(s);
       setState(() => _status = s);
       await _readLibraries(s);
       if (!mounted) return;
@@ -131,6 +156,14 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             ? e.detail.trim()
             : context.tr('app.grimmory_gateway.cannot_read');
       });
+    }
+  }
+
+  /// The database address starts as the host of the Grimmory address the reader connected with: a guess, in the field to be
+  /// edited, since Grimmory and its database are often on one machine. Never replaces what the reader typed.
+  void _guessDatabaseHost(GrimmoryConnection s) {
+    if (_dbHost.text.isEmpty && s.address.isNotEmpty) {
+      _dbHost.text = _host(s.address);
     }
   }
 
@@ -194,6 +227,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       );
       if (!mounted) return;
       _password.clear();
+      _guessDatabaseHost(s);
       setState(() => _status = s);
       await _readLibraries(s);
     } on Object catch (e) {
@@ -211,7 +245,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     final was = _status;
     setState(() => _message = null);
     try {
-      await widget.call((a) => a.disconnect());
+      // the server's words about the read-only login it leaves in Grimmory's database, when there is one
+      final left = await widget.call((a) => a.disconnect());
       if (!mounted) return;
       if (was != null) {
         _address.text = was.address;
@@ -221,6 +256,11 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         _status = GrimmoryConnection.fromJson({'connected': false});
         _libraries = const [];
         _chosen = {};
+        _dbNote = null;
+        if (left.isNotEmpty) {
+          _message = left;
+          _messageIsProblem = false;
+        }
       });
     } on Object catch (e) {
       if (!mounted) return;
@@ -228,6 +268,95 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     } finally {
       _disconnecting = false;
     }
+  }
+
+  /// Sets up the read-only login on Grimmory's database. The administrator password is cleared from its field before the
+  /// request goes out and is never held in state, so a failed try leaves the field empty and nothing here can show it.
+  Future<void> _setUpDatabase() async {
+    if (_dbBusy) return;
+    final host = _dbHost.text.trim();
+    final port = int.tryParse(_dbPort.text.trim()) ?? grimmoryDatabasePort;
+    final name = _dbName.text.trim().isEmpty
+        ? grimmoryDatabaseName
+        : _dbName.text.trim();
+    final admin = _dbAdminUser.text.trim();
+    final password = _dbAdminPassword.text;
+    _dbAdminPassword.clear();
+    setState(() {
+      _dbBusy = true;
+      _dbProblem = null;
+      _dbNote = null;
+    });
+    try {
+      final s = await widget.call(
+        (a) => a.setUpDatabase(
+          host: host,
+          port: port,
+          name: name,
+          adminUser: admin,
+          adminPassword: password,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _status = s);
+    } on Object catch (e) {
+      if (!mounted) return;
+      // A setup the server tried and could not do is on the status in its words (db_state failed): read it back. A request
+      // it refused before trying, or could not be asked at all, is said under the form.
+      await _refresh();
+      if (!mounted) return;
+      if (_status?.dbState != grimmoryDbFailed) {
+        setState(() => _dbProblem = _words(e));
+      }
+    } finally {
+      if (mounted) setState(() => _dbBusy = false);
+    }
+  }
+
+  /// Stops reading the database. With [adminUser] the server also removes its login from the database; without it the login
+  /// stays there and the server's words say how to remove it. Also dismisses a failed setup's message.
+  Future<void> _turnOffDatabase({
+    String? adminUser,
+    String? adminPassword,
+  }) async {
+    setState(() {
+      _dbProblem = null;
+      _dbNote = null;
+    });
+    try {
+      final s = await widget.call(
+        (a) => a.turnOffDatabase(
+          adminUser: adminUser,
+          adminPassword: adminPassword,
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        if (s != null) _status = s;
+        if (s != null && s.words.isNotEmpty) _dbNote = s.words;
+      });
+      if (s == null) await _refresh();
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _dbProblem = _words(e));
+    }
+  }
+
+  void _dismissDatabase() => _turnOffDatabase();
+
+  /// "Turn off": the two ways, with the administrator login asked for only when the login is to be removed.
+  Future<void> _askTurnOff(GrimmoryConnection s) async {
+    final r = await showModalBottomSheet<_TurnOffResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) =>
+          _TurnOffSheet(dbUser: s.dbUser, adminUser: _dbAdminUser.text),
+    );
+    if (r == null || !mounted) return;
+    await _turnOffDatabase(
+      adminUser: r.remove ? r.user : null,
+      adminPassword: r.remove ? r.password : null,
+    );
   }
 
   void _toggle(GrimmoryLibraryChoice l, bool on) {
@@ -408,6 +537,14 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           ),
         ),
       ),
+      // what a disconnect left behind in Grimmory's database, in the server's words
+      if (_message != null) ...[
+        const SizedBox(height: 12),
+        Text(
+          _message!,
+          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
+        ),
+      ],
     ];
   }
 
@@ -510,6 +647,15 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       ),
       const SizedBox(height: 8),
       Text(context.tr('app.grimmory_gateway.disconnect_note')),
+      if (s.dbState == grimmoryDbReady && s.dbUser.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            context.tr('app.grimmory_gateway.disconnect_db_note', {
+              'user': s.dbUser,
+            }),
+          ),
+        ),
       if (_message != null) ...[
         const SizedBox(height: 12),
         Text(
@@ -519,6 +665,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       ],
       const SizedBox(height: 24),
       ..._ratings(context, s),
+      if (serverHasGrimmoryDatabase(widget.capabilities)) ...[
+        const SizedBox(height: 24),
+        ..._database(context, s),
+      ],
     ];
   }
 
@@ -577,5 +727,323 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         style: theme.textTheme.bodySmall,
       ),
     ];
+  }
+
+  /// The questions an arr app asks for a database, all in sight: the address, the port, the name, and the administrator login
+  /// used once, with the Set up button (ADR-0077).
+  List<Widget> _dbForm(BuildContext context, {required String button}) {
+    return [
+      TextField(
+        controller: _dbHost,
+        keyboardType: TextInputType.url,
+        textCapitalization: TextCapitalization.none,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: context.tr('app.grimmory_gateway.db_host'),
+          helperText: context.tr('app.grimmory_gateway.db_host_help'),
+          helperMaxLines: 4,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: TextField(
+              controller: _dbPort,
+              keyboardType: TextInputType.number,
+              textCapitalization: TextCapitalization.none,
+              decoration: InputDecoration(
+                labelText: context.tr('app.grimmory_gateway.db_port'),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _dbName,
+              textCapitalization: TextCapitalization.none,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: context.tr('app.grimmory_gateway.db_name'),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _dbAdminUser,
+        textCapitalization: TextCapitalization.none,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: context.tr('app.grimmory_gateway.db_admin_user'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _dbAdminPassword,
+        obscureText: true,
+        textCapitalization: TextCapitalization.none,
+        autocorrect: false,
+        enableSuggestions: false,
+        onSubmitted: (_) => _setUpDatabase(),
+        decoration: InputDecoration(
+          labelText: context.tr('app.grimmory_gateway.db_admin_password'),
+          errorText: _dbProblem,
+          errorMaxLines: 6,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          FilledButton(onPressed: _setUpDatabase, child: Text(button)),
+          if (_status?.dbState == grimmoryDbFailed)
+            OutlinedButton(
+              onPressed: _dismissDatabase,
+              child: Text(context.tr('app.grimmory_gateway.db_dismiss')),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  /// "Faster reading (optional)": reading Grimmory's database through a login that can only read, which the server makes
+  /// itself from an administrator login given once (ADR-0077, Tippani ADR-0964). Not set up, setting up, ready, failed.
+  List<Widget> _database(BuildContext context, GrimmoryConnection s) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ready = s.dbState == grimmoryDbReady;
+    final failed = s.dbState == grimmoryDbFailed;
+    return [
+      Text(
+        context.tr('app.grimmory_gateway.db_title'),
+        style: theme.textTheme.titleSmall,
+      ),
+      const SizedBox(height: 8),
+      if (_dbBusy) ...[
+        Text(context.tr('app.grimmory_gateway.db_setting_up')),
+        const SizedBox(height: 4),
+        Text(
+          context.tr('app.grimmory_gateway.db_cleared'),
+          style: theme.textTheme.bodySmall,
+        ),
+      ] else if (ready) ...[
+        SurfaceCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      context.tr('app.grimmory_gateway.db_ready'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.tr('app.grimmory_gateway.db_ready_title'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('app.grimmory_gateway.db_as', {
+                    'user': s.dbUser,
+                    'where': '${s.dbHost}:${s.dbPort}/${s.dbName}',
+                  }),
+                ),
+                if (s.dbWords.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(s.dbWords),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            onPressed: () => _askTurnOff(s),
+            child: Text(context.tr('app.grimmory_gateway.db_turn_off')),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.tr('app.grimmory_gateway.db_still_api'),
+          style: theme.textTheme.bodySmall,
+        ),
+      ] else ...[
+        if (failed && s.dbWords.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(s.dbWords, style: TextStyle(color: scheme.error)),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(context.tr('app.grimmory_gateway.db_intro')),
+          ),
+        ..._dbForm(
+          context,
+          button: context.tr(
+            failed
+                ? 'app.grimmory_gateway.db_try_again'
+                : 'app.grimmory_gateway.db_set_up',
+          ),
+        ),
+      ],
+      if (_dbNote != null) ...[const SizedBox(height: 12), Text(_dbNote!)],
+      if (_dbProblem != null && (ready || _dbBusy)) ...[
+        const SizedBox(height: 12),
+        Text(_dbProblem!, style: TextStyle(color: scheme.error)),
+      ],
+    ];
+  }
+}
+
+/// What the turn-off sheet answers: whether to remove the login too, and the administrator login to do it with.
+class _TurnOffResult {
+  const _TurnOffResult(this.remove, this.user, this.password);
+
+  final bool remove;
+  final String user;
+  final String password;
+}
+
+/// The sheet behind "Turn off": remove the read-only login (which asks for the administrator login once more) or turn
+/// off only (the login stays in the database and the server's words say how to remove it). It owns its fields, and the
+/// password in it is never kept past the answer.
+class _TurnOffSheet extends StatefulWidget {
+  const _TurnOffSheet({required this.dbUser, required this.adminUser});
+
+  final String dbUser;
+  final String adminUser;
+
+  @override
+  State<_TurnOffSheet> createState() => _TurnOffSheetState();
+}
+
+class _TurnOffSheetState extends State<_TurnOffSheet> {
+  late final _user = TextEditingController(text: widget.adminUser);
+  final _password = TextEditingController();
+  bool _remove = true;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr('app.grimmory_gateway.db_off_title'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            RadioGroup<bool>(
+              groupValue: _remove,
+              onChanged: (v) => setState(() => _remove = v ?? true),
+              child: Column(
+                children: [
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    value: true,
+                    title: Text(
+                      context.tr('app.grimmory_gateway.db_off_remove'),
+                    ),
+                    subtitle: Text(
+                      context.tr('app.grimmory_gateway.db_off_remove_note', {
+                        'user': widget.dbUser,
+                      }),
+                    ),
+                  ),
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    value: false,
+                    title: Text(context.tr('app.grimmory_gateway.db_off_only')),
+                    subtitle: Text(
+                      context.tr('app.grimmory_gateway.db_off_only_note', {
+                        'user': widget.dbUser,
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_remove) ...[
+              TextField(
+                controller: _user,
+                textCapitalization: TextCapitalization.none,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: context.tr('app.grimmory_gateway.db_admin_user'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _password,
+                obscureText: true,
+                textCapitalization: TextCapitalization.none,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'app.grimmory_gateway.db_admin_password',
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              children: [
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _TurnOffResult(_remove, _user.text.trim(), _password.text),
+                  ),
+                  child: Text(
+                    context.tr('app.grimmory_gateway.db_off_confirm'),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.tr('app.grimmory_gateway.db_off_cancel')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

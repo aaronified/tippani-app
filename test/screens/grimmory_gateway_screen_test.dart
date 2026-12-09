@@ -22,6 +22,16 @@ class _Server {
   ];
   final seen = <String>[];
 
+  /// While set, a database setup is refused in these words, and the status says `failed` in them (as the server does).
+  String? dbFails;
+
+  static const dbReadyWords =
+      "Grimmory's database at db.example.org:3306 is read as the read-only user tippani_ro. Anything sent back to Grimmory still goes through its API.";
+  static const dbLeftWords =
+      "Tippani no longer uses a database login. The read-only user tippani_ro@172.18.0.% is still in your database; remove it with DROP USER 'tippani_ro'@'172.18.0.%';";
+  static const dbRemovedWords =
+      'The read-only user tippani_ro@172.18.0.% was removed from your database.';
+
   /// The next request to this route answers with this refusal.
   final refuse = <String, (int, String)>{};
 
@@ -66,8 +76,40 @@ class _Server {
         };
         return _json(status);
       case 'DELETE /integrations/grimmory':
+        final left = status['db_state'] == 'ready';
         status = {'connected': false};
-        return http.Response('', 204);
+        return left
+            ? _json({...status, 'db_words': dbLeftWords})
+            : http.Response('', 204);
+      case 'PUT /integrations/grimmory/database':
+        final b = jsonDecode(req.body) as Map;
+        final fail = dbFails;
+        if (fail != null) {
+          status = {...status, 'db_state': 'failed', 'db_words': fail};
+          return _json({'error': fail}, 502);
+        }
+        status = {
+          ...status,
+          'db_state': 'ready',
+          'db_words': dbReadyWords,
+          'db_host': b['host'],
+          'db_port': b['port'],
+          'db_name': b['name'],
+          'db_user': 'tippani_ro',
+        };
+        return _json(status);
+      case 'DELETE /integrations/grimmory/database':
+        final removed = req.body.isNotEmpty;
+        final wasReady = status['db_state'] == 'ready';
+        status = {
+          for (final e in status.entries)
+            if (!e.key.startsWith('db_')) e.key: e.value,
+          'db_state': 'not_set_up',
+        };
+        return _json({
+          ...status,
+          if (wasReady) 'words': removed ? dbRemovedWords : dbLeftWords,
+        });
       case 'GET /integrations/grimmory/libraries':
         return _json({'libraries': libraries});
       case 'PUT /integrations/grimmory/libraries':
@@ -129,7 +171,7 @@ void main() {
 
   Future<void> show(
     WidgetTester t, {
-    Set<String> features = const {grimmoryFeature},
+    Set<String> features = const {grimmoryFeature, grimmoryDatabaseFeature},
     DateTime Function()? now,
   }) async {
     await t.binding.setSurfaceSize(const Size(800, 2400));
@@ -172,6 +214,27 @@ void main() {
     'push': push,
     'push_words': _Server.pushWords(push, scale),
   };
+
+  Map<String, Object?> dbReadyStatus() => {
+    ...connectedStatus(),
+    'db_state': 'ready',
+    'db_words': _Server.dbReadyWords,
+    'db_host': 'db.example.org',
+    'db_port': 3306,
+    'db_name': 'grimmory',
+    'db_user': 'tippani_ro',
+  };
+
+  Map<String, Object?> dbNotSetUp() => {
+    ...connectedStatus(),
+    'db_state': 'not_set_up',
+  };
+
+  Map<String, Object?> sentBody(String route) => jsonDecode(
+    server.seen
+        .lastWhere((s) => s.startsWith('$route {'))
+        .substring('$route '.length),
+  );
 
   Finder scaleButton(String label) => find.descendant(
     of: find.byType(SegmentedButton<int>),
@@ -564,5 +627,281 @@ void main() {
       findsOneWidget,
     );
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);
+  });
+
+  group('the database setup', () {
+    Future<void> fillAndSetUp(
+      WidgetTester t, {
+      String admin = 'root',
+      String password = 'hunter2',
+    }) async {
+      await t.enterText(field('Administrator name'), admin);
+      await t.enterText(field('Administrator password'), password);
+      await t.tap(find.widgetWithText(FilledButton, 'Set up'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('a server without the feature shows no section and asks '
+        'nothing', (t) async {
+      server.status = connectedStatus();
+      await show(t, features: const {grimmoryFeature});
+      expect(find.text('Faster reading (optional)'), findsNothing);
+      expect(field('Administrator name'), findsNothing);
+    });
+
+    testWidgets('not set up: the words and the five questions an arr app asks, '
+        'all in sight, with the address starting as the Grimmory host', (
+      t,
+    ) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      expect(find.text('Faster reading (optional)'), findsOneWidget);
+      expect(find.textContaining('Tippani never keeps'), findsOneWidget);
+      String typed(String label) =>
+          t.widget<TextField>(field(label)).controller!.text;
+      expect(typed('Database address'), 'grimmory.example.org');
+      expect(typed('Port'), '3306');
+      expect(typed('Database name'), 'grimmory');
+      expect(typed('Administrator name'), isEmpty);
+      expect(typed('Administrator password'), isEmpty);
+      // nothing hidden, and no container name guessed for anyone
+      expect(find.text('Change'), findsNothing);
+      expect(find.textContaining('mariadb'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
+    });
+
+    testWidgets('Set up sends the five answers, clears the password and shows '
+        'the ready login', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      await fillAndSetUp(t);
+      expect(sentBody('PUT /integrations/grimmory/database'), {
+        'host': 'grimmory.example.org',
+        'port': 3306,
+        'name': 'grimmory',
+        'admin_user': 'root',
+        'admin_password': 'hunter2',
+      });
+      expect(find.text('hunter2'), findsNothing);
+      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Reading from the database'), findsOneWidget);
+      expect(
+        find.text(
+          'As tippani_ro, which can only read, on grimmory.example.org:3306/grimmory',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(_Server.dbReadyWords), findsOneWidget);
+      expect(find.text('Turn off'), findsOneWidget);
+      expect(field('Administrator password'), findsNothing);
+    });
+
+    testWidgets('the address, the port and the name are the reader\'s to '
+        'change, and what is typed is what is sent', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      await t.enterText(field('Database address'), '192.168.0.75');
+      await t.enterText(field('Port'), '3307');
+      await t.enterText(field('Database name'), 'books');
+      await fillAndSetUp(t, admin: 'admin', password: 'pw');
+      expect(sentBody('PUT /integrations/grimmory/database'), {
+        'host': '192.168.0.75',
+        'port': 3307,
+        'name': 'books',
+        'admin_user': 'admin',
+        'admin_password': 'pw',
+      });
+    });
+
+    testWidgets('a database address the reader typed is not replaced by the '
+        'guess when the screen reads the status again', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      await t.enterText(field('Database address'), 'db.internal');
+      await t.tap(find.widgetWithText(CheckboxListTile, 'Comics'));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(field('Database address')).controller!.text,
+        'db.internal',
+      );
+    });
+
+    testWidgets('the screen says it is setting up while the request runs, '
+        'and the password is already gone', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      final wait = server.hold['PUT /integrations/grimmory/database'] =
+          Completer<void>();
+      await t.enterText(field('Administrator name'), 'root');
+      await t.enterText(field('Administrator password'), 'hunter2');
+      await t.tap(find.widgetWithText(FilledButton, 'Set up'));
+      await t.pump();
+      expect(find.textContaining('Setting up.'), findsOneWidget);
+      expect(find.textContaining('already been cleared'), findsOneWidget);
+      expect(find.text('hunter2'), findsNothing);
+      wait.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Ready'), findsOneWidget);
+    });
+
+    testWidgets('a setup that did not work keeps the server\'s words on the '
+        'screen, leaves the password empty, keeps the other answers and '
+        'offers Try again', (t) async {
+      const why =
+          "The database setup did not work: Access denied for user 'root'. Grimmory's API is being used instead. You can try the database setup again whenever you want; it needs the administrator login again.";
+      server.status = dbNotSetUp();
+      server.dbFails = why;
+      await show(t);
+      await t.enterText(field('Database address'), 'db.internal');
+      await fillAndSetUp(t, password: 'wrong');
+      expect(find.text(why), findsOneWidget);
+      expect(find.text('wrong'), findsNothing);
+      String typed(String label) =>
+          t.widget<TextField>(field(label)).controller!.text;
+      expect(typed('Administrator password'), isEmpty);
+      expect(typed('Database address'), 'db.internal');
+      expect(typed('Administrator name'), 'root');
+      expect(find.widgetWithText(FilledButton, 'Try again'), findsOneWidget);
+      expect(find.text('Dismiss'), findsOneWidget);
+      // it stays: nothing retries by itself, and nothing clears it
+      await t.pump(const Duration(seconds: 60));
+      expect(find.text(why), findsOneWidget);
+      expect(
+        server.seen.where(
+          (s) => s.startsWith('PUT /integrations/grimmory/database'),
+        ),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('Try again after a failure sends the login again and ends '
+        'the message when it works', (t) async {
+      server.status = dbNotSetUp();
+      server.dbFails = 'The database setup did not work: no route to host.';
+      await show(t);
+      await fillAndSetUp(t);
+      server.dbFails = null;
+      await t.enterText(field('Administrator password'), 'right');
+      await t.tap(find.widgetWithText(FilledButton, 'Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Ready'), findsOneWidget);
+      expect(find.textContaining('did not work'), findsNothing);
+      expect(
+        server.seen.where(
+          (s) => s.startsWith('PUT /integrations/grimmory/database'),
+        ),
+        hasLength(2),
+      );
+    });
+
+    testWidgets('Dismiss sends no login and clears a failed setup\'s message', (
+      t,
+    ) async {
+      server.status = {
+        ...connectedStatus(),
+        'db_state': 'failed',
+        'db_words': 'The database setup did not work: no route to host.',
+      };
+      await show(t);
+      expect(find.textContaining('no route to host'), findsOneWidget);
+      await t.tap(find.text('Dismiss'));
+      await t.pumpAndSettle();
+      expect(server.seen, contains('DELETE /integrations/grimmory/database'));
+      expect(find.textContaining('no route to host'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
+    });
+
+    testWidgets('a request the server refuses before trying is said under the '
+        'password', (t) async {
+      server.status = dbNotSetUp();
+      server.refuse['PUT /integrations/grimmory/database'] = (
+        400,
+        'Enter a database administrator login: it is used once to make a read-only user and is not kept.',
+      );
+      await show(t);
+      await t.tap(find.widgetWithText(FilledButton, 'Set up'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('Enter a database administrator login'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
+    });
+
+    testWidgets('Turn off and remove the login asks for the administrator '
+        'login again and says what was removed', (t) async {
+      server.status = dbReadyStatus();
+      await show(t);
+      await t.tap(find.text('Turn off'));
+      await t.pumpAndSettle();
+      expect(find.text('Turn off database reading'), findsOneWidget);
+      expect(find.text('Turn off and remove the login'), findsOneWidget);
+      Finder inSheet(String label) =>
+          find.descendant(of: find.byType(BottomSheet), matching: field(label));
+      await t.enterText(inSheet('Administrator name'), 'root');
+      await t.enterText(inSheet('Administrator password'), 'hunter2');
+      await t.tap(find.widgetWithText(FilledButton, 'Turn off'));
+      await t.pumpAndSettle();
+      expect(sentBody('DELETE /integrations/grimmory/database'), {
+        'admin_user': 'root',
+        'admin_password': 'hunter2',
+      });
+      expect(find.text(_Server.dbRemovedWords), findsOneWidget);
+      expect(find.text('hunter2'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
+    });
+
+    testWidgets('Turn off only sends no login and shows the server\'s '
+        'statement for removing it', (t) async {
+      server.status = dbReadyStatus();
+      await show(t);
+      await t.tap(find.text('Turn off'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off only'));
+      await t.pumpAndSettle();
+      expect(find.textContaining("DROP USER 'tippani_ro'"), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, 'Administrator password'),
+        findsNothing,
+      );
+      await t.tap(find.widgetWithText(FilledButton, 'Turn off'));
+      await t.pumpAndSettle();
+      expect(server.seen, contains('DELETE /integrations/grimmory/database'));
+      expect(find.text(_Server.dbLeftWords), findsOneWidget);
+    });
+
+    testWidgets('Cancel leaves it as it was', (t) async {
+      server.status = dbReadyStatus();
+      await show(t);
+      await t.tap(find.text('Turn off'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(server.seen.where((s) => s.startsWith('DELETE')), isEmpty);
+      expect(find.text('Ready'), findsOneWidget);
+    });
+
+    testWidgets('disconnecting while it is ready names the login that stays, '
+        'and shows the server\'s words afterwards', (t) async {
+      server.status = dbReadyStatus();
+      await show(t);
+      expect(
+        find.textContaining('tippani_ro stays in your database'),
+        findsOneWidget,
+      );
+      await t.tap(find.widgetWithText(OutlinedButton, 'Disconnect'));
+      await t.pumpAndSettle();
+      expect(find.text(_Server.dbLeftWords), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
+    });
+
+    testWidgets('the section is the last thing on the connected screen and '
+        'the ratings come first', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      final ratings = t.getTopLeft(find.text('Ratings')).dy;
+      final faster = t.getTopLeft(find.text('Faster reading (optional)')).dy;
+      expect(faster, greaterThan(ratings));
+    });
   });
 }
