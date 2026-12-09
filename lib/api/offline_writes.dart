@@ -126,6 +126,10 @@ class OfflineWrites {
     return (sent: false, answer: null);
   }
 
+  /// Whether a change to [path] waits to be sent. The sync reads it so a server answer does not undo a change that
+  /// is still on its way.
+  bool hasPending(String path) => _load().any((op) => op['path'] == path);
+
   /// Sends what waits, in order. Stops at the first change the server cannot be asked about. Returns how many
   /// are left.
   Future<int> flush() async {

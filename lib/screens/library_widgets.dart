@@ -3,6 +3,9 @@ import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
 import '../people/face_stack.dart';
 import 'quote_chips_row.dart';
+import 'rating_marks.dart';
+import '../library/work_filters.dart' show WorkForm, formOfFormat;
+import '../library/work_rating.dart' show FileFormat;
 import '../people/people_directory.dart' show PersonFace;
 
 import 'package:flutter/material.dart';
@@ -428,8 +431,11 @@ class WorkForms {
   final bool audio, file, video;
 }
 
-/// The chips under a work's title: for a book, Audiobook and Book file where it has them and Quotes with the number;
-/// for a film or show, whether the video is on Jellyfin or the entry is only quotes. Words, not colours alone.
+/// The chips under a work's title: for a book, Audiobook and the types of its files (EPUB, PDF and so on, as the server
+/// names them) where it has them, and Quotes with the number; for a film or show, whether the video is on Jellyfin or
+/// the entry is only quotes. A book the server says has no file at all gets a dashed Notes only chip. Where the server
+/// names no file types (an older one) the chip says Book file, as it did. Then the work's ratings
+/// ([RatingMarks]). Words, not colours alone.
 class WorkFormsRow extends StatelessWidget {
   const WorkFormsRow({super.key, required this.work, required this.forms});
 
@@ -438,13 +444,25 @@ class WorkFormsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = <(IconData, String)>[
-      if (forms.audio)
-        (Ti.headphones, context.tr('app.library.form_audiobook')),
-      if (forms.file) (Ti.book2, context.tr('app.library.form_file')),
-      if (forms.video) (Ti.movie, context.tr('app.library.form_video')),
+    final formats = work.details.formats;
+    final named = <WorkForm>[];
+    for (final f in formats ?? const <FileFormat>[]) {
+      if (f.isAudio) continue;
+      final v = formOfFormat(f.name);
+      if (v != WorkForm.file && !named.contains(v)) named.add(v);
+    }
+    final audio = forms.audio || (formats?.any((f) => f.isAudio) ?? false);
+    final anyFile = forms.file || (formats?.any((f) => !f.isAudio) ?? false);
+    final chips = <_FormChip>[
+      if (audio)
+        _FormChip(Ti.headphones, context.tr('app.library.form_audiobook')),
+      for (final v in named) _FormChip(null, v.name.toUpperCase()),
+      if (named.isEmpty && anyFile)
+        _FormChip(Ti.book2, context.tr('app.library.form_file')),
+      if (forms.video)
+        _FormChip(Ti.movie, context.tr('app.library.form_video')),
       if (work.kind != WorkKind.book && !forms.video)
-        (
+        _FormChip(
           Ti.quote,
           forms.quotes > 0
               ? context.tr('app.library.form_quotes_only_n', {
@@ -453,45 +471,110 @@ class WorkFormsRow extends StatelessWidget {
               : context.tr('app.library.form_quotes_only'),
         )
       else
-        (
+        _FormChip(
           Ti.quote,
           forms.quotes > 0
               ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
               : context.tr('app.library.form_no_quotes'),
         ),
+      // the server says the book has no file, and nothing on the phone holds one
+      if (work.kind == WorkKind.book &&
+          formats != null &&
+          formats.isEmpty &&
+          !audio &&
+          !forms.file &&
+          !forms.video)
+        _FormChip(
+          null,
+          context.tr('app.filters.form_notes_only'),
+          dashed: true,
+        ),
     ];
     final scheme = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelMedium
         ?.copyWith(color: scheme.onSecondaryContainer);
+    final marks = RatingMarks(details: work.details);
     return Wrap(
       spacing: 6,
       runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final c in chips)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    c.$1,
-                    size: IconSizes.inline,
-                    color: scheme.onSecondaryContainer,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(c.$2, style: style),
-                ],
+          CustomPaint(
+            foregroundPainter: c.dashed
+                ? _DashedOutline(color: scheme.onSurfaceVariant)
+                : null,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.dashed ? null : scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (c.icon != null) ...[
+                      Icon(
+                        c.icon,
+                        size: IconSizes.inline,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      c.label,
+                      style: c.dashed
+                          ? style?.copyWith(color: scheme.onSurfaceVariant)
+                          : style,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+        marks,
       ],
     );
   }
+}
+
+/// One chip of [WorkFormsRow]: an icon (none for a file type, which is a name) and its words.
+class _FormChip {
+  const _FormChip(this.icon, this.label, {this.dashed = false});
+
+  final IconData? icon;
+  final String label;
+  final bool dashed;
+}
+
+/// A dashed rounded outline, for the chip that says a book has no file.
+class _DashedOutline extends CustomPainter {
+  const _DashedOutline({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)),
+      );
+    for (final m in path.computeMetrics()) {
+      var at = 0.0;
+      while (at < m.length) {
+        canvas.drawPath(m.extractPath(at, at + 4), paint);
+        at += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) => old.color != color;
 }
 
 /// A work in a list: its cover (or a monogram on a colour taken from its title, where it has none), the title,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'models.dart';
+import 'work_rating.dart';
 
 /// The filters of the Library and Catalogue screens (ADR-0074): which works to keep by what form they come in, where the
 /// reader is with them, when they were made, how the reader rated them and, in the Catalogue, what kind they are.
@@ -11,8 +12,33 @@ import 'models.dart';
 /// One group of choices.
 enum WorkFacet { form, state, era, rating, kind }
 
-/// What form of a work the phone knows of. A work with none is notes only.
-enum WorkForm { audio, file, notesOnly }
+/// What form of a work the phone knows of. A work with none is notes only. [file] is a book file of a type nobody has
+/// named (a file the phone knows of from an edition); the formats from `epub` to `fb2` are the types the server names
+/// for a book's files (Grimmory's), and replace [file] on a work that has them (ADR-0075).
+enum WorkForm { audio, file, epub, pdf, cbx, mobi, azw3, fb2, notesOnly }
+
+/// The forms a file type is: the book formats a pill and the File type filter name. [WorkForm.audio] is not one.
+const bookFileForms = [
+  WorkForm.epub,
+  WorkForm.pdf,
+  WorkForm.cbx,
+  WorkForm.mobi,
+  WorkForm.azw3,
+  WorkForm.fb2,
+];
+
+/// The form a server file type is, by its name in capitals; the audiobook is [WorkForm.audio] and a name nobody here
+/// knows is a book file of no named type ([WorkForm.file]).
+WorkForm formOfFormat(String name) => switch (name.toUpperCase()) {
+  'AUDIOBOOK' => WorkForm.audio,
+  'EPUB' => WorkForm.epub,
+  'PDF' => WorkForm.pdf,
+  'CBX' || 'CBZ' || 'CBR' || 'CB7' => WorkForm.cbx,
+  'MOBI' => WorkForm.mobi,
+  'AZW3' || 'AZW' => WorkForm.azw3,
+  'FB2' => WorkForm.fb2,
+  _ => WorkForm.file,
+};
 
 /// Where the reader is with a work, in the shelf's five states. [active] is reading, watching or playing, whichever
 /// the work's kind says.
@@ -30,11 +56,11 @@ enum WorkEra {
   noYear,
 }
 
-/// The lowest rating to keep, in the reader's own stars. A rating is kept in half stars, 0 (none) to 10 (five stars).
+/// The lowest rating to keep, in stars. A rating is kept in half stars, 0 (none) to 10 (five stars).
 ///
-/// This is Tippani's own rating only. A book's and an audiobook's rating each, and a value inherited from Grimmory or
-/// Audiobookshelf where the reader has none, need fields the server does not hold yet: they will come in by changing
-/// [WorkFilters.ratingOf], which is the one place a work's rating is read.
+/// The rating read is Tippani's: the reader's own, and where they have none the one Grimmory (for the book) or
+/// Audiobookshelf (for the audiobook) holds (ADR-0075). [RatingScope] chooses the book's, the audiobook's, or the
+/// better of the two. [WorkFilters.ratingOf] is the one place a work's rating is read.
 enum WorkRatingFloor {
   any(0),
   three(6),
@@ -82,13 +108,29 @@ class WorkFormSets {
 
   static const none = WorkFormSets();
 
-  /// The forms of [w]: audio, a book file, or notes only when it has neither (nor a video).
-  Set<WorkForm> formsOf(Work w) => {
-    if (audio.contains(w.id)) WorkForm.audio,
-    if (file.contains(w.id)) WorkForm.file,
-    if (!audio.contains(w.id) && !file.contains(w.id) && !video.contains(w.id))
-      WorkForm.notesOnly,
-  };
+  /// Whether [w] has an audiobook: on a source, or among the files the server knows of.
+  bool hasAudio(Work w) =>
+      audio.contains(w.id) ||
+      (w.details.formats?.any((f) => f.isAudio) ?? false);
+
+  /// The forms of [w]: audio, its book files, or notes only when it has none of them (nor a video).
+  ///
+  /// The files the server names (Grimmory's) give the book's types (EPUB, PDF and so on). A book file the phone knows
+  /// of from an edition, of no named type, is [WorkForm.file] only where the server names no file of the work.
+  Set<WorkForm> formsOf(Work w) {
+    final named = <WorkForm>{
+      for (final f in w.details.formats ?? const <FileFormat>[])
+        if (!f.isAudio) formOfFormat(f.name),
+    };
+    final audioForm = hasAudio(w);
+    final fileForm = named.isNotEmpty || file.contains(w.id);
+    return {
+      if (audioForm) WorkForm.audio,
+      ...named,
+      if (named.isEmpty && file.contains(w.id)) WorkForm.file,
+      if (!audioForm && !fileForm && !video.contains(w.id)) WorkForm.notesOnly,
+    };
+  }
 }
 
 /// What is chosen. Empty in a facet means that facet keeps everything.
@@ -99,6 +141,7 @@ class WorkFilters {
     this.eras = const {},
     this.kinds = const {},
     this.rating = WorkRatingFloor.any,
+    this.ratingScope = RatingScope.any,
   });
 
   final Set<WorkForm> forms;
@@ -107,10 +150,24 @@ class WorkFilters {
   final Set<WorkKind> kinds;
   final WorkRatingFloor rating;
 
+  /// Whose rating [rating] is read from: the book's, the audiobook's or the better of the two.
+  final RatingScope ratingScope;
+
   static const none = WorkFilters();
 
-  /// The rating the filter reads for [w], in half stars. The one place it is read: see [WorkRatingFloor].
-  static int ratingOf(Work w) => w.details.rating;
+  /// The rating the filter reads for [w], in half stars (the reader's own, else the inherited one). The one place it is
+  /// read: see [WorkRatingFloor].
+  static int ratingOf(Work w, [RatingScope scope = RatingScope.any]) =>
+      w.details.halvesFor(scope);
+
+  /// Whether a rating of [scope] means anything for a work with these [forms]: the audiobook's only for a work that has
+  /// an audiobook, the book's for every work that is not only an audiobook. The better of the two is for every work.
+  static bool ratingApplies(RatingScope scope, Set<WorkForm> forms) =>
+      switch (scope) {
+        RatingScope.any => true,
+        RatingScope.audio => forms.contains(WorkForm.audio),
+        RatingScope.book => forms.any((f) => f != WorkForm.audio),
+      };
 
   bool get isEmpty =>
       forms.isEmpty &&
@@ -141,12 +198,14 @@ class WorkFilters {
     Set<WorkEra>? eras,
     Set<WorkKind>? kinds,
     WorkRatingFloor? rating,
+    RatingScope? ratingScope,
   }) => WorkFilters(
     forms: forms ?? this.forms,
     states: states ?? this.states,
     eras: eras ?? this.eras,
     kinds: kinds ?? this.kinds,
     rating: rating ?? this.rating,
+    ratingScope: ratingScope ?? this.ratingScope,
   );
 
   static Set<T> _flip<T>(Set<T> set, T v) =>
@@ -188,14 +247,19 @@ class WorkFilters {
       case WorkFacet.kind:
         return kinds.isEmpty || kinds.contains(w.kind);
       case WorkFacet.rating:
-        return ratingPasses(ratingOf(w));
+        return ratingPasses(
+          ratingOf(w, ratingScope),
+          applies: ratingApplies(ratingScope, formsOfWork),
+        );
     }
   }
 
-  bool ratingPasses(int halves) => switch (rating) {
+  /// Whether a rating of [halves] passes the floor. [applies] is false where the chosen rating means nothing for the
+  /// work (an audiobook's for a work with no audiobook), and then no floor passes it, "no rating" included.
+  bool ratingPasses(int halves, {bool applies = true}) => switch (rating) {
     WorkRatingFloor.any => true,
-    WorkRatingFloor.unrated => halves == 0,
-    _ => halves >= rating.halves,
+    WorkRatingFloor.unrated => applies && halves == 0,
+    _ => applies && halves >= rating.halves,
   };
 
   /// The states [w] is in: its book's, and its audiobook's where it has one the reader has started. A work whose book
@@ -213,7 +277,7 @@ class WorkFilters {
   bool keeps(Work w, WorkFormSets sets) {
     if (isEmpty) return true;
     final forms = sets.formsOf(w);
-    final audio = sets.audio.contains(w.id);
+    final audio = sets.hasAudio(w);
     for (final f in WorkFacet.values) {
       if (!passes(f, w, formsOfWork: forms, hasAudio: audio)) return false;
     }
@@ -236,10 +300,12 @@ class WorkFilters {
     final era = {for (final v in WorkEra.values) v: 0};
     final kind = {for (final v in WorkKind.values) v: 0};
     final rate = {for (final v in WorkRatingFloor.values) v: 0};
+    final present = <WorkForm>{};
     var kept = 0;
     for (final w in works) {
       final forms = sets.formsOf(w);
-      final audio = sets.audio.contains(w.id);
+      present.addAll(forms);
+      final audio = sets.hasAudio(w);
       final ok = {
         for (final f in WorkFacet.values)
           f: passes(f, w, formsOfWork: forms, hasAudio: audio),
@@ -264,18 +330,21 @@ class WorkFilters {
       }
       if (othersPass(WorkFacet.kind)) kind[w.kind] = kind[w.kind]! + 1;
       if (othersPass(WorkFacet.rating)) {
-        final h = ratingOf(w);
+        final h = ratingOf(w, ratingScope);
+        final applies = ratingApplies(ratingScope, forms);
         rate[WorkRatingFloor.any] = rate[WorkRatingFloor.any]! + 1;
-        for (final v in const [
-          WorkRatingFloor.three,
-          WorkRatingFloor.threeHalf,
-          WorkRatingFloor.four,
-          WorkRatingFloor.fourHalf,
-        ]) {
-          if (h >= v.halves) rate[v] = rate[v]! + 1;
-        }
-        if (h == 0) {
-          rate[WorkRatingFloor.unrated] = rate[WorkRatingFloor.unrated]! + 1;
+        if (applies) {
+          for (final v in const [
+            WorkRatingFloor.three,
+            WorkRatingFloor.threeHalf,
+            WorkRatingFloor.four,
+            WorkRatingFloor.fourHalf,
+          ]) {
+            if (h >= v.halves) rate[v] = rate[v]! + 1;
+          }
+          if (h == 0) {
+            rate[WorkRatingFloor.unrated] = rate[WorkRatingFloor.unrated]! + 1;
+          }
         }
       }
     }
@@ -286,6 +355,7 @@ class WorkFilters {
       eras: era,
       kinds: kind,
       ratings: rate,
+      formsPresent: present,
     );
   }
 
@@ -296,6 +366,7 @@ class WorkFilters {
     'eras': [for (final v in eras) v.name],
     'kinds': [for (final v in kinds) v.name],
     'rating': rating.name,
+    'rating_scope': ratingScope.name,
   });
 
   /// What [encode] wrote; anything unreadable gives no filters, and a name this version does not know is left out.
@@ -319,6 +390,11 @@ class WorkFilters {
                 .where((v) => v.name == j['rating'])
                 .firstOrNull ??
             WorkRatingFloor.any,
+        ratingScope:
+            RatingScope.values
+                .where((v) => v.name == j['rating_scope'])
+                .firstOrNull ??
+            RatingScope.any,
       );
     } on Object {
       return none;
@@ -329,6 +405,7 @@ class WorkFilters {
   bool operator ==(Object other) =>
       other is WorkFilters &&
       other.rating == rating &&
+      other.ratingScope == ratingScope &&
       _same(other.forms, forms) &&
       _same(other.states, states) &&
       _same(other.eras, eras) &&
@@ -340,6 +417,7 @@ class WorkFilters {
   @override
   int get hashCode => Object.hash(
     rating,
+    ratingScope,
     Object.hashAllUnordered(forms),
     Object.hashAllUnordered(states),
     Object.hashAllUnordered(eras),
@@ -356,7 +434,11 @@ class WorkTally {
     required this.eras,
     required this.kinds,
     required this.ratings,
+    this.formsPresent = const {},
   });
+
+  /// Every form any work has, whatever is filtered: the File type filter lists the types the library has.
+  final Set<WorkForm> formsPresent;
 
   /// Works that pass every facet.
   final int kept;

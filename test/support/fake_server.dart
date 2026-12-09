@@ -69,6 +69,13 @@ class FakeServer {
 
   final requests = <http.Request>[];
 
+  /// Every `PUT /books/{id}/ratings` accepted, as `{id, book?, audio?}`: what a rating written from the phone sent. The
+  /// route exists only while `ratings` is among [features], as on a server that holds ratings.
+  final ratingWrites = <Map<String, Object?>>[];
+
+  /// When set, a ratings write is refused with this message (409), as a server that cannot pass it on would.
+  String? refuseRatings;
+
   // ---- the library routes (POST /books, /movies, /annotations, /dialogues, /quotes) --------------------
 
   /// What each create route has been given, in order, by route: `/books`, `/movies`, `/annotations`,
@@ -1518,6 +1525,32 @@ class FakeServer {
         return _json({'error': 'no such route'}, 404);
       }
       return _feed(r);
+    }
+    final rate = RegExp(r'^/books/(\d+)/ratings$').firstMatch(path);
+    if (rate != null && r.method == 'PUT') {
+      if (!features.contains('ratings')) {
+        return _json({'error': 'no such route'}, 404);
+      }
+      final hit = (created['/books'] ?? []).where(
+        (x) => x['id'] == int.parse(rate[1]!),
+      );
+      if (hit.isEmpty) return _json({'error': 'not found'}, 404);
+      final refusal = refuseRatings;
+      if (refusal != null) return _json({'error': refusal}, 409);
+      final row = hit.first;
+      final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
+      ratingWrites.add({'id': row['id'], ...body});
+      final ratings = Map<String, Object?>.from(
+        (row['ratings'] as Map?) ?? const {},
+      );
+      for (final side in const ['book', 'audio']) {
+        if (!body.containsKey(side)) continue;
+        final was = Map<String, Object?>.from((ratings[side] as Map?) ?? {});
+        was['own'] = body[side];
+        ratings[side] = was;
+      }
+      row['ratings'] = ratings;
+      return _json(row);
     }
     final shelf = RegExp(r'^(/books|/movies)/(\d+)/status$').firstMatch(path);
     if (shelf != null && r.method == 'PUT') {

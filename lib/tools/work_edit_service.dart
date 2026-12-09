@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
+import '../api/offline_writes.dart';
 import '../api/server_call.dart';
 import '../api/api_client.dart' show ApiException;
 import '../app_controller.dart';
+import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../sync/fingerprint.dart';
 
@@ -51,6 +53,12 @@ abstract class WorkEditService {
 
   /// Marks the work a favourite, or not, on the server, which owns the heart.
   Future<void> setFavorite(Work work, bool on);
+
+  /// Sends the reader's rating of the book and/or the audiobook (half stars, 0 clears; null leaves it) to a server that
+  /// has the `ratings` feature, which keeps them and passes each to its own source (Grimmory, Audiobookshelf). Waits
+  /// for the server when there is none, never blocking the screen (ADR-0022). Returns false when the server does not
+  /// hold ratings (nothing is sent; the phone's own copy is all there is). A refusal throws a [ServerException].
+  Future<bool> setRatings(Work work, {int? book, int? audio});
 
   /// Records a read that already happened ([outcome] is 'finished' or 'abandoned'; the dates may be a year, a
   /// month or a day). The reads of the work in progress are the shelf status's, not these.
@@ -174,9 +182,12 @@ class WorkDetailsEdit {
 }
 
 class PairedWorkEdit implements WorkEditService {
-  PairedWorkEdit(this._controller);
+  PairedWorkEdit(this._controller, {this.writes});
 
   final AppController _controller;
+
+  /// Where a change made with no server waits (ADR-0022); null sends only at once.
+  final OfflineWrites? writes;
 
   @override
   bool get available => _controller.paired;
@@ -244,13 +255,52 @@ class PairedWorkEdit implements WorkEditService {
       serverCall<Map<String, Object?>>(_controller, (c) async {
         final path = '${_route(work)}/${_id(work)}';
         final cur = asMap(await c.getJsonLive(path));
-        final answer = await c.putJson(path, {...cur, ...over});
+        // `ratings` and `formats` are the server's to keep and tell (a rating goes by its own route, setRatings), not
+        // part of a save: the record is sent back without them.
+        final answer = await c.putJson(
+          path,
+          {...cur, ...over}
+            ..remove('ratings')
+            ..remove('formats'),
+        );
         return answer is Map ? Map<String, Object?>.from(answer) : {};
       });
 
   @override
   Future<void> setFavorite(Work work, bool on) =>
       _overlay(work, {'favorite': on});
+
+  @override
+  Future<bool> setRatings(Work work, {int? book, int? audio}) async {
+    final id = work.serverId;
+    if (id == null || !_controller.paired || work.kind != WorkKind.book) {
+      return false;
+    }
+    if (!(_controller.check?.capabilities?.hasRatings ?? false)) return false;
+    final body = <String, Object?>{
+      if (book != null) 'book': book == 0 ? null : book,
+      if (audio != null) 'audio': audio == 0 ? null : audio,
+    };
+    if (body.isEmpty) return true;
+    final path = '${_route(work)}/$id/ratings';
+    final w = writes;
+    try {
+      if (w != null) {
+        await w.write('PUT', path, body, local: () async {});
+      } else {
+        await serverCall<void>(_controller, (c) async {
+          await c.putJson(path, body);
+        });
+      }
+    } on ApiException catch (e) {
+      throw ServerException(
+        e.detail.isNotEmpty
+            ? e.detail
+            : tx('app.admin_service.the_server_could_not_do_that'),
+      );
+    }
+    return true;
+  }
 
   @override
   Future<void> addRead(

@@ -41,6 +41,7 @@ class WorkPageRig {
     String cover = '',
     String creator = '',
     Widget Function(Widget page)? around,
+    List<String> features = const [],
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -51,7 +52,7 @@ class WorkPageRig {
       SharedPreferences.setMockInitialValues({
         'server_url': 'https://q.example.org',
       });
-      server = FakeServer();
+      server = FakeServer()..features.addAll(features);
       final c = AppController(
         SettingsStore(
           await SharedPreferences.getInstance(),
@@ -61,6 +62,8 @@ class WorkPageRig {
       );
       await c.load();
       if (paired) await c.pair('ABCD2345', 'My phone');
+      // the app asks the server what it can do when it opens; a page that depends on a feature reads that answer
+      if (paired && features.isNotEmpty) await c.refresh();
       return c;
     }))!;
     server.seed(route, {'title': 'Walden', ...record}, id: serverId);

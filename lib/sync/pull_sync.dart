@@ -5,6 +5,7 @@ import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/kind_fields.dart';
 import '../library/models.dart';
+import '../library/work_rating.dart';
 import '../listen/portion/quote_audio.dart';
 import '../listen/portion/quote_audio_waiting.dart';
 import 'board_sync.dart';
@@ -300,7 +301,13 @@ class _Tally {
 /// (`synced_hash`), not from timestamps: the server does not give a work's `updated_at` at all.
 /// Deletes travel both ways ([ADR-0017](docs/wiki/ADR-0017-Deletes-Travel-Both-Ways-With-A-Wipe-Guard.md)).
 class PullSync {
-  PullSync(this._store, this._controller, {this._log, this._waiting});
+  PullSync(
+    this._store,
+    this._controller, {
+    this._log,
+    this._waiting,
+    this._ratingWaiting,
+  });
 
   final LibraryStore _store;
   final AppController _controller;
@@ -308,6 +315,11 @@ class PullSync {
 
   /// Bookmark quotes whose audio time is waiting for the reader to approve them (ADR-0057); null where there are none.
   final QuoteAudioWaiting? _waiting;
+
+  /// Whether a change of the reader's to the ratings of the work with this server id has not reached the server yet. The
+  /// server's own ratings are not taken for such a work, or the sync would undo the reader's change before it is sent
+  /// (ADR-0075). Null where nothing waits.
+  final bool Function(int serverId)? _ratingWaiting;
 
   /// Told the pictures the server gives the characters named on quotes (name to file), so a quote's chip can show a
   /// face before its work has been opened. Set by whoever keeps the people.
@@ -1159,8 +1171,10 @@ class PullSync {
     };
   }
 
-  /// Keeps the shelf status and progress, and the genres, the server holds for a work (read-only here), so the
-  /// library can show, group and filter by them without opening each work. Changes nothing that syncs.
+  /// Keeps the shelf status and progress, the genres, the ratings and the file types the server holds for a work
+  /// (read-only here), so the library can show, group and filter by them without opening each work. The reader's own
+  /// ratings are the server's too, except for a work whose change of them is still waiting to be sent. Changes nothing
+  /// that syncs.
   Future<void> _keepShelf(Work w, Map row) async {
     final status = row['status'] is String ? (row['status'] as String) : '';
     final progress = row['progress'] is int
@@ -1184,21 +1198,28 @@ class PullSync {
           for (var i = 0; i < genres.length; i++)
             genres[i] == w.details.genres[i],
         ].every((b) => b);
+    final shelf = ServerShelf.read(row);
+    final sid = w.serverId;
+    final waiting = sid != null && (_ratingWaiting?.call(sid) ?? false);
+    final taken = w.details.withShelf(shelf, takeOwn: !waiting);
     if (w.details.status == status &&
         w.details.progress == progress &&
         w.details.audioStatus == audioStatus &&
         w.details.audioProgress == audioProgress &&
-        sameGenres) {
+        sameGenres &&
+        taken.sameShelf(w.details)) {
       return;
     }
     await _store.setWorkDetails(
       w.id,
-      w.details.copyWith(
+      taken.copyWith(
         status: status,
         progress: progress,
         audioStatus: audioStatus,
         audioProgress: audioProgress,
         genres: genres,
+        // `taken` already holds the phone's own ratings where one waits, so the store may take the record as it is
+        ratingsFromServer: shelf.ratingsKnown,
       ),
     );
   }

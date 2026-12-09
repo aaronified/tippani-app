@@ -335,14 +335,28 @@ class Harness {
     ]);
     // set once the bookmark pipeline exists; the sync's after-list runs it when the server answers again
     Future<Object?> Function()? retryBookmarkMoves;
+    // the changes made with no server, kept to be sent: built first, because the sync and the work page ask it whether a
+    // rating of the reader's is still on its way before they take the server's (ADR-0075)
+    final writes = OfflineWrites(controller, settings, log: appLog);
+    bool ratingWaiting(int serverId) =>
+        writes.hasPending('/books/$serverId/ratings');
     final push = library == null
         ? null
         : PushSync(library, controller, log: appLog);
     final pull = library == null
         ? null
-        : PullSync(library, controller, log: appLog, waiting: audioWaiting);
+        : PullSync(
+            library,
+            controller,
+            log: appLog,
+            waiting: audioWaiting,
+            ratingWaiting: ratingWaiting,
+          );
     final covers = CoverCache(controller);
-    final workDetails = PairedWorkDetails(controller);
+    final workDetails = PairedWorkDetails(
+      controller,
+      ratingWaiting: ratingWaiting,
+    );
     // covers the server could not serve are not asked for again until the app is next opened
     final missedCovers = <String>{};
     // pictures kept for the last account are not shown to the next
@@ -368,7 +382,6 @@ class Harness {
       keepPicture: covers.keepLocal,
       discardPicture: covers.discard,
     );
-    final writes = OfflineWrites(controller, settings, log: appLog);
     final contextStore = FileContextStore(
       () async => Directory(
         '${(await getApplicationSupportDirectory()).path}/contexts',
@@ -549,7 +562,7 @@ class Harness {
       admin: PairedAdminService(controller),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
-      workEdit: PairedWorkEdit(controller),
+      workEdit: PairedWorkEdit(controller, writes: writes),
       contexts: contexts,
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
