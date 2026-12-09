@@ -7,6 +7,7 @@ The app's screens and the widgets they share. This list covers only the files fo
 | `library_screen.dart` | The Library, Catalogue and Quotes screens (one widget, by section). |
 | `works_view.dart` | The works of a section: sort, group, list or cover wall, the lenses, dock and strip of filters, and the saved choices. |
 | `work_filter_ui.dart` | The parts of the filters: lens row, dock, chip strip and the one sheet with every filter. ADR-0074. |
+| `grimmory_gateway_screen.dart` | Settings > Server > Grimmory: connect, libraries, Sync now, Disconnect, and the rating scale and sending switch, in the server's own words. ADR-0076. |
 | `rating_marks.dart` | The ratings in a work's line (a star for the book, a headphone for the audiobook; solid gold is the reader's own, hollow grey is inherited) and the words that say whose they are. ADR-0075. |
 | `rating_stars.dart` | The five half-star control; drawn hollow and grey when the rating shown is inherited. |
 | `status_bar.dart` | The strip under a cover that shows where the reader is with a work, and the colour of each state. |
