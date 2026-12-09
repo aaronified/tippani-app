@@ -18,6 +18,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Changed
 
 - Where you are with a work is a bar under its cover: The cover wall no longer draws a label over the picture. A bar under each cover (and in the list) is blue and filled as far as you have got while you are reading, solid green when finished, amber when paused and red when abandoned, and a plain line when not started.
+- Connection forms ask the way the arr apps do: Where you connect Tippani, Audiobookshelf and Grimmory, you now fill in a host, a port that you can leave empty, and a switch for HTTPS, instead of one long address. Behind a proxy such as Caddy you type only the host. You can still paste a whole address into Host, such as `https://abs.example.net` or `http://192.168.0.75:3015`, and the port and the switch fill in for you; the form says so. The address the app sends is the same as before, so nothing changes on the server. Pairing still uses the one-time code from Tippani's web Settings.
 
 ## [0.18.4] - 2026-12-08
 

@@ -106,5 +106,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0075](ADR-0075-A-Work-Has-One-Rating-Of-The-Readers-Own-For-The-Book-And-The-Audiobook-And-Real-File-Types.md): A work has one rating of the reader's own for the book and one for the audiobook, with Grimmory's and Audiobookshelf's inherited, and the real file types
 - [ADR-0076](ADR-0076-The-Phone-Sets-Up-The-Servers-Grimmory-In-Settings-Server-With-The-Rating-Scale-And-A-Switch-For-Sending.md): The phone sets up the server's Grimmory in Settings, Server, Grimmory, with the rating scale and a switch for sending
 - [ADR-0077](ADR-0077-The-Phone-Sets-Up-Reading-Grimmorys-Database-With-Only-The-Administrator-Login-To-Type.md): The phone sets up reading Grimmory's database, and asks the questions an arr app asks
+- [ADR-0078](ADR-0078-The-Connection-Forms-Ask-For-A-Host-An-Optional-Port-And-HTTPS-Like-The-Arr-Apps.md): The connection forms ask for a host, an optional port and HTTPS, like the arr apps
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

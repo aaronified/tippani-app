@@ -7,6 +7,7 @@ import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
+import '../widgets/address_fields.dart';
 import 'background_queue.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
@@ -68,7 +69,8 @@ class AbsGatewayScreen extends StatefulWidget {
 }
 
 class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
-  final _address = TextEditingController();
+  // Host, Port (optional), Use HTTPS and the URL base, as the arr apps ask (ADR-0078). What is sent is the same address as before.
+  final _address = AddressFieldsController();
   final _user = TextEditingController();
   final _password = TextEditingController();
   late final BackgroundQueue _queue;
@@ -144,8 +146,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// Fills the address and username from the server's note of the connection.
   void _fillForm(AbsConnection s) {
     if (s.connected && !s.needsLogin) return;
-    if (_address.text.isEmpty && s.address.isNotEmpty) {
-      _address.text = s.address;
+    if (_address.isEmpty && s.address.isNotEmpty) {
+      _address.fill(s.address);
     }
     if (_user.text.isEmpty && s.username.isNotEmpty) _user.text = s.username;
   }
@@ -187,8 +189,19 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
 
   Future<void> _connect() async {
     if (_connecting) return;
+    final address = _address.address;
+    if (address == null) {
+      // said on the form and kept there; nothing is sent
+      setState(
+        () => _formProblem = context.tr(
+          _address.parts.portIsValid
+              ? 'app.address.bad_host'
+              : 'app.address.bad_port',
+        ),
+      );
+      return;
+    }
     _connecting = true;
-    final address = _address.text.trim();
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -224,7 +237,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       widget.phone?.gatewayChanged().ignore();
       if (!mounted) return;
       if (was != null) {
-        _address.text = was.address;
+        _address.fill(was.address);
         _user.text = was.username;
       }
       setState(() {
@@ -351,15 +364,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         style: s.needsLogin ? TextStyle(color: scheme.error) : null,
       ),
       const SizedBox(height: 16),
-      TextField(
-        controller: _address,
-        keyboardType: TextInputType.url,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.abs_gateway.address'),
-        ),
-      ),
+      AddressFields(controller: _address),
       const SizedBox(height: 8),
       TextField(
         controller: _user,

@@ -6,6 +6,7 @@ import '../app_controller.dart';
 import '../settings/server_url.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../widgets/address_fields.dart';
 
 /// Where the reader says which Tippani server is theirs. It asks the server what it is before it keeps
 /// anything, so a typo, a sleeping NAS, a web page that is not Tippani and a server too old or too new
@@ -20,8 +21,9 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.controller.serverUrl ?? '',
+  // Host, Port (optional), Use HTTPS and the URL base, as the arr apps ask (ADR-0078); a saved address shows split.
+  late final AddressFieldsController _address = AddressFieldsController(
+    address: widget.controller.serverUrl ?? '',
   );
   bool _busy = false;
   String? _problem;
@@ -29,12 +31,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   void dispose() {
-    _text.dispose();
+    _address.dispose();
     super.dispose();
   }
 
   Future<void> _check() async {
-    final url = normaliseServerUrl(_text.text);
+    final url = normaliseServerUrl(_address.address ?? '');
     if (url == null) {
       setState(() {
         _problem = context.tr('app.connect.that_is_not_an_address_try');
@@ -87,19 +89,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            controller: _text,
+          AddressFields(
+            controller: _address,
             enabled: !_busy,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            textInputAction: TextInputAction.go,
-            onSubmitted: (_) => _check(),
-            decoration: InputDecoration(
-              labelText: context.tr('app.connect.server_address'),
-              hintText: '192.168.1.20:8124',
-              border: OutlineInputBorder(),
-            ),
+            onSubmitted: _check,
           ),
           const SizedBox(height: 16),
           FilledButton(
