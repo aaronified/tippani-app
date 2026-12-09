@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/library/work_filters.dart';
 import 'package:tippani/screens/library_widgets.dart';
 import 'package:tippani/screens/works_view.dart';
 
@@ -215,22 +216,35 @@ void main() {
       'a filter keeps some, says how many of the whole, and can be undone',
       (tester) async {
         await open(tester);
-        await tester.tap(find.byKey(const ValueKey('works-filter-finished')));
+        await tester.tap(find.byKey(const ValueKey('works-dock-state')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('filter-state-finished')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('filter-show')));
         await tester.pumpAndSettle();
         expect(find.byType(WorkTile), findsOneWidget);
         expect(find.text('1 of 4 works'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('works-filter-all')));
+        await tester.tap(find.byKey(const ValueKey('works-clear')));
         await tester.pumpAndSettle();
         expect(find.byType(WorkTile), findsNWidgets(4));
       },
     );
 
-    testWidgets('a filter with nothing in it says so', (tester) async {
+    testWidgets('a filter with nothing in it says so, and clears', (
+      tester,
+    ) async {
       await open(tester, works: [walden]);
-      await tester.tap(find.byKey(const ValueKey('works-filter-paused')));
+      await tester.tap(find.byKey(const ValueKey('works-dock-state')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-state-paused')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-show')));
       await tester.pumpAndSettle();
       expect(find.byType(WorkTile), findsNothing);
       expect(find.textContaining('No works match'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('works-empty-clear')));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkTile), findsOneWidget);
     });
 
     testWidgets('sorting and grouping are chosen from the menus', (
@@ -420,11 +434,18 @@ void main() {
     testWidgets('the choices are kept for the next visit', (tester) async {
       await open(tester);
       await tester.tap(find.byKey(const ValueKey('works-view')));
-      await tester.tap(find.byKey(const ValueKey('works-filter-finished')));
+      await tester.tap(find.byKey(const ValueKey('works-dock-state')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-state-finished')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('filter-show')));
       await tester.pumpAndSettle();
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('library_books_grid'), isTrue);
-      expect(prefs.getString('library_books_filter'), 'finished');
+      expect(
+        WorkFilters.decode(prefs.getString('library_books_filters')).states,
+        {WorkState.finished},
+      );
 
       await tester.pumpWidget(
         MaterialApp(

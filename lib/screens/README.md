@@ -1,0 +1,12 @@
+# lib/screens
+
+The app's screens and the widgets they share. This list covers only the files for the Library and Catalogue works view; the other files have not been described here yet and should be added as they are touched.
+
+| File | What it holds |
+|---|---|
+| `library_screen.dart` | The Library, Catalogue and Quotes screens (one widget, by section). |
+| `works_view.dart` | The works of a section: sort, group, list or cover wall, the lenses, dock and strip of filters, and the saved choices. |
+| `work_filter_ui.dart` | The parts of the filters: lens row, dock, chip strip and the one sheet with every filter. ADR-0074. |
+| `status_bar.dart` | The strip under a cover that shows where the reader is with a work, and the colour of each state. |
+| `library_widgets.dart` | Quote and work tiles, and the chips under a work's title. |
+| `shelf_card.dart` | Where the reader is with a work, on the work's page. |

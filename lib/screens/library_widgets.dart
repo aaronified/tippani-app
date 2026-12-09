@@ -16,6 +16,7 @@ import '../library/cover_cache.dart' show WorkCover;
 import '../theme/app_theme.dart';
 import 'quote_form_screen.dart';
 import 'quote_menu.dart';
+import 'status_bar.dart';
 import 'share_screen.dart' show openShare;
 import '../share/share_subject.dart';
 import '../library/work_order.dart' show readingOrder;
@@ -545,11 +546,22 @@ class WorkTile extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                WorkCover(
-                  work: work,
-                  width: 56,
-                  height: 80,
-                  fallback: MonogramCover(work: work, width: 56, height: 80),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    WorkCover(
+                      work: work,
+                      width: 56,
+                      height: 80,
+                      fallback: MonogramCover(
+                        work: work,
+                        width: 56,
+                        height: 80,
+                      ),
+                    ),
+                    // where the reader is with it, under the cover and never over it (ADR-0074)
+                    WorkStatusBar(work: work, width: 56),
+                  ],
                 ),
                 const SizedBox(width: 16),
                 Expanded(

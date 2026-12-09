@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Find books by what they are: The Library and the Catalogue have filters for the kind of file (audio, a book file, or notes only), where you are with it, when it was made (seven eras from ancient to 2000 on, and no year) and your rating, and the Catalogue also filters by film, show or game. A row of ready-made views at the top (Reading now, Audiobooks, Notes only, Well rated and unread, Ancient and medieval; Watching now, Not started yet and Highly rated in the Catalogue) sets them in one press. Filters open in one sheet that shows how many works each choice would give and how many you will see, the choices show as chips with a Clear all, and each screen remembers what you chose. The old row of state chips is now the state filter, and what you had chosen carries over.
+
+### Changed
+
+- Where you are with a work is a bar under its cover: The cover wall no longer draws a label over the picture. A bar under each cover (and in the list) is blue and filled as far as you have got while you are reading, solid green when finished, amber when paused and red when abandoned, and a plain line when not started.
+
 ## [0.18.4] - 2026-12-08
 
 ### Changed

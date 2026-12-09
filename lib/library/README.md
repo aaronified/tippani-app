@@ -1,0 +1,26 @@
+# lib/library
+
+The app's own library of works and quotes, kept on the phone, and the plain-Dart rules that work on it. Nothing here draws a screen; the screens are in [lib/screens](../screens).
+
+| File | What it holds |
+|---|---|
+| `models.dart` | `Work`, `WorkDetails`, `Quote`, `Board` and the other records the library keeps. |
+| `library_store.dart` | The SQLite store: capture, browse, search, edit, tag. Everything the app does with no server reads and writes this. |
+| `works_index.dart` | Every work by title, read once and shared by all screens until a work is written. |
+| `work_filters.dart` | The Library and Catalogue filters (form, state, era, rating, kind), their counts, the lenses, and how a choice is kept. Pure. ADR-0074. |
+| `work_stacks.dart` | Works of one series piled into a stack on a shelf. |
+| `work_order.dart` | Ordering and grouping of a work's quotes in reading order. |
+| `work_keeper.dart` | Keeps covers and details on the phone so a shelf reads with no server. |
+| `duplicates.dart`, `dismissed_duplicates.dart` | Finding works held twice, and the groups the reader said are not duplicates. |
+| `search_match.dart` | Where a search matched, so a result can say why it is there. |
+| `quote_chips.dart`, `quote_text.dart` | The people on a quote, and the one-line source of a quote. |
+| `kind_fields.dart` | What kind of thing a standalone quote is. |
+| `suggestions.dart` | Which characters to offer for a work, including its series. |
+| `bulk_ops.dart` | Drafts of quotes and works, so an edit starts from what exists. |
+| `cover_cache.dart` | Where a work's cover comes from (disk or server) and what size to ask for. |
+| `poster.dart` | How a picture is framed in a box that is not its shape. |
+| `library_backup.dart`, `markdown_export.dart` | The app's own backup, and the library as Tippani Markdown for the server's importer. |
+| `share_format.dart` | The ways a quote or work can be shared. |
+| `follow_library.dart` | A load that never runs twice at once. |
+
+Tests are in [test/library](../../test/library).

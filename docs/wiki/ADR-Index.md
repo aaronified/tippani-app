@@ -102,5 +102,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0071](ADR-0071-Settings-And-Server-Are-One-Screen-And-Downloads-Has-A-Tab.md): Settings and Server are one screen, and Downloads has a tab
 - [ADR-0072](ADR-0072-A-Library-Of-Ten-Thousand-Works-Is-Read-Once-And-Written-In-Pages.md): A library of ten thousand works is read once and written in pages
 - [ADR-0073](ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md): A sync reads what changed since the last one, and a shelf draws a small copy of each cover
+- [ADR-0074](ADR-0074-Library-And-Catalogue-Filter-By-Form-State-Era-And-Rating.md): The Library and the Catalogue filter by form, state, era and rating
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
