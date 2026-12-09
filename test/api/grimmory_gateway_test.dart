@@ -160,4 +160,96 @@ void main() {
     });
     expect(jsonDecode(seen[1].split(' ').skip(2).join(' ')), {'push': true});
   });
+
+  test(
+    'the status carries the database setup and the words of a turn-off',
+    () async {
+      answers = {
+        'GET /api/integrations/grimmory': {
+          'connected': true,
+          'db_state': 'ready',
+          'db_words': 'Read as tippani_ro.',
+          'db_host': 'db.example.org',
+          'db_port': 3306,
+          'db_name': 'grimmory',
+          'db_user': 'tippani_ro',
+          'words': 'It was removed.',
+        },
+      };
+      final s = await api().status();
+      expect(s.dbState, grimmoryDbReady);
+      expect(s.dbWords, 'Read as tippani_ro.');
+      expect(
+        '${s.dbHost}:${s.dbPort}/${s.dbName}',
+        'db.example.org:3306/grimmory',
+      );
+      expect(s.dbUser, 'tippani_ro');
+      expect(s.words, 'It was removed.');
+      // a server that says nothing about it reads as nothing
+      expect(GrimmoryConnection.fromJson({'connected': true})!.dbState, '');
+    },
+  );
+
+  test(
+    'setting the database up is a PUT of the address and the login',
+    () async {
+      answers = {
+        'PUT /api/integrations/grimmory/database': {
+          'connected': true,
+          'db_state': 'ready',
+        },
+      };
+      final s = await api().setUpDatabase(
+        host: 'db.example.org',
+        port: grimmoryDatabasePort,
+        name: grimmoryDatabaseName,
+        adminUser: 'root',
+        adminPassword: 'pw',
+      );
+      expect(s.dbState, grimmoryDbReady);
+      expect(jsonDecode(seen.single.split(' ').skip(2).join(' ')), {
+        'host': 'db.example.org',
+        'port': 3306,
+        'name': 'grimmory',
+        'admin_user': 'root',
+        'admin_password': 'pw',
+      });
+    },
+  );
+
+  test('turning it off sends the login only when one is given', () async {
+    answers = {
+      'DELETE /api/integrations/grimmory/database': {
+        'connected': true,
+        'db_state': 'not_set_up',
+        'words': 'Removed.',
+      },
+    };
+    final c = api();
+    final a = await c.turnOffDatabase(adminUser: 'root', adminPassword: 'pw');
+    expect(a!.words, 'Removed.');
+    await c.turnOffDatabase();
+    await c.turnOffDatabase(adminUser: '  ', adminPassword: 'x');
+    expect(jsonDecode(seen[0].split(' ').skip(2).join(' ')), {
+      'admin_user': 'root',
+      'admin_password': 'pw',
+    });
+    expect(seen[1].split(' ').skip(2).join(' '), isEmpty);
+    expect(seen[2].split(' ').skip(2).join(' '), isEmpty);
+  });
+
+  test('the database feature is its own', () {
+    expect(
+      serverHasGrimmoryDatabase(
+        Capabilities(
+          version: '3.16.1',
+          apiRevision: 24,
+          minClientRevision: 1,
+          features: const {grimmoryFeature},
+        ),
+      ),
+      isFalse,
+    );
+    expect(serverHasGrimmoryDatabase(null), isFalse);
+  });
 }
