@@ -254,19 +254,30 @@ void main() {
     await show(t);
     expect(find.textContaining('Connect your Grimmory'), findsOneWidget);
     expect(find.textContaining('not stored'), findsOneWidget);
-    expect(field('Server address'), findsOneWidget);
+    expect(field('Host'), findsOneWidget);
+    expect(field('Port (optional)'), findsOneWidget);
+    expect(find.text('Use HTTPS'), findsOneWidget);
+    // the line that says a whole address can be pasted is in the form itself
+    expect(find.textContaining('paste a whole address'), findsOneWidget);
     expect(field('Username'), findsOneWidget);
     expect(field('Password'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
     expect(find.text('Sync now'), findsNothing);
     expect(find.byType(SegmentedButton<int>), findsNothing);
-    expect(find.byType(SwitchListTile), findsNothing);
+    // the HTTPS switch of the address form is there; the ratings switch is not
+    expect(
+      find.widgetWithText(
+        SwitchListTile,
+        'Send my ratings and reading state to Grimmory',
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('Connect sends address, username and password, then forgets '
       'the password and shows the connection', (t) async {
     await show(t);
-    await t.enterText(field('Server address'), 'https://grimmory.example.org');
+    await t.enterText(field('Host'), 'https://grimmory.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'hunter2');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -292,7 +303,7 @@ void main() {
       400,
       'Grimmory did not accept that username or password.',
     );
-    await t.enterText(field('Server address'), 'https://grimmory.example.org');
+    await t.enterText(field('Host'), 'https://grimmory.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'wrong');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -313,7 +324,7 @@ void main() {
   testWidgets('Connect is not greyed out while the request runs', (t) async {
     await show(t);
     final wait = server.hold['PUT /integrations/grimmory'] = Completer<void>();
-    await t.enterText(field('Server address'), 'https://grimmory.example.org');
+    await t.enterText(field('Host'), 'https://grimmory.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'pw');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -572,14 +583,74 @@ void main() {
     expect(find.byType(SegmentedButton<int>), findsNothing);
   });
 
+  testWidgets('Grimmory on a port over plain HTTP is joined into the address '
+      'the app has always sent', (t) async {
+    await show(t);
+    await t.enterText(field('Host'), '192.168.0.75');
+    await t.enterText(field('Port (optional)'), '3014');
+    await t.tap(find.byType(SwitchListTile).first);
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    final put = server.seen.firstWhere(
+      (s) => s.startsWith('PUT /integrations/grimmory {'),
+    );
+    expect(
+      (jsonDecode(put.substring('PUT /integrations/grimmory '.length))
+          as Map)['address'],
+      'http://192.168.0.75:3014',
+    );
+  });
+
+  testWidgets('Grimmory behind a proxy with the port left empty sends just '
+      'https://host', (t) async {
+    await show(t);
+    await t.enterText(field('Host'), 'gr.example.net');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    final put = server.seen.firstWhere(
+      (s) => s.startsWith('PUT /integrations/grimmory {'),
+    );
+    expect(
+      (jsonDecode(put.substring('PUT /integrations/grimmory '.length))
+          as Map)['address'],
+      'https://gr.example.net',
+    );
+  });
+
+  testWidgets('pasting a whole Grimmory address fills the port and the '
+      'switch', (t) async {
+    await show(t);
+    await t.enterText(field('Host'), 'http://192.168.0.75:3014');
+    await t.pump();
+    expect(t.widget<TextField>(field('Host')).controller!.text, '192.168.0.75');
+    expect(
+      t.widget<TextField>(field('Port (optional)')).controller!.text,
+      '3014',
+    );
+    expect(
+      t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+      isFalse,
+    );
+  });
+
   testWidgets('needs signing in again: the warning, prefilled, empty password, '
       'Sign in', (t) async {
     server.status = {...connectedStatus(), 'needs_login': true};
     await show(t);
     expect(find.textContaining('asked you to sign in again'), findsOneWidget);
+    // the saved address is shown split: the host, no port, HTTPS on
     expect(
-      t.widget<TextField>(field('Server address')).controller!.text,
-      'https://grimmory.example.org',
+      t.widget<TextField>(field('Host')).controller!.text,
+      'grimmory.example.org',
+    );
+    expect(t.widget<TextField>(field('Port (optional)')).controller!.text, '');
+    expect(
+      t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+      isTrue,
     );
     expect(t.widget<TextField>(field('Username')).controller!.text, 'aro');
     expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);

@@ -49,7 +49,7 @@ Future<void> openConnect(WidgetTester tester) async {
 }
 
 Future<void> enterAndCheck(WidgetTester tester, String address) async {
-  await tester.enterText(find.byType(TextField), address);
+  await tester.enterText(find.widgetWithText(TextField, 'Host'), address);
   await tester.tap(find.text('Check and connect'));
   await tester.pumpAndSettle();
 }
