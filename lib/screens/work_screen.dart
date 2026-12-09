@@ -53,7 +53,9 @@ import 'cover_search_screen.dart';
 import 'quote_screen.dart';
 import 'metadata_tools_screen.dart' show ReverifyReviewScreen;
 import '../tools/cover_search.dart';
+import 'rating_marks.dart';
 import 'rating_stars.dart';
+import '../library/work_rating.dart' show ShownRating;
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
@@ -668,11 +670,100 @@ class _WorkScreenState extends State<WorkScreen> {
     }
   }
 
+  /// Rates the book. The stars change at once on the phone; the server, which keeps the rating and tells Grimmory, is told
+  /// without holding the screen: a refusal comes back in its words, a server that cannot be reached is waited for.
   Future<void> _rate(int halves) async {
     final w = _work;
     if (w == null) return;
     await widget.store.setWorkRating(w.id, halves);
     await _load();
+    await _sendRating(w, book: halves);
+  }
+
+  /// Rates the audiobook, the same way (Audiobookshelf is told).
+  Future<void> _rateAudio(int halves) async {
+    final w = _work;
+    if (w == null) return;
+    await widget.store.setWorkAudioRating(w.id, halves);
+    await _load();
+    await _sendRating(w, audio: halves);
+  }
+
+  Future<void> _sendRating(Work w, {int? book, int? audio}) async {
+    final svc = WorkEditScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (svc == null || !svc.available) return;
+    try {
+      await svc.setRatings(w, book: book, audio: audio);
+    } on ServerException catch (e) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  /// Whether the work has an audiobook the reader may rate: one is on a source or listed by the server, or the reader
+  /// has listened or rated it.
+  bool _hasAudio(Work w) =>
+      w.kind == WorkKind.book &&
+      (w.details.audioStatus.isNotEmpty ||
+          w.details.audioRating > 0 ||
+          w.details.audioInherited != null ||
+          (w.details.formats?.any((f) => f.isAudio) ?? false));
+
+  /// The stars of one rating, with whose they are in words beside them.
+  Widget _ratingRow(
+    BuildContext context, {
+    required ShownRating? shown,
+    required bool audio,
+    required ValueChanged<int> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final label = context.tr(
+      audio ? 'app.work.rating_audio_label' : 'app.work.rating_book_label',
+    );
+    return Row(
+      spacing: 8,
+      children: [
+        if (audio)
+          Icon(
+            Ti.headphones,
+            size: IconSizes.dense,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        RatingStars(
+          halves: shown?.halves ?? 0,
+          inherited: shown != null && !shown.own,
+          semanticLabel: shown == null
+              ? null
+              : '$label: ${ratingTip(context, shown, audio: audio)}',
+          onChanged: onChanged,
+          size: IconSizes.dense,
+        ),
+        if (shown != null && !shown.own)
+          Flexible(
+            child: Text(
+              context.tr('app.work.rating_inherited', {
+                'source': ratingSourceName(context, shown.source),
+                'stars': starsText(shown.halves),
+              }),
+              key: ValueKey('rating-inherited-${audio ? 'audio' : 'book'}'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
+        else if (audio)
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
   }
 
   void _read() {
@@ -1061,15 +1152,24 @@ class _WorkScreenState extends State<WorkScreen> {
               children: [
                 Row(
                   children: [
-                    RatingStars(
-                      halves: w.details.rating,
-                      onChanged: _rate,
-                      size: IconSizes.dense,
+                    Expanded(
+                      child: _ratingRow(
+                        context,
+                        shown: w.details.bookRating,
+                        audio: false,
+                        onChanged: _rate,
+                      ),
                     ),
-                    const Spacer(),
                     _heart(context, w),
                   ],
                 ),
+                if (_hasAudio(w))
+                  _ratingRow(
+                    context,
+                    shown: w.details.audioShown,
+                    audio: true,
+                    onChanged: _rateAudio,
+                  ),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,

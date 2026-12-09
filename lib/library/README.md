@@ -6,8 +6,9 @@ The app's own library of works and quotes, kept on the phone, and the plain-Dart
 |---|---|
 | `models.dart` | `Work`, `WorkDetails`, `Quote`, `Board` and the other records the library keeps. |
 | `library_store.dart` | The SQLite store: capture, browse, search, edit, tag. Everything the app does with no server reads and writes this. |
+| `work_rating.dart` | The two ratings of a work (the book's and the audiobook's), the ones inherited from Grimmory or Audiobookshelf, the file types the server names, and the reading of a server answer into them. Pure. ADR-0075. |
 | `works_index.dart` | Every work by title, read once and shared by all screens until a work is written. |
-| `work_filters.dart` | The Library and Catalogue filters (form, state, era, rating, kind), their counts, the lenses, and how a choice is kept. Pure. ADR-0074. |
+| `work_filters.dart` | The Library and Catalogue filters (form, state, era, rating, kind), their counts, the lenses, and how a choice is kept. Pure. ADR-0074, and ADR-0075 for the file types and the rating scope. |
 | `work_stacks.dart` | Works of one series piled into a stack on a shelf. |
 | `work_order.dart` | Ordering and grouping of a work's quotes in reading order. |
 | `work_keeper.dart` | Keeps covers and details on the phone so a shelf reads with no server. |

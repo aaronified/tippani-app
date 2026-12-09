@@ -1,5 +1,6 @@
 import '../listen/portion/quote_audio.dart';
 import 'kind_fields.dart';
+import 'work_rating.dart';
 
 /// What kinds of work a quote can come from. A quote with no work is a standalone one (a proverb, a line
 /// from a letter), which Tippani calls a quote and keeps on boards.
@@ -248,15 +249,71 @@ class WorkDetails {
     this.rating = 0,
     this.audioStatus = '',
     this.audioProgress = 0,
+    this.audioRating = 0,
+    this.bookInherited,
+    this.audioInherited,
+    this.formats,
+    this.ratingsFromServer = false,
     this.fetchedAt,
   });
 
   /// Whether the work is a favourite. Owned by the server (the web's heart); changed through it.
   final bool favorite;
 
-  /// The reader's rating in half stars, 0 (none) to 10 (five stars). Kept on this phone for now: the server has no
-  /// rating field yet (ADR-0037), and fetching a work's record never touches it.
+  /// The reader's rating of the BOOK in half stars, 0 (none) to 10 (five stars). Tippani's own rating is final
+  /// (ADR-0075): a server with the `ratings` feature holds it and the phone sends a change through; for a server
+  /// without it this is the phone's own, which a fetch of the work's record never touches.
   final int rating;
+
+  /// The reader's rating of the AUDIOBOOK, in the same half stars.
+  final int audioRating;
+
+  /// What Grimmory holds for the book and Audiobookshelf for the audiobook. Shown only where the reader has no rating
+  /// of their own, and never saved as theirs.
+  final InheritedRating? bookInherited, audioInherited;
+
+  /// The files the server knows the work has (Grimmory's). Null when the server does not say (an older server);
+  /// empty when it says there are none (notes only).
+  final List<FileFormat>? formats;
+
+  /// True only on a record read from a server answer that carries the ratings ([WorkDetails.fromServer]). It is never
+  /// kept: it tells the store that the ratings here are the server's to take, not the phone's to keep.
+  final bool ratingsFromServer;
+
+  /// The rating of the book as shown: the reader's own, else the inherited one; null for neither.
+  ShownRating? get bookRating => shownRating(rating, bookInherited);
+
+  /// The rating of the audiobook as shown.
+  ShownRating? get audioShown => shownRating(audioRating, audioInherited);
+
+  /// The half stars [scope] reads: the shown rating of that kind, or the better of the two for [RatingScope.any]; 0
+  /// for none.
+  int halvesFor(RatingScope scope) {
+    final b = bookRating?.halves ?? 0;
+    final a = audioShown?.halves ?? 0;
+    return switch (scope) {
+      RatingScope.book => b,
+      RatingScope.audio => a,
+      RatingScope.any => b > a ? b : a,
+    };
+  }
+
+  /// Whether the ratings and the files are the same as [o]'s.
+  bool sameShelf(WorkDetails o) =>
+      rating == o.rating &&
+      audioRating == o.audioRating &&
+      bookInherited == o.bookInherited &&
+      audioInherited == o.audioInherited &&
+      _sameFormats(formats, o.formats);
+
+  static bool _sameFormats(List<FileFormat>? a, List<FileFormat>? b) {
+    if (a == null || b == null) return a == null && b == null;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   /// Where the reader is with the work: '' (not started), 'reading' / 'watching' / 'playing', 'paused',
   /// 'abandoned' or 'completed'. Owned by the server (the web's shelf), read here and changed through it.
@@ -304,7 +361,19 @@ class WorkDetails {
   /// When it was last fetched (null: never).
   final DateTime? fetchedAt;
 
+  /// True when nothing at all is held, so the record is kept as '' (what is stored includes the ratings and the files,
+  /// or a record holding only those would be thrown away).
   bool get isEmpty =>
+      hasNoRecord &&
+      audioRating == 0 &&
+      bookInherited == null &&
+      audioInherited == null &&
+      formats == null;
+
+  /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
+  /// work that still lacks its details. It leaves out the files and the inherited ratings, which arrive with the sync
+  /// of every work, so a work is not taken for described only because they came.
+  bool get hasNoRecord =>
       description.isEmpty &&
       genres.isEmpty &&
       publisher.isEmpty &&
@@ -330,6 +399,11 @@ class WorkDetails {
     int? rating,
     String? audioStatus,
     int? audioProgress,
+    int? audioRating,
+    Object? bookInherited = _keep,
+    Object? audioInherited = _keep,
+    Object? formats = _keep,
+    bool? ratingsFromServer,
   }) => WorkDetails(
     description: description,
     genres: genres ?? this.genres,
@@ -346,8 +420,54 @@ class WorkDetails {
     rating: rating ?? this.rating,
     audioStatus: audioStatus ?? this.audioStatus,
     audioProgress: audioProgress ?? this.audioProgress,
+    audioRating: audioRating ?? this.audioRating,
+    bookInherited: identical(bookInherited, _keep)
+        ? this.bookInherited
+        : bookInherited as InheritedRating?,
+    audioInherited: identical(audioInherited, _keep)
+        ? this.audioInherited
+        : audioInherited as InheritedRating?,
+    formats: identical(formats, _keep)
+        ? this.formats
+        : formats as List<FileFormat>?,
+    ratingsFromServer: ratingsFromServer ?? this.ratingsFromServer,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
+
+  static const Object _keep = Object();
+
+  /// The record with the ratings and files of [s] (what a server answer carried) put on it. A server that sent no
+  /// ratings changes none. With [takeOwn] false the reader's own ratings stay (a change of theirs is still on its
+  /// way to the server); the inherited ones and the files are taken either way.
+  WorkDetails withShelf(ServerShelf s, {bool takeOwn = true}) => copyWith(
+    rating: s.ratingsKnown && takeOwn ? s.rating : rating,
+    audioRating: s.ratingsKnown && takeOwn ? s.audioRating : audioRating,
+    bookInherited: s.ratingsKnown ? s.bookInherited : bookInherited,
+    audioInherited: s.ratingsKnown ? s.audioInherited : audioInherited,
+    formats: s.formats ?? formats,
+  );
+
+  /// What the store keeps when this record (from a fetch of the server) is saved over [kept], the one already held. The
+  /// ratings are the server's when this record is marked so ([ratingsFromServer]); otherwise the phone's stay (a server
+  /// without ratings never carries the phone's own, and one that has a change of the reader's still waiting must not
+  /// undo it). The files are the new ones unless the answer had none. The mark is not kept.
+  WorkDetails mergedOver(WorkDetails kept) => ratingsFromServer
+      ? copyWith(formats: formats ?? kept.formats, ratingsFromServer: false)
+      : copyWith(
+          rating: kept.rating,
+          audioRating: kept.audioRating,
+          bookInherited: kept.bookInherited,
+          audioInherited: kept.audioInherited,
+          formats: formats ?? kept.formats,
+        );
+
+  /// A record read from a server answer: [WorkDetails.fromJson], marked so the store takes its ratings as the server's
+  /// own. [takeOwn] false (one of the reader's changes still waits to be sent) leaves the mark off.
+  factory WorkDetails.fromServer(Object? row, {bool takeOwn = true}) {
+    final d = WorkDetails.fromJson(row);
+    final known = ServerShelf.read(row).ratingsKnown;
+    return d.copyWith(ratingsFromServer: known && takeOwn);
+  }
 
   Map<String, Object?> toJson() => {
     'description': description,
@@ -365,6 +485,13 @@ class WorkDetails {
     'rating': rating,
     'audio_status': audioStatus,
     'audio_progress': audioProgress,
+    // kept in the server's own shape, so a stored record and a server answer are read by the same code
+    if (audioRating > 0 || bookInherited != null || audioInherited != null)
+      'ratings': {
+        'book': {'own': rating, 'inherited': bookInherited?.toJson()},
+        'audio': {'own': audioRating, 'inherited': audioInherited?.toJson()},
+      },
+    if (formats != null) 'formats': [for (final f in formats!) f.toJson()],
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
   };
 
@@ -377,9 +504,17 @@ class WorkDetails {
     final c = j['cast'];
     final at = j['fetched_at'];
     final rd = j['reads'];
+    final shelf = ServerShelf.read(j);
     return WorkDetails(
       favorite: j['favorite'] == true,
-      rating: j['rating'] is int ? (j['rating'] as int).clamp(0, 10) : 0,
+      // a stored record keeps the book's own rating as `rating`; a server answer with ratings carries it in `ratings`
+      rating: shelf.ratingsKnown
+          ? shelf.rating
+          : (j['rating'] is int ? (j['rating'] as int).clamp(0, 10) : 0),
+      audioRating: shelf.audioRating,
+      bookInherited: shelf.bookInherited,
+      audioInherited: shelf.audioInherited,
+      formats: shelf.formats,
       status: s('status'),
       audioStatus: s('audio_status'),
       audioProgress: j['audio_progress'] is int

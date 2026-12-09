@@ -185,9 +185,13 @@ abstract interface class LibraryStore {
   /// Keeps what the server knows about a work (see [WorkDetails]). Changes nothing else, not even `updated_at`.
   Future<void> setWorkDetails(int id, WorkDetails details);
 
-  /// Sets the rating of a work in half stars (0 to 10; 0 clears it). The phone's own: a fetch of the work's record
-  /// from the server leaves it as it is.
+  /// Sets the rating of a work's BOOK in half stars (0 to 10; 0 clears it). The reader's own. A server with the
+  /// `ratings` feature is told ([WorkEditService.setRatings]); for one without, a fetch of the work's record leaves
+  /// it as it is.
   Future<void> setWorkRating(int id, int halves);
+
+  /// Sets the rating of a work's AUDIOBOOK in half stars, the same way.
+  Future<void> setWorkAudioRating(int id, int halves);
 
   /// The boards, by name, each with how many quotes are on it.
   Future<List<Board>> boards();
@@ -1601,7 +1605,7 @@ class SqliteLibraryStore implements LibraryStore {
     for (final r in rows) {
       final raw = r['details'];
       final cover = (r['cover'] as String? ?? '').isEmpty;
-      final details = raw is String && _details(raw).isEmpty;
+      final details = raw is String && _details(raw).hasNoRecord;
       if (cover || details) {
         out[r['id']! as int] = (cover: cover, details: details);
       }
@@ -1890,9 +1894,8 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setWorkDetails(int id, WorkDetails details) async {
-    // what the server says never carries the phone's rating, so the one kept stays
-    final kept = await _ratingOf(id);
-    final next = details.copyWith(rating: kept);
+    // a server without ratings never carries the phone's own, so the ones kept stay (see WorkDetails.mergedOver)
+    final next = details.mergedOver(await _storedDetails(id));
     await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
@@ -1902,18 +1905,25 @@ class SqliteLibraryStore implements LibraryStore {
     _quiet(works: true);
   }
 
-  Future<int> _ratingOf(int id) async {
+  Future<WorkDetails> _storedDetails(int id) async {
     final rows = await _ex.query(
       'works',
       columns: ['details'],
       where: 'id = ?',
       whereArgs: [id],
     );
-    return rows.isEmpty ? 0 : _details(rows.first['details']).rating;
+    return rows.isEmpty ? const WorkDetails() : _details(rows.first['details']);
   }
 
   @override
-  Future<void> setWorkRating(int id, int halves) async {
+  Future<void> setWorkRating(int id, int halves) =>
+      _setRating(id, book: halves.clamp(0, 10));
+
+  @override
+  Future<void> setWorkAudioRating(int id, int halves) =>
+      _setRating(id, audio: halves.clamp(0, 10));
+
+  Future<void> _setRating(int id, {int? book, int? audio}) async {
     final rows = await _ex.query(
       'works',
       columns: ['details'],
@@ -1922,7 +1932,7 @@ class SqliteLibraryStore implements LibraryStore {
     );
     if (rows.isEmpty) return;
     final next = _details(rows.first['details'])
-        .copyWith(rating: halves.clamp(0, 10));
+        .copyWith(rating: book, audioRating: audio);
     await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},

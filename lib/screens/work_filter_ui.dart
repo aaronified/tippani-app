@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../library/work_filters.dart';
+import '../library/work_rating.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'status_bar.dart';
@@ -14,11 +15,41 @@ import 'work_form_screen.dart' show workKindLabel;
 /// The kinds the Catalogue's Kind filter offers; a book is the Library's.
 const catalogueKinds = [WorkKind.film, WorkKind.show, WorkKind.game];
 
+/// The words for a form. The file types are names, not words: they are the same in every language.
 String _formLabel(BuildContext c, WorkForm f) => switch (f) {
   WorkForm.audio => c.tr('app.filters.form_audio'),
   WorkForm.file => c.tr('app.filters.form_file'),
   WorkForm.notesOnly => c.tr('app.filters.form_notes_only'),
+  WorkForm.epub => 'EPUB',
+  WorkForm.pdf => 'PDF',
+  WorkForm.cbx => 'CBX',
+  WorkForm.mobi => 'MOBI',
+  WorkForm.azw3 => 'AZW3',
+  WorkForm.fb2 => 'FB2',
 };
+
+String _scopeLabel(BuildContext c, RatingScope s) => switch (s) {
+  RatingScope.any => c.tr('app.filters.rating_scope_any'),
+  RatingScope.book => c.tr('app.filters.rating_scope_book'),
+  RatingScope.audio => c.tr('app.filters.rating_scope_audio'),
+};
+
+/// The forms the File type filter offers, in order: audio; each named file type the library has (or the filter holds);
+/// a book file of no named type where one exists, or where no work has a named type at all (the wording from before the
+/// server named them); and notes only.
+List<WorkForm> offeredForms(WorkTally t, WorkFilters f) {
+  bool shown(WorkForm v) => t.formsPresent.contains(v) || f.forms.contains(v);
+  final named = [
+    for (final v in bookFileForms)
+      if (shown(v)) v,
+  ];
+  return [
+    WorkForm.audio,
+    ...named,
+    if (shown(WorkForm.file) || named.isEmpty) WorkForm.file,
+    WorkForm.notesOnly,
+  ];
+}
 
 String _stateLabel(BuildContext c, WorkState s, {required bool catalogue}) =>
     switch (s) {
@@ -359,7 +390,12 @@ class WorkFilterStrip extends StatelessWidget {
           if (filters.rating != WorkRatingFloor.any)
             chip(
               'rating',
-              _ratingLabel(context, filters.rating),
+              filters.ratingScope == RatingScope.any
+                  ? _ratingLabel(context, filters.rating)
+                  : context.tr('app.filters.rating_scoped', {
+                      'scope': _scopeLabel(context, filters.ratingScope),
+                      'rating': _ratingLabel(context, filters.rating),
+                    }),
               filters.copyWith(rating: WorkRatingFloor.any),
             ),
           if (!filters.isEmpty)
@@ -562,7 +598,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
         spacing: 8,
         runSpacing: 4,
         children: [
-          for (final v in WorkForm.values)
+          for (final v in offeredForms(t, _f))
             option(
               id: 'form-${v.name}',
               label: _formLabel(context, v),
@@ -571,8 +607,8 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
               onTap: () => _set(_f.toggleForm(v)),
               lead: switch (v) {
                 WorkForm.audio => const Icon(Ti.headphones, size: 16),
-                WorkForm.file => const Icon(Ti.book2, size: 16),
                 WorkForm.notesOnly => const Icon(Ti.quote, size: 16),
+                _ => const Icon(Ti.book2, size: 16),
               },
             ),
         ],
@@ -613,24 +649,47 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
         ],
       ),
       WorkFacet.era => _eras(context, t),
-      WorkFacet.rating => Wrap(
+      WorkFacet.rating => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
-        runSpacing: 4,
         children: [
-          for (final v in WorkRatingFloor.values)
-            option(
-              id: 'rating-${v.name}',
-              label: _ratingLabel(context, v),
-              count: t.ratings[v] ?? 0,
-              on: v == WorkRatingFloor.any
-                  ? _f.rating == WorkRatingFloor.any
-                  : _f.rating == v,
-              onTap: () => _set(
-                v == WorkRatingFloor.any
-                    ? _f.copyWith(rating: WorkRatingFloor.any)
-                    : _f.toggleRating(v),
-              ),
-            ),
+          SegmentedButton<RatingScope>(
+            key: const ValueKey('filter-rating-scope'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              for (final s in RatingScope.values)
+                ButtonSegment(
+                  value: s,
+                  label: Text(
+                    _scopeLabel(context, s),
+                    key: ValueKey('filter-rating-scope-${s.name}'),
+                  ),
+                ),
+            ],
+            selected: {_f.ratingScope},
+            onSelectionChanged: (s) => _set(_f.copyWith(ratingScope: s.single)),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final v in WorkRatingFloor.values)
+                option(
+                  id: 'rating-${v.name}',
+                  label: _ratingLabel(context, v),
+                  count: t.ratings[v] ?? 0,
+                  on: v == WorkRatingFloor.any
+                      ? _f.rating == WorkRatingFloor.any
+                      : _f.rating == v,
+                  onTap: () => _set(
+                    v == WorkRatingFloor.any
+                        ? _f.copyWith(rating: WorkRatingFloor.any)
+                        : _f.toggleRating(v),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     };

@@ -806,7 +806,7 @@ class MemoryLibrary implements LibraryStore {
     _wrote();
     final w = _works[id];
     if (w != null) {
-      _works[id] = w.withDetails(details.copyWith(rating: w.details.rating));
+      _works[id] = w.withDetails(details.mergedOver(w.details));
     }
   }
 
@@ -817,6 +817,17 @@ class MemoryLibrary implements LibraryStore {
     if (w != null) {
       _works[id] = w.withDetails(
         w.details.copyWith(rating: halves.clamp(0, 10)),
+      );
+    }
+  }
+
+  @override
+  Future<void> setWorkAudioRating(int id, int halves) async {
+    _wrote();
+    final w = _works[id];
+    if (w != null) {
+      _works[id] = w.withDetails(
+        w.details.copyWith(audioRating: halves.clamp(0, 10)),
       );
     }
   }

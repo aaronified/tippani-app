@@ -43,6 +43,10 @@ class Capabilities {
 
   bool has(String feature) => features.contains(feature);
 
+  /// Whether the server holds the reader's ratings of a book and of its audiobook, and the ratings Grimmory and
+  /// Audiobookshelf hold (`ratings`, Tippani ADR-0954; the app's ADR-0075).
+  bool get hasRatings => has('ratings');
+
   /// Reads the server's JSON. Returns null for anything that is not a capabilities answer, so a web
   /// page or some other service at that address is "not a Tippani server" and not a crash.
   static Capabilities? fromJson(Object? json) {
