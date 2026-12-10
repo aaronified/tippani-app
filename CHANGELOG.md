@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-10
+
 ### Added
 
 - **A way to close the mini player.** A small × across the top corner of the player closes it: your place is saved, the
