@@ -7,6 +7,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The database address no longer needs to be only a host name: Grimmory's database setup used whatever was in the
+  address field as a host name, so a whole address such as `http://192.168.0.75` was looked up as a host and the setup
+  said "that host name was not found". It now sends only the host (`192.168.0.75`), whether the address was guessed
+  from your Grimmory's address or typed or pasted in full.
+
 ## [0.19.0] - 2026-12-10
 
 ### Added
