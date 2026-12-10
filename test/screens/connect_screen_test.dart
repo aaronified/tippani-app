@@ -73,10 +73,7 @@ void main() {
     expect(field('Port (optional)'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     expect(
-      find.text(
-        'You can paste a whole address here, such as https://abs.example.net '
-        'or http://192.168.0.75:3015. The port and the switch fill in for you.',
-      ),
+      find.text('Paste a whole address to fill the port and switch.'),
       findsOneWidget,
     );
     expect(secure(t), isTrue);
@@ -145,7 +142,7 @@ void main() {
     await show(t);
     await t.tap(find.text('Check and connect'));
     await t.pumpAndSettle();
-    expect(find.textContaining('That is not an address'), findsOneWidget);
+    expect(find.textContaining('Not an address'), findsOneWidget);
     expect(asked, isEmpty);
   });
 

@@ -136,13 +136,12 @@ void main() {
 
   testWidgets('not connected: the words, three fields and Connect', (t) async {
     await show(t);
-    expect(find.textContaining('Connect your Audiobookshelf once.'), findsOne);
-    expect(find.textContaining('not stored'), findsOneWidget);
+    expect(find.textContaining('Your server signs in once'), findsOne);
     expect(field('Host'), findsOneWidget);
     expect(field('Port (optional)'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     // the line that says a whole address can be pasted is in the form itself
-    expect(find.textContaining('paste a whole address'), findsOneWidget);
+    expect(find.textContaining('Paste a whole address'), findsOneWidget);
     expect(field('Username'), findsOneWidget);
     expect(field('Password'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
@@ -301,10 +300,10 @@ void main() {
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('aro on abs.example.org'), findsOneWidget);
     expect(
-      find.text('Last sync 5 min ago: 12 books linked, 3 missing'),
+      find.text('Synced 5 min ago · 12 linked, 3 missing'),
       findsOneWidget,
     );
-    expect(find.text('Libraries to bring in'), findsOneWidget);
+    expect(find.text('Libraries'), findsOneWidget);
     expect(
       t
           .widget<CheckboxListTile>(
@@ -324,7 +323,7 @@ void main() {
     expect(find.text('Sync now'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
     expect(
-      find.textContaining('keeps your books and your listening progress'),
+      find.textContaining('Keeps your books and progress'),
       findsOneWidget,
     );
   });
@@ -421,14 +420,7 @@ void main() {
       'Sign in', (t) async {
     server.status = {...connectedStatus(), 'needs_login': true};
     await show(t);
-    expect(
-      find.textContaining('stopped accepting the saved sign-in'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Books already downloaded still play.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('needs your password again'), findsOneWidget);
     // the saved address is shown split: the host, no port, HTTPS on
     expect(
       t.widget<TextField>(field('Host')).controller!.text,
@@ -446,15 +438,10 @@ void main() {
       'nothing', (t) async {
     await show(t, features: const {});
     expect(
-      find.text(
-        'Your Tippani server is too old for this. Update it to 3.12 or newer, then come back.',
-      ),
+      find.text('Update your Tippani server to 3.12 or newer.'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('keeps its direct Audiobookshelf sign-in'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('the phone signs in directly'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(server.seen, isEmpty);
@@ -483,9 +470,7 @@ void main() {
     };
     await show(t);
     expect(
-      find.text(
-        'The server is in offline mode, so it will not contact Audiobookshelf until that is turned off.',
-      ),
+      find.text('Offline mode: Audiobookshelf is not contacted.'),
       findsOneWidget,
     );
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);

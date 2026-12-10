@@ -19,6 +19,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - **Every screen now ends above the mini player.** The page ends where the player starts, so a list scrolls to its last
   row clear above it and a floating button sits above it. Some lists kept their last rows under the player, because the
   page often never learned that the player had appeared.
+### Changed
+
+- **The server screens say less.** Grimmory, Audiobookshelf, the Tippani connect and pairing screens, the speech models and
+  the address form lost their intro paragraphs, the help under fields and the explanations of what a button does, and what
+  is left is a few words each (1,255 words on those screens became 623). Error messages that say what to do stay, and the
+  server's own words are shown as it gives them.
+- **Grimmory has no scale to choose.** It counts its rating out of 10, so the Not set / 5 stars / 10 points chooser, its
+  heading and its two explanations are gone. The switch for sending ratings and reading state stays.
 
 ## [0.19.1] - 2026-12-10
 

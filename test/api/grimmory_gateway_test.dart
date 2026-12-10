@@ -143,23 +143,24 @@ void main() {
     ]);
   });
 
-  test('settings are a PATCH that names only what changed', () async {
-    answers = {
-      'PATCH /api/integrations/grimmory': {
-        'connected': true,
-        'rating_scale': 10,
-        'push': false,
-      },
-    };
-    final c = api();
-    final a = await c.saveSettings(ratingScale: 10);
-    expect(a.ratingScale, 10);
-    await c.saveSettings(push: true);
-    expect(jsonDecode(seen[0].split(' ').skip(2).join(' ')), {
-      'rating_scale': 10,
-    });
-    expect(jsonDecode(seen[1].split(' ').skip(2).join(' ')), {'push': true});
-  });
+  test(
+    'settings are a PATCH that names only the sending switch, never a scale',
+    () async {
+      answers = {
+        'PATCH /api/integrations/grimmory': {
+          'connected': true,
+          'rating_scale': 10,
+          'push': true,
+        },
+      };
+      final c = api();
+      final a = await c.saveSettings(push: true);
+      // a status that still carries the scale is read, and nothing ever sends one (Grimmory counts out of 10)
+      expect(a.ratingScale, 10);
+      expect(a.push, isTrue);
+      expect(jsonDecode(seen[0].split(' ').skip(2).join(' ')), {'push': true});
+    },
+  );
 
   test(
     'the status carries the database setup and the words of a turn-off',

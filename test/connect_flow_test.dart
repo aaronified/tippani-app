@@ -127,7 +127,7 @@ void main() {
       await openConnect(tester);
       await enterAndCheck(tester, 'ftp://nope');
       expect(asked, isFalse);
-      expect(find.textContaining('not an address'), findsOneWidget);
+      expect(find.textContaining('Not an address'), findsOneWidget);
     },
   );
 

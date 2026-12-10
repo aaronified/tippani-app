@@ -115,32 +115,31 @@ class GrimmoryConnection {
   /// answer has one.
   final String words;
 
-  GrimmoryConnection withSettings({int? ratingScale, bool? push}) =>
-      GrimmoryConnection(
-        connected: connected,
-        offline: offline,
-        address: address,
-        username: username,
-        needsLogin: needsLogin,
-        libraries: libraries,
-        lastRunAt: lastRunAt,
-        lastOutcome: lastOutcome,
-        lastMessage: lastMessage,
-        linked: linked,
-        missing: missing,
-        syncing: syncing,
-        ratingScale: ratingScale ?? this.ratingScale,
-        ratingWords: ratingWords,
-        push: push ?? this.push,
-        pushWords: pushWords,
-        dbState: dbState,
-        dbWords: dbWords,
-        dbHost: dbHost,
-        dbPort: dbPort,
-        dbName: dbName,
-        dbUser: dbUser,
-        words: words,
-      );
+  GrimmoryConnection withSettings({bool? push}) => GrimmoryConnection(
+    connected: connected,
+    offline: offline,
+    address: address,
+    username: username,
+    needsLogin: needsLogin,
+    libraries: libraries,
+    lastRunAt: lastRunAt,
+    lastOutcome: lastOutcome,
+    lastMessage: lastMessage,
+    linked: linked,
+    missing: missing,
+    syncing: syncing,
+    ratingScale: ratingScale,
+    ratingWords: ratingWords,
+    push: push ?? this.push,
+    pushWords: pushWords,
+    dbState: dbState,
+    dbWords: dbWords,
+    dbHost: dbHost,
+    dbPort: dbPort,
+    dbName: dbName,
+    dbUser: dbUser,
+    words: words,
+  );
 
   static GrimmoryConnection? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -280,17 +279,11 @@ class GrimmoryGatewayApi {
     return j is Map && j['job_id'] is int ? j['job_id'] as int : null;
   }
 
-  /// Sets how many stars Grimmory counts to (0, 5 or 10) and/or whether the server sends to Grimmory. A key left out keeps
-  /// its setting. Answers with the status, which carries the server's words for both.
-  Future<GrimmoryConnection> saveSettings({
-    int? ratingScale,
-    bool? push,
-  }) async {
+  /// Sets whether the server sends to Grimmory. Grimmory counts out of 10, so the scale is not sent any more (ADR-0082).
+  /// Answers with the status.
+  Future<GrimmoryConnection> saveSettings({bool? push}) async {
     final c = GrimmoryConnection.fromJson(
-      await _client.patchJson('/integrations/grimmory', {
-        'rating_scale': ?ratingScale,
-        'push': ?push,
-      }),
+      await _client.patchJson('/integrations/grimmory', {'push': ?push}),
     );
     if (c == null) throw const FormatException('no Grimmory status');
     return c;
