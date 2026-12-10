@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-10
+
 ### Added
 
 - Faster reading from Grimmory: Settings > Server > Grimmory has a new section, "Faster reading (optional)". Tippani can read your Grimmory's database directly, which is quicker and finds more, by making a database login of its own that can only read. It asks what any arr app asks for a database: the address (it starts as your Grimmory's address), the port (3306), the database name (grimmory), and a database administrator name and password, which Tippani uses once to make that login and never keeps. If the setup does not work, the screen says so in the server's words, Grimmory's own interface keeps being used, and you can try again whenever you want. Turn off can also remove the login from the database. Needs server 3.16.1 or later.
