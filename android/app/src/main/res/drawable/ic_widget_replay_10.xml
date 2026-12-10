@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget: jump back 10 seconds. Made by tool/gen_jump_icons.py: a ring of 300 degrees with an open arrowhead, and the jump in seconds in Inter Bold. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8 5.07A8 8 0 1 0 16 5.07M19.33 4.36L16 5.07L17.05 8.31" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10.46 8.6V15.4H9.24V9.83H9.2L7.83 10.93V9.65L9.15 8.6ZM13.77 15.49Q13.02 15.49 12.48 15.08Q11.95 14.66 11.66 13.89Q11.38 13.11 11.38 12Q11.38 10.9 11.66 10.12Q11.95 9.34 12.48 8.92Q13.02 8.51 13.77 8.51Q14.53 8.51 15.06 8.93Q15.6 9.34 15.88 10.12Q16.17 10.9 16.17 12Q16.17 13.11 15.88 13.89Q15.6 14.66 15.07 15.08Q14.53 15.49 13.77 15.49ZM13.77 14.33Q14.14 14.33 14.4 14.06Q14.65 13.79 14.78 13.27Q14.92 12.75 14.92 12Q14.92 11.26 14.78 10.73Q14.65 10.21 14.4 9.93Q14.14 9.66 13.77 9.66Q13.41 9.66 13.15 9.93Q12.89 10.21 12.76 10.73Q12.63 11.26 12.63 12Q12.63 12.75 12.76 13.27Q12.89 13.79 13.15 14.06Q13.4 14.33 13.77 14.33Z" />
+</vector>

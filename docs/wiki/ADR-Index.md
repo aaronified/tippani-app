@@ -111,5 +111,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0080](ADR-0080-Android-Autos-Small-Player-Gets-Rewind-And-Bookmark-And-A-Poster-And-The-Speed-And-Jump-Icons-Are-Redrawn.md): Android Auto's small player gets rewind and bookmark and a poster, and the speed and jump icons are redrawn
 - [ADR-0081](ADR-0081-The-Mini-Player-Can-Be-Closed-And-Every-Page-Ends-Above-It.md): The mini player can be closed, and every page ends above it
 - [ADR-0082](ADR-0082-The-Server-Screens-Are-Short-And-Grimmory-Counts-Out-Of-Ten.md): The server screens are short, and Grimmory counts out of ten
+- [ADR-0083](ADR-0083-The-Jump-Buttons-Are-A-Ring-With-The-Jump-In-Seconds-Inside.md): The jump buttons are a ring with the jump in seconds inside
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
