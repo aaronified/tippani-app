@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The jump buttons show the jump in seconds: the rewind and forward buttons in the notification, Android Auto and the
+  widget are now a ring with the number inside, and the number follows the rewind and forward seconds you set (5, 10,
+  15, 30, 60, 120 or 300, each button on its own). They replace the arc without a number, which still looked odd.
+
 ## [0.19.2] - 2026-12-10
 
 ### Added

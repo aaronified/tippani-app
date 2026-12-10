@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import io.github.aaronified.tippani.MainActivity
 import io.github.aaronified.tippani.R
+import io.github.aaronified.tippani.listen.JumpIcons
 import io.github.aaronified.tippani.listen.Posters
 import io.github.aaronified.tippani.listen.ListenGraph
 import io.github.aaronified.tippani.listen.ListenHub
@@ -135,6 +136,10 @@ object WidgetUpdater {
             if (state.bookmarked || confirming()) R.drawable.ic_widget_bookmark_filled else R.drawable.ic_widget_bookmark,
         )
         rv.setContentDescription(R.id.widget_bookmark, context.getString(R.string.listen_bookmark))
+        // the ring shows the length of the jump the reader set, so it follows the setting
+        val jumps = ListenGraph.store(context).settings
+        rv.setImageViewResource(R.id.widget_back, JumpIcons.widgetBack(jumps.jumpBackSeconds))
+        rv.setImageViewResource(R.id.widget_forward, JumpIcons.widgetForward(jumps.jumpForwardSeconds))
         rv.setContentDescription(R.id.widget_back, context.getString(R.string.widget_jump_back))
         rv.setContentDescription(R.id.widget_forward, context.getString(R.string.widget_jump_forward))
         rv.setOnClickPendingIntent(R.id.widget_play, actionIntent(context, WidgetAction.PLAY_PAUSE))

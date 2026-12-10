@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification and Android Auto: jump back 15 seconds. Made by tool/gen_jump_icons.py: a ring of 300 degrees with an open arrowhead, and the jump in seconds in Inter Bold. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8 5.07A8 8 0 1 0 16 5.07M19.33 4.36L16 5.07L17.05 8.31" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.67 8.6V15.4H9.45V9.83H9.41L8.04 10.93V9.65L9.36 8.6ZM13.74 15.49Q13.12 15.49 12.64 15.23Q12.16 14.98 11.88 14.53Q11.6 14.07 11.59 13.49H12.78Q12.8 13.76 12.93 13.96Q13.06 14.16 13.27 14.27Q13.48 14.39 13.74 14.39Q14.04 14.39 14.27 14.23Q14.5 14.08 14.63 13.81Q14.76 13.53 14.76 13.17Q14.76 12.81 14.63 12.53Q14.49 12.25 14.26 12.1Q14.02 11.94 13.72 11.94Q13.45 11.94 13.2 12.06Q12.95 12.18 12.82 12.39L11.72 12.17L12 8.6H15.62V9.75H13.02L12.86 11.47H12.9Q13.06 11.22 13.37 11.06Q13.69 10.9 14.08 10.9Q14.48 10.9 14.82 11.07Q15.17 11.23 15.42 11.53Q15.67 11.83 15.81 12.24Q15.95 12.65 15.95 13.14Q15.95 13.82 15.67 14.35Q15.39 14.89 14.9 15.19Q14.4 15.49 13.74 15.49Z" />
+</vector>

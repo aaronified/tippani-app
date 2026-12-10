@@ -165,11 +165,11 @@ class ListenService : MediaLibraryService() {
             out.add(
                 when (placement.button) {
                     PlayerButton.BACK -> button(
-                        ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_notif_replay,
+                        ACTION_JUMP_BACK, JumpIcons.meaningBack(s.jumpBackSeconds), JumpIcons.notifBack(s.jumpBackSeconds),
                         getString(R.string.listen_jump_back, s.jumpBackSeconds), where,
                     )
                     PlayerButton.FORWARD -> button(
-                        ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_notif_forward,
+                        ACTION_JUMP_FORWARD, JumpIcons.meaningForward(s.jumpForwardSeconds), JumpIcons.notifForward(s.jumpForwardSeconds),
                         getString(R.string.listen_jump_forward, s.jumpForwardSeconds), where,
                     )
                     PlayerButton.SPEED -> speedButton(engine.speedNow(), where)
