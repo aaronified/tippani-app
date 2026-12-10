@@ -50,10 +50,16 @@ class BrowseTree(
     /// seconds, so paging does not ask the server again for each page.
     suspend fun children(parentId: String): List<Node> {
         if (parentId == BrowseIds.RECENT_ROOT) return listOfNotNull(lastBook())
+        // What is on the phone needs no network, so nothing here waits for one (ADR-0084): the Downloads folder is the held
+        // books and a library's four folders are fixed. Before this, both waited for the check of the Tippani server below.
+        if (parentId == BrowseIds.DOWNLOADS) return downloads().books().map { downloaded(it) }
+        if (isFixedFolder(parentId)) return load(parentId)
         // No signal, or a server that does not answer: the root IS the Downloads folder, whatever it holds, with a
         // first row saying what is wrong. Four tabs that cannot be filled, or a "Sign in" row (which is what an
         // unreachable server looks like from here), would hide the one thing that works.
         if (parentId == BrowseIds.ROOT) offlineRoot()?.let { return it }
+        // No signal at all: no request is made. The last copy answers, or one row says why.
+        if (parentId != BrowseIds.ROOT && !online()) return remembered(parentId) ?: listOf(Node(BrowseIds.NO_SIGNAL, labels.noSignal, labels.offlineHint, kind = NodeKind.INFO))
         if (!signedIn()) return if (parentId == BrowseIds.ROOT) listOf(signInNode()) else emptyList()
         return try {
             load(parentId)
@@ -64,10 +70,10 @@ class BrowseTree(
 
     /// The Downloads folder as the root, led by why the rest is out of reach; null when nothing is out of reach (or
     /// the phone has no sign-in at all, where the "Sign in" row is the honest answer).
-    private suspend fun offlineRoot(): List<Node>? {
+    private suspend fun offlineRoot(reason: suspend () -> GatewayReason? = { net.gatewayReason() }): List<Node>? {
         val why = when {
             !online() -> Node(BrowseIds.NO_SIGNAL, labels.noSignal, labels.offlineHint, kind = NodeKind.INFO)
-            else -> when (net.gatewayReason()) {
+            else -> when (reason()) {
                 GatewayReason.TIPPANI_UNREACHABLE ->
                     Node(BrowseIds.TIPPANI_UNREACHABLE, labels.tippaniUnreachable, labels.offlineHint, kind = NodeKind.INFO)
                 GatewayReason.ABS_UNREACHABLE ->
@@ -82,6 +88,35 @@ class BrowseTree(
             held.map { downloaded(it) }
         }
     }
+
+    /// What can be said about [parentId] with no request at all (ADR-0084): the held copy of a tab, the four tabs for the root, or
+    /// the Downloads folder as the root when the phone has no signal or the last check found the server out of reach. Null when
+    /// nothing is known. The car is given this when the server has not answered in time, and when it has an answer for the same
+    /// folder from before.
+    suspend fun quick(parentId: String): List<Node>? = when (parentId) {
+        BrowseIds.ROOT -> offlineRoot { net.gatewayReasonCached() }
+            ?: if (net.viaGatewayCached() || (account() != null && net.connection() != null)) load(BrowseIds.ROOT) else listOf(signInNode())
+        BrowseIds.CONTINUE -> cache.stale(cacheKey("continue"))
+        BrowseIds.RECENT -> cache.stale(cacheKey("recent"))
+        BrowseIds.LIBRARIES -> cache.stale(cacheKey("libraries"))
+        else -> null
+    }
+
+    /// Whether [parentId] is answered from the phone alone: the resume row, the held books, and a library's fixed folders.
+    fun needsNoNetwork(parentId: String): Boolean =
+        parentId == BrowseIds.RECENT_ROOT || parentId == BrowseIds.DOWNLOADS || isFixedFolder(parentId)
+
+    private fun isFixedFolder(parentId: String) = parentId.startsWith("lib:") && !parentId.contains(BrowseIds.LETTER)
+
+    /// The last good listing of a folder with no request, for a phone with no signal.
+    private fun remembered(parentId: String): List<Node>? = when (parentId) {
+        BrowseIds.CONTINUE -> cache.stale(cacheKey("continue"))
+        BrowseIds.RECENT -> cache.stale(cacheKey("recent"))
+        BrowseIds.LIBRARIES -> cache.stale(cacheKey("libraries"))
+        else -> null
+    }
+
+    private fun cacheKey(key: String) = "${account().orEmpty()}|${net.serverUrl().orEmpty()}|$key"
 
     /// One node by id, for `onGetItem`. Null when it is not a thing the tree knows.
     suspend fun item(mediaId: String): Node? {
@@ -346,8 +381,13 @@ class BrowseTree(
     /// The listing under [key] from the server, or the last good copy when the server cannot answer. A
     /// refused sign-in does not fall back: it raises [Unavailable] with `signIn`.
     private suspend fun listed(key: String, persist: Boolean = true, load: suspend () -> List<Node>): List<Node> {
-        val k = "${account().orEmpty()}|${net.serverUrl().orEmpty()}|$key"
+        val k = cacheKey(key)
         cache.fresh(k)?.let { return it }
+        // No signal: no request. The last copy answers, or the listing is out of reach, as for a server that does not answer.
+        if (!online()) {
+            cache.stale(k)?.let { return it }
+            throw Unavailable(false)
+        }
         try {
             val nodes = load()
             cache.put(k, nodes, persist)
