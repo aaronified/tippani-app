@@ -117,6 +117,12 @@
             android:exported="false" />
         <!-- Lets Android's installer read the update ota_update downloaded (res/xml/ota_update_paths.xml). -->
         <!-- Lets an app that pastes a copied quote picture read it (res/xml/clip_paths.xml). -->
+        <!-- The poster of the book that is playing, as a small picture Android Auto can open (listen/ArtworkProvider). Read
+             only, covers only, by book id; exported because Android Auto runs in another app. -->
+        <provider
+            android:name=".listen.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
         <provider
             android:name=".ClipFileProvider"
             android:authorities="${applicationId}.clip_provider"
