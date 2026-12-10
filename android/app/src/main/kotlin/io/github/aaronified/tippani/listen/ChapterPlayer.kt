@@ -64,9 +64,19 @@ class PlayableBook(
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
-        if (!coverUrl.isNullOrEmpty()) meta.setArtworkUri(Uri.parse(coverUrl))
+        // A book with a cover gets the content address this app serves (ArtworkProvider), which Android Auto's small player
+        // can open; the cover's own web address is the fallback when the app has no way to make one.
+        if (!coverUrl.isNullOrEmpty()) meta.setArtworkUri(ArtworkUris.of(itemId) ?: Uri.parse(coverUrl))
         return MediaItem.Builder().setMediaId("$itemId#$i").setMediaMetadata(meta.build()).build()
     }
+}
+
+/// Makes the address of a book's poster for Android Auto. Set once by the engine, which has a context; the chapter items
+/// are made where there is none.
+object ArtworkUris {
+    @Volatile var factory: ((String) -> Uri?)? = null
+
+    fun of(itemId: String): Uri? = factory?.invoke(itemId)
 }
 
 /// What the player asks of the engine around play and set-items.

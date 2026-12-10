@@ -10,6 +10,7 @@ of speeds is the one `ListenEngine.SPEEDS` cycles through; keep the two in step.
 
 from pathlib import Path
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -34,20 +35,28 @@ def main() -> None:
     def advance_of(text: str) -> int:
         return sum(hmtx[cmap[ord(c)]][0] for c in text)
 
-    # one digit height for every icon, so they compare at a glance: the widest one sets it (23 of 24 wide)
-    scale = min(23 / max(advance_of(sp + 'x') for sp in SPEEDS), 13 / digit_h)
+    # Each icon fills its own box, as Tabler's do (about 17 to 21 of 24 wide): the short ones ("1x", "2x") get tall digits and
+    # the long ones ("1.75x") get the tallest digits that still fit. The first version used one digit height for all of
+    # them, set by the widest, which left "1x" about 8 wide and 6 tall and looked tiny beside the other buttons (the owner,
+    # 10 December 2026: "The speed button (1x, 2x etc) is very small compared to the others"). The digits are set 12 percent
+    # narrower than Inter draws them, so the long labels can be taller; the stroke weight stays readable at 24dp.
+    max_width, max_height, narrow = 21.0, 15.0, 0.88
     for speed in SPEEDS:
         text = speed + 'x'
         names = [cmap[ord(c)] for c in text]
         advance = advance_of(text)
-        width = advance * scale
+        sy = min(max_width / (advance * narrow), max_height / digit_h)
+        sx = sy * narrow
+        width = advance * sx
         x = (24 - width) / 2
-        y = 12 + digit_h * scale / 2  # baseline, so the digits sit on the middle line
+        y = 12 + digit_h * sy / 2  # baseline, so the digits sit on the middle line
         pen = SVGPathPen(glyphs, ntos=lambda v: f'{v:.2f}'.rstrip('0').rstrip('.'))
+        bounds = BoundsPen(glyphs)
         for n in names:
             # font units are y-up, the drawable is y-down
-            glyphs[n].draw(TransformPen(pen, (scale, 0, 0, -scale, x, y)))
-            x += hmtx[n][0] * scale
+            glyphs[n].draw(TransformPen(pen, (sx, 0, 0, -sy, x, y)))
+            glyphs[n].draw(TransformPen(bounds, (sx, 0, 0, -sy, x, y)))
+            x += hmtx[n][0] * sx
         d = pen.getCommands()
         xml = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -60,7 +69,8 @@ def main() -> None:
             '</vector>\n'
         )
         (out_dir / (name_of(speed) + '.xml')).write_text(xml, encoding='utf-8', newline='\n')
-        print(name_of(speed), text, f'{len(d)} chars')
+        x0, y0, x1, y1 = bounds.bounds
+        print(name_of(speed), text, f'{len(d)} chars', f'ink {x1 - x0:.1f} wide x {y1 - y0:.1f} tall, x {x0:.1f}..{x1:.1f}, y {y0:.1f}..{y1:.1f}')
 
 
 if __name__ == '__main__':

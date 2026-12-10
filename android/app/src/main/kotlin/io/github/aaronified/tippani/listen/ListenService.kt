@@ -61,8 +61,11 @@ class ListenService : MediaLibraryService() {
         presses = MediaButtonPresses(Handler(Looper.getMainLooper())) { n -> onPresses(n) }
         val s = MediaLibrarySession.Builder(this, engine.player, callback).build()
         session = s
+        // The notification shows the phone's layout whatever the session carries for Android Auto (see updateButtons).
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).setChannelName(R.string.listen_channel_name).build(),
+            PhoneLayoutNotificationProvider(
+                DefaultMediaNotificationProvider.Builder(this).setChannelName(R.string.listen_channel_name).build(),
+            ) { buttons(forCar = false) },
         )
         engine.onButtonsChanged = { updateButtons() }
         updateButtons()
@@ -120,7 +123,7 @@ class ListenService : MediaLibraryService() {
 
     /// The picture for the speed button: the number itself ("1.25x"), so the level can be read without opening
     /// anything. Media3's own constant is the meaning for the car, the nearest of the few it has.
-    private fun speedButton(speed: Double): CommandButton {
+    private fun speedButton(speed: Double, slot: Int): CommandButton {
         val step = SpeedSteps.nearest(speed)
         val drawable = when (step) {
             0.5 -> R.drawable.ic_speed_050
@@ -140,44 +143,56 @@ class ListenService : MediaLibraryService() {
             speed < 1.9 -> CommandButton.ICON_PLAYBACK_SPEED_1_8
             else -> CommandButton.ICON_PLAYBACK_SPEED_2_0
         }
-        return button(ACTION_SPEED, meaning, drawable, getString(R.string.listen_speed_now, SpeedSteps.label(speed)))
+        return button(ACTION_SPEED, meaning, drawable, getString(R.string.listen_speed_now, SpeedSteps.label(speed)), slot)
     }
 
-    /// The custom buttons. The phone's notification puts the two jumps in the back and forward slots, as in the
-    /// official app. Android Auto's small player has room for two: rewind and bookmark take them, and the forward
-    /// jump and the speed go to the overflow.
-    private fun buttons(forCar: Boolean): ImmutableList<CommandButton> {
+    /// The custom buttons, placed by [ButtonPlan]. The phone's notification puts the two jumps in the back and forward
+    /// slots, as in the official app. Android Auto's small player has room for two: rewind and bookmark take them, and
+    /// the forward jump and the speed go to the overflow.
+    private fun buttons(forCar: Boolean): ImmutableList<CommandButton> = buttonsFor(ButtonPlan.place(forCar))
+
+    private fun buttonsFor(plan: List<Placement>): ImmutableList<CommandButton> {
         val s = ListenGraph.store(this).settings
         val marked = engine.isBookmarkedNow()
-        val back = button(
-            ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_notif_replay,
-            getString(R.string.listen_jump_back, s.jumpBackSeconds),
-            CommandButton.SLOT_BACK,
-        )
-        val forward = button(
-            ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_notif_forward,
-            getString(R.string.listen_jump_forward, s.jumpForwardSeconds),
-            *(if (forCar) intArrayOf() else intArrayOf(CommandButton.SLOT_FORWARD)),
-        )
-        val speed = speedButton(engine.speedNow())
-        val bookmark = button(
-            ACTION_BOOKMARK,
-            if (marked) CommandButton.ICON_BOOKMARK_FILLED else CommandButton.ICON_BOOKMARK_UNFILLED,
-            if (marked) R.drawable.ic_notif_bookmark_filled else R.drawable.ic_notif_bookmark,
-            getString(R.string.listen_bookmark),
-            *(if (forCar) intArrayOf(CommandButton.SLOT_FORWARD) else intArrayOf()),
-        )
-        return if (forCar) ImmutableList.of(back, bookmark, forward, speed) else ImmutableList.of(back, forward, speed, bookmark)
+        fun slot(p: PlayerSlot) = when (p) {
+            PlayerSlot.BACK -> CommandButton.SLOT_BACK
+            PlayerSlot.FORWARD -> CommandButton.SLOT_FORWARD
+            PlayerSlot.OVERFLOW -> CommandButton.SLOT_OVERFLOW
+        }
+        val out = ImmutableList.builder<CommandButton>()
+        for (placement in plan) {
+            val where = slot(placement.slot)
+            out.add(
+                when (placement.button) {
+                    PlayerButton.BACK -> button(
+                        ACTION_JUMP_BACK, CommandButton.ICON_SKIP_BACK_10, R.drawable.ic_notif_replay,
+                        getString(R.string.listen_jump_back, s.jumpBackSeconds), where,
+                    )
+                    PlayerButton.FORWARD -> button(
+                        ACTION_JUMP_FORWARD, CommandButton.ICON_SKIP_FORWARD_10, R.drawable.ic_notif_forward,
+                        getString(R.string.listen_jump_forward, s.jumpForwardSeconds), where,
+                    )
+                    PlayerButton.SPEED -> speedButton(engine.speedNow(), where)
+                    PlayerButton.BOOKMARK -> button(
+                        ACTION_BOOKMARK,
+                        if (marked) CommandButton.ICON_BOOKMARK_FILLED else CommandButton.ICON_BOOKMARK_UNFILLED,
+                        if (marked) R.drawable.ic_notif_bookmark_filled else R.drawable.ic_notif_bookmark,
+                        getString(R.string.listen_bookmark), where,
+                    )
+                },
+            )
+        }
+        return out.build()
     }
 
-    private fun isCar(s: MediaSession, c: MediaSession.ControllerInfo) = s.isAutomotiveController(c) || s.isAutoCompanionController(c)
-
+    /// Android Auto connects through the old media-browser service, and Media3 hands such a (legacy) controller only the
+    /// session's own button preferences, which are also what its notification controller carries: a set made for one
+    /// controller never reaches Android Auto, and one made for the notification controller replaces the session's. So the
+    /// session carries the car's layout (rewind and bookmark in the two slots of the small player), for every controller,
+    /// and the phone's notification is built from the phone layout by [PhoneLayoutNotificationProvider] instead.
     private fun updateButtons() {
         val s = session ?: return
-        s.setMediaButtonPreferences(buttons(false))
-        for (c in s.connectedControllers) {
-            if (isCar(s, c)) s.setMediaButtonPreferences(c, buttons(true))
-        }
+        s.setMediaButtonPreferences(buttonsFor(ButtonPlan.sessionWide()))
     }
 
     // ---- the session's callback
@@ -192,7 +207,7 @@ class ListenService : MediaLibraryService() {
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .setMediaButtonPreferences(buttons(isCar(session, controller)))
+                .setMediaButtonPreferences(buttonsFor(ButtonPlan.sessionWide()))
                 .build()
         }
 

@@ -109,6 +109,7 @@ class ListenEngine(
     }
 
     init {
+        ArtworkUris.factory = { id -> ArtworkProvider.uri(context.applicationContext, id) }
         exo.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
                 player.refresh()

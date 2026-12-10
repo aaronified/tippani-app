@@ -13,6 +13,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
   address field as a host name, so a whole address such as `http://192.168.0.75` was looked up as a host and the setup
   said "that host name was not found". It now sends only the host (`192.168.0.75`), whether the address was guessed
   from your Grimmory's address or typed or pasted in full.
+- Android Auto's small player now has rewind and bookmark: it showed rewind and forward, because Media3 gives Android Auto only the session's own button set and the car's layout had been set for the car's controller, which never reached it. The session now carries the car's layout, and the phone's notification is built from the phone layout separately. The forward jump and the speed are in Android Auto's overflow. Not tried on a head unit.
+- The playing book's poster now shows on Android Auto's small player: the picture is served from a small content provider in the app, at most 512 pixels on its long side, because the small player could not open the file path or the web address it was given. Not tried on a head unit.
+- The speed button's icon ("1x", "2x" and so on) is as big as the other buttons: each is scaled to fill its own box, where one size set by the widest label had left "1x" about 8 units wide in a 24-unit icon.
+- The jump back and jump forward icons curl less: a 250-degree arc with a small arrowhead, in place of an arc that ran nearly all the way round and ended in a square corner.
 
 ### Changed
 
