@@ -113,5 +113,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0082](ADR-0082-The-Server-Screens-Are-Short-And-Grimmory-Counts-Out-Of-Ten.md): The server screens are short, and Grimmory counts out of ten
 - [ADR-0083](ADR-0083-The-Jump-Buttons-Are-A-Ring-With-The-Jump-In-Seconds-Inside.md): The jump buttons are a ring with the jump in seconds inside
 - [ADR-0084](ADR-0084-Android-Autos-Folders-Answer-Within-A-Few-Seconds-And-Keep-Loading-Behind.md): Android Auto's folders answer within a few seconds, and keep loading behind
+- [ADR-0085](ADR-0085-A-Books-Series-Comes-With-The-Sync-So-A-Collection-Stacks-Without-Opening-Each-Book.md): A book's series comes with the sync, so a collection stacks without opening each book
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

@@ -232,6 +232,19 @@ class ReadEntry {
   }
 }
 
+/// A series as the phone holds it: its name, then its place as " #4" ("Arsène Lupin #4"), which is what the stacks sort by
+/// (`work_stacks.dart`). The server keeps the name and the number apart (`series`, `series_index`); a name that already
+/// ends in a number, or a number of 0 or none, is left as it is, and a number with no name is nothing.
+String joinSeries(String name, Object? index) {
+  final n = name.trim();
+  if (n.isEmpty) return '';
+  if (RegExp(r'#\s*\d').hasMatch(n)) return n;
+  final v = index is num ? index.toDouble() : double.tryParse('${index ?? ''}');
+  if (v == null || v <= 0) return n;
+  final text = v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
+  return '$n #$text';
+}
+
 class WorkDetails {
   const WorkDetails({
     this.description = '',
@@ -365,22 +378,22 @@ class WorkDetails {
   /// or a record holding only those would be thrown away).
   bool get isEmpty =>
       hasNoRecord &&
+      series.isEmpty &&
+      isbn.isEmpty &&
       audioRating == 0 &&
       bookInherited == null &&
       audioInherited == null &&
       formats == null;
 
   /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
-  /// work that still lacks its details. It leaves out the files and the inherited ratings, which arrive with the sync
-  /// of every work, so a work is not taken for described only because they came.
+  /// work that still lacks its details. It leaves out the files, the inherited ratings, the series and the ISBN, which
+  /// arrive with the sync of every work (ADR-0085), so a work is not taken for described only because they came.
   bool get hasNoRecord =>
       description.isEmpty &&
       genres.isEmpty &&
       publisher.isEmpty &&
       pages == 0 &&
-      isbn.isEmpty &&
       subtitle.isEmpty &&
-      series.isEmpty &&
       cast.isEmpty &&
       status.isEmpty &&
       audioStatus.isEmpty &&
@@ -389,6 +402,8 @@ class WorkDetails {
       rating == 0;
 
   WorkDetails copyWith({
+    String? series,
+    String? isbn,
     List<CastMember>? cast,
     DateTime? fetchedAt,
     String? status,
@@ -409,9 +424,9 @@ class WorkDetails {
     genres: genres ?? this.genres,
     publisher: publisher,
     pages: pages,
-    isbn: isbn,
+    isbn: isbn ?? this.isbn,
     subtitle: subtitle,
-    series: series,
+    series: series ?? this.series,
     cast: cast ?? this.cast,
     status: status ?? this.status,
     progress: progress ?? this.progress,
@@ -536,7 +551,7 @@ class WorkDetails {
       pages: j['pages'] is int ? j['pages'] as int : 0,
       isbn: s('isbn'),
       subtitle: s('subtitle'),
-      series: s('series'),
+      series: joinSeries(s('series'), j['series_index']),
       cast: [
         if (c is List)
           for (final x in c)
