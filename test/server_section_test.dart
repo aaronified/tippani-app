@@ -298,7 +298,7 @@ void main() {
     'a paired phone shows who it is paired as, and the things that need the server',
     (tester) async {
       await open(tester, url: 'https://q.example.org', pair: true);
-      await openGroup(tester, 'Sync and devices');
+      await openGroup(tester, 'Servers and sync');
       expect(find.text('Paired devices'), findsOneWidget);
       expect(find.textContaining('Paired as'), findsOneWidget);
       expect(find.text('Pair this phone'), findsNothing);

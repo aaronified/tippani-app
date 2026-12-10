@@ -137,7 +137,8 @@ class SettingsScreen extends StatelessWidget {
                     icon: Ti.devices,
                     title: context.tr('app.settings.cat_sync'),
                     note: context.tr('app.settings.cat_sync_note'),
-                    page: (c) => _sync(c, url),
+                    page: (c) => _serversAndSync(c, url),
+                    plain: true,
                   ),
                 if (harness.prefs != null)
                   _category(
@@ -265,6 +266,60 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
+  ];
+
+  /// Servers and sync, one page (ADR-0079): the servers this phone talks to through the Tippani server (Audiobookshelf,
+  /// Grimmory and the speech models), then what keeps the phone and the Tippani server alike. The Tippani server itself is
+  /// the connection card at the top of Settings (ADR-0071).
+  List<Widget> _serversAndSync(BuildContext context, String? url) => [
+    if (controller.paired) ...[
+      _Group(children: _serverRows(context)),
+      const SizedBox(height: 16),
+    ],
+    _Group(children: _sync(context, url)),
+  ];
+
+  /// The rows for the servers the Tippani server connects to for this reader. Each opens its own form.
+  List<Widget> _serverRows(BuildContext context) => [
+    ListTile(
+      leading: const Icon(Ti.headphones),
+      title: Text(context.tr('app.abs_gateway.title')),
+      subtitle: Text(
+        serverHasAbsGateway(controller.check?.capabilities)
+            ? context.tr('app.abs_gateway.row_subtitle')
+            : context.tr('app.abs_gateway.too_old'),
+      ),
+      onTap: () =>
+          openAbsServerSettings(context, controller, harness.listen?.abs),
+    ),
+    ListTile(
+      leading: const Icon(Ti.books),
+      title: Text(context.tr('app.grimmory_gateway.title')),
+      subtitle: Text(
+        serverHasGrimmory(controller.check?.capabilities)
+            ? context.tr('app.grimmory_gateway.row_subtitle')
+            : context.tr('app.grimmory_gateway.too_old'),
+      ),
+      onTap: () => openGrimmorySettings(context, controller),
+    ),
+    ListTile(
+      leading: const Icon(Ti.microphone),
+      title: Text(context.tr('app.speech_admin.title')),
+      subtitle: Text(
+        serverHasSpeechModels(controller.check?.capabilities)
+            ? context.tr('app.speech_admin.row_subtitle')
+            : context.tr('app.speech_admin.too_old'),
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SpeechModelsAdminScreen(
+            call: speechModelsCallFor(controller),
+            capabilities: controller.check?.capabilities,
+            admin: controller.isAdmin,
+          ),
+        ),
+      ),
+    ),
   ];
 
   /// Syncing the library and the devices it is shared with.
@@ -494,7 +549,8 @@ class SettingsScreen extends StatelessWidget {
     ],
   ];
 
-  /// Audiobooks: the Audiobookshelf rows and the voice the server and the phone read with.
+  /// Audiobooks and voice: listening (the library, history, downloads, bookmarks and the listening settings) and the voice
+  /// the phone reads aloud with. The servers are in [_serversAndSync] (ADR-0079).
   List<Widget> _audio(BuildContext context) => [
     if (harness.listen != null)
       Padding(
@@ -503,47 +559,6 @@ class SettingsScreen extends StatelessWidget {
       ),
     _Group(
       children: [
-        if (controller.paired) ...[
-          ListTile(
-            leading: const Icon(Ti.headphones),
-            title: Text(context.tr('app.abs_gateway.title')),
-            subtitle: Text(
-              serverHasAbsGateway(controller.check?.capabilities)
-                  ? context.tr('app.abs_gateway.row_subtitle')
-                  : context.tr('app.abs_gateway.too_old'),
-            ),
-            onTap: () =>
-                openAbsServerSettings(context, controller, harness.listen?.abs),
-          ),
-          ListTile(
-            leading: const Icon(Ti.books),
-            title: Text(context.tr('app.grimmory_gateway.title')),
-            subtitle: Text(
-              serverHasGrimmory(controller.check?.capabilities)
-                  ? context.tr('app.grimmory_gateway.row_subtitle')
-                  : context.tr('app.grimmory_gateway.too_old'),
-            ),
-            onTap: () => openGrimmorySettings(context, controller),
-          ),
-          ListTile(
-            leading: const Icon(Ti.microphone),
-            title: Text(context.tr('app.speech_admin.title')),
-            subtitle: Text(
-              serverHasSpeechModels(controller.check?.capabilities)
-                  ? context.tr('app.speech_admin.row_subtitle')
-                  : context.tr('app.speech_admin.too_old'),
-            ),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => SpeechModelsAdminScreen(
-                  call: speechModelsCallFor(controller),
-                  capabilities: controller.check?.capabilities,
-                  admin: controller.isAdmin,
-                ),
-              ),
-            ),
-          ),
-        ],
         ListTile(
           leading: const Icon(Ti.speakerphone),
           title: Text(context.tr('speech.play.aria')),

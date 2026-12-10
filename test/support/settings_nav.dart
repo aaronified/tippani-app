@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _categories = [
   'Library',
-  'Sync and devices',
+  'Servers and sync',
   'Preferences',
   'Audiobooks and voice',
   'Look',
