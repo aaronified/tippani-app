@@ -14,6 +14,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
   said "that host name was not found". It now sends only the host (`192.168.0.75`), whether the address was guessed
   from your Grimmory's address or typed or pasted in full.
 
+### Changed
+
+- Servers and sync are one group in Settings: Audiobookshelf, Grimmory and the speech models now sit with what keeps
+  this phone and the server alike (sync, conflicts, paired phones), in the group that was called Sync and devices.
+  Audiobooks and voice keeps only listening and reading aloud, so Grimmory is no longer under it.
+
 ## [0.19.0] - 2026-12-10
 
 ### Added

@@ -152,7 +152,7 @@ void main() {
     await start(tester, c);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sync and devices'));
+    await tester.tap(find.text('Servers and sync'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget this server'));
     await tester.pumpAndSettle();

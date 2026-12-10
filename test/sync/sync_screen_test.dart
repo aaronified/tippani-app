@@ -108,7 +108,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsGroup(tester, 'Sync and devices');
+      await openSettingsGroup(tester, 'Servers and sync');
     }
 
     testWidgets('an unpaired phone is not offered the push', (tester) async {
