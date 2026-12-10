@@ -211,6 +211,7 @@ class ListenEngine(
     fun loaded(): PlayableBook? = book
 
     fun play(itemId: String, title: String, author: String, coverUrl: String?, start: Double?, paused: Boolean = false, done: (String?) -> Unit) {
+        store.closed = false
         val current = book
         if (current != null && current.itemId == itemId) {
             if (paused) {
@@ -308,6 +309,16 @@ class ListenEngine(
         closeCurrent(keepBook = true)
         exo.stop()
         emit()
+    }
+
+    /// Closes the player (ADR-0081): the last sync and the session closed as for [stop], and then the book is unloaded, so the
+    /// mini player, the lock screen controls and Android Auto's player end. The last book and its position stay for the
+    /// "Continue listening" tile; [ListenStore.closed] keeps it from being brought back by itself.
+    fun close() {
+        exo.pause()
+        closeCurrent(keepBook = false)
+        store.closed = true
+        io.github.aaronified.tippani.listen.widget.WidgetUpdater.refresh(context)
     }
 
     fun seek(seconds: Double) {
@@ -566,6 +577,8 @@ class ListenEngine(
         return try {
             attach(b, null, SyncRules.startPosition(lb.position, lb.duration))
             exo.pause()
+            // a book brought back on purpose (the Continue tile, a tapped book) ends the closed state
+            store.closed = false
             if (!local) keepForContinuing(lb.itemId)
             true
         } catch (e: AbsError) {
@@ -609,13 +622,14 @@ class ListenEngine(
         b.seek(exo, ChapterMath.toBook(b.chapters[i], off))
     }
 
-    override fun canRestore(): Boolean = book == null && store.lastBook != null
+    override fun canRestore(): Boolean = book == null && store.lastBook != null && !store.closed
 
     override fun settings(): ListenSettings = store.settings
 
     /// The chapters of the last book as items, with the index and position (chapter-relative, ms) to start
     /// at. For `onPlaybackResumption` and the browse tree: local data only.
     fun resumptionItems(): Triple<List<MediaItem>, Int, Long>? {
+        if (store.closed) return null
         val lb = store.lastBook ?: return null
         val b = PlayableBook(lb.itemId, lb.title, lb.author, lb.coverUrl, lb.duration, lb.chapters, lb.tracks, lb.playMethod)
         val i = ChapterMath.indexAt(b.chapters, lb.position)

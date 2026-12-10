@@ -7,6 +7,19 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- **A way to close the mini player.** A small × across the top corner of the player closes it: your place is saved, the
+  session ends, and the player, the lock screen controls and Android Auto's player all go. Playing a book again brings
+  it back, and the book is not brought back by itself when the app opens or Android Auto connects. The "Close the
+  player" item in the player's own settings now does the same; before, it only paused the book.
+
+### Fixed
+
+- **Every screen now ends above the mini player.** The page ends where the player starts, so a list scrolls to its last
+  row clear above it and a floating button sits above it. Some lists kept their last rows under the player, because the
+  page often never learned that the player had appeared.
+
 ## [0.19.1] - 2026-12-10
 
 ### Fixed

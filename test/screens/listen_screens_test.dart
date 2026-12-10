@@ -8,6 +8,7 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/continue_row.dart';
+import 'package:tippani/screens/listen/floating_player.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
@@ -310,7 +311,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Close the player'));
       await t.pumpAndSettle();
-      expect(backend.methods.last, 'stop');
+      // unloaded, not only paused: the book does not stay behind on the native side (ADR-0081)
+      expect(backend.methods.last, 'close');
     });
   });
 
@@ -376,10 +378,122 @@ void main() {
           lessThanOrEqualTo(t.getRect(find.byTooltip('Jump back')).left),
         );
         // no dead black under the bar: the block is as tall as its content
+        // (the strip above the card, which holds the close button, is part of the widget and not of the card)
         final block = t.getSize(find.byType(MiniPlayer));
-        expect(block.height, lessThan(120));
+        expect(block.height - MiniPlayer.closeRise, lessThan(120));
       },
     );
+  });
+
+  group('closing the mini player', () {
+    testWidgets('the button closes the book on the native side and the player '
+        'goes away', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      expect(find.text('Sapiens | One'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pump();
+      expect(backend.methods.last, 'close');
+      expect(kit.player.hasItem, isFalse);
+      expect(find.text('Sapiens | One'), findsNothing);
+      expect(find.byKey(const ValueKey('mini-close')), findsNothing);
+    });
+
+    testWidgets('it is named for a screen reader and is at least 40 by 40', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      expect(find.bySemanticsLabel('Close the player'), findsOneWidget);
+      final size = t.getSize(find.byKey(const ValueKey('mini-close')));
+      expect(size.width, greaterThanOrEqualTo(40));
+      expect(size.height, greaterThanOrEqualTo(40));
+      handle.dispose();
+    });
+
+    testWidgets('pressing it does not open the full player', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pumpAndSettle();
+      expect(find.byType(PlayerScreen), findsNothing);
+    });
+
+    testWidgets('a book played again brings the player back', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pump();
+      expect(find.text('Sapiens | One'), findsNothing);
+      await loaded(t);
+      expect(find.text('Sapiens | One'), findsOneWidget);
+    });
+  });
+
+  group('the page above the player', () {
+    Future<void> inPage(WidgetTester t, {required bool withBook}) async {
+      await t.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: MaterialApp(
+            home: Scaffold(
+              body: FloatingPlayer(
+                kit: kit,
+                // a list that keeps its own bottom padding, as the library's does for its floating button
+                child: ListView(
+                  key: const ValueKey('list'),
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: [
+                    for (var i = 0; i < 40; i++)
+                      SizedBox(height: 60, child: Text('row $i')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(() => t.pumpWidget(const SizedBox()));
+      if (withBook) await loaded(t);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('with a book loaded the page ends where the player starts, and '
+        'the last row scrolls clear above it', (t) async {
+      await inPage(t, withBook: true);
+      final playerTop = t.getTopLeft(find.byType(MiniPlayer)).dy;
+      expect(
+        t.getRect(find.byKey(const ValueKey('list'))).bottom,
+        lessThanOrEqualTo(playerTop),
+      );
+      await t.drag(find.byKey(const ValueKey('list')), const Offset(0, -9000));
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(find.text('row 39')).bottom,
+        lessThanOrEqualTo(playerTop),
+      );
+    });
+
+    testWidgets('with no book nothing changes: the page is as tall as before', (
+      t,
+    ) async {
+      await inPage(t, withBook: false);
+      expect(t.getRect(find.byKey(const ValueKey('list'))).bottom, 800);
+    });
+
+    testWidgets('closing the player gives the space back', (t) async {
+      await inPage(t, withBook: true);
+      expect(
+        t.getRect(find.byKey(const ValueKey('list'))).bottom,
+        lessThan(800),
+      );
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pumpAndSettle();
+      expect(t.getRect(find.byKey(const ValueKey('list'))).bottom, 800);
+    });
   });
 
   group('where you are in a book', () {

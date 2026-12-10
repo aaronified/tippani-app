@@ -7,7 +7,8 @@ The listening screens, copied from the Audiobookshelf app's layout and drawn in 
 - `player_screen.dart`: the full-screen player, laid out and sized as the Audiobookshelf app's (its dark theme, value for value): the screen is the cover's average colour under a fade to dark, the cover above the middle with the title and author under it, the whole-book bar when both bars are on, the chapter bar with its times above it, the five controls (first and last chapter, jump back and forward with their labels, the play button in the cover's colour) and the row of bookmark, speed, sleep timer and chapters. The main bar seeks on release, never while dragging. A swipe down closes it to the mini player. Landscape puts the cover on the left half.
 - `cover_color.dart`: `CoverColor`, the average colour of a cover and whether it is light, worked the way the Audiobookshelf app's colour library does it by default.
 - `player_sheets.dart`: the sheets opened from it: speed (presets and tenths), sleep timer (lengths, end of chapter, custom, plus and minus five, cancel), chapters, bookmarks (list, delete, Create Bookmark with a note that starts as the date and time) and the player's settings.
-- `mini_player.dart`: the bar above the tabs while a book is loaded.
+- `mini_player.dart`: the bar above the tabs while a book is loaded, with a × that closes the player (ADR-0081).
+- `floating_player.dart`: the page with the mini player at its foot; the page ends where the player starts (ADR-0081).
 - `abs_cover.dart`: a cover from its address, or a plain tile; ABS serves covers with no credential.
 - `listen_format.dart`: how times are written (clock, time scaled by speed, jump and speed labels, the default bookmark note, which chapter holds a position). Pure, with tests.
 

@@ -88,6 +88,18 @@ void main() {
       expect(c.hasItem, isFalse);
     });
 
+    test(
+      'close tells the native side to unload the book and forgets it',
+      () async {
+        backend.push(snapshotOf());
+        await Future<void>.delayed(Duration.zero);
+        expect(c.hasItem, isTrue);
+        await c.close();
+        expect(backend.methods.last, 'close');
+        expect(c.hasItem, isFalse);
+      },
+    );
+
     test('asks for a snapshot when the app opens mid-book', () async {
       backend.snapshot = snapshotOf(playing: false);
       await c.refresh();

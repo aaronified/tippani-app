@@ -21,6 +21,10 @@ class MiniPlayer extends StatefulWidget {
 
   final ListenKit kit;
 
+  /// The strip above the card that holds the close button, which sits across the card's top edge. It is part of the
+  /// widget's height, so a page that ends above the player ends above this strip too.
+  static const double closeRise = 18;
+
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
 }
@@ -116,7 +120,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
             child: SizedBox(width: 42, height: 48, child: Center(child: icon)),
           ),
         );
-        return GestureDetector(
+        final card = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => openPlayer(context, kit),
           // a card that floats over the page: a little see-through, softened behind, with a deep shadow
@@ -290,6 +294,50 @@ class _MiniPlayerState extends State<MiniPlayer> {
               ),
             ),
           ),
+        );
+        final surface = light ? _surfaceLight : _surfaceDark;
+        return Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: MiniPlayer.closeRise),
+              child: card,
+            ),
+            Positioned(
+              top: 0,
+              right: 6,
+              width: 44,
+              height: 40,
+              child: Semantics(
+                button: true,
+                label: context.tr('app.listen.close_player'),
+                excludeSemantics: true,
+                child: Tooltip(
+                  message: context.tr('app.listen.close_player'),
+                  child: GestureDetector(
+                    key: const ValueKey('mini-close'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: kit.player.close,
+                    // a small round button across the card's corner; the hit area is the whole 44 by 40
+                    child: Align(
+                      alignment: const Alignment(0, -0.8),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: surface,
+                          border: Border.all(
+                            color: ink.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Icon(Ti.x, size: IconSizes.inline, color: ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

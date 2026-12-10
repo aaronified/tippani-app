@@ -605,7 +605,7 @@ class _SettingsSheet extends StatelessWidget {
               title: Text(context.tr('app.listen.close_player')),
               onTap: () async {
                 Navigator.pop(context);
-                await kit.player.stop();
+                await kit.player.close();
               },
             ),
           ],

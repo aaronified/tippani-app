@@ -132,6 +132,7 @@ object ListenChannel {
                 result.success(true)
             }
             "stop" -> engine(app, result) { it.stop() }
+            "close" -> engine(app, result) { it.close() }
             "seek" -> {
                 val s = call.argument<Number>("seconds")?.toDouble() ?: return result.error("bad_args", "seconds", null)
                 engine(app, result) { it.seek(s) }
