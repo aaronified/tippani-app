@@ -145,7 +145,7 @@ void main() {
     expect(find.text('Not on the server'), findsNWidgets(2));
     expect(find.textContaining('About 104 MB'), findsOneWidget);
     expect(find.textContaining('About 161 MB'), findsOneWidget);
-    expect(find.textContaining('about 265 MB'), findsOneWidget);
+    expect(find.textContaining('About 265 MB'), findsOneWidget);
   });
 
   testWidgets('fetching and ready each show their words', (t) async {
@@ -153,7 +153,7 @@ void main() {
     server.models[whisperBaseId]!['state'] = 'ready';
     await show(t);
     expect(find.text('Fetching'), findsOneWidget);
-    expect(find.textContaining('The server is fetching it'), findsOneWidget);
+    expect(find.textContaining('Fetching. You can leave'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
     expect(find.textContaining('161 MB on the server'), findsOneWidget);
     expect(removeButton, findsOneWidget);
@@ -180,12 +180,12 @@ void main() {
     await show(t);
     expect(fetchButton, findsOneWidget);
     expect(removeButton, findsOneWidget);
-    expect(find.textContaining('does not affect phones'), findsOneWidget);
+    expect(find.textContaining('already have a model keep it'), findsOneWidget);
     await show(t, admin: false);
     expect(fetchButton, findsNothing);
     expect(removeButton, findsNothing);
-    expect(find.textContaining('An admin has to fetch it'), findsOneWidget);
-    expect(find.textContaining('does not affect phones'), findsNothing);
+    expect(find.textContaining('An admin must fetch it'), findsOneWidget);
+    expect(find.textContaining('already have a model keep it'), findsNothing);
   });
 
   testWidgets("Fetch posts to the model's route and the list is read again", (
@@ -234,8 +234,7 @@ void main() {
     t,
   ) async {
     await show(t);
-    const words =
-        'The server is in offline mode, so it will not fetch anything until that is turned off.';
+    const words = 'Offline mode: nothing is fetched.';
     server.refuse[tinyFetch()] = (503, words);
     await t.tap(fetchButton.first);
     await settle(t);
@@ -251,7 +250,7 @@ void main() {
     server.refuse[tinyFetch()] = (503, '');
     await t.tap(fetchButton.first);
     await settle(t);
-    expect(find.textContaining('offline mode'), findsOneWidget);
+    expect(find.textContaining('Offline mode'), findsOneWidget);
   });
 
   testWidgets('a 403 says only an admin can do this and stays', (t) async {
@@ -259,9 +258,9 @@ void main() {
     server.refuse[tinyFetch()] = (403, '');
     await t.tap(fetchButton.first);
     await settle(t);
-    expect(find.text('Only an admin can do this.'), findsOneWidget);
+    expect(find.text('Admins only.'), findsOneWidget);
     await t.pump(const Duration(seconds: 30));
-    expect(find.text('Only an admin can do this.'), findsOneWidget);
+    expect(find.text('Admins only.'), findsOneWidget);
   });
 
   testWidgets("a refused remove (409) shows the server's words", (t) async {
@@ -329,7 +328,7 @@ void main() {
 
   testWidgets('an old server gets the plain message and no call', (t) async {
     await show(t, features: const {});
-    expect(find.textContaining('too old'), findsOneWidget);
+    expect(find.textContaining('Update your Tippani server'), findsOneWidget);
     expect(server.seen, isEmpty);
     expect(fetchButton, findsNothing);
   });

@@ -236,29 +236,18 @@ void main() {
         .substring('$route '.length),
   );
 
-  Finder scaleButton(String label) => find.descendant(
-    of: find.byType(SegmentedButton<int>),
-    matching: find.text(label),
-  );
-
-  bool scaleSelected(WidgetTester t, int value) => t
-      .widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>))
-      .selected
-      .contains(value);
-
   bool pushOn(WidgetTester t) =>
       t.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
 
   testWidgets('not connected: the words, three fields and Connect, and no '
       'ratings section', (t) async {
     await show(t);
-    expect(find.textContaining('Connect your Grimmory'), findsOneWidget);
-    expect(find.textContaining('not stored'), findsOneWidget);
+    expect(find.textContaining('Your server signs in once'), findsOneWidget);
     expect(field('Host'), findsOneWidget);
     expect(field('Port (optional)'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     // the line that says a whole address can be pasted is in the form itself
-    expect(find.textContaining('paste a whole address'), findsOneWidget);
+    expect(find.textContaining('Paste a whole address'), findsOneWidget);
     expect(field('Username'), findsOneWidget);
     expect(field('Password'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
@@ -266,10 +255,7 @@ void main() {
     expect(find.byType(SegmentedButton<int>), findsNothing);
     // the HTTPS switch of the address form is there; the ratings switch is not
     expect(
-      find.widgetWithText(
-        SwitchListTile,
-        'Send my ratings and reading state to Grimmory',
-      ),
+      find.widgetWithText(SwitchListTile, 'Send ratings and reading state'),
       findsNothing,
     );
   });
@@ -349,10 +335,10 @@ void main() {
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('aro on grimmory.example.org'), findsOneWidget);
     expect(
-      find.text('Last sync 5 min ago: 412 books linked, 3 missing'),
+      find.text('Synced 5 min ago · 412 linked, 3 missing'),
       findsOneWidget,
     );
-    expect(find.text('Libraries to bring in'), findsOneWidget);
+    expect(find.text('Libraries'), findsOneWidget);
     expect(
       t
           .widget<CheckboxListTile>(
@@ -371,67 +357,27 @@ void main() {
     );
     expect(find.text('Sync now'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
-    expect(find.textContaining('keeps every book, quote and rating'), findsOne);
+    expect(find.textContaining('Keeps every book, quote and rating'), findsOne);
   });
 
-  testWidgets('ratings, nothing said yet: Not set is chosen, the server\'s '
-      'words and the plain line show, and sending is off', (t) async {
+  testWidgets('ratings: only the sending switch, off to start, and no scale to '
+      'choose', (t) async {
     server.status = connectedStatus();
     await show(t);
-    expect(find.text('Ratings'), findsOneWidget);
-    expect(scaleSelected(t, 0), isTrue);
-    expect(
-      find.textContaining('public rating is shown until you say'),
-      findsOne,
-    );
-    expect(
-      find.textContaining('shows Grimmory\'s public rating'),
-      findsOneWidget,
-    );
+    // Grimmory counts out of 10, so there is no chooser, no heading and no explanation of one
+    expect(find.byType(SegmentedButton<int>), findsNothing);
+    expect(find.text('Ratings'), findsNothing);
+    expect(find.textContaining('map one to one'), findsNothing);
     expect(pushOn(t), isFalse);
-    expect(find.textContaining('Nothing is sent to Grimmory'), findsOneWidget);
     expect(find.textContaining('Audiobook ratings stay in Tippani'), findsOne);
   });
 
-  testWidgets('a server that already counts to 10 shows 10 points chosen and '
-      'says half stars map one to one', (t) async {
+  testWidgets('a status that still carries a scale is read and ignored: no '
+      'chooser, and the switch shows what the server holds', (t) async {
     server.status = connectedStatus(scale: 10, push: true);
     await show(t);
-    expect(scaleSelected(t, 10), isTrue);
-    expect(
-      find.text('Your own Grimmory rating is read as out of 10.'),
-      findsOne,
-    );
-    expect(find.textContaining('map one to one'), findsOneWidget);
-    expect(find.textContaining('4 and a half stars is 9'), findsOneWidget);
+    expect(find.byType(SegmentedButton<int>), findsNothing);
     expect(pushOn(t), isTrue);
-  });
-
-  testWidgets('choosing 10 points changes at once, sends only the scale, and '
-      'takes the server\'s words', (t) async {
-    server.status = connectedStatus();
-    await show(t);
-    final wait = server.hold['PATCH /integrations/grimmory'] =
-        Completer<void>();
-    await t.tap(scaleButton('10 points'));
-    await t.pump();
-    // the screen shows the choice while the request is out
-    expect(scaleSelected(t, 10), isTrue);
-    expect(find.textContaining('map one to one'), findsOneWidget);
-    wait.complete();
-    await t.pumpAndSettle();
-    final patch = server.seen.firstWhere(
-      (s) => s.startsWith('PATCH /integrations/grimmory '),
-    );
-    expect(
-      jsonDecode(patch.substring('PATCH /integrations/grimmory '.length)),
-      {'rating_scale': 10},
-    );
-    expect(
-      find.text('Your own Grimmory rating is read as out of 10.'),
-      findsOne,
-    );
-    expect(scaleSelected(t, 10), isTrue);
   });
 
   testWidgets('the sending switch changes at once, sends only push, and '
@@ -458,12 +404,7 @@ void main() {
       jsonDecode(patch.substring('PATCH /integrations/grimmory '.length)),
       {'push': true},
     );
-    expect(
-      find.text(
-        'Your reading state and your book ratings are sent to Grimmory at each sync.',
-      ),
-      findsOneWidget,
-    );
+    expect(pushOn(t), isTrue);
   });
 
   testWidgets(
@@ -515,7 +456,7 @@ void main() {
     };
     await show(t);
     expect(
-      find.text('The last sync did not finish: Grimmory could not be reached.'),
+      find.text('Last sync failed: Grimmory could not be reached.'),
       findsOneWidget,
     );
   });
@@ -641,7 +582,7 @@ void main() {
       'Sign in', (t) async {
     server.status = {...connectedStatus(), 'needs_login': true};
     await show(t);
-    expect(find.textContaining('asked you to sign in again'), findsOneWidget);
+    expect(find.textContaining('needs your password again'), findsOneWidget);
     // the saved address is shown split: the host, no port, HTTPS on
     expect(
       t.widget<TextField>(field('Host')).controller!.text,
@@ -661,12 +602,7 @@ void main() {
   testWidgets('a server too old shows the message and no form, and asks '
       'nothing', (t) async {
     await show(t, features: const {});
-    expect(
-      find.text(
-        'Your Tippani server is too old for this. Update it, then come back.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Update your Tippani server.'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(server.seen, isEmpty);
@@ -692,9 +628,7 @@ void main() {
     server.status = {...connectedStatus(), 'offline': true};
     await show(t);
     expect(
-      find.text(
-        'The server is in offline mode, so it will not contact Grimmory until that is turned off.',
-      ),
+      find.text('Offline mode: Grimmory is not contacted.'),
       findsOneWidget,
     );
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);
@@ -706,8 +640,8 @@ void main() {
       String admin = 'root',
       String password = 'hunter2',
     }) async {
-      await t.enterText(field('Administrator name'), admin);
-      await t.enterText(field('Administrator password'), password);
+      await t.enterText(field('Admin name'), admin);
+      await t.enterText(field('Admin password'), password);
       await t.tap(find.widgetWithText(FilledButton, 'Set up'));
       await t.pumpAndSettle();
     }
@@ -716,8 +650,8 @@ void main() {
         'nothing', (t) async {
       server.status = connectedStatus();
       await show(t, features: const {grimmoryFeature});
-      expect(find.text('Faster reading (optional)'), findsNothing);
-      expect(field('Administrator name'), findsNothing);
+      expect(find.text('Faster reading'), findsNothing);
+      expect(field('Admin name'), findsNothing);
     });
 
     testWidgets('not set up: the words and the five questions an arr app asks, '
@@ -726,15 +660,15 @@ void main() {
     ) async {
       server.status = dbNotSetUp();
       await show(t);
-      expect(find.text('Faster reading (optional)'), findsOneWidget);
-      expect(find.textContaining('Tippani never keeps'), findsOneWidget);
+      expect(find.text('Faster reading'), findsOneWidget);
+      expect(find.textContaining('Read Grimmory'), findsOneWidget);
       String typed(String label) =>
           t.widget<TextField>(field(label)).controller!.text;
       expect(typed('Database address'), 'grimmory.example.org');
       expect(typed('Port'), '3306');
-      expect(typed('Database name'), 'grimmory');
-      expect(typed('Administrator name'), isEmpty);
-      expect(typed('Administrator password'), isEmpty);
+      expect(typed('Database'), 'grimmory');
+      expect(typed('Admin name'), isEmpty);
+      expect(typed('Admin password'), isEmpty);
       // nothing hidden, and no container name guessed for anyone
       expect(find.text('Change'), findsNothing);
       expect(find.textContaining('mariadb'), findsNothing);
@@ -758,13 +692,13 @@ void main() {
       expect(find.text('Reading from the database'), findsOneWidget);
       expect(
         find.text(
-          'As tippani_ro, which can only read, on grimmory.example.org:3306/grimmory',
+          'tippani_ro (read-only) on grimmory.example.org:3306/grimmory',
         ),
         findsOneWidget,
       );
       expect(find.text(_Server.dbReadyWords), findsOneWidget);
       expect(find.text('Turn off'), findsOneWidget);
-      expect(field('Administrator password'), findsNothing);
+      expect(field('Admin password'), findsNothing);
     });
 
     testWidgets('the address, the port and the name are the reader\'s to '
@@ -773,7 +707,7 @@ void main() {
       await show(t);
       await t.enterText(field('Database address'), '192.168.0.75');
       await t.enterText(field('Port'), '3307');
-      await t.enterText(field('Database name'), 'books');
+      await t.enterText(field('Database'), 'books');
       await fillAndSetUp(t, admin: 'admin', password: 'pw');
       expect(sentBody('PUT /integrations/grimmory/database'), {
         'host': '192.168.0.75',
@@ -818,12 +752,11 @@ void main() {
       await show(t);
       final wait = server.hold['PUT /integrations/grimmory/database'] =
           Completer<void>();
-      await t.enterText(field('Administrator name'), 'root');
-      await t.enterText(field('Administrator password'), 'hunter2');
+      await t.enterText(field('Admin name'), 'root');
+      await t.enterText(field('Admin password'), 'hunter2');
       await t.tap(find.widgetWithText(FilledButton, 'Set up'));
       await t.pump();
-      expect(find.textContaining('Setting up.'), findsOneWidget);
-      expect(find.textContaining('already been cleared'), findsOneWidget);
+      expect(find.textContaining('Setting up'), findsOneWidget);
       expect(find.text('hunter2'), findsNothing);
       wait.complete();
       await t.pumpAndSettle();
@@ -844,9 +777,9 @@ void main() {
       expect(find.text('wrong'), findsNothing);
       String typed(String label) =>
           t.widget<TextField>(field(label)).controller!.text;
-      expect(typed('Administrator password'), isEmpty);
+      expect(typed('Admin password'), isEmpty);
       expect(typed('Database address'), 'db.internal');
-      expect(typed('Administrator name'), 'root');
+      expect(typed('Admin name'), 'root');
       expect(find.widgetWithText(FilledButton, 'Try again'), findsOneWidget);
       expect(find.text('Dismiss'), findsOneWidget);
       // it stays: nothing retries by itself, and nothing clears it
@@ -867,7 +800,7 @@ void main() {
       await show(t);
       await fillAndSetUp(t);
       server.dbFails = null;
-      await t.enterText(field('Administrator password'), 'right');
+      await t.enterText(field('Admin password'), 'right');
       await t.tap(find.widgetWithText(FilledButton, 'Try again'));
       await t.pumpAndSettle();
       expect(find.text('Ready'), findsOneWidget);
@@ -920,12 +853,12 @@ void main() {
       await show(t);
       await t.tap(find.text('Turn off'));
       await t.pumpAndSettle();
-      expect(find.text('Turn off database reading'), findsOneWidget);
+      expect(find.text('Turn off faster reading'), findsOneWidget);
       expect(find.text('Turn off and remove the login'), findsOneWidget);
       Finder inSheet(String label) =>
           find.descendant(of: find.byType(BottomSheet), matching: field(label));
-      await t.enterText(inSheet('Administrator name'), 'root');
-      await t.enterText(inSheet('Administrator password'), 'hunter2');
+      await t.enterText(inSheet('Admin name'), 'root');
+      await t.enterText(inSheet('Admin password'), 'hunter2');
       await t.tap(find.widgetWithText(FilledButton, 'Turn off'));
       await t.pumpAndSettle();
       expect(sentBody('DELETE /integrations/grimmory/database'), {
@@ -945,14 +878,13 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Turn off only'));
       await t.pumpAndSettle();
-      expect(find.textContaining("DROP USER 'tippani_ro'"), findsOneWidget);
-      expect(
-        find.widgetWithText(TextField, 'Administrator password'),
-        findsNothing,
-      );
+      expect(find.textContaining('stays in the database'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Admin password'), findsNothing);
       await t.tap(find.widgetWithText(FilledButton, 'Turn off'));
       await t.pumpAndSettle();
       expect(server.seen, contains('DELETE /integrations/grimmory/database'));
+      // the statement for removing the login is the server's, shown once it is turned off
+      expect(find.textContaining("DROP USER 'tippani_ro'"), findsOneWidget);
       expect(find.text(_Server.dbLeftWords), findsOneWidget);
     });
 
@@ -981,13 +913,13 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
     });
 
-    testWidgets('the section is the last thing on the connected screen and '
-        'the ratings come first', (t) async {
+    testWidgets('the section is the last thing on the connected screen, below '
+        'the sending switch', (t) async {
       server.status = dbNotSetUp();
       await show(t);
-      final ratings = t.getTopLeft(find.text('Ratings')).dy;
-      final faster = t.getTopLeft(find.text('Faster reading (optional)')).dy;
-      expect(faster, greaterThan(ratings));
+      final sending = t.getTopLeft(find.byType(SwitchListTile)).dy;
+      final faster = t.getTopLeft(find.text('Faster reading')).dy;
+      expect(faster, greaterThan(sending));
     });
   });
 }

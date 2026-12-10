@@ -410,18 +410,16 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
 
   /// A ratings setting changes on the screen at once and goes to the server in the background; the server's own words
   /// for it replace the local ones when its answer lands, and a refusal stays on the screen in the server's words.
-  void _save({int? scale, bool? push}) {
+  void _save({bool? push}) {
     final was = _status;
     if (was == null) return;
     setState(() {
-      _status = was.withSettings(ratingScale: scale, push: push);
+      _status = was.withSettings(push: push);
       _message = null;
     });
     _queue.add(() async {
       try {
-        final s = await widget.call(
-          (a) => a.saveSettings(ratingScale: scale, push: push),
-        );
+        final s = await widget.call((a) => a.saveSettings(push: push));
         if (mounted) setState(() => _status = s);
       } on Object catch (e) {
         if (mounted) setState(() => _flag(_words(e)));
@@ -681,56 +679,16 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     ];
   }
 
-  /// The ratings settings: the scale, in the server's words, and the switch for sending (ADR-0076).
+  /// The ratings setting: the switch for sending. Grimmory counts out of 10, so there is no scale to choose (ADR-0082).
   List<Widget> _ratings(BuildContext context, GrimmoryConnection s) {
     final theme = Theme.of(context);
     return [
-      Text(
-        context.tr('app.grimmory_gateway.ratings'),
-        style: theme.textTheme.titleSmall,
-      ),
-      const SizedBox(height: 8),
-      Text(context.tr('app.grimmory_gateway.scale')),
-      const SizedBox(height: 8),
-      SegmentedButton<int>(
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(
-            value: 0,
-            label: Text(context.tr('app.grimmory_gateway.scale_none')),
-          ),
-          ButtonSegment(
-            value: 5,
-            label: Text(context.tr('app.grimmory_gateway.scale_5')),
-          ),
-          ButtonSegment(
-            value: 10,
-            label: Text(context.tr('app.grimmory_gateway.scale_10')),
-          ),
-        ],
-        selected: {s.ratingScale},
-        onSelectionChanged: (v) => _save(scale: v.single),
-      ),
-      const SizedBox(height: 8),
-      if (s.ratingWords.isNotEmpty) Text(s.ratingWords),
-      const SizedBox(height: 4),
-      Text(
-        context.tr(
-          s.ratingScale == 0
-              ? 'app.grimmory_gateway.scale_unset_note'
-              : 'app.grimmory_gateway.scale_note',
-        ),
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(context.tr('app.grimmory_gateway.push')),
-        subtitle: s.pushWords.isEmpty ? null : Text(s.pushWords),
         value: s.push,
         onChanged: (v) => _save(push: v),
       ),
-      const SizedBox(height: 4),
       Text(
         context.tr('app.grimmory_gateway.audio_note'),
         style: theme.textTheme.bodySmall,
@@ -749,8 +707,6 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         autocorrect: false,
         decoration: InputDecoration(
           labelText: context.tr('app.grimmory_gateway.db_host'),
-          helperText: context.tr('app.grimmory_gateway.db_host_help'),
-          helperMaxLines: 4,
         ),
       ),
       const SizedBox(height: 8),
@@ -835,11 +791,6 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       const SizedBox(height: 8),
       if (_dbBusy) ...[
         Text(context.tr('app.grimmory_gateway.db_setting_up')),
-        const SizedBox(height: 4),
-        Text(
-          context.tr('app.grimmory_gateway.db_cleared'),
-          style: theme.textTheme.bodySmall,
-        ),
       ] else if (ready) ...[
         SurfaceCard(
           child: Padding(
@@ -892,11 +843,6 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             onPressed: () => _askTurnOff(s),
             child: Text(context.tr('app.grimmory_gateway.db_turn_off')),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.tr('app.grimmory_gateway.db_still_api'),
-          style: theme.textTheme.bodySmall,
         ),
       ] else ...[
         if (failed && s.dbWords.isNotEmpty)

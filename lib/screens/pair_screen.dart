@@ -99,7 +99,6 @@ class _PairScreenState extends State<PairScreen> {
             onSubmitted: (_) => _pair(),
             decoration: InputDecoration(
               labelText: context.tr('app.pair.name_for_this_phone'),
-              helperText: context.tr('app.pair.shown_in_the_device_list_so'),
               border: OutlineInputBorder(),
             ),
           ),
