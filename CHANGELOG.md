@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-10
+
 ### Fixed
 
 - The database address no longer needs to be only a host name: Grimmory's database setup used whatever was in the
