@@ -12,6 +12,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The jump buttons show the jump in seconds: the rewind and forward buttons in the notification, Android Auto and the
   widget are now a ring with the number inside, and the number follows the rewind and forward seconds you set (5, 10,
   15, 30, 60, 120 or 300, each button on its own). They replace the arc without a number, which still looked odd.
+### Fixed
+
+- Android Auto opens Downloads at once: it used to check whether your Tippani server could be reached before it listed the books
+  already on the phone, and waited for that check to give up. Downloads, the resume row and a library's folders now come
+  straight from the phone. Any other folder gets about two and a half seconds; if the server is slower, the car shows what the phone
+  already knows (or "Loading…") and fills the list by itself when the server answers. A folder you opened before opens instantly and is
+  refreshed behind. A phone with no signal makes no request at all. Browse calls to Audiobookshelf stop waiting after a few seconds.
 
 ## [0.19.2] - 2026-12-10
 

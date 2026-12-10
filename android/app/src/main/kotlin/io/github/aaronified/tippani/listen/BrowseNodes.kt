@@ -64,6 +64,9 @@ interface BrowseLabels {
     val absUnreachable: String
     val offlineHint: String
     val nothingDownloaded: String
+
+    /// The one row a folder shows while the server is still answering (ADR-0084).
+    val loading: String get() = "..."
     fun books(count: Int): String
     fun items(count: Int): String
 }
@@ -131,6 +134,7 @@ object BrowseIds {
     const val TIPPANI_UNREACHABLE = "info:tippani_unreachable"
     const val ABS_UNREACHABLE = "info:abs_unreachable"
     const val NOTHING_DOWNLOADED = "info:nothing_downloaded"
+    const val LOADING = "info:loading"
 
     const val LETTER = ":letter:"
 

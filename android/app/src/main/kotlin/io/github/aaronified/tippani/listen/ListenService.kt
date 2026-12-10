@@ -61,6 +61,7 @@ class ListenService : MediaLibraryService() {
         presses = MediaButtonPresses(Handler(Looper.getMainLooper())) { n -> onPresses(n) }
         val s = MediaLibrarySession.Builder(this, engine.player, callback).build()
         session = s
+        browse.attach(s)
         // The notification shows the phone's layout whatever the session carries for Android Auto (see updateButtons).
         setMediaNotificationProvider(
             PhoneLayoutNotificationProvider(

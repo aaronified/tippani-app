@@ -46,6 +46,7 @@ class ResourceLabels(private val context: Context) : BrowseLabels {
     override val absUnreachable get() = context.getString(R.string.listen_abs_unreachable)
     override val offlineHint get() = context.getString(R.string.listen_offline_hint)
     override val nothingDownloaded get() = context.getString(R.string.listen_nothing_downloaded)
+    override val loading get() = context.getString(R.string.listen_loading)
     override fun books(count: Int): String = context.resources.getQuantityString(R.plurals.listen_books_count, count, count)
     override fun items(count: Int): String = context.resources.getQuantityString(R.plurals.listen_items_count, count, count)
 }
@@ -110,7 +111,33 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         },
     )
 
-    fun release() = scope.cancel()
+    /// The service's session, for telling the car that a folder it was shown has changed. Set once, after the session is built.
+    @Volatile
+    private var session: MediaLibraryService.MediaLibrarySession? = null
+
+    fun attach(s: MediaLibraryService.MediaLibrarySession) {
+        session = s
+    }
+
+    /// Folders get a few seconds to answer; a slow server is waited for in the background and the car is told (ADR-0084). The
+    /// scope is its own, on the IO dispatcher, and is not cancelled when a car request goes away.
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val budget = BrowseBudget(
+        scope = background,
+        full = { tree.children(it) },
+        quick = { tree.quick(it) },
+        local = { tree.needsNoNetwork(it) },
+        placeholder = { listOf(Node(BrowseIds.LOADING, labels.loading, kind = NodeKind.INFO)) },
+        changed = { parent, nodes ->
+            // Media3 wants the session's own thread for this.
+            scope.launch { session?.notifyChildrenChanged(parent, nodes.size, null) }
+        },
+    )
+
+    fun release() {
+        scope.cancel()
+        background.cancel()
+    }
 
     private fun lastNode(lb: LastBook) = Node(
         lb.itemId, lb.title, lb.author.ifEmpty { null }, lb.coverUrl, NodeKind.BOOK,
@@ -158,7 +185,7 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        LibraryResult.ofItemList(page(io { tree.children(parentId) }, page, pageSize), params)
+        LibraryResult.ofItemList(page(budget.children(parentId), page, pageSize), params)
     }
 
     fun search(

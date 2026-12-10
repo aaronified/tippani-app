@@ -62,9 +62,17 @@ class TippaniGateway(
 
     /// Reading the choice must not hang a browse call when the server is down.
     private val probeClient: OkHttpClient = client.newBuilder()
-        .connectTimeout(5, TimeUnit.SECONDS)
+        .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    /// For a browse call from Android Auto (ADR-0084): a listing that does not answer in a few seconds is not worth holding the car
+    /// for. Only the browse path uses it; the player, the downloads and every control call keep the longer limits above.
+    private val browseClient: OkHttpClient = client.newBuilder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
         .build()
 
     private val json = "application/json".toMediaType()
@@ -133,6 +141,14 @@ class TippaniGateway(
         if (link() == null) return GatewayReason.NOT_SET_UP
         usable()
         return decision?.reason ?: GatewayReason.NOT_SET_UP
+    }
+
+    /// The reason as last read, with no request and no waiting: null when no choice has been made for this link. Android Auto uses it to
+    /// decide what to show at once; an old reading is still the best thing known (ADR-0084).
+    fun reasonCached(): GatewayReason? {
+        val l = link() ?: return GatewayReason.NOT_SET_UP
+        val d = decision ?: return null
+        return if (d.forLink == l) d.reason else null
     }
 
     /// Where Audiobookshelf is, as the server last said (the status, or a token).
@@ -223,7 +239,7 @@ class TippaniGateway(
     /// One control call. [absPath] is the Audiobookshelf path with its query, as AbsNet already builds it
     /// (`/api/items/x/play`, `/api/items/x?expanded=1`); it goes to `/api/integrations/abs<absPath>`. Returns the
     /// body text (Audiobookshelf's JSON, or a bare `OK`). Throws [AbsError] only.
-    suspend fun relay(method: String, absPath: String, body: JSONObject?): String {
+    suspend fun relay(method: String, absPath: String, body: JSONObject?, browse: Boolean = false): String {
         val l = link() ?: throw AbsError(AbsFailure.UNAUTHORISED)
         val rb = if (body != null) body.toString().toRequestBody(json) else if (method == "POST" || method == "PUT" || method == "PATCH") ByteArray(0).toRequestBody(null) else null
         val req = try {
@@ -235,7 +251,7 @@ class TippaniGateway(
         } catch (e: IllegalArgumentException) {
             throw AbsError(AbsFailure.OTHER)
         }
-        return exchange(req)
+        return exchange(req, browse)
     }
 
     /// A short-lived Audiobookshelf token with at least a minute left. [stale] is the token that was just refused
@@ -284,10 +300,10 @@ class TippaniGateway(
         return GatewayToken(j.optString("address").trim().trimEnd('/'), access, at)
     }
 
-    private suspend fun exchange(req: Request): String {
+    private suspend fun exchange(req: Request, browse: Boolean = false): String {
         return try {
             val (status, text) = withContext(Dispatchers.IO) {
-                client.newCall(req).execute().use { r -> r.code to r.body?.string().orEmpty() }
+                (if (browse) browseClient else client).newCall(req).execute().use { r -> r.code to r.body?.string().orEmpty() }
             }
             if (status in 200..299) return text
             val words = wordsOf(text)

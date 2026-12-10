@@ -18,6 +18,7 @@ The native half of audiobook playback. It plays with no Flutter engine running, 
 | `PosterSize.kt` | The poster size choice (decode sample size, fit to 512 px) and the book-id check for a poster address, pure and tested. |
 | `BrowseNodes.kt` | The tree's plain types: `Node` (a row: folder, book or info line), `BrowseLabels`, `BrowseSettings` (drawdown limit, series order), `BrowseIds`, `pageOf`, and the `DownloadedBooksSource` interface with `DownloadedBooks.source` for the Downloads tab. |
 | `BrowseTree.kt` | The Android Auto browse tree, with no Android types. See "The browse tree" below. |
+| `BrowseBudget.kt` | The time budget for a folder in Android Auto (ADR-0084): 2.5 seconds for the server, then what is known, with the call kept running and the car told when it ends. No Android types. |
 | `BrowseCache.kt` | The last good listings, in memory and in `files/browse/` (one JSON file per listing). |
 | `BrowseHost.kt` | The service side: answers Media3's browse and search callbacks from `BrowseTree`, maps a `Node` to a `MediaItem` (cover, author, played bar), and starts a tapped or spoken book through `ListenEngine.play`. |
 | `ListenGraph.kt` | The process-wide store, one `TippaniGateway` and one `AbsNet`, so the service and the channel share one refresh mutex. |
