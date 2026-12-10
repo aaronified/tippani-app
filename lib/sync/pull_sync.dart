@@ -1202,11 +1202,23 @@ class PullSync {
     final sid = w.serverId;
     final waiting = sid != null && (_ratingWaiting?.call(sid) ?? false);
     final taken = w.details.withShelf(shelf, takeOwn: !waiting);
+    // The series and the ISBN a book row carries (ADR-0085): the series, with its place, is what stacks the library, and
+    // it used to come only when the work's page was opened. What the server leaves empty is not taken, so a series the
+    // phone holds is never blanked by a row that has none; the ISBN only fills a blank.
+    final rowSeries = joinSeries(
+      row['series'] is String ? (row['series'] as String) : '',
+      row['series_index'],
+    );
+    final series = rowSeries.isEmpty ? w.details.series : rowSeries;
+    final rowIsbn = row['isbn'] is String ? (row['isbn'] as String).trim() : '';
+    final isbn = w.details.isbn.isEmpty ? rowIsbn : w.details.isbn;
     if (w.details.status == status &&
         w.details.progress == progress &&
         w.details.audioStatus == audioStatus &&
         w.details.audioProgress == audioProgress &&
         sameGenres &&
+        series == w.details.series &&
+        isbn == w.details.isbn &&
         taken.sameShelf(w.details)) {
       return;
     }
@@ -1218,6 +1230,8 @@ class PullSync {
         audioStatus: audioStatus,
         audioProgress: audioProgress,
         genres: genres,
+        series: series,
+        isbn: isbn,
         // `taken` already holds the phone's own ratings where one waits, so the store may take the record as it is
         ratingsFromServer: shelf.ratingsKnown,
       ),

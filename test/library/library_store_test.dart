@@ -1129,7 +1129,7 @@ void main() {
   });
 
   group('ratings and files (ADR-0075)', () {
-    test('a record kept before this release keeps its rating, with no schema change', () async {
+    test('a record kept before this release keeps its rating', () async {
       final w = await walden();
       // what 0.18 stored: the details as JSON with the phone's own rating, and nothing of the new fields
       await store.setWorkRating(w.id, 7);
@@ -1137,11 +1137,8 @@ void main() {
       expect(back.rating, 7);
       expect(back.audioRating, 0);
       expect(back.formats, isNull);
-      expect(
-        SqliteLibraryStore.schemaVersion,
-        12,
-        reason: 'the details column is JSON: no step',
-      );
+      // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place.
+      expect(SqliteLibraryStore.schemaVersion, 13);
     });
 
     test('the book\'s and the audiobook\'s ratings are kept apart', () async {

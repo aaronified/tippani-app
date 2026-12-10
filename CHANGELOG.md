@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- A book's series now comes with every sync: a series (and its place in it, like "Arsène Lupin #4") used to appear on a
+  book only after you opened its page, so a collection showed one or two books as a series and the rest as single books. The
+  library now stacks the whole series without opening each book. The first sync after this update reads the whole library
+  once to catch up. Needs the server's matching fix to fill the series quickly.
 ### Changed
 
 - The jump buttons show the jump in seconds: the rewind and forward buttons in the notification, Android Auto and the

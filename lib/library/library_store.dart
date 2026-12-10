@@ -327,7 +327,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 12;
+  static const schemaVersion = 13;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -414,6 +414,12 @@ class SqliteLibraryStore implements LibraryStore {
           await db.execute(
             'ALTER TABLE quotes ADD COLUMN audio_on_server INTEGER NOT NULL DEFAULT 0',
           );
+        }
+        if (from < 13) {
+          // The series and ISBN of a book now come with every sync (ADR-0085), but the change feed sends only what changed
+          // after its place: forget the place, so the first sync after this reads the whole library once and every work
+          // takes its series.
+          await db.execute('DELETE FROM sync_cursor');
         }
       },
     );
