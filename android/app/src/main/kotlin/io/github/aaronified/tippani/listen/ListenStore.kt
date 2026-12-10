@@ -186,6 +186,13 @@ class ListenStore(val kv: KeyValue) {
         get() = kv.get("lastBook")?.let { runCatching { LastBook.fromJson(JSONObject(it)) }.getOrNull() }
         set(v) = if (v == null) kv.remove("lastBook") else kv.put("lastBook", v.toJson().toString())
 
+    /// True from the moment the reader closes the player until they start a book on purpose (ADR-0081). While it is true
+    /// the last book is still remembered, with its position, for the "Continue listening" tile and for the library, but it is
+    /// not brought back by itself: not when the app opens, and not when Android Auto or a headset asks to resume.
+    var closed: Boolean
+        get() = kv.get("closed") == "1"
+        set(v) = if (v) kv.put("closed", "1") else kv.remove("closed")
+
     /// A stable id for this install, sent to ABS as the device id.
     fun deviceId(): String =
         kv.get("deviceId") ?: java.util.UUID.randomUUID().toString().also { kv.put("deviceId", it) }

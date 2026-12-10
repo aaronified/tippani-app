@@ -336,6 +336,15 @@ class ListenController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Closes the player (ADR-0081): the position is saved and the session ended as for [stop], then the book is unloaded
+  /// on the native side, so the mini player, the lock screen controls and Android Auto's player end. The book is still
+  /// the last one, for the Continue tile, but nothing brings it back until a book is played again.
+  Future<void> close() async {
+    await _do('close');
+    _state = null;
+    notifyListeners();
+  }
+
   /// Moves to [seconds] in the whole book.
   Future<void> seek(double seconds) => _do('seek', {'seconds': seconds});
 

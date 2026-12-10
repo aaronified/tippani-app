@@ -109,5 +109,6 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0078](ADR-0078-The-Connection-Forms-Ask-For-A-Host-An-Optional-Port-And-HTTPS-Like-The-Arr-Apps.md): The connection forms ask for a host, an optional port and HTTPS, like the arr apps
 - [ADR-0079](ADR-0079-The-Servers-And-The-Sync-Are-One-Group-In-Settings.md): The servers and the sync are one group in Settings
 - [ADR-0080](ADR-0080-Android-Autos-Small-Player-Gets-Rewind-And-Bookmark-And-A-Poster-And-The-Speed-And-Jump-Icons-Are-Redrawn.md): Android Auto's small player gets rewind and bookmark and a poster, and the speed and jump icons are redrawn
+- [ADR-0081](ADR-0081-The-Mini-Player-Can-Be-Closed-And-Every-Page-Ends-Above-It.md): The mini player can be closed, and every page ends above it
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
