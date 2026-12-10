@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../settings/address_parts.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../api/grimmory_gateway.dart';
@@ -287,7 +288,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// request goes out and is never held in state, so a failed try leaves the field empty and nothing here can show it.
   Future<void> _setUpDatabase() async {
     if (_dbBusy) return;
-    final host = _dbHost.text.trim();
+    // What was typed may be a whole address (http://192.168.0.75): only the host is the database's.
+    final host = _host(_dbHost.text.trim());
     final port = int.tryParse(_dbPort.text.trim()) ?? grimmoryDatabasePort;
     final name = _dbName.text.trim().isEmpty
         ? grimmoryDatabaseName
@@ -441,8 +443,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     return context.tr('app.grimmory_gateway.days_ago', {'n': d.inDays});
   }
 
+  /// The host of an address, with no scheme, port or path: the database is not on the web port, and a host name that
+  /// still carries `http://` is not one a database can be reached at.
   String _host(String address) {
-    final h = Uri.tryParse(address)?.host ?? '';
+    final h = AddressParts.parse(address).host;
     return h.isEmpty ? address : h;
   }
 

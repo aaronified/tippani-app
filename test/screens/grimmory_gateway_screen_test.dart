@@ -784,6 +784,21 @@ void main() {
       });
     });
 
+    testWidgets('a whole address typed as the database address is sent as the '
+        'host alone: the database is not at the web address', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      await t.enterText(field('Database address'), 'http://192.168.0.75:3014/');
+      await fillAndSetUp(t);
+      expect(sentBody('PUT /integrations/grimmory/database'), {
+        'host': '192.168.0.75',
+        'port': 3306,
+        'name': 'grimmory',
+        'admin_user': 'root',
+        'admin_password': 'hunter2',
+      });
+    });
+
     testWidgets('a database address the reader typed is not replaced by the '
         'guess when the screen reads the status again', (t) async {
       server.status = dbNotSetUp();
