@@ -1,6 +1,6 @@
 # Plan: connected services
 
-Source of truth: this page. **Planned, not built.** The owner, 29 November 2026: "we will add login and sync with letterboxd, storygraph, steam, etc."
+Source of truth: this page. **Planned, not built.** (Checked 11 December 2026: no connected-service code is in `lib/`.) The owner, 29 November 2026: "we will add login and sync with letterboxd, storygraph, steam, etc."
 
 ## What it is for
 

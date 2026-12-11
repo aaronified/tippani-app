@@ -366,7 +366,7 @@ changed from Settings, Materials.
 
 iOS; the Play Store; true glass and saved looks; server-side OCR.
 
-Next feature, planned and not built: [Plan: listen to Audiobookshelf, keep Grimmory books, bookmark by voice](Plan-Listen.md).
+Listening to Audiobookshelf, Grimmory book files and the built-in reader have been built since this plan was written: [Plan: listen to Audiobookshelf, keep Grimmory books, bookmark by voice](Plan-Listen.md) says which parts, and [Plan: reader](Plan-Reader.md) is a proposal for what the reader lacks. Jellyfin is not built.
 
 Also planned: [Plan: connected services](Plan-Integrations.md) (Letterboxd, StoryGraph, Steam), after half-star ratings ([ADR-0037](ADR-0037-Works-Are-Rated-In-Half-Stars-And-Hearted-As-A-Whole.md)).
 
