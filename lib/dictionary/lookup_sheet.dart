@@ -7,6 +7,7 @@ import '../theme/tabler.dart';
 import 'dictionary_service.dart';
 import 'entry.dart';
 import 'saved_words.dart';
+import 'wiki_lookup.dart';
 
 /// What a word means, from the dictionary of the book's language (Tippani ADR-0094). A word inside a definition is looked up in
 /// the same sheet and Back returns to the last one; a star keeps the word; the credit line is Wiktionary's licence asking.
@@ -22,6 +23,7 @@ class DictionarySheet extends StatefulWidget {
     this.onSearchBook,
     this.onManage,
     this.openLink,
+    this.wiki,
   });
 
   final String word;
@@ -38,6 +40,9 @@ class DictionarySheet extends StatefulWidget {
   final VoidCallback? onManage;
   final Future<void> Function(Uri url)? openLink;
 
+  /// Wikipedia and Fandom beside the dictionary; without it the sheet is the dictionary alone.
+  final WikiLookup? wiki;
+
   @override
   State<DictionarySheet> createState() => _DictionarySheetState();
 }
@@ -49,6 +54,10 @@ class _DictionarySheetState extends State<DictionarySheet> {
       ? 'en'
       : baseLanguage(widget.language);
   Future<DictResult>? _result;
+  Future<WikiResult>? _wikiResult;
+
+  /// 0 the dictionary, 1 Wikipedia, 2 Fandom.
+  int _tab = 0;
   final _taps = <TapGestureRecognizer>[];
 
   @override
@@ -76,6 +85,78 @@ class _DictionarySheetState extends State<DictionarySheet> {
 
   void _look() {
     _result = widget.service.lookup(_word, _lang);
+    _wikiResult = null;
+    _tab = 0;
+  }
+
+  void _pick(int tab) {
+    setState(() {
+      _tab = tab;
+      if (tab != 0) {
+        _wikiResult ??= widget.wiki!.lookup(
+          _word,
+          _lang,
+          workId: widget.workId,
+        );
+      }
+    });
+  }
+
+  Widget _wikiBody(BuildContext context, bool fandom) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return FutureBuilder<WikiResult>(
+      future: _wikiResult,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final page = fandom ? snap.data!.fandom : snap.data!.wikipedia;
+        if (page == null) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              context.tr(
+                fandom
+                    ? 'app.dictionary.no_fandom'
+                    : 'app.dictionary.no_wikipedia',
+              ),
+              key: const ValueKey('wiki-none'),
+            ),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          children: [
+            Text(
+              page.title,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(page.extract, style: text.bodyLarge),
+            if (page.url.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: InkWell(
+                  key: const ValueKey('wiki-credit'),
+                  onTap: () => _open(Uri.parse(page.url)),
+                  child: Text(
+                    context.tr(
+                      fandom
+                          ? 'app.dictionary.credit_fandom'
+                          : 'app.dictionary.credit_wikipedia',
+                    ),
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   void _go(String word) {
@@ -306,95 +387,119 @@ class _DictionarySheetState extends State<DictionarySheet> {
           ),
         ),
         const Divider(height: 1),
-        Expanded(
-          child: FutureBuilder<DictResult>(
-            future: _result,
-            builder: (context, snap) {
-              if (!snap.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final r = snap.data!;
-              final busy =
-                  r.offer != null &&
-                  widget.service.downloads.downloading(r.offer!.code);
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                children: [
-                  if (!r.found)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        context.tr(
-                          r.noPack
-                              ? 'app.dictionary.none_here_no_pack'
-                              : 'app.dictionary.none_here',
-                        ),
-                        key: const ValueKey('dictionary-none'),
-                      ),
-                    ),
-                  for (final e in r.entries) _entry(context, e),
-                  if (r.offer != null)
-                    Card(
-                      child: ListTile(
-                        key: const ValueKey('download-pack'),
-                        leading: busy
-                            ? SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  value: widget
-                                      .service
-                                      .downloads
-                                      .progress[r.offer!.code],
-                                ),
-                              )
-                            : const Icon(Ti.download),
-                        title: Text(
-                          context.tr('app.dictionary.download', {
-                            'language': r.offer!.name,
-                          }),
-                        ),
-                        subtitle: Text(
-                          context.tr('app.dictionary.download_sub', {
-                            'size': (r.offer!.bytes / 1048576).toStringAsFixed(
-                              1,
-                            ),
-                            'words': '${r.offer!.words}',
-                          }),
-                        ),
-                        onTap: busy ? null : () => _download(r),
-                      ),
-                    ),
-                  if (widget.service.downloads.failed[r.offer?.code ?? '']
-                      case final why?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        context.tr('app.dictionary.failed_$why'),
-                        style: TextStyle(color: scheme.error),
-                      ),
-                    ),
-                  if (r.entries.isNotEmpty &&
-                      r.entries.first.pageUrl.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: InkWell(
-                        key: const ValueKey('wiktionary-credit'),
-                        onTap: () => _open(Uri.parse(r.entries.first.pageUrl)),
-                        child: Text(
-                          context.tr('app.dictionary.credit'),
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+        if (widget.wiki != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: SegmentedButton<int>(
+              segments: [
+                ButtonSegment(
+                  value: 0,
+                  label: Text(context.tr('app.dictionary.tab_dictionary')),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  label: Text(context.tr('app.dictionary.tab_wikipedia')),
+                ),
+                ButtonSegment(
+                  value: 2,
+                  label: Text(context.tr('app.dictionary.tab_fandom')),
+                ),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (v) => _pick(v.first),
+            ),
           ),
+        Expanded(
+          child: _tab != 0
+              ? _wikiBody(context, _tab == 2)
+              : FutureBuilder<DictResult>(
+                  future: _result,
+                  builder: (context, snap) {
+                    if (!snap.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final r = snap.data!;
+                    final busy =
+                        r.offer != null &&
+                        widget.service.downloads.downloading(r.offer!.code);
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                      children: [
+                        if (!r.found)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              context.tr(
+                                r.noPack
+                                    ? 'app.dictionary.none_here_no_pack'
+                                    : 'app.dictionary.none_here',
+                              ),
+                              key: const ValueKey('dictionary-none'),
+                            ),
+                          ),
+                        for (final e in r.entries) _entry(context, e),
+                        if (r.offer != null)
+                          Card(
+                            child: ListTile(
+                              key: const ValueKey('download-pack'),
+                              leading: busy
+                                  ? SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        value: widget
+                                            .service
+                                            .downloads
+                                            .progress[r.offer!.code],
+                                      ),
+                                    )
+                                  : const Icon(Ti.download),
+                              title: Text(
+                                context.tr('app.dictionary.download', {
+                                  'language': r.offer!.name,
+                                }),
+                              ),
+                              subtitle: Text(
+                                context.tr('app.dictionary.download_sub', {
+                                  'size': (r.offer!.bytes / 1048576)
+                                      .toStringAsFixed(1),
+                                  'words': '${r.offer!.words}',
+                                }),
+                              ),
+                              onTap: busy ? null : () => _download(r),
+                            ),
+                          ),
+                        if (widget.service.downloads.failed[r.offer?.code ?? '']
+                            case final why?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              context.tr('app.dictionary.failed_$why'),
+                              style: TextStyle(color: scheme.error),
+                            ),
+                          ),
+                        if (r.entries.isNotEmpty &&
+                            r.entries.first.pageUrl.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: InkWell(
+                              key: const ValueKey('wiktionary-credit'),
+                              onTap: () =>
+                                  _open(Uri.parse(r.entries.first.pageUrl)),
+                              child: Text(
+                                context.tr('app.dictionary.credit'),
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
         ),
       ],
     );

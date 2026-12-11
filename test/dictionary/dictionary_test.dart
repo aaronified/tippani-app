@@ -11,6 +11,8 @@ import 'package:tippani/dictionary/lookup_sheet.dart';
 import 'package:tippani/dictionary/pack.dart';
 import 'package:tippani/dictionary/pack_downloads.dart';
 import 'package:tippani/dictionary/saved_words.dart';
+import 'package:tippani/dictionary/wiki_lookup.dart';
+import 'package:tippani/api/api_client.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/screens/saved_words_screen.dart';
 
@@ -272,6 +274,67 @@ void main() {
     expect(s.failed['fr'], 'checksum');
     expect(await s.installed(), isEmpty);
   });
+
+  testWidgets(
+    'Wikipedia and the book\'s Fandom wiki answer beside the dictionary, and a missing page says so',
+    (t) async {
+      final asked = <Uri>[];
+      final wiki = WikiLookup(
+        () => ApiClient(
+          base: Uri.parse('https://tippani.example/api'),
+          token: 't',
+          client: MockClient((req) async {
+            asked.add(req.url);
+            return http.Response(
+              jsonEncode({
+                'wikipedia': {
+                  'title': 'Harbour',
+                  'extract': 'A harbour is a sheltered body of water.',
+                  'url': 'https://en.wikipedia.org/wiki/Harbour',
+                },
+                'fandom': null,
+              }),
+              200,
+            );
+          }),
+        ),
+      );
+      await t.runAsync(() async {
+        await t.pumpWidget(
+          app(
+            DictionarySheet(
+              word: 'harbour',
+              language: 'en',
+              service: svc,
+              saved: kept,
+              workId: 7,
+              wiki: wiki,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(seconds: 1));
+      });
+      await t.pump(const Duration(seconds: 1));
+      await t.runAsync(() async {
+        await t.tap(find.text('Wikipedia'));
+        await Future<void>.delayed(const Duration(seconds: 1));
+      });
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.textContaining('sheltered body of water'), findsOneWidget);
+      expect(asked.single.queryParameters['q'], 'harbour');
+      expect(asked.single.queryParameters['work_id'], '7');
+      await t.runAsync(() async {
+        await t.tap(find.text('Fandom'));
+        await Future<void>.delayed(const Duration(seconds: 1));
+      });
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('wiki-none')), findsOneWidget);
+      expect(asked, hasLength(1)); // the answer was kept, not asked again
+    },
+  );
 }
 
 // The English pack that ships with the app, read the way the app reads it: through the published format.

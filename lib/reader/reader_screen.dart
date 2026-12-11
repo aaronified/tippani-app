@@ -16,6 +16,7 @@ import '../dictionary/lookup_sheet.dart';
 import '../dictionary/saved_words.dart';
 import '../anthologies/anthologies.dart' show AnthologyService;
 import '../harness/harness.dart' show BackupPicker, SystemBackupPicker;
+import '../dictionary/wiki_lookup.dart';
 import '../l10n/l10n.dart';
 import '../screens/library_widgets.dart' show QuoteTile;
 import '../screens/quote_menu.dart' show QuoteMenu, QuoteAction;
@@ -782,6 +783,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         saved: kept,
         workId: _c.workId,
         workTitle: _c.title,
+        wiki: WikiLookup.instance,
         onSearchBook: (w) {
           Navigator.pop(context);
           unawaited(_c.search(w));
