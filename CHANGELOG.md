@@ -25,6 +25,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Downloads in the background: an update, a book file or a speech model keeps downloading with the screen off or another app in front
+  (the phone shows a Downloads notification while it does). A lost connection is waited out and the download resumes where it stopped;
+  it fails only after ten minutes with nothing received.
+- Downloads tab: the book files on the phone are listed in the Downloads tab, with their size, to open or delete, and a phone holding only
+  book files is no longer shown as empty. They had been listed on the Downloads screen only.
 - Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
 
 

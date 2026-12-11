@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+import '../harness/transfers.dart';
 import 'models.dart' show Work;
 
 /// The feature that says the server can hand out a book's file.
@@ -117,10 +118,14 @@ class BookFiles extends ChangeNotifier {
     http.Client Function()? client,
     Future<void> Function(String path)? opener,
     this.workOf,
+    this.respite = const Respite(),
   }) : _client = client ?? http.Client.new,
        _opener = opener ?? _share;
 
   final FileTicketCall ticket;
+
+  /// How long a lost connection is waited out before the download fails.
+  final Respite respite;
 
   /// The work with this id, to name a file on the Downloads screen; null leaves them unnamed.
   final Future<Work?> Function(int workId)? workOf;
@@ -209,35 +214,63 @@ class BookFiles extends ChangeNotifier {
       final d = Directory('${dir.path}/$workId');
       await d.create(recursive: true);
       final name = '${t.format}.${t.extension}';
-      part = File('${d.path}/$name.part');
-      final req = http.Request('GET', t.url)
-        ..headers['Authorization'] = 'Bearer ${t.token}';
-      final resp = await client.send(req);
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw HttpException('HTTP ${resp.statusCode}');
-      }
-      final total = resp.contentLength ?? (t.sizeKb > 0 ? t.sizeKb * 1024 : 0);
-      var got = 0;
+      final partial = part = File('${d.path}/$name.part');
+      final total = t.sizeKb > 0 ? t.sizeKb * 1024 : 0;
       var shown = -1;
-      final sink = part.openWrite();
-      try {
-        await for (final chunk in resp.stream) {
-          sink.add(chunk);
-          got += chunk.length;
-          // a screen is told at each whole percent, not at each chunk
-          final pct = total > 0 ? (got * 100 ~/ total).clamp(0, 100) : 0;
-          if (pct != shown) {
-            shown = pct;
-            _set(
-              k,
-              BookFileState(BookFileStage.downloading, fraction: pct / 100),
-            );
+      // the app is kept alive for the whole transfer, and a lost connection is waited out and resumed from the bytes
+      // already kept, so a long book on a train is not lost to a tunnel
+      await Transfers.instance.run(
+        title ?? 'Book file',
+        () => withRespite((progress) async {
+          final have = await partial.exists() ? await partial.length() : 0;
+          final req = http.Request('GET', t.url)
+            ..headers['Authorization'] = 'Bearer ${t.token}';
+          if (have > 0) req.headers['Range'] = 'bytes=$have-';
+          final resp = await client
+              .send(req)
+              .timeout(const Duration(seconds: 30));
+          if (resp.statusCode == 416 && have > 0) {
+            // what is kept is the whole file (or no longer matches): start over
+            await partial.delete();
+            throw const SocketException('the kept part did not match');
           }
-        }
-      } finally {
-        await sink.close();
-      }
-      final done = await part.rename('${d.path}/$name');
+          if (resp.statusCode < 200 || resp.statusCode >= 300) {
+            throw HttpException('HTTP ${resp.statusCode}');
+          }
+          final resumed = resp.statusCode == 206 && have > 0;
+          var got = resumed ? have : 0;
+          final size = resp.contentLength != null
+              ? got + resp.contentLength!
+              : total;
+          final sink = partial.openWrite(
+            mode: resumed ? FileMode.append : FileMode.write,
+          );
+          try {
+            await for (final chunk in resp.stream.timeout(
+              const Duration(seconds: 30),
+            )) {
+              sink.add(chunk);
+              got += chunk.length;
+              progress();
+              // a screen is told at each whole percent, not at each chunk
+              final pct = size > 0 ? (got * 100 ~/ size).clamp(0, 100) : 0;
+              if (pct != shown) {
+                shown = pct;
+                _set(
+                  k,
+                  BookFileState(BookFileStage.downloading, fraction: pct / 100),
+                );
+              }
+            }
+          } finally {
+            await sink.close();
+          }
+          if (size > 0 && got < size) {
+            throw const SocketException('the connection closed early');
+          }
+        }, respite: respite),
+      );
+      final done = await partial.rename('${d.path}/$name');
       _set(k, BookFileState(BookFileStage.done, fraction: 1, path: done.path));
       _events.add(
         BookFileEvent(workId, format.toUpperCase(), BookFileStage.done),

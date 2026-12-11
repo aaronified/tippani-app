@@ -44,6 +44,9 @@ class FakeSpeechServer {
   /// Cut the connection after this many bytes of the next file request (once).
   int? cutAfter;
 
+  /// Like [cutAfter], but every answer is cut, not just the next; 0 cuts before any byte arrives.
+  int? cutEveryTime;
+
   /// When set, a file stream waits for this between chunks (to let a test cancel mid-download).
   Completer<void>? gate;
 
@@ -109,10 +112,11 @@ class FakeSpeechServer {
             'bytes $from-${bytes.length - 1}/${bytes.length}';
       }
       final body2 = bytes.sublist(from);
-      final cut = cutAfter;
+      final cut = cutEveryTime ?? cutAfter;
       cutAfter = null;
       Stream<List<int>> stream() async* {
         var sent = 0;
+        if (cutEveryTime == 0) throw const SocketException('connection cut');
         for (var i = 0; i < body2.length; i += chunk) {
           if (gate != null) await gate!.future;
           final end = (i + chunk).clamp(0, body2.length);

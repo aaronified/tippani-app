@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/harness/transfers.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/api/speech_models.dart';
 import 'package:tippani/listen/speech/speech_model_engine.dart';
@@ -38,6 +39,11 @@ void main() {
     capabilities: () => caps,
     runTest: (id) async => testAnswer,
     onChanged: () async => changed++,
+    respite: const Respite(
+      patience: Duration(milliseconds: 150),
+      firstWait: Duration(milliseconds: 5),
+      longestWait: Duration(milliseconds: 20),
+    ),
   );
 
   setUp(() {
@@ -115,18 +121,28 @@ void main() {
     );
 
     test(
-      'a cut connection keeps the part, and the next try finishes it',
+      'a cut connection is waited out and the download goes on from the part',
       () async {
         server.cutAfter = 1400;
         await manager.download();
+        expect(manager.issue, isNull);
+        expect(manager.state, SpeechModelState.ready);
+        final asks = server.fileRequests
+            .where((r) => r.name == 'enc.onnx')
+            .map((r) => r.range)
+            .toList();
+        expect(asks.last, 'bytes=1400-');
+      },
+    );
+
+    test(
+      'a connection that stays cut fails as unreachable only after the respite',
+      () async {
+        server.cutEveryTime = 0;
+        await manager.download();
         expect(manager.issue, SpeechModelIssue.unreachable);
         expect(manager.state, SpeechModelState.notDownloaded);
-        final part = File('${modelDir().path}/enc.onnx.part');
-        expect(part.lengthSync(), 1400);
-        server.fileRequests.clear();
-        await manager.download();
-        expect(manager.state, SpeechModelState.ready);
-        expect(server.fileRequests.first.range, 'bytes=1400-');
+        expect(File('${modelDir().path}/enc.onnx.part').existsSync(), isTrue);
       },
     );
 

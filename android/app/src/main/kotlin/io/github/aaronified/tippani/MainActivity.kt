@@ -89,6 +89,29 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/transfers",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val go = Intent(this, TransferService::class.java)
+                        .putExtra(TransferService.EXTRA_LABEL, call.argument<String>("label") ?: "Downloading")
+                    try {
+                        startForegroundService(go)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        // a phone that refuses a background start leaves the download running while the app is in front
+                        result.success(false)
+                    }
+                }
+                "stop" -> {
+                    stopService(Intent(this, TransferService::class.java))
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "io.github.aaronified.tippani/files",
         ).setMethodCallHandler { call, result ->
             try {
