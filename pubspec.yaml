@@ -92,6 +92,7 @@ flutter:
     - assets/reader/
     - assets/reader/ui/
     - assets/reader/fonts/
+    - assets/dictionary/en/
     - assets/reader/vendor/
     - assets/reader/vendor/pdfjs/
     - assets/reader/vendor/pdfjs/cmaps/
