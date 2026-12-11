@@ -25,6 +25,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Reader bottom bar: it floats above the page as a rounded card with a shadow instead of a strip along the screen edge.
 - Reader: holding a word now selects it with the app's own bar (every colour category, Note, Copy, Share, Search) and draggable handles,
   instead of the phone's Translate / Copy / Select all menu. The reading settings and bars were redrawn.
 

@@ -282,15 +282,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       ),
     );
+    // floats above the page with a shadow, so it reads as a layer over the book and not a strip of it
     return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
+      bottom: 12 + MediaQuery.paddingOf(context).bottom,
+      left: 12,
+      right: 12,
       child: Material(
-        color: colours.bgColor.withValues(alpha: 0.97),
+        color: colours.bgColor,
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
         child: Container(
           decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: fg.withValues(alpha: 0.10))),
+            border: Border.all(color: fg.withValues(alpha: 0.10)),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
