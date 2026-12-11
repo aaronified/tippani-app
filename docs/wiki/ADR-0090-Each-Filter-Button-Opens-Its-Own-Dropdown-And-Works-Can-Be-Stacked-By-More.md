@@ -13,6 +13,8 @@ Source of truth: this wiki page.
 3. **Group by gains Era and Series**, beside None, Author or maker, Decade, Where I am with it, Genre and Language. Era uses ADR-0074's seven steps; Series is the series name without its number, and works with none are last.
 4. **A work with several authors is in the group of each.** A credit line is split on `;`, `&` and the word "and", so "Terry Pratchett & Neil Gaiman" puts Good Omens under both. A comma is not a split, because "Le Guin, Ursula" is one person written the other way round.
 
-**Not built.** The mockup's Stack by menu also offers Publisher and File type, and a series suggestion in Checks; those need a publisher the phone does not hold and the form sets (which the grouping does not take), and the Checks series pass is its own change. Authors written "Last, First" and joined with commas are not split.
+**Not wanted.** Stacking by Publisher and by File type, which the mockup also drew. The owner, 11 December 2026: "Stack by Publisher and by File type: not needed."
+
+**Not built.** The series suggestion in Checks is its own change. Authors written "Last, First" and joined with commas are not split.
 
 **Tests.** `test/library/work_filter_dropdown_test.dart`: a dock button opens its one filter with no sheet header, the Filters button opens everything with the live count and chips, an author credit of two names files under both, and Era and Series group as named. Mutation-checked: making the credit one name, and making the dropdown draw the sheet's header, each fail a test.
