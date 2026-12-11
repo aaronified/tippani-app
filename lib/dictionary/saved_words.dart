@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../api/api_client.dart';
 import 'entry.dart';
 
 class SavedWord {
@@ -269,5 +270,48 @@ class SavedWords extends ChangeNotifier {
       }
     }
     return null;
+  }
+}
+
+/// The server's saved words (`/saved-words`, API revision 27 and feature `saved-words`); on a server without it every call
+/// fails and the words stay on the phone until it has.
+class ServerSavedWords implements SavedWordsRemote {
+  const ServerSavedWords(this.api);
+
+  final ApiClient? Function() api;
+
+  ApiClient get _c => api() ?? (throw StateError('not connected'));
+
+  @override
+  Future<List<Map<String, Object?>>> list() async {
+    final j = await _c.getJson('/saved-words');
+    final rows = j is Map ? j['saved_words'] : null;
+    return [
+      if (rows is List)
+        for (final r in rows)
+          if (r is Map) r.cast<String, Object?>(),
+    ];
+  }
+
+  @override
+  Future<Map<String, Object?>> put(SavedWord w) async {
+    final j = await _c.postJson('/saved-words', {
+      'language': w.language,
+      'word': w.word,
+      if (w.note.isNotEmpty) 'note': w.note,
+      if (w.entry != null) 'entry': jsonEncode(w.entry!.toJson()),
+      'work_id': ?w.workId,
+    });
+    return j is Map ? j.cast<String, Object?>() : const {};
+  }
+
+  @override
+  Future<void> setNote(int id, String note) async {
+    await _c.patchJson('/saved-words/$id', {'note': note});
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    await _c.delete('/saved-words/$id');
   }
 }

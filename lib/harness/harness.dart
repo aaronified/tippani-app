@@ -530,6 +530,7 @@ class Harness {
       ),
     );
     SavedWords.instance = SavedWords(
+      remote: () => ServerSavedWords(controller.authedClient),
       file: () async => File(
         '${(await getApplicationSupportDirectory()).path}/saved_words.json',
       ),
