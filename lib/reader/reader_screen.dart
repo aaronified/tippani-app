@@ -2,6 +2,7 @@
 /// screen is the chrome around it, the sheets and the marks. A highlight is a quote of the work.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,7 +13,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../l10n/l10n.dart';
 import '../library/library_store.dart';
+import '../account/prefs_effects.dart';
 import '../library/models.dart';
+import '../screens/quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import 'reader_controller.dart';
 import 'reader_server.dart';
@@ -165,38 +168,53 @@ class _ReaderScreenState extends State<ReaderScreen> {
         left: 0,
         right: 0,
         child: Material(
-          color: colours.bgColor.withValues(alpha: 0.96),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: context.tr('app.reader.close'),
-                icon: Icon(Ti.arrowLeft, color: fg),
-                onPressed: () => Navigator.of(context).maybePop(),
+          color: colours.bgColor.withValues(alpha: 0.97),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: fg.withValues(alpha: 0.10)),
               ),
-              Expanded(
-                child: Text(
-                  _c.title.isEmpty ? widget.work.title : _c.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w600),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: context.tr('app.reader.close'),
+                  icon: Icon(Ti.arrowLeft, color: fg),
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
-              ),
-              IconButton(
-                tooltip: context.tr('app.reader.search'),
-                icon: Icon(Ti.search, color: fg),
-                onPressed: () => _sheet(_SearchSheet(c: _c)),
-              ),
-              IconButton(
-                tooltip: context.tr('app.reader.contents'),
-                icon: Icon(Ti.list, color: fg),
-                onPressed: () => _sheet(_TocSheet(c: _c)),
-              ),
-              IconButton(
-                tooltip: context.tr('app.reader.settings'),
-                icon: Icon(Ti.typography, color: fg),
-                onPressed: () => _sheet(_StyleSheet(c: _c)),
-              ),
-            ],
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _c.title.isEmpty ? widget.work.title : _c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: fg,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        if ((_c.place?.chapter ?? '').isNotEmpty)
+                          Text(
+                            _c.place!.chapter,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: fg.withValues(alpha: 0.65),
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -204,37 +222,121 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget _bottom(BuildContext context, Color fg, ReaderTheme colours) {
     final p = _c.place;
     final f = (p?.fraction ?? 0).clamp(0.0, 1.0);
+    Widget tool(
+      IconData icon,
+      String token,
+      VoidCallback on, {
+      int badge = 0,
+    }) => Expanded(
+      child: Semantics(
+        button: true,
+        label: context.tr(token),
+        child: InkWell(
+          onTap: on,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Badge(
+                  isLabelVisible: badge > 0,
+                  label: Text('$badge'),
+                  child: Icon(icon, color: fg, size: 22),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr(token),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg.withValues(alpha: 0.75),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Positioned(
       bottom: 0,
       left: 0,
       right: 0,
       child: Material(
-        color: colours.bgColor.withValues(alpha: 0.96),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        color: colours.bgColor.withValues(alpha: 0.97),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: fg.withValues(alpha: 0.10))),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Slider(value: f, onChanged: (v) => _c.goToFraction(v)),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      p?.chapter ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                child: Row(
+                  children: [
+                    Text(
+                      '${(f * 100).round()}%',
                       style: TextStyle(
-                        color: fg.withValues(alpha: 0.7),
+                        color: fg.withValues(alpha: 0.75),
                         fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                  Text(
-                    '${(f * 100).round()}%',
-                    style: TextStyle(
-                      color: fg.withValues(alpha: 0.7),
-                      fontSize: 12,
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 3,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 7,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 14,
+                          ),
+                        ),
+                        child: Slider(
+                          value: f,
+                          onChanged: (v) => _c.goToFraction(v),
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  tool(
+                    Ti.list,
+                    'app.reader.contents',
+                    () => _sheet('app.reader.contents', _TocSheet(c: _c)),
+                  ),
+                  tool(
+                    Ti.search,
+                    'app.reader.find',
+                    () => _sheet('app.reader.search', _SearchSheet(c: _c)),
+                  ),
+                  tool(
+                    Ti.notes,
+                    'app.reader.notes',
+                    () => _sheet(
+                      'app.reader.notes',
+                      ReaderNotesSheet(c: _c, askNote: _askNote),
+                    ),
+                    badge: _c.notes.length,
+                  ),
+                  tool(
+                    _c.readingAloud ? Ti.playerStop : Ti.headphones,
+                    _c.readingAloud
+                        ? 'app.reader.stop_reading'
+                        : 'app.reader.read_aloud',
+                    () => _say(_c.readAloud()),
+                  ),
+                  tool(
+                    Ti.typography,
+                    'app.reader.settings',
+                    () =>
+                        _sheet('app.reader.settings', ReaderStyleSheet(c: _c)),
                   ),
                 ],
               ),
@@ -245,130 +347,187 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  Widget _selectionBar(BuildContext context) => Positioned(
-    left: 8,
-    right: 8,
-    bottom: 12,
-    child: Material(
-      elevation: 6,
-      borderRadius: BorderRadius.circular(12),
-      color: Theme.of(context).colorScheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            for (final name in markColours.keys)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Semantics(
-                  button: true,
-                  label: name,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _c.highlight(colour: name),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: colourOf(markColours[name]!),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
+  /// Where the bar over a selection goes: above its first line when there is room, else below its last.
+  Widget _floating(BuildContext context, Rect at, Widget bar) => LayoutBuilder(
+    builder: (context, box) {
+      const w = 296.0, h = 112.0;
+      final left = (at.center.dx - w / 2).clamp(
+        8.0,
+        (box.maxWidth - w - 8).clamp(8.0, double.infinity),
+      );
+      final above = at.top - h - 28;
+      final top = above >= 64 ? above : (at.bottom + 40);
+      return Positioned(
+        left: left,
+        top: top.clamp(8.0, (box.maxHeight - h - 8).clamp(8.0, 9999.0)),
+        width: w,
+        child: bar,
+      );
+    },
+  );
+
+  Widget _dots(
+    BuildContext context,
+    void Function(String) on, {
+    String current = '',
+  }) => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 8,
+    runSpacing: 6,
+    children: [
+      for (final name in quoteColors)
+        if (name == current || !PrefsEffects.current.colourHidden(name))
+          Semantics(
+            button: true,
+            label: quoteColourName(name),
+            child: InkWell(
+              key: ValueKey('mark-$name'),
+              customBorder: const CircleBorder(),
+              onTap: () => on(name),
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: quoteColour(name),
+                  shape: BoxShape.circle,
+                  border: name == current
+                      ? Border.all(width: 2.5, color: Colors.white)
+                      : null,
                 ),
               ),
-            const Spacer(),
-            IconButton(
-              tooltip: context.tr('app.reader.note'),
-              icon: const Icon(Ti.pencil),
-              onPressed: _noteForSelection,
             ),
-            IconButton(
-              tooltip: context.tr('app.reader.copy'),
-              icon: const Icon(Ti.copy),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: _c.selection!.text));
-                _c.onMessage('{"type":"selection","empty":true}');
-              },
-            ),
-            IconButton(
-              tooltip: context.tr('app.reader.share'),
-              icon: const Icon(Ti.share),
-              onPressed: () => SharePlus.instance.share(
-                ShareParams(text: _c.selection!.text),
+          ),
+    ],
+  );
+
+  Widget _action(IconData icon, String token, VoidCallback on) => Expanded(
+    child: Semantics(
+      button: true,
+      label: context.tr(token),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: on,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: Colors.white),
+              const SizedBox(height: 2),
+              Text(
+                context.tr(token),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
   );
 
-  Widget _markBar(BuildContext context, ReaderMark m) => Positioned(
-    left: 8,
-    right: 8,
-    bottom: 12,
-    child: Material(
-      elevation: 6,
-      borderRadius: BorderRadius.circular(12),
-      color: Theme.of(context).colorScheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _pill(List<Widget> children) => Material(
+    elevation: 8,
+    color: const Color(0xF2202327),
+    borderRadius: BorderRadius.circular(16),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+
+  void _tell(String token) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.tr('app.reader.$token'))));
+  }
+
+  /// Runs a speaking command and says so when the phone has no voice for the book.
+  void _say(Future<bool> spoke) => unawaited(
+    spoke.then((ok) {
+      if (!ok) _tell('no_voice');
+    }),
+  );
+
+  Widget _selectionBar(BuildContext context) {
+    final sel = _c.selection!;
+    return _floating(
+      context,
+      Rect.fromLTRB(sel.left, sel.top, sel.right, sel.bottom),
+      _pill([
+        _dots(context, (name) => _c.highlight(colour: name)),
+        const SizedBox(height: 6),
+        Row(
           children: [
-            if (m.note.isNotEmpty)
-              Padding(padding: const EdgeInsets.all(4), child: Text(m.note)),
-            Row(
-              children: [
-                for (final name in markColours.keys)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => _c.recolour(m, name),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: colourOf(markColours[name]!),
-                          shape: BoxShape.circle,
-                          border: name == m.colour
-                              ? Border.all(
-                                  width: 2,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-                IconButton(
-                  tooltip: context.tr('app.reader.note'),
-                  icon: const Icon(Ti.pencil),
-                  onPressed: () async {
-                    final t = await _askNote(m.note);
-                    if (t != null) await _c.setNote(m, t);
-                  },
-                ),
-                IconButton(
-                  tooltip: context.tr('app.reader.remove'),
-                  icon: const Icon(Ti.trash),
-                  onPressed: () => _c.removeMark(m),
-                ),
-                IconButton(
-                  tooltip: context.tr('app.reader.close'),
-                  icon: const Icon(Ti.x),
-                  onPressed: _c.dismissTapped,
-                ),
-              ],
+            _action(Ti.pencil, 'app.reader.note_short', _noteForSelection),
+            _action(Ti.copy, 'app.reader.copy', () {
+              Clipboard.setData(ClipboardData(text: sel.text));
+              _c.onMessage('{"type":"selection","empty":true}');
+              unawaited(_c.link.run('clearSelection'));
+            }),
+            _action(
+              Ti.share,
+              'app.reader.share',
+              () => SharePlus.instance.share(ShareParams(text: sel.text)),
             ),
+            _action(Ti.headphones, 'app.reader.read', () {
+              _say(_c.speakSelection(sel.text));
+            }),
+            _action(Ti.language, 'app.reader.translate', () async {
+              final text = sel.text;
+              if (!await _c.translate(text) && mounted) _tell('no_translate');
+            }),
+            _action(Ti.search, 'app.reader.find', () {
+              final q = sel.text;
+              _c.onMessage('{"type":"selection","empty":true}');
+              unawaited(_c.link.run('clearSelection'));
+              unawaited(_c.search(q));
+              _sheet('app.reader.search', _SearchSheet(c: _c));
+            }),
           ],
         ),
+      ]),
+    );
+  }
+
+  Widget _markBar(BuildContext context, ReaderMark m) => Positioned(
+    left: 12,
+    right: 12,
+    bottom: 12,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: _pill([
+          if (m.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+              child: Text(
+                m.note,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+              ),
+            ),
+          _dots(context, (name) => _c.recolour(m, name), current: m.colour),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _action(Ti.pencil, 'app.reader.edit_note', () async {
+                final t = await _askNote(m.note);
+                if (t != null) await _c.setNote(m, t);
+              }),
+              _action(
+                Ti.trash,
+                'app.reader.delete_note',
+                () => _c.removeMark(m),
+              ),
+              _action(Ti.x, 'app.reader.close', _c.dismissTapped),
+            ],
+          ),
+        ]),
       ),
     ),
   );
@@ -407,11 +566,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  Future<void> _sheet(Widget child) => showModalBottomSheet<void>(
+  Future<void> _sheet(String title, Widget child) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => FractionallySizedBox(heightFactor: 0.7, child: child),
+    builder: (ctx) => FractionallySizedBox(
+      heightFactor: 0.78,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              ctx.tr(title),
+              style: Theme.of(ctx).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    ),
   );
 }
 
@@ -429,21 +604,245 @@ class _TocSheet extends StatelessWidget {
   final ReaderController c;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    children: [
-      for (final e in c.toc)
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.only(left: 16.0 + 16 * e.depth, right: 16),
-          title: Text(e.label),
-          selected: e.href == c.place?.tocHref,
-          onTap: () {
-            Navigator.pop(context);
-            c.goTo(e.href);
-          },
-        ),
-    ],
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      children: [
+        for (final e in c.toc)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.only(
+              left: 20.0 + 16 * e.depth,
+              right: 20,
+            ),
+            title: Text(
+              e.label,
+              style: e.href == c.place?.tocHref
+                  ? TextStyle(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    )
+                  : null,
+            ),
+            trailing: e.href == c.place?.tocHref
+                ? Icon(Ti.check, size: 18, color: scheme.primary)
+                : null,
+            onTap: () {
+              Navigator.pop(context);
+              c.goTo(e.href);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// Every quote of the book, wherever it was saved from; one that is in this edition opens the book at it.
+class ReaderNotesSheet extends StatefulWidget {
+  const ReaderNotesSheet({super.key, required this.c, required this.askNote});
+
+  final ReaderController c;
+  final Future<String?> Function(String initial) askNote;
+
+  @override
+  State<ReaderNotesSheet> createState() => ReaderNotesSheetState();
+}
+
+class ReaderNotesSheetState extends State<ReaderNotesSheet> {
+  String _only = '';
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.c,
+    builder: (context, _) {
+      final scheme = Theme.of(context).colorScheme;
+      final all = widget.c.notes;
+      final present = [
+        for (final k in quoteColors)
+          if (all.any((n) => n.colour == k)) k,
+      ];
+      final shown = [
+        for (final n in all)
+          if (_only.isEmpty || n.colour == _only) n,
+      ];
+      if (all.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Ti.notes, size: 40, color: scheme.outline),
+                const SizedBox(height: 12),
+                Text(
+                  context.tr('app.reader.notes_empty'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return Column(
+        children: [
+          if (present.length > 1)
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(
+                        '${context.tr('app.reader.notes_all')} · ${all.length}',
+                      ),
+                      selected: _only.isEmpty,
+                      onSelected: (_) => setState(() => _only = ''),
+                    ),
+                  ),
+                  for (final k in present)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        avatar: CircleAvatar(backgroundColor: quoteColour(k)),
+                        label: Text(
+                          '${quoteColourName(k)} · '
+                          '${all.where((n) => n.colour == k).length}',
+                        ),
+                        selected: _only == k,
+                        onSelected: (_) =>
+                            setState(() => _only = _only == k ? '' : k),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: shown.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, i) =>
+                  _NoteCard(n: shown[i], c: widget.c, askNote: widget.askNote),
+            ),
+          ),
+        ],
+      );
+    },
   );
+}
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.n, required this.c, required this.askNote});
+
+  final ReaderNote n;
+  final ReaderController c;
+  final Future<String?> Function(String initial) askNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final here = n.cfi != null;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: here
+            ? () {
+                Navigator.pop(context);
+                c.openNote(n);
+              }
+            : null,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 5, color: quoteColour(n.colour)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 4, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        n.text,
+                        maxLines: 6,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(height: 1.4),
+                      ),
+                      if (n.note.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2, right: 6),
+                              child: Icon(
+                                Ti.pencil,
+                                size: 14,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                n.note,
+                                style: TextStyle(
+                                  fontStyle: FontStyle.italic,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              [
+                                if (n.chapter.isNotEmpty) n.chapter,
+                                if (!here)
+                                  context.tr('app.reader.notes_missing'),
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.outline,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('app.reader.edit_note'),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Ti.pencil, size: 18),
+                            onPressed: () async {
+                              final t = await askNote(n.note);
+                              if (t != null) await c.editNote(n, t);
+                            },
+                          ),
+                          IconButton(
+                            tooltip: context.tr('app.reader.delete_note'),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Ti.trash, size: 18),
+                            onPressed: () => c.removeNote(n),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SearchSheet extends StatefulWidget {
@@ -481,15 +880,22 @@ class _SearchSheetState extends State<_SearchSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
             controller: _ctl,
-            autofocus: true,
+            autofocus: c.lastQuery.isEmpty,
             textCapitalization: TextCapitalization.none,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: context.tr('app.reader.search_hint'),
+              prefixIcon: const Icon(Ti.search),
+              filled: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
             ),
             onSubmitted: c.search,
           ),
         ),
+        const SizedBox(height: 8),
         if (c.searching) const LinearProgressIndicator(),
         Expanded(
           child: c.hits.isEmpty && !c.searching && c.lastQuery.isNotEmpty
@@ -499,6 +905,9 @@ class _SearchSheetState extends State<_SearchSheet> {
                     for (final h in c.hits)
                       ListTile(
                         dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                        ),
                         title: Text.rich(
                           TextSpan(
                             children: [
@@ -529,16 +938,16 @@ class _SearchSheetState extends State<_SearchSheet> {
   }
 }
 
-class _StyleSheet extends StatefulWidget {
-  const _StyleSheet({required this.c});
+class ReaderStyleSheet extends StatefulWidget {
+  const ReaderStyleSheet({super.key, required this.c});
 
   final ReaderController c;
 
   @override
-  State<_StyleSheet> createState() => _StyleSheetState();
+  State<ReaderStyleSheet> createState() => _ReaderStyleSheetState();
 }
 
-class _StyleSheetState extends State<_StyleSheet> {
+class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
   ReaderStyle get s => widget.c.style;
 
   void _set(ReaderStyle n) {
@@ -546,80 +955,204 @@ class _StyleSheetState extends State<_StyleSheet> {
     setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    children: [
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final t in ReaderTheme.all)
-            ChoiceChip(
-              label: Text(context.tr('app.reader.theme_${t.id}')),
-              selected: s.theme == t.id,
-              avatar: CircleAvatar(backgroundColor: t.bgColor),
-              onSelected: (_) => _set(s.copyWith(theme: t.id)),
-            ),
-        ],
+  Widget _heading(String token) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+    child: Text(
+      context.tr(token).toUpperCase(),
+      style: TextStyle(
+        fontSize: 12,
+        letterSpacing: 0.8,
+        fontWeight: FontWeight.w700,
+        color: Theme.of(context).colorScheme.primary,
       ),
-      _slider(
-        context,
-        'app.reader.font_size',
-        s.fontSize,
-        10,
-        48,
-        (v) => _set(s.copyWith(fontSize: v)),
-      ),
-      _slider(
-        context,
-        'app.reader.line_height',
-        s.lineHeight,
-        1.0,
-        2.4,
-        (v) => _set(s.copyWith(lineHeight: v)),
-      ),
-      _slider(
-        context,
-        'app.reader.margin',
-        s.margin,
-        0,
-        80,
-        (v) => _set(s.copyWith(margin: v)),
-      ),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final f in readerFonts.keys)
-            ChoiceChip(
-              label: Text(context.tr('app.reader.font_$f')),
-              selected: s.font == f,
-              onSelected: (_) =>
-                  _set(s.copyWith(font: f, overrideFont: f != 'book')),
-            ),
-        ],
-      ),
-      SwitchListTile(
-        title: Text(context.tr('app.reader.scrolled')),
-        value: s.scrolled,
-        onChanged: (v) => _set(s.copyWith(scrolled: v)),
-      ),
-      SwitchListTile(
-        title: Text(context.tr('app.reader.justify')),
-        value: s.justify,
-        onChanged: (v) => _set(s.copyWith(justify: v)),
-      ),
-      SwitchListTile(
-        title: Text(context.tr('app.reader.hyphenate')),
-        value: s.hyphenate,
-        onChanged: (v) => _set(s.copyWith(hyphenate: v)),
-      ),
-      SwitchListTile(
-        title: Text(context.tr('app.reader.animated')),
-        value: s.animated,
-        onChanged: (v) => _set(s.copyWith(animated: v)),
-      ),
-    ],
+    ),
   );
+
+  Widget _card(List<Widget> children) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: Column(children: children),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+      children: [
+        _heading('app.reader.section_theme'),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          runSpacing: 8,
+          children: [
+            for (final t in ReaderTheme.all)
+              Semantics(
+                button: true,
+                selected: s.theme == t.id,
+                label: context.tr('app.reader.theme_${t.id}'),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _set(s.copyWith(theme: t.id)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: t.bgColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              width: s.theme == t.id ? 3 : 1,
+                              color: s.theme == t.id
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'Aa',
+                            style: TextStyle(
+                              color: t.fgColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.tr('app.reader.theme_${t.id}'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: s.theme == t.id
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        _heading('app.reader.section_text'),
+        _card([
+          _slider(
+            context,
+            'app.reader.font_size',
+            s.fontSize,
+            10,
+            48,
+            (v) => _set(s.copyWith(fontSize: v)),
+            '${s.fontSize.round()}',
+          ),
+          _slider(
+            context,
+            'app.reader.line_height',
+            s.lineHeight,
+            1.0,
+            2.4,
+            (v) => _set(s.copyWith(lineHeight: v)),
+            s.lineHeight.toStringAsFixed(1),
+          ),
+          _slider(
+            context,
+            'app.reader.margin',
+            s.margin,
+            0,
+            80,
+            (v) => _set(s.copyWith(margin: v)),
+            '${s.margin.round()}',
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final f in readerFonts.keys)
+                    ButtonSegment(
+                      value: f,
+                      label: Text(
+                        context.tr('app.reader.font_$f'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                selected: {s.font},
+                onSelectionChanged: (v) => _set(
+                  s.copyWith(font: v.first, overrideFont: v.first != 'book'),
+                ),
+              ),
+            ),
+          ),
+        ]),
+        _heading('app.reader.section_page'),
+        _card([
+          SwitchListTile(
+            title: Text(context.tr('app.reader.scrolled')),
+            value: s.scrolled,
+            onChanged: (v) => _set(s.copyWith(scrolled: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.justify')),
+            value: s.justify,
+            onChanged: (v) => _set(s.copyWith(justify: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.hyphenate')),
+            value: s.hyphenate,
+            onChanged: (v) => _set(s.copyWith(hyphenate: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.animated')),
+            value: s.animated,
+            onChanged: (v) => _set(s.copyWith(animated: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.bold')),
+            value: s.bold,
+            onChanged: (v) => _set(s.copyWith(bold: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.keep_awake')),
+            value: s.keepAwake,
+            onChanged: (v) => _set(s.copyWith(keepAwake: v)),
+          ),
+        ]),
+        _heading('app.reader.tap_zones'),
+        _card([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final z in readerTapZones)
+                    ButtonSegment(
+                      value: z,
+                      label: Text(
+                        context.tr('app.reader.zones_$z'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                selected: {s.tapZones},
+                onSelectionChanged: (v) => _set(s.copyWith(tapZones: v.first)),
+              ),
+            ),
+          ),
+        ]),
+      ],
+    );
+  }
 
   Widget _slider(
     BuildContext context,
@@ -628,12 +1161,26 @@ class _StyleSheetState extends State<_StyleSheet> {
     double lo,
     double hi,
     void Function(double) on,
-  ) => Row(
-    children: [
-      SizedBox(width: 110, child: Text(context.tr(token))),
-      Expanded(
-        child: Slider(value: v.clamp(lo, hi), min: lo, max: hi, onChanged: on),
-      ),
-    ],
+    String shown,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(context.tr(token))),
+            Text(
+              shown,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ],
+        ),
+        Slider(value: v.clamp(lo, hi), min: lo, max: hi, onChanged: on),
+      ],
+    ),
   );
 }

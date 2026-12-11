@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../speech/speaker.dart';
+import 'reader_platform.dart';
 import 'reader_style.dart';
 
 /// Where commands go: the page's `window.reader.<fn>(...args)`.
@@ -50,6 +52,23 @@ class ReaderMark {
     'style': 'highlight',
     'note': note,
   };
+}
+
+/// Every quote of the work as the Notes list shows it, wherever it was saved from. [cfi] is where it sits in this edition:
+/// its own location when that is a place in a book, else where a search for its words found it, else null.
+class ReaderNote {
+  const ReaderNote({
+    required this.quoteId,
+    required this.text,
+    required this.colour,
+    required this.chapter,
+    this.note = '',
+    this.cfi,
+  });
+
+  final int quoteId;
+  final String text, colour, chapter, note;
+  final String? cfi;
 }
 
 class ReaderSelection {
@@ -119,10 +138,22 @@ class ReaderController extends ChangeNotifier {
     this.workId,
     this.onProgress,
     this.onExternalLink,
-  }) : style = memory.style();
+    Speaker? speaker,
+    ReaderPlatform? platform,
+    this.pageTurnPause = const Duration(milliseconds: 450),
+  }) : style = memory.style(),
+       speaker = speaker ?? PlatformSpeaker(),
+       platform = platform ?? AndroidReaderPlatform();
 
   final EngineLink link;
   final ReaderMemory memory;
+
+  /// The phone's own voice and translation service.
+  final Speaker speaker;
+  final ReaderPlatform platform;
+
+  /// How long reading aloud waits after turning a page for the page to draw before it asks for its text.
+  final Duration pageTurnPause;
 
   /// Names the book on this phone for the position kept (`work/FORMAT`).
   final String bookKey;
@@ -144,6 +175,12 @@ class ReaderController extends ChangeNotifier {
   ReaderPlace? place;
   ReaderSelection? selection;
   List<ReaderMark> marks = const [];
+  List<ReaderNote> notes = const [];
+
+  /// Where a quote saved elsewhere was found by its words, for this open of the book; ids searched for and not found.
+  final _located = <int, String>{};
+  final _notFound = <int>{};
+  final _asked = <int>{};
   ReaderMark? tapped;
 
   bool chrome = true;
@@ -189,6 +226,12 @@ class ReaderController extends ChangeNotifier {
               if (s is num) s.toDouble(),
         ];
         unawaited(loadMarks());
+        unawaited(platform.keepAwake(style.keepAwake));
+      case 'page-text':
+        final w = _pageText;
+        _pageText = null;
+        w?.complete(m['text'] as String? ?? '');
+        return;
       case 'relocate':
         final p = ReaderPlace.fromMessage(m);
         if (p == null) return;
@@ -222,14 +265,19 @@ class ReaderController extends ChangeNotifier {
           unawaited(link.run('clearSelection'));
           selection = null;
         } else {
-          switch (m['zone']) {
-            case 'left':
-              unawaited(link.run('goLeft'));
-            case 'right':
-              unawaited(link.run('goRight'));
-            default:
-              chrome = !chrome;
-          }
+          _tapped(m);
+        }
+      case 'located':
+        final id = int.tryParse('${m['key']}');
+        if (id == null) return;
+        final at = m['cfi'];
+        if (at is String && at.startsWith('epubcfi(')) {
+          _located[id] = at;
+          _rebuild();
+          unawaited(_draw());
+        } else {
+          _notFound.add(id);
+          _rebuild();
         }
       case 'annotation-tap':
         final cfi = m['value'];
@@ -260,6 +308,45 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A tap on the page, turned into going back, going forward or showing the bars, by the zones the reader chose.
+  void _tapped(Map<String, Object?> m) {
+    final w = (m['width'] as num?)?.toDouble() ?? 0;
+    final h = (m['height'] as num?)?.toDouble() ?? 0;
+    final x = (m['x'] as num?)?.toDouble() ?? w / 2;
+    final y = (m['y'] as num?)?.toDouble() ?? h / 2;
+    String zone;
+    if (w <= 0 && h <= 0) {
+      // a message that names its zone and gives no position: left and right are the sides
+      zone = switch (m['zone']) {
+        'left' => 'back',
+        'right' => 'forward',
+        _ => 'centre',
+      };
+      if (style.tapZones == 'reversed' && zone != 'centre') {
+        zone = zone == 'back' ? 'forward' : 'back';
+      }
+    } else if (style.tapZones == 'tb') {
+      zone = h <= 0 || (y >= h * 0.3 && y <= h * 0.7)
+          ? 'centre'
+          : (y < h * 0.3 ? 'back' : 'forward');
+    } else {
+      zone = w <= 0 || (x >= w * 0.3 && x <= w * 0.7)
+          ? 'centre'
+          : (x < w * 0.3 ? 'back' : 'forward');
+      if (style.tapZones == 'reversed' && zone != 'centre') {
+        zone = zone == 'back' ? 'forward' : 'back';
+      }
+    }
+    switch (zone) {
+      case 'back':
+        unawaited(link.run(style.tapZones == 'tb' ? 'prev' : 'goLeft'));
+      case 'forward':
+        unawaited(link.run(style.tapZones == 'tb' ? 'next' : 'goRight'));
+      default:
+        chrome = !chrome;
+    }
+  }
+
   // ---- commands ------------------------------------------------------------------------------------------------------
 
   Future<void> next() => link.run('next');
@@ -271,6 +358,7 @@ class ReaderController extends ChangeNotifier {
     style = s;
     notifyListeners();
     await memory.saveStyle(s);
+    unawaited(platform.keepAwake(s.keepAwake));
     await link.run('setStyle', [s.toEngine()]);
   }
 
@@ -305,25 +393,75 @@ class ReaderController extends ChangeNotifier {
 
   // ---- marks: a highlight is a quote of the work -----------------------------------------------------------------------
 
+  List<Quote> _quotes = const [];
+
   Future<void> loadMarks() async {
     final s = store, w = workId;
     if (s == null || w == null) return;
-    final quotes = await s.quotes(workId: w);
+    _quotes = await s.quotes(workId: w);
+    _rebuild();
+    await _draw();
+    await _findTheRest();
+  }
+
+  /// The quotes of the work as notes, and those with a place in this edition as the marks drawn on the page.
+  void _rebuild() {
+    String? where(Quote q) =>
+        q.location.startsWith('epubcfi(') ? q.location : _located[q.id];
+    notes = [
+      for (final q in _quotes)
+        ReaderNote(
+          quoteId: q.id,
+          text: q.text,
+          colour: q.color,
+          chapter: q.chapter,
+          note: q.note,
+          cfi: where(q),
+        ),
+    ];
     marks = [
-      for (final q in quotes)
-        if (q.location.startsWith('epubcfi('))
+      for (final n in notes)
+        if (n.cfi != null)
           ReaderMark(
-            quoteId: q.id,
-            cfi: q.location,
-            colour: q.color,
-            text: q.text,
-            note: q.note,
+            quoteId: n.quoteId,
+            cfi: n.cfi!,
+            colour: n.colour,
+            text: n.text,
+            note: n.note,
           ),
     ];
     notifyListeners();
-    await link.run('setAnnotations', [
-      [for (final k in marks) k.toEngine()],
+  }
+
+  Future<void> _draw() => link.run('setAnnotations', [
+    [for (final k in marks) k.toEngine()],
+  ]);
+
+  /// A quote saved from the web, the phone's scanner or another reader has no place in this edition; its words are looked
+  /// for in the book, the same search the contexts use, so it is drawn on the page and opens from the list.
+  Future<void> _findTheRest() async {
+    final todo = [
+      for (final n in notes)
+        if (n.cfi == null &&
+            !_asked.contains(n.quoteId) &&
+            n.text.trim().length >= 8)
+          n,
+    ].take(60).toList();
+    if (todo.isEmpty) return;
+    _asked.addAll(todo.map((n) => n.quoteId));
+    await link.run('locate', [
+      [
+        for (final n in todo) {'key': '${n.quoteId}', 'text': n.text},
+      ],
     ]);
+  }
+
+  /// Opens the book at [n] where it is known; false when it is not in this edition.
+  Future<bool> openNote(ReaderNote n) async {
+    final at = n.cfi;
+    if (at == null) return false;
+    await goTo(at);
+    return true;
   }
 
   /// Marks the selected passage in [colour], keeping it as a quote of the work with the place in the book as its location.
@@ -350,12 +488,33 @@ class ReaderController extends ChangeNotifier {
       text: q.text,
       note: q.note,
     );
-    marks = [...marks, mark];
+    _quotes = [..._quotes, q];
     selection = null;
-    notifyListeners();
+    _rebuild();
     await link.run('clearSelection');
     await link.run('addAnnotation', [mark.toEngine()]);
     return mark;
+  }
+
+  /// Deletes a note from the list, whether or not it is drawn on the page.
+  Future<void> removeNote(ReaderNote n) async {
+    await store?.deleteQuote(n.quoteId);
+    _quotes = [
+      for (final q in _quotes)
+        if (q.id != n.quoteId) q,
+    ];
+    _rebuild();
+    await _draw();
+  }
+
+  /// Changes the note written under a quote, from the list.
+  Future<void> editNote(ReaderNote n, String note) async {
+    final s = store;
+    if (s == null) return;
+    final q = await s.quote(n.quoteId);
+    if (q == null) return;
+    await s.updateQuote(n.quoteId, _draft(q, note: note));
+    await loadMarks();
   }
 
   Future<void> recolour(ReaderMark m, String colour) async {
@@ -382,12 +541,12 @@ class ReaderController extends ChangeNotifier {
 
   Future<void> removeMark(ReaderMark m) async {
     await store?.deleteQuote(m.quoteId);
-    marks = [
-      for (final k in marks)
-        if (k.quoteId != m.quoteId) k,
+    _quotes = [
+      for (final q in _quotes)
+        if (q.id != m.quoteId) q,
     ];
     tapped = null;
-    notifyListeners();
+    _rebuild();
     await link.run('removeAnnotation', [m.cfi]);
   }
 
@@ -419,9 +578,75 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- reading aloud and translating, both by the phone's own services ----------------------------------------------
+
+  /// True from the press of Read aloud until it is stopped or the book runs out.
+  bool readingAloud = false;
+  int _readRun = 0;
+  Completer<String>? _pageText;
+
+  Future<String> _askPageText() async {
+    final w = _pageText = Completer<String>();
+    await link.run('pageText');
+    return w.future.timeout(const Duration(seconds: 5), onTimeout: () => '');
+  }
+
+  /// Reads the page in view, turns the page and reads on until [stopReadingAloud] or the last page. False when the
+  /// phone has no voice for the book's language (nothing is said).
+  Future<bool> readAloud() async {
+    if (readingAloud) {
+      await stopReadingAloud();
+      return true;
+    }
+    readingAloud = true;
+    final run = ++_readRun;
+    notifyListeners();
+    var voice = true;
+    String? last;
+    while (readingAloud && run == _readRun) {
+      final text = await _askPageText();
+      if (!readingAloud || run != _readRun) break;
+      if (text.trim().isEmpty || text == last) break;
+      last = text;
+      if (!await speaker.speak(text, language)) {
+        voice = false;
+        break;
+      }
+      if (!readingAloud || run != _readRun) break;
+      await next();
+      await Future<void>.delayed(pageTurnPause);
+    }
+    if (run == _readRun) {
+      readingAloud = false;
+      notifyListeners();
+    }
+    return voice;
+  }
+
+  Future<void> stopReadingAloud() async {
+    _readRun++;
+    readingAloud = false;
+    _pageText?.complete('');
+    notifyListeners();
+    await speaker.stop();
+  }
+
+  /// Says just the selected passage.
+  Future<bool> speakSelection(String text) async {
+    if (readingAloud) await stopReadingAloud();
+    return speaker.speak(text, language);
+  }
+
+  Future<bool> translate(String text) => platform.translate(text);
+
   @override
   void dispose() {
     _saver?.cancel();
+    _readRun++;
+    readingAloud = false;
+    _pageText?.complete('');
+    unawaited(speaker.stop());
+    unawaited(platform.keepAwake(false));
     final p = place;
     if (p != null) unawaited(memory.savePosition(bookKey, p));
     super.dispose();

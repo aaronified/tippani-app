@@ -41,6 +41,7 @@ const defaults = {
     bg: '#ffffff', fg: '#1b1b1b', link: '#1a5fb4',
     overrideColors: false,      // paint the book's own colours over with the theme's
     animated: true,
+    bold: false,                // a heavier weight for body text
     invert: false,              // dark-mode image inversion for black-on-transparent images
 }
 let style = { ...defaults }
@@ -57,6 +58,7 @@ const css = s => `
     }
     body { background: transparent !important; color: inherit !important; }
     a:any-link { color: ${s.link} !important; }
+    ${s.bold ? 'body, p, li, blockquote, dd, span { font-weight: 600 !important; }' : ''}
     ${s.fontFamily ? `html, body, p, li, blockquote, dd, div, span, h1, h2, h3, h4, h5, h6 { ${s.overrideFont ? 'font-family: ' + s.fontFamily + ' !important;' : ''} }
     html { font-family: ${s.fontFamily}; }` : ''}
     ${s.overrideColors ? `* { color: ${s.fg} !important; background-color: transparent !important; border-color: currentColor !important; }
@@ -111,46 +113,172 @@ const applyStyle = () => {
 }
 
 // ---- selection and taps -------------------------------------------------------------------------------------------
+// THE PAGE DRAWS ITS OWN SELECTION. A native one makes Android raise its own menu (Translate, Copy, Select all) over the
+// app's, and a WebView offers no way to turn that off, so the text is made unselectable, a long press picks a word, and
+// the two handles are drawn here and dragged here. The range is painted with the CSS highlight API and reported the way a
+// native selection used to be.
 const frameOffset = doc => {
     const f = doc.defaultView?.frameElement
     const r = f?.getBoundingClientRect()
     return { x: r?.left ?? 0, y: r?.top ?? 0 }
 }
-const reportSelection = (doc, index) => {
-    const sel = doc.getSelection()
-    if (!sel || sel.isCollapsed || !sel.rangeCount) return send({ type: 'selection', empty: true })
-    const range = sel.getRangeAt(0)
-    const text = sel.toString().trim()
-    if (!text) return send({ type: 'selection', empty: true })
+const WORD = /[\p{L}\p{N}\p{M}'’-]/u
+let cur = null // { doc, index, range }
+let handles = null
+
+const caretAt = (doc, x, y) => {
+    const p = doc.caretPositionFromPoint?.(x, y)
+    if (p) return { node: p.offsetNode, offset: p.offset }
+    const r = doc.caretRangeFromPoint?.(x, y)
+    return r ? { node: r.startContainer, offset: r.startOffset } : null
+}
+const wordAt = (doc, x, y) => {
+    const c = caretAt(doc, x, y)
+    if (!c || c.node?.nodeType !== 3) return null
+    const t = c.node.data
+    let a = Math.min(c.offset, t.length), b = a
+    while (a > 0 && WORD.test(t[a - 1])) a--
+    while (b < t.length && WORD.test(t[b])) b++
+    if (a === b) return null
+    const r = doc.createRange(); r.setStart(c.node, a); r.setEnd(c.node, b)
+    return r
+}
+
+const paint = () => {
+    for (const { doc } of view?.renderer?.getContents?.() ?? []) doc.defaultView?.CSS?.highlights?.delete('tp-sel')
+    if (!cur) return
+    const w = cur.doc.defaultView
+    if (w?.CSS?.highlights && w.Highlight) w.CSS.highlights.set('tp-sel', new w.Highlight(cur.range))
+}
+const ensureHandles = () => {
+    if (handles) return handles
+    const root = document.createElement('div')
+    root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:20'
+    const mk = which => {
+        const h = document.createElement('div')
+        h.dataset.handle = which
+        h.style.cssText = 'position:absolute;width:44px;height:44px;margin:-8px 0 0 -22px;pointer-events:auto;touch-action:none;display:none'
+        const dot = document.createElement('div')
+        dot.style.cssText = 'position:absolute;left:14px;top:16px;width:16px;height:16px;border-radius:50%;background:#3d7bd9;box-shadow:0 0 0 2px #fff'
+        h.append(dot)
+        h.addEventListener('pointerdown', e => {
+            e.preventDefault(); h.setPointerCapture(e.pointerId)
+            h.dataset.drag = '1'
+        })
+        h.addEventListener('pointermove', e => {
+            if (h.dataset.drag !== '1' || !cur) return
+            const o = frameOffset(cur.doc)
+            // aim a little above the finger, so the line being picked is not hidden under it
+            const c = caretAt(cur.doc, e.clientX - o.x, e.clientY - o.y - 26)
+            if (!c) return
+            const r = cur.range
+            const edge = r.cloneRange()
+            if (which === 'start') {
+                edge.collapse(false) // the far end: the new start has to fall before it
+                if (edge.comparePoint(c.node, c.offset) !== -1) return
+                r.setStart(c.node, c.offset)
+            } else {
+                edge.collapse(true)
+                if (edge.comparePoint(c.node, c.offset) !== 1) return
+                r.setEnd(c.node, c.offset)
+            }
+            paint(); placeHandles()
+        })
+        const end = () => { if (h.dataset.drag === '1') { h.dataset.drag = ''; reportSelection() } }
+        h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end)
+        root.append(h)
+        return h
+    }
+    handles = { root, start: mk('start'), end: mk('end') }
+    document.body.append(root)
+    return handles
+}
+const placeHandles = () => {
+    if (!cur) { if (handles) handles.start.style.display = handles.end.style.display = 'none'; return }
+    const hs = ensureHandles(), o = frameOffset(cur.doc)
+    const rects = [...cur.range.getClientRects()].filter(r => r.width > 0)
+    const first = rects[0], last = rects[rects.length - 1]
+    if (!first) return
+    hs.start.style.display = hs.end.style.display = 'block'
+    hs.start.style.left = `${o.x + first.left}px`; hs.start.style.top = `${o.y + first.bottom}px`
+    hs.end.style.left = `${o.x + last.right}px`; hs.end.style.top = `${o.y + last.bottom}px`
+}
+const setSelection = (doc, index, range) => { cur = { doc, index, range }; paint(); placeHandles() }
+const dropSelection = (tell = true) => {
+    if (!cur) return
+    cur = null; paint(); placeHandles()
+    if (tell) send({ type: 'selection', empty: true })
+}
+
+const reportSelection = () => {
+    if (!cur) return send({ type: 'selection', empty: true })
+    const { doc, index, range } = cur
+    const text = range.toString().replace(/\s+/g, ' ').trim()
+    if (!text) return dropSelection()
     const o = frameOffset(doc)
-    const rects = [...range.getClientRects()]
+    const rects = [...range.getClientRects()].filter(r => r.width > 0)
     const first = rects[0], last = rects[rects.length - 1]
     send({
         type: 'selection', empty: false, text, index,
         cfi: view.getCFI(index, range),
         rect: first && { left: o.x + first.left, top: o.y + first.top, right: o.x + last.right, bottom: o.y + last.bottom },
-        section: view.renderer?.page != null ? undefined : undefined,
         tocLabel: view.lastLocation?.tocItem?.label ?? '',
     })
 }
 
+const HOLD_MS = 420
 const wireDoc = (doc, index) => {
-    let down = null
-    doc.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now() } })
-    doc.addEventListener('pointerup', e => {
+    const st = doc.createElement('style')
+    st.textContent = `html, body, * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent; }
+        ::highlight(tp-sel) { background-color: rgba(61, 123, 217, 0.38); }`
+    doc.head.append(st)
+    doc.addEventListener('contextmenu', e => e.preventDefault())
+
+    let down = null, timer = 0, picking = false, anchor = null
+    doc.addEventListener('pointerdown', e => {
+        down = { x: e.clientX, y: e.clientY }
+        picking = false
+        clearTimeout(timer)
+        if (e.target.closest?.('a[href]')) return
+        timer = setTimeout(() => {
+            const w = wordAt(doc, down.x, down.y)
+            if (!w) return
+            picking = true
+            anchor = { node: w.startContainer, offset: w.startOffset }
+            setSelection(doc, index, w)
+        }, HOLD_MS)
+    })
+    doc.addEventListener('pointermove', e => {
+        if (!down) return
+        const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+        if (!picking) { if (moved > 10) clearTimeout(timer); return }
+        // after the long press, dragging carries the far end along
+        const c = caretAt(doc, e.clientX, e.clientY)
+        if (!c || !anchor) return
+        const r = doc.createRange()
+        const probe = doc.createRange(); probe.setStart(c.node, c.offset); probe.collapse(true)
+        const a = doc.createRange(); a.setStart(anchor.node, anchor.offset); a.collapse(true)
+        if (probe.compareBoundaryPoints(Range.START_TO_START, a) >= 0) { r.setStart(anchor.node, anchor.offset); r.setEnd(c.node, c.offset) }
+        else { r.setStart(c.node, c.offset); r.setEnd(anchor.node, anchor.offset) }
+        setSelection(doc, index, r)
+    })
+    // a drag after a long press is not a page swipe
+    doc.addEventListener('touchmove', e => { if (picking) e.preventDefault() }, { passive: false })
+    const finish = e => {
+        clearTimeout(timer)
         const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0
-        const sel = doc.getSelection()
-        // a long press or a drag that ends on a selection reports it; a short still press is a tap
-        if (sel && !sel.isCollapsed) { setTimeout(() => reportSelection(doc, index), 50); return }
-        if (moved > 10 || (e.target.closest?.('a[href]'))) return
+        const wasPicking = picking
+        picking = false
+        if (wasPicking) { reportSelection(); down = null; return }
+        down = null
+        if (moved > 10 || e.target.closest?.('a[href]')) return
         const o = frameOffset(doc)
         const w = window.innerWidth
         const x = e.clientX + o.x
         send({ type: 'tap', x, y: e.clientY + o.y, zone: x < w * 0.3 ? 'left' : x > w * 0.7 ? 'right' : 'center', width: w, height: window.innerHeight })
-    })
-    doc.addEventListener('selectionchange', () => {
-        if (doc.getSelection()?.isCollapsed) send({ type: 'selection', empty: true })
-    })
+    }
+    doc.addEventListener('pointerup', finish)
+    doc.addEventListener('pointercancel', e => { clearTimeout(timer); if (picking) { picking = false; reportSelection() } down = null })
     doc.addEventListener('keydown', e => key(e))
 }
 
@@ -186,6 +314,8 @@ const reader = {
         }
         view.addEventListener('relocate', e => {
             const d = e.detail
+            seen = d.range ?? null
+            dropSelection(false)
             send({
                 type: 'relocate', fraction: d.fraction, cfi: d.cfi,
                 current: d.location?.current, total: d.location?.total,
@@ -267,14 +397,61 @@ const reader = {
         return n
     },
     clearSearch() { searchRun++; view?.clearSearch() },
-    clearSelection() { for (const { doc } of view?.renderer?.getContents?.() ?? []) doc.getSelection()?.removeAllRanges() },
+    clearSelection() { dropSelection(false) },
+    // Finds where each passage sits in this edition, by the text itself, so a quote saved from anywhere can be drawn here
+    // and opened from the notes list. Answers one `located` message per passage; `cfi` is null where the text is not found.
+    async locate(items) {
+        for (const { key, text } of items ?? []) {
+            const q = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 9).join(' ')
+            let cfi = null
+            if (q.length >= 8 && view) {
+                try {
+                    for await (const r of view.search({ query: q, matchCase: false, wholeWords: false, matchDiacritics: false })) {
+                        if (r === 'done') break
+                        const hit = r.subitems?.[0]
+                        if (hit) { cfi = hit.cfi; break }
+                    }
+                } catch (e) { /* a passage that cannot be searched is simply not found */ }
+                view.clearSearch?.()
+            }
+            send({ type: 'located', key, cfi })
+        }
+        return true
+    },
+    // the page in view as text, for reading aloud: answered as a message because a command's value is not sent back
+    async pageText() {
+        send({ type: 'page-text', text: await reader.getText() })
+        return true
+    },
     async getText() {
         // the text of the page in view, for speaking or a quote of the whole page
-        const c = view?.renderer?.getContents?.()?.[0]
-        return c?.range?.toString?.() ?? ''
+        return textOf(seen)
     },
 }
+// The words of a range with a break wherever a block (heading, paragraph, list item) ends: Range.toString() runs a heading
+// into the paragraph after it ("HarbourThe lamps"), which a voice would say as one word.
+const BLOCK = 'P,H1,H2,H3,H4,H5,H6,LI,DIV,BLOCKQUOTE,TR,TD,TH,DT,DD,FIGCAPTION,SECTION,ARTICLE,PRE'
+const textOf = range => {
+    if (!range) return ''
+    const root = range.commonAncestorContainer
+    const doc = root.ownerDocument ?? root
+    const walker = doc.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, NodeFilter.SHOW_TEXT)
+    const parts = []
+    let block = null
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!range.intersectsNode(n)) continue
+        let t = n.nodeValue
+        if (n === range.endContainer) t = t.slice(0, range.endOffset)
+        if (n === range.startContainer) t = t.slice(range.startOffset)
+        const b = n.parentElement?.closest(BLOCK) ?? null
+        if (b !== block && parts.length) parts.push('\n')
+        block = b
+        parts.push(t)
+    }
+    return parts.join('').replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n+/g, '\n').trim()
+}
 let searchRun = 0
+let seen = null // the range of the page in view, as the last relocate gave it
 
 const formatOf = s => {
     const m = /\.([a-z0-9]+)(?:$|[?#])/i.exec(s ?? '')

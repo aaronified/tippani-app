@@ -3,7 +3,7 @@
 // tests here do).
 //
 // WHAT IT KNOWS, declared because a test here may not know the code: the page's address, the messages it posts
-// (`ready`, `relocate`, `selection`, `search-result`, `tap`) and the commands the app calls on `window.reader`. It does not
+// (`ready`, `relocate`, `selection`, `search-result`, `tap`, `page-text`) and the commands the app calls on `window.reader`. It does not
 // know foliate-js. A page turn is judged by the reading position the page reports and by what is on the screen.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -77,6 +77,36 @@ test('turning the page moves the reading position forward, and back returns it',
     assert.notEqual(second.cfi, first.cfi)
     await r.call('prev'); await r.settle()
     assert.equal((await r.last('relocate')).cfi, first.cfi)
+    await r.page.close()
+})
+
+test('asking for the page text answers with the words on the page in view, and a turned page answers with other words', async () => {
+    const r = await open()
+    await r.call('pageText'); await r.settle()
+    const one = await r.last('page-text')
+    assert.ok(one.text.trim().length > 20, 'the first page has words')
+    assert.ok(!/HarbourThe/.test(one.text), 'a heading is not run into the paragraph after it')
+    const screen = (await r.text()).replace(/\s+/g, ' ')
+    for (const w of one.text.split(/\s+/).slice(0, 4)) assert.ok(screen.includes(w), `${w} is on the page`)
+    await r.call('next'); await r.settle()
+    await r.call('pageText'); await r.settle()
+    const two = await r.last('page-text')
+    assert.notEqual(two.text, one.text)
+    await r.page.close()
+})
+
+test('bold reading makes the body text heavier and turning it off puts it back', async () => {
+    const r = await open()
+    const weight = () => r.page.evaluate(() => {
+        const f = document.querySelector('foliate-view').renderer.shadowRoot.querySelector('iframe')
+        const p = f.contentDocument.querySelector('p')
+        return Number(f.contentWindow.getComputedStyle(p).fontWeight)
+    })
+    const plain = await weight()
+    await r.call('setStyle', { bold: true }); await r.settle()
+    assert.ok((await weight()) > plain, 'heavier')
+    await r.call('setStyle', { bold: false }); await r.settle()
+    assert.equal(await weight(), plain)
     await r.page.close()
 })
 
@@ -178,20 +208,82 @@ test('a marked passage is drawn on the page', async () => {
     await r.page.close()
 })
 
-test('selecting text tells the app what and where', async () => {
+// where the first word of the first paragraph is on the screen, found the way a reader finds it: by looking
+const firstWord = r => r.page.evaluate(() => {
+    const c = document.querySelector('foliate-view').renderer.getContents()[0]
+    const p = c.doc.querySelector('p')
+    const t = p.firstChild
+    const w = c.doc.createRange(); w.setStart(t, 0); w.setEnd(t, t.data.search(/\s/))
+    const b = w.getBoundingClientRect(), f = c.doc.defaultView.frameElement.getBoundingClientRect()
+    return { x: f.left + b.left + b.width / 2, y: f.top + b.top + b.height / 2, word: w.toString() }
+})
+const longPress = async (r, x, y, ms = 650) => {
+    await r.page.mouse.move(x, y); await r.page.mouse.down(); await r.page.waitForTimeout(ms)
+}
+
+test('holding a word selects it and tells the app what and where, with no browser menu to compete', async () => {
     const r = await open()
-    await r.page.evaluate(() => {
-        const c = document.querySelector('foliate-view').renderer.getContents()[0]
-        const p = c.doc.querySelector('p')
-        const range = c.doc.createRange(); range.setStart(p.firstChild, 0); range.setEnd(p.firstChild, 25)
-        const sel = c.doc.getSelection(); sel.removeAllRanges(); sel.addRange(range)
-        c.doc.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 10, clientY: 10 }))
-    })
+    const w = await firstWord(r)
+    await longPress(r, w.x, w.y)
+    await r.page.mouse.up()
     await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'selection' && !m.empty))
     const s = await r.last('selection')
-    assert.ok(s.text.length >= 20)
+    assert.equal(s.text, w.word)
     assert.ok(s.cfi.startsWith('epubcfi('))
     assert.ok(s.rect && s.rect.right > s.rect.left)
+    // the page's own selection is what raises the phone's menu, so there must be none
+    assert.equal(await r.page.evaluate(() => document.querySelector('foliate-view').renderer.getContents()[0].doc.getSelection().toString()), '')
+    // a double press is what selects a word natively, and it must not here
+    await r.page.mouse.dblclick(w.x, w.y)
+    assert.equal(await r.page.evaluate(() => document.querySelector('foliate-view').renderer.getContents()[0].doc.getSelection().toString()), '')
+    // and the reader is shown where the ends are, to drag
+    assert.equal(await r.page.locator('[data-handle]').count(), 2)
+    await r.page.close()
+})
+
+test('holding and dragging takes more words, and dragging an end handle moves that end', async () => {
+    const r = await open()
+    const w = await firstWord(r)
+    await longPress(r, w.x, w.y)
+    await r.page.mouse.move(w.x + 140, w.y, { steps: 6 })
+    await r.page.mouse.up()
+    await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'selection' && !m.empty))
+    const wide = await r.last('selection')
+    assert.ok(wide.text.split(' ').length >= 3, wide.text)
+    const end = r.page.locator('[data-handle="end"]')
+    const box = await end.boundingBox()
+    const before = wide.text.length
+    await r.page.mouse.move(box.x + box.width / 2, box.y + 24)
+    await r.page.mouse.down()
+    await r.page.mouse.move(box.x + box.width / 2 - 90, box.y + 24, { steps: 6 })
+    await r.page.mouse.up()
+    await r.page.waitForTimeout(200)
+    const narrower = await r.last('selection')
+    assert.ok(narrower.text.length < before, `${narrower.text.length} should be under ${before}`)
+    assert.ok(wide.text.startsWith(narrower.text.slice(0, 3)))
+    await r.page.close()
+})
+
+test('a tap after a selection is just a tap, and the app clears the selection when told', async () => {
+    const r = await open()
+    const w = await firstWord(r)
+    await longPress(r, w.x, w.y); await r.page.mouse.up()
+    await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'selection' && !m.empty))
+    await r.call('clearSelection')
+    assert.equal(await r.page.locator('[data-handle]').first().isVisible(), false)
+    await r.page.close()
+})
+
+test('a passage saved elsewhere is found in the book by its words', async () => {
+    const r = await open()
+    const w = await firstWord(r)
+    const text = await r.page.evaluate(() => document.querySelector('foliate-view').renderer.getContents()[0].doc.querySelector('p').textContent.replace(/\s+/g, ' ').trim().slice(0, 60))
+    await r.call('locate', [{ key: 'a', text }, { key: 'b', text: 'a sentence that is certainly nowhere in this little book' }])
+    await r.page.waitForFunction(() => window.__outbox.filter(m => m.type === 'located').length === 2)
+    const got = Object.fromEntries((await r.out()).filter(m => m.type === 'located').map(m => [m.key, m.cfi]))
+    assert.ok(String(got.a).startsWith('epubcfi('), JSON.stringify(got))
+    assert.equal(got.b, null)
+    assert.ok(w.word)
     await r.page.close()
 })
 

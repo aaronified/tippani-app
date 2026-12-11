@@ -7,6 +7,22 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Reader tap zones, bold reading and keep screen on: the reading settings choose where a tap turns the page (the sides, the sides
+  reversed, or top and bottom), a heavier weight for body text, and whether the screen stays on while you read.
+- Reader read aloud, translate and keep awake: Read aloud in the bottom bar speaks the page with the phone's own voice, turns the page
+  and carries on until you press it again or the book ends; a selection has Read and Translate beside Note and Copy (Translate opens
+  the phone's own translation app with the passage). The screen stays on while a book is open. Nothing leaves the phone except the text
+  you hand to the app you pick.
+- Reader notes: a Notes list in the reader shows every quote of the book, whatever it was saved from, filtered by colour. Quotes saved
+  elsewhere are found in the book by their words, drawn on the page, and open the book at them.
+
+### Changed
+
+- Reader: holding a word now selects it with the app's own bar (every colour category, Note, Copy, Share, Search) and draggable handles,
+  instead of the phone's Translate / Copy / Select all menu. The reading settings and bars were redrawn.
+
 ### Fixed
 
 - Downloads in the background: an update, a book file or a speech model keeps downloading with the screen off or another app in front
@@ -15,6 +31,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Downloads tab: the book files on the phone are listed in the Downloads tab, with their size, to open or delete, and a phone holding only
   book files is no longer shown as empty. They had been listed on the Downloads screen only.
 - Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
+
 
 ## [0.20.1] - 2026-12-11
 

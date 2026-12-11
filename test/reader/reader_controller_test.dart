@@ -130,4 +130,55 @@ void main() {
     expect(back.fontSize, 24);
     expect(ReaderStyle.decode('garbage').theme, 'paper');
   });
+
+  test('a quote saved elsewhere is listed, searched for by its words, and drawn once found', () async {
+    final (c, link, lib, id) = await _reader();
+    await lib.addQuote(
+      QuoteDraft(
+        text: 'The lamps were lit at dusk, one by one.',
+        workId: id,
+        chapter: 'One: Harbour',
+        color: 'blue',
+      ),
+    );
+    await lib.addQuote(
+      QuoteDraft(text: 'Never in this edition at all.', workId: id),
+    );
+    c.onMessage(_msg({'type': 'ready', 'title': 'Harbour Lamps', 'toc': []}));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    // both are listed, neither has a place yet, and the engine is asked where they are
+    expect(c.notes, hasLength(2));
+    expect(c.notes.every((n) => n.cfi == null), isTrue);
+    expect(c.marks, isEmpty);
+    final i = link.calls.indexOf('locate');
+    expect(i, isNonNegative);
+    final asked = (link.args[i].single! as List).cast<Map>();
+    expect(asked.map((a) => a['text']), contains(startsWith('The lamps')));
+
+    final first = c.notes.firstWhere((n) => n.text.startsWith('The lamps'));
+    c.onMessage(
+      _msg({
+        'type': 'located',
+        'key': '${first.quoteId}',
+        'cfi': 'epubcfi(/6/4!/4/2/1:0)',
+      }),
+    );
+    final other = c.notes.firstWhere((n) => n.text.startsWith('Never'));
+    c.onMessage(
+      _msg({'type': 'located', 'key': '${other.quoteId}', 'cfi': null}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(
+      c.notes.firstWhere((n) => n.quoteId == first.quoteId).cfi,
+      'epubcfi(/6/4!/4/2/1:0)',
+    );
+    expect(c.marks.map((m) => m.quoteId), [first.quoteId]);
+    expect(c.marks.single.colour, 'blue');
+    expect(link.calls.where((f) => f == 'setAnnotations').length, 2);
+    // the quote itself is untouched: nothing was written back to the library
+    final stored = await lib.quotes(workId: id);
+    expect(stored.every((q) => q.location.isEmpty), isTrue);
+  });
 }
