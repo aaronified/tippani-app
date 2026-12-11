@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/book_files.dart';
 import 'package:tippani/library/models.dart';
-import 'package:tippani/library/work_rating.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/screens/listen/work_formats.dart';
 

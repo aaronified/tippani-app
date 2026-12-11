@@ -42,6 +42,13 @@ import 'theme/tabler.dart';
 import 'tour/tour.dart';
 import 'tour/tour_steps.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'reader/reader_controller.dart';
+import 'reader/reader_screen.dart';
+import 'library/library_store.dart';
+import 'library/models.dart' show Work;
+
 /// Tippani's own red, used as the seed where the phone gives no wallpaper colours (before Android 12,
 /// and on devices that opt out). The web app's accent is the same colour.
 export 'theme/theme_choice.dart' show tippaniSeed;
@@ -159,6 +166,19 @@ class _TippaniAppState extends State<TippaniApp> {
                                                               harness.editions,
                                                           bookFiles:
                                                               harness.bookFiles,
+                                                          openBook:
+                                                              (
+                                                                c,
+                                                                w,
+                                                                f,
+                                                                path,
+                                                              ) => openReader(
+                                                                c,
+                                                                harness.library,
+                                                                w,
+                                                                f,
+                                                                path,
+                                                              ),
                                                           openAbsSettings: (c) =>
                                                               openAbsServerSettings(
                                                                 c,
@@ -526,4 +546,27 @@ bool _labelsFit(BuildContext context, List<String> labels) {
   }
   // a little room each side, as the bar keeps
   return widest + 12 <= tab;
+}
+
+/// Opens a downloaded book in the reader, with the reader's own memory of where it was left and how it was set.
+Future<void> openReader(
+  BuildContext context,
+  LibraryStore? store,
+  Work work,
+  String format,
+  String path,
+) async {
+  final memory = ReaderMemory(await SharedPreferences.getInstance());
+  if (!context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => ReaderScreen(
+        work: work,
+        path: path,
+        format: format,
+        memory: memory,
+        store: store,
+      ),
+    ),
+  );
 }

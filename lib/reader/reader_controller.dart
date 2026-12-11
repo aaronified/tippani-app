@@ -1,0 +1,429 @@
+/// What the reader knows and does, apart from how it is drawn: it takes the messages the book engine posts, keeps the state
+/// the screen shows, and sends the engine its commands (Tippani ADR-0089). The engine is behind [EngineLink] so this runs
+/// in a test with no WebView.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../library/library_store.dart';
+import '../library/models.dart';
+import 'reader_style.dart';
+
+/// Where commands go: the page's `window.reader.<fn>(...args)`.
+abstract class EngineLink {
+  Future<void> run(String fn, [List<Object?> args = const []]);
+}
+
+/// The colours a highlight is drawn in, by the app's own quote colour names.
+const markColours = <String, String>{
+  'yellow': '#ffd54f',
+  'green': '#81c784',
+  'blue': '#64b5f6',
+  'pink': '#f48fb1',
+  'orange': '#ffb74d',
+  'purple': '#ba68c8',
+};
+
+/// A passage the reader marked: a quote of the work whose location is the passage's place in the book.
+class ReaderMark {
+  const ReaderMark({
+    required this.quoteId,
+    required this.cfi,
+    required this.colour,
+    required this.text,
+    this.note = '',
+  });
+
+  final int quoteId;
+  final String cfi;
+  final String colour;
+  final String text;
+  final String note;
+
+  Map<String, Object?> toEngine() => {
+    'value': cfi,
+    'color': markColours[colour] ?? markColours['yellow'],
+    'style': 'highlight',
+    'note': note,
+  };
+}
+
+class ReaderSelection {
+  const ReaderSelection({
+    required this.text,
+    required this.cfi,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final String text, cfi;
+  final double left, top, right, bottom;
+}
+
+class SearchHit {
+  const SearchHit(this.cfi, this.before, this.match, this.after, this.chapter);
+
+  final String cfi, before, match, after, chapter;
+}
+
+enum ReaderPhase { loading, ready, failed }
+
+/// Keeps where the reader was in each book, and how they like a page, on this phone.
+class ReaderMemory {
+  ReaderMemory(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  static const _styleKey = 'reader.style';
+  String _posKey(String book) => 'reader.pos.$book';
+
+  ReaderStyle style() => ReaderStyle.decode(_prefs.getString(_styleKey));
+  Future<void> saveStyle(ReaderStyle s) =>
+      _prefs.setString(_styleKey, s.encode());
+
+  ({String cfi, double fraction})? position(String book) {
+    final v = _prefs.getString(_posKey(book));
+    if (v == null) return null;
+    try {
+      final j = jsonDecode(v);
+      if (j is Map && j['cfi'] is String) {
+        return (
+          cfi: j['cfi'] as String,
+          fraction: (j['fraction'] as num?)?.toDouble() ?? 0,
+        );
+      }
+    } on Object {
+      // a damaged record is no position
+    }
+    return null;
+  }
+
+  Future<void> savePosition(String book, ReaderPlace p) => _prefs.setString(
+    _posKey(book),
+    jsonEncode({'cfi': p.cfi, 'fraction': p.fraction}),
+  );
+}
+
+class ReaderController extends ChangeNotifier {
+  ReaderController({
+    required this.link,
+    required this.memory,
+    required this.bookKey,
+    this.store,
+    this.workId,
+    this.onProgress,
+    this.onExternalLink,
+  }) : style = memory.style();
+
+  final EngineLink link;
+  final ReaderMemory memory;
+
+  /// Names the book on this phone for the position kept (`work/FORMAT`).
+  final String bookKey;
+  final LibraryStore? store;
+  final int? workId;
+
+  /// Told the fraction read when it changes, for the work's own progress.
+  final void Function(double fraction)? onProgress;
+  final void Function(String href)? onExternalLink;
+
+  ReaderStyle style;
+  ReaderPhase phase = ReaderPhase.loading;
+  String error = '';
+  String title = '';
+  String author = '';
+  String language = '';
+  List<TocEntry> toc = const [];
+  List<double> sections = const [];
+  ReaderPlace? place;
+  ReaderSelection? selection;
+  List<ReaderMark> marks = const [];
+  ReaderMark? tapped;
+
+  bool chrome = true;
+  List<SearchHit> hits = const [];
+  bool searching = false;
+  String lastQuery = '';
+
+  Timer? _saver;
+
+  /// The address and file name for the engine's `open`, and the saved place, are sent once the page says it has loaded.
+  Future<void> open({required String url, required String name}) async {
+    final saved = memory.position(bookKey);
+    await link.run('open', [
+      {
+        'url': url,
+        'name': name,
+        'lastCFI': saved?.cfi,
+        'style': style.toEngine(),
+      },
+    ]);
+  }
+
+  /// One message from the page, as the JSON text it posted.
+  void onMessage(String text) {
+    final Object? j;
+    try {
+      j = jsonDecode(text);
+    } on FormatException {
+      return;
+    }
+    if (j is! Map) return;
+    final m = j.cast<String, Object?>();
+    switch (m['type']) {
+      case 'ready':
+        phase = ReaderPhase.ready;
+        title = m['title'] as String? ?? '';
+        author = m['author'] as String? ?? '';
+        language = m['language'] as String? ?? '';
+        toc = TocEntry.list(m['toc']);
+        sections = [
+          if (m['sections'] is List)
+            for (final s in m['sections'] as List)
+              if (s is num) s.toDouble(),
+        ];
+        unawaited(loadMarks());
+      case 'relocate':
+        final p = ReaderPlace.fromMessage(m);
+        if (p == null) return;
+        place = p;
+        selection = null;
+        _saver?.cancel();
+        _saver = Timer(const Duration(milliseconds: 600), () {
+          unawaited(memory.savePosition(bookKey, p));
+          onProgress?.call(p.fraction);
+        });
+      case 'selection':
+        if (m['empty'] == true) {
+          selection = null;
+        } else {
+          final r = m['rect'];
+          if (r is Map && m['text'] is String && m['cfi'] is String) {
+            double d(String k) => (r[k] as num?)?.toDouble() ?? 0;
+            selection = ReaderSelection(
+              text: m['text'] as String,
+              cfi: m['cfi'] as String,
+              left: d('left'),
+              top: d('top'),
+              right: d('right'),
+              bottom: d('bottom'),
+            );
+            tapped = null;
+          }
+        }
+      case 'tap':
+        if (selection != null) {
+          unawaited(link.run('clearSelection'));
+          selection = null;
+        } else {
+          switch (m['zone']) {
+            case 'left':
+              unawaited(link.run('goLeft'));
+            case 'right':
+              unawaited(link.run('goRight'));
+            default:
+              chrome = !chrome;
+          }
+        }
+      case 'annotation-tap':
+        final cfi = m['value'];
+        tapped = marks.where((k) => k.cfi == cfi).firstOrNull;
+      case 'search-result':
+        final ex = m['excerpt'];
+        hits = [
+          ...hits,
+          SearchHit(
+            m['cfi'] as String? ?? '',
+            ex is Map ? '${ex['pre'] ?? ''}' : '',
+            ex is Map ? '${ex['match'] ?? ''}' : '',
+            ex is Map ? '${ex['post'] ?? ''}' : '',
+            m['label'] as String? ?? '',
+          ),
+        ];
+      case 'search-done':
+        searching = false;
+      case 'external-link':
+        final h = m['href'];
+        if (h is String) onExternalLink?.call(h);
+      case 'error':
+        phase = ReaderPhase.failed;
+        error = m['message'] as String? ?? '';
+      default:
+        return;
+    }
+    notifyListeners();
+  }
+
+  // ---- commands ------------------------------------------------------------------------------------------------------
+
+  Future<void> next() => link.run('next');
+  Future<void> prev() => link.run('prev');
+  Future<void> goTo(String target) => link.run('goTo', [target]);
+  Future<void> goToFraction(double f) => link.run('goToFraction', [f]);
+
+  Future<void> setStyle(ReaderStyle s) async {
+    style = s;
+    notifyListeners();
+    await memory.saveStyle(s);
+    await link.run('setStyle', [s.toEngine()]);
+  }
+
+  Future<void> search(
+    String q, {
+    bool matchCase = false,
+    bool wholeWords = false,
+  }) async {
+    hits = const [];
+    lastQuery = q;
+    if (q.trim().isEmpty) {
+      searching = false;
+      notifyListeners();
+      await link.run('clearSearch');
+      return;
+    }
+    searching = true;
+    notifyListeners();
+    await link.run('search', [
+      q,
+      {'matchCase': matchCase, 'wholeWords': wholeWords},
+    ]);
+  }
+
+  Future<void> clearSearch() async {
+    hits = const [];
+    searching = false;
+    lastQuery = '';
+    notifyListeners();
+    await link.run('clearSearch');
+  }
+
+  // ---- marks: a highlight is a quote of the work -----------------------------------------------------------------------
+
+  Future<void> loadMarks() async {
+    final s = store, w = workId;
+    if (s == null || w == null) return;
+    final quotes = await s.quotes(workId: w);
+    marks = [
+      for (final q in quotes)
+        if (q.location.startsWith('epubcfi('))
+          ReaderMark(
+            quoteId: q.id,
+            cfi: q.location,
+            colour: q.color,
+            text: q.text,
+            note: q.note,
+          ),
+    ];
+    notifyListeners();
+    await link.run('setAnnotations', [
+      [for (final k in marks) k.toEngine()],
+    ]);
+  }
+
+  /// Marks the selected passage in [colour], keeping it as a quote of the work with the place in the book as its location.
+  Future<ReaderMark?> highlight({
+    String colour = 'yellow',
+    String note = '',
+  }) async {
+    final sel = selection, s = store, w = workId;
+    if (sel == null || s == null || w == null) return null;
+    final q = await s.addQuote(
+      QuoteDraft(
+        text: sel.text,
+        workId: w,
+        chapter: place?.chapter ?? '',
+        location: sel.cfi,
+        note: note,
+        color: colour,
+      ),
+    );
+    final mark = ReaderMark(
+      quoteId: q.id,
+      cfi: sel.cfi,
+      colour: q.color,
+      text: q.text,
+      note: q.note,
+    );
+    marks = [...marks, mark];
+    selection = null;
+    notifyListeners();
+    await link.run('clearSelection');
+    await link.run('addAnnotation', [mark.toEngine()]);
+    return mark;
+  }
+
+  Future<void> recolour(ReaderMark m, String colour) async {
+    final s = store;
+    if (s == null) return;
+    final q = await s.quote(m.quoteId);
+    if (q == null) return;
+    await s.updateQuote(m.quoteId, _draft(q, color: colour));
+    await loadMarks();
+    tapped = null;
+    notifyListeners();
+  }
+
+  Future<void> setNote(ReaderMark m, String note) async {
+    final s = store;
+    if (s == null) return;
+    final q = await s.quote(m.quoteId);
+    if (q == null) return;
+    await s.updateQuote(m.quoteId, _draft(q, note: note));
+    await loadMarks();
+    tapped = null;
+    notifyListeners();
+  }
+
+  Future<void> removeMark(ReaderMark m) async {
+    await store?.deleteQuote(m.quoteId);
+    marks = [
+      for (final k in marks)
+        if (k.quoteId != m.quoteId) k,
+    ];
+    tapped = null;
+    notifyListeners();
+    await link.run('removeAnnotation', [m.cfi]);
+  }
+
+  static QuoteDraft _draft(Quote q, {String? color, String? note}) =>
+      QuoteDraft(
+        text: q.text,
+        workId: q.workId,
+        translation: q.translation,
+        language: q.language,
+        speaker: q.speaker,
+        chapter: q.chapter,
+        location: q.location,
+        note: note ?? q.note,
+        color: color ?? q.color,
+        favorite: q.favorite,
+        notedAt: q.notedAt,
+        source: q.source,
+        tags: q.tags,
+        boardId: q.boardId,
+      );
+
+  void toggleChrome([bool? show]) {
+    chrome = show ?? !chrome;
+    notifyListeners();
+  }
+
+  void dismissTapped() {
+    tapped = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _saver?.cancel();
+    final p = place;
+    if (p != null) unawaited(memory.savePosition(bookKey, p));
+    super.dispose();
+  }
+}

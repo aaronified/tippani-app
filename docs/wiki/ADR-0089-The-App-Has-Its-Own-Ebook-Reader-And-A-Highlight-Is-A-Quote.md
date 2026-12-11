@@ -1,0 +1,20 @@
+# ADR-0089: The app has its own ebook reader, and a highlight is a quote
+
+Source of truth: this wiki page.
+
+- **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
+- **Status:** Accepted. First part built: opening and reading a downloaded book, with highlights, notes, contents, search and page settings. The rest of the plan is listed below and is not built.
+- **Reverses:** the server's ADR-0010, "no built-in reader". The owner, 11 December 2026: "we need a world class ebook reader. Check readest", then "Okay, do it. Must have all readest functionality".
+
+**What was decided.**
+
+1. A downloaded book opens in the app (ADR-0087's tile). The page that draws it is [foliate-js](https://github.com/johnfactotum/foliate-js), run in a WebView; the chrome, the sheets and every mark are Flutter. The Readest fork of foliate-js (MIT) is vendored in `assets/reader/` with its commit in `FOLIATE-COMMIT` and its licence beside it. No Readest application code is copied: Readest is AGPL-3.0, and what the app takes from it is the engine's fork and the list of what a reader should do.
+2. A WebView cannot load an ES module, or a book, from an asset or a file address, so `ReaderServer` serves both from the loopback (`127.0.0.1`, a port the system picks). The book is under a path of random letters and is served with byte ranges; the page and the engine come from the app's assets.
+3. **A highlight is a quote of the work.** Selecting a passage and pressing a colour makes a quote whose location is the passage's place in the book (an EPUB CFI), with the colour, the chapter and an optional note. It appears everywhere quotes do, syncs like any quote, and is drawn again in the book whenever it is opened. Deleting the mark deletes the quote.
+4. Where the reader was is kept on the phone for each book and format, and how the page is set (theme, text size, line spacing, margins, font, pages or scroll, justify, hyphenation, animation) is kept for all books.
+
+**Formats.** The engine reads EPUB, MOBI, AZW3/KF8, FB2, CBZ and PDF. EPUB is the one built and tested end to end; the others open through the same screen and have not been exercised on a phone.
+
+**What is not built yet, and so is not claimed.** Dictionary and Wikipedia look-up, translation of a selection, read-aloud and read-along with an audiobook, a reading ruler, paragraph mode and speed reading, bookmarks as their own kind of mark, progress sync to the server and KOReader, and keeping the screen awake. Each becomes its own change.
+
+**How it is tested.** `test_js/reader/` drives the engine in a real browser against a small EPUB (open, page, contents, search, marks, selection, tap zones) with `TIPPANI_BROWSER=chrome node --test test_js/reader/reader.test.mjs`. The Dart tests cover the controller (a highlight becomes a quote with its place, a reopened book returns to its page) and the server (module types, byte ranges, the token). Nothing here has yet been run on a phone's WebView.

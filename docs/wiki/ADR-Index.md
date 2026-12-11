@@ -119,3 +119,4 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0088](ADR-0088-The-Library-Has-An-Alphabet-Rail-Where-The-List-Is-In-Alphabetical-Order.md): The Library and the Catalogue have an alphabet rail where the list is in alphabetical order
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
+- [ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md): The app has its own ebook reader, and a highlight is a quote

@@ -54,6 +54,7 @@ dependencies:
   flutter_svg: ^2.3.2
   connectivity_plus: ^7.3.2
   crypto: ^3.0.8
+  webview_flutter: ^4.14.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -87,6 +88,13 @@ flutter:
     - assets/textures/
     - assets/fonts/tabler/LICENSE
     - assets/licences/
+    # the book engine of the reader (foliate-js, MIT) and its page; a folder lists only its own files
+    - assets/reader/
+    - assets/reader/ui/
+    - assets/reader/vendor/
+    - assets/reader/vendor/pdfjs/
+    - assets/reader/vendor/pdfjs/cmaps/
+    - assets/reader/vendor/pdfjs/standard_fonts/
 
   # Inter for the interface and Source Serif 4 for the words of a quote, both SIL OFL (licences beside them).
   # They are variable fonts: the weight is set from the axis.

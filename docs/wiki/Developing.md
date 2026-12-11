@@ -123,6 +123,10 @@ or a work; `work_screen.dart` is one work with its quotes; `library_widgets.dart
 - **Tests.** The screens are tested against `test/support/memory_library.dart`, a `LibraryStore` with no I/O, because a widget test's
   fake clock cannot drive real SQLite. The store itself is tested against real SQLite in `library_store_test.dart`.
 
+## The reader
+
+`lib/reader/` is the built-in reader ([ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md)): `reader_server.dart` serves the engine and the book on the loopback, `reader_controller.dart` is what the screen shows and does (it takes the engine's messages and sends it commands through `EngineLink`, so a Dart test needs no WebView), and `reader_screen.dart` is the chrome. The engine is `assets/reader/`, vendored from the Readest fork of foliate-js (MIT, commit in `FOLIATE-COMMIT`); do not edit it, only `tippani.js`, the bridge. `test_js/reader/` runs the engine in a real browser: `cd scripts && npm ci` is not needed, only Playwright and a Chromium, `TIPPANI_BROWSER=chrome node --test test_js/reader/reader.test.mjs`.
+
 ## Sending the library to the server
 
 `lib/sync/push_sync.dart` (`PushSync`, one per app, held by the harness) and `lib/screens/sync_screen.dart` (Settings > Send library to

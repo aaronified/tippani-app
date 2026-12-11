@@ -11,6 +11,23 @@ import '../../listen/player/download_state.dart';
 import '../../theme/tabler.dart';
 import 'abs_book_screen.dart';
 import '../../theme/icon_sizes.dart';
+import '../../reader/reader_screen.dart' show isReadable;
+
+/// A downloaded file opens in the app's own reader when it can read the format, and in whatever else is on the phone when not.
+void _openFile(
+  BuildContext context,
+  Work work,
+  String format,
+  String path,
+  BookFiles files,
+) {
+  final open = ListenScope.of(context)?.openBook;
+  if (open != null && isReadable(format)) {
+    open(context, work, format, path);
+  } else {
+    files.open(path);
+  }
+}
 
 /// One form of a work as a tile: what it is, whether it is on this phone, and how many (for the quotes).
 class _Format {
@@ -152,7 +169,7 @@ List<_Format> _formatsOf(
         onTap: !ready || st.stage == BookFileStage.downloading
             ? null
             : st.stage == BookFileStage.done
-            ? () => files.open(st.path!)
+            ? () => _openFile(context, work, f.name, st.path!, files)
             : () => files.download(
                 workId: work.id,
                 serverId: sid,

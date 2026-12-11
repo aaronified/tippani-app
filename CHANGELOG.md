@@ -17,6 +17,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - An alphabet rail: the Library and the Catalogue have a strip of letters down the edge when the list is in order of title or
   author. Drag along it or tap a letter to jump there; names in other scripts and digits share one # stop.
 
+- A reader of its own: a downloaded EPUB, MOBI, AZW3, FB2, CBZ or PDF opens inside the app. Turn pages by tapping the edges, jump by
+  contents or search, and set the theme, text size, spacing, margins and font. Select a passage and press a colour to keep it as a
+  quote of the book; it is drawn again whenever you open the book. Reading position is remembered for each book.
+
 ### Changed
 
 - The "Well rated, unread" chip is built on the sites' rating (4.0 and up, not started), so it finds books nobody has rated yet
