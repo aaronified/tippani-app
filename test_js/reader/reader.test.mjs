@@ -110,6 +110,28 @@ test('bold reading makes the body text heavier and turning it off puts it back',
     await r.page.close()
 })
 
+test('a face that comes with the app is drawn in the page, and a face the reader added is too', async () => {
+    const r = await open()
+    const used = () => r.page.evaluate(async () => {
+        const f = document.querySelector('foliate-view').renderer.shadowRoot.querySelector('iframe')
+        const p = f.contentDocument.querySelector('p')
+        const family = f.contentWindow.getComputedStyle(p).fontFamily
+        const name = family.split(',')[0].replace(/["']/g, '').trim()
+        await f.contentDocument.fonts.load(`16px "${name}"`)
+        return { name, loaded: f.contentDocument.fonts.check(`16px "${name}"`), faces: [...f.contentDocument.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/["']/g, '')) }
+    })
+    await r.call('setStyle', { fontFamily: '"Libron", serif', overrideFont: true }); await r.settle()
+    const one = await used()
+    assert.equal(one.name, 'Libron')
+    assert.ok(one.faces.includes('Libron'), `Libron loaded: ${one.faces}`)
+    // the reader's own font: the page is told its address and draws in it
+    await r.call('setStyle', { faces: [{ family: 'Mine', style: 'normal', weight: 400, url: base + '/fonts/literata-400-normal.ttf' }], fontFamily: '"Mine", serif', overrideFont: true }); await r.settle()
+    const two = await used()
+    assert.equal(two.name, 'Mine')
+    assert.ok(two.faces.includes('Mine'), `Mine loaded: ${two.faces}`)
+    await r.page.close()
+})
+
 test('a chapter in the contents is jumped to', async () => {
     const r = await open()
     const ready = await r.last('ready')

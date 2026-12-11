@@ -19,6 +19,7 @@ class ReaderServer {
   final AssetLoader _assets;
   HttpServer? _server;
   final _books = <String, File>{};
+  final _fonts = <String, File>{};
 
   /// What a file is served as. A module script served as anything but a JavaScript type is refused by the WebView.
   static const types = {
@@ -30,6 +31,9 @@ class ReaderServer {
     'bcmap': 'application/octet-stream',
     'pfb': 'application/octet-stream',
     'ttf': 'font/ttf',
+    'otf': 'font/otf',
+    'woff': 'font/woff',
+    'woff2': 'font/woff2',
     'epub': 'application/epub+zip',
     'pdf': 'application/pdf',
     'mobi': 'application/x-mobipocket-ebook',
@@ -71,11 +75,20 @@ class ReaderServer {
 
   void withdrawAll() => _books.clear();
 
+  /// Makes the account's own fonts fetchable at `/ufont/<id>.<ext>` for the page's `@font-face` rules. Replaces the last set.
+  void offerFonts(Map<String, File> byName) {
+    _fonts
+      ..clear()
+      ..addAll(byName);
+  }
+
   Future<void> _handle(HttpRequest req) async {
     try {
       final path = Uri.decodeComponent(req.uri.path);
       if (path.startsWith('/book/')) {
         await _book(req, path.substring(6));
+      } else if (path.startsWith('/ufont/')) {
+        await _font(req, path.substring(7));
       } else {
         await _asset(req, path == '/' ? 'tippani.html' : path.substring(1));
       }
@@ -107,10 +120,28 @@ class ReaderServer {
       ..contentType = ContentType.parse(
         types[ext] ?? 'application/octet-stream',
       )
-      ..set('Cache-Control', 'no-store');
+      ..set('Cache-Control', 'no-store')
+      ..set('Access-Control-Allow-Origin', '*');
     req.response.add(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
+  }
+
+  Future<void> _font(HttpRequest req, String name) async {
+    final file = _fonts[name];
+    if (file == null || !await file.exists()) {
+      req.response.statusCode = HttpStatus.notFound;
+      return;
+    }
+    final ext = name.split('.').last;
+    req.response.headers
+      ..contentType = ContentType.parse(
+        types[ext] ?? 'application/octet-stream',
+      )
+      ..set('Cache-Control', 'no-store')
+      // the book is drawn in a frame of its own, which asks for a font as a different origin would
+      ..set('Access-Control-Allow-Origin', '*');
+    await req.response.addStream(file.openRead());
   }
 
   Future<void> _book(HttpRequest req, String rest) async {
