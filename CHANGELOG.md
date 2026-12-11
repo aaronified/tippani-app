@@ -17,6 +17,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Reader: holding a word now selects it with the app's own bar (every colour category, Note, Copy, Share, Search) and draggable handles,
   instead of the phone's Translate / Copy / Select all menu. The reading settings and bars were redrawn.
 
+### Fixed
+
+- Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
+
+
 ## [0.20.1] - 2026-12-11
 
 ### Fixed

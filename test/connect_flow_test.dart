@@ -8,6 +8,7 @@ import 'package:tippani/app.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/tabler.dart';
 
 late SettingsStore _store;
 
@@ -78,6 +79,27 @@ void main() {
       expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
     },
   );
+
+  testWidgets('the Server row\'s icon sits level with the middle of its text', (
+    tester,
+  ) async {
+    final c = await controllerAnswering((r) async => caps());
+    await start(tester, c);
+    await openConnect(tester);
+    await enterAndCheck(tester, '192.168.1.20:8124');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final icon = tester.getCenter(find.byIcon(Ti.server)).dy;
+    final text = tester.getRect(find.textContaining('Connected (version'));
+    final title = tester.getRect(find.text('Server'));
+    final middle = (title.top + text.bottom) / 2;
+    expect((icon - middle).abs(), lessThan(8));
+  });
 
   testWidgets('an unreachable server is not kept and says why', (tester) async {
     final c = await controllerAnswering(
