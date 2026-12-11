@@ -522,15 +522,17 @@ class Harness {
           Directory('${(await getApplicationSupportDirectory()).path}/fonts'),
     );
     // the dictionary and the words the reader kept from it (ADR-0094)
-    final supportDir = getApplicationSupportDirectory();
     DictionaryService.instance = DictionaryService(
       downloads: PackDownloads(
-        folder: () async =>
-            Directory('${(await supportDir).path}/dictionaries'),
+        folder: () async => Directory(
+          '${(await getApplicationSupportDirectory()).path}/dictionaries',
+        ),
       ),
     );
     SavedWords.instance = SavedWords(
-      file: () async => File('${(await supportDir).path}/saved_words.json'),
+      file: () async => File(
+        '${(await getApplicationSupportDirectory()).path}/saved_words.json',
+      ),
     );
     return Harness(
       abs: abs,
