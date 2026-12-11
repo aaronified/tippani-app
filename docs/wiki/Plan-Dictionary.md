@@ -33,3 +33,14 @@
 * English trimming is a judgement; a word missing from the bundle falls back to live Wiktionary when online.
 * Licence: the packs are CC BY-SA 4.0, a separate work from the app (GPL-3.0); credit and link shown with every entry, as the pack's `NOTICE.md` asks.
 * The pack format is `format: 1`, `min_app` 0.14.0 (fluenough's number); the reader must check `format` and refuse a newer one.
+
+## What Kobalt does (read from its `doc/reader/dictionaries.md`, 11 December 2026)
+
+Kobalt is `nicoverbruggen/kobalt`, an EPUB reader (MIT, Blaze/CREngine renderer) by the author of Libron. Its dictionary behaviour, worth matching where it fits a phone reader:
+
+* Hold a word about 500 ms to look it up; the definition sheet opens on the half of the screen away from the word.
+* Hold a word inside a definition to look that up in the same sheet, with Back to return.
+* A pencil beside the looked-up word edits the word or phrase; a magnifier closes the sheet and searches the book for it.
+* A language button in the header switches dictionary; the list overlays the definition without reflowing it.
+* **My Words** saves lookups that have a definition, optionally automatically, and shows them in the reading typeface.
+* Dictionaries are installed and removed from one list under Settings, downloads run in the background and can be cancelled.
