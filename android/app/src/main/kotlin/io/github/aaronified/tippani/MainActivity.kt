@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.view.WindowManager
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import io.github.aaronified.tippani.listen.ListenChannel
@@ -71,6 +72,23 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/reader",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "keepAwake" -> {
+                    if (call.argument<Boolean>("on") == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(true)
+                }
+                "translate" -> result.success(translate(call.argument<String>("text") ?: ""))
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "io.github.aaronified.tippani/files",
         ).setMethodCallHandler { call, result ->
             try {
@@ -123,6 +141,22 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 result.error("files", e.message, null)
             }
+        }
+    }
+
+    /// Hands text to the phone's own translation service through Android's text-processing intent, the same door
+    /// the system text menu uses; the person picks the app when more than one answers. False when none does.
+    private fun translate(text: String): Boolean {
+        if (text.isBlank()) return false
+        val send = Intent(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        return try {
+            startActivity(Intent.createChooser(send, null))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

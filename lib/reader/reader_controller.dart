@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../speech/speaker.dart';
+import 'reader_platform.dart';
 import 'reader_style.dart';
 
 /// Where commands go: the page's `window.reader.<fn>(...args)`.
@@ -136,10 +138,22 @@ class ReaderController extends ChangeNotifier {
     this.workId,
     this.onProgress,
     this.onExternalLink,
-  }) : style = memory.style();
+    Speaker? speaker,
+    ReaderPlatform? platform,
+    this.pageTurnPause = const Duration(milliseconds: 450),
+  }) : style = memory.style(),
+       speaker = speaker ?? PlatformSpeaker(),
+       platform = platform ?? AndroidReaderPlatform();
 
   final EngineLink link;
   final ReaderMemory memory;
+
+  /// The phone's own voice and translation service.
+  final Speaker speaker;
+  final ReaderPlatform platform;
+
+  /// How long reading aloud waits after turning a page for the page to draw before it asks for its text.
+  final Duration pageTurnPause;
 
   /// Names the book on this phone for the position kept (`work/FORMAT`).
   final String bookKey;
@@ -212,6 +226,12 @@ class ReaderController extends ChangeNotifier {
               if (s is num) s.toDouble(),
         ];
         unawaited(loadMarks());
+        unawaited(platform.keepAwake(true));
+      case 'page-text':
+        final w = _pageText;
+        _pageText = null;
+        w?.complete(m['text'] as String? ?? '');
+        return;
       case 'relocate':
         final p = ReaderPlace.fromMessage(m);
         if (p == null) return;
@@ -525,9 +545,75 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- reading aloud and translating, both by the phone's own services ----------------------------------------------
+
+  /// True from the press of Read aloud until it is stopped or the book runs out.
+  bool readingAloud = false;
+  int _readRun = 0;
+  Completer<String>? _pageText;
+
+  Future<String> _askPageText() async {
+    final w = _pageText = Completer<String>();
+    await link.run('pageText');
+    return w.future.timeout(const Duration(seconds: 5), onTimeout: () => '');
+  }
+
+  /// Reads the page in view, turns the page and reads on until [stopReadingAloud] or the last page. False when the
+  /// phone has no voice for the book's language (nothing is said).
+  Future<bool> readAloud() async {
+    if (readingAloud) {
+      await stopReadingAloud();
+      return true;
+    }
+    readingAloud = true;
+    final run = ++_readRun;
+    notifyListeners();
+    var voice = true;
+    String? last;
+    while (readingAloud && run == _readRun) {
+      final text = await _askPageText();
+      if (!readingAloud || run != _readRun) break;
+      if (text.trim().isEmpty || text == last) break;
+      last = text;
+      if (!await speaker.speak(text, language)) {
+        voice = false;
+        break;
+      }
+      if (!readingAloud || run != _readRun) break;
+      await next();
+      await Future<void>.delayed(pageTurnPause);
+    }
+    if (run == _readRun) {
+      readingAloud = false;
+      notifyListeners();
+    }
+    return voice;
+  }
+
+  Future<void> stopReadingAloud() async {
+    _readRun++;
+    readingAloud = false;
+    _pageText?.complete('');
+    notifyListeners();
+    await speaker.stop();
+  }
+
+  /// Says just the selected passage.
+  Future<bool> speakSelection(String text) async {
+    if (readingAloud) await stopReadingAloud();
+    return speaker.speak(text, language);
+  }
+
+  Future<bool> translate(String text) => platform.translate(text);
+
   @override
   void dispose() {
     _saver?.cancel();
+    _readRun++;
+    readingAloud = false;
+    _pageText?.complete('');
+    unawaited(speaker.stop());
+    unawaited(platform.keepAwake(false));
     final p = place;
     if (p != null) unawaited(memory.savePosition(bookKey, p));
     super.dispose();

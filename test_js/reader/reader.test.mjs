@@ -3,7 +3,7 @@
 // tests here do).
 //
 // WHAT IT KNOWS, declared because a test here may not know the code: the page's address, the messages it posts
-// (`ready`, `relocate`, `selection`, `search-result`, `tap`) and the commands the app calls on `window.reader`. It does not
+// (`ready`, `relocate`, `selection`, `search-result`, `tap`, `page-text`) and the commands the app calls on `window.reader`. It does not
 // know foliate-js. A page turn is judged by the reading position the page reports and by what is on the screen.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -77,6 +77,21 @@ test('turning the page moves the reading position forward, and back returns it',
     assert.notEqual(second.cfi, first.cfi)
     await r.call('prev'); await r.settle()
     assert.equal((await r.last('relocate')).cfi, first.cfi)
+    await r.page.close()
+})
+
+test('asking for the page text answers with the words on the page in view, and a turned page answers with other words', async () => {
+    const r = await open()
+    await r.call('pageText'); await r.settle()
+    const one = await r.last('page-text')
+    assert.ok(one.text.trim().length > 20, 'the first page has words')
+    assert.ok(!/HarbourThe/.test(one.text), 'a heading is not run into the paragraph after it')
+    const screen = (await r.text()).replace(/\s+/g, ' ')
+    for (const w of one.text.split(/\s+/).slice(0, 4)) assert.ok(screen.includes(w), `${w} is on the page`)
+    await r.call('next'); await r.settle()
+    await r.call('pageText'); await r.settle()
+    const two = await r.last('page-text')
+    assert.notEqual(two.text, one.text)
     await r.page.close()
 })
 

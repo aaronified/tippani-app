@@ -9,6 +9,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Reader read aloud, translate and keep awake: Read aloud in the bottom bar speaks the page with the phone's own voice, turns the page
+  and carries on until you press it again or the book ends; a selection has Read and Translate beside Note and Copy (Translate opens
+  the phone's own translation app with the passage). The screen stays on while a book is open. Nothing leaves the phone except the text
+  you hand to the app you pick.
 - Reader notes: a Notes list in the reader shows every quote of the book, whatever it was saved from, filtered by colour. Quotes saved
   elsewhere are found in the book by their words, drawn on the page, and open the book at them.
 

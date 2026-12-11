@@ -26,3 +26,7 @@ Source of truth: this wiki page.
 - The chrome follows: title and chapter on top, the reading position, and Contents, Search, Notes and Settings along the bottom; the settings sheet is grouped (page colour, text, page) with the value beside each slider.
 
 Tested in `test_js/reader/` (a hold selects, a drag extends, a handle moves an end, a double press selects nothing natively, a saved passage is found by its words) and in `test/reader/` (the notes list, its filter, opening, deleting, locating). Still not run on a phone.
+
+## Amendment: read aloud, translate and a screen that stays on (11 December 2026)
+
+The owner: *"Plug the gaps compared to Readest. Translation and read aloud will be phone's native services."* So neither is built into the app. **Read aloud** asks the page for the text in view (`pageText`, answered as a `page-text` message, with a line break where a heading or paragraph ends so a voice does not say "HarbourThe"), speaks it through the phone's text-to-speech service (the same `Speaker` the quote screens use), turns the page and asks again, until it is pressed again or a page repeats (the last one). **Translate** hands the selected passage to Android's text-processing intent, the door the system text menu uses, so the phone's own translation app opens; the app sends nothing itself. **Keep awake** is the window's keep-screen-on flag while a reader is open. Not built here: foliate's own `tts.js` (sentence highlighting while reading), which is the next step for read aloud.

@@ -312,6 +312,7 @@ const reader = {
         }
         view.addEventListener('relocate', e => {
             const d = e.detail
+            seen = d.range ?? null
             dropSelection(false)
             send({
                 type: 'relocate', fraction: d.fraction, cfi: d.cfi,
@@ -415,13 +416,40 @@ const reader = {
         }
         return true
     },
+    // the page in view as text, for reading aloud: answered as a message because a command's value is not sent back
+    async pageText() {
+        send({ type: 'page-text', text: await reader.getText() })
+        return true
+    },
     async getText() {
         // the text of the page in view, for speaking or a quote of the whole page
-        const c = view?.renderer?.getContents?.()?.[0]
-        return c?.range?.toString?.() ?? ''
+        return textOf(seen)
     },
 }
+// The words of a range with a break wherever a block (heading, paragraph, list item) ends: Range.toString() runs a heading
+// into the paragraph after it ("HarbourThe lamps"), which a voice would say as one word.
+const BLOCK = 'P,H1,H2,H3,H4,H5,H6,LI,DIV,BLOCKQUOTE,TR,TD,TH,DT,DD,FIGCAPTION,SECTION,ARTICLE,PRE'
+const textOf = range => {
+    if (!range) return ''
+    const root = range.commonAncestorContainer
+    const doc = root.ownerDocument ?? root
+    const walker = doc.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, NodeFilter.SHOW_TEXT)
+    const parts = []
+    let block = null
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!range.intersectsNode(n)) continue
+        let t = n.nodeValue
+        if (n === range.endContainer) t = t.slice(0, range.endOffset)
+        if (n === range.startContainer) t = t.slice(range.startOffset)
+        const b = n.parentElement?.closest(BLOCK) ?? null
+        if (b !== block && parts.length) parts.push('\n')
+        block = b
+        parts.push(t)
+    }
+    return parts.join('').replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n+/g, '\n').trim()
+}
 let searchRun = 0
+let seen = null // the range of the page in view, as the last relocate gave it
 
 const formatOf = s => {
     const m = /\.([a-z0-9]+)(?:$|[?#])/i.exec(s ?? '')

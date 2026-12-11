@@ -326,6 +326,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     badge: _c.notes.length,
                   ),
                   tool(
+                    _c.readingAloud ? Ti.playerStop : Ti.headphones,
+                    _c.readingAloud
+                        ? 'app.reader.stop_reading'
+                        : 'app.reader.read_aloud',
+                    () => _say(_c.readAloud()),
+                  ),
+                  tool(
                     Ti.typography,
                     'app.reader.settings',
                     () =>
@@ -434,6 +441,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
     ),
   );
 
+  void _tell(String token) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.tr('app.reader.$token'))));
+  }
+
+  /// Runs a speaking command and says so when the phone has no voice for the book.
+  void _say(Future<bool> spoke) => unawaited(
+    spoke.then((ok) {
+      if (!ok) _tell('no_voice');
+    }),
+  );
+
   Widget _selectionBar(BuildContext context) {
     final sel = _c.selection!;
     return _floating(
@@ -455,6 +475,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'app.reader.share',
               () => SharePlus.instance.share(ShareParams(text: sel.text)),
             ),
+            _action(Ti.headphones, 'app.reader.read', () {
+              _say(_c.speakSelection(sel.text));
+            }),
+            _action(Ti.language, 'app.reader.translate', () async {
+              final text = sel.text;
+              if (!await _c.translate(text) && mounted) _tell('no_translate');
+            }),
             _action(Ti.search, 'app.reader.find', () {
               final q = sel.text;
               _c.onMessage('{"type":"selection","empty":true}');
