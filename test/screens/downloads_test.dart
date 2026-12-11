@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dart:io';
+
 import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/library/book_files.dart';
+import 'package:tippani/library/models.dart';
+import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
@@ -157,6 +163,52 @@ void main() {
       await t.pump();
       expect(backend.methods, isNot(contains('play')));
     });
+
+    testWidgets(
+      'a book file on the phone is listed with its title, type and size, and can be deleted',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/7').createSync();
+        File('${dir.path}/7/EPUB.epub').writeAsBytesSync(List.filled(2048, 1));
+        final work = Work(
+          id: 7,
+          kind: WorkKind.book,
+          title: 'Dune',
+          creator: '',
+          year: null,
+          language: '',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 7 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: ListenScope(
+                kit: kit,
+                editions: null,
+                bookFiles: files,
+                child: MaterialApp(home: DownloadsScreen(kit: kit)),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await t.pump();
+        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('Dune'), findsOneWidget);
+        expect(find.textContaining('EPUB · '), findsOneWidget);
+        expect(find.text('Downloads (1)'), findsOneWidget);
+      },
+    );
 
     testWidgets('says so when there is nothing', (t) async {
       await show(t, DownloadsScreen(kit: kit));

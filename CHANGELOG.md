@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Book downloads say what happened: pressing EPUB, PDF and the other file tiles now shows a message when the file is saved, and when it
+  is not, why (and a Try again button). A failed tile wears a warning mark instead of looking untouched. The Downloads screen lists
+  the book files on the phone beside the audiobooks, with their size, so you can open or delete one.
+
 ## [0.20.0] - 2026-12-11
 
 ### Added

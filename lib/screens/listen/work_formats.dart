@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -38,6 +40,7 @@ class _Format {
     this.offline, {
     this.count = 0,
     this.busy = false,
+    this.failed = false,
     this.onTap,
     this.label,
   });
@@ -59,6 +62,9 @@ class _Format {
 
   /// True while it is being downloaded.
   final bool busy;
+
+  /// The last download of this file failed: the badge says so, and a press tries again.
+  final bool failed;
   final VoidCallback? onTap;
 }
 
@@ -166,6 +172,7 @@ List<_Format> _formatsOf(
         st.stage == BookFileStage.done,
         label: f.name,
         busy: st.stage == BookFileStage.downloading,
+        failed: st.stage == BookFileStage.failed,
         onTap: !ready || st.stage == BookFileStage.downloading
             ? null
             : st.stage == BookFileStage.done
@@ -261,10 +268,65 @@ class WorkFormats extends StatefulWidget {
 class _WorkFormatsState extends State<WorkFormats> {
   Work get work => widget.work;
   int get quotes => widget.quotes;
+  StreamSubscription<BookFileEvent>? _events;
+  BookFiles? _watching;
+
+  /// Says in words how a download ended: a file that came is announced, and one that did not says why, with a way to try again.
+  void _ended(BookFileEvent e) {
+    if (e.workId != work.id || !mounted) return;
+    final m = ScaffoldMessenger.maybeOf(context);
+    final files = _watching;
+    final sid = work.serverId;
+    if (m == null || files == null) return;
+    m.hideCurrentSnackBar();
+    if (e.stage == BookFileStage.done) {
+      m.showSnackBar(
+        SnackBar(
+          content: Text(context.tr('app.work.dl_saved', {'format': e.format})),
+        ),
+      );
+      return;
+    }
+    final why = e.error == null || e.error!.isEmpty
+        ? context.tr('app.work.dl_no_ticket')
+        : context.tr('app.work.dl_failed_why', {'why': _plain(e.error!)});
+    m.showSnackBar(
+      SnackBar(
+        content: Text(why),
+        duration: const Duration(seconds: 8),
+        action: sid == null
+            ? null
+            : SnackBarAction(
+                label: context.tr('app.work.dl_retry'),
+                onPressed: () => files.download(
+                  workId: work.id,
+                  serverId: sid,
+                  format: e.format,
+                ),
+              ),
+      ),
+    );
+  }
+
+  /// An exception's own words with the type's name taken off ("Exception: x" is "x").
+  static String _plain(String e) =>
+      e.replaceFirst(RegExp(r'^[A-Za-z]*(Exception|Error):\s*'), '');
+
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final f = ListenScope.of(context)?.bookFiles;
+    if (!identical(f, _watching)) {
+      _events?.cancel();
+      _watching = f;
+      _events = f?.events.listen(_ended);
+    }
     // which of the book's files are already on the phone
     ListenScope.of(context)?.bookFiles?.refresh(work.id, [
       for (final f in work.details.formats ?? const <FileFormat>[])
@@ -307,6 +369,8 @@ class _Tile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final badge = f.busy
         ? Ti.download
+        : f.failed
+        ? Ti.alertTriangle
         : f.offline
         ? Ti.check
         : Ti.cloud;
@@ -362,14 +426,22 @@ class _Tile extends StatelessWidget {
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
-                    color: f.offline ? scheme.tertiary : scheme.outline,
+                    color: f.failed
+                        ? scheme.error
+                        : f.offline
+                        ? scheme.tertiary
+                        : scheme.outline,
                     shape: BoxShape.circle,
                     border: Border.all(color: scheme.surface, width: 2),
                   ),
                   child: Icon(
                     badge,
                     size: IconSizes.inline,
-                    color: f.offline ? scheme.onTertiary : scheme.surface,
+                    color: f.failed
+                        ? scheme.onError
+                        : f.offline
+                        ? scheme.onTertiary
+                        : scheme.surface,
                   ),
                 ),
               ),

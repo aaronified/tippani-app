@@ -15,3 +15,5 @@ Source of truth: this wiki page.
 4. Without the server's `grimmory-files` feature the tile is a pill and does nothing.
 
 **Not done:** a list of downloaded books in the Downloads tab, a way to remove a file from the phone, and a Wi-Fi-only setting. Each is a separate change.
+
+**Amended 11 December 2026.** The owner: "when i click them, they show a download button for a second and then nothing. No error toast, no download confirmation, no page where i can check". A failed download had been kept as a state and shown nowhere but a tooltip. Now the work page says in a message when a file is saved and, when it is not, why, with Try again; a failed tile wears a warning badge; and the Downloads screen lists the files on the phone (title, type, size) with open and delete.

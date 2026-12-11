@@ -190,4 +190,56 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('AUDIOBOOK'), findsNothing);
   });
+
+  testWidgets(
+    'a refused download says why in a message, with a way to try again',
+    (t) async {
+      final f = files(fail: true);
+      await show(t, f, _book(formats: epub));
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        await f.download(workId: 7, serverId: 11, format: 'EPUB');
+      });
+      await t.pump();
+      expect(find.textContaining('Download failed: '), findsOneWidget);
+      expect(find.textContaining('403'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a server with no file to hand out is told in words, not left silent',
+    (t) async {
+      final f = BookFiles(
+        ticket: (_, _) async => null,
+        folder: () async => dir,
+      );
+      await show(t, f, _book(formats: epub));
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        await f.download(workId: 7, serverId: 11, format: 'EPUB');
+      });
+      await t.pump();
+      expect(find.textContaining('Tippani 3.17'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a finished download is announced, and the file is listed for the Downloads screen',
+    (t) async {
+      final f = files();
+      await show(t, f, _book(formats: epub));
+      await t.pumpAndSettle();
+      await t.runAsync(() async {
+        await f.download(workId: 7, serverId: 11, format: 'EPUB');
+      });
+      await t.pump();
+      expect(find.text('Saved EPUB. Press it again to read.'), findsOneWidget);
+      late List<BookFileEntry> all;
+      await t.runAsync(() async => all = await f.listAll());
+      expect(all.map((e) => '${e.workId}/${e.format}/${e.bytes}'), [
+        '7/EPUB/5',
+      ]);
+    },
+  );
 }
