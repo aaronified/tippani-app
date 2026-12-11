@@ -315,7 +315,17 @@ class ReaderController extends ChangeNotifier {
     final x = (m['x'] as num?)?.toDouble() ?? w / 2;
     final y = (m['y'] as num?)?.toDouble() ?? h / 2;
     String zone;
-    if (style.tapZones == 'tb') {
+    if (w <= 0 && h <= 0) {
+      // a message that names its zone and gives no position: left and right are the sides
+      zone = switch (m['zone']) {
+        'left' => 'back',
+        'right' => 'forward',
+        _ => 'centre',
+      };
+      if (style.tapZones == 'reversed' && zone != 'centre') {
+        zone = zone == 'back' ? 'forward' : 'back';
+      }
+    } else if (style.tapZones == 'tb') {
       zone = h <= 0 || (y >= h * 0.3 && y <= h * 0.7)
           ? 'centre'
           : (y < h * 0.3 ? 'back' : 'forward');
