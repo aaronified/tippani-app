@@ -144,4 +144,52 @@ void main() {
       expect(c.style.theme, 'sepia');
     },
   );
+
+  testWidgets(
+    'the tap zones can be switched off once the page can be turned another way, and not before',
+    (t) async {
+      await show(t);
+      final ready = c;
+      // a book still opening
+      c = ReaderController(
+        link: link,
+        memory: ReaderMemory(await SharedPreferences.getInstance()),
+        bookKey: '1/EPUB',
+        store: lib,
+        workId: ready.workId,
+      );
+      Future<void> style() async {
+        await t.pumpWidget(
+          L10nScope(
+            l10n: L10n(deviceLanguage: 'en'),
+            child: MaterialApp(
+              home: Scaffold(body: ReaderStyleSheet(c: c)),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      // the book has not said it is ready: swiping and the slider are not there yet
+      await style();
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('tap-zones-switch')),
+        300,
+      );
+      await t.tap(find.byKey(const ValueKey('tap-zones-switch')));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('stay on'), findsOneWidget);
+      expect(c.style.tapZones, isNot('off'));
+
+      c.onMessage(jsonEncode({'type': 'ready', 'title': 'H', 'toc': []}));
+      await style();
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('tap-zones-switch')),
+        300,
+      );
+      await t.tap(find.byKey(const ValueKey('tap-zones-switch')));
+      await t.pumpAndSettle();
+      expect(c.style.tapZones, 'off');
+    },
+  );
 }

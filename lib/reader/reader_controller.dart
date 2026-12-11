@@ -296,6 +296,9 @@ class ReaderController extends ChangeNotifier {
   final _asked = <int>{};
   ReaderMark? tapped;
 
+  /// The passage the handles were dragged to while [tapped] is open, waiting for Save to be pressed.
+  ReaderSelection? reshaped;
+
   bool chrome = true;
   List<SearchHit> hits = const [];
   bool searching = false;
@@ -393,7 +396,7 @@ class ReaderController extends ChangeNotifier {
           final r = m['rect'];
           if (r is Map && m['text'] is String && m['cfi'] is String) {
             double d(String k) => (r[k] as num?)?.toDouble() ?? 0;
-            selection = ReaderSelection(
+            final sel = ReaderSelection(
               text: m['text'] as String,
               cfi: m['cfi'] as String,
               left: d('left'),
@@ -401,10 +404,20 @@ class ReaderController extends ChangeNotifier {
               right: d('right'),
               bottom: d('bottom'),
             );
-            tapped = null;
+            if (tapped != null) {
+              // the handles of an open quote: its new extent waits for Save, it is not a new selection
+              reshaped = sel;
+            } else {
+              selection = sel;
+            }
           }
         }
       case 'tap':
+        if (tapped != null) {
+          // a tap away from an open quote closes it, and is not a page turn
+          dismissTapped();
+          return;
+        }
         if (selection != null) {
           unawaited(link.run('clearSelection'));
           selection = null;
@@ -426,6 +439,11 @@ class ReaderController extends ChangeNotifier {
       case 'annotation-tap':
         final cfi = m['value'];
         tapped = marks.where((k) => k.cfi == cfi).firstOrNull;
+        reshaped = null;
+        if (tapped != null) {
+          // the handles show at both ends of the quote, to take it longer or shorter
+          unawaited(link.run('showMark', [cfi]));
+        }
       case 'search-result':
         final ex = m['excerpt'];
         hits = [
@@ -459,7 +477,9 @@ class ReaderController extends ChangeNotifier {
     final x = (m['x'] as num?)?.toDouble() ?? w / 2;
     final y = (m['y'] as num?)?.toDouble() ?? h / 2;
     String zone;
-    if (w <= 0 && h <= 0) {
+    if (style.tapZones == readerTapZonesOff) {
+      zone = 'centre';
+    } else if (w <= 0 && h <= 0) {
       // a message that names its zone and gives no position: left and right are the sides
       zone = switch (m['zone']) {
         'left' => 'back',
@@ -665,6 +685,8 @@ class ReaderController extends ChangeNotifier {
     await s.updateQuote(m.quoteId, _draft(q, color: colour));
     await loadMarks();
     tapped = null;
+    reshaped = null;
+    unawaited(link.run('clearSelection'));
     notifyListeners();
   }
 
@@ -676,6 +698,8 @@ class ReaderController extends ChangeNotifier {
     await s.updateQuote(m.quoteId, _draft(q, note: note));
     await loadMarks();
     tapped = null;
+    reshaped = null;
+    unawaited(link.run('clearSelection'));
     notifyListeners();
   }
 
@@ -686,27 +710,34 @@ class ReaderController extends ChangeNotifier {
         if (q.id != m.quoteId) q,
     ];
     tapped = null;
+    reshaped = null;
+    unawaited(link.run('clearSelection'));
     _rebuild();
     await link.run('removeAnnotation', [m.cfi]);
   }
 
-  static QuoteDraft _draft(Quote q, {String? color, String? note}) =>
-      QuoteDraft(
-        text: q.text,
-        workId: q.workId,
-        translation: q.translation,
-        language: q.language,
-        speaker: q.speaker,
-        chapter: q.chapter,
-        location: q.location,
-        note: note ?? q.note,
-        color: color ?? q.color,
-        favorite: q.favorite,
-        notedAt: q.notedAt,
-        source: q.source,
-        tags: q.tags,
-        boardId: q.boardId,
-      );
+  static QuoteDraft _draft(
+    Quote q, {
+    String? color,
+    String? note,
+    String? text,
+    String? location,
+  }) => QuoteDraft(
+    text: text ?? q.text,
+    workId: q.workId,
+    translation: q.translation,
+    language: q.language,
+    speaker: q.speaker,
+    chapter: q.chapter,
+    location: location ?? q.location,
+    note: note ?? q.note,
+    color: color ?? q.color,
+    favorite: q.favorite,
+    notedAt: q.notedAt,
+    source: q.source,
+    tags: q.tags,
+    boardId: q.boardId,
+  );
 
   void toggleChrome([bool? show]) {
     chrome = show ?? !chrome;
@@ -714,9 +745,34 @@ class ReaderController extends ChangeNotifier {
   }
 
   void dismissTapped() {
+    final open = tapped != null;
     tapped = null;
+    reshaped = null;
+    if (open) unawaited(link.run('clearSelection'));
     notifyListeners();
   }
+
+  /// The quote the handles were dragged to takes the new words and place; the page draws it as it now is.
+  Future<void> saveReshaped() async {
+    final m = tapped, r = reshaped, s = store;
+    if (m == null || r == null || s == null) return;
+    final q = await s.quote(m.quoteId);
+    if (q == null) return;
+    await s.updateQuote(m.quoteId, _draft(q, text: r.text, location: r.cfi));
+    tapped = null;
+    reshaped = null;
+    await link.run('clearSelection');
+    await loadMarks();
+    notifyListeners();
+  }
+
+  /// The quote a mark stands for, as the library holds it (for the app's own edit form).
+  Quote? quoteOf(ReaderMark m) =>
+      _quotes.where((q) => q.id == m.quoteId).firstOrNull;
+
+  /// Whether the page can be turned another way than by tapping its sides: a book that is open can be swiped and has
+  /// its slider, and a scrolled one scrolls.
+  bool get canTurnWithoutTaps => phase == ReaderPhase.ready;
 
   // ---- reading aloud and translating, both by the phone's own services ----------------------------------------------
 

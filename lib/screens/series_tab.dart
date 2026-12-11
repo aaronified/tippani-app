@@ -45,7 +45,13 @@ class _SeriesTabState extends State<SeriesTab> {
   }
 
   Future<void> _load() async {
-    final l = await _find(widget.library);
+    List<SeriesSuggestion> l;
+    try {
+      l = await _find(widget.library);
+    } on Object {
+      // a library that cannot be read has no suggestions; a spinner that never ends tells the reader nothing
+      l = const [];
+    }
     if (mounted) setState(() => _list = l);
   }
 

@@ -1,3 +1,5 @@
+import 'screens/imports_waiting_card.dart' show ImportsScope;
+
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
@@ -158,43 +160,56 @@ class _TippaniAppState extends State<TippaniApp> {
                                                     service: harness.metadata,
                                                     child: AutoSyncScope(
                                                       auto: harness.auto,
-                                                      child: WorkEditScope(
+                                                      child: ImportsScope(
                                                         service:
-                                                            harness.workEdit,
-                                                        child: ListenScope(
-                                                          kit: harness.listen,
-                                                          editions:
-                                                              harness.editions,
-                                                          bookFiles:
-                                                              harness.bookFiles,
-                                                          openBook:
-                                                              (
-                                                                c,
-                                                                w,
-                                                                f,
-                                                                path,
-                                                              ) => openReader(
-                                                                c,
-                                                                harness.library,
-                                                                w,
-                                                                f,
-                                                                path,
-                                                                picker: harness
-                                                                    .picker,
-                                                                anthologies: harness
-                                                                    .anthologies,
-                                                              ),
-                                                          openAbsSettings: (c) =>
-                                                              openAbsServerSettings(
-                                                                c,
-                                                                controller,
-                                                                harness
-                                                                    .listen
-                                                                    ?.abs,
-                                                              ),
-                                                          child: TranslateScope(
-                                                            service: _translate,
-                                                            child: child!,
+                                                            harness.imports,
+                                                        open: (c) =>
+                                                            openImports(
+                                                              c,
+                                                              harness,
+                                                            ),
+                                                        child: WorkEditScope(
+                                                          service:
+                                                              harness.workEdit,
+                                                          child: ListenScope(
+                                                            kit: harness.listen,
+                                                            editions: harness
+                                                                .editions,
+                                                            bookFiles: harness
+                                                                .bookFiles,
+                                                            openBook:
+                                                                (
+                                                                  c,
+                                                                  w,
+                                                                  f,
+                                                                  path,
+                                                                ) => openReader(
+                                                                  c,
+                                                                  harness
+                                                                      .library,
+                                                                  w,
+                                                                  f,
+                                                                  path,
+                                                                  picker: harness
+                                                                      .picker,
+                                                                  anthologies:
+                                                                      harness
+                                                                          .anthologies,
+                                                                ),
+                                                            openAbsSettings: (c) =>
+                                                                openAbsServerSettings(
+                                                                  c,
+                                                                  controller,
+                                                                  harness
+                                                                      .listen
+                                                                      ?.abs,
+                                                                ),
+                                                            child:
+                                                                TranslateScope(
+                                                                  service:
+                                                                      _translate,
+                                                                  child: child!,
+                                                                ),
                                                           ),
                                                         ),
                                                       ),
@@ -325,20 +340,8 @@ class _ShellState extends State<Shell> {
     };
   }
 
-  Future<void> _openImports(BuildContext context) async {
-    final h = widget.harness;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ChecksScreen(
-          imports: h.imports,
-          checks: h.checks,
-          library: h.library,
-          picker: h.importPicker,
-          auto: h.auto,
-        ),
-      ),
-    );
-  }
+  Future<void> _openImports(BuildContext context) =>
+      openImports(context, widget.harness);
 
   @override
   void initState() {
@@ -577,6 +580,20 @@ bool _labelsFit(BuildContext context, List<String> labels, {double inset = 0}) {
   // a little room each side, as the bar keeps
   return widest + 12 <= tab;
 }
+
+/// The pending imports, on the screen where they are looked over.
+Future<void> openImports(BuildContext context, Harness h) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChecksScreen(
+          imports: h.imports,
+          checks: h.checks,
+          library: h.library,
+          picker: h.importPicker,
+          auto: h.auto,
+        ),
+      ),
+    );
 
 /// Opens a downloaded book in the reader, with the reader's own memory of where it was left and how it was set.
 Future<void> openReader(

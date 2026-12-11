@@ -704,10 +704,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
+              // the app's own edit form for the quote
               _action(Ti.pencil, 'app.reader.edit_note', () async {
-                final t = await _askNote(m.note);
-                if (t != null) await _c.setNote(m, t);
+                final q = _c.quoteOf(m);
+                if (q == null) return;
+                _c.dismissTapped();
+                await readerQuoteMenu(
+                  _c,
+                  widget.work,
+                  q,
+                  picker: widget.picker,
+                  anthologies: widget.anthologies,
+                ).run(context, QuoteAction.edit);
               }),
+              if (_c.reshaped != null)
+                _action(Ti.check, 'app.reader.save_range', _c.saveReshaped),
               _action(
                 Ti.trash,
                 'app.reader.delete_note',
@@ -1034,6 +1045,24 @@ class ReaderNotesSheet extends StatefulWidget {
   State<ReaderNotesSheet> createState() => ReaderNotesSheetState();
 }
 
+/// The app's own menu for a quote, built for a quote of the book being read. One builder for the Notes list and for a quote
+/// tapped on the page, so both edit, tag and delete through the same screens.
+QuoteMenu readerQuoteMenu(
+  ReaderController c,
+  Work work,
+  Quote q, {
+  BackupPicker picker = const SystemBackupPicker(),
+  AnthologyService? anthologies,
+}) => QuoteMenu(
+  store: c.store!,
+  quote: q,
+  work: null,
+  chipWork: work,
+  picker: picker,
+  anthologies: anthologies,
+  onChanged: c.loadMarks,
+);
+
 class ReaderNotesSheetState extends State<ReaderNotesSheet> {
   String _only = '';
 
@@ -1115,14 +1144,12 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
               itemBuilder: (context, i) {
                 final q = shown[i];
                 final here = c.isInBook(q);
-                final menu = QuoteMenu(
-                  store: store!,
-                  quote: q,
-                  work: null,
-                  chipWork: widget.work,
+                final menu = readerQuoteMenu(
+                  c,
+                  widget.work,
+                  q,
                   picker: widget.picker,
                   anthologies: widget.anthologies,
-                  onChanged: c.loadMarks,
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1142,7 +1169,7 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
                         }
                       },
                       onFavourite: () async {
-                        await store.setFavorite(q.id, !q.favorite);
+                        await store!.setFavorite(q.id, !q.favorite);
                         await c.loadMarks();
                       },
                       menu: menu,
@@ -1543,28 +1570,47 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
         ]),
         _heading('app.reader.tap_zones'),
         _card([
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final z in readerTapZones)
-                    ButtonSegment(
-                      value: z,
-                      label: Text(
-                        context.tr('app.reader.zones_$z'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          SwitchListTile(
+            key: const ValueKey('tap-zones-switch'),
+            title: Text(context.tr('app.reader.tap_zones_on')),
+            value: s.tapZones != readerTapZonesOff,
+            onChanged: (on) {
+              if (!on && !widget.c.canTurnWithoutTaps) {
+                // with the zones off nothing else would turn the page, so they stay
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.tr('app.reader.tap_zones_needed')),
+                  ),
+                );
+                return;
+              }
+              _set(s.copyWith(tapZones: on ? 'lr' : readerTapZonesOff));
+            },
+          ),
+          if (s.tapZones != readerTapZonesOff)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final z in readerTapZones)
+                      ButtonSegment(
+                        value: z,
+                        label: Text(
+                          context.tr('app.reader.zones_$z'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                ],
-                selected: {s.tapZones},
-                onSelectionChanged: (v) => _set(s.copyWith(tapZones: v.first)),
+                  ],
+                  selected: {s.tapZones},
+                  onSelectionChanged: (v) =>
+                      _set(s.copyWith(tapZones: v.first)),
+                ),
               ),
             ),
-          ),
         ]),
       ],
     );

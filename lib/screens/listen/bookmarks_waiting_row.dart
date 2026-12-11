@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart' show ListenKit;
 import '../../listen/listen_scope.dart';
+import 'bookmarks_links.dart' show BookmarksLink;
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 
 /// At the top of Pending imports: audiobook bookmarks that are waiting for their words, and the words that are
@@ -80,6 +81,21 @@ class _BookmarksWaitingRowState extends State<BookmarksWaitingRow> {
   Widget build(BuildContext context) {
     final kit = ListenScope.of(context)?.kit;
     if (kit == null) return const SizedBox.shrink();
+    // the bookmarks are always reachable from here, whether or not any waits for its words
+    return Column(
+      children: [
+        ListenableBuilder(
+          listenable: kit.player,
+          builder: (context, _) => kit.player.bookmarks.isEmpty
+              ? const SizedBox.shrink()
+              : BookmarksLink(kit: kit, padded: true),
+        ),
+        _waiting(context, kit),
+      ],
+    );
+  }
+
+  Widget _waiting(BuildContext context, ListenKit kit) {
     return ListenableBuilder(
       listenable: kit.player,
       builder: (context, _) {

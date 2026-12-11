@@ -79,6 +79,9 @@ const _stop = {
   'el',
 };
 
+final _wordChar = RegExp(r'[\p{L}\p{N}]', unicode: true);
+final _spaces = RegExp(r'\s+');
+
 /// Letters and digits in lower case, accents folded, everything else a space.
 String _norm(String s) {
   const from = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
@@ -88,9 +91,9 @@ String _norm(String s) {
     var c = String.fromCharCode(r);
     final i = from.indexOf(c);
     if (i >= 0) c = to[i];
-    b.write(RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(c) ? c : ' ');
+    b.write(_wordChar.hasMatch(c) ? c : ' ');
   }
-  return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  return b.toString().replaceAll(_spaces, ' ').trim();
 }
 
 /// One person, with the words in any order: "Herbert, Frank" and "Frank Herbert" are the same.
@@ -153,29 +156,29 @@ List<SeriesSuggestion> findSeriesSuggestions(
 
 List<SeriesSuggestion> _forAuthor(List<_Book> books, Set<String> dismissed) {
   // how many books open with each run of words
-  final count = <String, int>{};
+  // and which: a seed reads its members from here instead of testing every book of the author again
+  final starts = <String, List<_Book>>{};
   for (final b in books) {
     for (var k = 1; k <= b.norm.length; k++) {
-      final p = b.norm.sublist(0, k);
-      if (k == 1 && (_stop.contains(p.first) || p.first.length < 4)) continue;
-      count.update(p.join(' '), (n) => n + 1, ifAbsent: () => 1);
+      final first = b.norm.first;
+      if (k == 1 && (_stop.contains(first) || first.length < 4)) continue;
+      starts.putIfAbsent(b.norm.take(k).join(' '), () => []).add(b);
     }
   }
   final used = <int>{};
   final found = <SeriesSuggestion>[];
   // the shortest run that at least two books share opens a cluster; it is then extended while every member agrees
-  final seeds = count.entries.where((e) => e.value >= 2).toList()
+  final seeds = starts.entries.where((e) => e.value.length >= 2).toList()
     ..sort((a, b) {
       final la = a.key.split(' ').length, lb = b.key.split(' ').length;
-      return la != lb ? la.compareTo(lb) : b.value.compareTo(a.value);
+      return la != lb
+          ? la.compareTo(lb)
+          : b.value.length.compareTo(a.value.length);
     });
   for (final seed in seeds) {
     final members = [
-      for (final b in books)
-        if (!used.contains(b.work.id) &&
-            (b.norm.join(' ') == seed.key ||
-                b.norm.join(' ').startsWith('${seed.key} ')))
-          b,
+      for (final b in seed.value)
+        if (!used.contains(b.work.id)) b,
     ];
     if (members.length < 2) continue;
     // extend the name by the words every member has next
