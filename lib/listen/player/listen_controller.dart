@@ -140,6 +140,36 @@ class ListenController extends ChangeNotifier {
     if (moved) 'moved': true,
   });
 
+  /// Keeps the words as the reader corrected them: [texts] is the new text of each sentence in order (the times stay), or
+  /// [transcript] alone for a clip with no sentences.
+  Future<void> setTranscript(
+    String uuid, {
+    List<String>? texts,
+    String? transcript,
+  }) => _do('setTranscript', {
+    'uuid': uuid,
+    'texts': ?texts,
+    'transcript': ?transcript,
+  });
+
+  /// Plays [from] to [to] (seconds in the whole book) of a bookmark's own clip, so the words under it can be checked by
+  /// ear. The book is paused first. False when the clip cannot be played.
+  Future<bool> playClip(String uuid, double from, double to) async {
+    try {
+      if (playing) await pause();
+      return await _backend.call('playClip', {
+            'uuid': uuid,
+            'from': from,
+            'to': to,
+          }) ==
+          true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> stopClip() => _do('stopClip');
+
   /// Deletes the clip and its words. The Audiobookshelf bookmark stays.
   Future<void> deleteClip(String uuid) => _do('deleteClip', {'uuid': uuid});
 

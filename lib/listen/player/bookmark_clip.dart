@@ -61,6 +61,23 @@ class BookmarkClip {
   bool get canChoosePortion =>
       clipStart != null && (clipSeconds ?? 0) > 0 && hasWords;
 
+  /// Whether [seconds] in the book is within what this bookmark stands for: the portion chosen, else the clip taken around
+  /// the press, else the second pressed. The player's mark is lit for all of it (the same rule the engine applies).
+  bool covers(double seconds) {
+    final double from, to;
+    if (portionStart != null && portionEnd != null) {
+      from = portionStart!;
+      to = portionEnd!;
+    } else if (clipStart != null && clipSeconds != null) {
+      from = clipStart!;
+      to = clipStart! + clipSeconds!;
+    } else {
+      from = position.floorToDouble();
+      to = from + 1;
+    }
+    return seconds >= from && seconds < to;
+  }
+
   bool get waitingForWords =>
       stage == BookmarkStage.pending || stage == BookmarkStage.clipped;
   bool get hasWords => transcript.trim().isNotEmpty;

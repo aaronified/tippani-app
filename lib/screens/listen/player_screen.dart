@@ -586,7 +586,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               cell(
                 Icon(
-                  !kit.player.bookmarks.any((b) => b.itemId == s.itemId)
+                  !kit.player.bookmarks.any(
+                        (b) => b.itemId == s.itemId && b.covers(s.position),
+                      )
                       ? Ti.bookmark
                       : Ti.bookmarkFilled,
                   size: IconSizes.standard,

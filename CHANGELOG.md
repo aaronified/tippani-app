@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Bookmark clip screen: the controls stay at the top and the sentences scroll beneath, moving a handle (or its one-second buttons) scrolls the words to that time, each sentence can be heard from the clip and corrected in place, and the whole portion can be listened to before it is sent.
+- Audiobook bookmark mark: lit for the whole of the bookmark (its portion, else its clip) in the player and the notification, and lit again each time those lines are heard, not only in the second it was pressed.
 - Reader quotes: tapping a quote on the page opens it with handles at both ends to make it longer or shorter (Save keeps the new extent), and the pencil opens the app's own edit form. A tap on a quote never turns the page.
 - Reader quotes: a quote saved elsewhere is marked to its last word in the book, not only its opening words.
 - Reader tap zones: they can be switched off (a tap then only shows and hides the bars), and stay on, with a message, when nothing else could turn the page.

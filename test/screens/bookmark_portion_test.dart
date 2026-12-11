@@ -155,8 +155,68 @@ void main() {
       expect(find.byKey(const Key('snap-start')), findsOneWidget);
     });
 
+    testWidgets(
+      'moving a handle brings the words at that time into view, and the words can be heard and corrected in place',
+      (t) async {
+        final many = {
+          ...row(),
+          'sentences': [
+            for (var i = 0; i < 40; i++)
+              {
+                'text': 'Sentence number $i said at some length here.',
+                'start': i * 3,
+                'end': i * 3 + 3,
+              },
+          ],
+        };
+        await show(t, portionScreen(), [many]);
+        await t.binding.setSurfaceSize(const Size(400, 800));
+        await t.pumpAndSettle();
+        // at first the list is at its top: the last words are well below the screen
+        expect(
+          t.getRect(find.byKey(const Key('sentence-36'))).top,
+          greaterThan(800),
+        );
+        // dragging the start handle most of the way along the clip
+        final track = t.getRect(find.byKey(const Key('portion-handles')));
+        final start = Offset(track.left + 24, track.center.dy);
+        await t.dragFrom(start, Offset(track.width * 0.8, 0));
+        await t.pumpAndSettle();
+        final seen = t.getRect(find.byKey(const Key('sentence-36')));
+        expect(seen.top, lessThan(800));
+        expect(seen.bottom, greaterThan(0));
+
+        // listen to the portion, then stop
+        await t.tap(find.byKey(const Key('listen-portion')));
+        await t.pump();
+        expect(backend.methods, contains('playClip'));
+        expect(find.text('Stop'), findsOneWidget);
+        await t.tap(find.byKey(const Key('listen-portion')));
+        await t.pump();
+        expect(backend.methods, contains('stopClip'));
+
+        // correct one sentence where it stands
+        await t.ensureVisible(find.byTooltip('Correct the words').first);
+        await t.tap(find.byTooltip('Correct the words').first);
+        await t.pump();
+        await t.enterText(
+          find.byKey(const Key('edit-words')),
+          'A corrected line.',
+        );
+        await t.tap(find.byKey(const Key('save-words')));
+        await t.pump();
+        final set = backend.calls.where((c) => c.$1 == 'setTranscript').last;
+        expect(
+          (set.$2!['texts'] as List).contains('A corrected line.'),
+          isTrue,
+        );
+        expect((set.$2!['texts'] as List), hasLength(40));
+      },
+    );
+
     testWidgets('one tap moves the start to the chapter line', (t) async {
       await show(t, portionScreen(), [row()]);
+      await t.ensureVisible(find.byKey(const Key('snap-start')));
       await t.tap(find.byKey(const Key('snap-start')));
       await t.pumpAndSettle();
       expect(find.text('Filed under The Tree of Knowledge'), findsOneWidget);
