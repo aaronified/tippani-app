@@ -225,7 +225,7 @@ class SettingsScreen extends StatelessWidget {
             ? context.tr('app.home.not_connected_to_a_server_yet')
             : '$url\n${serverStatusLine(controller)}',
       ),
-      isThreeLine: url != null,
+      // not isThreeLine: that pins the icon to the first line, off the centre of the three it sits beside
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ConnectScreen(controller: controller),
