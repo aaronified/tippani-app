@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../library/book_files.dart';
 import '../listen/listen_kit.dart';
 import '../listen/player/download_state.dart';
 import '../listen/speech/speech_model_engine.dart';
 import '../theme/danger.dart';
 import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
+import 'listen/book_files_section.dart';
 import 'listen/downloads_screen.dart';
 import 'listen/listen_format.dart';
 import 'listen/player_screen.dart';
@@ -48,7 +50,15 @@ class _DownloadsTabState extends State<DownloadsTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BookFilesBuilder(
+    builder: (context, files, flying) => _build(context, files, flying),
+  );
+
+  Widget _build(
+    BuildContext context,
+    List<BookFileEntry> files,
+    List<InFlightBookFile> flying,
+  ) {
     final models = kit.speechModels;
     return ListenableBuilder(
       listenable: Listenable.merge([kit.player, ?models]),
@@ -63,7 +73,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
         final theme = Theme.of(context);
         return Scaffold(
           appBar: ShellAppBar(title: Text(context.tr('app.nav.downloads'))),
-          body: books.isEmpty && !hasModel
+          body: books.isEmpty && !hasModel && files.isEmpty && flying.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -86,6 +96,7 @@ class _DownloadsTabState extends State<DownloadsTab> {
                       for (final d in books)
                         DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
                     ],
+                    ...bookFileRows(context, files, flying),
                     if (hasModel) ...[
                       _GroupHeader(
                         title: context.tr('app.downloads.group_voice'),
