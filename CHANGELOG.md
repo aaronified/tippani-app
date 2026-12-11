@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-11
+
 ### Added
 
 - Reading ruler: a switch in the reading settings dims the page around three lines; drag the handle on the right edge to follow your reading.
@@ -45,7 +47,6 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Downloads tab: the book files on the phone are listed in the Downloads tab, with their size, to open or delete, and a phone holding only
   book files is no longer shown as empty. They had been listed on the Downloads screen only.
 - Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
-
 
 ## [0.20.1] - 2026-12-11
 
