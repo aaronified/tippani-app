@@ -63,6 +63,9 @@ String fontCss(String key) {
 /// The ways a tap on the page can be shared between going back, going forward and opening the bars.
 const readerTapZones = ['lr', 'reversed', 'tb'];
 
+/// Tap zones switched off: a tap only shows and hides the bars, and the page is turned by swiping or the slider.
+const readerTapZonesOff = 'off';
+
 class ReaderStyle {
   const ReaderStyle({
     this.theme = 'paper',
@@ -223,7 +226,9 @@ class ReaderStyle {
         animated: b('animated', true),
         keepAwake: b('keepAwake', true),
         bold: b('bold', false),
-        tapZones: readerTapZones.contains(j['tapZones'])
+        tapZones:
+            readerTapZones.contains(j['tapZones']) ||
+                j['tapZones'] == readerTapZonesOff
             ? j['tapZones'] as String
             : 'lr',
         ruler: b('ruler', false),

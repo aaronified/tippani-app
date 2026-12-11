@@ -61,6 +61,22 @@ data class BookmarkRow(
     /// The whole second ABS keys the bookmark by.
     val time: Int get() = floor(positionSeconds).toInt()
 
+    /// Whether [position] (seconds in the book) is within what this bookmark stands for: the portion the reader chose,
+    /// else the clip taken around the press, else the second pressed. The player's bookmark mark is lit for all of it, so
+    /// hearing the same lines again lights it again.
+    fun covers(position: Double): Boolean {
+        val ps = portionStart
+        val pe = portionEnd
+        val cs = clipStart
+        val cl = clipSeconds
+        val (from, to) = when {
+            ps != null && pe != null -> ps to pe
+            cs != null && cl != null -> cs to cs + cl
+            else -> time.toDouble() to time + 1.0
+        }
+        return position >= from && position < to
+    }
+
     fun toMap(): Map<String, Any?> = mapOf(
         "uuid" to uuid, "itemId" to itemId, "bookTitle" to bookTitle, "author" to author,
         "isbn" to isbn.ifEmpty { null }, "asin" to asin.ifEmpty { null }, "language" to language.ifEmpty { null },

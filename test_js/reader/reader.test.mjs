@@ -322,6 +322,50 @@ test('a passage saved elsewhere is found in the book by its words', async () => 
     await r.page.close()
 })
 
+test('a passage saved elsewhere is found whole, to its last word, not only its opening', async () => {
+    const r = await open()
+    const full = await r.page.evaluate(() => {
+        const doc = document.querySelector('foliate-view').renderer.getContents()[0].doc
+        return [...doc.querySelectorAll('p')].slice(0, 2).map(p => p.textContent.replace(/\s+/g, ' ').trim()).join(' ')
+    })
+    assert.ok(full.split(' ').length > 18, 'the sample page needs a long passage')
+    await r.call('locate', [{ key: 'a', text: full }])
+    await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'located'))
+    const cfi = (await r.last('located')).cfi
+    const marked = await r.page.evaluate(async c => {
+        const v = document.querySelector('foliate-view')
+        const { index, anchor } = await v.resolveCFI(c)
+        const doc = v.renderer.getContents().find(x => x.index === index).doc
+        return anchor(doc).toString().replace(/\s+/g, ' ').trim()
+    }, cfi)
+    // a paragraph break is a space in the quote and nothing in the range's text: judge the words, not the gap
+    assert.equal(marked.replace(/\s/g, ''), full.replace(/\s/g, ''))
+    await r.page.close()
+})
+
+test('a tap on a marked passage opens that passage and is not a page tap; its handles show at both ends', async () => {
+    const r = await open()
+    const cfi = await r.page.evaluate(() => {
+        const v = document.querySelector('foliate-view'); const c = v.renderer.getContents()[0]
+        const p = c.doc.querySelector('p')
+        const range = c.doc.createRange(); range.setStart(p.firstChild, 0); range.setEnd(p.firstChild, p.firstChild.data.length > 60 ? 60 : p.firstChild.data.length)
+        return v.getCFI(c.index, range)
+    })
+    await r.call('addAnnotation', { value: cfi, color: '#ffd54f', style: 'highlight' }); await r.settle()
+    const w = await firstWord(r)
+    await r.page.mouse.click(w.x, w.y)
+    await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'annotation-tap'))
+    assert.equal((await r.last('annotation-tap')).value, cfi)
+    assert.equal((await r.out()).filter(m => m.type === 'tap').length, 0, 'a tap on a quote is not a tap on the page')
+    await r.call('showMark', cfi); await r.settle()
+    const shown = await r.page.evaluate(() => [...document.querySelectorAll('[data-handle]')].map(h => h.style.display))
+    assert.deepEqual(shown, ['block', 'block'])
+    await r.call('clearSelection'); await r.settle()
+    const gone = await r.page.evaluate(() => [...document.querySelectorAll('[data-handle]')].map(h => h.style.display))
+    assert.deepEqual(gone, ['none', 'none'])
+    await r.page.close()
+})
+
 test('a tap near the right edge says so, so the app can turn the page', async () => {
     const r = await open()
     await r.page.mouse.click(400, 400)

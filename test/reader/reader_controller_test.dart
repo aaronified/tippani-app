@@ -37,6 +37,7 @@ Future<(ReaderController, _Link, MemoryLibrary, int)> _reader() async {
 }
 
 void main() {
+  quoteTapTests();
   test(
     'a passage the reader marks is kept as a quote of the work, at its place',
     () async {
@@ -181,4 +182,78 @@ void main() {
     final stored = await lib.quotes(workId: id);
     expect(stored.every((q) => q.location.isEmpty), isTrue);
   });
+}
+
+/// A reader taps a quote on the page: it opens with its handles, it does not turn the page, and the new extent is kept
+/// only when saved.
+void quoteTapTests() {
+  const cfi = 'epubcfi(/6/4!/4/2,/1:0,/1:27)';
+
+  Future<(ReaderController, _Link, MemoryLibrary, int)> withQuote() async {
+    final (c, link, lib, id) = await _reader();
+    await lib.addQuote(
+      QuoteDraft(
+        text: 'The lamps were lit at dusk.',
+        workId: id,
+        location: cfi,
+      ),
+    );
+    await c.loadMarks();
+    link.calls.clear();
+    return (c, link, lib, id);
+  }
+
+  test('tapping a quote puts the handles at both ends of it', () async {
+    final (c, link, _, _) = await withQuote();
+    c.onMessage(_msg({'type': 'annotation-tap', 'value': cfi}));
+    expect(c.tapped, isNotNull);
+    expect(link.calls, ['showMark']);
+  });
+
+  test('a tap away from an open quote closes it and turns no page', () async {
+    final (c, link, _, _) = await withQuote();
+    c.onMessage(_msg({'type': 'annotation-tap', 'value': cfi}));
+    link.calls.clear();
+    c.onMessage(_msg({'type': 'tap', 'zone': 'right'}));
+    expect(c.tapped, isNull);
+    expect(link.calls, ['clearSelection']);
+  });
+
+  test(
+    'dragging a handle waits for Save, which keeps the new extent',
+    () async {
+      final (c, _, lib, id) = await withQuote();
+      c.onMessage(_msg({'type': 'annotation-tap', 'value': cfi}));
+      c.onMessage(
+        _msg({
+          'type': 'selection',
+          'text': 'The lamps were lit at dusk, one by one.',
+          'cfi': 'epubcfi(/6/4!/4/2,/1:0,/1:40)',
+          'rect': {'left': 1, 'top': 2, 'right': 3, 'bottom': 4},
+        }),
+      );
+      expect(c.selection, isNull);
+      expect(
+        (await lib.quotes(workId: id)).single.text,
+        'The lamps were lit at dusk.',
+      );
+      await c.saveReshaped();
+      final q = (await lib.quotes(workId: id)).single;
+      expect(q.text, 'The lamps were lit at dusk, one by one.');
+      expect(q.location, 'epubcfi(/6/4!/4/2,/1:0,/1:40)');
+      expect(c.tapped, isNull);
+    },
+  );
+
+  test(
+    'with the tap zones off a tap on the side only shows the bars',
+    () async {
+      final (c, link, _, _) = await _reader();
+      await c.setStyle(c.style.copyWith(tapZones: readerTapZonesOff));
+      final before = c.chrome;
+      c.onMessage(_msg({'type': 'tap', 'zone': 'right'}));
+      expect(link.calls.where((k) => k.startsWith('go')), isEmpty);
+      expect(c.chrome, !before);
+    },
+  );
 }

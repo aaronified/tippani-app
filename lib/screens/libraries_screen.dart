@@ -1,3 +1,5 @@
+import 'listen/bookmarks_links.dart';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -6,7 +8,6 @@ import '../listen/listen_scope.dart';
 import '../theme/tabler.dart';
 import 'listen/mirror_section.dart';
 import 'listen/abs_browse_screen.dart';
-import 'listen/bookmarks_screen.dart';
 import 'listen/downloads_screen.dart';
 import 'listen/history_screen.dart';
 import 'listen/listen_settings_screen.dart';
@@ -84,24 +85,7 @@ class AbsEntries extends StatelessWidget {
               ),
             ),
           ),
-          ListenableBuilder(
-            listenable: kit.player,
-            builder: (context, _) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Ti.bookmark),
-              title: Text(
-                context.tr('app.listen.bookmarks_count', {
-                  'n': kit.player.bookmarks.length,
-                }),
-              ),
-              subtitle: Text(context.tr('app.listen.bookmarks_note')),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => BookmarksScreen(kit: kit),
-                ),
-              ),
-            ),
-          ),
+          BookmarksLink(kit: kit),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Ti.settings),

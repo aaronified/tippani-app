@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../library/book_files.dart';
+import '../../library/cover_cache.dart' show WorkCover;
 import '../../listen/listen_scope.dart';
 import '../../reader/reader_screen.dart' show isReadable;
 import '../../theme/danger.dart';
@@ -121,7 +122,22 @@ List<Widget> bookFileRows(
     for (final e in files)
       ListTile(
         key: ValueKey('bookfile-${e.workId}-${e.format}'),
-        leading: const Icon(Ti.book2),
+        // the book's own cover, as the audiobooks above have theirs; the plain glyph only while it has none
+        leading: SizedBox(
+          width: 48,
+          height: 72,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: e.work == null
+                ? const Center(child: Icon(Ti.book2))
+                : WorkCover(
+                    work: e.work!,
+                    width: 48,
+                    height: 72,
+                    fallback: const Center(child: Icon(Ti.book2)),
+                  ),
+          ),
+        ),
         title: Text(
           e.work?.title ?? '#${e.workId}',
           maxLines: 2,

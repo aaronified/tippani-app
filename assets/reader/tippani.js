@@ -5,6 +5,7 @@
 //   from the screen: window.reader.<command>(args)  (each returns a promise)
 import './view.js'
 import { Overlayer } from './overlayer.js'
+import * as CFI from './epubcfi.js'
 
 const send = msg => {
     const text = JSON.stringify(msg)
@@ -279,6 +280,13 @@ const wireDoc = (doc, index) => {
         if (wasPicking) { reportSelection(); down = null; return }
         down = null
         if (moved > 10 || e.target.closest?.('a[href]')) return
+        // a tap on a marked passage opens that passage (the click that follows says so); it is not a tap on the page
+        const onMark = view?.renderer?.getContents?.().some(c => {
+            if (c.doc !== doc) return false
+            const [key] = c.overlayer?.hitTest?.({ x: e.clientX, y: e.clientY }) ?? []
+            return key && !String(key).startsWith('foliate-search:')
+        })
+        if (onMark) return
         const o = frameOffset(doc)
         const w = window.innerWidth
         const x = e.clientX + o.x
@@ -414,18 +422,52 @@ const reader = {
     },
     clearSearch() { searchRun++; view?.clearSearch() },
     clearSelection() { dropSelection(false) },
+    // Puts the handles at both ends of a marked passage, so the reader can drag either to make it longer or shorter. The new
+    // extent is reported as a `selection` when a handle is let go.
+    async showMark(cfi) {
+        if (!view) return false
+        try {
+            const { index, anchor } = await view.resolveCFI(cfi)
+            const c = view.renderer.getContents().find(x => x.index === index)
+            if (!c) return false
+            setSelection(c.doc, index, anchor(c.doc))
+            return true
+        } catch (e) { return false }
+    },
     // Finds where each passage sits in this edition, by the text itself, so a quote saved from anywhere can be drawn here
     // and opened from the notes list. Answers one `located` message per passage; `cfi` is null where the text is not found.
     async locate(items) {
+        // the first words find where the passage starts and the last words where it ends, so the whole of it is marked
+        // and not only its opening
+        const first = async q => {
+            for await (const r of view.search({ query: q, matchCase: false, wholeWords: false, matchDiacritics: false })) {
+                if (r === 'done') break
+                const hit = r.subitems?.[0]
+                if (hit) return hit.cfi
+            }
+            return null
+        }
+        const lastAfter = async (q, start) => {
+            let tries = 0
+            for await (const r of view.search({ query: q, matchCase: false, wholeWords: false, matchDiacritics: false })) {
+                if (r === 'done' || ++tries > 40) break
+                const hit = r.subitems?.[0]
+                if (hit && CFI.compare(hit.cfi, start) > 0) return hit.cfi
+            }
+            return null
+        }
         for (const { key, text } of items ?? []) {
-            const q = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 9).join(' ')
+            const words = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ')
+            const q = words.slice(0, 9).join(' ')
             let cfi = null
             if (q.length >= 8 && view) {
                 try {
-                    for await (const r of view.search({ query: q, matchCase: false, wholeWords: false, matchDiacritics: false })) {
-                        if (r === 'done') break
-                        const hit = r.subitems?.[0]
-                        if (hit) { cfi = hit.cfi; break }
+                    cfi = await first(q)
+                    view.clearSearch?.()
+                    if (cfi && words.length > 18) {
+                        const end = await lastAfter(words.slice(-9).join(' '), cfi)
+                        view.clearSearch?.()
+                        if (end) cfi = CFI.buildRange(cfi, end)
                     }
                 } catch (e) { /* a passage that cannot be searched is simply not found */ }
                 view.clearSearch?.()

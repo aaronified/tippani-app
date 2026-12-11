@@ -76,6 +76,22 @@ void main() {
   }
 
   testWidgets(
+    'the bottom tabs float: clear of the screen\'s edges, with a shadow under them',
+    (t) async {
+      await open(t);
+      final screen = t.view.physicalSize / t.view.devicePixelRatio;
+      final bar = t.getRect(find.byType(NavigationBar));
+      expect(bar.left, greaterThanOrEqualTo(8));
+      expect(screen.width - bar.right, greaterThanOrEqualTo(8));
+      expect(screen.height - bar.bottom, greaterThanOrEqualTo(8));
+      final card = t.widget<DecoratedBox>(
+        find.byKey(const ValueKey('floating-tabs')),
+      );
+      expect((card.decoration as BoxDecoration).boxShadow, isNotEmpty);
+    },
+  );
+
+  testWidgets(
     'the bottom bar has a Downloads tab, and it says when nothing is downloaded',
     (t) async {
       await open(t);

@@ -9,6 +9,7 @@ import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import '../../listen/portion/portion.dart';
 import 'bookmark_portion_screen.dart';
+import 'bookmarks_links.dart' show ImportsLink;
 import 'listen_format.dart';
 
 /// The words for where a bookmark has got to. Pure, so each is tested.
@@ -79,17 +80,21 @@ class BookmarksScreen extends StatelessWidget {
             ),
           ),
           body: list.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      context.tr('app.listen.bm_none'),
-                      textAlign: TextAlign.center,
+              ? ListView(
+                  children: [
+                    const ImportsLink(),
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        context.tr('app.listen.bm_none'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
+                  ],
                 )
               : ListView(
                   children: [
+                    const ImportsLink(),
                     for (final b in list)
                       ListTile(
                         onTap: b.canChoosePortion

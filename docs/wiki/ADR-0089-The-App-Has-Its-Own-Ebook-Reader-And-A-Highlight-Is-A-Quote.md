@@ -42,3 +42,7 @@ From Kobalt's go-to-printed-page. A book that carries its own page numbers (an E
 ## Amendment: a reading ruler (11 December 2026)
 
 From Readest's reading ruler. A switch in the reading settings dims the page above and below a band of about three lines (sized from the font size and line height); a handle on the page's right edge moves the band. The dim lets touches through, so the page still turns and selects with it on. It is drawn by the app over the page, not by the page, so it follows no text: the reader moves it. The choice is part of the reader's style and so of a saved look. Not covered by a test of the drawing (the page is a WebView); the switch and its persistence are.
+
+## Amendment: a tapped quote, and tap zones that can be off (11 December 2026)
+
+Tapping a marked passage opens it: the page puts the two handles at its ends (`showMark`), a drag changes the extent, and only Save writes the new words and place to the quote. The pencil opens the app's own quote form, the same one the library uses, so editing is not rebuilt in the reader. The page decides whether a tap landed on a mark before it reports a page tap, so a tap on a quote never turns the page. The Notes list draws the app's `QuoteTile` and `QuoteMenu` (without the work's header) for the same reason. A quote saved from elsewhere is found by its first words and its last, and marked between them. The tap zones have a switch: off, a tap only shows or hides the bars; it stays on, with a message, while the book is not yet open, because nothing else would turn the page.

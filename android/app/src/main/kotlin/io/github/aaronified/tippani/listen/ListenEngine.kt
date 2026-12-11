@@ -479,7 +479,12 @@ class ListenEngine(
 
     fun isBookmarkedNow(): Boolean = book?.let { isBookmarked(it.position(exo)) } ?: false
 
-    private fun isBookmarked(pos: Double) = bookmarkTimes.contains(floor(pos).toInt())
+    // lit for the whole of a bookmark, not only the second it was pressed in
+    private fun isBookmarked(pos: Double): Boolean {
+        if (bookmarkTimes.contains(floor(pos).toInt())) return true
+        val item = book?.itemId ?: return false
+        return bookmarkRows.all().any { it.itemId == item && it.covers(pos) }
+    }
 
     private fun sleepRemainingSeconds(b: PlayableBook, pos: Double): Int? {
         sleepRemainingMs?.let { return ((it + 999) / 1000).toInt() }

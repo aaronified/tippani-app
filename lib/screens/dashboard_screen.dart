@@ -1,3 +1,4 @@
+import 'imports_waiting_card.dart';
 import '../listen/listen_kit.dart';
 import 'listen/continue_row.dart';
 
@@ -443,7 +444,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           _tiles(context),
           if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
           if (_pendingImports > 0 && widget.onOpenImports != null)
-            _importsCard(context),
+            ImportsWaitingCard(
+              count: _pendingImports,
+              onReview: () => widget.onOpenImports?.call(),
+            ),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
           _quizCard(context),
           if (_scores != null && _scores!.states.total > 0)
@@ -613,29 +617,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _importsCard(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SurfaceCard(
-        color: scheme.secondaryContainer,
-        child: ListTile(
-          leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
-          title: Text(
-            trn('app.dashboard.imports_waiting', _pendingImports),
-            style: TextStyle(color: scheme.onSecondaryContainer),
-          ),
-          trailing: TextButton(
-            onPressed: () async {
-              widget.onOpenImports?.call();
-            },
-            child: Text(context.tr('app.dashboard.review')),
           ),
         ),
       ),

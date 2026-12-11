@@ -63,6 +63,45 @@ object ClipChannel {
         false
     }
 
+    private var clipPlayer: android.media.MediaPlayer? = null
+    private val clipHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun stopClip() {
+        clipHandler.removeCallbacksAndMessages(null)
+        clipPlayer?.let {
+            try {
+                it.stop()
+            } catch (e: Exception) {
+                // not started: nothing to stop
+            }
+            it.release()
+        }
+        clipPlayer = null
+    }
+
+    /// Plays [from] to [to] (seconds in the whole book) of the clip kept for [row], so a reader can hear whether the words
+    /// under it are right. False when the clip is not there or cannot be played.
+    private fun playClip(row: BookmarkRow, from: Double, to: Double): Boolean {
+        val path = row.clipPath ?: return false
+        val base = row.clipStart ?: return false
+        if (!File(path).isFile) return false
+        stopClip()
+        val player = android.media.MediaPlayer()
+        return try {
+            player.setDataSource(path)
+            player.prepare()
+            player.seekTo(((from - base).coerceAtLeast(0.0) * 1000).toInt())
+            player.setOnCompletionListener { stopClip() }
+            player.start()
+            clipPlayer = player
+            clipHandler.postDelayed({ stopClip() }, ((to - from).coerceAtLeast(0.5) * 1000).toLong())
+            true
+        } catch (e: Exception) {
+            player.release()
+            false
+        }
+    }
+
     /// Returns false when [call] is not a bookmark call.
     fun handle(app: Context, call: MethodCall, result: MethodChannel.Result): Boolean {
         val rows = ClipGraph.store(app)
@@ -101,6 +140,37 @@ object ClipChannel {
                 // not send one to the press time (which would bring that bookmark back).
                 val moved = call.argument<Boolean>("moved") == true
                 rows.update(uuid) { it.copy(portionStart = start, portionEnd = end, titleSent = it.titleSent || moved) }
+                result.success(true)
+            }
+            "setTranscript" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                val texts = call.argument<List<String>>("texts")
+                val whole = call.argument<String>("transcript")
+                val row = rows.get(uuid) ?: return result.error("not_found", "no such bookmark", null).let { true }
+                if (texts == null && whole == null) return result.error("bad_args", "texts or transcript is required", null).let { true }
+                // The words a reader corrected, sentence by sentence; the times stay where the engine put them.
+                rows.update(uuid) {
+                    val sentences = if (texts != null && texts.size == it.sentences.size) {
+                        it.sentences.mapIndexed { i, sentence -> sentence.copy(text = texts[i]) }
+                    } else {
+                        it.sentences
+                    }
+                    it.copy(transcript = whole ?: texts!!.joinToString(" "), sentences = sentences)
+                }
+                result.success(row.uuid.isNotEmpty())
+            }
+            "playClip" -> {
+                val uuid = call.argument<String>("uuid")
+                if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
+                val from = call.argument<Double>("from")
+                val to = call.argument<Double>("to")
+                if (from == null || to == null) return result.error("bad_args", "from and to are required", null).let { true }
+                val row = rows.get(uuid) ?: return result.error("not_found", "no such bookmark", null).let { true }
+                result.success(playClip(row, from, to))
+            }
+            "stopClip" -> {
+                stopClip()
                 result.success(true)
             }
             "deleteClip" -> {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/listen_kit.dart';
@@ -135,6 +136,36 @@ void main() {
       expect(backend.calls[3].$2!['direction'], 1);
       expect(backend.calls[4].$2!['direction'], -1);
     });
+
+    testWidgets(
+      'the bookmark mark is lit for the whole of a bookmark, and again each time its lines are heard',
+      (t) async {
+        await show(t, PlayerScreen(kit: kit));
+        backend.pushBookmarks([
+          {
+            'uuid': 'u1',
+            'itemId': 'li-1',
+            'bookTitle': 'Sapiens',
+            'positionSeconds': 50.0,
+            'state': 'clipped',
+            'clipStartSeconds': 20.0,
+            'clipSeconds': 60.0,
+            'createdAt': 1,
+          },
+        ]);
+        await loaded(t, snapshot: snapshotOf(position: 30.5));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+        // heard again further on
+        await loaded(t, snapshot: snapshotOf(position: 79.0));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+        // past it, the mark is not lit
+        await loaded(t, snapshot: snapshotOf(position: 300));
+        expect(find.byIcon(Ti.bookmarkFilled), findsNothing);
+        // and lit again when the same lines come round
+        await loaded(t, snapshot: snapshotOf(position: 25));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+      },
+    );
 
     testWidgets('a paused book offers Play', (t) async {
       await show(t, PlayerScreen(kit: kit));

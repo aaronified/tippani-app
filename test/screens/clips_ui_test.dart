@@ -10,6 +10,7 @@ import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/checks_screen.dart';
+import 'package:tippani/screens/imports_waiting_card.dart';
 import 'package:tippani/screens/listen/bookmarks_screen.dart';
 import 'package:tippani/screens/listen/bookmarks_waiting_row.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
@@ -253,6 +254,51 @@ void main() {
     for (final why in ['battery', 'playing', 'thermal', 'no_engine', 'x']) {
       expect(transcribeRefusalToken(why), startsWith('app.listen.'));
     }
+  });
+
+  group('the bookmarks and Import and checks lead to each other', () {
+    testWidgets('the imports page links to the bookmarks screen', (t) async {
+      backend.bookmarkList = [bm(state: 'transcribed', transcript: 'Words')];
+      await show(
+        t,
+        ChecksScreen(
+          imports: imports,
+          checks: FakeChecks(),
+          library: null,
+          picker: FakePicker(),
+        ),
+      );
+      await push(t, [bm(state: 'transcribed', transcript: 'Words')]);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Bookmarks (1)'));
+      await t.pumpAndSettle();
+      expect(find.byType(BookmarksScreen), findsOneWidget);
+    });
+
+    testWidgets('the bookmarks screen links to Import and checks', (t) async {
+      backend.bookmarkList = [bm()];
+      var opened = 0;
+      await t.binding.setSurfaceSize(const Size(800, 2200));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: ListenScope(
+            kit: kit,
+            editions: null,
+            child: ImportsScope(
+              service: imports,
+              open: (_) => opened++,
+              child: MaterialApp(home: BookmarksScreen(kit: kit)),
+            ),
+          ),
+        ),
+      );
+      await push(t, [bm()]);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Import and checks'));
+      expect(opened, 1);
+    });
   });
 
   group('Import and checks: the Imports tab', () {

@@ -1,3 +1,4 @@
+import 'imports_waiting_card.dart';
 import 'listen/work_formats.dart';
 
 import 'dart:async';
@@ -1416,6 +1417,7 @@ class _WorkScreenState extends State<WorkScreen> {
               ),
               ..._linksSection(context),
               _pageActions(context, w),
+              const ImportsWaiting(),
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

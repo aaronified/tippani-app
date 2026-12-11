@@ -7,6 +7,23 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Bookmark clip screen: the controls stay at the top and the sentences scroll beneath, moving a handle (or its one-second buttons) scrolls the words to that time, each sentence can be heard from the clip and corrected in place, and the whole portion can be listened to before it is sent.
+- Audiobook bookmark mark: lit for the whole of the bookmark (its portion, else its clip) in the player and the notification, and lit again each time those lines are heard, not only in the second it was pressed.
+- Reader quotes: tapping a quote on the page opens it with handles at both ends to make it longer or shorter (Save keeps the new extent), and the pencil opens the app's own edit form. A tap on a quote never turns the page.
+- Reader quotes: a quote saved elsewhere is marked to its last word in the book, not only its opening words.
+- Reader tap zones: they can be switched off (a tap then only shows and hides the bars), and stay on, with a message, when nothing else could turn the page.
+- Bottom tabs: Home, Boards, Downloads and Settings float above the screen as a rounded card with a shadow instead of a strip along the edge.
+
+### Fixed
+
+- Audiobook bookmarks: Import and checks now links to the Bookmarks screen, and the Bookmarks screen links back to Import and checks; Settings uses the same Bookmarks row.
+- Series suggestions: the tab no longer spins forever when the library cannot be read, and the matching reads each author's titles once instead of once per candidate name.
+- Work page: when imported quotes are waiting for approval, the same card Home shows sits right above the work's quotes, with a Review button; with none waiting it is absent.
+- Reader notes: the Notes list draws each quote with the same card as a work's page, minus the book's header, so edit, tag, share, favourite and delete are the app's own menu; pressing a quote still opens the book at it.
+- Downloads: a book file on the phone shows the book's cover, as the audiobooks do, instead of a plain glyph.
+
 ## [0.21.0] - 2026-12-11
 
 ### Added
