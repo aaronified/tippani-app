@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- English dictionary pack: a compact English dictionary (121,130 entries from Wiktionary, 20.9 MB, with meanings, examples, pronunciation, word
+  forms so that "ran" finds "run", and etymology) is added to the app's files for the look-up that comes with the reader. The app does not use it yet.
+
 ### Fixed
 
 - Downloads in the background: an update, a book file or a speech model keeps downloading with the screen off or another app in front
