@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Reader speed reading: a bolt in the bottom bar shows the page one word at a time in the middle of the screen, turning the page itself, at a pace (100 to 900 words a minute) you can change while it runs.
+- Reader one-hand tap zone: the thumb's side turns forward, a narrow strip back and the middle brings the bars.
+- Reader text weight: a slider in the reading settings sets body text from light to black, or leaves the book's own.
+
 ### Changed
 
 - Bookmark clip screen: the controls stay at the top and the sentences scroll beneath, moving a handle (or its one-second buttons) scrolls the words to that time, each sentence can be heard from the clip and corrected in place, and the whole portion can be listened to before it is sent.

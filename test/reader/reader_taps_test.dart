@@ -85,12 +85,35 @@ void main() {
     },
   );
 
+  test('one-hand zones: most of the right turns forward, a left strip back, the middle shows the bars', () async {
+    final (c, link, _) = await _reader(const ReaderStyle(tapZones: 'one'));
+    tap(c, 260, 400); // 65% of the width
+    tap(c, 60, 400); // 15%
+    final bars = c.chrome;
+    tap(c, 200, 400); // 50%
+    expect(link.calls, ['goRight', 'goLeft']);
+    expect(c.chrome, !bars);
+  });
+
   test('keeping the screen on follows the setting', () async {
     final (c, _, phone) = await _reader(const ReaderStyle(keepAwake: false));
     expect(phone.awake.last, isFalse);
     await c.setStyle(const ReaderStyle());
     expect(phone.awake.last, isTrue);
   });
+
+  test(
+    'a chosen text weight survives being saved, and a stray one is made a step',
+    () {
+      expect(
+        ReaderStyle.decode(const ReaderStyle(weight: 300).encode()).weight,
+        300,
+      );
+      expect(ReaderStyle.decode('{"weight":640}').weight, 600);
+      expect(ReaderStyle.decode('{"weight":50}').weight, 0);
+      expect(ReaderStyle.decode('{"weight":"heavy"}').weight, 0);
+    },
+  );
 
   test('the zones and the weight survive being saved and read back', () {
     final back = ReaderStyle.decode(

@@ -493,6 +493,11 @@ class ReaderController extends ChangeNotifier {
       zone = h <= 0 || (y >= h * 0.3 && y <= h * 0.7)
           ? 'centre'
           : (y < h * 0.3 ? 'back' : 'forward');
+    } else if (style.tapZones == 'one') {
+      // one hand: the thumb's side turns forward, a narrow strip back, and the middle brings the bars
+      zone = w <= 0 || (x >= w * 0.25 && x <= w * 0.6)
+          ? 'centre'
+          : (x < w * 0.25 ? 'back' : 'forward');
     } else {
       zone = w <= 0 || (x >= w * 0.3 && x <= w * 0.7)
           ? 'centre'
@@ -817,6 +822,55 @@ class ReaderController extends ChangeNotifier {
       notifyListeners();
     }
     return voice;
+  }
+
+  /// Speed reading: the page shown one word at a time in the middle of the screen at [wpm] words a minute, turning the page and
+  /// reading on until [stopSpeedReading] or the last page. [speedWord] is the word in view.
+  bool speedReading = false;
+  String speedWord = '';
+  int _speedRun = 0;
+
+  Future<void> speedRead({int wpm = 300}) async {
+    if (speedReading) {
+      stopSpeedReading();
+      return;
+    }
+    speedReading = true;
+    final run = ++_speedRun;
+    notifyListeners();
+    final gap = Duration(milliseconds: (60000 / wpm.clamp(60, 1200)).round());
+    String? last;
+    bool live() => speedReading && run == _speedRun;
+    while (live()) {
+      final text = await _askPageText();
+      if (!live() || text.trim().isEmpty || text == last) break;
+      last = text;
+      for (final w in text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty)) {
+        if (!live()) break;
+        speedWord = w;
+        notifyListeners();
+        // a longer word and a word that ends a sentence are given longer, or the eye cannot keep up
+        final extra =
+            (w.length > 8 ? 1 : 0) + (RegExp(r'[.!?;:]$').hasMatch(w) ? 1 : 0);
+        await Future<void>.delayed(gap * (1 + extra * 0.5));
+      }
+      if (!live()) break;
+      await next();
+      await Future<void>.delayed(pageTurnPause);
+    }
+    if (run == _speedRun) {
+      speedReading = false;
+      speedWord = '';
+      notifyListeners();
+    }
+  }
+
+  void stopSpeedReading() {
+    _speedRun++;
+    speedReading = false;
+    speedWord = '';
+    _pageText?.complete('');
+    notifyListeners();
   }
 
   Future<void> stopReadingAloud() async {
