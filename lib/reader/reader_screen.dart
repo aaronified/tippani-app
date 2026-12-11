@@ -1114,6 +1114,41 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             value: s.animated,
             onChanged: (v) => _set(s.copyWith(animated: v)),
           ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.bold')),
+            value: s.bold,
+            onChanged: (v) => _set(s.copyWith(bold: v)),
+          ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.keep_awake')),
+            value: s.keepAwake,
+            onChanged: (v) => _set(s.copyWith(keepAwake: v)),
+          ),
+        ]),
+        _heading('app.reader.tap_zones'),
+        _card([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final z in readerTapZones)
+                    ButtonSegment(
+                      value: z,
+                      label: Text(
+                        context.tr('app.reader.zones_$z'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                selected: {s.tapZones},
+                onSelectionChanged: (v) => _set(s.copyWith(tapZones: v.first)),
+              ),
+            ),
+          ),
         ]),
       ],
     );

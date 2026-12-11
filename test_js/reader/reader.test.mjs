@@ -95,6 +95,21 @@ test('asking for the page text answers with the words on the page in view, and a
     await r.page.close()
 })
 
+test('bold reading makes the body text heavier and turning it off puts it back', async () => {
+    const r = await open()
+    const weight = () => r.page.evaluate(() => {
+        const f = document.querySelector('foliate-view').renderer.shadowRoot.querySelector('iframe')
+        const p = f.contentDocument.querySelector('p')
+        return Number(f.contentWindow.getComputedStyle(p).fontWeight)
+    })
+    const plain = await weight()
+    await r.call('setStyle', { bold: true }); await r.settle()
+    assert.ok((await weight()) > plain, 'heavier')
+    await r.call('setStyle', { bold: false }); await r.settle()
+    assert.equal(await weight(), plain)
+    await r.page.close()
+})
+
 test('a chapter in the contents is jumped to', async () => {
     const r = await open()
     const ready = await r.last('ready')

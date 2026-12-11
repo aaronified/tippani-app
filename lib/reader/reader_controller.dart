@@ -226,7 +226,7 @@ class ReaderController extends ChangeNotifier {
               if (s is num) s.toDouble(),
         ];
         unawaited(loadMarks());
-        unawaited(platform.keepAwake(true));
+        unawaited(platform.keepAwake(style.keepAwake));
       case 'page-text':
         final w = _pageText;
         _pageText = null;
@@ -265,14 +265,7 @@ class ReaderController extends ChangeNotifier {
           unawaited(link.run('clearSelection'));
           selection = null;
         } else {
-          switch (m['zone']) {
-            case 'left':
-              unawaited(link.run('goLeft'));
-            case 'right':
-              unawaited(link.run('goRight'));
-            default:
-              chrome = !chrome;
-          }
+          _tapped(m);
         }
       case 'located':
         final id = int.tryParse('${m['key']}');
@@ -315,6 +308,35 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A tap on the page, turned into going back, going forward or showing the bars, by the zones the reader chose.
+  void _tapped(Map<String, Object?> m) {
+    final w = (m['width'] as num?)?.toDouble() ?? 0;
+    final h = (m['height'] as num?)?.toDouble() ?? 0;
+    final x = (m['x'] as num?)?.toDouble() ?? w / 2;
+    final y = (m['y'] as num?)?.toDouble() ?? h / 2;
+    String zone;
+    if (style.tapZones == 'tb') {
+      zone = h <= 0 || (y >= h * 0.3 && y <= h * 0.7)
+          ? 'centre'
+          : (y < h * 0.3 ? 'back' : 'forward');
+    } else {
+      zone = w <= 0 || (x >= w * 0.3 && x <= w * 0.7)
+          ? 'centre'
+          : (x < w * 0.3 ? 'back' : 'forward');
+      if (style.tapZones == 'reversed' && zone != 'centre') {
+        zone = zone == 'back' ? 'forward' : 'back';
+      }
+    }
+    switch (zone) {
+      case 'back':
+        unawaited(link.run(style.tapZones == 'tb' ? 'prev' : 'goLeft'));
+      case 'forward':
+        unawaited(link.run(style.tapZones == 'tb' ? 'next' : 'goRight'));
+      default:
+        chrome = !chrome;
+    }
+  }
+
   // ---- commands ------------------------------------------------------------------------------------------------------
 
   Future<void> next() => link.run('next');
@@ -326,6 +348,7 @@ class ReaderController extends ChangeNotifier {
     style = s;
     notifyListeners();
     await memory.saveStyle(s);
+    unawaited(platform.keepAwake(s.keepAwake));
     await link.run('setStyle', [s.toEngine()]);
   }
 

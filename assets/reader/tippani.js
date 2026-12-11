@@ -41,6 +41,7 @@ const defaults = {
     bg: '#ffffff', fg: '#1b1b1b', link: '#1a5fb4',
     overrideColors: false,      // paint the book's own colours over with the theme's
     animated: true,
+    bold: false,                // a heavier weight for body text
     invert: false,              // dark-mode image inversion for black-on-transparent images
 }
 let style = { ...defaults }
@@ -57,6 +58,7 @@ const css = s => `
     }
     body { background: transparent !important; color: inherit !important; }
     a:any-link { color: ${s.link} !important; }
+    ${s.bold ? 'body, p, li, blockquote, dd, span { font-weight: 600 !important; }' : ''}
     ${s.fontFamily ? `html, body, p, li, blockquote, dd, div, span, h1, h2, h3, h4, h5, h6 { ${s.overrideFont ? 'font-family: ' + s.fontFamily + ' !important;' : ''} }
     html { font-family: ${s.fontFamily}; }` : ''}
     ${s.overrideColors ? `* { color: ${s.fg} !important; background-color: transparent !important; border-color: currentColor !important; }

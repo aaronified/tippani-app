@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Reader tap zones, bold reading and keep screen on: the reading settings choose where a tap turns the page (the sides, the sides
+  reversed, or top and bottom), a heavier weight for body text, and whether the screen stays on while you read.
 - Reader read aloud, translate and keep awake: Read aloud in the bottom bar speaks the page with the phone's own voice, turns the page
   and carries on until you press it again or the book ends; a selection has Read and Translate beside Note and Copy (Translate opens
   the phone's own translation app with the passage). The screen stays on while a book is open. Nothing leaves the phone except the text

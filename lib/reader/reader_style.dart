@@ -32,6 +32,9 @@ const readerFonts = <String, String>{
   'mono': '"Noto Sans Mono", monospace',
 };
 
+/// The ways a tap on the page can be shared between going back, going forward and opening the bars.
+const readerTapZones = ['lr', 'reversed', 'tb'];
+
 class ReaderStyle {
   const ReaderStyle({
     this.theme = 'paper',
@@ -48,6 +51,8 @@ class ReaderStyle {
     this.overrideColors = false,
     this.animated = true,
     this.keepAwake = true,
+    this.bold = false,
+    this.tapZones = 'lr',
   });
 
   final String theme;
@@ -64,6 +69,12 @@ class ReaderStyle {
   final bool overrideColors;
   final bool animated;
   final bool keepAwake;
+
+  /// A heavier weight for body text, easier to read on a dim or low-contrast screen.
+  final bool bold;
+
+  /// Which parts of the page turn it: `lr` (left back, right forward), `reversed`, or `tb` (top back, bottom forward).
+  final String tapZones;
 
   ReaderTheme get colours => ReaderTheme.byId(theme);
 
@@ -82,6 +93,8 @@ class ReaderStyle {
     bool? overrideColors,
     bool? animated,
     bool? keepAwake,
+    bool? bold,
+    String? tapZones,
   }) => ReaderStyle(
     theme: theme ?? this.theme,
     fontSize: fontSize ?? this.fontSize,
@@ -97,6 +110,8 @@ class ReaderStyle {
     overrideColors: overrideColors ?? this.overrideColors,
     animated: animated ?? this.animated,
     keepAwake: keepAwake ?? this.keepAwake,
+    bold: bold ?? this.bold,
+    tapZones: tapZones ?? this.tapZones,
   );
 
   /// What the engine's `setStyle` takes.
@@ -118,6 +133,7 @@ class ReaderStyle {
       'link': c.link,
       'overrideColors': overrideColors,
       'animated': animated,
+      'bold': bold,
     };
   }
 
@@ -136,6 +152,8 @@ class ReaderStyle {
     'overrideColors': overrideColors,
     'animated': animated,
     'keepAwake': keepAwake,
+    'bold': bold,
+    'tapZones': tapZones,
   };
 
   String encode() => jsonEncode(toJson());
@@ -165,6 +183,10 @@ class ReaderStyle {
         overrideColors: b('overrideColors', false),
         animated: b('animated', true),
         keepAwake: b('keepAwake', true),
+        bold: b('bold', false),
+        tapZones: readerTapZones.contains(j['tapZones'])
+            ? j['tapZones'] as String
+            : 'lr',
       );
     } on Object {
       return const ReaderStyle();
