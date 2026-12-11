@@ -124,6 +124,51 @@ class ReaderMemory {
     return null;
   }
 
+  static const _presetsKey = 'reader.presets';
+
+  /// The looks the reader named and kept (a theme, size, font, spacing together), in the order they were made.
+  List<({String name, ReaderStyle style})> presets() {
+    final v = _prefs.getString(_presetsKey);
+    if (v == null) return const [];
+    try {
+      final j = jsonDecode(v);
+      if (j is! List) return const [];
+      return [
+        for (final e in j)
+          if (e is Map && e['name'] is String && e['style'] is Map)
+            (
+              name: e['name'] as String,
+              style: ReaderStyle.decode(jsonEncode(e['style'])),
+            ),
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// Keeps [style] as [name]; a preset of that name is replaced.
+  Future<void> savePreset(String name, ReaderStyle style) {
+    final next = [
+      for (final p in presets())
+        if (p.name != name) p,
+      (name: name, style: style),
+    ];
+    return _writePresets(next);
+  }
+
+  Future<void> deletePreset(String name) => _writePresets([
+    for (final p in presets())
+      if (p.name != name) p,
+  ]);
+
+  Future<void> _writePresets(List<({String name, ReaderStyle style})> l) =>
+      _prefs.setString(
+        _presetsKey,
+        jsonEncode([
+          for (final p in l) {'name': p.name, 'style': p.style.toJson()},
+        ]),
+      );
+
   Future<void> savePosition(String book, ReaderPlace p, {DateTime? at}) =>
       _prefs.setString(
         _posKey(book),

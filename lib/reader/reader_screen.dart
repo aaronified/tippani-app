@@ -1255,6 +1255,36 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     };
   }
 
+  Future<void> _savePreset() async {
+    final c = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('app.reader.preset_save')),
+        content: TextField(
+          key: const ValueKey('preset-name'),
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('app.reader.cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('preset-name-save'),
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(ctx.tr('app.reader.save')),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    await widget.c.memory.savePreset(name, s);
+    if (mounted) setState(() {});
+  }
+
   Widget _heading(String token) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
     child: Text(
@@ -1278,9 +1308,36 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final presets = widget.c.memory.presets();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
+        _heading('app.reader.presets'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final p in presets)
+              InputChip(
+                key: ValueKey('preset-${p.name}'),
+                label: Text(p.name),
+                onPressed: () => _set(p.style),
+                onDeleted: () async {
+                  await widget.c.memory.deletePreset(p.name);
+                  if (mounted) setState(() {});
+                },
+                deleteButtonTooltipMessage: context.tr(
+                  'app.reader.preset_delete',
+                ),
+              ),
+            ActionChip(
+              key: const ValueKey('preset-save'),
+              avatar: const Icon(Ti.plus, size: 18),
+              label: Text(context.tr('app.reader.preset_save')),
+              onPressed: _savePreset,
+            ),
+          ],
+        ),
         _heading('app.reader.section_theme'),
         Wrap(
           alignment: WrapAlignment.spaceBetween,

@@ -2308,3 +2308,6 @@ app.reader.bookmark_name = Name this bookmark
 app.reader.bookmarks = Bookmarks
 app.reader.chapters = Chapters
 app.reader.bookmarks_none = No bookmarks yet. Tap the bookmark at the top of a page to keep it.
+app.reader.presets = Saved looks
+app.reader.preset_save = Save this look
+app.reader.preset_delete = Delete this look

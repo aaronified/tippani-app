@@ -2305,3 +2305,6 @@ app.reader.bookmark_name = বুকমার্কের নাম দিন
 app.reader.bookmarks = বুকমার্ক
 app.reader.chapters = অধ্যায়
 app.reader.bookmarks_none = এখনও কোনো বুকমার্ক নেই। রাখতে পাতার উপরের বুকমার্কে চাপ দিন।
+app.reader.presets = সংরক্ষিত রূপ
+app.reader.preset_save = এই রূপ সংরক্ষণ করুন
+app.reader.preset_delete = এই রূপ মুছুন

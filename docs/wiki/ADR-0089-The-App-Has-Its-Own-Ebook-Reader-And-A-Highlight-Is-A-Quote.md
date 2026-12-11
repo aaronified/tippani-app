@@ -30,3 +30,7 @@ Tested in `test_js/reader/` (a hold selects, a drag extends, a handle moves an e
 ## Amendment: read aloud, translate and a screen that stays on (11 December 2026)
 
 The owner: *"Plug the gaps compared to Readest. Translation and read aloud will be phone's native services."* So neither is built into the app. **Read aloud** asks the page for the text in view (`pageText`, answered as a `page-text` message, with a line break where a heading or paragraph ends so a voice does not say "HarbourThe"), speaks it through the phone's text-to-speech service (the same `Speaker` the quote screens use), turns the page and asks again, until it is pressed again or a page repeats (the last one). **Translate** hands the selected passage to Android's text-processing intent, the door the system text menu uses, so the phone's own translation app opens; the app sends nothing itself. **Keep awake** is the window's keep-screen-on flag while a reader is open. Not built here: foliate's own `tts.js` (sentence highlighting while reading), which is the next step for read aloud.
+
+## Amendment: saved looks (11 December 2026)
+
+From Kobalt's text presets. The reading settings begin with **Saved looks**: *Save this look* names the current theme, size, font, spacing and switches, a chip applies it in one press, and its cross deletes it. They are kept on the phone (`ReaderMemory`, one list of name and style); a look that names a font the phone no longer has falls back to the book's own, as any style does. Not synced to the server: nothing else about the reader's style is.

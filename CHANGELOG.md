@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Saved looks: the reader's settings start with your own named looks (theme, size, font, spacing); save the current one, apply it in
+  one press, delete it.
 - Bookmarks: the bookmark at the top of the reader marks the page, the Contents sheet lists them beside the chapters (rename or remove
   one there), and they are kept on the server for every phone and the web.
 - Reading place across devices: opening a book where another phone or the web is further on offers "Continue from Tablet at 70%?"; a page you
