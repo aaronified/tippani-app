@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-11
+
 ### Added
 
 - Book files download: a book held in Grimmory shows a tile for each file type it has (EPUB, PDF, MOBI and so on) on its page. Press a
