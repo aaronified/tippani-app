@@ -6,6 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../library/book_files.dart';
+import '../dictionary/dictionary_service.dart';
+import '../dictionary/pack_downloads.dart';
+import '../dictionary/saved_words.dart';
+import '../reader/font_library.dart';
 
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
@@ -511,6 +515,23 @@ class Harness {
     controller.preferences.addListener(follow);
     follow();
     player.refresh();
+    // the fonts the reader has added, kept on the server and mirrored here (ADR-0093)
+    FontLibrary.instance = FontLibrary(
+      api: controller.authedClient,
+      folder: () async =>
+          Directory('${(await getApplicationSupportDirectory()).path}/fonts'),
+    );
+    // the dictionary and the words the reader kept from it (ADR-0094)
+    final supportDir = getApplicationSupportDirectory();
+    DictionaryService.instance = DictionaryService(
+      downloads: PackDownloads(
+        folder: () async =>
+            Directory('${(await supportDir).path}/dictionaries'),
+      ),
+    );
+    SavedWords.instance = SavedWords(
+      file: () async => File('${(await supportDir).path}/saved_words.json'),
+    );
     return Harness(
       abs: abs,
       listen: ListenKit(

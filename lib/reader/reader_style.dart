@@ -30,7 +30,35 @@ const readerFonts = <String, String>{
   'serif': 'Georgia, "Noto Serif", serif',
   'sans': '"Noto Sans", Roboto, sans-serif',
   'mono': '"Noto Sans Mono", monospace',
+  'libron': 'Libron, Georgia, serif',
+  'atkinson': '"Atkinson Hyperlegible", "Noto Sans", sans-serif',
+  'literata': 'Literata, Georgia, serif',
 };
+
+/// The faces that come with the app, by the key above: the Flutter family name each is registered under in pubspec.yaml,
+/// and the name printed for it. Libron is by Nico Verbruggen, Atkinson Hyperlegible by the Braille Institute and Literata
+/// by TypeTogether, all under the SIL Open Font Licence (assets/reader/fonts/LICENSE.md).
+const readerBuiltInFonts = <String, String>{
+  'libron': 'Libron',
+  'atkinson': 'Atkinson Hyperlegible',
+  'literata': 'Literata',
+};
+
+/// The key a font the reader added is kept under: `f:` and its family.
+String userFontKey(String family) => 'f:$family';
+
+String? userFontFamily(String key) =>
+    key.startsWith('f:') && key.length > 2 ? key.substring(2) : null;
+
+/// The CSS the engine is given for a font key.
+String fontCss(String key) {
+  final user = userFontFamily(key);
+  if (user != null) {
+    final clean = user.replaceAll(RegExp(r'["\\]'), '');
+    return '"$clean", serif';
+  }
+  return readerFonts[key] ?? '';
+}
 
 /// The ways a tap on the page can be shared between going back, going forward and opening the bars.
 const readerTapZones = ['lr', 'reversed', 'tb'];
@@ -121,7 +149,7 @@ class ReaderStyle {
       'flow': scrolled ? 'scrolled' : 'paginated',
       'fontSize': fontSize,
       'lineHeight': lineHeight,
-      'fontFamily': readerFonts[font] ?? '',
+      'fontFamily': fontCss(font),
       'overrideFont': overrideFont && font != 'book',
       'justify': justify,
       'hyphenate': hyphenate,
@@ -171,7 +199,11 @@ class ReaderStyle {
       return ReaderStyle(
         theme: ReaderTheme.byId(j['theme'] as String?).id,
         fontSize: n('fontSize', 18, 10, 48),
-        font: readerFonts.containsKey(font) ? font as String : 'book',
+        font:
+            font is String &&
+                (readerFonts.containsKey(font) || userFontFamily(font) != null)
+            ? font
+            : 'book',
         overrideFont: b('overrideFont', false),
         lineHeight: n('lineHeight', 1.5, 1.0, 2.4),
         margin: n('margin', 24, 0, 96),

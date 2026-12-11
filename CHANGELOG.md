@@ -9,6 +9,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Dictionary: select a word in a book and press Define for its meaning, pronunciation, examples and origin in the book's language, and tap any
+  word in a meaning to follow it. Other languages are looked up on Wiktionary while you are online, or downloaded once (Settings > Dictionaries)
+  to work offline. A star keeps a word, with its meaning, in Settings > Saved words, where you add a note of your own.
+- Fonts: Libron, Atkinson Hyperlegible and Literata come with the app, and any font you add (Settings > Fonts, or on the web) is on the
+  server and every phone. The reader's font list prints each name in its own typeface and names the book's own font ("Book's own · Garamond").
 - Reader tap zones, bold reading and keep screen on: the reading settings choose where a tap turns the page (the sides, the sides
   reversed, or top and bottom), a heavier weight for body text, and whether the screen stays on while you read.
 - Reader read aloud, translate and keep awake: Read aloud in the bottom bar speaks the page with the phone's own voice, turns the page

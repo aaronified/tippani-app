@@ -165,6 +165,21 @@ class ReaderController extends ChangeNotifier {
   final void Function(String href)? onExternalLink;
 
   ReaderStyle style;
+
+  /// The `@font-face` rules for the reader's own fonts, set by the screen from the font library and the loopback's address.
+  List<Map<String, Object?>> faces = const [];
+
+  /// The typeface the book itself asks for, when the page has said ("Garamond"); empty when it has not.
+  String bookFont = '';
+
+  Map<String, Object?> _engineStyle() => {...style.toEngine(), 'faces': faces};
+
+  /// Sends the reader's fonts to the page, which draws them from then on.
+  Future<void> setFaces(List<Map<String, Object?>> next) async {
+    faces = next;
+    await link.run('setStyle', [_engineStyle()]);
+  }
+
   ReaderPhase phase = ReaderPhase.loading;
   String error = '';
   String title = '';
@@ -198,7 +213,7 @@ class ReaderController extends ChangeNotifier {
         'url': url,
         'name': name,
         'lastCFI': saved?.cfi,
-        'style': style.toEngine(),
+        'style': _engineStyle(),
       },
     ]);
   }
@@ -236,6 +251,8 @@ class ReaderController extends ChangeNotifier {
         final p = ReaderPlace.fromMessage(m);
         if (p == null) return;
         place = p;
+        final bf = m['bookFont'];
+        if (bf is String && bf.isNotEmpty) bookFont = bf;
         selection = null;
         _saver?.cancel();
         _saver = Timer(const Duration(milliseconds: 600), () {
@@ -359,7 +376,7 @@ class ReaderController extends ChangeNotifier {
     notifyListeners();
     await memory.saveStyle(s);
     unawaited(platform.keepAwake(s.keepAwake));
-    await link.run('setStyle', [s.toEngine()]);
+    await link.run('setStyle', [_engineStyle()]);
   }
 
   Future<void> search(

@@ -91,6 +91,7 @@ flutter:
     # the book engine of the reader (foliate-js, MIT) and its page; a folder lists only its own files
     - assets/reader/
     - assets/reader/ui/
+    - assets/reader/fonts/
     - assets/reader/vendor/
     - assets/reader/vendor/pdfjs/
     - assets/reader/vendor/pdfjs/cmaps/
@@ -116,6 +117,38 @@ flutter:
     - family: TablerFilled
       fonts:
         - asset: assets/fonts/tabler/TablerFilled.ttf
+    # the three faces that come with the app (assets/reader/fonts/LICENSE.md), drawn by the app's own screens and served to
+    # the reader's page from the same files
+    - family: Libron
+      fonts:
+        - asset: assets/reader/fonts/libron-400-normal.ttf
+        - asset: assets/reader/fonts/libron-400-italic.ttf
+          style: italic
+        - asset: assets/reader/fonts/libron-700-normal.ttf
+          weight: 700
+        - asset: assets/reader/fonts/libron-700-italic.ttf
+          weight: 700
+          style: italic
+    - family: Atkinson Hyperlegible
+      fonts:
+        - asset: assets/reader/fonts/atkinson-hyperlegible-400-normal.ttf
+        - asset: assets/reader/fonts/atkinson-hyperlegible-400-italic.ttf
+          style: italic
+        - asset: assets/reader/fonts/atkinson-hyperlegible-700-normal.ttf
+          weight: 700
+        - asset: assets/reader/fonts/atkinson-hyperlegible-700-italic.ttf
+          weight: 700
+          style: italic
+    - family: Literata
+      fonts:
+        - asset: assets/reader/fonts/literata-400-normal.ttf
+        - asset: assets/reader/fonts/literata-400-italic.ttf
+          style: italic
+        - asset: assets/reader/fonts/literata-700-normal.ttf
+          weight: 700
+        - asset: assets/reader/fonts/literata-700-italic.ttf
+          weight: 700
+          style: italic
     - family: Newsreader
       fonts:
         - asset: assets/fonts/share/Newsreader.ttf

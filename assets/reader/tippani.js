@@ -46,8 +46,15 @@ const defaults = {
 }
 let style = { ...defaults }
 
+// The faces that come with the app (assets/reader/fonts), and the reader's own, as @font-face rules over the loopback
+const BUILTIN_FACES = [['Libron', 'libron'], ['Atkinson Hyperlegible', 'atkinson-hyperlegible'], ['Literata', 'literata']]
+const builtinFaces = () => BUILTIN_FACES.flatMap(([family, slug]) => [400, 700].flatMap(weight =>
+    ['normal', 'italic'].map(st => ({ family, style: st, weight, url: `${location.origin}/fonts/${slug}-${weight}-${st}.ttf` }))))
+const faceCss = f => `@font-face { font-family: "${String(f.family).replace(/["\\]/g, '')}"; font-style: ${f.style === 'italic' ? 'italic' : 'normal'}; font-weight: ${Number(f.weight) || 400}; src: url("${f.url}")${f.format === 'woff2' ? ' format("woff2")' : ''}; font-display: swap; }`
+
 const css = s => `
     @namespace epub "http://www.idpf.org/2007/ops";
+    ${[...builtinFaces(), ...(s.faces ?? [])].map(faceCss).join('\n    ')}
     html {
         color-scheme: ${isDark(s.bg) ? 'dark' : 'light'};
         ${s.fontSize ? `font-size: ${s.fontSize}px !important;` : ''}
@@ -315,12 +322,13 @@ const reader = {
         view.addEventListener('relocate', e => {
             const d = e.detail
             seen = d.range ?? null
+            noteBookFont()
             dropSelection(false)
             send({
                 type: 'relocate', fraction: d.fraction, cfi: d.cfi,
                 current: d.location?.current, total: d.location?.total,
                 tocLabel: d.tocItem?.label ?? '', tocHref: d.tocItem?.href ?? '',
-                page: d.pageItem?.label ?? null,
+                page: d.pageItem?.label ?? null, bookFont,
                 atStart: d.fraction <= 0.0001, atEnd: d.fraction >= 0.9999,
             })
         })
@@ -449,6 +457,18 @@ const textOf = range => {
         parts.push(t)
     }
     return parts.join('').replace(/[ \t\r\f]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n+/g, '\n').trim()
+}
+let bookFont = ''
+// The typeface the book itself asks for, named for the font list ("Book's own · Garamond"). Read only while the reader's own
+// choice is not painted over it, or it would name that choice.
+const noteBookFont = () => {
+    if (style.fontFamily) return
+    try {
+        const c = view?.renderer?.getContents?.()?.[0]
+        const f = c?.doc?.defaultView?.getComputedStyle(c.doc.body).fontFamily ?? ''
+        const first = f.split(',')[0].trim().replace(/^["']|["']$/g, '')
+        bookFont = /^(serif|sans-serif|monospace|system-ui|cursive|fantasy)$/i.test(first) ? '' : first
+    } catch (e) { /* the name is a nicety */ }
 }
 let searchRun = 0
 let seen = null // the range of the page in view, as the last relocate gave it
