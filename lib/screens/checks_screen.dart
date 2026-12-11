@@ -12,6 +12,7 @@ import '../sync/auto_sync.dart';
 import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
 import 'duplicates_tab.dart';
+import 'series_tab.dart';
 import 'listen/bookmarks_waiting_row.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
@@ -45,6 +46,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
   int _pending = 0;
   CheckCounts _counts = const CheckCounts();
   int _duplicates = 0;
+  int _series = 0;
 
   bool get _server => widget.imports?.available == true;
 
@@ -64,6 +66,8 @@ class _ChecksScreenState extends State<ChecksScreen> {
     if (lib != null) {
       final n = await countDuplicates(lib, ListenScope.of(context)?.editions);
       if (mounted) setState(() => _duplicates = n);
+      final sn = await countSeriesSuggestions(lib);
+      if (mounted) setState(() => _series = sn);
     }
     try {
       if (_server) {
@@ -130,6 +134,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
       tabs.add((
         _tab(context.tr('app.duplicates.tab'), _duplicates),
         DuplicatesTab(library: lib, onChanged: _refreshCounts),
+      ));
+      tabs.add((
+        _tab(context.tr('app.series.tab'), _series),
+        SeriesTab(library: lib, onChanged: _refreshCounts),
       ));
     }
     return DefaultTabController(

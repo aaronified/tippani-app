@@ -25,6 +25,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
   button and how many works it gives. The Filters button opens the full sheet, now with the count in large type, a chip for each
   choice and two buttons at the foot.
 - More ways to group: Era and Series join Author, Decade, Status, Genre and Language, and a book with two authors is under each.
+- Series suggestions: Checks has a Series tab that finds books by one author whose titles open with the same name, and offers them as a
+  series. Accept numbers them in order on the server and on the phone; nothing changes before that, and you can leave a book out,
+  rename the series, or say it is not one.
 
 ### Changed
 

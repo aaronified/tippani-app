@@ -15,6 +15,6 @@ Source of truth: this wiki page.
 
 **Not wanted.** Stacking by Publisher and by File type, which the mockup also drew. The owner, 11 December 2026: "Stack by Publisher and by File type: not needed."
 
-**Not built.** The series suggestion in Checks is its own change. Authors written "Last, First" and joined with commas are not split.
+**Not built.** Authors written "Last, First" and joined with commas are not split.
 
 **Tests.** `test/library/work_filter_dropdown_test.dart`: a dock button opens its one filter with no sheet header, the Filters button opens everything with the live count and chips, an author credit of two names files under both, and Era and Series group as named. Mutation-checked: making the credit one name, and making the dropdown draw the sheet's header, each fail a test.
