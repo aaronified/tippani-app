@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../detail/anchored_popup.dart';
 import '../library/models.dart';
 import '../library/work_filters.dart';
 import '../library/work_rating.dart';
@@ -64,7 +65,7 @@ String _stateLabel(BuildContext c, WorkState s, {required bool catalogue}) =>
       WorkState.abandoned => c.tr('app.filters.state_abandoned'),
     };
 
-String _eraLabel(BuildContext c, WorkEra e) => switch (e) {
+String eraLabel(BuildContext c, WorkEra e) => switch (e) {
   WorkEra.ancient => c.tr('app.filters.era_ancient'),
   WorkEra.medieval => c.tr('app.filters.era_medieval'),
   WorkEra.earlyModern => c.tr('app.filters.era_early_modern'),
@@ -224,8 +225,9 @@ class WorkFilterDock extends StatelessWidget {
   final bool catalogue;
   final WorkFilters filters;
 
-  /// Opens the sheet, at [facet] when it is given.
-  final void Function(WorkFacet? facet) onOpen;
+  /// Opens the sheet when [facet] is null (the Filters button) and a dropdown of that one filter, under [anchor], when it
+  /// is given.
+  final void Function(BuildContext anchor, WorkFacet? facet) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -239,14 +241,14 @@ class WorkFilterDock extends StatelessWidget {
             icon: Ti.filter,
             label: context.tr('app.filters.dock_filters'),
             count: filters.choices,
-            onTap: () => onOpen(null),
+            onTap: (c) => onOpen(c, null),
           ),
           for (final f in facetsOf(catalogue: catalogue))
             _DockButton(
               key: ValueKey('works-dock-${f.name}'),
               label: _facetTitle(context, f, catalogue: catalogue),
               count: _choicesIn(filters, f),
-              onTap: () => onOpen(f),
+              onTap: (c) => onOpen(c, f),
             ),
         ],
       ),
@@ -265,62 +267,137 @@ class _DockButton extends StatelessWidget {
 
   final String label;
   final int count;
-  final VoidCallback onTap;
+  final void Function(BuildContext anchor) onTap;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final on = count > 0;
-    return Material(
-      color: on ? scheme.secondaryContainer : Colors.transparent,
-      shape: StadiumBorder(
-        side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                if (icon != null) Icon(icon, size: IconSizes.inline),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: on ? scheme.onSecondaryContainer : scheme.onSurface,
+    return Builder(
+      builder: (anchor) => Material(
+        color: on ? scheme.secondaryContainer : Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => onTap(anchor),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (icon != null) Icon(icon, size: IconSizes.inline),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: on
+                          ? scheme.onSecondaryContainer
+                          : scheme.onSurface,
+                    ),
                   ),
-                ),
-                if (on)
-                  Container(
-                    key: const ValueKey('dock-badge'),
-                    constraints: const BoxConstraints(minWidth: 18),
-                    height: 18,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$count',
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: scheme.onPrimary),
-                    ),
-                  )
-                else if (icon == null)
-                  const Icon(Ti.chevronDown, size: IconSizes.inline),
-              ],
+                  if (on)
+                    Container(
+                      key: const ValueKey('dock-badge'),
+                      constraints: const BoxConstraints(minWidth: 18),
+                      height: 18,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$count',
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: scheme.onPrimary),
+                      ),
+                    )
+                  else if (icon == null)
+                    const Icon(Ti.chevronDown, size: IconSizes.inline),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A chip for each choice made; its cross drops that one choice. [keyPrefix] tells one set of chips from another on
+/// screen at once (the strip behind a sheet, and the sheet's own).
+List<Widget> workFilterChips(
+  BuildContext context,
+  bool catalogue,
+  WorkFilters filters,
+  ValueChanged<WorkFilters> onChanged, {
+  String keyPrefix = 'works-chip',
+}) {
+  Widget chip(String key, String label, WorkFilters without) => InputChip(
+    key: ValueKey('$keyPrefix-$key'),
+    label: Text(label),
+    visualDensity: VisualDensity.compact,
+    onDeleted: () => onChanged(without),
+    deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+    deleteButtonTooltipMessage: context.tr('app.filters.remove_one'),
+  );
+  return [
+    for (final v in filters.forms)
+      chip('form-${v.name}', _formLabel(context, v), filters.toggleForm(v)),
+    for (final v in filters.kinds)
+      chip('kind-${v.name}', workKindLabel(v), filters.toggleKind(v)),
+    for (final v in filters.states)
+      chip(
+        'state-${v.name}',
+        _stateLabel(context, v, catalogue: catalogue),
+        filters.toggleState(v),
+      ),
+    for (final v in filters.eras)
+      chip('era-${v.name}', eraLabel(context, v), filters.toggleEra(v)),
+    if (filters.rating != WorkRatingFloor.any)
+      chip(
+        'rating',
+        filters.ratingScope == RatingScope.any
+            ? _ratingLabel(context, filters.rating)
+            : context.tr('app.filters.rating_scoped', {
+                'scope': _scopeLabel(context, filters.ratingScope),
+                'rating': _ratingLabel(context, filters.rating),
+              }),
+        filters.copyWith(rating: WorkRatingFloor.any),
+      ),
+  ];
+}
+
+/// The choices made, as chips that wrap; see [workFilterChips].
+class WorkFilterChips extends StatelessWidget {
+  const WorkFilterChips({
+    super.key,
+    required this.catalogue,
+    required this.filters,
+    required this.onChanged,
+  });
+
+  final bool catalogue;
+  final WorkFilters filters;
+  final ValueChanged<WorkFilters> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: workFilterChips(
+      context,
+      catalogue,
+      filters,
+      onChanged,
+      keyPrefix: 'sheet-chip',
+    ),
+  );
 }
 
 /// How many works are shown, a chip for each choice made (press its cross to drop it), and Clear all. It is on the
@@ -343,14 +420,6 @@ class WorkFilterStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget chip(String key, String label, WorkFilters without) => InputChip(
-      key: ValueKey('works-chip-$key'),
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
-      onDeleted: () => onChanged(without),
-      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-      deleteButtonTooltipMessage: context.tr('app.filters.remove_one'),
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
       child: Wrap(
@@ -370,33 +439,7 @@ class WorkFilterStrip extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          for (final v in filters.forms)
-            chip(
-              'form-${v.name}',
-              _formLabel(context, v),
-              filters.toggleForm(v),
-            ),
-          for (final v in filters.kinds)
-            chip('kind-${v.name}', workKindLabel(v), filters.toggleKind(v)),
-          for (final v in filters.states)
-            chip(
-              'state-${v.name}',
-              _stateLabel(context, v, catalogue: catalogue),
-              filters.toggleState(v),
-            ),
-          for (final v in filters.eras)
-            chip('era-${v.name}', _eraLabel(context, v), filters.toggleEra(v)),
-          if (filters.rating != WorkRatingFloor.any)
-            chip(
-              'rating',
-              filters.ratingScope == RatingScope.any
-                  ? _ratingLabel(context, filters.rating)
-                  : context.tr('app.filters.rating_scoped', {
-                      'scope': _scopeLabel(context, filters.ratingScope),
-                      'rating': _ratingLabel(context, filters.rating),
-                    }),
-              filters.copyWith(rating: WorkRatingFloor.any),
-            ),
+          ...workFilterChips(context, catalogue, filters, onChanged),
           if (!filters.isEmpty)
             TextButton(
               key: const ValueKey('works-clear'),
@@ -434,6 +477,34 @@ Future<void> showWorkFilterSheet(
   ),
 );
 
+/// One filter as a dropdown under its button on the dock: its choices, Clear, and the button that says how many works it
+/// gives. The press changes the screen behind at once, as in the sheet.
+Future<void> showWorkFilterDropdown(
+  BuildContext anchor, {
+  required List<Work> works,
+  required WorkFormSets sets,
+  required WorkFilters filters,
+  required bool catalogue,
+  required ValueChanged<WorkFilters> onChanged,
+  required WorkFacet facet,
+}) => showAnchoredPopup<void>(
+  anchor,
+  width: 340,
+  builder: (_) => Material(
+    elevation: 6,
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: WorkFilterSheet(
+      works: works,
+      sets: sets,
+      initial: filters,
+      catalogue: catalogue,
+      onChanged: onChanged,
+      only: facet,
+    ),
+  ),
+);
+
 /// The filters as one sheet; see [showWorkFilterSheet].
 class WorkFilterSheet extends StatefulWidget {
   const WorkFilterSheet({
@@ -444,6 +515,7 @@ class WorkFilterSheet extends StatefulWidget {
     required this.catalogue,
     required this.onChanged,
     this.focus,
+    this.only,
   });
 
   final List<Work> works;
@@ -452,6 +524,9 @@ class WorkFilterSheet extends StatefulWidget {
   final bool catalogue;
   final ValueChanged<WorkFilters> onChanged;
   final WorkFacet? focus;
+
+  /// Draws this one filter, as a dropdown does, instead of all of them.
+  final WorkFacet? only;
 
   @override
   State<WorkFilterSheet> createState() => _WorkFilterSheetState();
@@ -495,8 +570,70 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
     final theme = Theme.of(context);
     final counts = _counts;
     final catalogue = widget.catalogue;
-    final facets = facetsOf(catalogue: catalogue);
+    final only = widget.only;
+    final facets = only != null ? [only] : facetsOf(catalogue: catalogue);
     final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final total = widget.works.length;
+    final scheme = theme.colorScheme;
+
+    Widget footer() => Container(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        only != null ? 12 : 20,
+        12,
+        only != null ? 12 : 20,
+        only != null ? 12 : 16,
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          OutlinedButton(
+            key: const ValueKey('filter-clear'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(88, 48),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: _f.isEmpty ? null : () => _set(WorkFilters.none),
+            child: Text(context.tr('app.filters.clear')),
+          ),
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: FilledButton(
+                key: const ValueKey('filter-show'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  trn('app.filters.show', counts.kept),
+                  key: const ValueKey('filter-show-text'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (only != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: KeyedSubtree(
+                key: _keys[only],
+                child: _section(context, only, counts, heading: true),
+              ),
+            ),
+          ),
+          footer(),
+        ],
+      );
+    }
+
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.88,
@@ -506,62 +643,97 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
-              child: Row(
+            // the header: what the filters give now, in large type, and each one set as a chip that drops it
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: scheme.outlineVariant),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
                 children: [
-                  Expanded(
-                    child: Text(
-                      context.tr('app.filters.sheet_title'),
-                      style: theme.textTheme.titleLarge,
+                  Text(
+                    context.tr('app.filters.sheet_title'),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        '${counts.kept}',
+                        key: const ValueKey('filter-count'),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        context.tr('app.filters.of_total', {'total': total}),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!_f.isEmpty)
+                    WorkFilterChips(
+                      catalogue: catalogue,
+                      filters: _f,
+                      onChanged: _set,
                     ),
-                  ),
-                  TextButton(
-                    key: const ValueKey('filter-clear'),
-                    onPressed: _f.isEmpty ? null : () => _set(WorkFilters.none),
-                    child: Text(context.tr('app.filters.clear')),
-                  ),
                 ],
               ),
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 18,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final f in facets)
-                      KeyedSubtree(
-                        key: _keys[f],
-                        child: _section(context, f, counts),
+                    for (var i = 0; i < facets.length; i++)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          border: i == 0
+                              ? null
+                              : Border(
+                                  top: BorderSide(color: scheme.outlineVariant),
+                                ),
+                        ),
+                        child: KeyedSubtree(
+                          key: _keys[facets[i]],
+                          child: _section(
+                            context,
+                            facets[i],
+                            counts,
+                            heading: true,
+                          ),
+                        ),
                       ),
                   ],
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  key: const ValueKey('filter-show'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    trn('app.filters.show', counts.kept),
-                    key: const ValueKey('filter-show-text'),
-                  ),
-                ),
-              ),
-            ),
+            footer(),
           ],
         ),
       ),
     );
   }
 
-  Widget _section(BuildContext context, WorkFacet facet, WorkTally t) {
+  Widget _section(
+    BuildContext context,
+    WorkFacet facet,
+    WorkTally t, {
+    bool heading = true,
+  }) {
     final theme = Theme.of(context);
     final catalogue = widget.catalogue;
     Widget option({
@@ -694,15 +866,31 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: 10,
       children: [
-        Text(
-          _facetTitle(context, facet, catalogue: catalogue).toUpperCase(),
-          style: theme.textTheme.labelMedium?.copyWith(
-            letterSpacing: 1.1,
-            color: theme.colorScheme.onSurfaceVariant,
+        if (heading)
+          Row(
+            spacing: 8,
+            children: [
+              Icon(
+                switch (facet) {
+                  WorkFacet.form || WorkFacet.kind => Ti.fileText,
+                  WorkFacet.state => Ti.clock,
+                  WorkFacet.era => Ti.calendar,
+                  WorkFacet.rating => Ti.star,
+                },
+                size: IconSizes.inline,
+                color: theme.colorScheme.primary,
+              ),
+              Text(
+                _facetTitle(context, facet, catalogue: catalogue).toUpperCase(),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  letterSpacing: 1.1,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        ),
         body,
       ],
     );
@@ -740,7 +928,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
                   button: true,
                   selected: _f.eras.contains(e),
                   label:
-                      '${_eraLabel(context, e)}, ${_eraRange(context, e)}, ${t.eras[e] ?? 0}',
+                      '${eraLabel(context, e)}, ${_eraRange(context, e)}, ${t.eras[e] ?? 0}',
                   child: InkWell(
                     key: ValueKey('filter-era-${e.name}'),
                     borderRadius: BorderRadius.circular(8),
@@ -788,7 +976,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              _eraLabel(context, e),
+                              eraLabel(context, e),
                               textAlign: TextAlign.center,
                               maxLines: 2,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -813,7 +1001,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
             key: const ValueKey('filter-era-noYear'),
             selected: _f.eras.contains(WorkEra.noYear),
             showCheckmark: false,
-            label: Text('${_eraLabel(context, WorkEra.noYear)}  $none'),
+            label: Text('${eraLabel(context, WorkEra.noYear)}  $none'),
             onSelected: (_) => _set(_f.toggleEra(WorkEra.noYear)),
           ),
       ],

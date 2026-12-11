@@ -120,3 +120,4 @@ a decision that changes gets a new page that says which it refines, and the old 
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
 - [ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md): The app has its own ebook reader, and a highlight is a quote
+- [ADR-0090](ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md): Each filter button opens its own dropdown, the Filters sheet is redrawn, and a shelf can be stacked by more

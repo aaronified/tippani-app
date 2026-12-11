@@ -21,6 +21,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
   contents or search, and set the theme, text size, spacing, margins and font. Select a passage and press a colour to keep it as a
   quote of the book; it is drawn again whenever you open the book. Reading position is remembered for each book.
 
+- Filters in a dropdown: File type, Status, Era and Rating each open a small menu under their button with only that filter, a Clear
+  button and how many works it gives. The Filters button opens the full sheet, now with the count in large type, a chip for each
+  choice and two buttons at the foot.
+- More ways to group: Era and Series join Author, Decade, Status, Genre and Language, and a book with two authors is under each.
+
 ### Changed
 
 - The "Well rated, unread" chip is built on the sites' rating (4.0 and up, not started), so it finds books nobody has rated yet

@@ -43,6 +43,8 @@ enum WorkGroup {
   none('app.works_view.no_grouping'),
   creator('app.works_view.author_or_maker'),
   decade('Decade'),
+  era('Era'),
+  series('Series'),
   status('app.works_view.where_i_am_with_it'),
   genre('Genre'),
   language('Language');
@@ -141,6 +143,17 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
   return [for (final k in keyed) k.work];
 }
 
+/// The people a credit line names, one each: "Terry Pratchett & Neil Gaiman" is two, and a blank line is one empty name
+/// (a work with no maker).
+List<String> authorsOf(String credit) {
+  final out = <String>[];
+  for (final n in credit.split(RegExp(r'\s*(?:;|&|\band\b)\s*'))) {
+    final t = n.trim();
+    if (t.isNotEmpty && !out.contains(t)) out.add(t);
+  }
+  return out.isEmpty ? [''] : out;
+}
+
 typedef _Keyed = ({Work work, String title, String creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
@@ -151,21 +164,26 @@ List<WorkGroupRows> groupWorks(
   required String Function(String key) labelOf,
 }) {
   if (group == WorkGroup.none) return [WorkGroupRows('', works)];
-  final keyOf = switch (group) {
-    WorkGroup.creator => (Work w) => w.creator.trim(),
-    WorkGroup.decade => (
-      Work w,
-    ) => w.year == null ? '' : '${w.year! ~/ 10 * 10}',
-    WorkGroup.status => (Work w) => w.details.status,
-    WorkGroup.genre => (
-      Work w,
-    ) => w.details.genres.isEmpty ? '' : w.details.genres.first,
-    WorkGroup.language => (Work w) => w.language.trim(),
-    WorkGroup.none => (Work w) => '',
+  // a work with several authors is in a group for each of them, so each author is there on their own
+  final keysOf = switch (group) {
+    WorkGroup.creator => (Work w) => authorsOf(w.creator),
+    WorkGroup.decade => (Work w) => [
+      w.year == null ? '' : '${w.year! ~/ 10 * 10}',
+    ],
+    WorkGroup.era => (Work w) => [eraOfYear(w.year).name],
+    WorkGroup.series => (Work w) => [seriesNameOf(w)],
+    WorkGroup.status => (Work w) => [w.details.status],
+    WorkGroup.genre => (Work w) => [
+      w.details.genres.isEmpty ? '' : w.details.genres.first,
+    ],
+    WorkGroup.language => (Work w) => [w.language.trim()],
+    WorkGroup.none => (Work w) => [''],
   };
   final by = <String, List<Work>>{};
   for (final w in works) {
-    by.putIfAbsent(keyOf(w), () => []).add(w);
+    for (final k in keysOf(w)) {
+      by.putIfAbsent(k, () => []).add(w);
+    }
   }
   final keys = by.keys.toList();
   int rank(String k) {
@@ -192,6 +210,13 @@ List<WorkGroupRows> groupWorks(
         if (b.isEmpty) return -1;
         return int.parse(b).compareTo(int.parse(a));
       });
+    case WorkGroup.era:
+      keys.sort(
+        (a, b) => WorkEra.values
+            .byName(a)
+            .index
+            .compareTo(WorkEra.values.byName(b).index),
+      );
     default:
       keys.sort((a, b) {
         if (a.isEmpty) return 1; // "unknown" last
@@ -535,15 +560,24 @@ class _WorksViewState extends State<WorksView> {
     _keep('filters', f.encode());
   }
 
-  void _openSheet(WorkFacet? facet) => showWorkFilterSheet(
-    context,
-    works: widget.works,
-    sets: _sets,
-    filters: _filters,
-    catalogue: _catalogue,
-    onChanged: _setFilters,
-    focus: facet,
-  );
+  void _openSheet(BuildContext anchor, WorkFacet? facet) => facet == null
+      ? showWorkFilterSheet(
+          context,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+        )
+      : showWorkFilterDropdown(
+          anchor,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+          facet: facet,
+        );
 
   String _heading(String key) {
     switch (_group) {
@@ -559,6 +593,10 @@ class _WorksViewState extends State<WorksView> {
             : '${key}s';
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
+      case WorkGroup.era:
+        return eraLabel(context, WorkEra.values.byName(key));
+      case WorkGroup.series:
+        return key.isEmpty ? context.tr('app.works_view.no_series') : key;
       case WorkGroup.genre:
         return key.isEmpty ? context.tr('common.group.no-genre.label') : key;
       case WorkGroup.language:

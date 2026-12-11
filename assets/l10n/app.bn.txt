@@ -1351,6 +1351,7 @@ app.work_read.translations = অনুবাদ
 
 # --- works_view ---
 app.works_view.author_or_maker = লেখক বা নির্মাতা
+app.works_view.no_series = কোনো সিরিজ নেই
 app.works_view.creator_unknown = রচয়িতা অজানা
 app.works_view.in_progress = চলছে
 app.works_view.language_unknown = ভাষা অজানা
@@ -2046,6 +2047,7 @@ app.filters.clear = মুছুন
 app.filters.clear_all = সব মুছুন
 app.filters.remove_one = এই ফিল্টারটি সরান
 app.filters.nothing_matches = এই ফিল্টারগুলোর সঙ্গে কোনো রচনা মেলেনি।
+app.filters.of_total = মোট {total}টির মধ্যে
 app.filters.show.one = {n}টি রচনা দেখান
 app.filters.show.other = {n}টি রচনা দেখান
 app.filters.facet_form = ফাইলের ধরন

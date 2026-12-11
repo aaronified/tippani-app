@@ -1354,6 +1354,7 @@ app.work_read.translations = Translations
 
 # --- works_view ---
 app.works_view.author_or_maker = Author or maker
+app.works_view.no_series = No series
 app.works_view.creator_unknown = Creator unknown
 app.works_view.in_progress = In progress
 app.works_view.language_unknown = Language unknown
@@ -2049,6 +2050,7 @@ app.filters.clear = Clear
 app.filters.clear_all = Clear all
 app.filters.remove_one = Remove this filter
 app.filters.nothing_matches = No works match these filters.
+app.filters.of_total = of {total} works
 app.filters.show.one = Show {n} work
 app.filters.show.other = Show {n} works
 app.filters.facet_form = File type
