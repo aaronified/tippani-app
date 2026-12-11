@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-11
+
 ### Added
 
 - Reader speed reading: a bolt in the bottom bar shows the page one word at a time in the middle of the screen, turning the page itself, at a pace (100 to 900 words a minute) you can change while it runs.
