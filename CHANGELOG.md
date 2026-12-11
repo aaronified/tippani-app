@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
+
 ## [0.20.1] - 2026-12-11
 
 ### Fixed
