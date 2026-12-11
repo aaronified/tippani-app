@@ -2308,3 +2308,5 @@ app.reader.bookmarks_none = এখনও কোনো বুকমার্ক �
 app.reader.presets = সংরক্ষিত রূপ
 app.reader.preset_save = এই রূপ সংরক্ষণ করুন
 app.reader.preset_delete = এই রূপ মুছুন
+app.reader.go_to_page = পাতায় যান (বইয়ে ছাপা নম্বর)
+app.reader.no_such_page = বইয়ে সেই নম্বরের পাতা নেই।

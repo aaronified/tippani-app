@@ -2311,3 +2311,5 @@ app.reader.bookmarks_none = No bookmarks yet. Tap the bookmark at the top of a p
 app.reader.presets = Saved looks
 app.reader.preset_save = Save this look
 app.reader.preset_delete = Delete this look
+app.reader.go_to_page = Go to page (as printed in the book)
+app.reader.no_such_page = The book has no page with that number.

@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Go to page: a book with printed page numbers has a Go to page field in Contents, and says so when the book has no such page.
 - Saved looks: the reader's settings start with your own named looks (theme, size, font, spacing); save the current one, apply it in
   one press, delete it.
 - Bookmarks: the bookmark at the top of the reader marks the page, the Contents sheet lists them beside the chapters (rename or remove

@@ -34,3 +34,7 @@ The owner: *"Plug the gaps compared to Readest. Translation and read aloud will 
 ## Amendment: saved looks (11 December 2026)
 
 From Kobalt's text presets. The reading settings begin with **Saved looks**: *Save this look* names the current theme, size, font, spacing and switches, a chip applies it in one press, and its cross deletes it. They are kept on the phone (`ReaderMemory`, one list of name and style); a look that names a font the phone no longer has falls back to the book's own, as any style does. Not synced to the server: nothing else about the reader's style is.
+
+## Amendment: go to a printed page (11 December 2026)
+
+From Kobalt's go-to-printed-page. A book that carries its own page numbers (an EPUB page-list) gets a *Go to page* field above the Contents list; the page asks `goToPage(label)`, matching the label case-blind, and answers `go-to-page` with whether it found one. A page the book does not have is said so in the field and nothing moves. A book with no page-list does not show the field, because there is nothing to match against; the percentage is the only address it has.

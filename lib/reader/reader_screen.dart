@@ -830,6 +830,35 @@ class _ContentsSheetState extends State<_ContentsSheet> {
               onSelectionChanged: (v) => setState(() => _marks = v.first),
             ),
           ),
+        if (widget.c.hasPageList)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: TextField(
+              key: const ValueKey('go-to-page'),
+              textInputAction: TextInputAction.go,
+              textCapitalization: TextCapitalization.none,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Ti.book, size: 18),
+                hintText: context.tr('app.reader.go_to_page'),
+                errorText: widget.c.pageMissing
+                    ? context.tr('app.reader.no_such_page')
+                    : null,
+              ),
+              onSubmitted: (v) async {
+                final nav = Navigator.of(context);
+                await widget.c.goToPage(v);
+                // the page answers in a moment; a page that exists closes the sheet, one that does not is said so
+                await Future<void>.delayed(const Duration(milliseconds: 300));
+                if (!mounted) return;
+                if (widget.c.pageMissing) {
+                  setState(() {});
+                } else {
+                  nav.pop();
+                }
+              },
+            ),
+          ),
         Expanded(
           child: !_marks
               ? _TocSheet(c: widget.c)

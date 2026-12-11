@@ -372,6 +372,14 @@ const reader = {
     goLeft: () => view?.goLeft(), goRight: () => view?.goRight(),
     goTo: target => view?.goTo(target),
     goToFraction: f => view?.goToFraction(f),
+    // the book's own page numbers (an EPUB page-list): go to the page printed with this label
+    goToPage(label) {
+        const want = String(label ?? '').trim().toLowerCase()
+        const item = view?.book?.pageList?.find(p => String(p.label ?? '').trim().toLowerCase() === want)
+        if (item?.href) view.goTo(item.href)
+        send({ type: 'go-to-page', found: !!item?.href, label: String(label ?? '') })
+        return !!item?.href
+    },
     back: () => view?.history.back(), forward: () => view?.history.forward(),
     setStyle(s) { style = { ...style, ...s }; applyStyle(); return true },
     getStyle: () => style,

@@ -142,6 +142,19 @@ test('a chapter in the contents is jumped to', async () => {
     await r.page.close()
 })
 
+test('a printed page number is jumped to, and one the book does not have is said so', async () => {
+    const r = await open()
+    const ready = await r.last('ready')
+    // the sample book has no page list of its own; give it one that points at a chapter
+    await r.page.evaluate(href => { document.querySelector('foliate-view').book.pageList = [{ label: 'xii', href }] }, ready.toc[2].href)
+    await r.call('goToPage', 'XII'); await r.settle()
+    assert.equal((await r.last('go-to-page')).found, true)
+    assert.equal((await r.last('relocate')).tocLabel, 'Three: Nets')
+    await r.call('goToPage', '999'); await r.settle()
+    assert.equal((await r.last('go-to-page')).found, false)
+    await r.page.close()
+})
+
 test('a book reopens where it was left', async () => {
     const r = await open()
     await r.call('goToFraction', 0.6); await r.settle()

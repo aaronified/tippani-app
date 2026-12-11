@@ -339,9 +339,12 @@ class ReaderController extends ChangeNotifier {
             for (final s in m['sections'] as List)
               if (s is num) s.toDouble(),
         ];
+        hasPageList = m['pageList'] == true;
         unawaited(loadMarks());
         unawaited(_checkOffer());
         unawaited(platform.keepAwake(style.keepAwake));
+      case 'go-to-page':
+        pageMissing = m['found'] != true;
       case 'page-text':
         final w = _pageText;
         _pageText = null;
@@ -493,6 +496,16 @@ class ReaderController extends ChangeNotifier {
   Future<void> next() => link.run('next');
   Future<void> prev() => link.run('prev');
   Future<void> goTo(String target) => link.run('goTo', [target]);
+
+  /// Whether the book carries its own printed page numbers, and whether the last page asked for was not among them.
+  bool hasPageList = false;
+  bool pageMissing = false;
+
+  Future<void> goToPage(String label) {
+    pageMissing = false;
+    return link.run('goToPage', [label]);
+  }
+
   Future<void> goToFraction(double f) => link.run('goToFraction', [f]);
 
   Future<void> setStyle(ReaderStyle s) async {
