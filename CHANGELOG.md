@@ -7,6 +7,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Reader notes: a Notes list in the reader shows every quote of the book, whatever it was saved from, filtered by colour. Quotes saved
+  elsewhere are found in the book by their words, drawn on the page, and open the book at them.
+
+### Changed
+
+- Reader: holding a word now selects it with the app's own bar (every colour category, Note, Copy, Share, Search) and draggable handles,
+  instead of the phone's Translate / Copy / Select all menu. The reading settings and bars were redrawn.
+
 ## [0.20.1] - 2026-12-11
 
 ### Fixed
