@@ -370,4 +370,6 @@ Next feature, planned and not built: [Plan: listen to Audiobookshelf, keep Grimm
 
 Also planned: [Plan: connected services](Plan-Integrations.md) (Letterboxd, StoryGraph, Steam), after half-star ratings ([ADR-0037](ADR-0037-Works-Are-Rated-In-Half-Stars-And-Hearted-As-A-Whole.md)).
 
+Also planned: [Plan: a dictionary in the reader, and saved words](Plan-Dictionary.md) (English bundled, other languages from Wiktionary packs).
+
 See also: [Plans index](https://github.com/aaronified/tippani/blob/main/docs/wiki/Plans-Index.md) · [Roadmap](https://github.com/aaronified/tippani/blob/main/docs/wiki/Roadmap.md) · [Developing](https://github.com/aaronified/tippani/blob/main/docs/wiki/Developing.md) · [Home](https://github.com/aaronified/tippani/blob/main/docs/wiki/Home.md)
