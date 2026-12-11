@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../api/api_client.dart';
+import '../../harness/transfers.dart';
 import '../../api/capabilities.dart';
 import '../../api/speech_models.dart';
 import 'speech_model_engine.dart';
@@ -41,7 +42,11 @@ class SpeechModelManager extends ChangeNotifier
     required this.capabilities,
     required this.runTest,
     this.onChanged,
+    this.respite = const Respite(),
   });
+
+  /// How long a lost connection is waited out before the download fails as unreachable.
+  final Respite respite;
 
   /// The model folder and the free space.
   final Future<SpeechModelStorage> Function() storage;
@@ -279,17 +284,43 @@ class SpeechModelManager extends ChangeNotifier
     _detail = null;
     _needed = null;
     _changed();
-    return _job = _run().whenComplete(() {
-      _running = false;
-      _runningId = null;
-      _job = null;
-      _changed();
-    });
+    return _job = Transfers.instance
+        .run('Speech model', _runPatiently)
+        .whenComplete(() {
+          _running = false;
+          _runningId = null;
+          _job = null;
+          _changed();
+        });
   }
 
   @override
   void cancel() {
     if (_running) _cancel = true;
+  }
+
+  /// Runs the download again, from the bytes already kept, while the connection keeps dropping: it fails as unreachable
+  /// only once ten minutes have gone by with nothing more received.
+  Future<void> _runPatiently() async {
+    var lastSign = DateTime.now();
+    var seen = _progress;
+    var pause = respite.firstWait;
+    while (true) {
+      await _run();
+      if (_issue != SpeechModelIssue.unreachable || _cancel) return;
+      if (_progress > seen) {
+        seen = _progress;
+        lastSign = DateTime.now();
+        pause = respite.firstWait;
+      }
+      if (DateTime.now().difference(lastSign) >= respite.patience) {
+        return;
+      }
+      await Future<void>.delayed(pause);
+      if (_cancel) return;
+      pause = pause * 2 > respite.longestWait ? respite.longestWait : pause * 2;
+      _issue = null;
+    }
   }
 
   Future<void> _run() async {

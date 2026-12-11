@@ -122,3 +122,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md): The app has its own ebook reader, and a highlight is a quote
 - [ADR-0090](ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md): Each filter button opens its own dropdown, the Filters sheet is redrawn, and a shelf can be stacked by more
 - [ADR-0091](ADR-0091-Checks-Suggests-A-Series-From-An-Authors-Books-That-Open-With-One-Name.md): Checks suggests a series from an author's books that open with one name
+- [ADR-0092](ADR-0092-Downloads-Go-On-In-The-Background-And-Wait-Out-A-Lost-Connection.md): Downloads go on in the background and wait out a lost connection
