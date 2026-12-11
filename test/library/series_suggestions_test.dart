@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/account/preferences.dart';
+import 'package:tippani/account/prefs_effects.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/library/series_suggestions.dart';
 
@@ -23,10 +25,31 @@ Work _b(
 );
 
 void main() {
+  tearDown(() => PrefsEffects.apply(ServerPrefs.empty));
+
+  test('with the comma off, as the server does for Last, First libraries, that order is one author', () {
+    PrefsEffects.apply(ServerPrefs({'creditSeparators': 'semicolon,amp,and'}));
+    final s = findSeriesSuggestions([
+      _b('Arsène Lupin, gentleman-cambrioleur', 'Maurice Leblanc'),
+      _b('Arsène Lupin contre Herlock Sholmès', 'Leblanc, Maurice'),
+      _b('Arsène Lupin: The Hollow Needle', 'Leblanc, Maurice'),
+    ]);
+    expect(s, hasLength(1));
+    PrefsEffects.apply(ServerPrefs.empty);
+    expect(
+      findSeriesSuggestions([
+        _b('Arsène Lupin, gentleman-cambrioleur', 'Maurice Leblanc'),
+        _b('Arsène Lupin contre Herlock Sholmès', 'Leblanc, Maurice'),
+        _b('Arsène Lupin: The Hollow Needle', 'Leblanc, Maurice'),
+      ]),
+      isEmpty,
+      reason: 'with the comma on, "Leblanc, Maurice" is two people and the first is Leblanc',
+    );
+  });
   final lupin = [
     _b('Arsène Lupin, gentleman-cambrioleur', 'Maurice Leblanc', year: 1907),
     _b('Arsène Lupin contre Herlock Sholmès', 'Maurice Leblanc', year: 1908),
-    _b('Arsène Lupin: The Hollow Needle', 'Leblanc, Maurice', year: 1909),
+    _b('Arsène Lupin: The Hollow Needle', 'maurice  LEBLANC', year: 1909),
   ];
 
   test('three books by one author that open with one name are a series, named from the titles', () {

@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../share/share_people.dart' show splitCredits;
 import 'models.dart';
 import 'work_stacks.dart' show seriesNameOf, seriesNumberOf;
 
@@ -94,7 +95,8 @@ String _norm(String s) {
 
 /// One person, with the words in any order: "Herbert, Frank" and "Frank Herbert" are the same.
 String _person(String credit) {
-  final first = credit.split(RegExp(r'\s*(?:;|&|\band\b)\s*')).first;
+  final names = splitCredits(credit);
+  final first = names.isEmpty ? credit : names.first;
   final words = _norm(first).split(' ')..sort();
   return words.join(' ');
 }

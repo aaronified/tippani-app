@@ -18,6 +18,7 @@ import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
 import 'status_bar.dart';
+import '../share/share_people.dart' show splitCredits;
 import 'work_filter_ui.dart';
 import 'work_stack_view.dart';
 import 'shelf_card.dart';
@@ -143,15 +144,12 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
   return [for (final k in keyed) k.work];
 }
 
-/// The people a credit line names, one each: "Terry Pratchett & Neil Gaiman" is two, and a blank line is one empty name
-/// (a work with no maker).
+/// The people a credit line names, one each, split with the separators the reader chose in Settings (the server's own
+/// `creditSeparators`, ADR-0091): "Terry Pratchett & Neil Gaiman" is two. A blank line is one empty name (a work with no
+/// maker).
 List<String> authorsOf(String credit) {
-  final out = <String>[];
-  for (final n in credit.split(RegExp(r'\s*(?:;|&|\band\b)\s*'))) {
-    final t = n.trim();
-    if (t.isNotEmpty && !out.contains(t)) out.add(t);
-  }
-  return out.isEmpty ? [''] : out;
+  final n = splitCredits(credit);
+  return n.isEmpty ? [''] : n;
 }
 
 typedef _Keyed = ({Work work, String title, String creator});
