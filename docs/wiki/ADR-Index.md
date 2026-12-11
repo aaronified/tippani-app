@@ -125,3 +125,5 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0092](ADR-0092-Downloads-Go-On-In-The-Background-And-Wait-Out-A-Lost-Connection.md): Downloads go on in the background and wait out a lost connection
 - [ADR-0093](ADR-0093-The-Readers-Fonts-Are-The-Same-On-The-Server-And-Every-Phone.md): The reader's fonts are the same on the server and every phone
 - [ADR-0094](ADR-0094-The-Reader-Has-A-Dictionary-And-Keeps-The-Words-You-Save.md): The reader has a dictionary and keeps the words you save
+- [ADR-0095](ADR-0095-The-Reader-Offers-To-Continue-Where-Another-Device-Left-Off.md): The reader offers to continue where another device left off
+- [ADR-0096](ADR-0096-The-Reader-Keeps-Bookmarks-On-The-Server-And-Every-Phone.md): The reader keeps bookmarks on the server and every phone

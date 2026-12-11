@@ -30,3 +30,15 @@ Tested in `test_js/reader/` (a hold selects, a drag extends, a handle moves an e
 ## Amendment: read aloud, translate and a screen that stays on (11 December 2026)
 
 The owner: *"Plug the gaps compared to Readest. Translation and read aloud will be phone's native services."* So neither is built into the app. **Read aloud** asks the page for the text in view (`pageText`, answered as a `page-text` message, with a line break where a heading or paragraph ends so a voice does not say "HarbourThe"), speaks it through the phone's text-to-speech service (the same `Speaker` the quote screens use), turns the page and asks again, until it is pressed again or a page repeats (the last one). **Translate** hands the selected passage to Android's text-processing intent, the door the system text menu uses, so the phone's own translation app opens; the app sends nothing itself. **Keep awake** is the window's keep-screen-on flag while a reader is open. Not built here: foliate's own `tts.js` (sentence highlighting while reading), which is the next step for read aloud.
+
+## Amendment: saved looks (11 December 2026)
+
+From Kobalt's text presets. The reading settings begin with **Saved looks**: *Save this look* names the current theme, size, font, spacing and switches, a chip applies it in one press, and its cross deletes it. They are kept on the phone (`ReaderMemory`, one list of name and style); a look that names a font the phone no longer has falls back to the book's own, as any style does. Not synced to the server: nothing else about the reader's style is.
+
+## Amendment: go to a printed page (11 December 2026)
+
+From Kobalt's go-to-printed-page. A book that carries its own page numbers (an EPUB page-list) gets a *Go to page* field above the Contents list; the page asks `goToPage(label)`, matching the label case-blind, and answers `go-to-page` with whether it found one. A page the book does not have is said so in the field and nothing moves. A book with no page-list does not show the field, because there is nothing to match against; the percentage is the only address it has.
+
+## Amendment: a reading ruler (11 December 2026)
+
+From Readest's reading ruler. A switch in the reading settings dims the page above and below a band of about three lines (sized from the font size and line height); a handle on the page's right edge moves the band. The dim lets touches through, so the page still turns and selects with it on. It is drawn by the app over the page, not by the page, so it follows no text: the reader moves it. The choice is part of the reader's style and so of a saved look. Not covered by a test of the drawing (the page is a WebView); the switch and its persistence are.

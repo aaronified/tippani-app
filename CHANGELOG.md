@@ -9,6 +9,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Reading ruler: a switch in the reading settings dims the page around three lines; drag the handle on the right edge to follow your reading.
+- Go to page: a book with printed page numbers has a Go to page field in Contents, and says so when the book has no such page.
+- Saved looks: the reader's settings start with your own named looks (theme, size, font, spacing); save the current one, apply it in
+  one press, delete it.
+- Bookmarks: the bookmark at the top of the reader marks the page, the Contents sheet lists them beside the chapters (rename or remove
+  one there), and they are kept on the server for every phone and the web.
+- Reading place across devices: opening a book where another phone or the web is further on offers "Continue from Tablet at 70%?"; a page you
+  turn is kept on the server for the next device.
 - Dictionary: select a word in a book and press Define for its meaning, pronunciation, examples and origin in the book's language, and tap any
   word in a meaning to follow it. Other languages are looked up on Wiktionary while you are online, or downloaded once (Settings > Dictionaries)
   to work offline. A star keeps a word, with its meaning, in Settings > Saved words, where you add a note of your own.

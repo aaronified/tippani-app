@@ -23,10 +23,12 @@ import '../screens/fonts_screen.dart';
 import '../screens/quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import 'font_library.dart';
+import 'bookmarks.dart';
 import 'reader_controller.dart';
 import 'reader_fonts_sheet.dart';
 import 'reader_server.dart';
 import 'reader_style.dart';
+import 'reading_progress.dart';
 
 /// Formats the engine opens.
 const readableFormats = {
@@ -93,6 +95,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       bookKey: '${widget.work.id}/${widget.format.toUpperCase()}',
       store: widget.store,
       workId: widget.work.id,
+      progress: ServerProgress.instance,
     )..addListener(() => setState(() {}));
     FontLibrary.instance.addListener(_offerFonts);
     _boot();
@@ -170,6 +173,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 )
               else
                 WebViewWidget(controller: _web),
+              if (_c.style.ruler && _c.phase == ReaderPhase.ready)
+                _ruler(context, fg),
               if (_c.phase == ReaderPhase.loading && !_failed)
                 Center(child: CircularProgressIndicator(color: fg)),
               if (_c.chrome && _c.phase == ReaderPhase.ready)
@@ -178,6 +183,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 _bottom(context, fg, colours),
               if (_c.selection != null) _selectionBar(context),
               if (_c.tapped != null) _markBar(context, _c.tapped!),
+              if (_c.offer != null) _offerBar(context, _c.offer!),
             ],
           ),
         ),
@@ -236,11 +242,101 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                   ),
                 ),
+                IconButton(
+                  key: const ValueKey('bookmark-page'),
+                  tooltip: context.tr(
+                    _bookmarkHere() == null
+                        ? 'app.reader.bookmark_add'
+                        : 'app.reader.bookmark_remove',
+                  ),
+                  icon: Icon(
+                    _bookmarkHere() == null ? Ti.bookmark : Ti.bookmarkFilled,
+                    color: _bookmarkHere() == null
+                        ? fg
+                        : Theme.of(context).colorScheme.primary,
+                  ),
+                  onPressed: _toggleBookmark,
+                ),
               ],
             ),
           ),
         ),
       );
+
+  double _rulerAt = 0.4;
+
+  /// Dims the page above and below a band of about three lines. The dim lets touches through, so the page still turns and
+  /// selects; only the handle at the band's edge is dragged.
+  Widget _ruler(BuildContext context, Color fg) => LayoutBuilder(
+    builder: (context, box) {
+      final h = box.maxHeight;
+      final band = (_c.style.fontSize * _c.style.lineHeight * 3.2).clamp(
+        60.0,
+        h / 2,
+      );
+      final top = (_rulerAt * h).clamp(0.0, h - band);
+      final dim = Colors.black.withValues(alpha: 0.55);
+      return Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: IgnorePointer(child: ColoredBox(color: dim)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: top + band,
+            bottom: 0,
+            child: IgnorePointer(child: ColoredBox(color: dim)),
+          ),
+          Positioned(
+            right: 4,
+            top: top + band / 2 - 28,
+            child: GestureDetector(
+              key: const ValueKey('ruler-handle'),
+              onVerticalDragUpdate: (d) => setState(
+                () => _rulerAt = ((top + d.delta.dy) / h).clamp(
+                  0.0,
+                  (h - band) / h,
+                ),
+              ),
+              child: Container(
+                width: 28,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Ti.arrowsUpDown, size: 18, color: fg),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  /// The bookmark on the page in view, if there is one. A page reflows with the font, so a bookmark within half a page counts.
+  Bookmark? _bookmarkHere() {
+    final p = _c.place, b = Bookmarks.instance;
+    if (p == null || b == null) return null;
+    final t = p.total ?? 0;
+    return b.at(widget.work.id, p.cfi, p.fraction, reach: t > 0 ? 0.5 / t : 0);
+  }
+
+  Future<void> _toggleBookmark() async {
+    final p = _c.place, b = Bookmarks.instance;
+    if (p == null || b == null) return;
+    final here = _bookmarkHere();
+    if (here != null) {
+      await b.remove(here);
+    } else {
+      await b.add(widget.work.id, p.cfi, p.fraction, chapter: p.chapter);
+    }
+  }
 
   Widget _bottom(BuildContext context, Color fg, ReaderTheme colours) {
     final p = _c.place;
@@ -338,7 +434,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   tool(
                     Ti.list,
                     'app.reader.contents',
-                    () => _sheet('app.reader.contents', _TocSheet(c: _c)),
+                    () => _sheet(
+                      'app.reader.contents',
+                      _ContentsSheet(c: _c, workId: widget.work.id),
+                    ),
                   ),
                   tool(
                     Ti.search,
@@ -530,6 +629,48 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
+  /// Another device is further on: continue from there, or stay.
+  Widget _offerBar(BuildContext context, RemotePlace o) => Positioned(
+    left: 12,
+    right: 12,
+    top: 12 + MediaQuery.paddingOf(context).top,
+    child: Material(
+      key: const ValueKey('continue-offer'),
+      elevation: 8,
+      borderRadius: BorderRadius.circular(16),
+      color: Theme.of(context).colorScheme.inverseSurface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.tr('app.reader.continue_from', {
+                  'device': o.device.isEmpty
+                      ? context.tr('app.reader.another_device')
+                      : o.device,
+                  'percent': '${(o.fraction * 100).round()}',
+                }),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onInverseSurface,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _c.answerOffer(go: false),
+              child: Text(context.tr('app.reader.stay')),
+            ),
+            FilledButton(
+              key: const ValueKey('continue-go'),
+              onPressed: () => _c.answerOffer(go: true),
+              child: Text(context.tr('app.reader.continue_go')),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _markBar(BuildContext context, ReaderMark m) => Positioned(
     left: 12,
     right: 12,
@@ -662,6 +803,162 @@ Color colourOf(String hex) =>
 extension ReaderThemeColours on ReaderTheme {
   Color get bgColor => colourOf(bg);
   Color get fgColor => colourOf(fg);
+}
+
+/// Chapters and bookmarks of the book, one list at a time.
+class _ContentsSheet extends StatefulWidget {
+  const _ContentsSheet({required this.c, required this.workId});
+
+  final ReaderController c;
+  final int workId;
+
+  @override
+  State<_ContentsSheet> createState() => _ContentsSheetState();
+}
+
+class _ContentsSheetState extends State<_ContentsSheet> {
+  bool _marks = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Bookmarks.instance?.addListener(_changed);
+    Bookmarks.instance?.sync(widget.workId);
+  }
+
+  @override
+  void dispose() {
+    Bookmarks.instance?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _rename(Bookmark b) async {
+    final c = TextEditingController(text: b.label);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('app.reader.bookmark_name')),
+        content: TextField(
+          key: const ValueKey('bookmark-name'),
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(hintText: b.chapter),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('app.reader.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(ctx.tr('app.reader.save')),
+          ),
+        ],
+      ),
+    );
+    if (v != null) await Bookmarks.instance?.rename(b, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Bookmarks.instance;
+    final marks = store?.of(widget.workId) ?? const <Bookmark>[];
+    return Column(
+      children: [
+        if (store != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(context.tr('app.reader.chapters')),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text(context.tr('app.reader.bookmarks')),
+                ),
+              ],
+              selected: {_marks},
+              onSelectionChanged: (v) => setState(() => _marks = v.first),
+            ),
+          ),
+        if (widget.c.hasPageList)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: TextField(
+              key: const ValueKey('go-to-page'),
+              textInputAction: TextInputAction.go,
+              textCapitalization: TextCapitalization.none,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Ti.book, size: 18),
+                hintText: context.tr('app.reader.go_to_page'),
+                errorText: widget.c.pageMissing
+                    ? context.tr('app.reader.no_such_page')
+                    : null,
+              ),
+              onSubmitted: (v) async {
+                final nav = Navigator.of(context);
+                await widget.c.goToPage(v);
+                // the page answers in a moment; a page that exists closes the sheet, one that does not is said so
+                await Future<void>.delayed(const Duration(milliseconds: 300));
+                if (!mounted) return;
+                if (widget.c.pageMissing) {
+                  setState(() {});
+                } else {
+                  nav.pop();
+                }
+              },
+            ),
+          ),
+        Expanded(
+          child: !_marks
+              ? _TocSheet(c: widget.c)
+              : marks.isEmpty
+              ? Center(child: Text(context.tr('app.reader.bookmarks_none')))
+              : ListView(
+                  children: [
+                    for (final b in marks)
+                      ListTile(
+                        key: ValueKey('bookmark-${b.location}'),
+                        title: Text(
+                          b.title.isEmpty
+                              ? '${(b.fraction * 100).round()}%'
+                              : b.title,
+                        ),
+                        subtitle: Text('${(b.fraction * 100).round()}%'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.c.goTo(b.location);
+                        },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: context.tr('app.reader.bookmark_name'),
+                              icon: const Icon(Ti.pencil),
+                              onPressed: () => _rename(b),
+                            ),
+                            IconButton(
+                              tooltip: context.tr('app.reader.bookmark_remove'),
+                              icon: const Icon(Ti.trash),
+                              onPressed: () => store?.remove(b),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 class _TocSheet extends StatelessWidget {
@@ -1045,6 +1342,36 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     };
   }
 
+  Future<void> _savePreset() async {
+    final c = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('app.reader.preset_save')),
+        content: TextField(
+          key: const ValueKey('preset-name'),
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('app.reader.cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('preset-name-save'),
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(ctx.tr('app.reader.save')),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    await widget.c.memory.savePreset(name, s);
+    if (mounted) setState(() {});
+  }
+
   Widget _heading(String token) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
     child: Text(
@@ -1068,9 +1395,36 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final presets = widget.c.memory.presets();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
+        _heading('app.reader.presets'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final p in presets)
+              InputChip(
+                key: ValueKey('preset-${p.name}'),
+                label: Text(p.name),
+                onPressed: () => _set(p.style),
+                onDeleted: () async {
+                  await widget.c.memory.deletePreset(p.name);
+                  if (mounted) setState(() {});
+                },
+                deleteButtonTooltipMessage: context.tr(
+                  'app.reader.preset_delete',
+                ),
+              ),
+            ActionChip(
+              key: const ValueKey('preset-save'),
+              avatar: const Icon(Ti.plus, size: 18),
+              label: Text(context.tr('app.reader.preset_save')),
+              onPressed: _savePreset,
+            ),
+          ],
+        ),
         _heading('app.reader.section_theme'),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -1215,6 +1569,13 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             title: Text(context.tr('app.reader.bold')),
             value: s.bold,
             onChanged: (v) => _set(s.copyWith(bold: v)),
+          ),
+          SwitchListTile(
+            key: const ValueKey('ruler-switch'),
+            title: Text(context.tr('app.reader.ruler')),
+            subtitle: Text(context.tr('app.reader.ruler_sub')),
+            value: s.ruler,
+            onChanged: (v) => _set(s.copyWith(ruler: v)),
           ),
           SwitchListTile(
             title: Text(context.tr('app.reader.keep_awake')),
