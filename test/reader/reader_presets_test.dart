@@ -14,6 +14,7 @@ class _Link implements EngineLink {
 }
 
 void main() {
+  rulerTests();
   testWidgets('a look is saved by name, applied later and deleted', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = ReaderController(
@@ -50,6 +51,42 @@ void main() {
     await t.tap(find.byTooltip('Delete this look'));
     await t.pumpAndSettle();
     expect(find.text('Night owl'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+}
+
+// The reading ruler is a switch in the settings; with it on, a handle to drag is on the page's side and the choice survives a
+// restart of the reader.
+void rulerTests() {
+  testWidgets('the ruler switch is kept with the reader\'s look', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final c = ReaderController(
+      link: _Link(),
+      memory: ReaderMemory(await SharedPreferences.getInstance()),
+      bookKey: '1/EPUB',
+    );
+    await t.pumpWidget(
+      L10nScope(
+        l10n: L10n(deviceLanguage: 'en'),
+        child: MaterialApp(
+          home: Scaffold(body: ReaderStyleSheet(c: c)),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(c.style.ruler, isFalse);
+    await t.scrollUntilVisible(
+      find.byKey(const ValueKey('ruler-switch')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.byKey(const ValueKey('ruler-switch')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ruler-switch')));
+    await t.pump();
+    expect(c.style.ruler, isTrue);
+    final back = ReaderMemory(await SharedPreferences.getInstance()).style();
+    expect(back.ruler, isTrue);
     await t.pump(const Duration(seconds: 1));
   });
 }

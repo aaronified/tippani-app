@@ -38,3 +38,7 @@ From Kobalt's text presets. The reading settings begin with **Saved looks**: *Sa
 ## Amendment: go to a printed page (11 December 2026)
 
 From Kobalt's go-to-printed-page. A book that carries its own page numbers (an EPUB page-list) gets a *Go to page* field above the Contents list; the page asks `goToPage(label)`, matching the label case-blind, and answers `go-to-page` with whether it found one. A page the book does not have is said so in the field and nothing moves. A book with no page-list does not show the field, because there is nothing to match against; the percentage is the only address it has.
+
+## Amendment: a reading ruler (11 December 2026)
+
+From Readest's reading ruler. A switch in the reading settings dims the page above and below a band of about three lines (sized from the font size and line height); a handle on the page's right edge moves the band. The dim lets touches through, so the page still turns and selects with it on. It is drawn by the app over the page, not by the page, so it follows no text: the reader moves it. The choice is part of the reader's style and so of a saved look. Not covered by a test of the drawing (the page is a WebView); the switch and its persistence are.

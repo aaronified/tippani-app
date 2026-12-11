@@ -173,6 +173,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 )
               else
                 WebViewWidget(controller: _web),
+              if (_c.style.ruler && _c.phase == ReaderPhase.ready)
+                _ruler(context, fg),
               if (_c.phase == ReaderPhase.loading && !_failed)
                 Center(child: CircularProgressIndicator(color: fg)),
               if (_c.chrome && _c.phase == ReaderPhase.ready)
@@ -260,6 +262,62 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         ),
       );
+
+  double _rulerAt = 0.4;
+
+  /// Dims the page above and below a band of about three lines. The dim lets touches through, so the page still turns and
+  /// selects; only the handle at the band's edge is dragged.
+  Widget _ruler(BuildContext context, Color fg) => LayoutBuilder(
+    builder: (context, box) {
+      final h = box.maxHeight;
+      final band = (_c.style.fontSize * _c.style.lineHeight * 3.2).clamp(
+        60.0,
+        h / 2,
+      );
+      final top = (_rulerAt * h).clamp(0.0, h - band);
+      final dim = Colors.black.withValues(alpha: 0.55);
+      return Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: IgnorePointer(child: ColoredBox(color: dim)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: top + band,
+            bottom: 0,
+            child: IgnorePointer(child: ColoredBox(color: dim)),
+          ),
+          Positioned(
+            right: 4,
+            top: top + band / 2 - 28,
+            child: GestureDetector(
+              key: const ValueKey('ruler-handle'),
+              onVerticalDragUpdate: (d) => setState(
+                () => _rulerAt = ((top + d.delta.dy) / h).clamp(
+                  0.0,
+                  (h - band) / h,
+                ),
+              ),
+              child: Container(
+                width: 28,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Ti.arrowsUpDown, size: 18, color: fg),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   /// The bookmark on the page in view, if there is one. A page reflows with the font, so a bookmark within half a page counts.
   Bookmark? _bookmarkHere() {
@@ -1511,6 +1569,13 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             title: Text(context.tr('app.reader.bold')),
             value: s.bold,
             onChanged: (v) => _set(s.copyWith(bold: v)),
+          ),
+          SwitchListTile(
+            key: const ValueKey('ruler-switch'),
+            title: Text(context.tr('app.reader.ruler')),
+            subtitle: Text(context.tr('app.reader.ruler_sub')),
+            value: s.ruler,
+            onChanged: (v) => _set(s.copyWith(ruler: v)),
           ),
           SwitchListTile(
             title: Text(context.tr('app.reader.keep_awake')),

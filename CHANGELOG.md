@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Reading ruler: a switch in the reading settings dims the page around three lines; drag the handle on the right edge to follow your reading.
 - Go to page: a book with printed page numbers has a Go to page field in Contents, and says so when the book has no such page.
 - Saved looks: the reader's settings start with your own named looks (theme, size, font, spacing); save the current one, apply it in
   one press, delete it.

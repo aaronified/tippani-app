@@ -81,6 +81,7 @@ class ReaderStyle {
     this.keepAwake = true,
     this.bold = false,
     this.tapZones = 'lr',
+    this.ruler = false,
   });
 
   final String theme;
@@ -104,6 +105,9 @@ class ReaderStyle {
   /// Which parts of the page turn it: `lr` (left back, right forward), `reversed`, or `tb` (top back, bottom forward).
   final String tapZones;
 
+  /// A band that dims the rest of the page, to keep the eye on the line being read; the reader drags it.
+  final bool ruler;
+
   ReaderTheme get colours => ReaderTheme.byId(theme);
 
   ReaderStyle copyWith({
@@ -123,6 +127,7 @@ class ReaderStyle {
     bool? keepAwake,
     bool? bold,
     String? tapZones,
+    bool? ruler,
   }) => ReaderStyle(
     theme: theme ?? this.theme,
     fontSize: fontSize ?? this.fontSize,
@@ -140,6 +145,7 @@ class ReaderStyle {
     keepAwake: keepAwake ?? this.keepAwake,
     bold: bold ?? this.bold,
     tapZones: tapZones ?? this.tapZones,
+    ruler: ruler ?? this.ruler,
   );
 
   /// What the engine's `setStyle` takes.
@@ -182,6 +188,7 @@ class ReaderStyle {
     'keepAwake': keepAwake,
     'bold': bold,
     'tapZones': tapZones,
+    'ruler': ruler,
   };
 
   String encode() => jsonEncode(toJson());
@@ -219,6 +226,7 @@ class ReaderStyle {
         tapZones: readerTapZones.contains(j['tapZones'])
             ? j['tapZones'] as String
             : 'lr',
+        ruler: b('ruler', false),
       );
     } on Object {
       return const ReaderStyle();

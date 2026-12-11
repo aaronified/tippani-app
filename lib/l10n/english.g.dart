@@ -1849,6 +1849,8 @@ const Map<String, String> englishTokens = {
   'app.reader.read': 'Read',
   'app.reader.read_aloud': 'Read aloud',
   'app.reader.remove': 'Remove highlight',
+  'app.reader.ruler': 'Reading ruler',
+  'app.reader.ruler_sub': 'Dims the page around three lines; drag the handle to follow your reading',
   'app.reader.save': 'Save',
   'app.reader.scrolled': 'Scroll instead of pages',
   'app.reader.search': 'Search in book',

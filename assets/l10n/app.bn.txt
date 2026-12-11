@@ -2310,3 +2310,5 @@ app.reader.preset_save = এই রূপ সংরক্ষণ করুন
 app.reader.preset_delete = এই রূপ মুছুন
 app.reader.go_to_page = পাতায় যান (বইয়ে ছাপা নম্বর)
 app.reader.no_such_page = বইয়ে সেই নম্বরের পাতা নেই।
+app.reader.ruler = পড়ার রুলার
+app.reader.ruler_sub = তিন লাইনের বাইরে পাতা আবছা করে; পড়ার সঙ্গে হ্যান্ডেল টানুন
