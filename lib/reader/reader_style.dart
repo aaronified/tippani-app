@@ -61,7 +61,7 @@ String fontCss(String key) {
 }
 
 /// The ways a tap on the page can be shared between going back, going forward and opening the bars.
-const readerTapZones = ['lr', 'reversed', 'tb'];
+const readerTapZones = ['lr', 'reversed', 'tb', 'one'];
 
 /// Tap zones switched off: a tap only shows and hides the bars, and the page is turned by swiping or the slider.
 const readerTapZonesOff = 'off';
@@ -83,6 +83,8 @@ class ReaderStyle {
     this.animated = true,
     this.keepAwake = true,
     this.bold = false,
+    this.weight = 0,
+    this.wpm = 300,
     this.tapZones = 'lr',
     this.ruler = false,
   });
@@ -105,7 +107,14 @@ class ReaderStyle {
   /// A heavier weight for body text, easier to read on a dim or low-contrast screen.
   final bool bold;
 
-  /// Which parts of the page turn it: `lr` (left back, right forward), `reversed`, or `tb` (top back, bottom forward).
+  /// The weight body text is set in, 300 to 900 in steps of 100, or 0 for the book's own. Meant for a variable font, which has every
+  /// step in between; a face with two weights shows the nearer.
+  final int weight;
+
+  /// Words a minute in speed reading, 100 to 900.
+  final int wpm;
+
+  /// Which parts of the page turn it: `lr` (left back, right forward), `reversed`, `tb` (top back, bottom forward), or `one` (the left quarter back, the right 40% forward, for a thumb).
   final String tapZones;
 
   /// A band that dims the rest of the page, to keep the eye on the line being read; the reader drags it.
@@ -129,6 +138,8 @@ class ReaderStyle {
     bool? animated,
     bool? keepAwake,
     bool? bold,
+    int? weight,
+    int? wpm,
     String? tapZones,
     bool? ruler,
   }) => ReaderStyle(
@@ -147,6 +158,8 @@ class ReaderStyle {
     animated: animated ?? this.animated,
     keepAwake: keepAwake ?? this.keepAwake,
     bold: bold ?? this.bold,
+    weight: weight ?? this.weight,
+    wpm: wpm ?? this.wpm,
     tapZones: tapZones ?? this.tapZones,
     ruler: ruler ?? this.ruler,
   );
@@ -171,6 +184,7 @@ class ReaderStyle {
       'overrideColors': overrideColors,
       'animated': animated,
       'bold': bold,
+      'weight': weight,
     };
   }
 
@@ -190,6 +204,8 @@ class ReaderStyle {
     'animated': animated,
     'keepAwake': keepAwake,
     'bold': bold,
+    'weight': weight,
+    'wpm': wpm,
     'tapZones': tapZones,
     'ruler': ruler,
   };
@@ -226,6 +242,15 @@ class ReaderStyle {
         animated: b('animated', true),
         keepAwake: b('keepAwake', true),
         bold: b('bold', false),
+        weight: j['weight'] is num
+            ? (((j['weight'] as num).round() ~/ 100) * 100).clamp(0, 900) == 0
+                  ? 0
+                  : (((j['weight'] as num).round() ~/ 100) * 100).clamp(
+                      300,
+                      900,
+                    )
+            : 0,
+        wpm: n('wpm', 300, 100, 900).round(),
         tapZones:
             readerTapZones.contains(j['tapZones']) ||
                 j['tapZones'] == readerTapZonesOff

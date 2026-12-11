@@ -190,6 +190,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 _top(context, fg, colours),
               if (_c.chrome && _c.phase == ReaderPhase.ready)
                 _bottom(context, fg, colours),
+              if (_c.speedReading) _speedView(context, fg, colours),
               if (_c.selection != null) _selectionBar(context),
               if (_c.tapped != null) _markBar(context, _c.tapped!),
               if (_c.offer != null) _offerBar(context, _c.offer!),
@@ -276,6 +277,76 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// Dims the page above and below a band of about three lines. The dim lets touches through, so the page still turns and
   /// selects; only the handle at the band's edge is dragged.
+  /// Speed reading: one word at a time in the middle of the page, with the pace to change and a way to stop.
+  Widget _speedView(
+    BuildContext context,
+    Color fg,
+    ReaderTheme colours,
+  ) => Positioned.fill(
+    child: Material(
+      key: const ValueKey('speed-view'),
+      color: colours.bgColor.withValues(alpha: 0.96),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    _c.speedWord,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: context.tr('app.reader.speed_slower'),
+                  icon: Icon(Ti.minus, color: fg),
+                  onPressed: () => _c.setStyle(
+                    _c.style.copyWith(wpm: (_c.style.wpm - 50).clamp(100, 900)),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    context.tr('app.reader.speed_wpm', {
+                      'n': '${_c.style.wpm}',
+                    }),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: fg),
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.tr('app.reader.speed_faster'),
+                  icon: Icon(Ti.plus, color: fg),
+                  onPressed: () => _c.setStyle(
+                    _c.style.copyWith(wpm: (_c.style.wpm + 50).clamp(100, 900)),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton.icon(
+                key: const ValueKey('speed-stop'),
+                icon: const Icon(Ti.playerStop),
+                label: Text(context.tr('app.reader.speed_stop')),
+                onPressed: _c.stopSpeedReading,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _ruler(BuildContext context, Color fg) => LayoutBuilder(
     builder: (context, box) {
       final h = box.maxHeight;
@@ -473,6 +544,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         ? 'app.reader.stop_reading'
                         : 'app.reader.read_aloud',
                     () => _say(_c.readAloud()),
+                  ),
+                  tool(
+                    _c.speedReading ? Ti.playerStop : Ti.bolt,
+                    _c.speedReading
+                        ? 'app.reader.speed_stop'
+                        : 'app.reader.speed_start',
+                    () => unawaited(_c.speedRead(wpm: _c.style.wpm)),
                   ),
                   tool(
                     Ti.typography,
@@ -1551,6 +1629,22 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             title: Text(context.tr('app.reader.animated')),
             value: s.animated,
             onChanged: (v) => _set(s.copyWith(animated: v)),
+          ),
+          ListTile(
+            title: Text(
+              s.weight == 0
+                  ? context.tr('app.reader.weight_book')
+                  : context.tr('app.reader.weight', {'n': '${s.weight}'}),
+            ),
+            subtitle: Slider(
+              key: const ValueKey('weight-slider'),
+              min: 200,
+              max: 900,
+              divisions: 7,
+              value: s.weight == 0 ? 200 : s.weight.toDouble(),
+              onChanged: (v) =>
+                  _set(s.copyWith(weight: v.round() <= 200 ? 0 : v.round())),
+            ),
           ),
           SwitchListTile(
             title: Text(context.tr('app.reader.bold')),

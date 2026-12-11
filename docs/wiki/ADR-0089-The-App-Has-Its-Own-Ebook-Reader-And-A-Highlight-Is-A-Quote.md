@@ -46,3 +46,7 @@ From Readest's reading ruler. A switch in the reading settings dims the page abo
 ## Amendment: a tapped quote, and tap zones that can be off (11 December 2026)
 
 Tapping a marked passage opens it: the page puts the two handles at its ends (`showMark`), a drag changes the extent, and only Save writes the new words and place to the quote. The pencil opens the app's own quote form, the same one the library uses, so editing is not rebuilt in the reader. The page decides whether a tap landed on a mark before it reports a page tap, so a tap on a quote never turns the page. The Notes list draws the app's `QuoteTile` and `QuoteMenu` (without the work's header) for the same reason. A quote saved from elsewhere is found by its first words and its last, and marked between them. The tap zones have a switch: off, a tap only shows or hides the bars; it stays on, with a message, while the book is not yet open, because nothing else would turn the page.
+
+## Amendment: speed reading, text weight, a one-hand zone (11 December 2026)
+
+Speed reading (from Readest's RSVP) asks the page for its text, shows each word in the middle of the screen at the chosen pace (longer words and sentence ends are held a little longer), turns the page and reads on until stopped or the book ends. The pace is `wpm` in the reading style, 100 to 900. A text-weight slider writes a CSS `font-weight` for body text (0 leaves the book's own). The `one` tap zone gives the right 40% to forward, the left 25% to back and the middle to the bars, for a phone held in one hand.

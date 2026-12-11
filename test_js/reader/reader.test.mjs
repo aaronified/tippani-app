@@ -110,6 +110,22 @@ test('bold reading makes the body text heavier and turning it off puts it back',
     await r.page.close()
 })
 
+test('a chosen text weight is the weight drawn, and 0 puts the book\'s own back', async () => {
+    const r = await open()
+    const weight = () => r.page.evaluate(() => {
+        const f = document.querySelector('foliate-view').renderer.shadowRoot.querySelector('iframe')
+        return Number(f.contentWindow.getComputedStyle(f.contentDocument.querySelector('p')).fontWeight)
+    })
+    const plain = await weight()
+    await r.call('setStyle', { weight: 300 }); await r.settle()
+    assert.equal(await weight(), 300)
+    await r.call('setStyle', { weight: 800 }); await r.settle()
+    assert.equal(await weight(), 800)
+    await r.call('setStyle', { weight: 0 }); await r.settle()
+    assert.equal(await weight(), plain)
+    await r.page.close()
+})
+
 test('a face that comes with the app is drawn in the page, and a face the reader added is too', async () => {
     const r = await open()
     const used = () => r.page.evaluate(async () => {
