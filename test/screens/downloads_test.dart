@@ -12,6 +12,7 @@ import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/downloads_tab.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/downloads_screen.dart';
 import 'package:tippani/screens/listen/listen_format.dart';
@@ -207,6 +208,52 @@ void main() {
         expect(find.text('Dune'), findsOneWidget);
         expect(find.textContaining('EPUB · '), findsOneWidget);
         expect(find.text('Downloads (1)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'the Downloads tab lists a book file on the phone too, and is not empty because of it',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_tab_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/9').createSync();
+        File('${dir.path}/9/AZW3.azw3').writeAsBytesSync(List.filled(4096, 1));
+        final work = Work(
+          id: 9,
+          kind: WorkKind.book,
+          title: 'The Rise and Fall',
+          creator: '',
+          year: null,
+          language: '',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 9 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: ListenScope(
+                kit: kit,
+                editions: null,
+                bookFiles: files,
+                child: MaterialApp(home: DownloadsTab(kit: kit)),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await t.pump();
+        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('The Rise and Fall'), findsOneWidget);
+        expect(find.textContaining('AZW3 · '), findsOneWidget);
+        expect(find.textContaining('No books on this phone yet'), findsNothing);
       },
     );
 

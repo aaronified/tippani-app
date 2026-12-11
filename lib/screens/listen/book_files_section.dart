@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/l10n.dart';
+import '../../library/book_files.dart';
+import '../../listen/listen_scope.dart';
+import '../../reader/reader_screen.dart' show isReadable;
+import '../../theme/danger.dart';
+import '../../theme/tabler.dart';
+import '../admin_widgets.dart' show confirmDialog;
+import 'listen_format.dart';
+
+typedef InFlightBookFile = (int workId, String format, BookFileState state);
+
+/// Reads the book files on the phone, and again whenever a download starts, ends or fails, and hands them to [builder].
+/// Shared by the Downloads tab and the Downloads screen so a file shows in both (a book file once showed in one only).
+class BookFilesBuilder extends StatefulWidget {
+  const BookFilesBuilder({super.key, required this.builder});
+
+  final Widget Function(
+    BuildContext context,
+    List<BookFileEntry> files,
+    List<InFlightBookFile> flying,
+  )
+  builder;
+
+  @override
+  State<BookFilesBuilder> createState() => _BookFilesBuilderState();
+}
+
+class _BookFilesBuilderState extends State<BookFilesBuilder> {
+  List<BookFileEntry> _files = const [];
+  BookFiles? _bookFiles;
+
+  Future<void> _read() async {
+    final f = _bookFiles;
+    if (f == null) return;
+    final l = await f.listAll();
+    if (mounted) setState(() => _files = l);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final f = ListenScope.of(context)?.bookFiles;
+    if (!identical(f, _bookFiles)) {
+      _bookFiles?.removeListener(_read);
+      _bookFiles = f;
+      f?.addListener(_read);
+      _read();
+    }
+  }
+
+  @override
+  void dispose() {
+    _bookFiles?.removeListener(_read);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _files,
+    _bookFiles?.inFlight ?? const <InFlightBookFile>[],
+  );
+}
+
+/// The "Book files" heading, the downloads coming or failed, and each file on the phone with its size: open one to read
+/// it, delete one with a confirm. Empty when there is nothing to show.
+List<Widget> bookFileRows(
+  BuildContext context,
+  List<BookFileEntry> files,
+  List<InFlightBookFile> flying,
+) {
+  if (files.isEmpty && flying.isEmpty) return const [];
+  final scope = ListenScope.of(context);
+  final store = scope?.bookFiles;
+
+  Future<void> open(BookFileEntry e) async {
+    final read = scope?.openBook;
+    final w = e.work;
+    if (read != null && w != null && isReadable(e.format)) {
+      read(context, w, e.format, e.path);
+    } else {
+      await store?.open(e.path);
+    }
+  }
+
+  Future<void> remove(BookFileEntry e) async {
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.listen.delete_download'),
+      body: e.work?.title ?? e.format,
+      yes: context.tr('app.listen.delete_download'),
+      danger: true,
+    );
+    if (ok) await store?.remove(e.workId, e.format);
+  }
+
+  return [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        context.tr('app.listen.book_files'),
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+    ),
+    for (final (id, format, st) in flying)
+      ListTile(
+        leading: const Icon(Ti.book2),
+        title: Text('$format · #$id'),
+        subtitle: Text(
+          st.stage == BookFileStage.failed
+              ? (st.error == null || st.error!.isEmpty
+                    ? context.tr('app.work.dl_no_ticket')
+                    : context.tr('app.work.dl_failed_why', {'why': st.error!}))
+              : context.tr('app.listen.dl_progress', {
+                  'percent': (st.fraction * 100).round(),
+                }),
+        ),
+      ),
+    for (final e in files)
+      ListTile(
+        key: ValueKey('bookfile-${e.workId}-${e.format}'),
+        leading: const Icon(Ti.book2),
+        title: Text(
+          e.work?.title ?? '#${e.workId}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text('${e.format} · ${bytesLabel(e.bytes)}'),
+        onTap: () => open(e),
+        trailing: IconButton(
+          tooltip: context.tr('app.listen.delete_download'),
+          icon: Icon(Ti.trash, color: dangerColor(context)),
+          onPressed: () => remove(e),
+        ),
+      ),
+  ];
+}

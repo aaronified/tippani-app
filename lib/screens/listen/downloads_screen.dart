@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
-import '../../library/book_files.dart';
-import '../../listen/listen_scope.dart';
-import '../admin_widgets.dart' show confirmDialog;
-import '../../reader/reader_screen.dart' show isReadable;
 import '../../listen/listen_kit.dart';
 import '../../listen/player/download_state.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
 import 'abs_cover.dart';
+import 'book_files_section.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
@@ -46,55 +43,6 @@ String downloadCredit(DownloadItem d) {
 
 class _DownloadsScreenState extends State<DownloadsScreen> {
   ListenKit get kit => widget.kit;
-  List<BookFileEntry> _files = const [];
-  BookFiles? _bookFiles;
-
-  Future<void> _readFiles() async {
-    final f = _bookFiles;
-    if (f == null) return;
-    final l = await f.listAll();
-    if (mounted) setState(() => _files = l);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final f = ListenScope.of(context)?.bookFiles;
-    if (!identical(f, _bookFiles)) {
-      _bookFiles?.removeListener(_readFiles);
-      _bookFiles = f;
-      f?.addListener(_readFiles);
-      _readFiles();
-    }
-  }
-
-  @override
-  void dispose() {
-    _bookFiles?.removeListener(_readFiles);
-    super.dispose();
-  }
-
-  Future<void> _openFile(BookFileEntry e) async {
-    final open = ListenScope.of(context)?.openBook;
-    final w = e.work;
-    if (open != null && w != null && isReadable(e.format)) {
-      open(context, w, e.format, e.path);
-    } else {
-      await _bookFiles?.open(e.path);
-    }
-  }
-
-  Future<void> _deleteFile(BookFileEntry e) async {
-    final ok = await confirmDialog(
-      context,
-      title: context.tr('app.listen.delete_download'),
-      body: e.work?.title ?? e.format,
-      yes: context.tr('app.listen.delete_download'),
-      danger: true,
-    );
-    if (ok) await _bookFiles?.remove(e.workId, e.format);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -120,16 +68,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
+  Widget build(BuildContext context) => BookFilesBuilder(
+    builder: (context, files, flying) => ListenableBuilder(
       listenable: kit.player,
       builder: (context, _) {
         final list = kit.player.downloads;
-        final flying = _bookFiles?.inFlight ?? const [];
         final total =
             list.fold<int>(0, (a, d) => a + d.bytesDone) +
-            _files.fold<int>(0, (a, f) => a + f.bytes);
-        final count = list.length + _files.length;
+            files.fold<int>(0, (a, f) => a + f.bytes);
+        final count = list.length + files.length;
         return Scaffold(
           appBar: ShellAppBar(
             title: Text(context.tr('app.listen.downloads_count', {'n': count})),
@@ -155,55 +102,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               item: d,
                               onOpen: () => _open(d),
                             ),
-                          if (_files.isNotEmpty || flying.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                              child: Text(
-                                context.tr('app.listen.book_files'),
-                                style: Theme.of(context).textTheme.labelLarge,
-                              ),
-                            ),
-                          for (final (id, format, st) in flying)
-                            ListTile(
-                              leading: const Icon(Ti.book2),
-                              title: Text('$format · #$id'),
-                              subtitle: Text(
-                                st.stage == BookFileStage.failed
-                                    ? (st.error == null || st.error!.isEmpty
-                                          ? context.tr('app.work.dl_no_ticket')
-                                          : context.tr(
-                                              'app.work.dl_failed_why',
-                                              {'why': st.error!},
-                                            ))
-                                    : context.tr('app.listen.dl_progress', {
-                                        'percent': (st.fraction * 100).round(),
-                                      }),
-                              ),
-                            ),
-                          for (final e in _files)
-                            ListTile(
-                              key: ValueKey('bookfile-${e.workId}-${e.format}'),
-                              leading: const Icon(Ti.book2),
-                              title: Text(
-                                e.work?.title ?? '#${e.workId}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '${e.format} · ${bytesLabel(e.bytes)}',
-                              ),
-                              onTap: () => _openFile(e),
-                              trailing: IconButton(
-                                tooltip: context.tr(
-                                  'app.listen.delete_download',
-                                ),
-                                icon: Icon(
-                                  Ti.trash,
-                                  color: dangerColor(context),
-                                ),
-                                onPressed: () => _deleteFile(e),
-                              ),
-                            ),
+                          ...bookFileRows(context, files, flying),
                         ],
                       ),
                     ),
@@ -222,8 +121,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ),
         );
       },
-    );
-  }
+    ),
+  );
 }
 
 /// One downloaded audiobook: its poster, title, credit, size or progress, and a way to stop it or delete it. Shared by
