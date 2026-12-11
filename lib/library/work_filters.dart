@@ -164,7 +164,7 @@ class WorkFilters {
   /// an audiobook, the book's for every work that is not only an audiobook. The better of the two is for every work.
   static bool ratingApplies(RatingScope scope, Set<WorkForm> forms) =>
       switch (scope) {
-        RatingScope.any => true,
+        RatingScope.any || RatingScope.community => true,
         RatingScope.audio => forms.contains(WorkForm.audio),
         RatingScope.book => forms.any((f) => f != WorkForm.audio),
       };
@@ -456,7 +456,6 @@ enum WorkLens {
   audiobooks(true),
   notesOnly(true),
   wellRatedUnread(true),
-  ancientMedieval(true),
   watchingNow(false),
   unwatched(false),
   highlyRated(false);
@@ -480,9 +479,7 @@ enum WorkLens {
     WorkLens.wellRatedUnread => const WorkFilters(
       states: {WorkState.notStarted},
       rating: WorkRatingFloor.four,
-    ),
-    WorkLens.ancientMedieval => const WorkFilters(
-      eras: {WorkEra.ancient, WorkEra.medieval},
+      ratingScope: RatingScope.community,
     ),
     WorkLens.unwatched => const WorkFilters(states: {WorkState.notStarted}),
     WorkLens.highlyRated => const WorkFilters(rating: WorkRatingFloor.four),

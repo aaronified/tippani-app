@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../library/book_files.dart';
 import 'listen_kit.dart';
 import 'mirror/edition_store.dart';
 
@@ -10,11 +11,15 @@ class ListenScope extends InheritedWidget {
     required this.kit,
     required this.editions,
     this.openAbsSettings,
+    this.bookFiles,
     required super.child,
   });
 
   final ListenKit? kit;
   final EditionStore? editions;
+
+  /// A book's files on this phone (Grimmory's EPUB, PDF and so on) and the downloads of them; null where the app has none.
+  final BookFiles? bookFiles;
 
   /// Opens Settings > Server > Audiobookshelf (the server route, ADR-0046) from a screen that finds Audiobookshelf
   /// not available ([AbsAccount.available]); null where the app has no such screen to open.
@@ -27,5 +32,6 @@ class ListenScope extends InheritedWidget {
   bool updateShouldNotify(ListenScope old) =>
       old.kit != kit ||
       old.editions != editions ||
+      old.bookFiles != bookFiles ||
       (old.openAbsSettings == null) != (openAbsSettings == null);
 }

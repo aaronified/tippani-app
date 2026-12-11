@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../library/book_files.dart';
+import '../../library/work_rating.dart' show FileFormat;
 import '../../library/models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/listen_scope.dart';
@@ -20,9 +22,13 @@ class _Format {
     this.count = 0,
     this.busy = false,
     this.onTap,
+    this.label,
   });
 
   final IconData icon;
+
+  /// Words drawn in place of the icon: a file type's name (EPUB, PDF).
+  final String? label;
 
   /// What the tile says when it is pressed and held: "Audiobook", "Quotes only".
   final String name;
@@ -46,6 +52,7 @@ List<_Format> _formatsOf(
   int quotes,
   List<Edition> editions,
   ListenKit? kit,
+  BookFiles? files,
 ) {
   Edition? first(EditionType t) {
     for (final e in editions) {
@@ -115,6 +122,45 @@ List<_Format> _formatsOf(
       ),
     );
   }
+  // The book's own files (Grimmory's), one tile for each type, that the server names: a tile is how a file is
+  // downloaded, and once it is on the phone how it is opened (ADR-0968). Without the server's route it is a pill only.
+  final seen = <String>{};
+  for (final f in work.details.formats ?? const <FileFormat>[]) {
+    if (f.isAudio || !seen.add(f.name)) continue;
+    final sid = work.serverId;
+    final st = files?.stateOf(work.id, f.name) ?? BookFileState.none;
+    final ready = files != null && sid != null;
+    final status = switch (st.stage) {
+      BookFileStage.done => context.tr('app.work.fmt_offline'),
+      BookFileStage.downloading => context.tr('app.work.fmt_downloading', {
+        'n': (st.fraction * 100).round(),
+      }),
+      BookFileStage.failed => context.tr('app.work.fmt_failed'),
+      BookFileStage.none =>
+        ready
+            ? context.tr('app.work.fmt_download')
+            : context.tr('app.work.fmt_on_server'),
+    };
+    out.add(
+      _Format(
+        Ti.book,
+        f.name,
+        status,
+        st.stage == BookFileStage.done,
+        label: f.name,
+        busy: st.stage == BookFileStage.downloading,
+        onTap: !ready || st.stage == BookFileStage.downloading
+            ? null
+            : st.stage == BookFileStage.done
+            ? () => files.open(st.path!)
+            : () => files.download(
+                workId: work.id,
+                serverId: sid,
+                format: f.name,
+              ),
+      ),
+    );
+  }
   // the quotes are kept on this phone, so they are there offline
   final quotesOnly = work.kind != WorkKind.book && video == null;
   out.add(
@@ -160,17 +206,23 @@ class _WithEditions extends StatelessWidget {
     final scope = ListenScope.of(context);
     final kit = scope?.kit;
     final store = scope?.editions;
-    if (store == null) return builder(context, const [], null);
+    final files = scope?.bookFiles;
+    Widget withFiles(List<Edition> editions) {
+      final listen = [
+        if (kit != null) ...[kit.abs, kit.player],
+        ?files,
+      ];
+      if (listen.isEmpty) return builder(context, editions, kit);
+      return ListenableBuilder(
+        listenable: Listenable.merge(listen),
+        builder: (context, _) => builder(context, editions, kit),
+      );
+    }
+
+    if (store == null) return withFiles(const []);
     return FutureBuilder<List<Edition>>(
       future: store.editionsOf(work.id),
-      builder: (context, snap) {
-        final editions = snap.data ?? const <Edition>[];
-        if (kit == null) return builder(context, editions, null);
-        return ListenableBuilder(
-          listenable: Listenable.merge([kit.abs, kit.player]),
-          builder: (context, _) => builder(context, editions, kit),
-        );
-      },
+      builder: (context, snap) => withFiles(snap.data ?? const <Edition>[]),
     );
   }
 }
@@ -179,17 +231,42 @@ class _WithEditions extends StatelessWidget {
 /// only. The corner says where it is: a tick when it is on this phone, a cloud when it needs the server. Pressing
 /// and holding a tile says its name and state in words. Quotes are always on the phone. An audiobook tile opens
 /// the book.
-class WorkFormats extends StatelessWidget {
+class WorkFormats extends StatefulWidget {
   const WorkFormats({super.key, required this.work, required this.quotes});
 
   final Work work;
   final int quotes;
 
   @override
+  State<WorkFormats> createState() => _WorkFormatsState();
+}
+
+class _WorkFormatsState extends State<WorkFormats> {
+  Work get work => widget.work;
+  int get quotes => widget.quotes;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // which of the book's files are already on the phone
+    ListenScope.of(context)?.bookFiles?.refresh(work.id, [
+      for (final f in work.details.formats ?? const <FileFormat>[])
+        if (!f.isAudio) f.name,
+    ]);
+  }
+
+  @override
   Widget build(BuildContext context) => _WithEditions(
     work: work,
     builder: (context, editions, kit) {
-      final formats = _formatsOf(context, work, quotes, editions, kit);
+      final formats = _formatsOf(
+        context,
+        work,
+        quotes,
+        editions,
+        kit,
+        ListenScope.of(context)?.bookFiles,
+      );
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -240,11 +317,17 @@ class _Tile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      f.icon,
-                      size: IconSizes.dense,
-                      color: scheme.onSurface,
-                    ),
+                    if (f.label != null)
+                      Text(
+                        f.label!,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      )
+                    else
+                      Icon(
+                        f.icon,
+                        size: IconSizes.dense,
+                        color: scheme.onSurface,
+                      ),
                     if (f.count > 0) ...[
                       const SizedBox(width: 5),
                       Text(

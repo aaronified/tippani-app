@@ -114,5 +114,8 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0083](ADR-0083-The-Jump-Buttons-Are-A-Ring-With-The-Jump-In-Seconds-Inside.md): The jump buttons are a ring with the jump in seconds inside
 - [ADR-0084](ADR-0084-Android-Autos-Folders-Answer-Within-A-Few-Seconds-And-Keep-Loading-Behind.md): Android Auto's folders answer within a few seconds, and keep loading behind
 - [ADR-0085](ADR-0085-A-Books-Series-Comes-With-The-Sync-So-A-Collection-Stacks-Without-Opening-Each-Book.md): A book's series comes with the sync, so a collection stacks without opening each book
+- [ADR-0086](ADR-0086-The-Sites-Rating-Of-A-Book-Is-Shown-And-Filtered-Apart-From-The-Readers-Own-And-The-Suggested-Chip-Is-Built-On-It.md): The sites' rating of a book is shown and filtered apart from the reader's own, and the Suggested chip is built on it
+- [ADR-0087](ADR-0087-A-Books-File-Types-Are-Tiles-On-Its-Page-And-A-Tile-Downloads-The-File-From-Grimmory.md): A book's file types are tiles on its page, and a tile downloads the file from Grimmory
+- [ADR-0088](ADR-0088-The-Library-Has-An-Alphabet-Rail-Where-The-List-Is-In-Alphabetical-Order.md): The Library and the Catalogue have an alphabet rail where the list is in alphabetical order
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)

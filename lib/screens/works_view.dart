@@ -24,6 +24,7 @@ import 'shelf_card.dart';
 import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/alphabet_rail.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -281,6 +282,48 @@ class _WorksViewState extends State<WorksView> {
   /// thousand works the sort alone is tens of milliseconds, and a pick is a frame.
   _Arrangement? _shelf;
 
+  /// The list's scroll, which the alphabet rail drives, and the toolbar's box, whose height the jump has to clear.
+  final _scroll = ScrollController();
+  final _toolbarBox = GlobalKey();
+
+  /// The rail's stops that have works, and where each starts among the rows; made with the rows.
+  Map<String, int> _stops = const {};
+  bool _railed = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the first row of [stop]. The rows are of unequal height (a heading, a line of covers), so the place is
+  /// worked out from the row's share of the list, which is exact for a list of equal rows and a few rows off for the
+  /// rest; [animate] eases it for a tap, and a drag jumps so the list keeps up with the thumb.
+  void _jumpTo(String stop, {required bool animate}) {
+    final at = _stops[stop];
+    final rows = _rows;
+    if (at == null || rows == null || !_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final head =
+        (_toolbarBox.currentContext?.findRenderObject() as RenderBox?)
+            ?.size
+            .height ??
+        0;
+    const tail = 88.0;
+    final list = (pos.maxScrollExtent + pos.viewportDimension - head - tail)
+        .clamp(0.0, double.infinity);
+    final to = (head + at / rows.length * list).clamp(0.0, pos.maxScrollExtent);
+    if (animate) {
+      _scroll.animateTo(
+        to,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(to);
+    }
+  }
+
   /// The rows the list draws, headings and works (or lines of covers) in one run, so the list builds only the ones
   /// on screen. Made from [_shelf] with the folds and the view; null when one of those changed.
   List<_Row>? _rows;
@@ -338,6 +381,18 @@ class _WorksViewState extends State<WorksView> {
     _rows = null;
   });
 
+  /// What a row is filed under on the rail: the title, or the maker where that is the order.
+  String _railKey(ShelfItem item) {
+    final w = switch (item) {
+      SingleWork(:final work) => work,
+      final WorkStack stack => stack.first,
+    };
+    if (_sort == WorkSort.creator && w.creator.trim().isNotEmpty) {
+      return w.creator;
+    }
+    return w.title;
+  }
+
   List<_Row> _rowsOf(_Arrangement shelf) {
     final have = _rows;
     if (have != null) return have;
@@ -367,6 +422,24 @@ class _WorksViewState extends State<WorksView> {
       }
     }
     _rowOf = at;
+    _railed = false;
+    _stops = const {};
+    // The rail is for a list the sort puts in alphabetical order, and long enough to need one. A name with a mark
+    // (Éclair) sorts after Z by code point; it files under its base letter, and a stop leads to the first row of it.
+    if (_group == WorkGroup.none &&
+        (_sort == WorkSort.title || _sort == WorkSort.creator) &&
+        rows.length >= 24) {
+      final keys = [
+        for (final r in rows)
+          switch (r) {
+            _ItemRow(:final item) => _railKey(item),
+            _CoverRow(:final items) => _railKey(items.first),
+            _ => '',
+          },
+      ];
+      _railed = true;
+      _stops = firstOfEach(keys);
+    }
     return _rows = rows;
   }
 
@@ -577,6 +650,7 @@ class _WorksViewState extends State<WorksView> {
     final rows = _rowsOf(shelf);
 
     final toolbar = Padding(
+      key: _toolbarBox,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,8 +776,9 @@ class _WorksViewState extends State<WorksView> {
     final empty = shelf.kept == 0;
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+    final list = ListView.builder(
+      controller: _scroll,
+      padding: EdgeInsets.only(bottom: 88, right: _railed ? 24 : 0),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -769,6 +844,18 @@ class _WorksViewState extends State<WorksView> {
           ),
         };
       },
+    );
+    if (!_railed || empty) return list;
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          right: 0,
+          top: 8,
+          bottom: 96,
+          child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
+        ),
+      ],
     );
   }
 }

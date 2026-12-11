@@ -157,6 +157,8 @@ class _TippaniAppState extends State<TippaniApp> {
                                                           kit: harness.listen,
                                                           editions:
                                                               harness.editions,
+                                                          bookFiles:
+                                                              harness.bookFiles,
                                                           openAbsSettings: (c) =>
                                                               openAbsServerSettings(
                                                                 c,

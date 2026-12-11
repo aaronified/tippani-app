@@ -55,7 +55,7 @@ import 'metadata_tools_screen.dart' show ReverifyReviewScreen;
 import '../tools/cover_search.dart';
 import 'rating_marks.dart';
 import 'rating_stars.dart';
-import '../library/work_rating.dart' show ShownRating;
+import '../library/work_rating.dart' show ShownRating, providerLine;
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
@@ -1169,6 +1169,19 @@ class _WorkScreenState extends State<WorkScreen> {
                     shown: w.details.audioShown,
                     audio: true,
                     onChanged: _rateAudio,
+                  ),
+                if (w.details.providerRatings?.isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      key: const ValueKey('work-sites-rating'),
+                      context.tr('app.work.sites_rating', {
+                        'list': providerLine(w.details.providerRatings!),
+                      }),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 Wrap(
                   spacing: 8,

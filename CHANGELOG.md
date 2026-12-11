@@ -7,6 +7,21 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Book files download: a book held in Grimmory shows a tile for each file type it has (EPUB, PDF, MOBI and so on) on its page. Press a
+  tile to download the file straight from Grimmory, and press it again to open it with the reader app you pick. Needs the
+  server's matching update.
+- What the sites say: a book's page shows its Goodreads, Hardcover and other public ratings under your own stars, and the Rating
+  filter has a Sites choice that reads them. They are never taken for your rating.
+- An alphabet rail: the Library and the Catalogue have a strip of letters down the edge when the list is in order of title or
+  author. Drag along it or tap a letter to jump there; names in other scripts and digits share one # stop.
+
+### Changed
+
+- The "Well rated, unread" chip is built on the sites' rating (4.0 and up, not started), so it finds books nobody has rated yet
+  that others rate well. The "Ancient and medieval" chip is gone from the row; the Era filter still does it.
+
 ### Fixed
 
 - A book's series now comes with every sync: a series (and its place in it, like "Arsène Lupin #4") used to appear on a

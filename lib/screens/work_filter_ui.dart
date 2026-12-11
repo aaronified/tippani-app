@@ -32,6 +32,7 @@ String _scopeLabel(BuildContext c, RatingScope s) => switch (s) {
   RatingScope.any => c.tr('app.filters.rating_scope_any'),
   RatingScope.book => c.tr('app.filters.rating_scope_book'),
   RatingScope.audio => c.tr('app.filters.rating_scope_audio'),
+  RatingScope.community => c.tr('app.filters.rating_scope_community'),
 };
 
 /// The forms the File type filter offers, in order: audio; each named file type the library has (or the filter holds);
@@ -99,7 +100,6 @@ String _lensTitle(BuildContext c, WorkLens l) => switch (l) {
   WorkLens.audiobooks => c.tr('app.filters.lens_audiobooks'),
   WorkLens.notesOnly => c.tr('app.filters.lens_notes_only'),
   WorkLens.wellRatedUnread => c.tr('app.filters.lens_well_rated_unread'),
-  WorkLens.ancientMedieval => c.tr('app.filters.lens_ancient_medieval'),
   WorkLens.watchingNow => c.tr('app.filters.lens_watching_now'),
   WorkLens.unwatched => c.tr('app.filters.lens_unwatched'),
   WorkLens.highlyRated => c.tr('app.filters.lens_highly_rated'),
@@ -110,7 +110,6 @@ String _lensNote(BuildContext c, WorkLens l) => switch (l) {
   WorkLens.audiobooks => c.tr('app.filters.lens_audiobooks_note'),
   WorkLens.notesOnly => c.tr('app.filters.lens_notes_only_note'),
   WorkLens.wellRatedUnread => c.tr('app.filters.lens_well_rated_unread_note'),
-  WorkLens.ancientMedieval => c.tr('app.filters.lens_ancient_medieval_note'),
   WorkLens.watchingNow => c.tr('app.filters.lens_watching_now_note'),
   WorkLens.unwatched => c.tr('app.filters.lens_unwatched_note'),
   WorkLens.highlyRated => c.tr('app.filters.lens_highly_rated_note'),
