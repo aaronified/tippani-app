@@ -499,19 +499,44 @@ class _ShellState extends State<Shell> {
             ),
           ),
         ),
-        bottomNavigationBar: MaterialSurface(
-          slot: 'shell',
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          child: NavigationBar(
-            // A word like "Anthologies" is cut off when the bar is crowded (many tabs, a narrow phone, large text):
-            // then only the open tab keeps its label, and the others are the icon alone.
-            labelBehavior:
-                _labelsFit(context, [for (final t in tabs) t.destination.label])
-                ? NavigationDestinationLabelBehavior.alwaysShow
-                : NavigationDestinationLabelBehavior.onlyShowSelected,
-            selectedIndex: _index.clamp(0, tabs.length - 1),
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: [for (final t in tabs) t.destination],
+        // Floats above the page as a rounded card with a shadow, so the tabs read as a layer over the screen and not a strip of it.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: DecoratedBox(
+              key: const ValueKey('floating-tabs'),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: MaterialSurface(
+                  slot: 'shell',
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: NavigationBar(
+                    // A word like "Anthologies" is cut off when the bar is crowded (many tabs, a narrow phone, large text):
+                    // then only the open tab keeps its label, and the others are the icon alone.
+                    labelBehavior:
+                        _labelsFit(context, [
+                          for (final t in tabs) t.destination.label,
+                        ], inset: 24)
+                        ? NavigationDestinationLabelBehavior.alwaysShow
+                        : NavigationDestinationLabelBehavior.onlyShowSelected,
+                    selectedIndex: _index.clamp(0, tabs.length - 1),
+                    onDestinationSelected: (i) => setState(() => _index = i),
+                    destinations: [for (final t in tabs) t.destination],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -522,7 +547,7 @@ class _ShellState extends State<Shell> {
 /// Whether every tab's label fits on one line in the bar: the widest word, in the bar's own label style and the
 /// phone's text size, has to fit the width of one tab. When one does not, the bar keeps only the open tab's label
 /// (a label that wraps into two lines, or breaks in the middle of a word, looks broken).
-bool _labelsFit(BuildContext context, List<String> labels) {
+bool _labelsFit(BuildContext context, List<String> labels, {double inset = 0}) {
   final theme = Theme.of(context);
   final style =
       theme.navigationBarTheme.labelTextStyle?.resolve({
@@ -532,7 +557,7 @@ bool _labelsFit(BuildContext context, List<String> labels) {
       const TextStyle(fontSize: 11);
   final scaler = MediaQuery.textScalerOf(context);
   final direction = Directionality.of(context);
-  final tab = MediaQuery.sizeOf(context).width / labels.length;
+  final tab = (MediaQuery.sizeOf(context).width - inset) / labels.length;
   var widest = 0.0;
   for (final l in labels) {
     final p = TextPainter(

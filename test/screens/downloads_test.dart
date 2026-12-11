@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/book_files.dart';
+import 'package:tippani/library/cover_cache.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/listen_kit.dart';
@@ -257,6 +260,67 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a book file on the phone shows the book\'s cover, not a plain glyph',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_cover_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/9').createSync();
+        File('${dir.path}/9/EPUB.epub').writeAsBytesSync(List.filled(4096, 1));
+        final pic = File('${dir.path}/cover.png')
+          ..writeAsBytesSync(
+            base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            ),
+          );
+        final work = Work(
+          id: 9,
+          kind: WorkKind.book,
+          title: 'The Rise and Fall',
+          creator: '',
+          year: null,
+          language: '',
+          cover: '0123456789abcdef.png',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 9 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: CoverScope(
+                source: _Covers(pic),
+                child: ListenScope(
+                  kit: kit,
+                  editions: null,
+                  bookFiles: files,
+                  child: MaterialApp(home: DownloadsTab(kit: kit)),
+                ),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await t.pump();
+        await t.pump();
+        expect(find.text('The Rise and Fall'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bookfile-9-EPUB')),
+            matching: find.byType(Image),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('says so when there is nothing', (t) async {
       await show(t, DownloadsScreen(kit: kit));
       expect(find.text('Downloads (0)'), findsOneWidget);
@@ -446,4 +510,16 @@ void main() {
       expect(bytesLabel(150 * 1024 * 1024), '150 MB');
     });
   });
+}
+
+class _Covers extends CoverSource {
+  _Covers(this.file);
+  final File file;
+  @override
+  Future<File?> fileFor(String name) async => file;
+  @override
+  Future<File?> tileFor(String name, int pixels) async => file;
+  @override
+  Future<String?> upload(Work work, Uint8List bytes, String fileName) async =>
+      null;
 }

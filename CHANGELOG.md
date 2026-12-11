@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Bottom tabs: Home, Boards, Downloads and Settings float above the screen as a rounded card with a shadow instead of a strip along the edge.
+
+### Fixed
+
+- Downloads: a book file on the phone shows the book's cover, as the audiobooks do, instead of a plain glyph.
+
 ## [0.21.0] - 2026-12-11
 
 ### Added
