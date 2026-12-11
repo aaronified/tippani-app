@@ -94,6 +94,9 @@ abstract class WorkEditService {
   /// puts the edited fields over it and sends it all back: nothing the phone does not show is lost.
   Future<void> saveDetails(Work work, WorkDetailsEdit edit);
 
+  /// Puts the work in the series [name] at [index] on the server and leaves everything else it holds as it is (ADR-0091).
+  Future<void> setSeries(Work work, String name, double index);
+
   /// Keeps the character and takes the performer off it.
   Future<void> removeCastActor(int castId);
 }
@@ -350,6 +353,10 @@ class PairedWorkEdit implements WorkEditService {
     'pages': ?edit.pages,
     'isbn': ?edit.isbn,
   });
+
+  @override
+  Future<void> setSeries(Work work, String name, double index) =>
+      _overlay(work, {'series': name, 'series_index': index});
 
   String _coverName(Work work, Map<String, Object?> record) {
     final v = record[_route(work) == '/books' ? 'cover_path' : 'poster_path'];

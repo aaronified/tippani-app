@@ -18,12 +18,14 @@ import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
 import 'status_bar.dart';
+import '../share/share_people.dart' show splitCredits;
 import 'work_filter_ui.dart';
 import 'work_stack_view.dart';
 import 'shelf_card.dart';
 import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/alphabet_rail.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -42,6 +44,8 @@ enum WorkGroup {
   none('app.works_view.no_grouping'),
   creator('app.works_view.author_or_maker'),
   decade('Decade'),
+  era('Era'),
+  series('Series'),
   status('app.works_view.where_i_am_with_it'),
   genre('Genre'),
   language('Language');
@@ -140,6 +144,14 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
   return [for (final k in keyed) k.work];
 }
 
+/// The people a credit line names, one each, split with the separators the reader chose in Settings (the server's own
+/// `creditSeparators`, ADR-0091): "Terry Pratchett & Neil Gaiman" is two. A blank line is one empty name (a work with no
+/// maker).
+List<String> authorsOf(String credit) {
+  final n = splitCredits(credit);
+  return n.isEmpty ? [''] : n;
+}
+
 typedef _Keyed = ({Work work, String title, String creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
@@ -150,21 +162,26 @@ List<WorkGroupRows> groupWorks(
   required String Function(String key) labelOf,
 }) {
   if (group == WorkGroup.none) return [WorkGroupRows('', works)];
-  final keyOf = switch (group) {
-    WorkGroup.creator => (Work w) => w.creator.trim(),
-    WorkGroup.decade => (
-      Work w,
-    ) => w.year == null ? '' : '${w.year! ~/ 10 * 10}',
-    WorkGroup.status => (Work w) => w.details.status,
-    WorkGroup.genre => (
-      Work w,
-    ) => w.details.genres.isEmpty ? '' : w.details.genres.first,
-    WorkGroup.language => (Work w) => w.language.trim(),
-    WorkGroup.none => (Work w) => '',
+  // a work with several authors is in a group for each of them, so each author is there on their own
+  final keysOf = switch (group) {
+    WorkGroup.creator => (Work w) => authorsOf(w.creator),
+    WorkGroup.decade => (Work w) => [
+      w.year == null ? '' : '${w.year! ~/ 10 * 10}',
+    ],
+    WorkGroup.era => (Work w) => [eraOfYear(w.year).name],
+    WorkGroup.series => (Work w) => [seriesNameOf(w)],
+    WorkGroup.status => (Work w) => [w.details.status],
+    WorkGroup.genre => (Work w) => [
+      w.details.genres.isEmpty ? '' : w.details.genres.first,
+    ],
+    WorkGroup.language => (Work w) => [w.language.trim()],
+    WorkGroup.none => (Work w) => [''],
   };
   final by = <String, List<Work>>{};
   for (final w in works) {
-    by.putIfAbsent(keyOf(w), () => []).add(w);
+    for (final k in keysOf(w)) {
+      by.putIfAbsent(k, () => []).add(w);
+    }
   }
   final keys = by.keys.toList();
   int rank(String k) {
@@ -191,6 +208,13 @@ List<WorkGroupRows> groupWorks(
         if (b.isEmpty) return -1;
         return int.parse(b).compareTo(int.parse(a));
       });
+    case WorkGroup.era:
+      keys.sort(
+        (a, b) => WorkEra.values
+            .byName(a)
+            .index
+            .compareTo(WorkEra.values.byName(b).index),
+      );
     default:
       keys.sort((a, b) {
         if (a.isEmpty) return 1; // "unknown" last
@@ -281,6 +305,48 @@ class _WorksViewState extends State<WorksView> {
   /// thousand works the sort alone is tens of milliseconds, and a pick is a frame.
   _Arrangement? _shelf;
 
+  /// The list's scroll, which the alphabet rail drives, and the toolbar's box, whose height the jump has to clear.
+  final _scroll = ScrollController();
+  final _toolbarBox = GlobalKey();
+
+  /// The rail's stops that have works, and where each starts among the rows; made with the rows.
+  Map<String, int> _stops = const {};
+  bool _railed = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the first row of [stop]. The rows are of unequal height (a heading, a line of covers), so the place is
+  /// worked out from the row's share of the list, which is exact for a list of equal rows and a few rows off for the
+  /// rest; [animate] eases it for a tap, and a drag jumps so the list keeps up with the thumb.
+  void _jumpTo(String stop, {required bool animate}) {
+    final at = _stops[stop];
+    final rows = _rows;
+    if (at == null || rows == null || !_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final head =
+        (_toolbarBox.currentContext?.findRenderObject() as RenderBox?)
+            ?.size
+            .height ??
+        0;
+    const tail = 88.0;
+    final list = (pos.maxScrollExtent + pos.viewportDimension - head - tail)
+        .clamp(0.0, double.infinity);
+    final to = (head + at / rows.length * list).clamp(0.0, pos.maxScrollExtent);
+    if (animate) {
+      _scroll.animateTo(
+        to,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(to);
+    }
+  }
+
   /// The rows the list draws, headings and works (or lines of covers) in one run, so the list builds only the ones
   /// on screen. Made from [_shelf] with the folds and the view; null when one of those changed.
   List<_Row>? _rows;
@@ -338,6 +404,18 @@ class _WorksViewState extends State<WorksView> {
     _rows = null;
   });
 
+  /// What a row is filed under on the rail: the title, or the maker where that is the order.
+  String _railKey(ShelfItem item) {
+    final w = switch (item) {
+      SingleWork(:final work) => work,
+      final WorkStack stack => stack.first,
+    };
+    if (_sort == WorkSort.creator && w.creator.trim().isNotEmpty) {
+      return w.creator;
+    }
+    return w.title;
+  }
+
   List<_Row> _rowsOf(_Arrangement shelf) {
     final have = _rows;
     if (have != null) return have;
@@ -367,6 +445,24 @@ class _WorksViewState extends State<WorksView> {
       }
     }
     _rowOf = at;
+    _railed = false;
+    _stops = const {};
+    // The rail is for a list the sort puts in alphabetical order, and long enough to need one. A name with a mark
+    // (Éclair) sorts after Z by code point; it files under its base letter, and a stop leads to the first row of it.
+    if (_group == WorkGroup.none &&
+        (_sort == WorkSort.title || _sort == WorkSort.creator) &&
+        rows.length >= 24) {
+      final keys = [
+        for (final r in rows)
+          switch (r) {
+            _ItemRow(:final item) => _railKey(item),
+            _CoverRow(:final items) => _railKey(items.first),
+            _ => '',
+          },
+      ];
+      _railed = true;
+      _stops = firstOfEach(keys);
+    }
     return _rows = rows;
   }
 
@@ -462,15 +558,24 @@ class _WorksViewState extends State<WorksView> {
     _keep('filters', f.encode());
   }
 
-  void _openSheet(WorkFacet? facet) => showWorkFilterSheet(
-    context,
-    works: widget.works,
-    sets: _sets,
-    filters: _filters,
-    catalogue: _catalogue,
-    onChanged: _setFilters,
-    focus: facet,
-  );
+  void _openSheet(BuildContext anchor, WorkFacet? facet) => facet == null
+      ? showWorkFilterSheet(
+          context,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+        )
+      : showWorkFilterDropdown(
+          anchor,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+          facet: facet,
+        );
 
   String _heading(String key) {
     switch (_group) {
@@ -486,6 +591,10 @@ class _WorksViewState extends State<WorksView> {
             : '${key}s';
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
+      case WorkGroup.era:
+        return eraLabel(context, WorkEra.values.byName(key));
+      case WorkGroup.series:
+        return key.isEmpty ? context.tr('app.works_view.no_series') : key;
       case WorkGroup.genre:
         return key.isEmpty ? context.tr('common.group.no-genre.label') : key;
       case WorkGroup.language:
@@ -577,6 +686,7 @@ class _WorksViewState extends State<WorksView> {
     final rows = _rowsOf(shelf);
 
     final toolbar = Padding(
+      key: _toolbarBox,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,8 +812,9 @@ class _WorksViewState extends State<WorksView> {
     final empty = shelf.kept == 0;
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+    final list = ListView.builder(
+      controller: _scroll,
+      padding: EdgeInsets.only(bottom: 88, right: _railed ? 24 : 0),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -769,6 +880,18 @@ class _WorksViewState extends State<WorksView> {
           ),
         };
       },
+    );
+    if (!_railed || empty) return list;
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          right: 0,
+          top: 8,
+          bottom: 96,
+          child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
+        ),
+      ],
     );
   }
 }

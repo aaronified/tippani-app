@@ -266,6 +266,7 @@ class WorkDetails {
     this.bookInherited,
     this.audioInherited,
     this.formats,
+    this.providerRatings,
     this.ratingsFromServer = false,
     this.fetchedAt,
   });
@@ -289,6 +290,10 @@ class WorkDetails {
   /// empty when it says there are none (notes only).
   final List<FileFormat>? formats;
 
+  /// What the sites (Goodreads and so on) say of the book, from Grimmory; null when the server does not say. Never the
+  /// reader's rating: it is shown as the sites' and filtered under "Sites" (ADR-0086).
+  final List<ProviderRating>? providerRatings;
+
   /// True only on a record read from a server answer that carries the ratings ([WorkDetails.fromServer]). It is never
   /// kept: it tells the store that the ratings here are the server's to take, not the phone's to keep.
   final bool ratingsFromServer;
@@ -308,6 +313,7 @@ class WorkDetails {
       RatingScope.book => b,
       RatingScope.audio => a,
       RatingScope.any => b > a ? b : a,
+      RatingScope.community => communityHalves(providerRatings),
     };
   }
 
@@ -317,7 +323,17 @@ class WorkDetails {
       audioRating == o.audioRating &&
       bookInherited == o.bookInherited &&
       audioInherited == o.audioInherited &&
-      _sameFormats(formats, o.formats);
+      _sameFormats(formats, o.formats) &&
+      _sameProviders(providerRatings, o.providerRatings);
+
+  static bool _sameProviders(List<ProviderRating>? a, List<ProviderRating>? b) {
+    if (a == null || b == null) return a == null && b == null;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   static bool _sameFormats(List<FileFormat>? a, List<FileFormat>? b) {
     if (a == null || b == null) return a == null && b == null;
@@ -383,7 +399,8 @@ class WorkDetails {
       audioRating == 0 &&
       bookInherited == null &&
       audioInherited == null &&
-      formats == null;
+      formats == null &&
+      providerRatings == null;
 
   /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
   /// work that still lacks its details. It leaves out the files, the inherited ratings, the series and the ISBN, which
@@ -418,6 +435,7 @@ class WorkDetails {
     Object? bookInherited = _keep,
     Object? audioInherited = _keep,
     Object? formats = _keep,
+    Object? providerRatings = _keep,
     bool? ratingsFromServer,
   }) => WorkDetails(
     description: description,
@@ -445,6 +463,9 @@ class WorkDetails {
     formats: identical(formats, _keep)
         ? this.formats
         : formats as List<FileFormat>?,
+    providerRatings: identical(providerRatings, _keep)
+        ? this.providerRatings
+        : providerRatings as List<ProviderRating>?,
     ratingsFromServer: ratingsFromServer ?? this.ratingsFromServer,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
@@ -460,6 +481,7 @@ class WorkDetails {
     bookInherited: s.ratingsKnown ? s.bookInherited : bookInherited,
     audioInherited: s.ratingsKnown ? s.audioInherited : audioInherited,
     formats: s.formats ?? formats,
+    providerRatings: s.providerRatings ?? providerRatings,
   );
 
   /// What the store keeps when this record (from a fetch of the server) is saved over [kept], the one already held. The
@@ -467,13 +489,18 @@ class WorkDetails {
   /// without ratings never carries the phone's own, and one that has a change of the reader's still waiting must not
   /// undo it). The files are the new ones unless the answer had none. The mark is not kept.
   WorkDetails mergedOver(WorkDetails kept) => ratingsFromServer
-      ? copyWith(formats: formats ?? kept.formats, ratingsFromServer: false)
+      ? copyWith(
+          formats: formats ?? kept.formats,
+          providerRatings: providerRatings ?? kept.providerRatings,
+          ratingsFromServer: false,
+        )
       : copyWith(
           rating: kept.rating,
           audioRating: kept.audioRating,
           bookInherited: kept.bookInherited,
           audioInherited: kept.audioInherited,
           formats: formats ?? kept.formats,
+          providerRatings: providerRatings ?? kept.providerRatings,
         );
 
   /// A record read from a server answer: [WorkDetails.fromJson], marked so the store takes its ratings as the server's
@@ -507,6 +534,8 @@ class WorkDetails {
         'audio': {'own': audioRating, 'inherited': audioInherited?.toJson()},
       },
     if (formats != null) 'formats': [for (final f in formats!) f.toJson()],
+    if (providerRatings != null)
+      'provider_ratings': [for (final r in providerRatings!) r.toJson()],
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
   };
 
@@ -530,6 +559,7 @@ class WorkDetails {
       bookInherited: shelf.bookInherited,
       audioInherited: shelf.audioInherited,
       formats: shelf.formats,
+      providerRatings: shelf.providerRatings,
       status: s('status'),
       audioStatus: s('audio_status'),
       audioProgress: j['audio_progress'] is int

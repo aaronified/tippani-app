@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../library/book_files.dart';
+
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
 import '../listen/abs/gateway_abs_client.dart';
@@ -154,6 +156,7 @@ class Harness {
     this.quiz,
     this.details,
     this.workEdit,
+    this.bookFiles,
     this.contexts,
     this.anthologies,
     this.tools,
@@ -274,6 +277,9 @@ class Harness {
 
   /// Writes a work's cast (and its details, cover) through to the paired server. Null in a test about something else.
   final WorkEditService? workEdit;
+
+  /// A book's files on this phone and their downloads from Grimmory (ADR-0968); null in a test about something else.
+  final BookFiles? bookFiles;
 
   /// Fetches the stored context of a quote from the paired server. Null in a test about something else.
   final QuoteContextSource? contexts;
@@ -563,6 +569,18 @@ class Harness {
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
       workEdit: PairedWorkEdit(controller, writes: writes),
+      bookFiles: BookFiles(
+        ticket: (sid, format) async => GrimmoryFileTicket.fromJson(
+          await controller.withClient<Object?>(
+            (c) => c.getJsonLive(
+              '/books/$sid/grimmory-file?format=${Uri.encodeQueryComponent(format)}',
+            ),
+          ),
+        ),
+        folder: () async => Directory(
+          '${(await getApplicationSupportDirectory()).path}/book_files',
+        ),
+      ),
       contexts: contexts,
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
@@ -604,6 +622,7 @@ class Harness {
     QuizService? quiz,
     WorkDetailsSource? details,
     WorkEditService? workEdit,
+    BookFiles? bookFiles,
     QuoteContextSource? contexts,
     AnthologyService? anthologies,
     ServerTools? tools,
@@ -672,6 +691,7 @@ class Harness {
       quiz: quiz,
       details: details,
       workEdit: workEdit,
+      bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
       tools: tools,
