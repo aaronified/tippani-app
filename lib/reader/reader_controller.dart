@@ -13,6 +13,7 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../speech/speaker.dart';
 import 'reader_platform.dart';
+import 'reading_progress.dart';
 import 'reader_style.dart';
 
 /// Where commands go: the page's `window.reader.<fn>(...args)`.
@@ -123,10 +124,27 @@ class ReaderMemory {
     return null;
   }
 
-  Future<void> savePosition(String book, ReaderPlace p) => _prefs.setString(
-    _posKey(book),
-    jsonEncode({'cfi': p.cfi, 'fraction': p.fraction}),
-  );
+  Future<void> savePosition(String book, ReaderPlace p, {DateTime? at}) =>
+      _prefs.setString(
+        _posKey(book),
+        jsonEncode({
+          'cfi': p.cfi,
+          'fraction': p.fraction,
+          'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
+        }),
+      );
+
+  /// When the position of [book] was kept on this phone, or null when it never was.
+  DateTime? positionAt(String book) {
+    final v = _prefs.getString(_posKey(book));
+    if (v == null) return null;
+    try {
+      final j = jsonDecode(v);
+      return j is Map ? DateTime.tryParse('${j['at']}') : null;
+    } on Object {
+      return null;
+    }
+  }
 }
 
 class ReaderController extends ChangeNotifier {
@@ -138,6 +156,8 @@ class ReaderController extends ChangeNotifier {
     this.workId,
     this.onProgress,
     this.onExternalLink,
+    this.progress,
+    this.deviceName = 'phone',
     Speaker? speaker,
     ReaderPlatform? platform,
     this.pageTurnPause = const Duration(milliseconds: 450),
@@ -163,6 +183,39 @@ class ReaderController extends ChangeNotifier {
   /// Told the fraction read when it changes, for the work's own progress.
   final void Function(double fraction)? onProgress;
   final void Function(String href)? onExternalLink;
+
+  /// The server's copy of the reading place, and what this phone calls itself in it.
+  final ProgressRemote? progress;
+  final String deviceName;
+
+  /// A place read on another device, newer than this phone's own, waiting for the reader to say whether to continue from it.
+  RemotePlace? offer;
+  bool _offerChecked = false;
+  String? _restoredCfi;
+
+  String get _format => bookKey.split('/').last;
+
+  Future<void> _checkOffer() async {
+    final r = progress, w = workId;
+    if (r == null || w == null) return;
+    final there = await r.get(w, _format);
+    _offerChecked = true;
+    if (there == null) return;
+    final mine = memory.positionAt(bookKey);
+    final here = place?.cfi ?? memory.position(bookKey)?.cfi;
+    if (there.cfi == here) return;
+    if (mine != null && !there.at.isAfter(mine)) return;
+    offer = there;
+    notifyListeners();
+  }
+
+  /// Goes to the place another device left, or leaves it.
+  Future<void> answerOffer({required bool go}) async {
+    final o = offer;
+    offer = null;
+    notifyListeners();
+    if (go && o != null) await goTo(o.cfi);
+  }
 
   ReaderStyle style;
 
@@ -208,6 +261,7 @@ class ReaderController extends ChangeNotifier {
   /// The address and file name for the engine's `open`, and the saved place, are sent once the page says it has loaded.
   Future<void> open({required String url, required String name}) async {
     final saved = memory.position(bookKey);
+    _restoredCfi = saved?.cfi;
     await link.run('open', [
       {
         'url': url,
@@ -241,6 +295,7 @@ class ReaderController extends ChangeNotifier {
               if (s is num) s.toDouble(),
         ];
         unawaited(loadMarks());
+        unawaited(_checkOffer());
         unawaited(platform.keepAwake(style.keepAwake));
       case 'page-text':
         final w = _pageText;
@@ -256,8 +311,32 @@ class ReaderController extends ChangeNotifier {
         selection = null;
         _saver?.cancel();
         _saver = Timer(const Duration(milliseconds: 600), () {
-          unawaited(memory.savePosition(bookKey, p));
+          final at = DateTime.now();
+          unawaited(memory.savePosition(bookKey, p, at: at));
           onProgress?.call(p.fraction);
+          final r = progress, w = workId;
+          // only a move the reader made is the place to keep: opening the book on its saved place is not one, and nothing is
+          // sent before the server's own place has been looked at, or it could be overwritten by an older one
+          if (r != null &&
+              w != null &&
+              _offerChecked &&
+              offer == null &&
+              p.cfi != _restoredCfi) {
+            unawaited(
+              r
+                  .put(
+                    w,
+                    _format,
+                    RemotePlace(
+                      cfi: p.cfi,
+                      fraction: p.fraction,
+                      device: deviceName,
+                      at: at,
+                    ),
+                  )
+                  .catchError((Object _) {}),
+            );
+          }
         });
       case 'selection':
         if (m['empty'] == true) {

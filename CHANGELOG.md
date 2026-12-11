@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Reading place across devices: opening a book where another phone or the web is further on offers "Continue from Tablet at 70%?"; a page you
+  turn is kept on the server for the next device.
 - Dictionary: select a word in a book and press Define for its meaning, pronunciation, examples and origin in the book's language, and tap any
   word in a meaning to follow it. Other languages are looked up on Wiktionary while you are online, or downloaded once (Settings > Dictionaries)
   to work offline. A star keeps a word, with its meaning, in Settings > Saved words, where you add a note of your own.

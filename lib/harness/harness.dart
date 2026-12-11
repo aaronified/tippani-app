@@ -10,6 +10,7 @@ import '../dictionary/dictionary_service.dart';
 import '../dictionary/pack_downloads.dart';
 import '../dictionary/saved_words.dart';
 import '../reader/font_library.dart';
+import '../reader/reading_progress.dart';
 
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
@@ -535,6 +536,7 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/saved_words.json',
       ),
     );
+    ServerProgress.instance = ServerProgress(controller.authedClient);
     return Harness(
       abs: abs,
       listen: ListenKit(

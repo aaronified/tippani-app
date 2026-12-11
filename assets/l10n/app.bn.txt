@@ -2295,3 +2295,7 @@ app.saved_words.remove = সরান
 app.saved_words.remove_title = "{word}" সরাবেন?
 app.saved_words.remove_body = শব্দ ও আপনার নোট মুছে যাবে।
 app.reader.no_dictionary = অভিধান এখনও তৈরি নয়।
+app.reader.continue_from = {device}-এ {percent}% থেকে চালিয়ে যাবেন?
+app.reader.another_device = অন্য ডিভাইস
+app.reader.stay = এখানেই থাকুন
+app.reader.continue_go = চালিয়ে যান

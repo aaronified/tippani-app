@@ -2298,3 +2298,7 @@ app.saved_words.remove = Remove
 app.saved_words.remove_title = Remove "{word}"?
 app.saved_words.remove_body = The word and your note are deleted.
 app.reader.no_dictionary = The dictionary is not ready yet.
+app.reader.continue_from = Continue from {device} at {percent}%?
+app.reader.another_device = another device
+app.reader.stay = Stay here
+app.reader.continue_go = Continue

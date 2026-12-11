@@ -27,6 +27,7 @@ import 'reader_controller.dart';
 import 'reader_fonts_sheet.dart';
 import 'reader_server.dart';
 import 'reader_style.dart';
+import 'reading_progress.dart';
 
 /// Formats the engine opens.
 const readableFormats = {
@@ -93,6 +94,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       bookKey: '${widget.work.id}/${widget.format.toUpperCase()}',
       store: widget.store,
       workId: widget.work.id,
+      progress: ServerProgress.instance,
     )..addListener(() => setState(() {}));
     FontLibrary.instance.addListener(_offerFonts);
     _boot();
@@ -178,6 +180,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 _bottom(context, fg, colours),
               if (_c.selection != null) _selectionBar(context),
               if (_c.tapped != null) _markBar(context, _c.tapped!),
+              if (_c.offer != null) _offerBar(context, _c.offer!),
             ],
           ),
         ),
@@ -529,6 +532,48 @@ class _ReaderScreenState extends State<ReaderScreen> {
       ]),
     );
   }
+
+  /// Another device is further on: continue from there, or stay.
+  Widget _offerBar(BuildContext context, RemotePlace o) => Positioned(
+    left: 12,
+    right: 12,
+    top: 12 + MediaQuery.paddingOf(context).top,
+    child: Material(
+      key: const ValueKey('continue-offer'),
+      elevation: 8,
+      borderRadius: BorderRadius.circular(16),
+      color: Theme.of(context).colorScheme.inverseSurface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.tr('app.reader.continue_from', {
+                  'device': o.device.isEmpty
+                      ? context.tr('app.reader.another_device')
+                      : o.device,
+                  'percent': '${(o.fraction * 100).round()}',
+                }),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onInverseSurface,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _c.answerOffer(go: false),
+              child: Text(context.tr('app.reader.stay')),
+            ),
+            FilledButton(
+              key: const ValueKey('continue-go'),
+              onPressed: () => _c.answerOffer(go: true),
+              child: Text(context.tr('app.reader.continue_go')),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _markBar(BuildContext context, ReaderMark m) => Positioned(
     left: 12,
