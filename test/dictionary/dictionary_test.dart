@@ -90,6 +90,7 @@ Future<Directory> _write(String lang, List<Map<String, Object?>> e) async {
 }
 
 void main() {
+  bundledEnglish();
   late Directory tmp;
   late DictionaryService svc;
   late SavedWords kept;
@@ -270,5 +271,24 @@ void main() {
     expect(await s.download('fr'), isFalse);
     expect(s.failed['fr'], 'checksum');
     expect(await s.installed(), isEmpty);
+  });
+}
+
+// The English pack that ships with the app, read the way the app reads it: through the published format.
+void bundledEnglish() {
+  test('the bundled English pack finds a word, and a word through its inflected form', () async {
+    final s = DictionaryService(
+      downloads: PackDownloads(
+        folder: () async => Directory.systemTemp.createTempSync('none'),
+      ),
+      bundledEnglish: DirectoryPackSource(Directory('assets/dictionary/en')),
+      allowLive: false,
+    );
+    final water = await s.lookup('water', 'en');
+    expect(water.entries.first.firstMeaning, contains('compound'));
+    final ran = await s.lookup('ran', 'en');
+    expect(ran.entries.map((e) => e.headword), contains('run'));
+    final mice = await s.lookup('Mice', 'en-GB');
+    expect(mice.entries.map((e) => e.headword), contains('mouse'));
   });
 }

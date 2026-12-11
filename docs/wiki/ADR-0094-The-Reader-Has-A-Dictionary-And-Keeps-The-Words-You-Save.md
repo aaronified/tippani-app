@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted; the lookup, the downloads and the saved-words list are built. English is bundled once its pack lands (see Not verified), and saved words sync through the server's `/saved-words` API (Tippani ADR-0970, API revision 27). The owner, 11 December 2026: *"add a dictionary (English inbuilt, and for other dictionaries, use wiktionary and if user wants to download, then the fluenough repo's decks-live branch). Users can save words they like in some place, with the wiktionary details and languages (model it after the lexodle saved words page)."*
+- **Status:** Accepted; the lookup, the downloads and the saved-words list are built. English is bundled, and saved words sync through the server's `/saved-words` API (Tippani ADR-0970, API revision 27). The owner, 11 December 2026: *"add a dictionary (English inbuilt, and for other dictionaries, use wiktionary and if user wants to download, then the fluenough repo's decks-live branch). Users can save words they like in some place, with the wiktionary details and languages (model it after the lexodle saved words page)."*
 
 **What was decided.**
 
@@ -15,4 +15,4 @@ Source of truth: this wiki page.
 
 **Rejected.** Shipping every language in the APK: German alone is 17 MB. Wiktionary alone: no definition offline, and a rate limit that a reading session meets. A bundled dictionary in a format of its own: a second reader for the same data.
 
-**Not verified.** No real phone has opened the sheet. The English pack is built by a separate change and bundled when it lands; until then English falls back to Wiktionary live. The saved-words sync is tested against a stand-in server only; the server change (tippani PR 138) is not yet released.
+**Not verified.** No real phone has opened the sheet. The saved-words sync is tested against a stand-in server only; the server change (tippani PR 138) is not yet released.
