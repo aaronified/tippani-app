@@ -30,27 +30,21 @@
 
 ## What it does
 
-- **Keep quotes without a server.** Add books, films, shows and games, and save quotes with the speaker, chapter, tags and colour. Everything is in a
-  database on the phone. Import a Kindle `My Clippings` file or a Markdown export, and export your library as Markdown.
-- **See who said it.** Each quote shows round portraits for its author, speaker, character and the actor behind the character. Press one to open that
-  person's or character's page.
-- **Share a picture of a quote.** The same picture the server makes: the quote, who said it, the signature, and the backdrop. Share it, save it, or copy it.
-- **Find a quote fast.** One search box finds works, quotes and notes, forgives a typo, and offers the people and tags your words name. Filter by tag,
-  person or colour, sort and group works, and select many quotes at once.
-- **Listen to audiobooks.** With a Tippani server that holds an Audiobookshelf library, play it in the app with chapters, a sleep timer, bookmarks that
-  are transcribed on the phone, a home-screen widget and Android Auto. Download a book to listen offline; its poster and details come with it, and
-  tapping it in Downloads opens the player, paused. The mini player takes its colours from the poster.
-- **Remember them.** A Daily Quiz and Practice on Home, statistics with a calendar of what you saved and recalled, anthologies you can order, annotate and
-  practise, and boards.
-- **Keep the shelf.** Mark a book, film or game as reading, paused, abandoned or finished, with progress and each time you read it.
-- **Read it in English or Bengali.** The words come from the same language files as the server, so a correction there reaches your phone.
-- **Use Material You.** The app takes its colours from your wallpaper and has no theme of its own to configure.
+- **Quotes without a server.** Books, films, shows and games, with quotes, speakers, chapters, tags and colours, kept in a database on the phone.
+  Import a Kindle `My Clippings` file or a Markdown export; export as Markdown.
+- **Find and organise.** One search box for works, quotes and notes. Filter and group the Library by form, state, era, rating, author, series and more
+  ([ADR-0090](docs/wiki/ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md)); Checks finds duplicates and suggests
+  series.
+- **Read books in the app.** A downloaded EPUB opens in the built-in reader; a highlight becomes a quote. Other formats open but are untested
+  ([ADR-0089](docs/wiki/ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md); what is missing is on
+  [Plan: reader](https://github.com/aaronified/tippani-app/wiki/Plan-Reader)).
+- **Listen to audiobooks.** Through a Tippani server that holds an Audiobookshelf library: chapters, sleep timer, bookmarks transcribed on the phone,
+  offline downloads, a widget and Android Auto.
+- **Share and remember.** Share a picture of a quote; Daily Quiz, statistics, anthologies and boards.
+- **English or Bengali, Material You colours.**
 
-### With a Tippani server
-
-Pair the phone with a code from the server's Settings, then your library, tags, people and shelf stay in step both ways. It syncs by itself, never stops
-for a conflict, and a delete on one side is checked before it reaches the other. With an admin account the app can also run the server: readers, backups,
-sources, metadata, cover search and the people console. The server is optional ([ADR-0003](docs/wiki/ADR-0003-The-App-Works-On-Its-Own.md)).
+With a [Tippani server](https://github.com/aaronified/tippani) the library, tags and people sync both ways and a connected Grimmory's book files can be
+downloaded. The server is optional ([ADR-0003](docs/wiki/ADR-0003-The-App-Works-On-Its-Own.md)).
 
 ## Install
 
@@ -63,13 +57,11 @@ Releases are tagged `app-vX.Y.Z` and cut by a workflow ([Releasing](docs/wiki/Re
 ## Build it
 
 ```sh
-flutter pub get
-flutter run            # a phone or emulator
+flutter pub get && flutter run
 flutter analyze && flutter test
 ```
 
-[Developing](docs/wiki/Developing.md) covers the rest: the token system for the app's words, the test support, and previewing every screen without a
-phone.
+More in [Developing](https://github.com/aaronified/tippani-app/wiki/Developing).
 
 ## Sister projects
 
@@ -79,16 +71,21 @@ Tippani is three repositories.
 | --- | --- |
 | [tippani](https://github.com/aaronified/tippani) | The server: one Go binary with the web app inside, for your library, search, quizzes and backups. |
 | [tippani-app](https://github.com/aaronified/tippani-app) | This repository: the Android app, on its own or paired with the server. |
-| [tippani.koreader](https://github.com/aaronified/tippani.koreader) | The KOReader plugin that syncs progress and notes and delivers books. Planned; the repository is private until the first version works. |
+| [tippani.koreader](https://github.com/aaronified/tippani.koreader) | The KOReader plugin. Alpha (v0.1.0-alpha): sends a book's place and written notes to the server; not yet run on a device. Books and OPDS are not in it. |
 
-## About the project
+## Documentation
 
-- **Android only.** No `ios/` directory will ship ([ADR-0001](docs/wiki/ADR-0001-Android-Only.md)).
-- **Flutter**, with the Dart kept platform-neutral.
-- **Nothing proprietary.** Text recognition uses Tesseract (Apache-2.0), not Google's ML Kit.
-- **Plan and decisions.** [docs/wiki/Plan.md](docs/wiki/Plan.md) says what the app does and why; each decision has its own page, listed in
-  [ADR-Index.md](docs/wiki/ADR-Index.md).
-- **Server work the app needs** is filed as issues on [Tippani](https://github.com/aaronified/tippani/issues); this repository's issues are the app's.
+All of it is in the [wiki](https://github.com/aaronified/tippani-app/wiki/Home):
+
+- [Plan](https://github.com/aaronified/tippani-app/wiki/Plan): what the app does, what it reuses, what is undecided.
+- [Plan: listen](https://github.com/aaronified/tippani-app/wiki/Plan-Listen): Audiobookshelf, Grimmory, Jellyfin, bookmarks by voice and the reader's research.
+- [Plan: reader](https://github.com/aaronified/tippani-app/wiki/Plan-Reader): what the reader has now and the ranked gaps (proposed, not scheduled).
+- [Plan: connected services](https://github.com/aaronified/tippani-app/wiki/Plan-Integrations): Letterboxd, StoryGraph, Steam (planned).
+- [Decisions](https://github.com/aaronified/tippani-app/wiki/ADR-Index): every decision with its reason.
+- [Developing](https://github.com/aaronified/tippani-app/wiki/Developing) and [Releasing](https://github.com/aaronified/tippani-app/wiki/Releasing): building, testing, the file map, cutting a release.
+
+Android only ([ADR-0001](docs/wiki/ADR-0001-Android-Only.md)); text recognition uses Tesseract, not ML Kit. Server work the app needs is filed on
+[Tippani](https://github.com/aaronified/tippani/issues).
 
 ## Acknowledgements
 
