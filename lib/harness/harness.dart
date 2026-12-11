@@ -9,6 +9,7 @@ import '../library/book_files.dart';
 import '../dictionary/dictionary_service.dart';
 import '../dictionary/pack_downloads.dart';
 import '../dictionary/saved_words.dart';
+import '../dictionary/wiki_lookup.dart';
 import '../reader/bookmarks.dart';
 import '../reader/font_library.dart';
 import '../reader/reading_progress.dart';
@@ -543,6 +544,7 @@ class Harness {
       ),
       remote: () => ServerBookmarks(controller.authedClient),
     );
+    WikiLookup.instance = WikiLookup(controller.authedClient);
     ServerProgress.instance = ServerProgress(controller.authedClient);
     return Harness(
       abs: abs,

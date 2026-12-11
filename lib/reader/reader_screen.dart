@@ -14,6 +14,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../dictionary/dictionary_service.dart';
 import '../dictionary/lookup_sheet.dart';
 import '../dictionary/saved_words.dart';
+import '../dictionary/wiki_lookup.dart';
 import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../account/prefs_effects.dart';
@@ -758,6 +759,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         saved: kept,
         workId: _c.workId,
         workTitle: _c.title,
+        wiki: WikiLookup.instance,
         onSearchBook: (w) {
           Navigator.pop(context);
           unawaited(_c.search(w));
