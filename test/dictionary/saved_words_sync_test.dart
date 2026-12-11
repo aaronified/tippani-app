@@ -85,4 +85,13 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(rows.map((r) => r['word']), ['Haus']);
   });
+
+  test('a word removed on the web leaves the phone at the next sync', () async {
+    final a = make();
+    await a.save('en', 'harbour');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    rows.clear();
+    await a.sync();
+    expect(a.words, isEmpty);
+  });
 }

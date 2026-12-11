@@ -219,6 +219,15 @@ class SavedWords extends ChangeNotifier {
     if (r == null) return;
     try {
       final rows = await r.list();
+      // a word the server no longer lists was removed on the web or another phone
+      final listed = {
+        for (final row in rows)
+          if (row['id'] is num) (row['id'] as num).toInt(),
+      };
+      words = [
+        for (final w in words)
+          if (w.serverId == null || listed.contains(w.serverId)) w,
+      ];
       for (final row in rows) {
         final l = row['language'], w = row['word'], id = row['id'];
         if (l is! String || w is! String || id is! num) continue;

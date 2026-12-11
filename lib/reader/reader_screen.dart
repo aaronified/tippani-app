@@ -23,6 +23,7 @@ import '../screens/fonts_screen.dart';
 import '../screens/quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import 'font_library.dart';
+import 'bookmarks.dart';
 import 'reader_controller.dart';
 import 'reader_fonts_sheet.dart';
 import 'reader_server.dart';
@@ -239,11 +240,45 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                   ),
                 ),
+                IconButton(
+                  key: const ValueKey('bookmark-page'),
+                  tooltip: context.tr(
+                    _bookmarkHere() == null
+                        ? 'app.reader.bookmark_add'
+                        : 'app.reader.bookmark_remove',
+                  ),
+                  icon: Icon(
+                    _bookmarkHere() == null ? Ti.bookmark : Ti.bookmarkFilled,
+                    color: _bookmarkHere() == null
+                        ? fg
+                        : Theme.of(context).colorScheme.primary,
+                  ),
+                  onPressed: _toggleBookmark,
+                ),
               ],
             ),
           ),
         ),
       );
+
+  /// The bookmark on the page in view, if there is one. A page reflows with the font, so a bookmark within half a page counts.
+  Bookmark? _bookmarkHere() {
+    final p = _c.place, b = Bookmarks.instance;
+    if (p == null || b == null) return null;
+    final t = p.total ?? 0;
+    return b.at(widget.work.id, p.cfi, p.fraction, reach: t > 0 ? 0.5 / t : 0);
+  }
+
+  Future<void> _toggleBookmark() async {
+    final p = _c.place, b = Bookmarks.instance;
+    if (p == null || b == null) return;
+    final here = _bookmarkHere();
+    if (here != null) {
+      await b.remove(here);
+    } else {
+      await b.add(widget.work.id, p.cfi, p.fraction, chapter: p.chapter);
+    }
+  }
 
   Widget _bottom(BuildContext context, Color fg, ReaderTheme colours) {
     final p = _c.place;
@@ -341,7 +376,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   tool(
                     Ti.list,
                     'app.reader.contents',
-                    () => _sheet('app.reader.contents', _TocSheet(c: _c)),
+                    () => _sheet(
+                      'app.reader.contents',
+                      _ContentsSheet(c: _c, workId: widget.work.id),
+                    ),
                   ),
                   tool(
                     Ti.search,
@@ -707,6 +745,133 @@ Color colourOf(String hex) =>
 extension ReaderThemeColours on ReaderTheme {
   Color get bgColor => colourOf(bg);
   Color get fgColor => colourOf(fg);
+}
+
+/// Chapters and bookmarks of the book, one list at a time.
+class _ContentsSheet extends StatefulWidget {
+  const _ContentsSheet({required this.c, required this.workId});
+
+  final ReaderController c;
+  final int workId;
+
+  @override
+  State<_ContentsSheet> createState() => _ContentsSheetState();
+}
+
+class _ContentsSheetState extends State<_ContentsSheet> {
+  bool _marks = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Bookmarks.instance?.addListener(_changed);
+    Bookmarks.instance?.sync(widget.workId);
+  }
+
+  @override
+  void dispose() {
+    Bookmarks.instance?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _rename(Bookmark b) async {
+    final c = TextEditingController(text: b.label);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('app.reader.bookmark_name')),
+        content: TextField(
+          key: const ValueKey('bookmark-name'),
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(hintText: b.chapter),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('app.reader.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(ctx.tr('app.reader.save')),
+          ),
+        ],
+      ),
+    );
+    if (v != null) await Bookmarks.instance?.rename(b, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Bookmarks.instance;
+    final marks = store?.of(widget.workId) ?? const <Bookmark>[];
+    return Column(
+      children: [
+        if (store != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(context.tr('app.reader.chapters')),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text(context.tr('app.reader.bookmarks')),
+                ),
+              ],
+              selected: {_marks},
+              onSelectionChanged: (v) => setState(() => _marks = v.first),
+            ),
+          ),
+        Expanded(
+          child: !_marks
+              ? _TocSheet(c: widget.c)
+              : marks.isEmpty
+              ? Center(child: Text(context.tr('app.reader.bookmarks_none')))
+              : ListView(
+                  children: [
+                    for (final b in marks)
+                      ListTile(
+                        key: ValueKey('bookmark-${b.location}'),
+                        title: Text(
+                          b.title.isEmpty
+                              ? '${(b.fraction * 100).round()}%'
+                              : b.title,
+                        ),
+                        subtitle: Text('${(b.fraction * 100).round()}%'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.c.goTo(b.location);
+                        },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: context.tr('app.reader.bookmark_name'),
+                              icon: const Icon(Ti.pencil),
+                              onPressed: () => _rename(b),
+                            ),
+                            IconButton(
+                              tooltip: context.tr('app.reader.bookmark_remove'),
+                              icon: const Icon(Ti.trash),
+                              onPressed: () => store?.remove(b),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }
 
 class _TocSheet extends StatelessWidget {
