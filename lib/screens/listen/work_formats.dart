@@ -116,11 +116,20 @@ List<_Format> _formatsOf(
           d != null && d.stage == DownloadStage.done,
           busy: active,
           // not available through the server or a direct sign-in: the tile leads to where it is connected
+          // the cached answer can be stale (read before the capabilities arrived, or a failed first
+          // read), so a press asks again before sending the reader away to settings
           onTap: kit.abs.available
               ? () => _openBook(context, kit, audio)
-              : ListenScope.of(context)?.openAbsSettings == null
-              ? null
-              : () => ListenScope.of(context)!.openAbsSettings!(context),
+              : () async {
+                  final scope = ListenScope.of(context);
+                  await kit.abs.gatewayChanged();
+                  if (!context.mounted) return;
+                  if (kit.abs.available) {
+                    _openBook(context, kit, audio);
+                  } else if (scope?.openAbsSettings != null) {
+                    scope!.openAbsSettings!(context);
+                  }
+                },
         ),
       );
     }
