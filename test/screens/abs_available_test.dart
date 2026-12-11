@@ -212,7 +212,24 @@ void main() {
         await show(t, kit, formats());
         expect(find.byTooltip('Audiobook · Connect to listen'), findsOneWidget);
         await t.tap(find.byTooltip('Audiobook · Connect to listen'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
         expect(opened, 1);
+      },
+    );
+
+    testWidgets(
+      'a stale not-connected answer is asked again: the tile does not send a connected reader to settings',
+      (t) async {
+        final kit = await makeKit(gateway: false);
+        await show(t, kit, formats());
+        // the server became connected, and nothing told the app
+        serverConnected = true;
+        await t.tap(find.byTooltip('Audiobook · Connect to listen'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        expect(opened, 0);
+        expect(kit.abs.available, isTrue);
       },
     );
 

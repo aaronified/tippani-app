@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
+import 'models.dart' show Work;
+
 /// The feature that says the server can hand out a book's file.
 const String grimmoryFilesFeature = 'grimmory-files';
 
@@ -70,6 +72,36 @@ class BookFileState {
   static const none = BookFileState(BookFileStage.none);
 }
 
+/// A file kept on the phone, for the Downloads screen.
+class BookFileEntry {
+  const BookFileEntry({
+    required this.workId,
+    required this.format,
+    required this.path,
+    required this.bytes,
+    this.work,
+  });
+
+  final int workId;
+  final String format;
+  final String path;
+  final int bytes;
+
+  /// The work it belongs to, when the phone still holds it.
+  final Work? work;
+}
+
+/// What happened to a download, for the screen that started it to say so: it finished, or it failed with [error]
+/// (empty when the server had no file to hand out).
+class BookFileEvent {
+  const BookFileEvent(this.workId, this.format, this.stage, {this.error});
+
+  final int workId;
+  final String format;
+  final BookFileStage stage;
+  final String? error;
+}
+
 /// Asks the server where a book's file is, for the book with this server id; null when the phone is not paired or the
 /// server cannot say. Throws when the server refuses (the message is shown).
 typedef FileTicketCall = Future<GrimmoryFileTicket?> Function(
@@ -84,10 +116,19 @@ class BookFiles extends ChangeNotifier {
     required this.folder,
     http.Client Function()? client,
     Future<void> Function(String path)? opener,
+    this.workOf,
   }) : _client = client ?? http.Client.new,
        _opener = opener ?? _share;
 
   final FileTicketCall ticket;
+
+  /// The work with this id, to name a file on the Downloads screen; null leaves them unnamed.
+  final Future<Work?> Function(int workId)? workOf;
+
+  final _events = StreamController<BookFileEvent>.broadcast(sync: true);
+
+  /// Each download's end, finished or failed.
+  Stream<BookFileEvent> get events => _events.stream;
 
   /// The folder files are kept under, made when needed.
   final Future<Directory> Function() folder;
@@ -161,7 +202,7 @@ class BookFiles extends ChangeNotifier {
     try {
       final t = await ticket(serverId, format);
       if (t == null) {
-        _set(k, const BookFileState(BookFileStage.failed, error: ''));
+        _fail(workId, format, '');
         return;
       }
       final dir = await folder();
@@ -198,17 +239,62 @@ class BookFiles extends ChangeNotifier {
       }
       final done = await part.rename('${d.path}/$name');
       _set(k, BookFileState(BookFileStage.done, fraction: 1, path: done.path));
+      _events.add(
+        BookFileEvent(workId, format.toUpperCase(), BookFileStage.done),
+      );
     } on Object catch (e) {
       try {
         if (part != null && await part.exists()) await part.delete();
       } on Object {
         // a half file that cannot be removed is overwritten by the next try
       }
-      _set(k, BookFileState(BookFileStage.failed, error: '$e'));
+      _fail(workId, format, '$e');
     } finally {
       client.close();
     }
   }
+
+  /// Every file on the phone, by work then type.
+  Future<List<BookFileEntry>> listAll() async {
+    final dir = await folder();
+    if (!await dir.exists()) return const [];
+    final out = <BookFileEntry>[];
+    await for (final w in dir.list()) {
+      if (w is! Directory) continue;
+      final id = int.tryParse(_base(w.path));
+      if (id == null) continue;
+      await for (final f in w.list()) {
+        if (f is! File || f.path.endsWith('.part')) continue;
+        final name = _base(f.path);
+        final dot = name.indexOf('.');
+        if (dot <= 0) continue;
+        out.add(
+          BookFileEntry(
+            workId: id,
+            format: name.substring(0, dot).toUpperCase(),
+            path: f.path,
+            bytes: await f.length(),
+            work: await workOf?.call(id),
+          ),
+        );
+      }
+    }
+    out.sort((a, b) {
+      final c = (a.work?.title ?? '').toLowerCase().compareTo(
+        (b.work?.title ?? '').toLowerCase(),
+      );
+      return c != 0 ? c : a.format.compareTo(b.format);
+    });
+    return out;
+  }
+
+  /// The downloads running or failed now, for the Downloads screen (a finished one is a file, in [listAll]).
+  List<(int workId, String format, BookFileState state)> get inFlight => [
+    for (final e in _states.entries)
+      if (e.value.stage == BookFileStage.downloading ||
+          e.value.stage == BookFileStage.failed)
+        (int.parse(e.key.split('/').first), e.key.split('/').last, e.value),
+  ];
 
   /// Removes the file from the phone.
   Future<void> remove(int workId, String format) async {
@@ -216,6 +302,18 @@ class BookFiles extends ChangeNotifier {
     final f = await _find(dir, workId, format);
     if (f != null) await f.delete();
     _set(_key(workId, format), BookFileState.none);
+  }
+
+  void _fail(int workId, String format, String why) {
+    _set(_key(workId, format), BookFileState(BookFileStage.failed, error: why));
+    _events.add(
+      BookFileEvent(
+        workId,
+        format.toUpperCase(),
+        BookFileStage.failed,
+        error: why,
+      ),
+    );
   }
 
   void _set(String k, BookFileState s) {

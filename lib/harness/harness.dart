@@ -580,6 +580,7 @@ class Harness {
         folder: () async => Directory(
           '${(await getApplicationSupportDirectory()).path}/book_files',
         ),
+        workOf: library == null ? null : (id) => library.work(id),
       ),
       contexts: contexts,
       anthologies: anthologies,
