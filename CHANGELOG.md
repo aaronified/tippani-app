@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-11
+
 ### Fixed
 
 - Audiobook tile: pressing it asks the server again whether Audiobookshelf is connected before sending you to the sync settings, so a
