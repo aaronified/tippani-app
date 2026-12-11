@@ -26,6 +26,7 @@ void main() {
   late ReaderController c;
   late _Link link;
   late MemoryLibrary lib;
+  late Work work;
 
   Future<void> show(WidgetTester t) async {
     SharedPreferences.setMockInitialValues({});
@@ -48,6 +49,7 @@ void main() {
         color: 'pink',
       ),
     );
+    work = w;
     link = _Link();
     c = ReaderController(
       link: link,
@@ -65,8 +67,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
-              builder: (ctx) =>
-                  ReaderNotesSheet(c: c, askNote: (_) async => 'a new note'),
+              builder: (ctx) => ReaderNotesSheet(c: c, work: work),
             ),
           ),
         ),
@@ -83,7 +84,8 @@ void main() {
         find.text('The lamps were lit at dusk, one by one.'),
         findsOneWidget,
       );
-      expect(find.text('Lovely image'), findsOneWidget);
+      // the reader already names the book, so the card does not
+      expect(find.text('Harbour Lamps'), findsNothing);
       expect(
         find.text('Saved from the website, never marked in the book.'),
         findsOneWidget,
@@ -103,22 +105,17 @@ void main() {
     expect(link.args[i].single, 'epubcfi(/6/4!/4/2/1:0)');
   });
 
-  testWidgets('a colour narrows the list, and deleting removes the quote', (
-    t,
-  ) async {
+  testWidgets('a colour narrows the list', (t) async {
     await show(t);
     await t.drag(find.byType(ListView).first, const Offset(-200, 0));
     await t.pumpAndSettle();
     await t.tap(find.textContaining('pink ·'));
     await t.pumpAndSettle();
     expect(find.text('The lamps were lit at dusk, one by one.'), findsNothing);
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
     expect(
       find.text('Saved from the website, never marked in the book.'),
-      findsNothing,
+      findsOneWidget,
     );
-    expect((await lib.quotes(workId: c.workId!)).length, 1);
   });
 
   testWidgets(

@@ -610,9 +610,16 @@ class ReaderController extends ChangeNotifier {
     ]);
   }
 
-  /// Opens the book at [n] where it is known; false when it is not in this edition.
-  Future<bool> openNote(ReaderNote n) async {
-    final at = n.cfi;
+  /// The work's quotes as the library holds them, for the list that draws them as the app's own cards.
+  List<Quote> get quotes => _quotes;
+
+  /// Whether [q] has a place in this edition (a mark on the page it can open).
+  bool isInBook(Quote q) =>
+      q.location.startsWith('epubcfi(') || _located.containsKey(q.id);
+
+  /// Opens the book at [q] where it is known; false when it is not in this edition.
+  Future<bool> openQuote(Quote q) async {
+    final at = q.location.startsWith('epubcfi(') ? q.location : _located[q.id];
     if (at == null) return false;
     await goTo(at);
     return true;
@@ -648,27 +655,6 @@ class ReaderController extends ChangeNotifier {
     await link.run('clearSelection');
     await link.run('addAnnotation', [mark.toEngine()]);
     return mark;
-  }
-
-  /// Deletes a note from the list, whether or not it is drawn on the page.
-  Future<void> removeNote(ReaderNote n) async {
-    await store?.deleteQuote(n.quoteId);
-    _quotes = [
-      for (final q in _quotes)
-        if (q.id != n.quoteId) q,
-    ];
-    _rebuild();
-    await _draw();
-  }
-
-  /// Changes the note written under a quote, from the list.
-  Future<void> editNote(ReaderNote n, String note) async {
-    final s = store;
-    if (s == null) return;
-    final q = await s.quote(n.quoteId);
-    if (q == null) return;
-    await s.updateQuote(n.quoteId, _draft(q, note: note));
-    await loadMarks();
   }
 
   Future<void> recolour(ReaderMark m, String colour) async {

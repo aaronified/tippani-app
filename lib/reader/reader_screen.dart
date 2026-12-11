@@ -14,7 +14,11 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../dictionary/dictionary_service.dart';
 import '../dictionary/lookup_sheet.dart';
 import '../dictionary/saved_words.dart';
+import '../anthologies/anthologies.dart' show AnthologyService;
+import '../harness/harness.dart' show BackupPicker, SystemBackupPicker;
 import '../l10n/l10n.dart';
+import '../screens/library_widgets.dart' show QuoteTile;
+import '../screens/quote_menu.dart' show QuoteMenu, QuoteAction;
 import '../library/library_store.dart';
 import '../account/prefs_effects.dart';
 import '../library/models.dart';
@@ -66,6 +70,8 @@ class ReaderScreen extends StatefulWidget {
     required this.format,
     required this.memory,
     this.store,
+    this.picker = const SystemBackupPicker(),
+    this.anthologies,
   });
 
   final Work work;
@@ -73,6 +79,8 @@ class ReaderScreen extends StatefulWidget {
   final String format;
   final ReaderMemory memory;
   final LibraryStore? store;
+  final BackupPicker picker;
+  final AnthologyService? anthologies;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -449,7 +457,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     'app.reader.notes',
                     () => _sheet(
                       'app.reader.notes',
-                      ReaderNotesSheet(c: _c, askNote: _askNote),
+                      ReaderNotesSheet(
+                        c: _c,
+                        work: widget.work,
+                        picker: widget.picker,
+                        anthologies: widget.anthologies,
+                      ),
                     ),
                     badge: _c.notes.length,
                   ),
@@ -1000,12 +1013,22 @@ class _TocSheet extends StatelessWidget {
   }
 }
 
-/// Every quote of the book, wherever it was saved from; one that is in this edition opens the book at it.
+/// Every quote of the book, wherever it was saved from, drawn with the same [QuoteTile] the work's page uses (without
+/// the work's header, which the reader already names). A quote found in this edition opens the book at it; the menu
+/// on the card is the app's own, so editing, tagging and deleting happen where they do everywhere else.
 class ReaderNotesSheet extends StatefulWidget {
-  const ReaderNotesSheet({super.key, required this.c, required this.askNote});
+  const ReaderNotesSheet({
+    super.key,
+    required this.c,
+    required this.work,
+    this.picker = const SystemBackupPicker(),
+    this.anthologies,
+  });
 
   final ReaderController c;
-  final Future<String?> Function(String initial) askNote;
+  final Work work;
+  final BackupPicker picker;
+  final AnthologyService? anthologies;
 
   @override
   State<ReaderNotesSheet> createState() => ReaderNotesSheetState();
@@ -1019,14 +1042,15 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
     listenable: widget.c,
     builder: (context, _) {
       final scheme = Theme.of(context).colorScheme;
-      final all = widget.c.notes;
+      final c = widget.c;
+      final all = c.quotes;
       final present = [
         for (final k in quoteColors)
-          if (all.any((n) => n.colour == k)) k,
+          if (all.any((q) => q.color == k)) k,
       ];
       final shown = [
-        for (final n in all)
-          if (_only.isEmpty || n.colour == _only) n,
+        for (final q in all)
+          if (_only.isEmpty || q.color == _only) q,
       ];
       if (all.isEmpty) {
         return Center(
@@ -1047,6 +1071,7 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
           ),
         );
       }
+      final store = c.store;
       return Column(
         children: [
           if (present.length > 1)
@@ -1073,7 +1098,7 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
                         avatar: CircleAvatar(backgroundColor: quoteColour(k)),
                         label: Text(
                           '${quoteColourName(k)} · '
-                          '${all.where((n) => n.colour == k).length}',
+                          '${all.where((q) => q.color == k).length}',
                         ),
                         selected: _only == k,
                         onSelected: (_) =>
@@ -1084,128 +1109,61 @@ class ReaderNotesSheetState extends State<ReaderNotesSheet> {
               ),
             ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: ListView.builder(
+              padding: const EdgeInsets.only(bottom: 24),
               itemCount: shown.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, i) =>
-                  _NoteCard(n: shown[i], c: widget.c, askNote: widget.askNote),
+              itemBuilder: (context, i) {
+                final q = shown[i];
+                final here = c.isInBook(q);
+                final menu = QuoteMenu(
+                  store: store!,
+                  quote: q,
+                  work: null,
+                  chipWork: widget.work,
+                  picker: widget.picker,
+                  anthologies: widget.anthologies,
+                  onChanged: c.loadMarks,
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    QuoteTile(
+                      quote: q,
+                      work: null,
+                      chipWork: widget.work,
+                      omitAuthor: true,
+                      // a quote with no place in this edition has nowhere to open the book at, so it opens for editing
+                      onTap: () {
+                        if (here) {
+                          Navigator.pop(context);
+                          c.openQuote(q);
+                        } else {
+                          menu.run(context, QuoteAction.edit);
+                        }
+                      },
+                      onFavourite: () async {
+                        await store.setFavorite(q.id, !q.favorite);
+                        await c.loadMarks();
+                      },
+                      menu: menu,
+                    ),
+                    if (!here)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                        child: Text(
+                          context.tr('app.reader.notes_missing'),
+                          style: TextStyle(fontSize: 12, color: scheme.outline),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
       );
     },
   );
-}
-
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({required this.n, required this.c, required this.askNote});
-
-  final ReaderNote n;
-  final ReaderController c;
-  final Future<String?> Function(String initial) askNote;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final here = n.cfi != null;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: here
-            ? () {
-                Navigator.pop(context);
-                c.openNote(n);
-              }
-            : null,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 5, color: quoteColour(n.colour)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 4, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        n.text,
-                        maxLines: 6,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(height: 1.4),
-                      ),
-                      if (n.note.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2, right: 6),
-                              child: Icon(
-                                Ti.pencil,
-                                size: 14,
-                                color: scheme.primary,
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                n.note,
-                                style: TextStyle(
-                                  fontStyle: FontStyle.italic,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              [
-                                if (n.chapter.isNotEmpty) n.chapter,
-                                if (!here)
-                                  context.tr('app.reader.notes_missing'),
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.outline,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: context.tr('app.reader.edit_note'),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Ti.pencil, size: 18),
-                            onPressed: () async {
-                              final t = await askNote(n.note);
-                              if (t != null) await c.editNote(n, t);
-                            },
-                          ),
-                          IconButton(
-                            tooltip: context.tr('app.reader.delete_note'),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Ti.trash, size: 18),
-                            onPressed: () => c.removeNote(n),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _SearchSheet extends StatefulWidget {

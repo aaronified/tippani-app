@@ -13,6 +13,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Reader notes: the Notes list draws each quote with the same card as a work's page, minus the book's header, so edit, tag, share, favourite and delete are the app's own menu; pressing a quote still opens the book at it.
 - Downloads: a book file on the phone shows the book's cover, as the audiobooks do, instead of a plain glyph.
 
 ## [0.21.0] - 2026-12-11

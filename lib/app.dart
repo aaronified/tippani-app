@@ -9,6 +9,7 @@ import 'app_controller.dart';
 import 'translate/translate_service.dart';
 import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
+import 'anthologies/anthologies.dart' show AnthologyService;
 import 'harness/harness.dart';
 import 'library/cover_cache.dart';
 import 'tools/quote_context.dart';
@@ -178,6 +179,10 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                 w,
                                                                 f,
                                                                 path,
+                                                                picker: harness
+                                                                    .picker,
+                                                                anthologies: harness
+                                                                    .anthologies,
                                                               ),
                                                           openAbsSettings: (c) =>
                                                               openAbsServerSettings(
@@ -579,8 +584,10 @@ Future<void> openReader(
   LibraryStore? store,
   Work work,
   String format,
-  String path,
-) async {
+  String path, {
+  BackupPicker picker = const SystemBackupPicker(),
+  AnthologyService? anthologies,
+}) async {
   final memory = ReaderMemory(await SharedPreferences.getInstance());
   if (!context.mounted) return;
   await Navigator.of(context).push<void>(
@@ -591,6 +598,8 @@ Future<void> openReader(
         format: format,
         memory: memory,
         store: store,
+        picker: picker,
+        anthologies: anthologies,
       ),
     ),
   );
