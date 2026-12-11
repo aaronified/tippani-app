@@ -123,3 +123,5 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0090](ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md): Each filter button opens its own dropdown, the Filters sheet is redrawn, and a shelf can be stacked by more
 - [ADR-0091](ADR-0091-Checks-Suggests-A-Series-From-An-Authors-Books-That-Open-With-One-Name.md): Checks suggests a series from an author's books that open with one name
 - [ADR-0092](ADR-0092-Downloads-Go-On-In-The-Background-And-Wait-Out-A-Lost-Connection.md): Downloads go on in the background and wait out a lost connection
+- [ADR-0093](ADR-0093-The-Readers-Fonts-Are-The-Same-On-The-Server-And-Every-Phone.md): The reader's fonts are the same on the server and every phone
+- [ADR-0094](ADR-0094-The-Reader-Has-A-Dictionary-And-Keeps-The-Words-You-Save.md): The reader has a dictionary and keeps the words you save

@@ -11,13 +11,20 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../dictionary/dictionary_service.dart';
+import '../dictionary/lookup_sheet.dart';
+import '../dictionary/saved_words.dart';
 import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../account/prefs_effects.dart';
 import '../library/models.dart';
+import '../screens/dictionaries_screen.dart';
+import '../screens/fonts_screen.dart';
 import '../screens/quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
+import 'font_library.dart';
 import 'reader_controller.dart';
+import 'reader_fonts_sheet.dart';
 import 'reader_server.dart';
 import 'reader_style.dart';
 
@@ -87,6 +94,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       store: widget.store,
       workId: widget.work.id,
     )..addListener(() => setState(() {}));
+    FontLibrary.instance.addListener(_offerFonts);
     _boot();
   }
 
@@ -94,6 +102,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
     try {
       await _server.start();
       _bookUrl = _server.offer(File(widget.path));
+      await FontLibrary.instance.load();
+      await _offerFonts();
+      unawaited(FontLibrary.instance.refresh());
       await _web.setJavaScriptMode(JavaScriptMode.unrestricted);
       await _web.setBackgroundColor(_c.style.colours.bgColor);
       await _web.addJavaScriptChannel(
@@ -113,8 +124,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  /// Makes the reader's fonts fetchable by the page and tells the page about them.
+  Future<void> _offerFonts() async {
+    final lib = FontLibrary.instance;
+    final files = <String, File>{};
+    for (final f in lib.fonts) {
+      files['${f.id}.${f.format}'] = await lib.fileOf(f);
+    }
+    _server.offerFonts(files);
+    if (mounted) await _c.setFaces(lib.faces(_server.origin));
+  }
+
   @override
   void dispose() {
+    FontLibrary.instance.removeListener(_offerFonts);
     _c.dispose();
     _server.stop();
     super.dispose();
@@ -475,6 +498,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'app.reader.share',
               () => SharePlus.instance.share(ShareParams(text: sel.text)),
             ),
+            _action(Ti.book, 'app.dictionary.define', () {
+              final word = sel.text;
+              _c.onMessage('{"type":"selection","empty":true}');
+              unawaited(_c.link.run('clearSelection'));
+              _define(word);
+            }),
             _action(Ti.headphones, 'app.reader.read', () {
               _say(_c.speakSelection(sel.text));
             }),
@@ -562,6 +591,37 @@ class _ReaderScreenState extends State<ReaderScreen> {
             onPressed: () => Navigator.pop(ctx, ctl.text.trim()),
           ),
         ],
+      ),
+    );
+  }
+
+  /// What the selected word means, in the book's language, with Back, a star and the way to Dictionaries (ADR-0094).
+  void _define(String word) {
+    final svc = DictionaryService.instance, kept = SavedWords.instance;
+    if (svc == null || kept == null) {
+      _tell('no_dictionary');
+      return;
+    }
+    _sheet(
+      'app.dictionary.define',
+      DictionarySheet(
+        word: word,
+        language: _c.language,
+        service: svc,
+        saved: kept,
+        workId: _c.workId,
+        workTitle: _c.title,
+        onSearchBook: (w) {
+          Navigator.pop(context);
+          unawaited(_c.search(w));
+          _sheet('app.reader.search', _SearchSheet(c: _c));
+        },
+        onManage: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const DictionariesScreen()),
+          );
+        },
       ),
     );
   }
@@ -955,6 +1015,30 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     setState(() {});
   }
 
+  String _fontName(BuildContext context, String key) {
+    final user = userFontFamily(key);
+    if (user != null) return user;
+    final built = readerBuiltInFonts[key];
+    if (built != null) return built;
+    if (key == 'book' && widget.c.bookFont.isNotEmpty) {
+      return "${context.tr('app.reader.font_book')} · ${widget.c.bookFont}";
+    }
+    return context.tr('app.reader.font_$key');
+  }
+
+  String? _fontFace(String key) {
+    final user = userFontFamily(key);
+    if (user != null) return 'user:$user';
+    final built = readerBuiltInFonts[key];
+    if (built != null) return built;
+    return switch (key) {
+      'serif' => 'serif',
+      'sans' => 'sans-serif',
+      'mono' => 'monospace',
+      _ => null,
+    };
+  }
+
   Widget _heading(String token) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
     child: Text(
@@ -1067,29 +1151,36 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             (v) => _set(s.copyWith(margin: v)),
             '${s.margin.round()}',
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final f in readerFonts.keys)
-                    ButtonSegment(
-                      value: f,
-                      label: Text(
-                        context.tr('app.reader.font_$f'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                selected: {s.font},
-                onSelectionChanged: (v) => _set(
-                  s.copyWith(font: v.first, overrideFont: v.first != 'book'),
-                ),
-              ),
+          ListTile(
+            key: const ValueKey('font-row'),
+            title: Text(context.tr('app.reader.font')),
+            subtitle: Text(
+              _fontName(context, s.font),
+              style: TextStyle(fontFamily: _fontFace(s.font), fontSize: 16),
             ),
+            trailing: const Icon(Ti.chevronRight),
+            onTap: () =>
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (_) => SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.7,
+                    child: ReaderFontSheet(
+                      c: widget.c,
+                      onManage: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const FontsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ).then((_) {
+                  if (mounted) setState(() {});
+                }),
           ),
         ]),
         _heading('app.reader.section_page'),

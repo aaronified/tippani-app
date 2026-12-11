@@ -5,6 +5,9 @@ import '../app_controller.dart';
 import '../harness/harness.dart';
 import '../l10n/l10n.dart';
 import 'account_screen.dart';
+import 'dictionaries_screen.dart';
+import 'fonts_screen.dart';
+import 'saved_words_screen.dart';
 import 'materials_screen.dart';
 import 'prefs_screens.dart';
 import 'prefs_widgets.dart';
@@ -76,6 +79,27 @@ class PrefsEntries extends StatelessWidget {
                 context.tr('app.prefs.sizes_line_height_typeface_names_in'),
               ),
               onTap: () => _open(context, const ReadingScreen()),
+            ),
+            ListTile(
+              key: const ValueKey('open-fonts'),
+              leading: const Icon(Ti.typography),
+              title: Text(context.tr('app.fonts.title')),
+              subtitle: Text(context.tr('app.fonts.sub')),
+              onTap: () => _open(context, const FontsScreen()),
+            ),
+            ListTile(
+              key: const ValueKey('open-dictionaries'),
+              leading: const Icon(Ti.book),
+              title: Text(context.tr('app.dictionaries.title')),
+              subtitle: Text(context.tr('app.dictionaries.sub')),
+              onTap: () => _open(context, const DictionariesScreen()),
+            ),
+            ListTile(
+              key: const ValueKey('open-saved-words'),
+              leading: const Icon(Ti.star),
+              title: Text(context.tr('app.saved_words.title')),
+              subtitle: Text(context.tr('app.saved_words.sub')),
+              onTap: () => _open(context, const SavedWordsScreen()),
             ),
             ListTile(
               leading: const Icon(Ti.palette),
