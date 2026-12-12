@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-12
+
 ### Added
 
 - KOReader sync: the reader's settings can connect a KOReader sync server (address, username and password, checked before they are kept). The book is matched by its file as KOReader does, a place further on from another reader is offered when the book opens, and turning a page sends yours. Only the percentage reaches KOReader itself.
