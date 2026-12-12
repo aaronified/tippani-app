@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.21.3] - 2026-12-12
+
 ### Fixed
 
 - Downloads book files: each book shows its author under the title, as the audiobooks do.
