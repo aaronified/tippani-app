@@ -25,6 +25,8 @@ import '../api/grimmory_gateway.dart';
 import '../api/speech_models.dart';
 import 'abs_gateway_screen.dart';
 import 'grimmory_gateway_screen.dart';
+import 'koreader_setup_screen.dart';
+import '../api/koreader_gateway.dart';
 import 'speech_models_admin_screen.dart';
 import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
@@ -302,6 +304,21 @@ class SettingsScreen extends StatelessWidget {
       ),
       onTap: () => openGrimmorySettings(context, controller),
     ),
+    if (harness.koreader != null)
+      ListTile(
+        leading: const Icon(Ti.devices),
+        title: Text(context.tr('app.koreader.title')),
+        subtitle: Text(
+          serverHasKoreaderSetup(controller.check?.capabilities)
+              ? context.tr('app.koreader.row_subtitle')
+              : context.tr('app.koreader.too_old'),
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => KoreaderSetupScreen(service: harness.koreader!),
+          ),
+        ),
+      ),
     ListTile(
       leading: const Icon(Ti.microphone),
       title: Text(context.tr('app.speech_admin.title')),

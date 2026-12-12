@@ -40,6 +40,7 @@ import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../metadata/metadata_service.dart';
+import '../tools/koreader_service.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../tools/cover_search.dart';
@@ -156,6 +157,7 @@ class Harness {
     this.peopleService,
     this.coverSearch,
     this.metadata,
+    this.koreader,
     this.sources,
     this.sourcePicker = const SystemSourcePicker(),
     this.peopleConsole,
@@ -262,6 +264,10 @@ class Harness {
   /// What the server could still find out about the library's works, and the works saved twice. Null in a test
   /// about something else.
   final MetadataService? metadata;
+
+  /// The reader's KOReader devices: the plugin's setup and each device's shelf (ADR-0098). Null in a test about
+  /// something else.
+  final KoreaderService? koreader;
 
   /// The source files (ebooks, subtitles) works' quotes were found in, on the paired server. Null in a test about
   /// something else.
@@ -600,6 +606,7 @@ class Harness {
       peopleService: PairedPeopleService(controller),
       coverSearch: PairedCoverSearch(controller),
       metadata: PairedMetadataService(controller),
+      koreader: PairedKoreader(controller),
       sources: PairedSourcesService(controller),
       peopleConsole: PairedPeopleConsole(controller),
       admin: PairedAdminService(controller),
@@ -652,6 +659,7 @@ class Harness {
     PeopleService? peopleService,
     CoverSearch? coverSearch,
     MetadataService? metadata,
+    KoreaderService? koreader,
     SourcesService? sources,
     SourcePicker? sourcePicker,
     PeopleConsole? peopleConsole,
@@ -721,6 +729,7 @@ class Harness {
       peopleService: peopleService,
       coverSearch: coverSearch,
       metadata: metadata,
+      koreader: koreader,
       sources: sources,
       sourcePicker: sourcePicker ?? const SystemSourcePicker(),
       peopleConsole: peopleConsole,
