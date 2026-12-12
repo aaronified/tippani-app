@@ -448,6 +448,17 @@ test('read along paints the sentence being spoken, finds a repeated sentence in 
     assert.ok(sentences.length >= 2)
     assert.equal(await r.call('along', sentences[0]), true)
     assert.equal(await sentenceHighlighted(r), sentences[0])
+    // it must not look like a saved highlight (a coloured block behind the words): a wavy line under them instead
+    const look = await r.page.evaluate(() => {
+        const c = document.querySelector('foliate-view').renderer.getContents()[0]
+        const h = [...c.doc.defaultView.CSS.highlights.get('tp-along')][0]
+        const el = h.startContainer.parentElement
+        const cs = c.doc.defaultView.getComputedStyle(el, '::highlight(tp-along)')
+        return { line: cs.textDecorationLine, style: cs.textDecorationStyle, bg: cs.backgroundColor }
+    })
+    assert.match(look.line, /underline/)
+    assert.equal(look.style, 'wavy')
+    assert.match(look.bg, /rgba\(0, 0, 0, 0\)|transparent/)
     assert.equal(await r.call('along', sentences[1]), true)
     assert.equal(await sentenceHighlighted(r), sentences[1], 'the next one replaces it')
     assert.equal(await r.call('along', 'A sentence the book never says.'), false)

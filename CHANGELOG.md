@@ -13,6 +13,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Reader read-along: the sentence being read is marked with a wavy red underline instead of a coloured block, so it cannot be mistaken for a highlight you saved.
 - Bottom tabs: the card now has a deeper shadow and a fine edge line so it can be seen on a dark page, and the page fades out over its last few pixels above it instead of ending in a hard line.
 
 ## [0.21.2] - 2026-12-12
