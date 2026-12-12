@@ -277,7 +277,7 @@ void main() {
           id: 9,
           kind: WorkKind.book,
           title: 'The Rise and Fall',
-          creator: '',
+          creator: 'Ada Marsh',
           year: null,
           language: '',
           cover: '0123456789abcdef.png',
@@ -311,6 +311,7 @@ void main() {
         await t.pump();
         await t.pump();
         expect(find.text('The Rise and Fall'), findsOneWidget);
+        expect(find.textContaining('Ada Marsh'), findsOneWidget);
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('bookfile-9-EPUB')),

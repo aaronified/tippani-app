@@ -143,7 +143,14 @@ List<Widget> bookFileRows(
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text('${e.format} · ${bytesLabel(e.bytes)}'),
+        // the author on its own line, as an audiobook's credit is, then what the file is
+        subtitle: Text(
+          [
+            if ((e.work?.creator ?? '').trim().isNotEmpty)
+              e.work!.creator.trim(),
+            '${e.format} · ${bytesLabel(e.bytes)}',
+          ].join('\n'),
+        ),
         onTap: () => open(e),
         trailing: IconButton(
           tooltip: context.tr('app.listen.delete_download'),
