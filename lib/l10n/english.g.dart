@@ -1250,6 +1250,7 @@ const Map<String, String> englishTokens = {
   'app.kosync.unreachable': 'Could not reach the server.',
   'app.kosync.url': 'Server address',
   'app.kosync.url_bad': 'The address has to start with http:// or https://.',
+  'app.kosync.url_hint': 'https://sync.example.org',
   'app.kosync.user': 'Username',
   'app.library.add_a_book': 'Add a book',
   'app.library.add_a_film_show_or_game': 'Add a film, show or game',

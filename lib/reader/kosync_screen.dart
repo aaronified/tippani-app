@@ -137,9 +137,10 @@ class _KoSyncScreenState extends State<KoSyncScreen> {
           controller: _url,
           keyboardType: TextInputType.url,
           autocorrect: false,
+          textCapitalization: TextCapitalization.none,
           decoration: InputDecoration(
             labelText: context.tr('app.kosync.url'),
-            hintText: 'https://sync.example.org',
+            hintText: context.tr('app.kosync.url_hint'),
           ),
         ),
         const SizedBox(height: 12),
@@ -156,6 +157,7 @@ class _KoSyncScreenState extends State<KoSyncScreen> {
           controller: _pass,
           obscureText: true,
           autocorrect: false,
+          textCapitalization: TextCapitalization.none,
           decoration: InputDecoration(labelText: context.tr('app.kosync.pass')),
         ),
         if (_saved != null) ...[

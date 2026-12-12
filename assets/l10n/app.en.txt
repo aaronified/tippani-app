@@ -2333,6 +2333,7 @@ app.kosync.off = Not set up
 app.kosync.on = {user} at {server}
 app.kosync.explain = Keeps your place in step with a KOReader sync server, such as your own. A book is matched by its file, so it has to be the same file on the other device. Only the percentage travels to KOReader.
 app.kosync.url = Server address
+app.kosync.url_hint = https://sync.example.org
 app.kosync.user = Username
 app.kosync.pass = Password
 app.kosync.need_all = Fill in the address, the username and the password.

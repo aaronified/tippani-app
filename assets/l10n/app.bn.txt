@@ -2330,6 +2330,7 @@ app.kosync.off = সেট করা নেই
 app.kosync.on = {server}-এ {user}
 app.kosync.explain = আপনার পড়ার জায়গা KOReader সিঙ্ক সার্ভারের (যেমন আপনার নিজের) সঙ্গে মিলিয়ে রাখে। বই মেলানো হয় ফাইল দিয়ে, তাই অন্য ডিভাইসে একই ফাইল লাগবে। KOReader-এ কেবল শতাংশ যায়।
 app.kosync.url = সার্ভারের ঠিকানা
+app.kosync.url_hint = https://sync.example.org
 app.kosync.user = ব্যবহারকারীর নাম
 app.kosync.pass = পাসওয়ার্ড
 app.kosync.need_all = ঠিকানা, ব্যবহারকারীর নাম ও পাসওয়ার্ড দিন।
