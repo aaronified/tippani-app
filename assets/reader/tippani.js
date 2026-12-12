@@ -243,7 +243,7 @@ const wireDoc = (doc, index) => {
     const st = doc.createElement('style')
     st.textContent = `html, body, * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent; }
         ::highlight(tp-sel) { background-color: rgba(61, 123, 217, 0.38); }
-        ::highlight(tp-along) { background-color: rgba(255, 193, 7, 0.5); }
+        ::highlight(tp-along) { background-color: transparent; text-decoration: underline wavy #e0245e; text-decoration-thickness: 2px; text-underline-offset: 4px; }
         html.tp-para .tp-leaf { opacity: 0.18; transition: opacity 0.15s; }
         html.tp-para .tp-leaf.tp-here { opacity: 1; }`
     doc.head.append(st)
