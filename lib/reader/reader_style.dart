@@ -87,6 +87,8 @@ class ReaderStyle {
     this.wpm = 300,
     this.tapZones = 'lr',
     this.ruler = false,
+    this.paragraph = false,
+    this.instant = false,
   });
 
   final String theme;
@@ -120,6 +122,12 @@ class ReaderStyle {
   /// A band that dims the rest of the page, to keep the eye on the line being read; the reader drags it.
   final bool ruler;
 
+  /// Paragraph mode: one paragraph lit and the rest dimmed, a tap on the page moving the light by a paragraph.
+  final bool paragraph;
+
+  /// A passage is highlighted the moment it is selected, in the first colour the reader has not hidden, with no bar to press.
+  final bool instant;
+
   ReaderTheme get colours => ReaderTheme.byId(theme);
 
   ReaderStyle copyWith({
@@ -142,6 +150,8 @@ class ReaderStyle {
     int? wpm,
     String? tapZones,
     bool? ruler,
+    bool? paragraph,
+    bool? instant,
   }) => ReaderStyle(
     theme: theme ?? this.theme,
     fontSize: fontSize ?? this.fontSize,
@@ -162,6 +172,8 @@ class ReaderStyle {
     wpm: wpm ?? this.wpm,
     tapZones: tapZones ?? this.tapZones,
     ruler: ruler ?? this.ruler,
+    paragraph: paragraph ?? this.paragraph,
+    instant: instant ?? this.instant,
   );
 
   /// What the engine's `setStyle` takes.
@@ -185,6 +197,7 @@ class ReaderStyle {
       'animated': animated,
       'bold': bold,
       'weight': weight,
+      'paragraph': paragraph,
     };
   }
 
@@ -208,6 +221,8 @@ class ReaderStyle {
     'wpm': wpm,
     'tapZones': tapZones,
     'ruler': ruler,
+    'paragraph': paragraph,
+    'instant': instant,
   };
 
   String encode() => jsonEncode(toJson());
@@ -257,6 +272,8 @@ class ReaderStyle {
             ? j['tapZones'] as String
             : 'lr',
         ruler: b('ruler', false),
+        paragraph: b('paragraph', false),
+        instant: b('instant', false),
       );
     } on Object {
       return const ReaderStyle();

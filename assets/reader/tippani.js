@@ -45,6 +45,7 @@ const defaults = {
     bold: false,                // a heavier weight for body text
     weight: 0,                  // the body weight, 300-900, 0 = the book's own
     invert: false,              // dark-mode image inversion for black-on-transparent images
+    paragraph: false,           // paragraph mode: one paragraph lit, the rest dimmed
 }
 let style = { ...defaults }
 
@@ -120,6 +121,7 @@ const applyStyle = () => {
     r.setAttribute('max-column-count', String(style.maxColumns))
     if (style.animated) r.setAttribute('animated', ''); else r.removeAttribute('animated')
     r.setStyles?.(css(style))
+    paraSet(!!style.paragraph)
 }
 
 // ---- selection and taps -------------------------------------------------------------------------------------------
@@ -240,8 +242,12 @@ const HOLD_MS = 420
 const wireDoc = (doc, index) => {
     const st = doc.createElement('style')
     st.textContent = `html, body, * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent; }
-        ::highlight(tp-sel) { background-color: rgba(61, 123, 217, 0.38); }`
+        ::highlight(tp-sel) { background-color: rgba(61, 123, 217, 0.38); }
+        ::highlight(tp-along) { background-color: rgba(255, 193, 7, 0.5); }
+        html.tp-para .tp-leaf { opacity: 0.18; transition: opacity 0.15s; }
+        html.tp-para .tp-leaf.tp-here { opacity: 1; }`
     doc.head.append(st)
+    paraMark(doc)
     doc.addEventListener('contextmenu', e => e.preventDefault())
 
     let down = null, timer = 0, picking = false, anchor = null
@@ -314,6 +320,77 @@ const tocOf = (items, depth = 0) => (items ?? []).flatMap(t => [
     ...tocOf(t.subitems, depth + 1),
 ])
 
+// ---- paragraph mode -----------------------------------------------------------------------------------------------
+// One paragraph at full strength and the rest of the page dimmed; a tap forward or back moves the light by a paragraph and
+// turns the page when it runs off the end. A "leaf" is a block with no block inside it, so a dimmed quote around a paragraph
+// cannot hold the paragraph down (opacity multiplies down a tree).
+const LEAF = 'p,li,blockquote,dd,dt,h1,h2,h3,h4,h5,h6,div,figcaption,pre'
+let para = { on: false, el: null, dir: 1 }
+const leavesOf = doc => [...(doc.body?.querySelectorAll(LEAF) ?? [])].filter(el => !el.querySelector(LEAF) && el.textContent.trim())
+const paraMark = doc => {
+    if (!para.on) return
+    doc.documentElement.classList.add('tp-para')
+    for (const el of leavesOf(doc)) el.classList.add('tp-leaf')
+}
+const paraLight = el => {
+    if (para.el) para.el.classList.remove('tp-here')
+    para.el = el
+    el?.classList.add('tp-here')
+}
+const paraFollow = () => {
+    // after a page turn: keep the light where it is if it is still on the page, else put it on the first (or, going back,
+    // the last) paragraph that is
+    if (para.el?.isConnected && seen?.intersectsNode(para.el)) return
+    for (const c of view?.renderer?.getContents?.() ?? []) {
+        const on = leavesOf(c.doc).filter(el => !seen || seen.intersectsNode(el))
+        const el = para.dir < 0 ? on.at(-1) : on[0]
+        if (el) { paraLight(el); return }
+    }
+}
+const paraSet = on => {
+    if (on === para.on) return
+    para.on = on
+    for (const c of view?.renderer?.getContents?.() ?? []) {
+        if (on) paraMark(c.doc)
+        else {
+            c.doc.documentElement.classList.remove('tp-para')
+            for (const el of c.doc.querySelectorAll('.tp-leaf')) el.classList.remove('tp-leaf', 'tp-here')
+        }
+    }
+    para.el = null
+    if (on) { para.dir = 1; paraFollow() }
+}
+// ---- read along ---------------------------------------------------------------------------------------------------
+// The sentence being spoken is painted (the CSS highlight API, like the selection, so no mark is saved and nothing is
+// touched in the book). Each sentence is looked for after the last one found, so a repeated line is the right one.
+let alongPos = 0
+const alongClear = () => {
+    for (const { doc } of view?.renderer?.getContents?.() ?? []) doc.defaultView?.CSS?.highlights?.delete('tp-along')
+}
+const squash = t => t.replace(/\s+/g, ' ')
+const findSentence = (doc, needle, from) => {
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+    // a squashed copy of the text with, for each of its characters, the node and offset it came from
+    let hay = ''
+    const at = []
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const t = n.nodeValue
+        for (let i = 0; i < t.length; i++) {
+            const ch = /\s/.test(t[i]) ? ' ' : t[i]
+            if (ch === ' ' && hay.endsWith(' ')) continue
+            hay += ch
+            at.push([n, i])
+        }
+    }
+    const i = hay.indexOf(needle, from)
+    if (i < 0) return null
+    const r = doc.createRange()
+    r.setStart(...at[i])
+    const [en, eo] = at[i + needle.length - 1]
+    r.setEnd(en, eo + 1)
+    return { range: r, end: i + needle.length }
+}
+
 const reader = {
     async open({ url, name, lastCFI, style: s }) {
         if (s) style = { ...style, ...s }
@@ -334,6 +411,8 @@ const reader = {
             seen = d.range ?? null
             noteBookFont()
             dropSelection(false)
+            alongPos = 0
+            if (para.on) paraFollow()
             send({
                 type: 'relocate', fraction: d.fraction, cfi: d.cfi,
                 current: d.location?.current, total: d.location?.total,
@@ -423,6 +502,35 @@ const reader = {
         return n
     },
     clearSearch() { searchRun++; view?.clearSearch() },
+    // moves the lit paragraph by one (1 forward, -1 back), turning the page when it runs off the end
+    async paragraphStep(dir) {
+        if (!view || !para.on) return false
+        para.dir = dir < 0 ? -1 : 1
+        const doc = para.el?.ownerDocument
+        const list = doc ? leavesOf(doc) : []
+        const i = para.el ? list.indexOf(para.el) : -1
+        const next = list[i + para.dir]
+        if (!next) { para.el = null; await (para.dir > 0 ? view.next() : view.prev()); paraFollow(); return true }
+        paraLight(next)
+        if (!seen?.intersectsNode(next)) await view.renderer.scrollToAnchor(next)
+        return true
+    },
+    // paints the sentence being read aloud; false when it is not on the page in view
+    along(text) {
+        alongClear()
+        const needle = squash(String(text ?? '')).trim()
+        if (!needle || !view) return false
+        for (const c of view.renderer.getContents?.() ?? []) {
+            const hit = findSentence(c.doc, needle, alongPos)
+            if (!hit) continue
+            alongPos = hit.end
+            const w = c.doc.defaultView
+            if (w?.CSS?.highlights && w.Highlight) w.CSS.highlights.set('tp-along', new w.Highlight(hit.range))
+            return true
+        }
+        return false
+    },
+    alongClear() { alongPos = 0; alongClear(); return true },
     clearSelection() { dropSelection(false) },
     // Puts the handles at both ends of a marked passage, so the reader can drag either to make it longer or shorter. The new
     // extent is reported as a `selection` when a handle is let go.

@@ -12,9 +12,12 @@ import 'package:tippani/speech/speaker.dart';
 
 class _Link implements EngineLink {
   final calls = <String>[];
+  final args = <List<Object?>>[];
   @override
-  Future<void> run(String fn, [List<Object?> a = const []]) async =>
-      calls.add(fn);
+  Future<void> run(String fn, [List<Object?> a = const []]) async {
+    calls.add(fn);
+    args.add(a);
+  }
 }
 
 class _Silent implements Speaker {
@@ -48,6 +51,7 @@ Future<(ReaderController, _Link, _Phone)> _reader(ReaderStyle style) async {
   );
   await c.setStyle(style);
   link.calls.clear();
+  link.args.clear();
   c.onMessage(jsonEncode({'type': 'ready', 'title': 'Harbour Lamps'}));
   return (c, link, phone);
 }
@@ -122,5 +126,29 @@ void main() {
     expect(back.tapZones, 'tb');
     expect(back.bold, isTrue);
     expect(ReaderStyle.decode('{"tapZones":"diagonal"}').tapZones, 'lr');
+  });
+
+  test('in paragraph mode a tap forward or back moves the lit paragraph and turns no page', () async {
+    final (c, link, _) = await _reader(const ReaderStyle(paragraph: true));
+    tap(c, 380, 400);
+    tap(c, 20, 400);
+    expect(link.calls, ['paragraphStep', 'paragraphStep']);
+    expect(link.args, [
+      [1],
+      [-1],
+    ]);
+    final bars = c.chrome;
+    tap(c, 200, 400);
+    expect(c.chrome, !bars, reason: 'the middle still brings the bars');
+  });
+
+  test('paragraph mode and highlight-on-select survive being saved', () {
+    final back = ReaderStyle.decode(
+      const ReaderStyle(paragraph: true, instant: true).encode(),
+    );
+    expect(back.paragraph, isTrue);
+    expect(back.instant, isTrue);
+    expect(ReaderStyle.decode('{}').paragraph, isFalse);
+    expect(const ReaderStyle(paragraph: true).toEngine()['paragraph'], isTrue);
   });
 }

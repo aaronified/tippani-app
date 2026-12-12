@@ -684,7 +684,7 @@ New ADRs at build time (numbers taken then, after the last in `ADR-Index.md`; 00
 | # | Question | Recommended | Cost of the other |
 |---|---|---|---|
 | L-1 | **Legal:** Readest is AGPL-3.0. The plan copies features and writes the code fresh. If you want Readest's actual code or its foliate-js fork, that needs a legal decision | Copy features only, use stock foliate-js | Reusing code attaches AGPL section 13 to those parts |
-| D-K | Readest's KOReader sync, Readwise, Hardcover, Notion and Obsidian pushes: build any? | None now; add on request | Each is a separate integration with its own keys |
+| D-K | Readest's KOReader sync, Readwise, Hardcover, Notion and Obsidian pushes: build any? | None now; add on request. **KOReader sync was asked for and built on 12 December 2026 ([ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md)); the others were not.** | Each is a separate integration with its own keys |
 | D-R | Translation: DeepL and Azure with your own keys, plus a custom OpenAI-compatible endpoint; the unofficial Google and Yandex routes are not used | As written | The unofficial routes can stop working or breach terms |
 | D-V | Text to speech: system engine only, or also a custom OpenAI-compatible voice with your key | System engine, custom optional | Edge TTS (unofficial) is not used |
 | D-J | Which Watch button is the default for a Jellyfin title: browser or the Jellyfin app | Browser, with the app as the second button | The app opens on its home screen |
