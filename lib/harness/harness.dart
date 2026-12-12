@@ -12,6 +12,7 @@ import '../dictionary/saved_words.dart';
 import '../dictionary/wiki_lookup.dart';
 import '../reader/bookmarks.dart';
 import '../reader/font_library.dart';
+import '../reader/kosync.dart';
 import '../reader/reading_progress.dart';
 
 import '../admin/admin_service.dart';
@@ -546,6 +547,7 @@ class Harness {
     );
     WikiLookup.instance = WikiLookup(controller.authedClient);
     ServerProgress.instance = ServerProgress(controller.authedClient);
+    KoSyncSettings.instance = SecureKoSyncSettings();
     return Harness(
       abs: abs,
       listen: ListenKit(

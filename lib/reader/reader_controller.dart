@@ -14,6 +14,7 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../speech/speaker.dart';
 import 'reader_platform.dart';
+import 'kosync.dart';
 import 'reading_progress.dart';
 import 'reader_style.dart';
 
@@ -253,6 +254,10 @@ class ReaderController extends ChangeNotifier {
   final ProgressRemote? progress;
   final String deviceName;
 
+  /// The sync server (KOReader's protocol) for this book, when the reader has set one up; set by the screen before the book opens.
+  KoSyncRemote? kosync;
+  bool _koChecked = false;
+
   /// A place read on another device, newer than this phone's own, waiting for the reader to say whether to continue from it.
   RemotePlace? offer;
   bool _offerChecked = false;
@@ -261,6 +266,32 @@ class ReaderController extends ChangeNotifier {
   String get _format => bookKey.split('/').last;
 
   Future<void> _checkOffer() async {
+    await _checkServerOffer();
+    if (offer == null) await _checkKoOffer();
+  }
+
+  /// What KOReader's sync server holds for this book, offered like the Tippani server's. It carries a percentage (a CFI only when
+  /// another Tippani wrote it), so the offer is to go to that fraction; one within half a percent of here is not worth offering.
+  Future<void> _checkKoOffer() async {
+    final k = kosync;
+    if (k == null) return;
+    final RemotePlace? there;
+    try {
+      there = await k.get();
+    } on Object {
+      return; // unreachable or refused: nothing is offered, and nothing is sent over what might be there
+    }
+    _koChecked = true;
+    if (there == null) return;
+    final mine = memory.positionAt(bookKey);
+    final here = place?.fraction ?? memory.position(bookKey)?.fraction ?? 0;
+    if ((there.fraction - here).abs() < 0.005) return;
+    if (mine != null && !there.at.isAfter(mine)) return;
+    offer = there;
+    notifyListeners();
+  }
+
+  Future<void> _checkServerOffer() async {
     final r = progress, w = workId;
     if (r == null || w == null) return;
     final there = await r.get(w, _format);
@@ -279,7 +310,10 @@ class ReaderController extends ChangeNotifier {
     final o = offer;
     offer = null;
     notifyListeners();
-    if (go && o != null) await goTo(o.cfi);
+    if (go && o != null) {
+      // a place from KOReader is a percentage, not a CFI
+      await (o.cfi.isEmpty ? goToFraction(o.fraction) : goTo(o.cfi));
+    }
   }
 
   ReaderStyle style;
@@ -385,6 +419,15 @@ class ReaderController extends ChangeNotifier {
           final at = DateTime.now();
           unawaited(memory.savePosition(bookKey, p, at: at));
           onProgress?.call(p.fraction);
+          final k = kosync;
+          if (k != null &&
+              _koChecked &&
+              offer == null &&
+              p.cfi != _restoredCfi) {
+            unawaited(
+              k.put(p.cfi, p.fraction, deviceName).catchError((Object _) {}),
+            );
+          }
           final r = progress, w = workId;
           // only a move the reader made is the place to keep: opening the book on its saved place is not one, and nothing is
           // sent before the server's own place has been looked at, or it could be overwritten by an older one

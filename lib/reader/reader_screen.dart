@@ -28,6 +28,8 @@ import '../screens/fonts_screen.dart';
 import '../screens/quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import 'font_library.dart';
+import 'kosync.dart';
+import 'kosync_screen.dart';
 import 'bookmarks.dart';
 import 'reader_controller.dart';
 import 'reader_fonts_sheet.dart';
@@ -114,6 +116,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     try {
       await _server.start();
       _bookUrl = _server.offer(File(widget.path));
+      try {
+        _c.kosync = await KoSyncBook.forFile(File(widget.path));
+      } on Object {
+        // sync is an extra: a book that cannot be matched is simply read without it
+      }
       await FontLibrary.instance.load();
       await _offerFonts();
       unawaited(FontLibrary.instance.refresh());
@@ -1722,6 +1729,8 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
               ),
             ),
         ]),
+        _heading('app.reader.sync'),
+        _card([const KoSyncRow()]),
       ],
     );
   }
