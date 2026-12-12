@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api/koreader_gateway.dart';
 import '../api/server_call.dart';
+import '../koreader/koreader_folder_sync.dart';
 import '../l10n/l10n.dart';
+import 'koreader_folder_section.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
@@ -14,9 +16,12 @@ import '../tools/koreader_service.dart';
 /// them. Nothing here waits on a clock (the app wakes on no timer): the reader asks again with "Check again" or by pulling
 /// the page down, and a code is made only when the button is pressed.
 class KoreaderSetupScreen extends StatefulWidget {
-  const KoreaderSetupScreen({super.key, required this.service});
+  const KoreaderSetupScreen({super.key, required this.service, this.sync});
 
   final KoreaderService service;
+
+  /// The local folder the plugin writes into, and reading it; null where the app has none (ADR-0099).
+  final KoreaderFolderSync? sync;
 
   @override
   State<KoreaderSetupScreen> createState() => _KoreaderSetupScreenState();
@@ -88,7 +93,11 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
       body: !widget.service.setupAvailable
           ? ListView(
               padding: const EdgeInsets.all(16),
-              children: [Text(context.tr('app.koreader.too_old'))],
+              children: [
+                Text(context.tr('app.koreader.too_old')),
+                if (widget.sync != null)
+                  KoreaderFolderSection(sync: widget.sync!),
+              ],
             )
           : RefreshIndicator(
               onRefresh: _load,
@@ -209,6 +218,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
             ].join(' · '),
           ),
         ),
+      if (widget.sync != null) KoreaderFolderSection(sync: widget.sync!),
     ];
   }
 }

@@ -315,7 +315,10 @@ class SettingsScreen extends StatelessWidget {
         ),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => KoreaderSetupScreen(service: harness.koreader!),
+            builder: (_) => KoreaderSetupScreen(
+              service: harness.koreader!,
+              sync: harness.koreaderSync,
+            ),
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -40,6 +41,9 @@ import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../metadata/metadata_service.dart';
+import '../koreader/koreader_folder.dart';
+import '../koreader/koreader_folder_sync.dart';
+import '../koreader/koreader_opener.dart';
 import '../tools/koreader_service.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
@@ -158,6 +162,8 @@ class Harness {
     this.coverSearch,
     this.metadata,
     this.koreader,
+    this.koreaderOpener,
+    this.koreaderSync,
     this.sources,
     this.sourcePicker = const SystemSourcePicker(),
     this.peopleConsole,
@@ -268,6 +274,12 @@ class Harness {
   /// The reader's KOReader devices: the plugin's setup and each device's shelf (ADR-0098). Null in a test about
   /// something else.
   final KoreaderService? koreader;
+
+  /// Hands a downloaded book to KOReader (ADR-0099); null in a test about something else, and then no button is drawn.
+  final KoreaderOpener? koreaderOpener;
+
+  /// Reads the sidecars the KOReader plugin leaves in a local folder; null in a test about something else.
+  final KoreaderFolderSync? koreaderSync;
 
   /// The source files (ebooks, subtitles) works' quotes were found in, on the paired server. Null in a test about
   /// something else.
@@ -474,6 +486,19 @@ class Harness {
             keepPicture: covers.keepLocal,
           );
     final importService = PairedImportService(controller);
+    final bookFiles = BookFiles(
+      ticket: (sid, format) async => GrimmoryFileTicket.fromJson(
+        await controller.withClient<Object?>(
+          (c) => c.getJsonLive(
+            '/books/$sid/grimmory-file?format=${Uri.encodeQueryComponent(format)}',
+          ),
+        ),
+      ),
+      folder: () async => Directory(
+        '${(await getApplicationSupportDirectory()).path}/book_files',
+      ),
+      workOf: library == null ? null : (id) => library.work(id),
+    );
     final bookmarkPipeline = BookmarkPipeline(
       player: player,
       imports: importService,
@@ -607,25 +632,21 @@ class Harness {
       coverSearch: PairedCoverSearch(controller),
       metadata: PairedMetadataService(controller),
       koreader: PairedKoreader(controller),
+      koreaderOpener: const ChannelKoreaderOpener(),
+      koreaderSync: KoreaderFolderSync(
+        folder: ChannelKoreaderFolder(SharedPreferences.getInstance),
+        prefs: SharedPreferences.getInstance,
+        files: bookFiles.listAll,
+        library: library,
+        imports: importService,
+      ),
       sources: PairedSourcesService(controller),
       peopleConsole: PairedPeopleConsole(controller),
       admin: PairedAdminService(controller),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
       workEdit: PairedWorkEdit(controller, writes: writes),
-      bookFiles: BookFiles(
-        ticket: (sid, format) async => GrimmoryFileTicket.fromJson(
-          await controller.withClient<Object?>(
-            (c) => c.getJsonLive(
-              '/books/$sid/grimmory-file?format=${Uri.encodeQueryComponent(format)}',
-            ),
-          ),
-        ),
-        folder: () async => Directory(
-          '${(await getApplicationSupportDirectory()).path}/book_files',
-        ),
-        workOf: library == null ? null : (id) => library.work(id),
-      ),
+      bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
@@ -660,6 +681,8 @@ class Harness {
     CoverSearch? coverSearch,
     MetadataService? metadata,
     KoreaderService? koreader,
+    KoreaderOpener? koreaderOpener,
+    KoreaderFolderSync? koreaderSync,
     SourcesService? sources,
     SourcePicker? sourcePicker,
     PeopleConsole? peopleConsole,
@@ -730,6 +753,8 @@ class Harness {
       coverSearch: coverSearch,
       metadata: metadata,
       koreader: koreader,
+      koreaderOpener: koreaderOpener,
+      koreaderSync: koreaderSync,
       sources: sources,
       sourcePicker: sourcePicker ?? const SystemSourcePicker(),
       peopleConsole: peopleConsole,

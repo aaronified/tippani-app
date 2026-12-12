@@ -56,8 +56,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val koreader = KoreaderChannel(this)
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!koreader.onActivityResult(requestCode, resultCode, data)) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        koreader.register(flutterEngine.dartExecutor.binaryMessenger)
         // an Audiobookshelf sign-in kept by an earlier version is not used any more (ADR-0059)
         AbsVault.of(applicationContext).forgetAudiobookshelfSignIns()
         ListenChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)

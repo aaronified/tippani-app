@@ -11,6 +11,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Set up a KOReader: Settings > Servers and sync > KOReader makes a pairing code, shows the server address and where to type them in KOReader (Tools > Tippani > Pair with Tippani), ticks the steps as your server hears them, and lists your KOReader devices with when each was last seen. It needs a Tippani server that has KOReader support.
 - KOReader shelves: a book's page has a KOReader button that adds the book to one of your KOReader devices' shelves, or takes it off. A book with no ebook in your library folder says so; with no server the button is greyed.
+- Open in KOReader: a book file on your phone has an Open in KOReader button, on its row in Downloads and on the book's page. If KOReader is not installed it says so and offers its page.
+- KOReader folder: on the KOReader screen, choose the folder your KOReader's Tippani plugin writes to and press Import from KOReader. The place you stopped at moves to where KOReader has it when that is newer, and its highlights wait in Pending imports for you to approve; nothing is read until you press.
 
 ### Fixed
 

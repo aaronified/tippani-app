@@ -4,6 +4,7 @@ import '../api/capabilities.dart';
 import '../api/koreader_gateway.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
+import '../koreader/koreader_opener.dart';
 
 /// What the app does about the reader's KOReader devices: set the plugin up, and choose each device's shelf (ADR-0098).
 /// An interface so a test can stand in for the server, and so a screen that has none (a test about something else) offers
@@ -73,15 +74,27 @@ class PairedKoreader implements KoreaderService {
   Future<KoreaderSetup> mintCode() => _run((a) => a.mintCode());
 }
 
-/// Gives the screens below it the [KoreaderService].
+/// Gives the screens below it the [KoreaderService] and the phone's own half of KOReader: opening a book in it (ADR-0099).
 class KoreaderScope extends InheritedWidget {
-  const KoreaderScope({super.key, required this.service, required super.child});
+  const KoreaderScope({
+    super.key,
+    required this.service,
+    this.opener,
+    required super.child,
+  });
 
   final KoreaderService? service;
+
+  /// Hands a downloaded book to KOReader; null where the app has none, and every button for it is then not drawn.
+  final KoreaderOpener? opener;
 
   static KoreaderService? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<KoreaderScope>()?.service;
 
+  static KoreaderOpener? openerOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KoreaderScope>()?.opener;
+
   @override
-  bool updateShouldNotify(KoreaderScope old) => old.service != service;
+  bool updateShouldNotify(KoreaderScope old) =>
+      old.service != service || old.opener != opener;
 }

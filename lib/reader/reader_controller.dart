@@ -397,6 +397,11 @@ class ReaderController extends ChangeNotifier {
               if (s is num) s.toDouble(),
         ];
         hasPageList = m['pageList'] == true;
+        // a place that came from a KOReader's folder is a percentage and has no CFI to open on (ADR-0099)
+        final kept = memory.position(bookKey);
+        if (kept != null && kept.cfi.isEmpty && kept.fraction > 0) {
+          unawaited(goToFraction(kept.fraction));
+        }
         unawaited(loadMarks());
         unawaited(_checkOffer());
         unawaited(platform.keepAwake(style.keepAwake));
