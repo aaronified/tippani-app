@@ -50,3 +50,11 @@ Tapping a marked passage opens it: the page puts the two handles at its ends (`s
 ## Amendment: speed reading, text weight, a one-hand zone (11 December 2026)
 
 Speed reading (from Readest's RSVP) asks the page for its text, shows each word in the middle of the screen at the chosen pace (longer words and sentence ends are held a little longer), turns the page and reads on until stopped or the book ends. The pace is `wpm` in the reading style, 100 to 900. A text-weight slider writes a CSS `font-weight` for body text (0 leaves the book's own). The `one` tap zone gives the right 40% to forward, the left 25% to back and the middle to the bars, for a phone held in one hand.
+
+## Amendment: paragraph mode, read-along and highlight on select (12 December 2026)
+
+The owner, on the list of what was not built: *"Why did you stop? Build all"*.
+
+- **Paragraph mode** (`paragraph` in the reading style, so a saved look carries it). The page lights one block of text and dims every other one; a block is a *leaf* (a block with no block inside it), because opacity multiplies down a tree and a dimmed quotation around a paragraph would hold the paragraph down. `paragraphStep(±1)` moves the light and, when it runs past the page, turns it and lights the first (or, going back, the last) paragraph there. The tap zones call it instead of turning the page while the mode is on; the middle still brings the bars.
+- **Read-along.** Reading aloud now speaks a sentence at a time (`sentencesOf`: a line never runs into the next, and a fragment like "Mr." is joined to the one after it) and asks the page to paint each as it is said (`along`). It is the CSS highlight API, like the selection, so nothing is saved and the book is untouched. Each sentence is looked for after the last one found, so a line the section says twice is the right one. The cost is a short pause between sentences, which the phone's speech service makes between utterances. It is not word-by-word: Android's service gives no word positions to the page.
+- **Highlight on select** (`instant`). A selection is saved as a quote at once, in the first colour the reader has not hidden, and marked on the page. Off by default.

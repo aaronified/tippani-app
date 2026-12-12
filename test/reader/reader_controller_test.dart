@@ -38,6 +38,7 @@ Future<(ReaderController, _Link, MemoryLibrary, int)> _reader() async {
 
 void main() {
   quoteTapTests();
+  instantTests();
   test(
     'a passage the reader marks is kept as a quote of the work, at its place',
     () async {
@@ -256,4 +257,38 @@ void quoteTapTests() {
       expect(c.chrome, !before);
     },
   );
+}
+
+void instantTests() {
+  const cfi = 'epubcfi(/6/4!/4/2,/1:0,/1:27)';
+  Map<String, Object?> picked() => {
+    'type': 'selection',
+    'empty': false,
+    'text': 'The lamps were lit at dusk.',
+    'cfi': cfi,
+    'rect': {'left': 10, 'top': 20, 'right': 200, 'bottom': 40},
+  };
+
+  test('with highlight-on-select off, a selection waits for a colour to be pressed', () async {
+    final (c, _, lib, id) = await _reader();
+    c.onMessage(_msg(picked()));
+    await Future<void>.delayed(Duration.zero);
+    expect(c.selection, isNotNull);
+    expect((await lib.quotes(workId: id)), isEmpty);
+  });
+
+  test('with it on, the selected passage is saved at once as a quote, marked on the page, in the first colour', () async {
+    final (c, link, lib, id) = await _reader();
+    await c.setStyle(const ReaderStyle(instant: true));
+    link.calls.clear();
+    c.onMessage(_msg(picked()));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final qs = await lib.quotes(workId: id);
+    expect(qs, hasLength(1));
+    expect(qs.single.text, 'The lamps were lit at dusk.');
+    expect(qs.single.location, cfi);
+    expect(qs.single.color, 'yellow');
+    expect(c.selection, isNull);
+    expect(link.calls, contains('addAnnotation'));
+  });
 }

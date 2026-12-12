@@ -13,8 +13,13 @@ class _Book implements EngineLink {
   int at = 0;
   late ReaderController c;
 
+  /// What the page was told to paint as the sentence being read, in order ('' for cleared).
+  final along = <String>[];
+
   @override
   Future<void> run(String fn, [List<Object?> a = const []]) async {
+    if (fn == 'along') along.add(a.first as String);
+    if (fn == 'alongClear') along.add('');
     if (fn == 'next' && at < pages.length - 1) at++;
     if (fn == 'pageText') {
       c.onMessage(jsonEncode({'type': 'page-text', 'text': pages[at]}));
@@ -122,5 +127,31 @@ void main() {
     expect(phone.awake, [true]);
     c.dispose();
     expect(phone.awake, [true, false]);
+  });
+
+  test('a page is read a sentence at a time, each one painted on the page as it is said, and cleared at the end', () async {
+    final (c, book, voice, _) = await _open([
+      'The lamps were lit at dusk. Rain fell on the quay.\nA new paragraph begins here. Mr. Brown nodded.',
+    ]);
+    await c.readAloud();
+    expect(voice.said, [
+      'The lamps were lit at dusk.',
+      'Rain fell on the quay.',
+      'A new paragraph begins here.',
+      'Mr. Brown nodded.',
+    ]);
+    expect(book.along.where((x) => x.isNotEmpty), voice.said);
+    expect(book.along.last, '', reason: 'the page is left unpainted');
+  });
+
+  test('stopping clears the sentence on the page', () async {
+    final (c, book, _, _) = await _open([
+      'One sentence here. Two sentences here.',
+    ]);
+    final run = c.readAloud();
+    await Future<void>.delayed(Duration.zero);
+    await c.stopReadingAloud();
+    await run;
+    expect(book.along.last, '');
   });
 }

@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../account/prefs_effects.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../speech/speaker.dart';
@@ -190,6 +191,25 @@ class ReaderMemory {
       return null;
     }
   }
+}
+
+/// A page's text as sentences, a line (a paragraph or heading) never running into the next. A fragment too short to be said on
+/// its own ("Mr.") is joined to the one after it.
+List<String> sentencesOf(String text) {
+  final out = <String>[];
+  final piece = RegExp(r'[^.!?…]+[.!?…]+["”’)\]]*|[^.!?…]+$');
+  for (final line in text.split('\n')) {
+    var carry = '';
+    for (final m in piece.allMatches(line)) {
+      carry = '$carry ${m[0]!}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (carry.length >= 12) {
+        out.add(carry);
+        carry = '';
+      }
+    }
+    if (carry.isNotEmpty) out.add(carry);
+  }
+  return out;
 }
 
 class ReaderController extends ChangeNotifier {
@@ -409,6 +429,7 @@ class ReaderController extends ChangeNotifier {
               reshaped = sel;
             } else {
               selection = sel;
+              if (style.instant) unawaited(highlight(colour: _instantColour()));
             }
           }
         }
@@ -508,9 +529,17 @@ class ReaderController extends ChangeNotifier {
     }
     switch (zone) {
       case 'back':
-        unawaited(link.run(style.tapZones == 'tb' ? 'prev' : 'goLeft'));
+        unawaited(
+          style.paragraph
+              ? link.run('paragraphStep', [-1])
+              : link.run(style.tapZones == 'tb' ? 'prev' : 'goLeft'),
+        );
       case 'forward':
-        unawaited(link.run(style.tapZones == 'tb' ? 'next' : 'goRight'));
+        unawaited(
+          style.paragraph
+              ? link.run('paragraphStep', [1])
+              : link.run(style.tapZones == 'tb' ? 'next' : 'goRight'),
+        );
       default:
         chrome = !chrome;
     }
@@ -649,6 +678,12 @@ class ReaderController extends ChangeNotifier {
     await goTo(at);
     return true;
   }
+
+  /// The colour an instant highlight takes: the first of the app's colours the reader has not hidden.
+  String _instantColour() => quoteColors.firstWhere(
+    (c) => !PrefsEffects.current.colourHidden(c),
+    orElse: () => 'yellow',
+  );
 
   /// Marks the selected passage in [colour], keeping it as a quote of the work with the place in the book as its location.
   Future<ReaderMark?> highlight({
@@ -809,14 +844,20 @@ class ReaderController extends ChangeNotifier {
       if (!readingAloud || run != _readRun) break;
       if (text.trim().isEmpty || text == last) break;
       last = text;
-      if (!await speaker.speak(text, language)) {
-        voice = false;
-        break;
+      // a sentence at a time, each painted on the page as it is said, so the reader's eye can follow the voice
+      for (final sentence in sentencesOf(text)) {
+        if (!readingAloud || run != _readRun) break;
+        await link.run('along', [sentence]);
+        if (!await speaker.speak(sentence, language)) {
+          voice = false;
+          break;
+        }
       }
-      if (!readingAloud || run != _readRun) break;
+      if (!voice || !readingAloud || run != _readRun) break;
       await next();
       await Future<void>.delayed(pageTurnPause);
     }
+    await link.run('alongClear');
     if (run == _readRun) {
       readingAloud = false;
       notifyListeners();
@@ -879,6 +920,7 @@ class ReaderController extends ChangeNotifier {
     _pageText?.complete('');
     notifyListeners();
     await speaker.stop();
+    await link.run('alongClear');
   }
 
   /// Says just the selected passage.

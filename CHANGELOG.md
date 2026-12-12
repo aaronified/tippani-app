@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Reader paragraph mode: one paragraph is lit and the rest dimmed; a tap forward or back moves the light by a paragraph and turns the page when it runs off the end. A switch in the reading settings.
+- Reader read-along: while the page is read aloud, the sentence being said is painted on the page, so the eye can follow the voice.
+- Reader highlight on select: a switch that saves a selected passage at once in your first colour, with no bar to press.
+
 ## [0.21.1] - 2026-12-11
 
 ### Added

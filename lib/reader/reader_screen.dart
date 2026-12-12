@@ -1659,6 +1659,20 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
             onChanged: (v) => _set(s.copyWith(ruler: v)),
           ),
           SwitchListTile(
+            key: const ValueKey('paragraph-switch'),
+            title: Text(context.tr('app.reader.paragraph')),
+            subtitle: Text(context.tr('app.reader.paragraph_sub')),
+            value: s.paragraph,
+            onChanged: (v) => _set(s.copyWith(paragraph: v)),
+          ),
+          SwitchListTile(
+            key: const ValueKey('instant-switch'),
+            title: Text(context.tr('app.reader.instant')),
+            subtitle: Text(context.tr('app.reader.instant_sub')),
+            value: s.instant,
+            onChanged: (v) => _set(s.copyWith(instant: v)),
+          ),
+          SwitchListTile(
             title: Text(context.tr('app.reader.keep_awake')),
             value: s.keepAwake,
             onChanged: (v) => _set(s.copyWith(keepAwake: v)),

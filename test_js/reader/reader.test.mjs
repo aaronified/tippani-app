@@ -389,3 +389,91 @@ test('a tap near the right edge says so, so the app can turn the page', async ()
     assert.equal((await r.last('tap')).zone, 'right')
     await r.page.close()
 })
+
+// Paragraph mode and read-along paint without touching the book's text, so what these two read is how bright a paragraph is (its
+// computed opacity, which is what the eye sees) and the text under the page's own highlight (CSS Highlight API, as the selection's).
+const litParagraphs = r => r.page.evaluate(() => {
+    const c = document.querySelector('foliate-view').renderer.getContents()[0]
+    const out = []
+    for (const el of c.doc.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li')) {
+        if (!el.textContent.trim()) continue
+        out.push({ text: el.textContent.replace(/\s+/g, ' ').trim(), opacity: Number(c.doc.defaultView.getComputedStyle(el).opacity) })
+    }
+    return out
+})
+const sentenceHighlighted = r => r.page.evaluate(() => {
+    const c = document.querySelector('foliate-view').renderer.getContents()[0]
+    const h = c.doc.defaultView.CSS.highlights.get('tp-along')
+    return h ? [...h].map(x => x.toString()).join('').replace(/\s+/g, ' ').trim() : ''
+})
+
+test('paragraph mode lights one paragraph and dims the rest; a step moves the light and turning it off puts everything back', async () => {
+    const r = await open()
+    await r.call('setStyle', { paragraph: true }); await r.settle()
+    let ps = await litParagraphs(r)
+    assert.ok(ps.length >= 3, 'the page has paragraphs')
+    assert.equal(ps.filter(p => p.opacity > 0.9).length, 1, 'exactly one paragraph is lit')
+    const first = ps.find(p => p.opacity > 0.9).text
+    await r.call('paragraphStep', 1); await r.settle()
+    ps = await litParagraphs(r)
+    assert.equal(ps.filter(p => p.opacity > 0.9).length, 1)
+    const second = ps.find(p => p.opacity > 0.9).text
+    assert.notEqual(second, first, 'the light moved')
+    assert.ok(ps.filter(p => p.opacity < 0.5).length >= ps.length - 1, 'the others are dim')
+    await r.call('paragraphStep', -1); await r.settle()
+    assert.equal((await litParagraphs(r)).find(p => p.opacity > 0.9).text, first, 'and back again')
+    await r.call('setStyle', { paragraph: false }); await r.settle()
+    assert.ok((await litParagraphs(r)).every(p => p.opacity > 0.9), 'off, nothing is dim')
+    assert.deepEqual(r.errors, [])
+    await r.page.close()
+})
+
+test('paragraph mode runs on to the next page when the light reaches the last paragraph of this one', async () => {
+    const r = await open()
+    await r.call('setStyle', { paragraph: true }); await r.settle()
+    const before = (await r.last('relocate')).fraction
+    for (let i = 0; i < 60; i++) { await r.call('paragraphStep', 1); await r.page.waitForTimeout(60) }
+    await r.settle()
+    const after = (await r.last('relocate')).fraction
+    assert.ok(after > before, 'the page moved on')
+    assert.equal((await litParagraphs(r)).filter(p => p.opacity > 0.9).length, 1, 'and a paragraph is lit there')
+    await r.page.close()
+})
+
+test('read along paints the sentence being spoken, finds a repeated sentence in order, and says no for one that is not on the page', async () => {
+    const r = await open()
+    await r.call('pageText'); await r.settle()
+    const text = (await r.last('page-text')).text
+    const sentences = text.split('\n').flatMap(l => l.match(/[^.!?]+[.!?]+["”’']?|[^.!?]+$/g) ?? []).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 12)
+    assert.ok(sentences.length >= 2)
+    assert.equal(await r.call('along', sentences[0]), true)
+    assert.equal(await sentenceHighlighted(r), sentences[0])
+    assert.equal(await r.call('along', sentences[1]), true)
+    assert.equal(await sentenceHighlighted(r), sentences[1], 'the next one replaces it')
+    assert.equal(await r.call('along', 'A sentence the book never says.'), false)
+    assert.equal(await sentenceHighlighted(r), '', 'nothing is painted for a sentence that is not there')
+    await r.call('along', sentences[0]); await r.call('alongClear')
+    assert.equal(await sentenceHighlighted(r), '')
+    assert.deepEqual(r.errors, [])
+    await r.page.close()
+})
+
+test('read along takes a sentence that the section says twice in the order it is read, so the second saying is the one painted', async () => {
+    const r = await open()
+    await r.call('setStyle', { flow: 'scrolled' }); await r.settle()
+    const whole = (await r.text()).replace(/\s+/g, ' ')
+    await r.call('pageText'); await r.settle()
+    const text = (await r.last('page-text')).text
+    const sentences = text.split('\n').flatMap(l => l.match(/[^.!?]+[.!?]+/g) ?? []).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 12)
+    const twice = sentences.find(x => whole.split(x).length > 2)
+    assert.ok(twice, 'the fixture repeats a sentence')
+    const top = () => r.page.evaluate(() => {
+        const c = document.querySelector('foliate-view').renderer.getContents()[0]
+        const h = c.doc.defaultView.CSS.highlights.get('tp-along')
+        return h ? [...h][0].getBoundingClientRect().top : null
+    })
+    await r.call('along', twice); const first = await top()
+    await r.call('along', twice); const second = await top()
+    assert.ok(second > first, 'the second reading of it is further down the page')
+    await r.page.close()
+})
