@@ -84,10 +84,15 @@ void main() {
       expect(bar.left, greaterThanOrEqualTo(8));
       expect(screen.width - bar.right, greaterThanOrEqualTo(8));
       expect(screen.height - bar.bottom, greaterThanOrEqualTo(8));
-      final card = t.widget<DecoratedBox>(
+      final card = t.widget<Container>(
         find.byKey(const ValueKey('floating-tabs')),
       );
       expect((card.decoration as BoxDecoration).boxShadow, isNotEmpty);
+      expect(
+        card.foregroundDecoration,
+        isNotNull,
+        reason: 'an edge line, so the card is seen on a dark page',
+      );
     },
   );
 
