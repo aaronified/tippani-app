@@ -43,6 +43,8 @@ import '../anthologies/anthologies.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../tools/work_lookup.dart';
+import '../tools/koreader_service.dart';
+import 'koreader_shelf.dart';
 import '../library/work_order.dart';
 import 'bulk_bar.dart';
 import 'library_widgets.dart';
@@ -1118,6 +1120,49 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
   }
 
+  /// KOReader shelves are for books, and for a phone that has no server to keep them they are shown and greyed (ADR-0098).
+  bool _koreaderOffered(BuildContext context, Work w) {
+    final k = KoreaderScope.of(context);
+    final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+    return k != null && isBook && k.offered;
+  }
+
+  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet, or a
+  /// phone with no server, gets the page's usual reason instead (the button is greyed, and pressing it says why).
+  Widget _koreaderPill(BuildContext context, Work w) {
+    final k = KoreaderScope.of(context)!;
+    final id = w.serverId;
+    final usable = k.shelfAvailable && id != null;
+    final grey = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: 0.38);
+    return Builder(
+      builder: (anchor) => OutlinedButton.icon(
+        key: const ValueKey('work-koreader'),
+        onPressed: () {
+          if (usable) {
+            offerKoreaderShelf(anchor, k, bookId: id);
+          } else {
+            ScaffoldMessenger.of(anchor)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.server_keeps_this')),
+                ),
+              );
+          }
+        },
+        icon: Icon(Ti.devices, size: IconSizes.inline),
+        label: Text(context.tr('app.koreader.chip')),
+        style: usable
+            ? null
+            : OutlinedButton.styleFrom(
+                foregroundColor: grey,
+                side: BorderSide(color: grey),
+              ),
+      ),
+    );
+  }
+
   Widget _pageActions(BuildContext context, Work w) {
     final onServer = w.serverId != null;
     final rules = ContextRulesScope.of(context);
@@ -1133,6 +1178,7 @@ class _WorkScreenState extends State<WorkScreen> {
               label: context.tr('app.work.context_around_its_quotes'),
               onPressed: () => showWorkContextRule(context, rules!, w),
             ),
+          if (_koreaderOffered(context, w)) _koreaderPill(context, w),
           _pill(
             context,
             label: context.tr('common.action.share.label'),

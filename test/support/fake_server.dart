@@ -69,6 +69,27 @@ class FakeServer {
 
   final requests = <http.Request>[];
 
+  // ---- KOReader (the server's KOReader routes): the devices, each one's shelf, and the plugin's setup ----------
+
+  /// The KOReader devices the server has heard of. `shelf_count` is worked out from [koreaderShelves].
+  final koreaderDevices = <Map<String, Object?>>[];
+
+  /// The book ids on each device's shelf, by device id.
+  final koreaderShelves = <int, List<int>>{};
+
+  /// Books with no ebook in a library folder: putting one on a shelf answers 409, as the server does.
+  final koreaderNoEbook = <int>{};
+
+  /// What the setup answers for `steps`, and the code `POST /koreader/setup` hands out next.
+  final koreaderSteps = <String, bool>{
+    'paired': false,
+    'connected': false,
+    'progress_sent': false,
+    'notes_sent': false,
+  };
+  String koreaderNextCode = 'KO-4821';
+  int koreaderMinted = 0;
+
   /// Every `PUT /books/{id}/ratings` accepted, as `{id, book?, audio?}`: what a rating written from the phone sent. The
   /// route exists only while `ratings` is among [features], as on a server that holds ratings.
   final ratingWrites = <Map<String, Object?>>[];
@@ -1802,6 +1823,8 @@ class FakeServer {
           ? _json({'error': 'device not found'}, 404)
           : http.Response('', 204);
     }
+    final ko = _koreader(r, path);
+    if (ko != null) return ko;
     if (r.method == 'GET' && path == '/admin/logs') {
       if (!admin) return _json({'error': 'admin only'}, 403);
       final q = r.url.queryParameters;
@@ -1827,6 +1850,87 @@ class FakeServer {
     return _json({
       'error': 'no such route in the fake: ${r.method} $path',
     }, 404);
+  }
+
+  /// The KOReader routes, answered as the server does; null for any other path. Present only while the feature that
+  /// names them is among [features], as on a server that has them.
+  http.Response? _koreader(http.Request r, String path) {
+    if (!path.startsWith('/koreader/')) return null;
+    final shelfFeature = features.contains('koreader-shelf');
+    final setupFeature = features.contains('koreader-setup');
+    List<Map<String, Object?>> devs() => [
+      for (final d in koreaderDevices)
+        {
+          'progress_at': '',
+          'notes_at': '',
+          ...d,
+          'shelf_count': (koreaderShelves[d['id']] ?? const <int>[]).length,
+        },
+    ];
+    if (path == '/koreader/setup') {
+      if (!setupFeature) return _json({'error': 'no such route'}, 404);
+      final base = {
+        'server_address': 'https://q.example.org',
+        'api_base': 'https://q.example.org/api',
+        'devices': devs(),
+        'steps': koreaderSteps,
+      };
+      if (r.method == 'GET') return _json(base);
+      if (r.method == 'POST') {
+        koreaderMinted++;
+        return _json({
+          ...base,
+          'code': koreaderNextCode,
+          'expires_at': '2026-12-12 10:15:00',
+        }, 201);
+      }
+    }
+    if (!shelfFeature) return _json({'error': 'no such route'}, 404);
+    if (r.method == 'GET' && path == '/koreader/devices') {
+      return _json({'devices': devs()});
+    }
+    final m = RegExp(r'^/koreader/devices/(\d+)/shelf(?:/(\d+))?$')
+        .firstMatch(path);
+    if (m == null) return null;
+    final device = int.parse(m.group(1)!);
+    if (!koreaderDevices.any((d) => d['id'] == device)) {
+      return _json({'error': 'device not found'}, 404);
+    }
+    final shelf = koreaderShelves.putIfAbsent(device, () => []);
+    if (m.group(2) == null && r.method == 'GET') {
+      return _json({
+        'device': {'id': device, 'name': 'device'},
+        'books': [
+          for (final id in shelf)
+            {
+              'book_id': id,
+              'title': 'Book $id',
+              'authors': '',
+              'format': 'epub',
+              'filename': '$id.epub',
+              'size': 1,
+              'md5': '',
+              'added_at': '',
+              'available': true,
+            },
+        ],
+      });
+    }
+    final book = int.parse(m.group(2) ?? '0');
+    if (r.method == 'PUT') {
+      if (koreaderNoEbook.contains(book)) {
+        return _json({
+          'error': 'this work has no ebook in a library folder',
+        }, 409);
+      }
+      if (!shelf.contains(book)) shelf.add(book);
+      return _json({'device': device, 'book_id': book, 'on_shelf': true});
+    }
+    if (r.method == 'DELETE') {
+      shelf.remove(book);
+      return _json({'device': device, 'book_id': book, 'on_shelf': false});
+    }
+    return null;
   }
 
   /// Every answer the fake gave: the method, the path with its query, and how many bytes its body was. What a test

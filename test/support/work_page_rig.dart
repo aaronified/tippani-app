@@ -8,6 +8,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/work_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/tools/koreader_service.dart';
 import 'package:tippani/tools/work_details_source.dart';
 import 'package:tippani/tools/work_edit_service.dart';
 
@@ -42,6 +43,7 @@ class WorkPageRig {
     String creator = '',
     Widget Function(Widget page)? around,
     List<String> features = const [],
+    bool koreader = false,
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -78,6 +80,9 @@ class WorkPageRig {
     );
     page = WorkEditScope(service: PairedWorkEdit(controller), child: page);
     page = DetailsScope(source: PairedWorkDetails(controller), child: page);
+    if (koreader) {
+      page = KoreaderScope(service: PairedKoreader(controller), child: page);
+    }
     if (around != null) page = around(page);
     await tester.pumpWidget(page);
     await tester.pumpAndSettle();

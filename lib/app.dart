@@ -31,6 +31,7 @@ import 'screens/downloads_tab.dart';
 import 'screens/settings_screen.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
+import 'tools/koreader_service.dart';
 import 'people/people_console.dart';
 import 'people/people_directory.dart';
 import 'sync/auto_sync.dart';
@@ -204,12 +205,15 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                       .listen
                                                                       ?.abs,
                                                                 ),
-                                                            child:
-                                                                TranslateScope(
-                                                                  service:
-                                                                      _translate,
-                                                                  child: child!,
-                                                                ),
+                                                            child: TranslateScope(
+                                                              service:
+                                                                  _translate,
+                                                              child: KoreaderScope(
+                                                                service: harness
+                                                                    .koreader,
+                                                                child: child!,
+                                                              ),
+                                                            ),
                                                           ),
                                                         ),
                                                       ),

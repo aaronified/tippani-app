@@ -128,3 +128,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0095](ADR-0095-The-Reader-Offers-To-Continue-Where-Another-Device-Left-Off.md): The reader offers to continue where another device left off
 - [ADR-0096](ADR-0096-The-Reader-Keeps-Bookmarks-On-The-Server-And-Every-Phone.md): The reader keeps bookmarks on the server and every phone
 - [ADR-0097](ADR-0097-The-Lookup-Sheet-Has-Wikipedia-And-Fandom-Beside-The-Dictionary.md): The lookup sheet has Wikipedia and Fandom beside the dictionary
+- [ADR-0098](ADR-0098-A-KOReader-Is-Set-Up-And-Given-Its-Books-From-The-Phone.md): A KOReader is set up, and given its books, from the phone

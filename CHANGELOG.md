@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Set up a KOReader: Settings > Servers and sync > KOReader makes a pairing code, shows the server address and where to type them in KOReader (Tools > Tippani > Pair with Tippani), ticks the steps as your server hears them, and lists your KOReader devices with when each was last seen. It needs a Tippani server that has KOReader support.
+- KOReader shelves: a book's page has a KOReader button that adds the book to one of your KOReader devices' shelves, or takes it off. A book with no ebook in your library folder says so; with no server the button is greyed.
+
 ### Fixed
 
 - The bottom bar floats: the page runs behind the rounded bar, so no flat band sits under it covering your content. Every tab's list still scrolls its last row clear of the bar.
