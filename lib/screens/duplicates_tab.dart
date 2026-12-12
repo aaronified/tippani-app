@@ -137,7 +137,9 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(
+        bottom: 32 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         for (final g in list)
           Card(

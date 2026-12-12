@@ -995,7 +995,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         ..addAll(rest);
     }
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+      padding: EdgeInsets.only(
+        bottom: 88 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: rows.length,
       itemBuilder: (context, i) => switch (rows[i]) {
         final Quote q => _quoteTile(q),
@@ -1098,7 +1100,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     // last row says more is coming while it is read.
     final more = _quotes.length < _total;
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+      padding: EdgeInsets.only(
+        bottom: 88 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: _quotes.length + (more ? 1 : 0),
       itemBuilder: (context, i) {
         if (more && i >= _quotes.length - _pageSize ~/ 3) _readMore();

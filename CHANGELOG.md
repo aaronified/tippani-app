@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The bottom bar floats: the page runs behind the rounded bar, so no flat band sits under it covering your content. Every tab's list still scrolls its last row clear of the bar.
+
 ## [0.21.3] - 2026-12-12
 
 ### Fixed

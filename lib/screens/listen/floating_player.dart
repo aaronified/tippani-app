@@ -25,12 +25,27 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
     if (h != _height && mounted) setState(() => _height = h);
   }
 
+  /// The page with the tabs' height counted as view padding too: a screen's own floating button keeps clear of what the
+  /// view reserves, so without it the button would sit behind the tabs.
+  Widget _clearOfTabs(BuildContext context, Widget child) {
+    final view = MediaQuery.viewPaddingOf(context);
+    final lift = MediaQuery.paddingOf(context).bottom;
+    if (lift <= view.bottom) return child;
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(viewPadding: view.copyWith(bottom: lift)),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kit = widget.kit;
-    if (kit == null) return widget.child;
+    if (kit == null) return _clearOfTabs(context, widget.child);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    final cover = _height == 0 ? 0.0 : _height + _gap * 2;
+    // the tabs float over the page (the scaffold extends under them), and say how far up they reach
+    final lift = MediaQuery.paddingOf(context).bottom;
+    final cover = _height == 0 ? 0.0 : _height + _gap * 2 + lift;
     return Stack(
       children: [
         // The page ends where the player starts (ADR-0081): one rule here, so every screen's list scrolls to its last row
@@ -41,12 +56,19 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           padding: EdgeInsets.only(bottom: cover),
-          child: widget.child,
+          // with the player up the page already ends above the tabs, so it is not also told to leave room for them
+          child: cover == 0
+              ? _clearOfTabs(context, widget.child)
+              : MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: widget.child,
+                ),
         ),
         Positioned(
           left: 16,
           right: 16,
-          bottom: _gap,
+          bottom: _gap + lift,
           // Measured again whenever the player's size changes (a book starts, a book is closed, the text size changes), not
           // only when this widget is rebuilt: nothing rebuilds it when a book starts, so the page would never have learned
           // that the player is there.
