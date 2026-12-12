@@ -296,41 +296,57 @@ class _WorkScreenState extends State<WorkScreen> {
     final service = WorkEditScope.of(context);
     if (w == null || service == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final r = _record ?? await service.record(w);
-      String text(String k) => r[k] is String ? (r[k] as String).trim() : '';
-      final g = r['genres'];
-      final no = r['series_index'];
-      final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-      final edit = WorkDetailsEdit(
-        description: description ?? text('description'),
-        genres:
-            genres ?? (g is List ? g.whereType<String>().toList() : const []),
-        series: series ?? text('series'),
-        seriesIndex: no is num ? no.toDouble() : 0,
-        links: links ?? text('links'),
-        publisher: (isBook || w.kind == WorkKind.game)
-            ? (publisher ?? text('publisher'))
-            : null,
-        subtitle: isBook ? (subtitle ?? text('subtitle')) : null,
-        pages: isBook
-            ? (pages ?? (r['pages'] is int ? r['pages'] as int : 0))
-            : null,
-        isbn: isBook ? (isbn ?? text('isbn')) : null,
-      );
-      await service.saveDetails(w, edit);
-      _record = await service.record(w);
-    } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
-      throw const KeepOpen();
-    }
-    if (!mounted) return;
-    await _refetchDetails();
-    if (!mounted) return;
-    await AutoSyncScope.of(context)?.syncNow();
+    final auto = AutoSyncScope.of(context);
+    // The phone's copy changes first and the page redraws from it, so the reader sees what they saved at once. The
+    // server is told afterwards, in the background, and a refusal puts the server's value back.
+    await widget.store.setWorkDetails(
+      w.id,
+      w.details.copyWith(
+        description: description,
+        genres: genres,
+        series: series,
+        publisher: publisher,
+        subtitle: subtitle,
+        pages: pages,
+        isbn: isbn,
+      ),
+    );
     if (mounted) await _load();
+    unawaited(() async {
+      try {
+        final r = _record ?? await service.record(w);
+        String text(String k) => r[k] is String ? (r[k] as String).trim() : '';
+        final g = r['genres'];
+        final no = r['series_index'];
+        final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+        final edit = WorkDetailsEdit(
+          description: description ?? text('description'),
+          genres:
+              genres ?? (g is List ? g.whereType<String>().toList() : const []),
+          series: series ?? text('series'),
+          seriesIndex: no is num ? no.toDouble() : 0,
+          links: links ?? text('links'),
+          publisher: (isBook || w.kind == WorkKind.game)
+              ? (publisher ?? text('publisher'))
+              : null,
+          subtitle: isBook ? (subtitle ?? text('subtitle')) : null,
+          pages: isBook
+              ? (pages ?? (r['pages'] is int ? r['pages'] as int : 0))
+              : null,
+          isbn: isBook ? (isbn ?? text('isbn')) : null,
+        );
+        await service.saveDetails(w, edit);
+        _record = await service.record(w);
+        await _refetchDetails();
+        await auto?.syncNow();
+        if (mounted) await _load();
+      } on ServerException catch (e) {
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+        if (mounted) await _refetchDetails();
+      }
+    }());
   }
 
   /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
