@@ -20,7 +20,12 @@ class HomeScreen extends StatelessWidget {
         final url = controller.serverUrl;
         final text = Theme.of(context).textTheme;
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Text('Tippani', style: text.headlineMedium),
             const SizedBox(height: 8),

@@ -97,6 +97,18 @@ void main() {
   );
 
   testWidgets(
+    'the page runs behind the floating tabs, with no band under them',
+    (t) async {
+      await open(t);
+      final screen = t.view.physicalSize / t.view.devicePixelRatio;
+      final page = t.getRect(find.byType(IndexedStack).first);
+      final bar = t.getRect(find.byType(NavigationBar));
+      expect(page.bottom, screen.height);
+      expect(page.bottom, greaterThan(bar.top));
+    },
+  );
+
+  testWidgets(
     'the bottom bar has a Downloads tab, and it says when nothing is downloaded',
     (t) async {
       await open(t);

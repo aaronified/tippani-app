@@ -491,23 +491,22 @@ class _ShellState extends State<Shell> {
     return UpdateHost(
       harness: widget.harness,
       child: Scaffold(
+        // the page runs under the floating tabs, so no flat band sits behind the rounded bar; the bar's height reaches
+        // every list as the bottom padding to leave
+        extendBody: true,
         body: FloatingPlayer(
           kit: widget.harness.listen,
           child: SafeArea(
             bottom: false,
-            // The page ends where the tabs start (as it does for the player), and fades out over its last few pixels so
-            // it reads as passing behind the floating card and not as being cut off by a strip.
-            child: _FadeBottom(
-              child: IndexedStack(
-                index: _index.clamp(0, tabs.length - 1),
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    _builtTab(
-                      tabs[i].screen,
-                      i == _index.clamp(0, tabs.length - 1),
-                    ),
-                ],
-              ),
+            child: IndexedStack(
+              index: _index.clamp(0, tabs.length - 1),
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  _builtTab(
+                    tabs[i].screen,
+                    i == _index.clamp(0, tabs.length - 1),
+                  ),
+              ],
             ),
           ),
         ),
@@ -632,31 +631,5 @@ Future<void> openReader(
         anthologies: anthologies,
       ),
     ),
-  );
-}
-
-/// Fades the bottom of [child] out over [height] pixels.
-class _FadeBottom extends StatelessWidget {
-  const _FadeBottom({required this.child});
-
-  final Widget child;
-  static const height = 28.0;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final h = box.maxHeight;
-      if (!h.isFinite || h <= height * 2) return child;
-      return ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (r) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: [0, 1 - height / r.height, 1],
-        ).createShader(r),
-        child: child,
-      );
-    },
   );
 }

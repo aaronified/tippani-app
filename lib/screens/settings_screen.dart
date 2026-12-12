@@ -113,7 +113,7 @@ class SettingsScreen extends StatelessWidget {
         return ListView(
           padding: EdgeInsets.only(
             top: MediaQuery.paddingOf(context).top + 12,
-            bottom: 24,
+            bottom: 24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             _Title(context.tr('nav.tab.settings.label')),
