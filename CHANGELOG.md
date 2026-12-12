@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-12
+
 ### Added
 
 - Set up a KOReader: Settings > Servers and sync > KOReader makes a pairing code, shows the server address and where to type them in KOReader (Tools > Tippani > Pair with Tippani), ticks the steps as your server hears them, and lists your KOReader devices with when each was last seen. It needs a Tippani server that has KOReader support.
@@ -19,7 +21,6 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The bottom bar floats: the page runs behind the rounded bar, so no flat band sits under it covering your content. Every tab's list still scrolls its last row clear of the bar.
 - A saved edit shows at once: a detail you change on a work's page (publisher, pages, series, ISBN, genres, description) is redrawn from the phone the moment you press the tick, and the server is told in the background. If the server refuses, its words are shown and the old value comes back.
 - Merge suggestions: a book that one source names with its series (such as "The Bonehunters: The Malazan Book of the Fallen 6" or "Deadhouse Gates (The Malazan Book of the Fallen, #2)") is now matched with the same book under its plain title.
-
 
 ## [0.21.3] - 2026-12-12
 
