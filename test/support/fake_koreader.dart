@@ -28,8 +28,7 @@ class FakeKoreaderOpener implements KoreaderOpener {
 
 /// A folder whose files are held in memory; what the plugin would have written there.
 class MemoryKoreaderFolder implements KoreaderFolder {
-  MemoryKoreaderFolder({this.supported = true, KoFolderChoice? chosen})
-    : _chosen = chosen;
+  MemoryKoreaderFolder({this.supported = true, this._chosen});
 
   @override
   bool supported;

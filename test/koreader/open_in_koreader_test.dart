@@ -12,7 +12,6 @@ import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/downloads_tab.dart';
-import 'package:tippani/screens/work_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/tools/koreader_service.dart';
 
@@ -65,7 +64,7 @@ void main() {
     return BookFiles(
       ticket: (_, _) async => null,
       folder: () async => dir,
-      workOf: (id) async => work(id, held[id] ?? 'Dune'),
+      workOf: (id) async => work(id, 'Dune'),
     );
   }
 
