@@ -44,6 +44,7 @@ import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../tools/work_lookup.dart';
 import '../tools/koreader_service.dart';
+import '../koreader/open_in_koreader.dart';
 import 'koreader_shelf.dart';
 import '../library/work_order.dart';
 import 'bulk_bar.dart';
@@ -58,7 +59,8 @@ import 'metadata_tools_screen.dart' show ReverifyReviewScreen;
 import '../tools/cover_search.dart';
 import 'rating_marks.dart';
 import 'rating_stars.dart';
-import '../library/work_rating.dart' show ShownRating, providerLine;
+import '../library/work_rating.dart' show FileFormat, ShownRating, providerLine;
+import '../listen/listen_scope.dart';
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
@@ -1179,6 +1181,14 @@ class _WorkScreenState extends State<WorkScreen> {
               onPressed: () => showWorkContextRule(context, rules!, w),
             ),
           if (_koreaderOffered(context, w)) _koreaderPill(context, w),
+          OpenInKoreaderPill(
+            workId: w.id,
+            files: ListenScope.of(context)?.bookFiles,
+            formats: [
+              for (final f in w.details.formats ?? const <FileFormat>[])
+                if (!f.isAudio) f.name,
+            ],
+          ),
           _pill(
             context,
             label: context.tr('common.action.share.label'),

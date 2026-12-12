@@ -211,6 +211,8 @@ class _TippaniAppState extends State<TippaniApp> {
                                                               child: KoreaderScope(
                                                                 service: harness
                                                                     .koreader,
+                                                                opener: harness
+                                                                    .koreaderOpener,
                                                                 child: child!,
                                                               ),
                                                             ),

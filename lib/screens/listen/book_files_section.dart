@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../koreader/open_in_koreader.dart';
 import '../../l10n/l10n.dart';
 import '../../library/book_files.dart';
 import '../../library/cover_cache.dart' show WorkCover;
@@ -152,10 +153,16 @@ List<Widget> bookFileRows(
           ].join('\n'),
         ),
         onTap: () => open(e),
-        trailing: IconButton(
-          tooltip: context.tr('app.listen.delete_download'),
-          icon: Icon(Ti.trash, color: dangerColor(context)),
-          onPressed: () => remove(e),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (koreaderReads(e.format)) OpenInKoreaderIcon(path: e.path),
+            IconButton(
+              tooltip: context.tr('app.listen.delete_download'),
+              icon: Icon(Ti.trash, color: dangerColor(context)),
+              onPressed: () => remove(e),
+            ),
+          ],
         ),
       ),
   ];

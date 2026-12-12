@@ -103,6 +103,20 @@ void main() {
     expect(sent['lastCFI'], 'epubcfi(/6/8)');
   });
 
+  test('a place kept as a percentage only (from a KOReader folder) is gone to '
+      'once the book is ready', () async {
+    final (c, link, _, id) = await _reader();
+    await c.memory.savePosition(
+      '$id/EPUB',
+      const ReaderPlace(fraction: 0.37, cfi: ''),
+    );
+    await c.open(url: 'http://x/book.epub', name: 'book.epub');
+    expect((link.args.last.single as Map)['lastCFI'], '');
+    c.onMessage(_msg({'type': 'ready', 'title': 'Harbour Lamps', 'toc': []}));
+    expect(link.calls, contains('goToFraction'));
+    expect(link.args[link.calls.indexOf('goToFraction')], [0.37]);
+  });
+
   test(
     'the tap zones turn the page and the middle shows or hides the bars',
     () async {

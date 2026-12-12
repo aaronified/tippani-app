@@ -140,6 +140,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/clip_paths" />
         </provider>
+        <!-- Hands a downloaded book to KOReader to read (res/xml/koreader_paths.xml; KoreaderChannel.open). -->
+        <provider
+            android:name=".KoreaderFileProvider"
+            android:authorities="${applicationId}.koreader_provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/koreader_paths" />
+        </provider>
         <provider
             android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"
             android:authorities="${applicationId}.ota_update_provider"
@@ -156,6 +166,8 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Likewise for KOReader, to tell whether it is installed before a book is opened in it. -->
+        <package android:name="org.koreader.launcher" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

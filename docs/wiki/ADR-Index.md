@@ -129,3 +129,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0096](ADR-0096-The-Reader-Keeps-Bookmarks-On-The-Server-And-Every-Phone.md): The reader keeps bookmarks on the server and every phone
 - [ADR-0097](ADR-0097-The-Lookup-Sheet-Has-Wikipedia-And-Fandom-Beside-The-Dictionary.md): The lookup sheet has Wikipedia and Fandom beside the dictionary
 - [ADR-0098](ADR-0098-A-KOReader-Is-Set-Up-And-Given-Its-Books-From-The-Phone.md): A KOReader is set up, and given its books, from the phone
+- [ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md): A book opens in KOReader, and a KOReader folder is read on a press
