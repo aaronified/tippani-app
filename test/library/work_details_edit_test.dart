@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/library/models.dart';
@@ -61,6 +63,23 @@ void main() {
     },
   );
 
+  testWidgets('a saved detail shows at once, before the server has answered', (
+    tester,
+  ) async {
+    final rig = await WorkPageRig.open(tester, record: book);
+    final release = Completer<void>();
+    rig.server.writesWait = release.future;
+    await change(tester, 'Publisher', 'Penguin');
+    await tester.tap(find.byTooltip('Save Publisher'));
+    // the server has not answered the write; the phone's own copy is what the page shows
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Penguin'), findsOneWidget);
+    expect(find.text('Ticknor'), findsNothing);
+    release.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a film is not asked for pages or an ISBN', (tester) async {
     final rig = await WorkPageRig.open(
       tester,
@@ -90,14 +109,15 @@ void main() {
   );
 
   testWidgets(
-    'a refusal is shown in the server\'s words and the field stays open',
+    'a refusal is shown in the server\'s words and the page goes back to what the server holds',
     (tester) async {
       final rig = await WorkPageRig.open(tester, record: book);
       rig.server.failUpdatesWith = 409;
       await change(tester, 'Description', 'New words.');
       await tick(tester, 'Description');
       expect(find.textContaining('refused'), findsOneWidget);
-      expect(find.byTooltip('Save Description'), findsOneWidget);
+      expect(find.text('Old words.'), findsOneWidget);
+      expect(find.text('New words.'), findsNothing);
     },
   );
 
