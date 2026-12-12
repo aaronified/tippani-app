@@ -419,6 +419,10 @@ class WorkDetails {
       rating == 0;
 
   WorkDetails copyWith({
+    String? description,
+    String? publisher,
+    int? pages,
+    String? subtitle,
     String? series,
     String? isbn,
     List<CastMember>? cast,
@@ -438,12 +442,12 @@ class WorkDetails {
     Object? providerRatings = _keep,
     bool? ratingsFromServer,
   }) => WorkDetails(
-    description: description,
+    description: description ?? this.description,
     genres: genres ?? this.genres,
-    publisher: publisher,
-    pages: pages,
+    publisher: publisher ?? this.publisher,
+    pages: pages ?? this.pages,
     isbn: isbn ?? this.isbn,
-    subtitle: subtitle,
+    subtitle: subtitle ?? this.subtitle,
     series: series ?? this.series,
     cast: cast ?? this.cast,
     status: status ?? this.status,
