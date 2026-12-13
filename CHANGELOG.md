@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Selecting text can be cancelled: a tap on the page puts a picked passage away on the page itself, so it no longer waits for the app to have heard of it, and a passage that cannot be kept or given a menu is dropped instead of being left half picked.
+
 ## [0.22.0] - 2026-12-12
 
 ### Added
