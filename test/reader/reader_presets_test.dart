@@ -75,11 +75,8 @@ void rulerTests() {
     );
     await t.pump();
     expect(c.style.ruler, isFalse);
-    await t.scrollUntilVisible(
-      find.byKey(const ValueKey('ruler-switch')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await t.tap(find.text('Modes'));
+    await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const ValueKey('ruler-switch')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('ruler-switch')));

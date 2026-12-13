@@ -428,11 +428,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget _bottom(BuildContext context, Color fg, ReaderTheme colours) {
     final p = _c.place;
     final f = (p?.fraction ?? 0).clamp(0.0, 1.0);
+    final scheme = Theme.of(context).colorScheme;
     Widget tool(
       IconData icon,
       String token,
       VoidCallback on, {
       int badge = 0,
+      bool main = false,
     }) => Expanded(
       child: Semantics(
         button: true,
@@ -440,14 +442,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
         child: InkWell(
           onTap: on,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Badge(
                   isLabelVisible: badge > 0,
                   label: Text('$badge'),
-                  child: Icon(icon, color: fg, size: 22),
+                  child: main
+                      ? Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(icon, color: scheme.onPrimary, size: 24),
+                        )
+                      : SizedBox(
+                          height: 44,
+                          child: Icon(icon, color: fg, size: 24),
+                        ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -455,8 +470,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: fg.withValues(alpha: 0.75),
-                    fontSize: 11,
+                    color: fg.withValues(alpha: main ? 1 : 0.75),
+                    fontSize: 12,
+                    fontWeight: main ? FontWeight.w700 : FontWeight.w400,
                   ),
                 ),
               ],
@@ -485,36 +501,43 @@ class _ReaderScreenState extends State<ReaderScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                 child: Row(
                   children: [
+                    Expanded(
+                      child: Text(
+                        p?.chapter ?? '',
+                        key: const ValueKey('bar-chapter'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg.withValues(alpha: 0.75),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                     Text(
                       '${(f * 100).round()}%',
                       style: TextStyle(
-                        color: fg.withValues(alpha: 0.75),
+                        color: fg,
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 7,
-                          ),
-                          overlayShape: const RoundSliderOverlayShape(
-                            overlayRadius: 14,
-                          ),
-                        ),
-                        child: Slider(
-                          value: f,
-                          onChanged: (v) => _c.goToFraction(v),
-                        ),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
+              ),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 7,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 14,
+                  ),
+                ),
+                child: Slider(value: f, onChanged: (v) => _c.goToFraction(v)),
               ),
               Row(
                 children: [
@@ -532,6 +555,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     () => _sheet('app.reader.search', _SearchSheet(c: _c)),
                   ),
                   tool(
+                    _c.readingAloud ? Ti.playerStop : Ti.headphones,
+                    _c.readingAloud
+                        ? 'app.reader.stop_reading'
+                        : 'app.reader.listen',
+                    () => _say(_c.readAloud()),
+                    main: true,
+                  ),
+                  tool(
                     Ti.notes,
                     'app.reader.notes',
                     () => _sheet(
@@ -546,22 +577,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     badge: _c.notes.length,
                   ),
                   tool(
-                    _c.readingAloud ? Ti.playerStop : Ti.headphones,
-                    _c.readingAloud
-                        ? 'app.reader.stop_reading'
-                        : 'app.reader.read_aloud',
-                    () => _say(_c.readAloud()),
-                  ),
-                  tool(
-                    _c.speedReading ? Ti.playerStop : Ti.bolt,
-                    _c.speedReading
-                        ? 'app.reader.speed_stop'
-                        : 'app.reader.speed_start',
-                    () => unawaited(_c.speedRead(wpm: _c.style.wpm)),
-                  ),
-                  tool(
                     Ti.typography,
-                    'app.reader.settings',
+                    'app.reader.reading',
                     () =>
                         _sheet('app.reader.settings', ReaderStyleSheet(c: _c)),
                   ),
@@ -1464,8 +1481,70 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     child: Column(children: children),
   );
 
-  @override
-  Widget build(BuildContext context) {
+  int _tab = 0;
+
+  /// What the page will look like, in the colours, face, size and spacing now chosen.
+  Widget _preview(BuildContext context) {
+    final t = s.colours;
+    return Container(
+      key: const ValueKey('style-preview'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14 + s.margin / 4,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        color: t.bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Text(
+        context.tr('app.reader.preview_text'),
+        maxLines: 3,
+        overflow: TextOverflow.fade,
+        textAlign: s.justify ? TextAlign.justify : TextAlign.start,
+        style: TextStyle(
+          color: t.fgColor,
+          fontFamily: _fontFace(s.font),
+          fontSize: s.fontSize.clamp(12.0, 26.0),
+          height: s.lineHeight,
+          fontWeight: s.bold ? FontWeight.w700 : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _tabs(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<int>(
+        showSelectedIcon: false,
+        segments: [
+          for (final (i, token) in [
+            'app.reader.tab_look',
+            'app.reader.tab_modes',
+            'app.reader.tab_controls',
+          ].indexed)
+            ButtonSegment(
+              value: i,
+              label: Text(
+                context.tr(token),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        selected: {_tab},
+        onSelectionChanged: (v) => setState(() => _tab = v.first),
+      ),
+    ),
+  );
+
+  Widget _chip(String token, bool on, ValueChanged<bool> set) =>
+      FilterChip(label: Text(context.tr(token)), selected: on, onSelected: set);
+
+  Widget _look(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final presets = widget.c.memory.presets();
     return ListView(
@@ -1556,33 +1635,6 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
         ),
         _heading('app.reader.section_text'),
         _card([
-          _slider(
-            context,
-            'app.reader.font_size',
-            s.fontSize,
-            10,
-            48,
-            (v) => _set(s.copyWith(fontSize: v)),
-            '${s.fontSize.round()}',
-          ),
-          _slider(
-            context,
-            'app.reader.line_height',
-            s.lineHeight,
-            1.0,
-            2.4,
-            (v) => _set(s.copyWith(lineHeight: v)),
-            s.lineHeight.toStringAsFixed(1),
-          ),
-          _slider(
-            context,
-            'app.reader.margin',
-            s.margin,
-            0,
-            80,
-            (v) => _set(s.copyWith(margin: v)),
-            '${s.margin.round()}',
-          ),
           ListTile(
             key: const ValueKey('font-row'),
             title: Text(context.tr('app.reader.font')),
@@ -1614,28 +1666,55 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
                   if (mounted) setState(() {});
                 }),
           ),
-        ]),
-        _heading('app.reader.section_page'),
-        _card([
-          SwitchListTile(
-            title: Text(context.tr('app.reader.scrolled')),
-            value: s.scrolled,
-            onChanged: (v) => _set(s.copyWith(scrolled: v)),
+          _slider(
+            context,
+            'app.reader.font_size',
+            s.fontSize,
+            10,
+            48,
+            (v) => _set(s.copyWith(fontSize: v)),
+            '${s.fontSize.round()}',
           ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.justify')),
-            value: s.justify,
-            onChanged: (v) => _set(s.copyWith(justify: v)),
+          _slider(
+            context,
+            'app.reader.line_height',
+            s.lineHeight,
+            1.0,
+            2.4,
+            (v) => _set(s.copyWith(lineHeight: v)),
+            s.lineHeight.toStringAsFixed(1),
           ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.hyphenate')),
-            value: s.hyphenate,
-            onChanged: (v) => _set(s.copyWith(hyphenate: v)),
+          _slider(
+            context,
+            'app.reader.margin',
+            s.margin,
+            0,
+            80,
+            (v) => _set(s.copyWith(margin: v)),
+            '${s.margin.round()}',
           ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.animated')),
-            value: s.animated,
-            onChanged: (v) => _set(s.copyWith(animated: v)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                _chip(
+                  'app.reader.bold',
+                  s.bold,
+                  (v) => _set(s.copyWith(bold: v)),
+                ),
+                _chip(
+                  'app.reader.justify',
+                  s.justify,
+                  (v) => _set(s.copyWith(justify: v)),
+                ),
+                _chip(
+                  'app.reader.hyphenate',
+                  s.hyphenate,
+                  (v) => _set(s.copyWith(hyphenate: v)),
+                ),
+              ],
+            ),
           ),
           ListTile(
             title: Text(
@@ -1653,87 +1732,210 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
                   _set(s.copyWith(weight: v.round() <= 200 ? 0 : v.round())),
             ),
           ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.bold')),
-            value: s.bold,
-            onChanged: (v) => _set(s.copyWith(bold: v)),
-          ),
-          SwitchListTile(
-            key: const ValueKey('ruler-switch'),
-            title: Text(context.tr('app.reader.ruler')),
-            subtitle: Text(context.tr('app.reader.ruler_sub')),
-            value: s.ruler,
-            onChanged: (v) => _set(s.copyWith(ruler: v)),
-          ),
-          SwitchListTile(
-            key: const ValueKey('paragraph-switch'),
-            title: Text(context.tr('app.reader.paragraph')),
-            subtitle: Text(context.tr('app.reader.paragraph_sub')),
-            value: s.paragraph,
-            onChanged: (v) => _set(s.copyWith(paragraph: v)),
-          ),
-          SwitchListTile(
-            key: const ValueKey('instant-switch'),
-            title: Text(context.tr('app.reader.instant')),
-            subtitle: Text(context.tr('app.reader.instant_sub')),
-            value: s.instant,
-            onChanged: (v) => _set(s.copyWith(instant: v)),
-          ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.keep_awake')),
-            value: s.keepAwake,
-            onChanged: (v) => _set(s.copyWith(keepAwake: v)),
-          ),
         ]),
-        _heading('app.reader.tap_zones'),
+        _heading('app.reader.section_page'),
         _card([
           SwitchListTile(
-            key: const ValueKey('tap-zones-switch'),
-            title: Text(context.tr('app.reader.tap_zones_on')),
-            value: s.tapZones != readerTapZonesOff,
-            onChanged: (on) {
-              if (!on && !widget.c.canTurnWithoutTaps) {
-                // with the zones off nothing else would turn the page, so they stay
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(context.tr('app.reader.tap_zones_needed')),
-                  ),
-                );
-                return;
-              }
-              _set(s.copyWith(tapZones: on ? 'lr' : readerTapZonesOff));
-            },
+            title: Text(context.tr('app.reader.scrolled')),
+            value: s.scrolled,
+            onChanged: (v) => _set(s.copyWith(scrolled: v)),
           ),
-          if (s.tapZones != readerTapZonesOff)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final z in readerTapZones)
-                      ButtonSegment(
-                        value: z,
-                        label: Text(
-                          context.tr('app.reader.zones_$z'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  selected: {s.tapZones},
-                  onSelectionChanged: (v) =>
-                      _set(s.copyWith(tapZones: v.first)),
-                ),
-              ),
-            ),
+          SwitchListTile(
+            title: Text(context.tr('app.reader.animated')),
+            value: s.animated,
+            onChanged: (v) => _set(s.copyWith(animated: v)),
+          ),
         ]),
-        _heading('app.reader.sync'),
-        _card([const KoSyncRow()]),
       ],
     );
   }
+
+  Widget _modes(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+    children: [
+      _heading('app.reader.section_focus'),
+      _card([
+        SwitchListTile(
+          key: const ValueKey('paragraph-switch'),
+          title: Text(context.tr('app.reader.paragraph')),
+          subtitle: Text(context.tr('app.reader.paragraph_sub')),
+          value: s.paragraph,
+          onChanged: (v) => _set(s.copyWith(paragraph: v)),
+        ),
+        SwitchListTile(
+          key: const ValueKey('ruler-switch'),
+          title: Text(context.tr('app.reader.ruler')),
+          subtitle: Text(context.tr('app.reader.ruler_sub')),
+          value: s.ruler,
+          onChanged: (v) => _set(s.copyWith(ruler: v)),
+        ),
+        ListTile(
+          key: const ValueKey('speed-start'),
+          leading: const Icon(Ti.bolt),
+          title: Text(context.tr('app.reader.speed_start')),
+          subtitle: Text(context.tr('app.reader.speed_wpm', {'n': '${s.wpm}'})),
+          trailing: const Icon(Ti.chevronRight),
+          onTap: () {
+            Navigator.of(context).maybePop();
+            unawaited(widget.c.speedRead(wpm: s.wpm));
+          },
+        ),
+      ]),
+      _heading('app.reader.section_selecting'),
+      _card([
+        SwitchListTile(
+          key: const ValueKey('instant-switch'),
+          title: Text(context.tr('app.reader.instant')),
+          subtitle: Text(context.tr('app.reader.instant_sub')),
+          value: s.instant,
+          onChanged: (v) => _set(s.copyWith(instant: v)),
+        ),
+      ]),
+    ],
+  );
+
+  /// A little phone with the parts that turn the page shaded and an arrow for each way it turns.
+  Widget _zoneTile(BuildContext context, String z) {
+    final scheme = Theme.of(context).colorScheme;
+    final on = s.tapZones == z;
+    Widget part(int flex, {IconData? arrow}) => Expanded(
+      flex: flex,
+      child: Container(
+        color: arrow == null
+            ? Colors.transparent
+            : scheme.primary.withValues(alpha: 0.18),
+        alignment: Alignment.center,
+        child: arrow == null
+            ? null
+            : Icon(arrow, size: 14, color: scheme.primary),
+      ),
+    );
+    final cols = switch (z) {
+      'reversed' => [
+        part(3, arrow: Ti.chevronRight),
+        part(4),
+        part(3, arrow: Ti.chevronLeft),
+      ],
+      'one' => [
+        part(25, arrow: Ti.chevronLeft),
+        part(35),
+        part(40, arrow: Ti.chevronRight),
+      ],
+      _ => [
+        part(3, arrow: Ti.chevronLeft),
+        part(4),
+        part(3, arrow: Ti.chevronRight),
+      ],
+    };
+    final rows = [
+      part(3, arrow: Ti.arrowUp),
+      part(4),
+      part(3, arrow: Ti.arrowDown),
+    ];
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: on,
+        label: context.tr('app.reader.zones_$z'),
+        child: InkWell(
+          key: ValueKey('zones-$z'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _set(s.copyWith(tapZones: z)),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 52,
+                  height: 80,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      width: on ? 2.5 : 1,
+                      color: on ? scheme.primary : scheme.outlineVariant,
+                    ),
+                  ),
+                  child: z == 'tb'
+                      ? Column(children: rows)
+                      : Row(children: cols),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('app.reader.zones_$z'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+    children: [
+      _heading('app.reader.tap_zones'),
+      _card([
+        SwitchListTile(
+          key: const ValueKey('tap-zones-switch'),
+          title: Text(context.tr('app.reader.tap_zones_on')),
+          value: s.tapZones != readerTapZonesOff,
+          onChanged: (on) {
+            if (!on && !widget.c.canTurnWithoutTaps) {
+              // with the zones off nothing else would turn the page, so they stay
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.reader.tap_zones_needed')),
+                ),
+              );
+              return;
+            }
+            _set(s.copyWith(tapZones: on ? 'lr' : readerTapZonesOff));
+          },
+        ),
+        if (s.tapZones != readerTapZonesOff)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            child: Row(
+              children: [for (final z in readerTapZones) _zoneTile(context, z)],
+            ),
+          ),
+      ]),
+      _heading('app.reader.section_screen'),
+      _card([
+        SwitchListTile(
+          title: Text(context.tr('app.reader.keep_awake')),
+          value: s.keepAwake,
+          onChanged: (v) => _set(s.copyWith(keepAwake: v)),
+        ),
+      ]),
+      _heading('app.reader.sync'),
+      _card([const KoSyncRow()]),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _preview(context),
+      _tabs(context),
+      Expanded(
+        child: switch (_tab) {
+          0 => _look(context),
+          1 => _modes(context),
+          _ => _controls(context),
+        },
+      ),
+    ],
+  );
 
   Widget _slider(
     BuildContext context,

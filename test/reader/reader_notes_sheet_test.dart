@@ -172,10 +172,8 @@ void main() {
 
       // the book has not said it is ready: swiping and the slider are not there yet
       await style();
-      await t.scrollUntilVisible(
-        find.byKey(const ValueKey('tap-zones-switch')),
-        300,
-      );
+      await t.tap(find.text('Controls'));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('tap-zones-switch')));
       await t.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('stay on'), findsOneWidget);
@@ -183,10 +181,8 @@ void main() {
 
       c.onMessage(jsonEncode({'type': 'ready', 'title': 'H', 'toc': []}));
       await style();
-      await t.scrollUntilVisible(
-        find.byKey(const ValueKey('tap-zones-switch')),
-        300,
-      );
+      await t.tap(find.text('Controls'));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('tap-zones-switch')));
       await t.pumpAndSettle();
       expect(c.style.tapZones, 'off');
