@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Reading sheet matches its design: the sheet is titled Reading with a close button and rounded tabs; Look has the preview, saved looks as pills, a Font button, A / A size buttons, line spacing, margins and weight as labelled sliders, and Bold, Justify and Hyphenate as full-width toggles; Modes holds Focus, Selecting and Page; Controls draws each tap zone as a phone with Back, Menu and Next named.
 - The reading bar and the Reading sheet are rearranged: the bar shows the chapter and how far you are, with Contents, Search, Listen (in the middle), Notes and Reading, each with its whole name. The Reading sheet shows a preview of the page over three tabs, Look, Modes and Controls, and the tap zones are drawn as little phones so you can see what a tap does before you choose. Speed reading is now under Modes.
 
 ### Fixed
