@@ -69,7 +69,7 @@ void main() {
   ) async {
     final c = await _open(t, _Link());
     expect(c.style.bold, isFalse);
-    await t.ensureVisible(find.text('Bold reading'));
+    await t.scrollUntilVisible(find.text('Bold reading'), 200);
     await t.pumpAndSettle();
     await t.tap(find.text('Bold reading'));
     await t.pumpAndSettle();

@@ -425,10 +425,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  Widget _bottom(BuildContext context, Color fg, ReaderTheme colours) {
+  Widget _bottom(BuildContext context, Color _, ReaderTheme colours) {
     final p = _c.place;
     final f = (p?.fraction ?? 0).clamp(0.0, 1.0);
     final scheme = Theme.of(context).colorScheme;
+    final fg = scheme.onSurface;
     Widget tool(
       IconData icon,
       String token,
@@ -451,11 +452,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   label: Text('$badge'),
                   child: main
                       ? Container(
-                          width: 44,
-                          height: 44,
+                          width: 52,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: scheme.primary,
-                            shape: BoxShape.circle,
+                            borderRadius: BorderRadius.circular(20),
                           ),
                           child: Icon(icon, color: scheme.onPrimary, size: 24),
                         )
@@ -487,14 +488,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
       left: 12,
       right: 12,
       child: Material(
-        color: colours.bgColor,
+        color: scheme.surfaceContainerHigh,
         elevation: 10,
         shadowColor: Colors.black.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: Container(
           decoration: BoxDecoration(
-            border: Border.all(color: fg.withValues(alpha: 0.10)),
+            border: Border.all(color: scheme.outlineVariant),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -579,8 +580,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   tool(
                     Ti.typography,
                     'app.reader.reading',
-                    () =>
-                        _sheet('app.reader.settings', ReaderStyleSheet(c: _c)),
+                    () => _sheet(
+                      'app.reader.settings',
+                      ReaderStyleSheet(c: _c),
+                      titled: false,
+                    ),
                   ),
                 ],
               ),
@@ -901,28 +905,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  Future<void> _sheet(String title, Widget child) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => FractionallySizedBox(
-      heightFactor: 0.78,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              ctx.tr(title),
-              style: Theme.of(ctx).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
+  Future<void> _sheet(String title, Widget child, {bool titled = true}) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => FractionallySizedBox(
+          heightFactor: 0.78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (titled)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    ctx.tr(title),
+                    style: Theme.of(ctx).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              Expanded(child: child),
+            ],
           ),
-          Expanded(child: child),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
 
 Color colourOf(String hex) =>
@@ -1474,28 +1480,57 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     ),
   );
 
-  Widget _card(List<Widget> children) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-    borderRadius: BorderRadius.circular(14),
-    clipBehavior: Clip.antiAlias,
-    child: Column(children: children),
-  );
-
   int _tab = 0;
 
-  /// What the page will look like, in the colours, face, size and spacing now chosen.
+  /// A rounded group of rows on one surface, a hairline between them.
+  Widget _group(List<Widget> rows, {EdgeInsets pad = EdgeInsets.zero}) {
+    final line = Theme.of(context).colorScheme.outlineVariant;
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: pad.add(const EdgeInsets.symmetric(horizontal: 14)),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: line),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _switchRow(
+    String token,
+    bool value,
+    ValueChanged<bool> on, {
+    String? sub,
+    Key? key,
+  }) => SwitchListTile(
+    key: key,
+    contentPadding: EdgeInsets.zero,
+    title: Text(context.tr(token)),
+    subtitle: sub == null ? null : Text(context.tr(sub)),
+    value: value,
+    onChanged: on,
+  );
+
+  /// The page as it will read, in the colours, face, size and spacing now chosen.
   Widget _preview(BuildContext context) {
     final t = s.colours;
     return Container(
       key: const ValueKey('style-preview'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: EdgeInsets.symmetric(
-        horizontal: 14 + s.margin / 4,
-        vertical: 12,
+        horizontal: 16 + s.margin / 4,
+        vertical: 14,
       ),
       decoration: BoxDecoration(
         color: t.bgColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Text(
@@ -1514,35 +1549,139 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     );
   }
 
-  Widget _tabs(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-    child: SizedBox(
-      width: double.infinity,
-      child: SegmentedButton<int>(
-        showSelectedIcon: false,
-        segments: [
+  /// The three tabs in one rounded track, the chosen one filled.
+  Widget _tabs(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        children: [
           for (final (i, token) in [
             'app.reader.tab_look',
             'app.reader.tab_modes',
             'app.reader.tab_controls',
           ].indexed)
-            ButtonSegment(
-              value: i,
-              label: Text(
-                context.tr(token),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: _tab == i,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(19),
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _tab == i ? scheme.primary : null,
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                    child: Text(
+                      context.tr(token),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: _tab == i ? FontWeight.w600 : null,
+                        color: _tab == i ? scheme.onPrimary : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
-        selected: {_tab},
-        onSelectionChanged: (v) => setState(() => _tab = v.first),
       ),
+    );
+  }
+
+  /// A rounded toggle that fills with the accent when on.
+  Widget _pill(
+    String token,
+    bool on,
+    ValueChanged<bool> set, {
+    bool bold = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        toggled: on,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => set(!on),
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? scheme.primary.withValues(alpha: 0.16) : null,
+              border: Border.all(color: on ? scheme.primary : scheme.outline),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Text(
+              context.tr(token),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: bold ? FontWeight.w700 : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stepButton(String label, double size, String tip, VoidCallback on) =>
+      Tooltip(
+        message: tip,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: on,
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Theme.of(context).colorScheme.outline),
+            ),
+            child: Text(label, style: TextStyle(fontSize: size)),
+          ),
+        ),
+      );
+
+  Widget _inlineSlider(
+    String token,
+    double v,
+    double lo,
+    double hi,
+    ValueChanged<double> on, {
+    Key? key,
+    int? divisions,
+  }) => SizedBox(
+    height: 52,
+    child: Row(
+      children: [
+        SizedBox(width: 104, child: Text(context.tr(token))),
+        Expanded(
+          child: Slider(
+            key: key,
+            value: v.clamp(lo, hi),
+            min: lo,
+            max: hi,
+            divisions: divisions,
+            onChanged: on,
+          ),
+        ),
+      ],
     ),
   );
-
-  Widget _chip(String token, bool on, ValueChanged<bool> set) =>
-      FilterChip(label: Text(context.tr(token)), selected: on, onSelected: set);
 
   Widget _look(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1550,14 +1689,16 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
+        _preview(context),
         _heading('app.reader.presets'),
         Wrap(
           spacing: 8,
-          runSpacing: 4,
+          runSpacing: 8,
           children: [
             for (final p in presets)
               InputChip(
                 key: ValueKey('preset-${p.name}'),
+                shape: const StadiumBorder(),
                 label: Text(p.name),
                 onPressed: () => _set(p.style),
                 onDeleted: () async {
@@ -1570,6 +1711,7 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
               ),
             ActionChip(
               key: const ValueKey('preset-save'),
+              shape: StadiumBorder(side: BorderSide(color: scheme.outline)),
               avatar: const Icon(Ti.plus, size: 18),
               label: Text(context.tr('app.reader.preset_save')),
               onPressed: _savePreset,
@@ -1634,118 +1776,143 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
           ],
         ),
         _heading('app.reader.section_text'),
-        _card([
-          ListTile(
-            key: const ValueKey('font-row'),
-            title: Text(context.tr('app.reader.font')),
-            subtitle: Text(
-              _fontName(context, s.font),
-              style: TextStyle(fontFamily: _fontFace(s.font), fontSize: 16),
-            ),
-            trailing: const Icon(Ti.chevronRight),
-            onTap: () =>
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  builder: (_) => SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.7,
-                    child: ReaderFontSheet(
-                      c: widget.c,
-                      onManage: () {
-                        Navigator.of(context).pop();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const FontsScreen(),
-                          ),
-                        );
-                      },
+        _group([
+          SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                Expanded(child: Text(context.tr('app.reader.font'))),
+                OutlinedButton(
+                  key: const ValueKey('font-row'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                ).then((_) {
-                  if (mounted) setState(() {});
-                }),
+                  onPressed: () =>
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.7,
+                          child: ReaderFontSheet(
+                            c: widget.c,
+                            onManage: () {
+                              Navigator.of(context).pop();
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const FontsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ).then((_) {
+                        if (mounted) setState(() {});
+                      }),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _fontName(context, s.font),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: _fontFace(s.font)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Ti.chevronDown, size: 16),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          _slider(
-            context,
-            'app.reader.font_size',
-            s.fontSize,
-            10,
-            48,
-            (v) => _set(s.copyWith(fontSize: v)),
-            '${s.fontSize.round()}',
+          SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                Expanded(child: Text(context.tr('app.reader.font_size'))),
+                _stepButton(
+                  'A',
+                  14,
+                  context.tr('app.reader.smaller'),
+                  () => _set(
+                    s.copyWith(fontSize: (s.fontSize - 1).clamp(10, 48)),
+                  ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '${s.fontSize.round()}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ),
+                _stepButton(
+                  'A',
+                  21,
+                  context.tr('app.reader.larger'),
+                  () => _set(
+                    s.copyWith(fontSize: (s.fontSize + 1).clamp(10, 48)),
+                  ),
+                ),
+              ],
+            ),
           ),
-          _slider(
-            context,
+          _inlineSlider(
             'app.reader.line_height',
             s.lineHeight,
             1.0,
             2.4,
             (v) => _set(s.copyWith(lineHeight: v)),
-            s.lineHeight.toStringAsFixed(1),
           ),
-          _slider(
-            context,
+          _inlineSlider(
             'app.reader.margin',
             s.margin,
             0,
             80,
             (v) => _set(s.copyWith(margin: v)),
-            '${s.margin.round()}',
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                _chip(
-                  'app.reader.bold',
-                  s.bold,
-                  (v) => _set(s.copyWith(bold: v)),
-                ),
-                _chip(
-                  'app.reader.justify',
-                  s.justify,
-                  (v) => _set(s.copyWith(justify: v)),
-                ),
-                _chip(
-                  'app.reader.hyphenate',
-                  s.hyphenate,
-                  (v) => _set(s.copyWith(hyphenate: v)),
-                ),
-              ],
-            ),
-          ),
-          ListTile(
-            title: Text(
-              s.weight == 0
-                  ? context.tr('app.reader.weight_book')
-                  : context.tr('app.reader.weight', {'n': '${s.weight}'}),
-            ),
-            subtitle: Slider(
-              key: const ValueKey('weight-slider'),
-              min: 200,
-              max: 900,
-              divisions: 7,
-              value: s.weight == 0 ? 200 : s.weight.toDouble(),
-              onChanged: (v) =>
-                  _set(s.copyWith(weight: v.round() <= 200 ? 0 : v.round())),
-            ),
+          _inlineSlider(
+            'app.reader.weight_label',
+            s.weight == 0 ? 200 : s.weight.toDouble(),
+            200,
+            900,
+            (v) => _set(s.copyWith(weight: v.round() <= 200 ? 0 : v.round())),
+            key: const ValueKey('weight-slider'),
+            divisions: 7,
           ),
         ]),
-        _heading('app.reader.section_page'),
-        _card([
-          SwitchListTile(
-            title: Text(context.tr('app.reader.scrolled')),
-            value: s.scrolled,
-            onChanged: (v) => _set(s.copyWith(scrolled: v)),
-          ),
-          SwitchListTile(
-            title: Text(context.tr('app.reader.animated')),
-            value: s.animated,
-            onChanged: (v) => _set(s.copyWith(animated: v)),
-          ),
-        ]),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _pill(
+              'app.reader.bold',
+              s.bold,
+              (v) => _set(s.copyWith(bold: v)),
+              bold: true,
+            ),
+            const SizedBox(width: 8),
+            _pill(
+              'app.reader.justify',
+              s.justify,
+              (v) => _set(s.copyWith(justify: v)),
+            ),
+            const SizedBox(width: 8),
+            _pill(
+              'app.reader.hyphenate',
+              s.hyphenate,
+              (v) => _set(s.copyWith(hyphenate: v)),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1754,26 +1921,26 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
     children: [
       _heading('app.reader.section_focus'),
-      _card([
-        SwitchListTile(
+      _group([
+        _switchRow(
+          'app.reader.paragraph',
+          s.paragraph,
+          (v) => _set(s.copyWith(paragraph: v)),
+          sub: 'app.reader.paragraph_sub',
           key: const ValueKey('paragraph-switch'),
-          title: Text(context.tr('app.reader.paragraph')),
-          subtitle: Text(context.tr('app.reader.paragraph_sub')),
-          value: s.paragraph,
-          onChanged: (v) => _set(s.copyWith(paragraph: v)),
         ),
-        SwitchListTile(
+        _switchRow(
+          'app.reader.ruler',
+          s.ruler,
+          (v) => _set(s.copyWith(ruler: v)),
+          sub: 'app.reader.ruler_sub',
           key: const ValueKey('ruler-switch'),
-          title: Text(context.tr('app.reader.ruler')),
-          subtitle: Text(context.tr('app.reader.ruler_sub')),
-          value: s.ruler,
-          onChanged: (v) => _set(s.copyWith(ruler: v)),
         ),
         ListTile(
           key: const ValueKey('speed-start'),
-          leading: const Icon(Ti.bolt),
+          contentPadding: EdgeInsets.zero,
           title: Text(context.tr('app.reader.speed_start')),
-          subtitle: Text(context.tr('app.reader.speed_wpm', {'n': '${s.wpm}'})),
+          subtitle: Text(context.tr('app.reader.speed_sub')),
           trailing: const Icon(Ti.chevronRight),
           onTap: () {
             Navigator.of(context).maybePop();
@@ -1782,56 +1949,76 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
         ),
       ]),
       _heading('app.reader.section_selecting'),
-      _card([
-        SwitchListTile(
+      _group([
+        _switchRow(
+          'app.reader.instant',
+          s.instant,
+          (v) => _set(s.copyWith(instant: v)),
+          sub: 'app.reader.instant_sub',
           key: const ValueKey('instant-switch'),
-          title: Text(context.tr('app.reader.instant')),
-          subtitle: Text(context.tr('app.reader.instant_sub')),
-          value: s.instant,
-          onChanged: (v) => _set(s.copyWith(instant: v)),
+        ),
+      ]),
+      _heading('app.reader.section_page'),
+      _group([
+        _switchRow(
+          'app.reader.scrolled',
+          s.scrolled,
+          (v) => _set(s.copyWith(scrolled: v)),
+        ),
+        _switchRow(
+          'app.reader.animated',
+          s.animated,
+          (v) => _set(s.copyWith(animated: v)),
+        ),
+        _switchRow(
+          'app.reader.keep_awake',
+          s.keepAwake,
+          (v) => _set(s.copyWith(keepAwake: v)),
         ),
       ]),
     ],
   );
 
-  /// A little phone with the parts that turn the page shaded and an arrow for each way it turns.
+  /// A little phone with each part that turns the page shaded and named, and the middle that brings the bars.
   Widget _zoneTile(BuildContext context, String z) {
     final scheme = Theme.of(context).colorScheme;
     final on = s.tapZones == z;
-    Widget part(int flex, {IconData? arrow}) => Expanded(
-      flex: flex,
-      child: Container(
-        color: arrow == null
-            ? Colors.transparent
-            : scheme.primary.withValues(alpha: 0.18),
-        alignment: Alignment.center,
-        child: arrow == null
-            ? null
-            : Icon(arrow, size: 14, color: scheme.primary),
+    Widget part(int flex, String token) {
+      final turns = token != 'menu';
+      return Expanded(
+        flex: flex,
+        child: Container(
+          color: !turns
+              ? null
+              : on
+              ? scheme.primary.withValues(alpha: 0.28)
+              : scheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: Text(
+            context.tr('app.reader.zone_$token'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: on && turns ? scheme.onSurface : scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final body = switch (z) {
+      'reversed' => Row(
+        children: [part(3, 'next'), part(4, 'menu'), part(3, 'back')],
       ),
-    );
-    final cols = switch (z) {
-      'reversed' => [
-        part(3, arrow: Ti.chevronRight),
-        part(4),
-        part(3, arrow: Ti.chevronLeft),
-      ],
-      'one' => [
-        part(25, arrow: Ti.chevronLeft),
-        part(35),
-        part(40, arrow: Ti.chevronRight),
-      ],
-      _ => [
-        part(3, arrow: Ti.chevronLeft),
-        part(4),
-        part(3, arrow: Ti.chevronRight),
-      ],
+      'tb' => Column(
+        children: [part(3, 'back'), part(4, 'menu'), part(3, 'next')],
+      ),
+      'one' => Row(
+        children: [part(25, 'back'), part(35, 'menu'), part(40, 'next')],
+      ),
+      _ => Row(children: [part(3, 'back'), part(4, 'menu'), part(3, 'next')]),
     };
-    final rows = [
-      part(3, arrow: Ti.arrowUp),
-      part(4),
-      part(3, arrow: Ti.arrowDown),
-    ];
     return Expanded(
       child: Semantics(
         button: true,
@@ -1841,38 +2028,32 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
           key: ValueKey('zones-$z'),
           borderRadius: BorderRadius.circular(12),
           onTap: () => _set(s.copyWith(tapZones: z)),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 52,
-                  height: 80,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      width: on ? 2.5 : 1,
-                      color: on ? scheme.primary : scheme.outlineVariant,
-                    ),
-                  ),
-                  child: z == 'tb'
-                      ? Column(children: rows)
-                      : Row(children: cols),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  context.tr('app.reader.zones_$z'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+          child: Column(
+            children: [
+              Container(
+                height: 112,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    width: 2,
+                    color: on ? scheme.primary : scheme.outlineVariant,
                   ),
                 ),
-              ],
-            ),
+                child: body,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.tr('app.reader.zones_$z'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  color: on ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1883,49 +2064,72 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
     children: [
       _heading('app.reader.tap_zones'),
-      _card([
-        SwitchListTile(
-          key: const ValueKey('tap-zones-switch'),
-          title: Text(context.tr('app.reader.tap_zones_on')),
-          value: s.tapZones != readerTapZonesOff,
-          onChanged: (on) {
-            if (!on && !widget.c.canTurnWithoutTaps) {
-              // with the zones off nothing else would turn the page, so they stay
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.reader.tap_zones_needed')),
-                ),
-              );
-              return;
-            }
-            _set(s.copyWith(tapZones: on ? 'lr' : readerTapZonesOff));
-          },
-        ),
+      _group(pad: const EdgeInsets.only(bottom: 14), [
+        _switchRow('app.reader.tap_zones_on', s.tapZones != readerTapZonesOff, (
+          on,
+        ) {
+          if (!on && !widget.c.canTurnWithoutTaps) {
+            // with the zones off nothing else would turn the page, so they stay
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(context.tr('app.reader.tap_zones_needed')),
+              ),
+            );
+            return;
+          }
+          _set(s.copyWith(tapZones: on ? 'lr' : readerTapZonesOff));
+        }, key: const ValueKey('tap-zones-switch')),
         if (s.tapZones != readerTapZonesOff)
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-            child: Row(
-              children: [for (final z in readerTapZones) _zoneTile(context, z)],
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                Row(
+                  spacing: 10,
+                  children: [
+                    for (final z in readerTapZones) _zoneTile(context, z),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  context.tr('app.reader.zones_help'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
       ]),
-      _heading('app.reader.section_screen'),
-      _card([
-        SwitchListTile(
-          title: Text(context.tr('app.reader.keep_awake')),
-          value: s.keepAwake,
-          onChanged: (v) => _set(s.copyWith(keepAwake: v)),
-        ),
-      ]),
       _heading('app.reader.sync'),
-      _card([const KoSyncRow()]),
+      _group([const KoSyncRow()]),
     ],
   );
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _preview(context),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 8, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.tr('app.reader.reading'),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            IconButton(
+              tooltip: context.tr('app.reader.close'),
+              icon: const Icon(Ti.x),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ],
+        ),
+      ),
       _tabs(context),
       Expanded(
         child: switch (_tab) {
@@ -1935,35 +2139,5 @@ class _ReaderStyleSheetState extends State<ReaderStyleSheet> {
         },
       ),
     ],
-  );
-
-  Widget _slider(
-    BuildContext context,
-    String token,
-    double v,
-    double lo,
-    double hi,
-    void Function(double) on,
-    String shown,
-  ) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(context.tr(token))),
-            Text(
-              shown,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
-        Slider(value: v.clamp(lo, hi), min: lo, max: hi, onChanged: on),
-      ],
-    ),
   );
 }
