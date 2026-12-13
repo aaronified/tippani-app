@@ -130,3 +130,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0097](ADR-0097-The-Lookup-Sheet-Has-Wikipedia-And-Fandom-Beside-The-Dictionary.md): The lookup sheet has Wikipedia and Fandom beside the dictionary
 - [ADR-0098](ADR-0098-A-KOReader-Is-Set-Up-And-Given-Its-Books-From-The-Phone.md): A KOReader is set up, and given its books, from the phone
 - [ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md): A book opens in KOReader, and a KOReader folder is read on a press
+- [ADR-0100](ADR-0100-The-Reader-Bar-Has-Five-Actions-And-The-Reading-Sheet-Has-Three-Tabs.md): The reader's bar has five actions with Listen in the middle, and the Reading sheet has three tabs

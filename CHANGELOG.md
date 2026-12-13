@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The reading bar and the Reading sheet are rearranged: the bar shows the chapter and how far you are, with Contents, Search, Listen (in the middle), Notes and Reading, each with its whole name. The Reading sheet shows a preview of the page over three tabs, Look, Modes and Controls, and the tap zones are drawn as little phones so you can see what a tap does before you choose. Speed reading is now under Modes.
+
 ### Fixed
 
 - Selecting text can be cancelled: a tap on the page puts a picked passage away on the page itself, so it no longer waits for the app to have heard of it, and a passage that cannot be kept or given a menu is dropped instead of being left half picked.
