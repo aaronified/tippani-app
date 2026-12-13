@@ -10,6 +10,7 @@ import 'package:tippani/dictionary/dictionary_service.dart';
 import 'package:tippani/dictionary/lookup_sheet.dart';
 import 'package:tippani/dictionary/pack.dart';
 import 'package:tippani/dictionary/pack_downloads.dart';
+import 'package:tippani/dictionary/quote_lookup.dart';
 import 'package:tippani/dictionary/saved_words.dart';
 import 'package:tippani/dictionary/wiki_lookup.dart';
 import 'package:tippani/api/api_client.dart';
@@ -123,6 +124,56 @@ void main() {
       workTitle: 'Coastline',
     ),
   );
+
+  test(
+    'a quote\'s words are listed once each, without the punctuation round them',
+    () {
+      expect(lookupWords('The harbour, the boat; "Harbour!" it\'s -- over.'), [
+        'The',
+        'harbour',
+        'boat',
+        "it's",
+        'over',
+      ]);
+    },
+  );
+
+  testWidgets('from a quote, a word is pressed and its meaning is shown', (
+    t,
+  ) async {
+    DictionaryService.instance = svc;
+    SavedWords.instance = kept;
+    addTearDown(() {
+      DictionaryService.instance = null;
+      SavedWords.instance = null;
+    });
+    await t.pumpWidget(
+      app(
+        Builder(
+          builder: (c) => TextButton(
+            onPressed: () => showQuoteLookup(
+              c,
+              text: 'The harbour was quiet.',
+              language: 'en',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('Tap a word to see what it means'), findsOneWidget);
+    await t.runAsync(() async {
+      await t.tap(find.widgetWithText(ActionChip, 'harbour'));
+      // the sheet reads its dictionary from files, so it is built where real time passes
+      await t.pump(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('/ˈhɑːbə/'), findsOneWidget);
+  });
 
   testWidgets(
     'a word is defined; a word in its meaning is followed and Back returns',

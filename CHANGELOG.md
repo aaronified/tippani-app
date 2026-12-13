@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Look up a word in a quote: a quote's screen has a Look up button that lists its words; pressing one shows its meaning, with Wikipedia and the book's Fandom wiki beside it and a star to keep the word.
+
 ### Removed
 
 - The app's own reader is gone: a book file now opens in KOReader (set up under Settings > Servers and sync > KOReader), or in whatever else your phone offers if KOReader is not installed. Gone with it are the reader's fonts, bookmarks on the page, speed reading, reading a book page aloud and the built-in KOSync account. Your quotes and highlights are untouched. Import from KOReader still brings highlights in, and no longer moves the place, which KOReader already syncs.

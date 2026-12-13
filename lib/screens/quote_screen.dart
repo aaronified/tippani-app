@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../dictionary/quote_lookup.dart';
 import '../theme/danger.dart';
 
 import 'package:flutter/services.dart';
@@ -560,6 +561,22 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     : context.tr('speech.play.aria'),
                 onTap: _speak,
               ),
+              if (canLookUp()) ...[
+                const SizedBox(width: 8),
+                _ActionTile(
+                  icon: Ti.book,
+                  label: context.tr('app.quote.look_up'),
+                  onTap: () => showQuoteLookup(
+                    context,
+                    text: q.text,
+                    language: q.language.isNotEmpty
+                        ? q.language
+                        : (_work?.language ?? ''),
+                    workId: q.workId,
+                    workTitle: _work?.title ?? '',
+                  ),
+                ),
+              ],
               if (_hasMore) ...[
                 const SizedBox(width: 8),
                 _ActionTile(
