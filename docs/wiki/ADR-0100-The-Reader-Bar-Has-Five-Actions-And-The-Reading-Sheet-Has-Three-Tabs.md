@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built. Looked at only in tests; no device.
+- **Status:** Accepted and built. Looked at only in tests; no device. **Superseded by [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): the reader was removed.**
 
 **What was decided.**
 

@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted. First part built: opening and reading a downloaded book, with highlights, notes, contents, search and page settings. The rest of the plan is listed below and is not built.
+- **Status:** Accepted. First part built: opening and reading a downloaded book, with highlights, notes, contents, search and page settings. The rest of the plan is listed below and is not built. **Superseded by [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): the reader was removed.**
 - **Reverses:** the server's ADR-0010, "no built-in reader". The owner, 11 December 2026: "we need a world class ebook reader. Check readest", then "Okay, do it. Must have all readest functionality".
 
 **What was decided.**

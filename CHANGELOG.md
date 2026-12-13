@@ -7,9 +7,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
-### Changed
+### Removed
 
-- Reading sheet matches its design: the sheet is titled Reading with a close button and rounded tabs; Look has the preview, saved looks as pills, a Font button, A / A size buttons, line spacing, margins and weight as labelled sliders, and Bold, Justify and Hyphenate as full-width toggles; Modes holds Focus, Selecting and Page; Controls draws each tap zone as a phone with Back, Menu and Next named.
+- The app's own reader is gone: a book file now opens in KOReader (set up under Settings > Servers and sync > KOReader), or in whatever else your phone offers if KOReader is not installed. Gone with it are the reader's fonts, bookmarks on the page, speed reading, reading a book page aloud and the built-in KOSync account. Your quotes and highlights are untouched. Import from KOReader still brings highlights in, and no longer moves the place, which KOReader already syncs.
 
 ## [0.22.1] - 2026-12-13
 

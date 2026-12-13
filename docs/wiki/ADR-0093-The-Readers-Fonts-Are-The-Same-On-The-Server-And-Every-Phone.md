@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built. The owner, 11 December 2026: *"add atkinson hyperlegible and other typefaces made for ebooks"*, *"libron"*, *"all these fonts will be available throughout the app and server"*, and on the mockups: *"what is book's own? say the font name"*, *"let people use other uploaded fonts and font management in looks settings"*, *"there should be no difference between added in server or app, both should be synced seamlessly upon connection"*. The server half is Tippani ADR-0969 (family, style, weight and a checksum on the existing uploaded fonts; `GET /fonts`, `POST /fonts`, `GET /fonts/{id}/file`, `DELETE /fonts/{id}`; feature `fonts`).
+- **Status:** Accepted and built. The owner, 11 December 2026: *"add atkinson hyperlegible and other typefaces made for ebooks"*, *"libron"*, *"all these fonts will be available throughout the app and server"*, and on the mockups: *"what is book's own? say the font name"*, *"let people use other uploaded fonts and font management in looks settings"*, *"there should be no difference between added in server or app, both should be synced seamlessly upon connection"*. The server half is Tippani ADR-0969 (family, style, weight and a checksum on the existing uploaded fonts; `GET /fonts`, `POST /fonts`, `GET /fonts/{id}/file`, `DELETE /fonts/{id}`; feature `fonts`). **Superseded by [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): the reader was removed.**
 
 **What was decided.**
 

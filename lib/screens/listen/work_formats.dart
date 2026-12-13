@@ -13,9 +13,11 @@ import '../../listen/player/download_state.dart';
 import '../../theme/tabler.dart';
 import 'abs_book_screen.dart';
 import '../../theme/icon_sizes.dart';
-import '../../reader/reader_screen.dart' show isReadable;
+import '../../koreader/open_in_koreader.dart';
+import '../../tools/koreader_service.dart';
 
-/// A downloaded file opens in the app's own reader when it can read the format, and in whatever else is on the phone when not.
+/// A downloaded file opens in KOReader when it reads the format and the phone has it (ADR-0100), and in whatever else is on
+/// the phone when not.
 void _openFile(
   BuildContext context,
   Work work,
@@ -23,9 +25,9 @@ void _openFile(
   String path,
   BookFiles files,
 ) {
-  final open = ListenScope.of(context)?.openBook;
-  if (open != null && isReadable(format)) {
-    open(context, work, format, path);
+  final opener = KoreaderScope.openerOf(context);
+  if (opener != null && opener.supported && koreaderReads(format)) {
+    openInKoreader(context, opener, path);
   } else {
     files.open(path);
   }

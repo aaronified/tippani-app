@@ -12,8 +12,6 @@ import 'package:tippani/imports/import_service.dart';
 import 'package:tippani/koreader/koreader_folder_sync.dart';
 import 'package:tippani/library/book_files.dart';
 import 'package:tippani/library/models.dart';
-import 'package:tippani/reader/reader_controller.dart' show ReaderMemory;
-import 'package:tippani/reader/reader_style.dart' show ReaderPlace;
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/tools/koreader_service.dart';
 
@@ -162,10 +160,6 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<ReaderMemory> memory(WidgetTester t) async => (await t.runAsync(
-    () async => ReaderMemory(await SharedPreferences.getInstance()),
-  ))!;
-
   testWidgets('the folder is chosen by a press, and nothing is read before '
       'Import is pressed', (t) async {
     await open(t);
@@ -179,14 +173,13 @@ void main() {
     expect(server.importUploads, isEmpty);
   });
 
-  testWidgets('Import moves the place and queues the highlights, under the '
+  testWidgets('Import queues the highlights, under the '
       'library\'s own book', (t) async {
     await open(t);
     folder.files['$md5Walden.json'] = utf8.encode(sidecar());
     await press(t, 'Choose folder');
     await press(t, 'Import from KOReader');
     expect(find.text('Read 1 book.'), findsOneWidget);
-    expect(find.text('Moved the place in 1 book.'), findsOneWidget);
     expect(
       find.text('2 highlights are waiting in Pending imports.'),
       findsOneWidget,
@@ -203,8 +196,6 @@ void main() {
     expect(up.text, contains('- note: the one'));
     expect(up.text, contains('- date: 2026-12-09'));
     expect(up.text, contains('> The mass of men lead lives'));
-    final place = (await memory(t)).position('${walden.id}/EPUB');
-    expect(place!.fraction, 0.42);
   });
 
   testWidgets('pressing Import again sends nothing a second time', (t) async {
@@ -256,28 +247,6 @@ void main() {
     );
   });
 
-  testWidgets('a place older than the one the app holds is left alone', (
-    t,
-  ) async {
-    await open(t);
-    await t.runAsync(() async {
-      final m = ReaderMemory(await SharedPreferences.getInstance());
-      await m.savePosition(
-        '${walden.id}/EPUB',
-        const ReaderPlace(fraction: 0.9, cfi: 'epubcfi(/6/8)'),
-        at: DateTime.utc(2026, 12, 11),
-      );
-    });
-    folder.files['$md5Walden.json'] = utf8.encode(sidecar());
-    await press(t, 'Choose folder');
-    await press(t, 'Import from KOReader');
-    final place = (await memory(t)).position('${walden.id}/EPUB');
-    expect(place!.fraction, 0.9);
-    expect(find.text('Moved the place in 1 book.'), findsNothing);
-    // the highlights still went to the queue
-    expect(server.importUploads, hasLength(1));
-  });
-
   testWidgets('a book not on the phone is found by title and author, and the '
       'queue names it as the library does', (t) async {
     await open(t, withFile: false);
@@ -296,8 +265,6 @@ void main() {
       server.importUploads.single.text,
       contains('author: Henry David Thoreau'),
     );
-    // no file of it is here to read, so there is no place to move
-    expect(find.textContaining('Moved the place'), findsNothing);
   });
 
   testWidgets('a book the library does not have is queued under the title '
@@ -335,8 +302,9 @@ void main() {
     );
   });
 
-  testWidgets('with no import queue to send to, the highlights wait, '
-      'the place still moves', (t) async {
+  testWidgets('with no import queue to send to, the highlights wait', (
+    t,
+  ) async {
     await open(t, withImports: false);
     folder.files['$md5Walden.json'] = utf8.encode(sidecar());
     await press(t, 'Choose folder');
@@ -348,8 +316,6 @@ void main() {
       findsOneWidget,
     );
     expect(server.importUploads, isEmpty);
-    // the place does not need a server
-    expect(find.text('Moved the place in 1 book.'), findsOneWidget);
   });
 
   testWidgets('a folder that can no longer be read says so', (t) async {

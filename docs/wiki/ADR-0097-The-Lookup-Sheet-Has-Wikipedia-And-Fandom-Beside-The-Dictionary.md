@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built; waits on the server's `GET /lookup/wiki` (Tippani ADR-0971, feature `wiki-lookup`). The owner, 11 December 2026: *"Alongside wikipedia, do fandom lookups. Tippani should enhance the metadata of already existing ones as well."* The second sentence is the server's half, filling gaps in existing works' metadata; see ADR-0971.
+- **Status:** Accepted and built; waits on the server's `GET /lookup/wiki` (Tippani ADR-0971, feature `wiki-lookup`). The owner, 11 December 2026: *"Alongside wikipedia, do fandom lookups. Tippani should enhance the metadata of already existing ones as well."* The second sentence is the server's half, filling gaps in existing works' metadata; see ADR-0971. **Superseded by [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): the reader was removed.**
 
 **What was decided.**
 
