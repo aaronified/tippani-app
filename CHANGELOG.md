@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-13
+
 ### Changed
 
 - The reading bar and the Reading sheet are rearranged: the bar shows the chapter and how far you are, with Contents, Search, Listen (in the middle), Notes and Reading, each with its whole name. The Reading sheet shows a preview of the page over three tabs, Look, Modes and Controls, and the tap zones are drawn as little phones so you can see what a tap does before you choose. Speed reading is now under Modes.
