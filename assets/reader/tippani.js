@@ -230,10 +230,14 @@ const reportSelection = () => {
     const o = frameOffset(doc)
     const rects = [...range.getClientRects()].filter(r => r.width > 0)
     const first = rects[0], last = rects[rects.length - 1]
+    let cfi = ''
+    try { cfi = view.getCFI(index, range) } catch (e) { send({ type: 'selection-failed', message: String(e?.message ?? e) }) }
+    // with no place to keep it or nowhere to put the menu a passage cannot be marked: drop it rather than leave it half picked
+    if (!cfi || !first) return dropSelection()
     send({
         type: 'selection', empty: false, text, index,
-        cfi: view.getCFI(index, range),
-        rect: first && { left: o.x + first.left, top: o.y + first.top, right: o.x + last.right, bottom: o.y + last.bottom },
+        cfi,
+        rect: { left: o.x + first.left, top: o.y + first.top, right: o.x + last.right, bottom: o.y + last.bottom },
         tocLabel: view.lastLocation?.tocItem?.label ?? '',
     })
 }
@@ -287,6 +291,8 @@ const wireDoc = (doc, index) => {
         picking = false
         if (wasPicking) { reportSelection(); down = null; return }
         down = null
+        // a tap while a passage is picked puts the picking away here, so it never waits on the app having heard of it
+        if (cur && !cur.mark && moved <= 10) { dropSelection(); return }
         if (moved > 10 || e.target.closest?.('a[href]')) return
         // a tap on a marked passage opens that passage (the click that follows says so); it is not a tap on the page
         const onMark = view?.renderer?.getContents?.().some(c => {
@@ -541,6 +547,7 @@ const reader = {
             const c = view.renderer.getContents().find(x => x.index === index)
             if (!c) return false
             setSelection(c.doc, index, anchor(c.doc))
+            cur.mark = true // an open quote: a tap away from it is the app's to answer
             return true
         } catch (e) { return false }
     },

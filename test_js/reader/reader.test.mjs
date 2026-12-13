@@ -325,6 +325,22 @@ test('a tap after a selection is just a tap, and the app clears the selection wh
     await r.page.close()
 })
 
+test('a tap on the page puts a picked passage away without the app being asked', async () => {
+    const r = await open()
+    const w = await firstWord(r)
+    await longPress(r, w.x, w.y); await r.page.mouse.up()
+    await r.page.waitForFunction(() => window.__outbox.some(m => m.type === 'selection' && !m.empty))
+    assert.equal(await r.page.locator('[data-handle]').first().isVisible(), true)
+    await r.page.evaluate(() => { window.__outbox.length = 0 })
+    await r.page.mouse.click(w.x + 60, w.y + 90)
+    await r.page.waitForTimeout(200)
+    assert.equal(await r.page.locator('[data-handle]').first().isVisible(), false, 'the handles stayed')
+    const sent = await r.out()
+    assert.ok(sent.some(m => m.type === 'selection' && m.empty), 'the app was not told it is gone')
+    assert.ok(!sent.some(m => m.type === 'tap'), 'it was also taken for a page tap')
+    await r.page.close()
+})
+
 test('a passage saved elsewhere is found in the book by its words', async () => {
     const r = await open()
     const w = await firstWord(r)
