@@ -14,6 +14,6 @@ Source of truth: this wiki page.
 
 **Rejected.** Keeping the reader frozen "as is": it would still need every fix. Removing only its screen and keeping the engine: nothing would use it.
 
-**Left for the owner to decide.** The Dictionaries and Saved words screens in Settings (ADR-0094) have no reader to look a word up from; they are untouched here.
+**The dictionary stays.** The Dictionaries and Saved words screens in Settings (ADR-0094) are kept, and the dictionary is reached from a quote instead (ADR-0102).
 
 **Cost.** A phone with no KOReader cannot read a book from inside the app; it is offered KOReader's page instead.

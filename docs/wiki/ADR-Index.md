@@ -132,3 +132,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md): A book opens in KOReader, and a KOReader folder is read on a press
 - [ADR-0100](ADR-0100-The-Reader-Bar-Has-Five-Actions-And-The-Reading-Sheet-Has-Three-Tabs.md): The reader's bar has five actions with Listen in the middle, and the Reading sheet has three tabs
 - [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): The app has no reader of its own, and KOReader reads
+- [ADR-0102](ADR-0102-A-Quote-Has-A-Look-Up-That-Opens-The-Dictionary.md): A quote has a Look up, and it opens the dictionary

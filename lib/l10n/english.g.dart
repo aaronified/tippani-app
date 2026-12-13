@@ -1803,6 +1803,8 @@ const Map<String, String> englishTokens = {
   'app.quiz.x_of_total': '{x} of {total}',
   'app.quote.delete_this': 'Delete this quote',
   'app.quote.from': 'From',
+  'app.quote.look_up': 'Look up',
+  'app.quote.look_up_title': 'Tap a word to see what it means',
   'app.quote.more': 'More',
   'app.quote.noted_x': 'Noted {x}',
   'app.quote.play_from_here': 'Play from here',
