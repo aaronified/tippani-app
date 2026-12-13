@@ -5,7 +5,7 @@ import '../../l10n/l10n.dart';
 import '../../library/book_files.dart';
 import '../../library/cover_cache.dart' show WorkCover;
 import '../../listen/listen_scope.dart';
-import '../../reader/reader_screen.dart' show isReadable;
+import '../../tools/koreader_service.dart';
 import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
 import '../admin_widgets.dart' show confirmDialog;
@@ -78,10 +78,9 @@ List<Widget> bookFileRows(
   final store = scope?.bookFiles;
 
   Future<void> open(BookFileEntry e) async {
-    final read = scope?.openBook;
-    final w = e.work;
-    if (read != null && w != null && isReadable(e.format)) {
-      read(context, w, e.format, e.path);
+    final opener = KoreaderScope.openerOf(context);
+    if (opener != null && opener.supported && koreaderReads(e.format)) {
+      await openInKoreader(context, opener, e.path);
     } else {
       await store?.open(e.path);
     }

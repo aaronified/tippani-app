@@ -11,10 +11,6 @@ import '../dictionary/dictionary_service.dart';
 import '../dictionary/pack_downloads.dart';
 import '../dictionary/saved_words.dart';
 import '../dictionary/wiki_lookup.dart';
-import '../reader/bookmarks.dart';
-import '../reader/font_library.dart';
-import '../reader/kosync.dart';
-import '../reader/reading_progress.dart';
 
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
@@ -550,12 +546,6 @@ class Harness {
     controller.preferences.addListener(follow);
     follow();
     player.refresh();
-    // the fonts the reader has added, kept on the server and mirrored here (ADR-0093)
-    FontLibrary.instance = FontLibrary(
-      api: controller.authedClient,
-      folder: () async =>
-          Directory('${(await getApplicationSupportDirectory()).path}/fonts'),
-    );
     // the dictionary and the words the reader kept from it (ADR-0094)
     DictionaryService.instance = DictionaryService(
       downloads: PackDownloads(
@@ -570,15 +560,7 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/saved_words.json',
       ),
     );
-    Bookmarks.instance = Bookmarks(
-      file: () async => File(
-        '${(await getApplicationSupportDirectory()).path}/bookmarks.json',
-      ),
-      remote: () => ServerBookmarks(controller.authedClient),
-    );
     WikiLookup.instance = WikiLookup(controller.authedClient);
-    ServerProgress.instance = ServerProgress(controller.authedClient);
-    KoSyncSettings.instance = SecureKoSyncSettings();
     return Harness(
       abs: abs,
       listen: ListenKit(

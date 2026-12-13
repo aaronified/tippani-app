@@ -33,7 +33,6 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 | `lib/capture/` | Scanning a page (Tesseract), the page adjuster, word selection, and voice. |
 | `lib/quiz/`, `lib/search/`, `lib/tags/`, `lib/people/`, `lib/boards/`, `lib/share/`, `lib/speech/` | The daily quiz, search, the tag manager, people and characters, boards, share pictures, reading aloud. |
 | `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. |
-| `lib/reader/`, `assets/reader/` | The built-in ebook reader and its engine. See [The reader](#the-reader). |
 | `lib/koreader/` | Opening a book in KOReader and reading the folder its plugin writes ([ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md)); the native half is `KoreaderChannel.kt`. |
 | `lib/pairing/` | The pairing code, the claim, and the device list. |
 | `lib/screens/` | Every screen. |
@@ -124,10 +123,6 @@ or a work; `work_screen.dart` is one work with its quotes; `library_widgets.dart
   is this file); Save uses the file picker (no storage permission).
 - **Tests.** The screens are tested against `test/support/memory_library.dart`, a `LibraryStore` with no I/O, because a widget test's
   fake clock cannot drive real SQLite. The store itself is tested against real SQLite in `library_store_test.dart`.
-
-## The reader
-
-`lib/reader/` is the built-in reader ([ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md)): `reader_server.dart` serves the engine and the book on the loopback, `reader_controller.dart` is what the screen shows and does (it takes the engine's messages and sends it commands through `EngineLink`, so a Dart test needs no WebView), and `reader_screen.dart` is the chrome. The engine is `assets/reader/`, vendored from the Readest fork of foliate-js (MIT, commit in `FOLIATE-COMMIT`); do not edit it, only `tippani.js`, the bridge. `test_js/reader/` runs the engine in a real browser: `cd scripts && npm ci` is not needed, only Playwright and a Chromium, `TIPPANI_BROWSER=chrome node --test test_js/reader/reader.test.mjs`.
 
 ## Sending the library to the server
 

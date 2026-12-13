@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted; the lookup, the downloads and the saved-words list are built. English is bundled, and saved words sync through the server's `/saved-words` API (Tippani ADR-0970, API revision 27). The owner, 11 December 2026: *"add a dictionary (English inbuilt, and for other dictionaries, use wiktionary and if user wants to download, then the fluenough repo's decks-live branch). Users can save words they like in some place, with the wiktionary details and languages (model it after the lexodle saved words page)."*
+- **Status:** Accepted; the lookup, the downloads and the saved-words list are built. English is bundled, and saved words sync through the server's `/saved-words` API (Tippani ADR-0970, API revision 27). The owner, 11 December 2026: *"add a dictionary (English inbuilt, and for other dictionaries, use wiktionary and if user wants to download, then the fluenough repo's decks-live branch). Users can save words they like in some place, with the wiktionary details and languages (model it after the lexodle saved words page)."* **Superseded by [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): the reader was removed.**
 
 **What was decided.**
 

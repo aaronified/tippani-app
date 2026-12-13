@@ -6,7 +6,6 @@ import '../harness/harness.dart';
 import '../l10n/l10n.dart';
 import 'account_screen.dart';
 import 'dictionaries_screen.dart';
-import 'fonts_screen.dart';
 import 'saved_words_screen.dart';
 import 'materials_screen.dart';
 import 'prefs_screens.dart';
@@ -79,13 +78,6 @@ class PrefsEntries extends StatelessWidget {
                 context.tr('app.prefs.sizes_line_height_typeface_names_in'),
               ),
               onTap: () => _open(context, const ReadingScreen()),
-            ),
-            ListTile(
-              key: const ValueKey('open-fonts'),
-              leading: const Icon(Ti.typography),
-              title: Text(context.tr('app.fonts.title')),
-              subtitle: Text(context.tr('app.fonts.sub')),
-              onTap: () => _open(context, const FontsScreen()),
             ),
             ListTile(
               key: const ValueKey('open-dictionaries'),

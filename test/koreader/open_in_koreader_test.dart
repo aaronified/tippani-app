@@ -102,6 +102,14 @@ void main() {
       expect(ko.opened, ['${dir.path}/7/EPUB.epub']);
     });
 
+    testWidgets('pressing the row itself opens the book in KOReader, now that '
+        'the app has no reader of its own (ADR-0101)', (t) async {
+      await showDownloads(t, filesOn({'7/EPUB.epub': 'Dune'}));
+      await t.tap(find.text('Dune'));
+      await t.pump();
+      expect(ko.opened, ['${dir.path}/7/EPUB.epub']);
+    });
+
     testWidgets('each file has its own button', (t) async {
       await showDownloads(
         t,

@@ -11,7 +11,6 @@ import 'app_controller.dart';
 import 'translate/translate_service.dart';
 import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
-import 'anthologies/anthologies.dart' show AnthologyService;
 import 'harness/harness.dart';
 import 'library/cover_cache.dart';
 import 'tools/quote_context.dart';
@@ -45,13 +44,6 @@ import 'theme/materials.dart';
 import 'theme/tabler.dart';
 import 'tour/tour.dart';
 import 'tour/tour_steps.dart';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'reader/reader_controller.dart';
-import 'reader/reader_screen.dart';
-import 'library/library_store.dart';
-import 'library/models.dart' show Work;
 
 /// Tippani's own red, used as the seed where the phone gives no wallpaper colours (before Android 12,
 /// and on devices that opt out). The web app's accent is the same colour.
@@ -178,25 +170,6 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                 .editions,
                                                             bookFiles: harness
                                                                 .bookFiles,
-                                                            openBook:
-                                                                (
-                                                                  c,
-                                                                  w,
-                                                                  f,
-                                                                  path,
-                                                                ) => openReader(
-                                                                  c,
-                                                                  harness
-                                                                      .library,
-                                                                  w,
-                                                                  f,
-                                                                  path,
-                                                                  picker: harness
-                                                                      .picker,
-                                                                  anthologies:
-                                                                      harness
-                                                                          .anthologies,
-                                                                ),
                                                             openAbsSettings: (c) =>
                                                                 openAbsServerSettings(
                                                                   c,
@@ -612,30 +585,3 @@ Future<void> openImports(BuildContext context, Harness h) =>
         ),
       ),
     );
-
-/// Opens a downloaded book in the reader, with the reader's own memory of where it was left and how it was set.
-Future<void> openReader(
-  BuildContext context,
-  LibraryStore? store,
-  Work work,
-  String format,
-  String path, {
-  BackupPicker picker = const SystemBackupPicker(),
-  AnthologyService? anthologies,
-}) async {
-  final memory = ReaderMemory(await SharedPreferences.getInstance());
-  if (!context.mounted) return;
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => ReaderScreen(
-        work: work,
-        path: path,
-        format: format,
-        memory: memory,
-        store: store,
-        picker: picker,
-        anthologies: anthologies,
-      ),
-    ),
-  );
-}

@@ -157,8 +157,6 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
         context.tr('app.koreader.folder_empty')
       else ...[
         trn('app.koreader.import_files', r.files),
-        if (r.placesApplied > 0)
-          trn('app.koreader.import_places', r.placesApplied),
         if (r.staged > 0) trn('app.koreader.import_staged', r.staged),
         if (r.alreadyImported > 0)
           context.tr('app.koreader.import_known', {'n': r.alreadyImported}),
@@ -167,7 +165,7 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
         if (r.failed > 0)
           context.tr('app.koreader.import_failed', {'n': r.failed}),
         if (r.needsServer) context.tr('app.koreader.import_needs_server'),
-        if (r.placesApplied == 0 && r.staged == 0 && !r.needsServer)
+        if (r.staged == 0 && !r.needsServer)
           context.tr('app.koreader.import_nothing'),
       ],
     ];

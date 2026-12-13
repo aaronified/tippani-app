@@ -10,9 +10,7 @@ import '../imports/quote_markdown.dart';
 import '../library/book_files.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
-import '../reader/kosync.dart' show partialMd5;
-import '../reader/reader_controller.dart' show ReaderMemory;
-import '../reader/reader_style.dart' show ReaderPlace;
+import 'partial_md5.dart';
 import 'koreader_folder.dart';
 import 'koreader_sidecar.dart';
 
@@ -23,7 +21,6 @@ class KoreaderImportReport {
     this.files = 0,
     this.unreadable = 0,
     this.matched = 0,
-    this.placesApplied = 0,
     this.staged = 0,
     this.alreadyImported = 0,
     this.failed = 0,
@@ -38,9 +35,6 @@ class KoreaderImportReport {
 
   /// Sidecars matched to a book in the library.
   final int matched;
-
-  /// Books whose place was moved to where the KOReader had left off.
-  final int placesApplied;
 
   /// Highlights put in the queue of waiting imports.
   final int staged;
@@ -100,7 +94,6 @@ class KoreaderFolderSync {
     final read = await folder.read();
     final p = await prefs();
     final seen = {...?p.getStringList(_seenKey)};
-    final memory = ReaderMemory(p);
 
     final sidecars = <KoSidecar>[];
     var unreadable = 0;
@@ -127,45 +120,16 @@ class KoreaderFolderSync {
 
     final service = imports;
     final canStage = service != null && service.available;
-    var matched = 0, placed = 0, staged = 0, known = 0, failed = 0;
+    var matched = 0, staged = 0, known = 0, failed = 0;
     var needsServer = false;
 
     for (final s in sidecars) {
       Work? work;
-      List<BookFileEntry> mine = const [];
       final hit = byMd5[s.md5];
-      if (hit != null) {
-        mine = [hit];
-        work = hit.work ?? await library?.work(hit.workId);
-      } else {
-        work = _byName(await works(), s);
-        if (work != null) {
-          mine = [
-            for (final e in entries)
-              if (e.workId == work.id) e,
-          ];
-        }
-      }
+      work = hit != null
+          ? hit.work ?? await library?.work(hit.workId)
+          : _byName(await works(), s);
       if (work != null) matched++;
-
-      for (final e in mine) {
-        final key = '${e.workId}/${e.format.toUpperCase()}';
-        final at = s.updatedAt;
-        final kept = memory.positionAt(key);
-        final newer = at != null && (kept == null || at.isAfter(kept));
-        final neverKept = at == null && kept == null && s.percentage > 0;
-        final now = memory.position(key)?.fraction;
-        if ((newer || neverKept) &&
-            s.percentage > 0 &&
-            (now == null || (now - s.percentage).abs() >= 0.001)) {
-          await memory.savePosition(
-            key,
-            ReaderPlace(fraction: s.percentage, cfi: ''),
-            at: at,
-          );
-          placed++;
-        }
-      }
 
       final title = work?.title ?? s.title;
       if (s.annotations.isEmpty) continue;
@@ -216,7 +180,6 @@ class KoreaderFolderSync {
       files: sidecars.length,
       unreadable: unreadable,
       matched: matched,
-      placesApplied: placed,
       staged: staged,
       alreadyImported: known,
       failed: failed,
