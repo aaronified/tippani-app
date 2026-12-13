@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-13
+
 ### Changed
 
 - Reading sheet matches its design: the sheet is titled Reading with a close button and rounded tabs; Look has the preview, saved looks as pills, a Font button, A / A size buttons, line spacing, margins and weight as labelled sliders, and Bold, Justify and Hyphenate as full-width toggles; Modes holds Focus, Selecting and Page; Controls draws each tap zone as a phone with Back, Menu and Next named.
