@@ -168,6 +168,7 @@
     <queries>
         <!-- Likewise for KOReader, to tell whether it is installed before a book is opened in it. -->
         <package android:name="org.koreader.launcher" />
+        <package android:name="com.bilingify.readest" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

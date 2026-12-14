@@ -110,6 +110,21 @@ void main() {
       expect(ko.opened, ['${dir.path}/7/EPUB.epub']);
     });
 
+    testWidgets('with Readest chosen the button says so, and so does the '
+        'refusal', (t) async {
+      await ko.choose(EbookReader.readest);
+      ko.answer = KoreaderOpen.notInstalled;
+      await showDownloads(t, filesOn({'7/EPUB.epub': 'Dune'}));
+      expect(find.byTooltip('Open in KOReader'), findsNothing);
+      await t.tap(find.byTooltip('Open in Readest'));
+      await t.pump();
+      expect(
+        find.text('Readest is not installed on this phone.'),
+        findsOneWidget,
+      );
+      expect(find.text('Get Readest'), findsOneWidget);
+    });
+
     testWidgets('each file has its own button', (t) async {
       await showDownloads(
         t,

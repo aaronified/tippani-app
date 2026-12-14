@@ -10,6 +10,7 @@ import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/imports/import_service.dart';
 import 'package:tippani/koreader/koreader_folder_sync.dart';
+import 'package:tippani/koreader/koreader_opener.dart';
 import 'package:tippani/library/book_files.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
@@ -31,6 +32,7 @@ void main() {
   late Directory books;
   late MemoryLibrary lib;
   late Work walden;
+  late FakeKoreaderOpener ko;
 
   // a book file small enough that KOReader's partial MD5 of it is the MD5 of the whole file
   final bytes = utf8.encode('the contents of the Walden epub');
@@ -87,6 +89,7 @@ void main() {
     bool android = true,
     Map<String, Object> prefs = const {},
   }) async {
+    ko = FakeKoreaderOpener();
     t.view.physicalSize = const Size(800, 2600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -137,6 +140,7 @@ void main() {
           library: lib,
           imports: imports,
           koreader: PairedKoreader(c),
+          koreaderOpener: ko,
           koreaderSync: KoreaderFolderSync(
             folder: folder,
             prefs: SharedPreferences.getInstance,
@@ -196,6 +200,52 @@ void main() {
     expect(up.text, contains('- note: the one'));
     expect(up.text, contains('- date: 2026-12-09'));
     expect(up.text, contains('> The mass of men lead lives'));
+  });
+
+  testWidgets('a Readest annotation export in the folder is imported like a '
+      'sidecar, and only its highlights', (t) async {
+    await open(t);
+    folder.files['walden.json'] = utf8.encode(
+      jsonEncode({
+        r'$format': 'readest-annotations',
+        'version': 1,
+        'exportedAt': 1797000000000,
+        'book': {
+          'title': 'Walden',
+          'author': 'Henry David Thoreau',
+          'hash': md5Walden,
+        },
+        'annotations': [
+          {
+            'id': 'a',
+            'type': 'annotation',
+            'cfi': 'epubcfi(/6/8)',
+            'text': 'Simplify, simplify.',
+            'note': 'twice',
+            'createdAt': 1796900000000,
+          },
+          {'id': 'b', 'type': 'bookmark', 'cfi': 'epubcfi(/6/9)', 'note': ''},
+        ],
+      }),
+    );
+    await press(t, 'Choose folder');
+    await press(t, 'Import from KOReader');
+    expect(
+      find.text('1 highlight is waiting in Pending imports.'),
+      findsOneWidget,
+    );
+    final up = server.importUploads.single;
+    expect(up.text, contains('title: Walden'));
+    expect(up.text, contains('> Simplify, simplify.'));
+    expect(up.text, contains('- note: twice'));
+  });
+
+  testWidgets('the reader chooses which app books open in', (t) async {
+    await open(t);
+    expect(ko.reader.value, EbookReader.koreader);
+    await t.tap(find.text('Readest'));
+    await t.pumpAndSettle();
+    expect(ko.reader.value, EbookReader.readest);
   });
 
   testWidgets('pressing Import again sends nothing a second time', (t) async {

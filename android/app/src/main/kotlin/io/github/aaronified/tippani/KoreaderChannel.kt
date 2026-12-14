@@ -23,6 +23,7 @@ class KoreaderChannel(private val activity: Activity) {
     companion object {
         const val NAME = "io.github.aaronified.tippani/koreader"
         const val PACKAGE = "org.koreader.launcher"
+        const val READEST = "com.bilingify.readest"
         private const val PICK_FOLDER = 4712
 
         /// A sidecar is a book's notes and place as text; one this large is not one, and is passed over.
@@ -47,8 +48,10 @@ class KoreaderChannel(private val activity: Activity) {
     fun register(messenger: BinaryMessenger) {
         MethodChannel(messenger, NAME).setMethodCallHandler { call, result ->
             when (call.method) {
-                "installed" -> result.success(installed())
-                "open" -> result.success(open(call.argument<String>("path") ?: ""))
+                "installed" -> result.success(installed(call.argument<String>("package") ?: PACKAGE))
+                "open" -> result.success(
+                    open(call.argument<String>("path") ?: "", call.argument<String>("package") ?: PACKAGE),
+                )
                 "pickFolder" -> pickFolder(result)
                 "readFolder" -> readFolder(call.argument<String>("uri") ?: "", result)
                 "forgetFolder" -> {
@@ -60,8 +63,8 @@ class KoreaderChannel(private val activity: Activity) {
         }
     }
 
-    private fun installed(): Boolean = try {
-        activity.packageManager.getPackageInfo(PACKAGE, 0)
+    private fun installed(pkg: String): Boolean = try {
+        activity.packageManager.getPackageInfo(pkg, 0)
         true
     } catch (e: PackageManager.NameNotFoundException) {
         false
@@ -69,8 +72,10 @@ class KoreaderChannel(private val activity: Activity) {
 
     /// "opened", "notInstalled" or "failed". The file must sit under the app's book folder: a path from Dart can never
     /// hand KOReader anything else of the app's.
-    private fun open(path: String): String {
-        if (!installed()) return "notInstalled"
+    private fun open(path: String, pkg: String): String {
+        // Only the two readers the app offers: a package name from Dart can never aim a book at any other app.
+        if (pkg != PACKAGE && pkg != READEST) return "failed"
+        if (!installed(pkg)) return "notInstalled"
         val file = File(path)
         val root = File(activity.filesDir, "book_files").canonicalPath + File.separator
         if (!file.isFile || !file.canonicalPath.startsWith(root)) return "failed"
@@ -79,10 +84,10 @@ class KoreaderChannel(private val activity: Activity) {
         } catch (e: IllegalArgumentException) {
             return "failed"
         }
-        activity.grantUriPermission(PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         fun view(type: String) = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, type)
-            .setPackage(PACKAGE)
+            .setPackage(pkg)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .also { it.clipData = ClipData.newRawUri(file.name, uri) }
         return try {
