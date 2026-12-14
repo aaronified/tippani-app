@@ -5,6 +5,7 @@ import '../api/server_call.dart';
 import '../koreader/koreader_folder_sync.dart';
 import '../l10n/l10n.dart';
 import 'koreader_folder_section.dart';
+import 'reader_choice.dart';
 import 'readest_access_section.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -95,6 +96,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const ReaderChoice(),
                 Text(context.tr('app.koreader.too_old')),
                 if (widget.sync != null)
                   KoreaderFolderSection(sync: widget.sync!),
@@ -132,6 +134,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
     }
     final text = Theme.of(context).textTheme;
     return [
+      const ReaderChoice(),
       Text(context.tr('app.koreader.intro')),
       const SizedBox(height: 16),
       Text(

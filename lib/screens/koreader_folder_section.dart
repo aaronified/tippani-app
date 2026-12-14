@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import '../api/server_call.dart';
 import '../koreader/koreader_folder.dart';
 import '../koreader/koreader_folder_sync.dart';
-import '../koreader/koreader_opener.dart';
 import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
-import '../tools/koreader_service.dart';
 
 /// "KOReader folder" on the KOReader setup screen: choose the local folder the plugin writes into, and read it on a press
 /// (ADR-0099). Nothing here runs on its own: the folder is read when "Import from KOReader" is pressed and never otherwise.
@@ -89,28 +87,9 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
     final text = Theme.of(context).textTheme;
     final folder = _folder;
     final r = _report;
-    final opener = KoreaderScope.openerOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (opener != null && opener.supported) ...[
-          const SizedBox(height: 24),
-          Text(context.tr('app.reader.choose_title'), style: text.titleSmall),
-          const SizedBox(height: 8),
-          ValueListenableBuilder(
-            valueListenable: opener.reader,
-            builder: (context, which, _) => SegmentedButton<EbookReader>(
-              key: const ValueKey('reader-choice'),
-              showSelectedIcon: false,
-              segments: [
-                for (final r in EbookReader.values)
-                  ButtonSegment(value: r, label: Text(r.name)),
-              ],
-              selected: {which},
-              onSelectionChanged: (v) => opener.choose(v.single),
-            ),
-          ),
-        ],
         const SizedBox(height: 24),
         Text(context.tr('app.koreader.folder_title'), style: text.titleSmall),
         Text(

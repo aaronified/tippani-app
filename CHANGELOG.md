@@ -10,6 +10,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Changed
 
 - Choices look like buttons: the options on the Shelf sheet (Reading, Paused, Abandoned, Finished) and every other choice chip in the app now have an outline, where an unchosen one used to read as plain text.
+- The Readest choice is where you look for it: the Settings row is now KOReader and Readest, and its first control is Open books in, KOReader or Readest. It was at the bottom of a screen named only for KOReader.
 
 ## [0.24.0] - 2026-12-14
 
