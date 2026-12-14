@@ -1,10 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/library/models.dart';
 
 import '../support/work_page_rig.dart';
 
-/// A BOOK'S PAGE OFFERS "KOReader" (ADR-0098): the reader presses it, picks one of their e-readers, and the book is on that
-/// device's shelf or off it. It knows the address the page opens (a synced book, server id 3), what is on the screen, and
+/// A BOOK'S PAGE OFFERS "Shelf" (ADR-0098, ADR-0105): the reader presses it, sees a chip for each of their e-readers, and
+/// pressing one puts the book on that device's shelf or takes it off. It knows the address the page opens (a synced book, server id 3), what is on the screen, and
 /// what the server keeps afterwards (the stand-in's shelves); its setup names the stand-in's KOReader devices.
 void main() {
   const both = ['koreader-shelf', 'koreader-setup'];
@@ -48,27 +49,28 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('pressing KOReader lists the devices and a choice puts the book '
+  testWidgets('pressing Shelf lists the devices and a chip puts the book '
       'on that shelf', (t) async {
     final rig = await open(t);
-    await WorkPageRig.press(t, 'KOReader');
-    expect(find.text('Add to Kobo Libra'), findsOneWidget);
-    expect(find.text('Add to Boox Page'), findsOneWidget);
-    await choose(t, 'Add to Boox Page');
+    await WorkPageRig.press(t, 'Shelf');
+    expect(find.text('Kobo Libra'), findsOneWidget);
+    await choose(t, 'Boox Page');
     expect(find.text('Added to the shelf of Boox Page.'), findsOneWidget);
     expect(rig.server.koreaderShelves[12], [WorkPageRig.serverId]);
     expect(rig.server.koreaderShelves[11] ?? [], isEmpty);
   });
 
   testWidgets(
-    'a book already on a shelf says so, and the choice takes it off',
+    'a book already on a shelf is lit, and pressing it takes it off',
     (t) async {
       final rig = await open(t);
       rig.server.koreaderShelves[11] = [WorkPageRig.serverId];
-      await WorkPageRig.press(t, 'KOReader');
-      expect(find.text('Take off Kobo Libra'), findsOneWidget);
-      expect(find.text('Add to Boox Page'), findsOneWidget);
-      await choose(t, 'Take off Kobo Libra');
+      await WorkPageRig.press(t, 'Shelf');
+      final chip = t.widget<FilterChip>(
+        find.widgetWithText(FilterChip, 'Kobo Libra'),
+      );
+      expect(chip.selected, isTrue);
+      await choose(t, 'Kobo Libra');
       expect(find.text('Taken off the shelf of Kobo Libra.'), findsOneWidget);
       expect(rig.server.koreaderShelves[11], isEmpty);
     },
@@ -78,8 +80,8 @@ void main() {
       'and nothing is added', (t) async {
     final rig = await open(t);
     rig.server.koreaderNoEbook.add(WorkPageRig.serverId);
-    await WorkPageRig.press(t, 'KOReader');
-    await choose(t, 'Add to Kobo Libra');
+    await WorkPageRig.press(t, 'Shelf');
+    await choose(t, 'Kobo Libra');
     expect(
       find.textContaining('no ebook in your library folder'),
       findsOneWidget,
@@ -89,14 +91,14 @@ void main() {
 
   testWidgets('with no KOReader paired the page points to Settings', (t) async {
     await open(t, devices: false);
-    await WorkPageRig.press(t, 'KOReader');
+    await WorkPageRig.press(t, 'Shelf');
     expect(find.textContaining('No KOReader has paired yet'), findsOneWidget);
   });
 
   testWidgets('a phone with no server shows the button greyed and says the '
       'server keeps this', (t) async {
     final rig = await open(t, paired: false);
-    await WorkPageRig.press(t, 'KOReader');
+    await WorkPageRig.press(t, 'Shelf');
     expect(
       find.text('The server keeps this. Pair the phone to change it.'),
       findsOneWidget,
@@ -106,7 +108,7 @@ void main() {
 
   testWidgets('a book the server does not hold yet says the same', (t) async {
     final rig = await open(t, synced: false);
-    await WorkPageRig.press(t, 'KOReader');
+    await WorkPageRig.press(t, 'Shelf');
     expect(
       find.text('The server keeps this. Pair the phone to change it.'),
       findsOneWidget,
@@ -116,12 +118,12 @@ void main() {
 
   testWidgets('a server without KOReader shelves shows nothing', (t) async {
     await open(t, features: const []);
-    expect(await WorkPageRig.offers(t, 'KOReader'), isFalse);
+    expect(await WorkPageRig.offers(t, 'Shelf'), isFalse);
   });
 
   testWidgets('a film has no KOReader button', (t) async {
     await open(t, kind: WorkKind.film);
-    expect(await WorkPageRig.offers(t, 'KOReader'), isFalse);
+    expect(await WorkPageRig.offers(t, 'Shelf'), isFalse);
   });
 
   testWidgets('two devices with one name are told apart', (t) async {
@@ -129,8 +131,8 @@ void main() {
     rig.server.koreaderDevices
       ..add({'id': 21, 'name': 'Kobo', 'created_at': '', 'last_seen_at': ''})
       ..add({'id': 22, 'name': 'Kobo', 'created_at': '', 'last_seen_at': ''});
-    await WorkPageRig.press(t, 'KOReader');
-    await choose(t, 'Add to Kobo #22');
+    await WorkPageRig.press(t, 'Shelf');
+    await choose(t, 'Kobo #22');
     expect(rig.server.koreaderShelves[22], [WorkPageRig.serverId]);
     expect(rig.server.koreaderShelves[21] ?? [], isEmpty);
   });
