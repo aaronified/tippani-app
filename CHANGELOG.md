@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- The Readest choice is where you look for it: the Settings row is now KOReader and Readest, and its first control is Open books in, KOReader or Readest. It was at the bottom of a screen named only for KOReader.
+
 ## [0.24.0] - 2026-12-14
 
 ### Added

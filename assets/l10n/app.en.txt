@@ -2244,10 +2244,10 @@ app.dictionary.credit_wikipedia = From Wikipedia, CC BY-SA. Open the page
 app.dictionary.credit_fandom = From Fandom, CC BY-SA. Open the page
 
 # --- KOReader (Settings > Server > KOReader, and a book's page) ---
-app.koreader.title = KOReader
-app.koreader.row_subtitle = Pair an e-reader, choose its books
+app.koreader.title = KOReader and Readest
+app.koreader.row_subtitle = Choose the reader, pair an e-reader
 app.koreader.too_old = Update your Tippani server.
-app.koreader.setup_title = Set up a KOReader
+app.koreader.setup_title = KOReader and Readest
 app.koreader.intro = KOReader on an e-reader talks to your server through the Tippani plugin.
 app.koreader.address_label = Server address
 app.koreader.address_note = Type this into the plugin when it asks.
