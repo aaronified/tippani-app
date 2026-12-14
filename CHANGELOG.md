@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Choices look like buttons: the options on the Shelf sheet (Reading, Paused, Abandoned, Finished) and every other choice chip in the app now have an outline, where an unchosen one used to read as plain text.
+
 ## [0.24.0] - 2026-12-14
 
 ### Added
