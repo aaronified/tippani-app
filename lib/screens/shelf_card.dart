@@ -162,8 +162,8 @@ class _ShelfCardState extends State<ShelfCard> {
               Expanded(
                 child: Text(
                   status.isEmpty
-                      ? context.tr('common.action.shelf.label')
-                      : '${context.tr('common.action.shelf.label')} · ${_label(status)}',
+                      ? context.tr('app.status.label')
+                      : '${context.tr('app.status.label')} · ${_label(status)}',
                   style: theme.textTheme.titleSmall,
                 ),
               ),
@@ -314,7 +314,7 @@ class ShelfButton extends StatelessWidget {
         ? context.tr('app.shelf.listening')
         : shelfStatusLabel(context, s);
     final label = status.isEmpty
-        ? context.tr('common.action.shelf.label')
+        ? context.tr('app.status.label')
         : progress > 0 && status != 'completed'
         ? '${name(status)} · $progress%'
         : name(status);

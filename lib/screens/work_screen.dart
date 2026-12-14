@@ -1139,7 +1139,7 @@ class _WorkScreenState extends State<WorkScreen> {
         .withValues(alpha: 0.38);
     return Builder(
       builder: (anchor) => OutlinedButton.icon(
-        key: const ValueKey('work-koreader'),
+        key: const ValueKey('work-shelf'),
         onPressed: () {
           if (usable) {
             offerKoreaderShelf(anchor, k, bookId: id);
@@ -1153,8 +1153,8 @@ class _WorkScreenState extends State<WorkScreen> {
               );
           }
         },
-        icon: Icon(Ti.devices, size: IconSizes.inline),
-        label: Text(context.tr('app.koreader.chip')),
+        icon: Icon(Ti.bookmark, size: IconSizes.inline),
+        label: Text(context.tr('common.action.shelf.label')),
         style: usable
             ? null
             : OutlinedButton.styleFrom(
