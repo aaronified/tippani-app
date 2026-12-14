@@ -11,4 +11,4 @@ Readest has no plugin and keeps its library and highlights in its own private st
 
 **Rejected.** Reading Readest's own folder: scoped storage forbids it. Forking Readest to add a Tippani sync: a second app's whole codebase to keep current. Moving a reading place from Readest: its export carries a page count, not a position the server can use.
 
-**Not done.** Readest's reading place is not synced; its highlights are not automatic (the export is a press in Readest). Readest's own KOReader-sync support can point at a Tippani server that speaks that protocol, which this change neither tests nor promises. Not run on a device or against a real Readest: the export format is read from Readest's source.
+**Not done.** Its highlights are not automatic (the export is a press in Readest). The reading place is synced through the server's kosync, in [ADR-0104](ADR-0104-Readest-Keeps-Its-Place-In-Step-Through-The-Servers-Kosync.md). Not run on a device or against a real Readest: the export format is read from Readest's source.

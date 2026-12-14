@@ -5,6 +5,7 @@ import '../api/server_call.dart';
 import '../koreader/koreader_folder_sync.dart';
 import '../l10n/l10n.dart';
 import 'koreader_folder_section.dart';
+import 'readest_access_section.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
@@ -218,6 +219,8 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
             ].join(' · '),
           ),
         ),
+      if (widget.service.kosyncAvailable)
+        ReadestAccessSection(service: widget.service),
       if (widget.sync != null) KoreaderFolderSection(sync: widget.sync!),
     ];
   }

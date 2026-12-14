@@ -22,6 +22,24 @@ bool serverHasKoreaderShelf(Capabilities? capabilities) =>
 bool serverHasKoreaderSetup(Capabilities? capabilities) =>
     capabilities?.has(koreaderSetupFeature) ?? false;
 
+/// The server feature that says it speaks the kosync protocol, for Readest (ADR-0103).
+const String kosyncFeature = 'kosync';
+
+bool serverHasKosync(Capabilities? capabilities) =>
+    capabilities?.has(kosyncFeature) ?? false;
+
+/// What the reader types into Readest's KOReader sync settings. The password is a KOReader credential that exists in the
+/// app only until this is dismissed: the server keeps it as a hash and cannot show it again.
+class ReadestAccess {
+  const ReadestAccess({
+    required this.address,
+    required this.username,
+    required this.password,
+  });
+
+  final String address, username, password;
+}
+
 /// The menu path in KOReader that pairs the plugin. Shown to the reader as words, never a screenshot.
 const List<String> koreaderPairPath = ['Tools', 'Tippani', 'Pair with Tippani'];
 
@@ -202,6 +220,27 @@ class KoreaderApi {
     );
     if (s == null) throw const FormatException('no KOReader setup');
     return s;
+  }
+
+  /// Makes a credential for Readest: a pairing code, claimed at once under the name Readest. The claim route takes no
+  /// credential, so it is the same one the plugin uses and Tippani keeps one kind of device.
+  Future<ReadestAccess> readestAccess() async {
+    final setup = await mintCode();
+    final body = await _client.postJson('/auth/devices/claim', {
+      'code': setup.code,
+      'name': 'Readest',
+    });
+    final token = body is Map ? body['token'] : null;
+    final user = body is Map ? body['username'] : null;
+    if (token is! String || token.isEmpty || user is! String) {
+      throw const FormatException('no Readest credential');
+    }
+    return ReadestAccess(
+      address:
+          '${setup.serverAddress.replaceFirst(RegExp(r'/+$'), '')}/api/kosync',
+      username: user,
+      password: token,
+    );
   }
 
   /// Mints a pairing code the plugin can claim, and answers the setup with it.
