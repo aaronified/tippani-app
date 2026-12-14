@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-14
+
 ### Added
 
 - Readest keeps your place in step: Settings > Servers and sync > KOReader has a Readest block that makes the address, username and password to type into Readest's KOReader sync settings, so Readest and KOReader share where you are in a book. It needs a server that speaks kosync, which the next server release does.
