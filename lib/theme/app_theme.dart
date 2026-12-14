@@ -196,7 +196,9 @@ ThemeData buildTheme(
     ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
-      side: BorderSide.none,
+      // THE APP'S OWN BUTTON LOOK: an outline, as the outlined buttons and the segmented control wear. A chip on a sheet
+      // is the sheet's own colour nearly, so with no outline an unchosen choice read as a plain word (the Shelf sheet).
+      side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.secondaryContainer,
       labelStyle: text.labelLarge,
