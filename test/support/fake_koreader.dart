@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:tippani/koreader/koreader_folder.dart';
 import 'package:tippani/koreader/koreader_opener.dart';
 
@@ -15,6 +14,13 @@ class FakeKoreaderOpener implements KoreaderOpener {
   KoreaderOpen answer;
   final opened = <String>[];
   int pageShown = 0;
+  final _reader = ValueNotifier(EbookReader.koreader);
+
+  @override
+  ValueListenable<EbookReader> get reader => _reader;
+
+  @override
+  Future<void> choose(EbookReader which) async => _reader.value = which;
 
   @override
   Future<KoreaderOpen> open(String path) async {

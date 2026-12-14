@@ -614,7 +614,7 @@ class Harness {
       coverSearch: PairedCoverSearch(controller),
       metadata: PairedMetadataService(controller),
       koreader: PairedKoreader(controller),
-      koreaderOpener: const ChannelKoreaderOpener(),
+      koreaderOpener: ChannelKoreaderOpener(SharedPreferences.getInstance),
       koreaderSync: KoreaderFolderSync(
         folder: ChannelKoreaderFolder(SharedPreferences.getInstance),
         prefs: SharedPreferences.getInstance,

@@ -31,9 +31,9 @@ const _koreaderReads = {
 bool koreaderReads(String format) =>
     _koreaderReads.contains(format.toUpperCase());
 
-/// Hands the file at [path] to KOReader, and when KOReader is not there says so plainly, with a way to get it, instead of
-/// failing. Every "Open in KOReader" in the app goes through here, so the Downloads row and the book's page answer alike
-/// (ADR-0099).
+/// Hands the file at [path] to the chosen reader (KOReader or Readest), and when it is not there says so plainly, with a
+/// way to get it, instead of failing. Every "Open in" in the app goes through here, so the Downloads row and the book's
+/// page answer alike (ADR-0099, ADR-0103).
 Future<void> openInKoreader(
   BuildContext context,
   KoreaderOpener opener,
@@ -41,6 +41,7 @@ Future<void> openInKoreader(
 ) async {
   final messenger = ScaffoldMessenger.of(context);
   final say = context.tr;
+  final args = {'reader': opener.reader.value.name};
   final got = await opener.open(path);
   if (got == KoreaderOpen.opened) return;
   final missing = got == KoreaderOpen.notInstalled;
@@ -50,12 +51,13 @@ Future<void> openInKoreader(
       SnackBar(
         content: Text(
           say(
-            missing ? 'app.koreader.not_installed' : 'app.koreader.open_failed',
+            missing ? 'app.reader.not_installed' : 'app.reader.open_failed',
+            args,
           ),
         ),
         action: missing
             ? SnackBarAction(
-                label: say('app.koreader.get_it'),
+                label: say('app.reader.get_it', args),
                 onPressed: opener.showPage,
               )
             : null,
@@ -73,11 +75,14 @@ class OpenInKoreaderIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final opener = KoreaderScope.openerOf(context);
     if (opener == null || !opener.supported) return const SizedBox.shrink();
-    return IconButton(
-      key: const ValueKey('open-in-koreader'),
-      tooltip: context.tr('app.koreader.open'),
-      icon: const Icon(Ti.externalLink),
-      onPressed: () => openInKoreader(context, opener, path),
+    return ValueListenableBuilder(
+      valueListenable: opener.reader,
+      builder: (context, which, _) => IconButton(
+        key: const ValueKey('open-in-koreader'),
+        tooltip: context.tr('app.reader.open', {'reader': which.name}),
+        icon: const Icon(Ti.externalLink),
+        onPressed: () => openInKoreader(context, opener, path),
+      ),
     );
   }
 }
@@ -120,11 +125,14 @@ class OpenInKoreaderPill extends StatelessWidget {
         }
         if (path == null) return const SizedBox.shrink();
         final file = path;
-        return OutlinedButton.icon(
-          key: const ValueKey('work-open-in-koreader'),
-          onPressed: () => openInKoreader(context, opener, file),
-          icon: const Icon(Ti.externalLink, size: IconSizes.inline),
-          label: Text(context.tr('app.koreader.open')),
+        return ValueListenableBuilder(
+          valueListenable: opener.reader,
+          builder: (context, which, _) => OutlinedButton.icon(
+            key: const ValueKey('work-open-in-koreader'),
+            onPressed: () => openInKoreader(context, opener, file),
+            icon: const Icon(Ti.externalLink, size: IconSizes.inline),
+            label: Text(context.tr('app.reader.open', {'reader': which.name})),
+          ),
         );
       },
     );

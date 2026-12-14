@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'readest_export.dart';
+
 /// One highlight in a KOReader sidecar.
 class KoAnnotation {
   const KoAnnotation({
@@ -23,7 +25,7 @@ class KoAnnotation {
 }
 
 /// What the Tippani plugin writes into `<folder>/<md5>.json` for one book: where the reader is and what they marked.
-/// The plugin's schema, version 1:
+/// A Readest annotation export reads as one too (`readest_export.dart`). The plugin's schema, version 1:
 /// `{version, md5, title, authors, format, position, percentage 0..1, device, device_id, updated_at, annotations: [...]}`.
 class KoSidecar {
   const KoSidecar({
@@ -54,6 +56,7 @@ class KoSidecar {
     } on FormatException {
       return null;
     }
+    if (raw is Map && raw[r'$format'] != null) return readestExport(raw);
     if (raw is! Map || raw['version'] != 1) return null;
     final j = raw;
     String s(String k) {

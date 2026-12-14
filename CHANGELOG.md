@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Open books in Readest: Settings > Servers and sync > KOReader has an Open books in choice, KOReader or Readest, which every Open in button follows. Highlights you export from Readest and put in your KOReader folder come in with Import from KOReader.
+
 ## [0.23.0] - 2026-12-14
 
 ### Added
