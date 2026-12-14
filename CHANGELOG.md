@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Search takes the keyboard: tapping a search box no longer makes the screen blink and drop the cursor. The keyboard rising was rebuilding the whole page as a new one; the page now stays put and you can type at once.
+
 ### Changed
 
 - Choices look like buttons: the options on the Shelf sheet (Reading, Paused, Abandoned, Finished) and every other choice chip in the app now have an outline, where an unchosen one used to read as plain text.
