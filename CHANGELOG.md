@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- Status and Shelf are two things: on a book, Reading, Paused, Abandoned and Finished are now under Status. Shelf lists your KOReader and Readest devices as chips, lit when the book is on that device's shelf, and a press adds or removes it.
 - Choices look like buttons: the options on the Shelf sheet (Reading, Paused, Abandoned, Finished) and every other choice chip in the app now have an outline, where an unchosen one used to read as plain text.
 - The Readest choice is where you look for it: the Settings row is now KOReader and Readest, and its first control is Open books in, KOReader or Readest. It was at the bottom of a screen named only for KOReader.
 
