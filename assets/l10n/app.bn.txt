@@ -2241,10 +2241,10 @@ app.dictionary.credit_wikipedia = উইকিপিডিয়া থেকে
 app.dictionary.credit_fandom = ফ্যানডম থেকে, CC BY-SA। পাতাটি খুলুন
 
 # --- KOReader (Settings > Server > KOReader, and a book's page) ---
-app.koreader.title = KOReader
-app.koreader.row_subtitle = ই-রিডার যুক্ত করুন, তার বই বেছে নিন
+app.koreader.title = KOReader ও Readest
+app.koreader.row_subtitle = কোন রিডারে খুলবে বেছে নিন, ই-রিডার যুক্ত করুন
 app.koreader.too_old = Tippani সার্ভার নতুন করুন।
-app.koreader.setup_title = KOReader সেট আপ করুন
+app.koreader.setup_title = KOReader ও Readest
 app.koreader.intro = ই-রিডারের KOReader, Tippani প্লাগইনের মাধ্যমে আপনার সার্ভারের সঙ্গে কথা বলে।
 app.koreader.address_label = সার্ভারের ঠিকানা
 app.koreader.address_note = প্লাগইন চাইলে এটি লিখুন।
