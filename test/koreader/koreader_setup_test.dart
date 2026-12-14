@@ -78,6 +78,31 @@ void main() {
     expect(server.koreaderMinted, 1);
   });
 
+  testWidgets('Make a Readest password shows what Readest asks for, and the '
+      'server now has a device called Readest', (t) async {
+    final server = await open(
+      t,
+      features: ['koreader-setup', 'koreader-shelf', 'kosync'],
+    );
+    server.koreaderNextCode = 'RDST-001';
+    server.code = 'RDST-001';
+    await openSettingsEntry(t, 'KOReader');
+    expect(find.byKey(const ValueKey('readest-password')), findsNothing);
+    await t.ensureVisible(find.byKey(const ValueKey('readest-make')));
+    await t.tap(find.byKey(const ValueKey('readest-make')));
+    await t.pumpAndSettle();
+    expect(find.text('https://q.example.org/api/kosync'), findsOneWidget);
+    expect(find.text(server.username), findsOneWidget);
+    expect(find.text('tok-1234'), findsOneWidget);
+    expect(server.devices.map((d) => d['name']), contains('Readest'));
+  });
+
+  testWidgets('a server without kosync offers no Readest password', (t) async {
+    await open(t);
+    await openSettingsEntry(t, 'KOReader');
+    expect(find.byKey(const ValueKey('readest-make')), findsNothing);
+  });
+
   testWidgets('a code is made only when the button is pressed', (t) async {
     final server = await open(t);
     await openSettingsEntry(t, 'KOReader');

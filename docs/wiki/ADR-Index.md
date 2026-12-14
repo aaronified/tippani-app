@@ -134,3 +134,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): The app has no reader of its own, and KOReader reads
 - [ADR-0102](ADR-0102-A-Quote-Has-A-Look-Up-That-Opens-The-Dictionary.md): A quote has a Look up, and it opens the dictionary
 - [ADR-0103](ADR-0103-A-Book-Can-Open-In-Readest-And-Its-Exported-Highlights-Are-Read-From-The-Folder.md): A book can open in Readest, and its exported highlights are read from the folder
+- [ADR-0104](ADR-0104-Readest-Keeps-Its-Place-In-Step-Through-The-Servers-Kosync.md): Readest keeps its place in step through the server's kosync

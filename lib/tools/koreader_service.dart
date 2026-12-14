@@ -29,6 +29,11 @@ abstract class KoreaderService {
   Future<ShelfOutcome> remove(int device, int book);
   Future<KoreaderSetup> setup();
   Future<KoreaderSetup> mintCode();
+
+  /// Whether the server speaks kosync, which is what Readest syncs a place through.
+  bool get kosyncAvailable;
+
+  Future<ReadestAccess> readestAccess();
 }
 
 class PairedKoreader implements KoreaderService {
@@ -72,6 +77,12 @@ class PairedKoreader implements KoreaderService {
 
   @override
   Future<KoreaderSetup> mintCode() => _run((a) => a.mintCode());
+
+  @override
+  bool get kosyncAvailable => paired && serverHasKosync(_caps);
+
+  @override
+  Future<ReadestAccess> readestAccess() => _run((a) => a.readestAccess());
 }
 
 /// Gives the screens below it the [KoreaderService] and the phone's own half of KOReader: opening a book in it (ADR-0099).
