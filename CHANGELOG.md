@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-15
+
 ### Added
 
 - Add to a series from its heading: with the Library grouped by Series, each series has a +. Search your library and press a book to put it in, or, when nothing matches, search online and add the book to the library and the series together. A series waits on the phone for a book the server does not have yet, and goes up when it syncs.
