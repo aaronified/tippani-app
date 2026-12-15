@@ -269,7 +269,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           TextField(
             textCapitalization: TextCapitalization.none,
             controller: _year,
-            keyboardType: TextInputType.number,
+            keyboardType: TextInputType.numberWithOptions(signed: true),
             decoration: InputDecoration(
               labelText: context.tr('common.field.year.label'),
             ),

@@ -136,14 +136,13 @@ void main() {
     expect((await rig.library.work(rig.workId))!.creator, 'H. D. Thoreau');
   });
 
-  testWidgets('the year is picked from a date picker', (tester) async {
+  testWidgets('the year is typed in a box that takes any era', (tester) async {
     final rig = await WorkPageRig.open(tester, record: book);
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await tester.tap(find.text('2024'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
+    expect(find.byType(DatePickerDialog), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('year-digits')), '2024');
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save Year'));
     await tester.pumpAndSettle();

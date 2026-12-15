@@ -193,3 +193,53 @@ class _SeriesAddState extends State<_SeriesAdd> {
     );
   }
 }
+
+/// Merge on a series (ADR-0108): the reader picks the series to merge [series] into, and its books move there keeping
+/// their numbers. The other series are the ones the library holds.
+Future<void> offerSeriesMerge(
+  BuildContext context, {
+  required LibraryStore store,
+  required String series,
+}) async {
+  final service = WorkEditScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final key = series.toLowerCase();
+  final others = {
+    for (final w in await store.works())
+      if (seriesNameOf(w).isNotEmpty && seriesNameOf(w).toLowerCase() != key)
+        seriesNameOf(w),
+  }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  if (!context.mounted) return;
+  final into = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(ctx.tr('app.series.merge_into', {'series': series})),
+      children: [
+        if (others.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(ctx.tr('app.series.merge_none')),
+          ),
+        for (final o in others)
+          SimpleDialogOption(
+            key: ValueKey('series-merge-into-$o'),
+            onPressed: () => Navigator.of(ctx).pop(o),
+            child: Text(o),
+          ),
+      ],
+    ),
+  );
+  if (into == null || !context.mounted) return;
+  try {
+    final n = await mergeSeries(store, service, series, into);
+    if (!context.mounted) return;
+    final said = context.tr('app.series.merged', {'series': into, 'n': n});
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(said)));
+  } on Object catch (e) {
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text('$e')));
+  }
+}

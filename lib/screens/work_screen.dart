@@ -40,7 +40,9 @@ import 'work_details_section.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../anthologies/anthologies.dart';
+import '../detail/year_dialog.dart';
 import '../library/models.dart';
+import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
 import '../library/quote_chips.dart';
 import '../tools/work_lookup.dart';
 import '../tools/koreader_service.dart';
@@ -277,6 +279,12 @@ class _WorkScreenState extends State<WorkScreen> {
     }
   }
 
+  static String _numberText(double? n) => n == null
+      ? ''
+      : n == n.truncateToDouble()
+      ? '${n.toInt()}'
+      : '$n';
+
   /// Saves what the phone itself holds about the work (title, creator, kind, year, language), one field at a time.
   Future<void> _saveLocal(WorkDraft Function(Work w) change) async {
     final w = _work;
@@ -290,6 +298,7 @@ class _WorkScreenState extends State<WorkScreen> {
     String? description,
     List<String>? genres,
     String? series,
+    double? seriesNo,
     String? links,
     String? publisher,
     String? subtitle,
@@ -308,7 +317,12 @@ class _WorkScreenState extends State<WorkScreen> {
       w.details.copyWith(
         description: description,
         genres: genres,
-        series: series,
+        series: series == null && seriesNo == null
+            ? null
+            : joinSeries(
+                series ?? seriesNameOf(w),
+                seriesNo ?? seriesNumberOf(w),
+              ),
         publisher: publisher,
         subtitle: subtitle,
         pages: pages,
@@ -328,7 +342,7 @@ class _WorkScreenState extends State<WorkScreen> {
           genres:
               genres ?? (g is List ? g.whereType<String>().toList() : const []),
           series: series ?? text('series'),
-          seriesIndex: no is num ? no.toDouble() : 0,
+          seriesIndex: seriesNo ?? (no is num ? no.toDouble() : 0),
           links: links ?? text('links'),
           publisher: (isBook || w.kind == WorkKind.game)
               ? (publisher ?? text('publisher'))
@@ -382,7 +396,7 @@ class _WorkScreenState extends State<WorkScreen> {
         label: context.tr('common.field.year.label'),
         saved: w.year,
         view: (ctx, v, editing) => Text(
-          v == null ? ctx.tr('app.detail.not_said') : '$v',
+          v == null ? ctx.tr('app.detail.not_said') : yearText(ctx, v),
           textAlign: TextAlign.end,
           style: v == null
               ? TextStyle(
@@ -391,17 +405,10 @@ class _WorkScreenState extends State<WorkScreen> {
                 )
               : null,
         ),
-        // a date picker, since a year is what a reader reads off a date; only the year is kept
+        // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
         open: (anchor, draft, set) async {
-          final now = DateTime.now();
-          final got = await showDatePicker(
-            context: anchor,
-            initialDate: DateTime(draft ?? now.year, 1, 1),
-            firstDate: DateTime(1000),
-            lastDate: DateTime(now.year + 5, 12, 31),
-            initialDatePickerMode: DatePickerMode.year,
-          );
-          if (got != null) set(got.year);
+          final got = await askYear(anchor, draft);
+          if (got != null) set(got);
         },
         onSave: (y) =>
             _saveLocal((w) => w.toDraft(year: y, clearYear: y == null)),
@@ -415,9 +422,31 @@ class _WorkScreenState extends State<WorkScreen> {
       InlineText(
         key: const ValueKey('work-series'),
         label: context.tr('common.field.series.label'),
-        value: d.series,
+        value: seriesNameOf(w),
         lockedReason: lock,
         onSave: (v) => _saveDetail(series: v),
+      ),
+      InlineText(
+        key: const ValueKey('work-series-no'),
+        label: context.tr('app.series.number'),
+        value: _numberText(seriesNumberOf(w)),
+        keyboard: TextInputType.number,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) async {
+          final n = v.isEmpty ? 0.0 : double.tryParse(v);
+          if (n == null) {
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.details_number_needed')),
+                ),
+              );
+            throw const KeepOpen();
+          }
+          await _saveDetail(seriesNo: n);
+        },
       ),
       if (isBook || w.kind == WorkKind.game)
         InlineText(
