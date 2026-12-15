@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../library/library_store.dart';
 import '../api/server_call.dart';
 import '../library/models.dart';
+import '../library/series_put.dart';
+import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
 import '../widgets/combo_field.dart';
@@ -36,10 +38,18 @@ class WorkFormScreen extends StatefulWidget {
     this.work,
     this.lookup,
     this.initialKind = WorkKind.book,
+    this.initialTitle,
+    this.seriesName,
+    this.seriesNumber,
   });
 
   /// The kind a new work starts as (a film when it is added from the Catalogue).
   final WorkKind initialKind;
+
+  /// A title to start from, and a series the new book goes into when it is saved (ADR-0107).
+  final String? initialTitle;
+  final String? seriesName;
+  final double? seriesNumber;
 
   final LibraryStore store;
   final Work? work;
@@ -52,7 +62,9 @@ class WorkFormScreen extends StatefulWidget {
 }
 
 class _WorkFormScreenState extends State<WorkFormScreen> {
-  late final _title = TextEditingController(text: widget.work?.title);
+  late final _title = TextEditingController(
+    text: widget.work?.title ?? widget.initialTitle,
+  );
   late final _creator = TextEditingController(text: widget.work?.creator);
   late final _year = TextEditingController(
     text: widget.work?.year?.toString() ?? '',
@@ -158,6 +170,16 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       final saved = widget.work == null
           ? await widget.store.addWork(draft)
           : await widget.store.updateWork(widget.work!.id, draft);
+      final series = widget.seriesName;
+      if (widget.work == null && series != null && mounted) {
+        await putInSeries(
+          widget.store,
+          WorkEditScope.of(context),
+          saved,
+          series,
+          widget.seriesNumber ?? 1,
+        );
+      }
       if (mounted) Navigator.of(context).pop(saved);
     } on LibraryException catch (e) {
       if (mounted) {

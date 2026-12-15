@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/library_screen.dart';
@@ -37,6 +38,7 @@ class _Edit implements WorkEditService {
 void main() {
   testWidgets('books found by a search go into a series, numbered after the '
       'ones already there', (t) async {
+    SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -47,8 +49,10 @@ void main() {
       first.id,
       first.details.copyWith(series: 'Mythos #2'),
     );
-    await lib.addWork(const WorkDraft(title: 'Mythos Three'));
-    await lib.addWork(const WorkDraft(title: 'Mythos Four'));
+    final three = await lib.addWork(const WorkDraft(title: 'Mythos Three'));
+    final four = await lib.addWork(const WorkDraft(title: 'Mythos Four'));
+    await lib.setWorkServerId(three.id, 3);
+    await lib.setWorkServerId(four.id, 4);
     final edit = _Edit();
     await t.pumpWidget(
       MaterialApp(

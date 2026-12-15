@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../library/series_put.dart';
 import '../library/book_files.dart';
 import '../dictionary/dictionary_service.dart';
 import '../dictionary/pack_downloads.dart';
@@ -432,6 +433,10 @@ class Harness {
               anthologies.flush,
               writes.flush,
               () async => retryBookmarkMoves?.call(),
+              () => flushPendingSeries(
+                library!,
+                PairedWorkEdit(controller, writes: writes),
+              ),
               () => keepContexts(library!, contexts),
               () => keepWorkExtras(
                 library!,

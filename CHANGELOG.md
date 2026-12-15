@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Add to a series from its heading: with the Library grouped by Series, each series has a +. Search your library and press a book to put it in, or, when nothing matches, search online and add the book to the library and the series together. A series waits on the phone for a book the server does not have yet, and goes up when it syncs.
 - Add to a series: search the Library, long-press a book, select more, and press Add to a series… to put them all in one series, numbered after the ones already there.
 
 ### Fixed
