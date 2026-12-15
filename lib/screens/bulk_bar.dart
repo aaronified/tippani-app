@@ -8,6 +8,8 @@ import '../library/bulk_ops.dart';
 import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
+import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../sync/fingerprint.dart' show realmOfQuote;
 import 'anthologies_screen.dart' show askAnthologyText, chooseAnthology;
 import '../harness/harness.dart' show BackupPicker, SystemBackupPicker;
@@ -436,6 +438,13 @@ class WorkBulkActions {
       icon: const Icon(Ti.notes),
       onPressed: () => _field(context),
     ),
+    if (works.every((w) => w.kind == WorkKind.book))
+      IconButton(
+        key: const ValueKey('bulk-series'),
+        tooltip: context.tr('app.bulk_bar.add_to_series'),
+        icon: const Icon(Ti.books),
+        onPressed: () => _series(context),
+      ),
     if (works.length > 1)
       IconButton(
         tooltip: context.tr('app.bulk_bar.merge_into_one'),
@@ -477,6 +486,64 @@ class WorkBulkActions {
     final r = await _ops.setWorkField(works, field, value);
     if (!context.mounted) return;
     _say(context, _done(context, r, '{n} changed.'));
+    done();
+  }
+
+  /// Puts every selected book into one series, each numbered after the last one the series already has. The series is kept
+  /// on the server as well as on the phone, as Accept on the Series tab does.
+  Future<void> _series(BuildContext context) async {
+    final service = WorkEditScope.of(context);
+    if (service == null || !service.available) {
+      _say(context, context.tr('app.series.needs_server'));
+      return;
+    }
+    final names = {
+      for (final w in all)
+        if (seriesNameOf(w).isNotEmpty) seriesNameOf(w),
+    }.toList()..sort();
+    final name = await askBulkText(
+      context,
+      title: context.tr('app.bulk_bar.add_to_series'),
+      label: context.tr('app.series.name'),
+      offer: names,
+      action: 'app.bulk_bar.add_to_series_action',
+    );
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final series = name.trim();
+    final key = series.toLowerCase();
+    final chosen = {for (final w in works) w.id};
+    var next = 0.0;
+    for (final w in all) {
+      if (chosen.contains(w.id) || seriesNameOf(w).toLowerCase() != key) {
+        continue;
+      }
+      final n = seriesNumberOf(w) ?? 0;
+      if (n > next) next = n;
+    }
+    var added = 0;
+    try {
+      for (final w in works) {
+        if (seriesNameOf(w).toLowerCase() == key) continue;
+        next += 1;
+        await service.setSeries(w, series, next);
+        await store.setWorkDetails(
+          w.id,
+          w.details.copyWith(series: joinSeries(series, next)),
+        );
+        added++;
+      }
+    } on Object catch (e) {
+      if (context.mounted) _say(context, '$e');
+    }
+    if (!context.mounted) return;
+    _say(
+      context,
+      _done(
+        context,
+        BulkResult(added, skipped: works.length - added),
+        'app.bulk_bar.added_to_series',
+      ),
+    );
     done();
   }
 

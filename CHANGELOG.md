@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Add to a series: search the Library, long-press a book, select more, and press Add to a series… to put them all in one series, numbered after the ones already there.
+
+### Fixed
+
+- Search takes the keyboard: tapping a search box no longer makes the screen blink and drop the cursor. The keyboard rising was rebuilding the whole page as a new one; the page now stays put and you can type at once.
+
 ### Changed
 
 - Status and Shelf are two things: on a book, Reading, Paused, Abandoned and Finished are now under Status. Shelf lists your KOReader and Readest devices as chips, lit when the book is on that device's shelf, and a press adds or removes it.

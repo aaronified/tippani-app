@@ -30,10 +30,15 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
   Widget _clearOfTabs(BuildContext context, Widget child) {
     final view = MediaQuery.viewPaddingOf(context);
     final lift = MediaQuery.paddingOf(context).bottom;
-    if (lift <= view.bottom) return child;
+    // Always wrapped, and the same shape each time: the wrapper used to be left off while the keyboard stood, and a screen
+    // under a widget that changes its parent loses its state, so opening the keyboard remounted the page, took the focus
+    // off the search box and read the library again.
     return MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(viewPadding: view.copyWith(bottom: lift)),
+      data: MediaQuery.of(context).copyWith(
+        viewPadding: view.copyWith(
+          bottom: lift > view.bottom ? lift : view.bottom,
+        ),
+      ),
       child: child,
     );
   }
