@@ -12,6 +12,7 @@ import '../library/works_index.dart';
 import '../anthologies/anthologies.dart';
 import '../library/models.dart';
 import '../tools/work_lookup.dart';
+import 'series_add.dart';
 import '../sync/auto_sync.dart';
 import 'conflicts_screen.dart';
 import 'boards_screen.dart';
@@ -420,6 +421,16 @@ class _LibraryScreenState extends State<LibraryScreen>
   Future<void> _addQuote() async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => QuoteFormScreen(store: widget.store)),
+    );
+    await _load();
+  }
+
+  Future<void> _addToSeries(String series) async {
+    await offerSeriesAdd(
+      context,
+      store: widget.store,
+      lookup: widget.lookup,
+      series: series,
     );
     await _load();
   }
@@ -1088,6 +1099,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         quoteCounts: _quoteCounts,
         selected: _picked,
         highlight: _highlight,
+        onAddToSeries: widget.section == LibrarySection.books
+            ? _addToSeries
+            : null,
         onLongPress: (w) => _toggle(w.id),
         onOpen: (w) => _selecting ? _toggle(w.id) : _openWork(w),
         sectionKey: widget.section == LibrarySection.catalogue

@@ -250,6 +250,7 @@ class WorksView extends StatefulWidget {
     this.selected = const {},
     this.onLongPress,
     this.highlight = '',
+    this.onAddToSeries,
   });
 
   final List<Work> works;
@@ -258,6 +259,9 @@ class WorksView extends StatefulWidget {
   /// somewhere the tile does not show. Works are not stacked while it is set, so every match is seen on its own.
   final String highlight;
   final ValueChanged<Work> onOpen;
+
+  /// Asked when the reader presses + on a series' heading: the library finds books to put in it. Null shows no +.
+  final ValueChanged<String>? onAddToSeries;
 
   /// How many quotes each work has, by id: shown on its row.
   final Map<int, int> quoteCounts;
@@ -852,6 +856,18 @@ class _WorksViewState extends State<WorksView> {
               title: title,
               count: count,
               collapsed: _folded.contains(key),
+              trailing:
+                  _group == WorkGroup.series &&
+                      key.isNotEmpty &&
+                      widget.onAddToSeries != null
+                  ? IconButton(
+                      key: ValueKey('series-add-$key'),
+                      tooltip: context.tr('app.series.add_books'),
+                      icon: const Icon(Ti.plus),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => widget.onAddToSeries!(key),
+                    )
+                  : null,
               onToggle: () => _reflow(() {
                 if (!_folded.remove(key)) _folded.add(key);
               }),

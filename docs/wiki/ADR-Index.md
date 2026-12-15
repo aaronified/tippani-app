@@ -137,3 +137,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0104](ADR-0104-Readest-Keeps-Its-Place-In-Step-Through-The-Servers-Kosync.md): Readest keeps its place in step through the server's kosync
 - [ADR-0105](ADR-0105-A-Books-Status-And-Its-Shelf-Are-Two-Things.md): A book's status and its shelf are two things
 - [ADR-0106](ADR-0106-Books-Found-By-A-Search-Can-Be-Put-In-A-Series-Together.md): Books found by a search can be put in a series together
+- [ADR-0107](ADR-0107-A-Series-Has-A-Plus-That-Searches-The-Library-Then-Online.md): A series has a + that searches the library, then online
