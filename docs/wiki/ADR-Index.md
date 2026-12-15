@@ -138,3 +138,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0105](ADR-0105-A-Books-Status-And-Its-Shelf-Are-Two-Things.md): A book's status and its shelf are two things
 - [ADR-0106](ADR-0106-Books-Found-By-A-Search-Can-Be-Put-In-A-Series-Together.md): Books found by a search can be put in a series together
 - [ADR-0107](ADR-0107-A-Series-Has-A-Plus-That-Searches-The-Library-Then-Online.md): A series has a + that searches the library, then online
+- [ADR-0108](ADR-0108-Series-Order-Merge-Its-Own-Number-And-Years-Before-1000.md): Series order, merge, a number of its own, and years before 1000

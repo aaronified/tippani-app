@@ -425,6 +425,11 @@ class _LibraryScreenState extends State<LibraryScreen>
     await _load();
   }
 
+  Future<void> _mergeSeries(String series) async {
+    await offerSeriesMerge(context, store: widget.store, series: series);
+    await _load();
+  }
+
   Future<void> _addToSeries(String series) async {
     await offerSeriesAdd(
       context,
@@ -1101,6 +1106,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         highlight: _highlight,
         onAddToSeries: widget.section == LibrarySection.books
             ? _addToSeries
+            : null,
+        onMergeSeries: widget.section == LibrarySection.books
+            ? _mergeSeries
             : null,
         onLongPress: (w) => _toggle(w.id),
         onOpen: (w) => _selecting ? _toggle(w.id) : _openWork(w),

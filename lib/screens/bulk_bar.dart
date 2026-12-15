@@ -9,7 +9,7 @@ import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/series_put.dart';
-import '../library/work_stacks.dart' show seriesNameOf;
+import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
 import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../sync/fingerprint.dart' show realmOfQuote;
 import 'anthologies_screen.dart' show askAnthologyText, chooseAnthology;
@@ -413,6 +413,8 @@ class QuoteBulkActions {
   }
 }
 
+enum _SeriesField { name, number }
+
 /// The actions on selected works.
 class WorkBulkActions {
   WorkBulkActions({
@@ -460,7 +462,9 @@ class WorkBulkActions {
   ];
 
   Future<void> _field(BuildContext context) async {
-    final field = await showModalBottomSheet<WorkField>(
+    final books = works.every((w) => w.kind == WorkKind.book);
+    // a WorkField, or one of the two series fields, which are kept on the server as well and so have their own paths
+    final pick = await showModalBottomSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
         child: Wrap(
@@ -470,11 +474,25 @@ class WorkBulkActions {
                 title: Text(context.tr(f.label)),
                 onTap: () => Navigator.of(context).pop(f),
               ),
+            if (books) ...[
+              ListTile(
+                key: const ValueKey('bulk-field-series'),
+                title: Text(context.tr('common.field.series.label')),
+                onTap: () => Navigator.of(context).pop(_SeriesField.name),
+              ),
+              ListTile(
+                key: const ValueKey('bulk-field-series-no'),
+                title: Text(context.tr('app.series.number')),
+                onTap: () => Navigator.of(context).pop(_SeriesField.number),
+              ),
+            ],
           ],
         ),
       ),
     );
-    if (field == null || !context.mounted) return;
+    if (pick == null || !context.mounted) return;
+    if (pick is _SeriesField) return _seriesField(context, pick);
+    final field = pick as WorkField;
     final value = await askBulkText(
       context,
       title: context.tr('app.bulk_bar.set_one_field_2'),
@@ -487,6 +505,61 @@ class WorkBulkActions {
     final r = await _ops.setWorkField(works, field, value);
     if (!context.mounted) return;
     _say(context, _done(context, r, '{n} changed.'));
+    done();
+  }
+
+  /// Series sets the name and leaves each book's number; Series # numbers the selected books from the number given, one
+  /// after another in the order the list shows them, and skips a book that is in no series (a number needs a series).
+  Future<void> _seriesField(BuildContext context, _SeriesField field) async {
+    final service = WorkEditScope.of(context);
+    final names = {
+      for (final w in all)
+        if (seriesNameOf(w).isNotEmpty) seriesNameOf(w),
+    }.toList()..sort();
+    final byName = field == _SeriesField.name;
+    final value = await askBulkText(
+      context,
+      title: context.tr('app.bulk_bar.set_one_field_2'),
+      label: context.tr(
+        byName ? 'common.field.series.label' : 'app.series.number_from',
+      ),
+      offer: byName ? names : const [],
+      action: 'Set',
+      allowEmpty: byName,
+    );
+    if (value == null || !context.mounted) return;
+    final v = value.trim();
+    final first = byName ? 0.0 : double.tryParse(v);
+    if (first == null) {
+      _say(context, context.tr('app.work.details_number_needed'));
+      return;
+    }
+    var changed = 0;
+    var at = first;
+    try {
+      for (final w in works) {
+        final name = seriesNameOf(w);
+        if (byName) {
+          if (name == v) continue;
+          await putInSeries(store, service, w, v, seriesNumberOf(w) ?? 0);
+        } else {
+          if (name.isEmpty) continue;
+          await putInSeries(store, service, w, name, at++);
+        }
+        changed++;
+      }
+    } on Object catch (e) {
+      if (context.mounted) _say(context, '$e');
+    }
+    if (!context.mounted) return;
+    _say(
+      context,
+      _done(
+        context,
+        BulkResult(changed, skipped: works.length - changed),
+        '{n} changed.',
+      ),
+    );
     done();
   }
 

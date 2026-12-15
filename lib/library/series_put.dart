@@ -99,3 +99,25 @@ Future<int> flushPendingSeries(
   }
   return sent;
 }
+
+/// Moves every book of the series [from] into [into], each keeping its number (one with none takes the next free one).
+/// Returns how many moved. Series are compared without regard to letter case.
+Future<int> mergeSeries(
+  LibraryStore store,
+  WorkEditService? service,
+  String from,
+  String into,
+) async {
+  final all = await store.works();
+  final key = from.trim().toLowerCase();
+  final moving = [
+    for (final w in all)
+      if (seriesNameOf(w).toLowerCase() == key) w,
+  ];
+  var top = nextInSeries(all, into) - 1;
+  for (final w in moving) {
+    final n = seriesNumberOf(w) ?? ++top;
+    await putInSeries(store, service, w, into, n);
+  }
+  return moving.length;
+}

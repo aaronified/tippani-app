@@ -33,7 +33,8 @@ enum WorkSort {
   creator('app.works_view.author_or_maker'),
   yearNewest('app.works_view.year_newest_first'),
   yearOldest('app.works_view.year_oldest_first'),
-  added('app.works_view.recently_added');
+  added('app.works_view.recently_added'),
+  series('app.works_view.series_order');
 
   const WorkSort(this.label);
   final String label;
@@ -138,6 +139,20 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
     case WorkSort.added:
       keyed.sort((a, b) {
         final c = b.work.createdAt.compareTo(a.work.createdAt);
+        return c != 0 ? c : title(a, b);
+      });
+    case WorkSort.series:
+      // by series, then its number (a book with no number after the numbered ones), then title: a series reads in order
+      keyed.sort((a, b) {
+        final an = seriesNameOf(a.work).toLowerCase();
+        final bn = seriesNameOf(b.work).toLowerCase();
+        // books in no series come after every series
+        if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
+        var c = an.compareTo(bn);
+        if (c != 0) return c;
+        c = (seriesNumberOf(a.work) ?? double.infinity).compareTo(
+          seriesNumberOf(b.work) ?? double.infinity,
+        );
         return c != 0 ? c : title(a, b);
       });
   }
@@ -251,6 +266,7 @@ class WorksView extends StatefulWidget {
     this.onLongPress,
     this.highlight = '',
     this.onAddToSeries,
+    this.onMergeSeries,
   });
 
   final List<Work> works;
@@ -262,6 +278,9 @@ class WorksView extends StatefulWidget {
 
   /// Asked when the reader presses + on a series' heading: the library finds books to put in it. Null shows no +.
   final ValueChanged<String>? onAddToSeries;
+
+  /// Asked when the reader presses merge on a series' heading: the library merges that series into another.
+  final ValueChanged<String>? onMergeSeries;
 
   /// How many quotes each work has, by id: shown on its row.
   final Map<int, int> quoteCounts;
@@ -856,16 +875,27 @@ class _WorksViewState extends State<WorksView> {
               title: title,
               count: count,
               collapsed: _folded.contains(key),
-              trailing:
-                  _group == WorkGroup.series &&
-                      key.isNotEmpty &&
-                      widget.onAddToSeries != null
-                  ? IconButton(
-                      key: ValueKey('series-add-$key'),
-                      tooltip: context.tr('app.series.add_books'),
-                      icon: const Icon(Ti.plus),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => widget.onAddToSeries!(key),
+              trailing: _group == WorkGroup.series && key.isNotEmpty
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.onMergeSeries != null)
+                          IconButton(
+                            key: ValueKey('series-merge-$key'),
+                            tooltip: context.tr('app.series.merge'),
+                            icon: const Icon(Ti.arrowsJoin),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => widget.onMergeSeries!(key),
+                          ),
+                        if (widget.onAddToSeries != null)
+                          IconButton(
+                            key: ValueKey('series-add-$key'),
+                            tooltip: context.tr('app.series.add_books'),
+                            icon: const Icon(Ti.plus),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => widget.onAddToSeries!(key),
+                          ),
+                      ],
                     )
                   : null,
               onToggle: () => _reflow(() {

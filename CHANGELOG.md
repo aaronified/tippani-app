@@ -7,6 +7,15 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Series order: Sort has a Series order, which puts each series in its numbered order. A series can be merged into another from its heading, and Set one field on a selection has Series and Series #.
+- Years before 1000 and BCE: the year on a work is typed as digits with CE or BCE beside them, and shown as, say, 400 BCE.
+
+### Changed
+
+- Series # has its own field: a work's page shows the series name and its number separately, and changing one leaves the other.
+
 ## [0.25.0] - 2026-12-15
 
 ### Added
