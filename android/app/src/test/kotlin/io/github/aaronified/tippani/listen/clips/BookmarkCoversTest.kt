@@ -41,4 +41,13 @@ class BookmarkCoversTest {
         assertFalse(r.covers(20.0))
         assertFalse(r.covers(100.0))
     }
+
+    @Test
+    fun aPendingBookmarkCoversTheWindowTheClipWillTake() {
+        val r = row()
+        assertTrue(r.covers(70.0, 30, 30))
+        assertTrue(r.covers(130.5, 30, 30))
+        assertFalse(r.covers(69.9, 30, 30))
+        assertFalse(r.covers(131.0, 30, 30))
+    }
 }

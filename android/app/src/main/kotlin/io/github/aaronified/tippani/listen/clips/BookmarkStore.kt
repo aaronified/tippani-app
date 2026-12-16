@@ -64,7 +64,7 @@ data class BookmarkRow(
     /// Whether [position] (seconds in the book) is within what this bookmark stands for: the portion the reader chose,
     /// else the clip taken around the press, else the second pressed. The player's bookmark mark is lit for all of it, so
     /// hearing the same lines again lights it again.
-    fun covers(position: Double): Boolean {
+    fun covers(position: Double, beforeSeconds: Int = 0, afterSeconds: Int = 0): Boolean {
         val ps = portionStart
         val pe = portionEnd
         val cs = clipStart
@@ -72,7 +72,9 @@ data class BookmarkRow(
         val (from, to) = when {
             ps != null && pe != null -> ps to pe
             cs != null && cl != null -> cs to cs + cl
-            else -> time.toDouble() to time + 1.0
+            // Pending: no clip yet, so the window the clip will take stands in, and the mark does not shrink to
+            // one second just because the audio has not been cut.
+            else -> maxOf(0.0, time - beforeSeconds.toDouble()) to time + 1.0 + afterSeconds
         }
         return position >= from && position < to
     }
