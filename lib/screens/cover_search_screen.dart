@@ -30,7 +30,7 @@ class CoverSearchScreen extends StatefulWidget {
 class _CoverSearchScreenState extends State<CoverSearchScreen> {
   late final _title = TextEditingController(text: widget.work.title);
   late final _creator = TextEditingController(text: widget.work.creator);
-  final _isbn = TextEditingController();
+  late final _isbn = TextEditingController(text: widget.work.details.isbn);
   List<CoverOption>? _found;
   bool _busy = false;
   String? _problem;
