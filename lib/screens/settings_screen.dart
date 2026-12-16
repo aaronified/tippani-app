@@ -654,16 +654,26 @@ class SettingsScreen extends StatelessWidget {
       listenable: harness.updates,
       builder: (context, _) {
         final u = harness.updates;
+        // A download that finished (or an installer the reader backed out of) leaves the update waiting: the
+        // row offers to install it rather than to check again.
+        final waiting =
+            u.release != null &&
+            (u.stage == UpdateStage.installing ||
+                u.stage == UpdateStage.failed);
         return ListTile(
           leading: const Icon(Ti.circleArrowDown),
           title: Text(
-            u.stage == UpdateStage.available
+            waiting
+                ? context.tr('app.update_ui.ready_to_install')
+                : u.stage == UpdateStage.available
                 ? context.tr('app.settings.update_available')
                 : context.tr('settings.updates.check.label'),
           ),
           subtitle: Text(checkResultText(u)),
           onTap: u.stage == UpdateStage.checking
               ? null
+              : waiting
+              ? () => showUpdateDialog(context, u, startNow: true)
               : () async {
                   if (u.stage != UpdateStage.available) {
                     await u.checkNow();

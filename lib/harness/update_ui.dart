@@ -28,6 +28,8 @@ String installFailureText(InstallFailure f) => switch (f) {
 String checkResultText(UpdateController u) {
   switch (u.stage) {
     case UpdateStage.available:
+    case UpdateStage.installing:
+    case UpdateStage.failed:
       return tx('app.update_ui.version_version_is_available_2', {
         'version': u.release?.version,
       });

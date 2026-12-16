@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Install after a download: if the update was downloaded but not installed, Settings now offers Ready to install instead of Check for updates.
+
 ## [0.25.1] - 2026-12-16
 
 ### Fixed

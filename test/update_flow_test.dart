@@ -313,6 +313,31 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'Settings: a downloaded update that is not installed offers to install it',
+      (tester) async {
+        final installer = FixedApkInstaller(const [InstallEvent.installing()]);
+        final (c, h) = await app(
+          check: FixedReleaseCheck(const UpdateAvailable(info)),
+          installer: installer,
+        );
+        await tester.pumpWidget(TippaniApp(controller: c, harness: h));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('Download'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+        await openSettingsGroup(tester, 'About and updates');
+        expect(find.text('Check for updates'), findsNothing);
+        await tester.tap(find.text('Ready to install'));
+        await tester.pumpAndSettle();
+        expect(installer.asked.length, 2, reason: 'pressing it installs again');
+      },
+    );
   });
 
   test('every install failure has a sentence', () {
