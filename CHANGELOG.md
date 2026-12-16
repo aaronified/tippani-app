@@ -17,6 +17,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Added
 
 - Listen plays from the book's page: Listen on a work's page starts or resumes the audiobook and shows the player, instead of opening the Audiobookshelf page first. The audiobook icon still opens that page, now the book's details. Continue, Browse and History open the work's page for a book that has one.
+- Book page from the player: a book icon beside the player's menu closes the player and opens the work the audiobook belongs to, while it keeps playing. If that page is already the one under the player, the player only closes. Shown only for a book linked to a work.
 - Bookmark clips on the book's page: clips not yet added show in the card with pending imports, with their time, chapter and first words, two at a time; pressing one opens the clip screen.
 - Tune a bookmark quote: a quote made from a clip still on the phone has Tune in its menu to change its words and time, with Save changes.
 - Pending imports on every work: a book, film or show with imports waiting for it shows how many, with a Review button.
