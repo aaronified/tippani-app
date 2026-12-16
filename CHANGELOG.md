@@ -11,6 +11,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
 - Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.
+- Audiobook bookmark: the player's bookmark mark stays lit across the whole bookmarked passage, also while the bookmark is still pending (not yet clipped or imported), instead of flashing for one second.
 
 ### Added
 

@@ -483,7 +483,9 @@ class ListenEngine(
     private fun isBookmarked(pos: Double): Boolean {
         if (bookmarkTimes.contains(floor(pos).toInt())) return true
         val item = book?.itemId ?: return false
-        return bookmarkRows.all().any { it.itemId == item && it.covers(pos) }
+        val before = store.settings.bookmarkWindowBeforeSeconds
+        val after = store.settings.bookmarkWindowAfterSeconds
+        return bookmarkRows.all().any { it.itemId == item && it.covers(pos, before, after) }
     }
 
     private fun sleepRemainingSeconds(b: PlayableBook, pos: Double): Int? {
