@@ -1,4 +1,5 @@
 import '../listen/mirror/edition_store.dart';
+import '../listen/portion/quote_audio.dart' show QuoteAudio;
 import '../sync/fingerprint.dart' show realmOfKind;
 import 'kind_fields.dart';
 import 'library_store.dart';
@@ -20,6 +21,7 @@ extension QuoteAsDraft on Quote {
     String? location,
     int? workId,
     KindFields? kindFields,
+    QuoteAudio? audio,
   }) => QuoteDraft(
     text: text ?? this.text,
     workId: workId ?? this.workId,
@@ -35,7 +37,7 @@ extension QuoteAsDraft on Quote {
     source: source,
     tags: tags ?? this.tags,
     boardId: boardId,
-    audio: audio,
+    audio: audio ?? this.audio,
     kindFields: kindFields ?? this.kindFields,
   );
 }

@@ -505,18 +505,12 @@ class Harness {
     );
     final bookmarkPipeline = BookmarkPipeline(
       player: player,
-      imports: importService,
+      library: library,
       absClient: abs.client,
-      capabilities: () => controller.check?.capabilities,
-      waiting: audioWaiting,
       moves: moveQueue,
-      workOf: library == null || editions == null
+      workIdOf: editions == null
           ? null
-          : (itemId) async {
-              final e = await editions.byRemote('abs', itemId);
-              final w = e == null ? null : await library.work(e.workId);
-              return w == null ? null : (title: w.title, author: w.creator);
-            },
+          : (itemId) async => (await editions.byRemote('abs', itemId))?.workId,
     );
     retryBookmarkMoves = bookmarkPipeline.retryMoves;
     final speechModels = SpeechModelManager(

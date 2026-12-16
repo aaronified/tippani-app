@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/library/models.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
@@ -10,14 +10,15 @@ import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/portion/portion.dart';
+import 'package:tippani/listen/portion/quote_audio.dart';
 import 'package:tippani/screens/listen/bookmark_portion_screen.dart';
 import 'package:tippani/screens/listen/bookmarks_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
-import '../support/fake_checks.dart';
 import '../support/fake_listen.dart';
+import '../support/memory_library.dart';
 
 /// The mockup's book: Chapter 2 begins at 1:08:14 (4094 s), the clip runs 1:07:32 to 1:09:32 and was pressed at 1:09:02.
 final chapters = bookChapters([
@@ -63,15 +64,16 @@ Map<String, Object?> row({
 
 void main() {
   late FakeListenBackend backend;
-  late FakeImports imports;
+  late MemoryLibrary library;
+  late Work work;
   late FakeAbs server;
   late ListenKit kit;
-  Capabilities? caps;
 
   Future<void> build({bool signedIn = true}) async {
     SharedPreferences.setMockInitialValues({});
     backend = FakeListenBackend();
-    imports = FakeImports();
+    library = MemoryLibrary();
+    work = await library.addWork(const WorkDraft(title: 'Sapiens'));
     server = FakeAbs();
     final abs = (await connectedAbs(
       server,
@@ -85,9 +87,9 @@ void main() {
       prefs: ListenPrefs(scope: PreferenceScope(), player: player),
       bookmarks: BookmarkPipeline(
         player: player,
-        imports: imports,
+        library: library,
+        workIdOf: (id) async => id == 'li-1' ? work.id : null,
         absClient: abs.client,
-        capabilities: () => caps,
       ),
     );
     await kit.prefs.load();
@@ -95,7 +97,6 @@ void main() {
   }
 
   setUp(() async {
-    caps = null;
     await build();
   });
 
@@ -288,27 +289,75 @@ void main() {
       expect(find.byKey(const Key('snap-start')), findsNothing);
     });
 
-    testWidgets('sending queues only the chosen words with the portion time', (
+    testWidgets(
+      'Add to annotations puts only the chosen words on the work and comes back',
+      (t) async {
+        await show(t, portionScreen(), [row()]);
+        await t.tap(find.byKey(const Key('sentence-2')));
+        await t.pump();
+        await t.tap(find.byKey(const Key('sentence-4')));
+        await t.pump();
+        await t.tap(find.text('Add to annotations'));
+        await t.pumpAndSettle();
+        final q = (await library.quotes(workId: work.id)).single;
+        expect(
+          q.text,
+          'Fiction has enabled us. We can weave common myths. Such myths give Sapiens the ability.',
+        );
+        expect(q.chapter, 'The Tree of Knowledge');
+        expect(q.audio!.start, 4100);
+        expect(find.byType(BookmarkPortionScreen), findsNothing);
+        expect(find.textContaining('Added to Sapiens'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a book that is not in the library says so and stays open', (
       t,
     ) async {
-      await show(t, portionScreen(), [row()]);
-      await t.tap(find.byKey(const Key('sentence-2')));
-      await t.pump();
-      await t.tap(find.byKey(const Key('sentence-4')));
-      await t.pump();
-      await t.tap(find.byKey(const Key('send-portion')));
+      await show(t, portionScreen(), [
+        {...row(), 'itemId': 'elsewhere'},
+      ]);
+      await t.tap(find.text('Add to annotations'));
       await t.pumpAndSettle();
-      expect(imports.queuedOnce.single.$1, 'bookmark-u1.md');
-      final md = imports.queuedOnce.single.$2;
-      expect(md, contains('## The Tree of Knowledge'));
-      expect(md, contains('1:08:20–1:09:05 · The Tree of Knowledge'));
-      expect(
-        md,
-        contains('Fiction has enabled us. We can weave common myths.'),
+      expect(await library.quotes(), isEmpty);
+      expect(find.byType(BookmarkPortionScreen), findsOneWidget);
+      expect(find.textContaining('not in your library yet'), findsOneWidget);
+    });
+
+    testWidgets('a quote made from the clip opens the screen to tune it', (
+      t,
+    ) async {
+      final q = await library.addQuote(
+        QuoteDraft(
+          workId: work.id,
+          text: 'Fiction has enabled us.',
+          audio: const QuoteAudio(start: 4100, end: 4145, itemId: 'li-1'),
+        ),
       );
-      expect(md, isNot(contains('Ants and bees')));
-      expect(md, isNot(contains('end of the first chapter')));
-      expect(find.byType(BookmarkPortionScreen), findsNothing);
+      await show(
+        t,
+        BookmarkPortionScreen(
+          kit: kit,
+          uuid: 'u1',
+          chapters: chapters,
+          quote: q,
+        ),
+        [row(state: 'queued')],
+      );
+      // it starts where the quote is, and the button changes the quote
+      expect(find.text('1:08:20–1:09:05'), findsOneWidget);
+      expect(find.text('Add to annotations'), findsNothing);
+      await t.tap(find.byKey(const Key('sentence-3')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('sentence-3')));
+      await t.pump();
+      await t.tap(find.text('Save changes'));
+      await t.pumpAndSettle();
+      final all = await library.quotes(workId: work.id);
+      expect(all, hasLength(1));
+      expect(all.single.id, q.id);
+      expect(all.single.text, 'We can weave common myths.');
+      expect(all.single.audio!.start, 4116);
     });
 
     testWidgets(
@@ -321,9 +370,12 @@ void main() {
         );
         expect(find.byKey(const Key('sentence-0')), findsNothing);
         expect(find.text('whole clip words'), findsOneWidget);
-        await t.tap(find.byKey(const Key('send-portion')));
+        await t.tap(find.byKey(const Key('add-portion')));
         await t.pumpAndSettle();
-        expect(imports.queuedOnce.single.$2, contains('whole clip words'));
+        expect(
+          (await library.quotes(workId: work.id)).single.text,
+          'whole clip words',
+        );
       },
     );
 
@@ -336,15 +388,17 @@ void main() {
       expect(find.textContaining('Filed under'), findsNothing);
     });
 
-    testWidgets('a quote already sent shows no Send', (t) async {
+    testWidgets('a quote already sent to Pending imports shows no Add', (
+      t,
+    ) async {
       await show(t, portionScreen(), [row(state: 'queued')]);
-      expect(find.byKey(const Key('send-portion')), findsNothing);
+      expect(find.byKey(const Key('add-portion')), findsNothing);
       expect(find.textContaining('Already in Pending imports'), findsOneWidget);
     });
 
-    testWidgets('Send is never greyed', (t) async {
+    testWidgets('Add is never greyed', (t) async {
       await show(t, portionScreen(), [row()]);
-      final b = t.widget<FilledButton>(find.byKey(const Key('send-portion')));
+      final b = t.widget<FilledButton>(find.byKey(const Key('add-portion')));
       expect(b.onPressed, isNotNull);
     });
   });
@@ -354,18 +408,25 @@ void main() {
       t,
     ) async {
       await show(t, BookmarksScreen(kit: kit), [row()]);
-      expect(find.text('Choose the portion, then send it'), findsOneWidget);
+      expect(find.text('Choose the portion, then add it'), findsOneWidget);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
       expect(find.byType(BookmarkPortionScreen), findsOneWidget);
     });
 
-    testWidgets('an old row has no portion line and is not a link', (t) async {
+    testWidgets('an old row has no portion line and opens to be added whole', (
+      t,
+    ) async {
       await show(t, BookmarksScreen(kit: kit), [row(bounds: false)]);
-      expect(find.text('Choose the portion, then send it'), findsNothing);
+      expect(find.text('Choose the portion, then add it'), findsNothing);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
-      expect(find.byType(BookmarkPortionScreen), findsNothing);
+      await t.tap(find.text('Add to annotations'));
+      await t.pumpAndSettle();
+      expect(
+        (await library.quotes(workId: work.id)).single.text,
+        'whole clip words',
+      );
     });
 
     testWidgets('a chosen portion is shown on its card', (t) async {
@@ -376,7 +437,7 @@ void main() {
     });
   });
 
-  group('sending a portion', () {
+  group('adding a portion', () {
     BookmarkClip clip([Map<String, Object?>? r]) =>
         BookmarkClip.fromMap(r ?? row())!;
 
@@ -389,7 +450,7 @@ void main() {
     ) async {
       await seed(t);
       server.bookmarks[4142] = {'time': 4142, 'title': 'old'};
-      final r = await kit.bookmarks!.sendPortion(
+      final r = await kit.bookmarks!.addPortion(
         clip(),
         const Portion(4100, 4145),
         chapters: chapters,
@@ -408,7 +469,7 @@ void main() {
 
     testWidgets('the new bookmark is titled with the chosen words', (t) async {
       await seed(t);
-      await kit.bookmarks!.sendPortion(
+      await kit.bookmarks!.addPortion(
         clip(),
         const Portion(4100, 4145),
         chapters: chapters,
@@ -424,7 +485,7 @@ void main() {
     ) async {
       await seed(t);
       server.bookmarks[4142] = {'time': 4142, 'title': 'old'};
-      final r = await kit.bookmarks!.sendPortion(
+      final r = await kit.bookmarks!.addPortion(
         clip(),
         const Portion(4142.9, 4160),
         chapters: chapters,
@@ -437,7 +498,7 @@ void main() {
       t,
     ) async {
       await seed(t);
-      final r = await kit.bookmarks!.sendPortion(
+      final r = await kit.bookmarks!.addPortion(
         clip(row(synced: false)),
         const Portion(4100, 4145),
         chapters: chapters,
@@ -445,7 +506,7 @@ void main() {
       expect(r.bookmark, BookmarkMove.notSent);
       expect(server.bookmarks, isEmpty);
       // the quote still went
-      expect(imports.queuedOnce, hasLength(1));
+      expect(await library.quotes(workId: work.id), hasLength(1));
     });
 
     testWidgets(
@@ -453,82 +514,17 @@ void main() {
       (t) async {
         await build(signedIn: false);
         await seed(t);
-        final r = await kit.bookmarks!.sendPortion(
+        final r = await kit.bookmarks!.addPortion(
           clip(),
           const Portion(4100, 4145),
           chapters: chapters,
         );
         expect(r.bookmark, BookmarkMove.noClient);
-        expect(imports.queuedOnce, hasLength(1));
+        expect(await library.quotes(workId: work.id), hasLength(1));
         final set = backend.calls.where((c) => c.$1 == 'setPortion').single;
         expect(set.$2!.containsKey('moved'), isFalse);
       },
     );
-
-    testWidgets('old server: text only, no audio fields', (t) async {
-      await seed(t);
-      final r = await kit.bookmarks!.sendPortion(
-        clip(),
-        const Portion(4100, 4145),
-        chapters: chapters,
-      );
-      expect(r.audio, isNull);
-      final md = imports.queuedOnce.single.$2;
-      expect(md, contains('## The Tree of Knowledge'));
-      expect(
-        md,
-        contains('- location: 1:08:20–1:09:05 · The Tree of Knowledge'),
-      );
-    });
-
-    testWidgets('new server: the audio fields come with the start chapter', (
-      t,
-    ) async {
-      caps = const Capabilities(
-        version: '3.15',
-        apiRevision: 9,
-        minClientRevision: 1,
-        features: {'quote-audio-time'},
-      );
-      await seed(t);
-      final r = await kit.bookmarks!.sendPortion(
-        clip(),
-        const Portion(4060, 4140),
-        chapters: chapters,
-      );
-      expect(r.audio!.toJson(), {
-        'start': 4060.0,
-        'end': 4140.0,
-        'item_id': 'li-1',
-        'chapter': {'index': 0, 'title': 'An Animal of No Significance'},
-        'end_chapter': {'index': 1, 'title': 'The Tree of Knowledge'},
-      });
-    });
-
-    testWidgets(
-      'a quote that crosses a chapter names the end chapter in words',
-      (t) async {
-        await seed(t);
-        await kit.bookmarks!.sendPortion(
-          clip(),
-          const Portion(4060, 4140),
-          chapters: chapters,
-        );
-        final md = imports.queuedOnce.single.$2;
-        expect(md, contains('## An Animal of No Significance'));
-        expect(md, contains('ends in The Tree of Knowledge'));
-      },
-    );
-
-    testWidgets('a clip that knows its place is no longer queued on its own', (
-      t,
-    ) async {
-      await seed(t, [row(), row(uuid: 'old', bounds: false, sentences: false)]);
-      final n = await kit.bookmarks!.sendTranscribed();
-      // only the old row, which cannot choose a portion, goes the old way
-      expect(n, 1);
-      expect(imports.queuedOnce.single.$1, 'bookmark-old.md');
-    });
 
     test('a title is cut at a word', () {
       expect(BookmarkPipeline.bookmarkTitle('Short words'), 'Short words');

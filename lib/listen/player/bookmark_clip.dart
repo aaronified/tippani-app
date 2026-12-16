@@ -1,7 +1,7 @@
 /// An audiobook bookmark as the native side keeps it: the moment, its clip, and how far its words have got.
 library;
 
-/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (sent to Pending imports) -> titled (the
+/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports before ADR-0113) -> titled (the
 /// Audiobookshelf bookmark carries an excerpt).
 enum BookmarkStage { pending, clipped, transcribed, queued, titled }
 
@@ -135,6 +135,14 @@ class BookmarkClip {
       to = from + 1;
     }
     return seconds >= from && seconds < to;
+  }
+
+  /// Whether the audio time [start] in the book [itemId] lies in this clip: how a quote made from a bookmark is found
+  /// again (ADR-0113). It is the whole clip and not the portion, so tuning moves the portion without losing the link.
+  bool holdsAudio(String itemId, double start) {
+    final from = clipStart, len = clipSeconds;
+    if (itemId != this.itemId || from == null || len == null) return false;
+    return start >= from - 0.5 && start <= from + len + 0.5;
   }
 
   bool get waitingForWords =>
