@@ -380,7 +380,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | Where | What |
 |---|---|
 | `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
-| `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into Pending imports |
+| `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into the annotations |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
 | `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
@@ -396,5 +396,5 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Server > Audiobookshelf |
 | Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
 | Downloads wait | Wi-Fi only is on (the default) and the network is metered |
-| Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the Pending imports row says which |
+| Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the work page's bookmarks card says which |
 | No notification | The notification permission was refused; playback and Android Auto still work |

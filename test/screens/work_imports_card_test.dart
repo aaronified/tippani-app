@@ -19,17 +19,34 @@ class _Picker implements BackupPicker {
   Future<PickedFile?> pick() async => null;
 }
 
-/// A work's page tells the reader when imported quotes are waiting, above its quotes, and says nothing when none are.
+/// A work's page tells the reader when imported quotes are waiting for it, above its quotes, and says nothing when none are.
 void main() {
   Future<int> open(WidgetTester t, int pending, List<String> opened) async {
     final lib = MemoryLibrary();
     final w = await lib.addWork(const WorkDraft(title: 'Walden'));
+    await lib.setWorkServerId(w.id, 7);
     await lib.addQuote(QuoteDraft(text: 'Simplify, simplify.', workId: w.id));
     final imports = FakeImports()
       ..staging = Staging(
         pending: pending,
         batches: const [],
-        works: const [],
+        works: [
+          if (pending > 0)
+            StagedWork(
+              id: 1,
+              batchId: 1,
+              kind: 'book',
+              title: 'Walden',
+              author: '',
+              year: 0,
+              quotes: pending,
+              targetId: 7,
+              targetTitle: 'Walden',
+              targetYear: 0,
+              ambiguous: false,
+              pinned: false,
+            ),
+        ],
         quotes: const [],
         total: pending,
       );
@@ -54,7 +71,7 @@ void main() {
   testWidgets('imports waiting are linked above the quotes', (t) async {
     final opened = <String>[];
     await open(t, 3, opened);
-    final card = find.textContaining('3 imported quotes');
+    final card = find.textContaining('3 pending imports for this work');
     expect(card, findsOneWidget);
     expect(
       t.getTopLeft(card).dy,
@@ -68,6 +85,6 @@ void main() {
     t,
   ) async {
     await open(t, 0, []);
-    expect(find.textContaining('imported quote'), findsNothing);
+    expect(find.textContaining('pending import'), findsNothing);
   });
 }

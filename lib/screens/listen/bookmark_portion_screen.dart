@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../library/models.dart' show Quote;
 import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
 import '../../listen/player/bookmark_pipeline.dart';
@@ -20,13 +21,15 @@ String gapLabel(double seconds) {
 
 /// The clip screen of one bookmark: where the clip lies in the book, the two handles that choose the portion, the
 /// sentences when the engine gave times, and the card that says which chapter and time the quote will be filed under
-/// (ADR-0049, ADR-0055). Nothing here locks the screen: Send closes it at once and the work goes on behind (ADR-0041).
+/// (ADR-0049, ADR-0055). Add to annotations puts the quote on its work and closes the screen (ADR-0113). Given a
+/// [quote] it is the same screen in edit mode: the handles start where the quote's audio is and Save changes tunes it.
 class BookmarkPortionScreen extends StatefulWidget {
   const BookmarkPortionScreen({
     super.key,
     required this.kit,
     required this.uuid,
     this.chapters,
+    this.quote,
   });
 
   final ListenKit kit;
@@ -34,6 +37,9 @@ class BookmarkPortionScreen extends StatefulWidget {
 
   /// The book's chapters when the caller already has them (a test); otherwise read from the player or the server.
   final List<BookChapter>? chapters;
+
+  /// The quote made from this clip, when the screen is opened to tune it; null when it is opened to add the clip.
+  final Quote? quote;
 
   @override
   State<BookmarkPortionScreen> createState() => _BookmarkPortionScreenState();
@@ -54,6 +60,12 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   bool _listening = false;
   Timer? _listenTimer;
 
+  /// An add or a save is on its way; the button waits for it so one press makes one quote.
+  bool _working = false;
+
+  /// Whether a quote made from this clip is already in the annotations (found when the clip is opened).
+  bool _inAnnotations = false;
+
   BookmarkClip? get _row {
     for (final b in widget.kit.player.bookmarks) {
       if (b.uuid == widget.uuid) return b;
@@ -64,7 +76,18 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   @override
   void initState() {
     super.initState();
+    final a = widget.quote?.audio;
+    if (a != null) _portion = Portion(a.start, a.end ?? a.start + 1);
     unawaited(_loadChapters());
+    unawaited(_findQuote());
+  }
+
+  Future<void> _findQuote() async {
+    final b = _row;
+    final pipeline = widget.kit.bookmarks;
+    if (b == null || pipeline == null || widget.quote != null) return;
+    final q = await pipeline.quoteOf(b);
+    if (q != null && mounted) setState(() => _inAnnotations = true);
   }
 
   @override
@@ -215,34 +238,52 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     }
   }
 
-  void _send(BookmarkClip b, Portion p) {
+  /// Adds the clip to the work's annotations (or saves the tuning of its quote) and closes the screen, so the reader
+  /// lands on the page where the quote is.
+  Future<void> _add(BookmarkClip b, Portion? p) async {
     final pipeline = widget.kit.bookmarks;
-    if (pipeline == null) return;
+    if (pipeline == null || _working) return;
     final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
     final tr = context.tr;
-    final chapters = _chapters;
-    Navigator.of(context).pop();
-    unawaited(() async {
-      try {
-        final r = await pipeline.sendPortion(b, p, chapters: chapters);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              r.bookmark == BookmarkMove.moved
-                  ? tr('app.listen.portion_moved', {'time': clock(p.start)})
-                  : r.bookmark == BookmarkMove.failed ||
-                        r.bookmark == BookmarkMove.noClient
-                  ? tr('app.listen.portion_not_moved')
-                  : tr('app.listen.portion_sent'),
-            ),
+    final title = b.bookTitle.isEmpty ? b.itemId : b.bookTitle;
+    setState(() => _working = true);
+    try {
+      final q = widget.quote;
+      String say;
+      if (q != null) {
+        await pipeline.updatePortion(b, q, p!, chapters: _chapters);
+        say = tr('app.listen.portion_updated');
+      } else if (p == null) {
+        await pipeline.addWhole(b);
+        say = tr('app.listen.portion_added', {'title': title});
+      } else {
+        final r = await pipeline.addPortion(b, p, chapters: _chapters);
+        say = switch (r.bookmark) {
+          BookmarkMove.moved => tr('app.listen.portion_moved', {
+            'title': title,
+            'time': clock(p.start),
+          }),
+          BookmarkMove.failed || BookmarkMove.noClient => tr(
+            'app.listen.portion_not_moved',
+            {'title': title},
           ),
-        );
-      } on Object {
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr('app.listen.portion_failed'))),
-        );
+          _ => tr('app.listen.portion_added', {'title': title}),
+        };
       }
-    }());
+      messenger.showSnackBar(SnackBar(content: Text(say)));
+      if (mounted) nav.pop(true);
+    } on NoWorkForBookmark {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('app.listen.portion_no_work'))),
+      );
+      if (mounted) setState(() => _working = false);
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('app.listen.portion_failed'))),
+      );
+      if (mounted) setState(() => _working = false);
+    }
   }
 
   @override
@@ -252,6 +293,9 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       builder: (context, _) {
         final b = _row;
         final span = b == null ? null : ClipSpan.of(b);
+        if (b != null && span == null && b.hasWords) {
+          return _wholeBody(context, b);
+        }
         if (b == null || span == null) {
           return Scaffold(
             appBar: ShellAppBar(
@@ -276,8 +320,11 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       _keys = [for (var i = 0; i < sentences.length; i++) GlobalKey()];
     }
     final range = coveredRange(p, sentences);
+    final editing = widget.quote != null;
+    // a clip already added is locked, except to the tuning of its own quote
     final queued =
-        b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled;
+        !editing &&
+        (b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled);
     final crosses = filing.crosses;
     final startLabel = filing.start?.label;
     final height = MediaQuery.sizeOf(context).height;
@@ -594,15 +641,81 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: queued
                   ? Text(
+                      context.tr(
+                        _inAnnotations
+                            ? 'app.listen.portion_in_annotations'
+                            : 'app.listen.portion_in_queue',
+                      ),
+                      style: text.bodyMedium,
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        key: Key(editing ? 'save-portion' : 'add-portion'),
+                        onPressed: _working ? null : () => _add(b, p),
+                        child: Text(
+                          context.tr(
+                            editing
+                                ? 'app.listen.portion_update'
+                                : 'app.listen.portion_add',
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A clip made before the portion screen: it does not know where it lies, so there is nothing to tune. It can still
+  /// be added whole, filed at the second it was pressed.
+  Widget _wholeBody(BuildContext context, BookmarkClip b) {
+    final text = Theme.of(context).textTheme;
+    final added =
+        b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled;
+    return Scaffold(
+      appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                    style: text.titleMedium,
+                  ),
+                  Text(
+                    context.tr('app.listen.portion_pressed', {
+                      'time': clock(b.position),
+                    }),
+                    style: text.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(b.transcript),
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: added
+                  ? Text(
                       context.tr('app.listen.portion_in_queue'),
                       style: text.bodyMedium,
                     )
                   : Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton(
-                        key: const Key('send-portion'),
-                        onPressed: () => _send(b, p),
-                        child: Text(context.tr('app.listen.portion_send')),
+                        key: const Key('add-portion'),
+                        onPressed: _working ? null : () => _add(b, null),
+                        child: Text(context.tr('app.listen.portion_add')),
                       ),
                     ),
             ),

@@ -13,7 +13,6 @@ import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
 import 'duplicates_tab.dart';
 import 'series_tab.dart';
-import 'listen/bookmarks_waiting_row.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
@@ -206,18 +205,6 @@ class _ImportsTabState extends State<ImportsTab> {
     s.showSnackBar(SnackBar(content: Text(m)));
   }
 
-  /// Bookmarks were just queued as imports: read how many are waiting, so the card for them appears.
-  Future<void> _refreshPending() async {
-    final svc = widget.imports;
-    if (svc == null || !svc.available) return;
-    try {
-      final s = await svc.staged(limit: 1);
-      if (mounted) widget.onPending(s.pending);
-    } on Object {
-      // the count is read again the next time the tab opens
-    }
-  }
-
   Future<ImportFile?> _pick({List<String>? extensions}) async {
     try {
       return await widget.picker.pick(extensions: extensions);
@@ -295,9 +282,6 @@ class _ImportsTabState extends State<ImportsTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        // Audiobook bookmarks wait for their words here, whether or not anything is queued to okay: the way
-        // into Pending imports only shows when there are quotes to okay, and a bookmark has none until it has words.
-        BookmarksWaitingRow(onQueued: _refreshPending),
         if (_server && pending > 0)
           SurfaceCard(
             color: scheme.primaryContainer,
