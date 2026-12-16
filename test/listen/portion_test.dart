@@ -207,6 +207,95 @@ void main() {
     });
   });
 
+  group('the words and the voices of a row', () {
+    Map<String, Object?> spoken({Object? names}) => {
+      'uuid': 'u',
+      'clipStartSeconds': 100.0,
+      'clipSeconds': 60.0,
+      'transcript': 'Call me. So was I.',
+      'sentences': [
+        {
+          'text': 'Call me.',
+          'start': 1.0,
+          'end': 2.0,
+          'speaker': 'S1',
+          'cutStart': true,
+          'cutEnd': false,
+          'words': [
+            {
+              'text': 'Call',
+              'start': 1.0,
+              'end': 1.4,
+              'estimated': false,
+              'speaker': 'S1',
+            },
+            {
+              'text': 'me.',
+              'start': 1.5,
+              'end': 2,
+              'estimated': true,
+              'speaker': null,
+            },
+            {'text': 'no times'},
+          ],
+        },
+        {'text': 'So was I.', 'start': 3.0, 'end': 4.0, 'speaker': 'S2'},
+      ],
+      'speakerNames': ?names,
+    };
+
+    test('every word is read with its times, whether they were measured, '
+        'and who says it', () {
+      final b = BookmarkClip.fromMap(spoken())!;
+      final first = b.sentences.first;
+      expect(first.words.map((w) => w.text), ['Call', 'me.']);
+      expect(first.words[0].start, 1.0);
+      expect(first.words[0].end, 1.4);
+      expect(first.words[0].estimated, isFalse);
+      expect(first.words[0].speaker, 'S1');
+      expect(first.words[1].end, 2.0);
+      expect(first.words[1].estimated, isTrue);
+      expect(first.words[1].speaker, isNull);
+      expect(first.speaker, 'S1');
+      expect(first.cutStart, isTrue);
+      expect(first.cutEnd, isFalse);
+      expect(b.sentences[1].words, isEmpty);
+      expect(b.speakers, ['S1', 'S2']);
+    });
+
+    test('a voice is called by its id until the reader names it', () {
+      final plain = BookmarkClip.fromMap(spoken())!;
+      expect(plain.speakerLabel('S1'), 'S1');
+      expect(plain.speakerLabel(null), isNull);
+      expect(sentencesOf(plain).map((s) => s.speaker), ['S1', 'S2']);
+      final named = BookmarkClip.fromMap(
+        spoken(names: {'S2': 'Queequeg', 'S1': ' ', 7: 'junk'}),
+      )!;
+      expect(named.speakerLabel('S2'), 'Queequeg');
+      expect(named.speakerLabel('S1'), 'S1');
+      expect(sentencesOf(named).map((s) => s.speaker), ['S1', 'Queequeg']);
+    });
+
+    test('a row from before words were kept has sentences, no words and '
+        'no voices', () {
+      final b = BookmarkClip.fromMap({
+        'uuid': 'u',
+        'clipStartSeconds': 100.0,
+        'clipSeconds': 60.0,
+        'transcript': 'One.',
+        'sentences': [
+          {'text': 'One.', 'start': 1.5, 'end': 3},
+        ],
+      })!;
+      expect(b.sentences.single.words, isEmpty);
+      expect(b.sentences.single.speaker, isNull);
+      expect(b.sentences.single.cutStart, isFalse);
+      expect(b.speakerNames, isEmpty);
+      expect(b.speakers, isEmpty);
+      expect(sentencesOf(b).single.speaker, isNull);
+    });
+  });
+
   group('how a gap reads', () {
     test('seconds under a minute, a clock after', () {
       expect(gapLabel(42), '42 s');

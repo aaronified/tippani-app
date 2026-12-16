@@ -215,6 +215,31 @@ void main() {
       },
     );
 
+    testWidgets('a sentence says who speaks it: the voice, or the name the '
+        'reader gave it; a clip with no voices says nothing', (t) async {
+      final voiced = {
+        ...row(),
+        'sentences': [
+          {'text': 'Call me Ishmael.', 'start': 31, 'end': 42, 'speaker': 'S1'},
+          {'text': 'So was I.', 'start': 42, 'end': 48, 'speaker': 'S2'},
+          {'text': 'Nobody knows who.', 'start': 48, 'end': 64},
+        ],
+        'speakerNames': {'S2': 'Queequeg'},
+      };
+      await show(t, portionScreen(), [voiced]);
+      Finder inTile(int i, Pattern p) => find.descendant(
+        of: find.byKey(Key('sentence-$i')),
+        matching: find.textContaining(p),
+      );
+      expect(inTile(0, '· S1'), findsOneWidget);
+      expect(inTile(1, '· Queequeg'), findsOneWidget);
+      expect(inTile(2, '·'), findsNothing);
+      // and the name is kept through the player
+      await kit.player.setSpeakerName('u1', 'S1', 'Ishmael');
+      final set = backend.calls.where((c) => c.$1 == 'setSpeakerName').single;
+      expect(set.$2, {'uuid': 'u1', 'speaker': 'S1', 'name': 'Ishmael'});
+    });
+
     testWidgets('one tap moves the start to the chapter line', (t) async {
       await show(t, portionScreen(), [row()]);
       await t.ensureVisible(find.byKey(const Key('snap-start')));

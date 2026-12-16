@@ -1,4 +1,4 @@
-# ADR-0112: A bookmark is added to the annotations on the phone, and tuned again from its quote
+# ADR-0113: A bookmark is added to the annotations on the phone, and tuned again from its quote
 
 - **Status:** Accepted. The owner approved the mockup. Supersedes item 6 of [ADR-0057](ADR-0057-A-Bookmark-Quote-Keeps-Its-Audio-Time-On-The-Phone-And-Plays-From-Here.md) (the phone keeping the audio time of a quote waiting in Pending imports) and the sending step of [ADR-0055](ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md) and [ADR-0035](ADR-0035-A-Waiting-Quotes-Words-Are-Edited-On-Its-Own-Door-And-A-Bookmark-Is-Queued-As-One-File.md) (one Markdown file per bookmark). The words, the portion and the Audiobookshelf move are unchanged.
 

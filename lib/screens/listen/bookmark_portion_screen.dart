@@ -21,7 +21,7 @@ String gapLabel(double seconds) {
 
 /// The clip screen of one bookmark: where the clip lies in the book, the two handles that choose the portion, the
 /// sentences when the engine gave times, and the card that says which chapter and time the quote will be filed under
-/// (ADR-0049, ADR-0055). Add to annotations puts the quote on its work and closes the screen (ADR-0112). Given a
+/// (ADR-0049, ADR-0055). Add to annotations puts the quote on its work and closes the screen (ADR-0113). Given a
 /// [quote] it is the same screen in edit mode: the handles start where the quote's audio is and Save changes tunes it.
 class BookmarkPortionScreen extends StatefulWidget {
   const BookmarkPortionScreen({
@@ -583,7 +583,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                               )
                             : _SentenceTile(
                                 key: Key('sentence-$i'),
-                                time: clock(sentences[i].start),
+                                time: [
+                                  clock(sentences[i].start),
+                                  ?sentences[i].speaker,
+                                ].join(' · '),
                                 words: sentences[i].text,
                                 selected:
                                     range != null &&

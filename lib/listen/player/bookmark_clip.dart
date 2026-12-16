@@ -1,16 +1,54 @@
 /// An audiobook bookmark as the native side keeps it: the moment, its clip, and how far its words have got.
 library;
 
-/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports before ADR-0112) -> titled (the
+/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports before ADR-0113) -> titled (the
 /// Audiobookshelf bookmark carries an excerpt).
 enum BookmarkStage { pending, clipped, transcribed, queued, titled }
 
-/// One sentence of a clip with the seconds it starts and ends, counted from the start of the clip.
-class ClipSentence {
-  const ClipSentence(this.text, this.start, this.end);
+/// One word of a clip with the seconds it starts and ends, counted from the start of the clip.
+class ClipWord {
+  const ClipWord(
+    this.text,
+    this.start,
+    this.end, {
+    this.estimated = false,
+    this.speaker,
+  });
 
   final String text;
   final double start, end;
+
+  /// True when the engine gave no time for this word and it was worked out from the sentence's; false when the engine
+  /// measured it.
+  final bool estimated;
+
+  /// The voice that says it ("S1", "S2"), or null when the voices were not told apart.
+  final String? speaker;
+}
+
+/// One sentence of a clip with the seconds it starts and ends, counted from the start of the clip.
+class ClipSentence {
+  const ClipSentence(
+    this.text,
+    this.start,
+    this.end, {
+    this.words = const [],
+    this.speaker,
+    this.cutStart = false,
+    this.cutEnd = false,
+  });
+
+  final String text;
+  final double start, end;
+
+  /// The sentence's words with their times; empty on a row transcribed before words were kept.
+  final List<ClipWord> words;
+
+  /// The voice that says most of it ("S1", "S2"), or null when the voices were not told apart.
+  final String? speaker;
+
+  /// The clip began in the middle of this sentence, or ended before it did.
+  final bool cutStart, cutEnd;
 }
 
 class BookmarkClip {
@@ -33,6 +71,7 @@ class BookmarkClip {
     this.clipStart,
     this.clipSeconds,
     this.sentences = const [],
+    this.speakerNames = const {},
     this.portionStart,
     this.portionEnd,
   });
@@ -53,6 +92,26 @@ class BookmarkClip {
 
   /// The sentences of the whole clip with their times; empty when the engine gave none.
   final List<ClipSentence> sentences;
+
+  /// The names the reader gave the clip's voices, by speaker id ("S1"). The engine never names anyone.
+  final Map<String, String> speakerNames;
+
+  /// What to call [speaker]: the name the reader gave, else the id itself; null for no speaker.
+  String? speakerLabel(String? speaker) {
+    if (speaker == null || speaker.isEmpty) return null;
+    final name = speakerNames[speaker]?.trim() ?? '';
+    return name.isEmpty ? speaker : name;
+  }
+
+  /// The clip's voices in the order they first speak; empty when the voices were not told apart.
+  List<String> get speakers => [
+    ...{
+      for (final s in sentences) ...[
+        ?s.speaker,
+        for (final w in s.words) ?w.speaker,
+      ],
+    },
+  ];
 
   /// The portion the reader chose, in seconds in the whole book; null until they have.
   final double? portionStart, portionEnd;
@@ -79,7 +138,7 @@ class BookmarkClip {
   }
 
   /// Whether the audio time [start] in the book [itemId] lies in this clip: how a quote made from a bookmark is found
-  /// again (ADR-0112). It is the whole clip and not the portion, so tuning moves the portion without losing the link.
+  /// again (ADR-0113). It is the whole clip and not the portion, so tuning moves the portion without losing the link.
   bool holdsAudio(String itemId, double start) {
     final from = clipStart, len = clipSeconds;
     if (itemId != this.itemId || from == null || len == null) return false;
@@ -92,6 +151,20 @@ class BookmarkClip {
 
   static String _s(Object? v) => v == null ? '' : '$v';
   static double? _n(Object? v) => v is num ? v.toDouble() : null;
+  static String? _id(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+  static List<ClipWord> _words(Object? raw) => [
+    if (raw is List)
+      for (final w in raw)
+        if (w is Map && w['start'] is num && w['end'] is num)
+          ClipWord(
+            _s(w['text']),
+            (w['start'] as num).toDouble(),
+            (w['end'] as num).toDouble(),
+            estimated: w['estimated'] == true,
+            speaker: _id(w['speaker']),
+          ),
+  ];
 
   static BookmarkClip? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -135,8 +208,18 @@ class BookmarkClip {
                 _s(m['text']),
                 (m['start'] as num).toDouble(),
                 (m['end'] as num).toDouble(),
+                words: _words(m['words']),
+                speaker: _id(m['speaker']),
+                cutStart: m['cutStart'] == true,
+                cutEnd: m['cutEnd'] == true,
               ),
       ],
+      speakerNames: {
+        if (raw['speakerNames'] is Map)
+          for (final e in (raw['speakerNames'] as Map).entries)
+            if (e.key is String && e.value is String)
+              e.key as String: e.value as String,
+      },
       portionStart: _n(raw['portionStart']),
       portionEnd: _n(raw['portionEnd']),
     );
