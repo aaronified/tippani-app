@@ -71,6 +71,11 @@ data class ListenSettings(
     val disableAutoRewind: Boolean = false,
     val disableFade: Boolean = false,
     val chapterTrack: Boolean = false,
+    /// Android Auto: the buttons in its back and forward slots (back, forward, speed or bookmark), and what its seek bar
+    /// follows ("chapter" or "book").
+    val carBack: String = "back",
+    val carForward: String = "bookmark",
+    val carSeek: String = "chapter",
     /// Downloads wait for an unmetered network.
     val wifiOnly: Boolean = true,
     /// A download that would take all downloads above this many bytes is refused. 0 or less: no ceiling.
@@ -95,6 +100,7 @@ data class ListenSettings(
         .put("jumpBackSeconds", jumpBackSeconds).put("jumpForwardSeconds", jumpForwardSeconds)
         .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
         .put("chapterTrack", chapterTrack)
+        .put("carBack", carBack).put("carForward", carForward).put("carSeek", carSeek)
         .put("wifiOnly", wifiOnly).put("storageCeilingBytes", storageCeilingBytes)
         .put("deleteAfterFinishing", deleteAfterFinishing).put("widgetMonochrome", widgetMonochrome)
 
@@ -107,6 +113,9 @@ data class ListenSettings(
                 disableAutoRewind = j.optBoolean("disableAutoRewind", d.disableAutoRewind),
                 disableFade = j.optBoolean("disableFade", d.disableFade),
                 chapterTrack = j.optBoolean("chapterTrack", d.chapterTrack),
+                carBack = j.optString("carBack", d.carBack),
+                carForward = j.optString("carForward", d.carForward),
+                carSeek = j.optString("carSeek", d.carSeek),
                 wifiOnly = j.optBoolean("wifiOnly", d.wifiOnly),
                 storageCeilingBytes = j.optLong("storageCeilingBytes", d.storageCeilingBytes),
                 deleteAfterFinishing = j.optBoolean("deleteAfterFinishing", d.deleteAfterFinishing),

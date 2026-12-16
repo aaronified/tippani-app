@@ -7,8 +7,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The player's bars show how far in you are: the whole-book bar looked empty at chapter 18 because the played stretch was drawn with no height. The chapter bar and the mini player's bar had the same fault.
+
 ### Added
 
+- Android Auto buttons and seek bar are your choice: Settings > Audiobookshelf > Listening > Android Auto sets the left and right buttons (Jump back, Jump forward, Speed or Bookmark; choosing the other side's swaps them) and whether the seek bar follows the chapter or the whole book.
 - Series order: Sort has a Series order, which puts each series in its numbered order. A series can be merged into another from its heading, and Set one field on a selection has Series and Series #.
 - Years before 1000 and BCE: the year on a work is typed as digits with CE or BCE beside them, and shown as, say, 400 BCE.
 

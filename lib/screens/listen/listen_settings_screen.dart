@@ -45,6 +45,45 @@ class ListenSettingsScreen extends StatelessWidget {
               value: p.disableFade,
               onChanged: p.setDisableFade,
             ),
+            _Heading(context.tr('app.listen.car_heading')),
+            _Choice(
+              key: const ValueKey('car-back'),
+              title: context.tr('app.listen.car_back'),
+              value: p.carBack,
+              values: ListenPrefs.carButtons,
+              label: (v) => context.tr('app.listen.car_btn_$v'),
+              onChanged: p.setCarBack,
+            ),
+            _Choice(
+              key: const ValueKey('car-forward'),
+              title: context.tr('app.listen.car_forward'),
+              value: p.carForward,
+              values: ListenPrefs.carButtons,
+              label: (v) => context.tr('app.listen.car_btn_$v'),
+              onChanged: p.setCarForward,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                context.tr('app.listen.car_note'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            _Choice(
+              key: const ValueKey('car-seek'),
+              title: context.tr('app.listen.car_seek'),
+              value: p.carSeek,
+              values: const ['chapter', 'book'],
+              label: (v) => context.tr('app.listen.car_seek_$v'),
+              onChanged: p.setCarSeek,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                context.tr('app.listen.car_seek_note'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
             _Heading(context.tr('app.listen.settings_bookmarks')),
             _Window(
               title: context.tr('app.listen.window_before'),
@@ -134,6 +173,38 @@ class _Heading extends StatelessWidget {
       text,
       style: Theme.of(context).textTheme.titleSmall
           ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.values,
+    required this.label,
+    required this.onChanged,
+  });
+  final String title, value;
+  final List<String> values;
+  final String Function(String) label;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    trailing: DropdownButton<String>(
+      icon: const Icon(Ti.chevronDown),
+      value: values.contains(value) ? value : values.first,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final v in values)
+          DropdownMenuItem(value: v, child: Text(label(v))),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
     ),
   );
 }
