@@ -12,6 +12,7 @@ import '../../listen/mirror/edition_store.dart';
 import '../../listen/player/download_state.dart';
 import '../../theme/tabler.dart';
 import 'abs_book_screen.dart';
+import 'play_item.dart';
 import '../../theme/icon_sizes.dart';
 import '../../koreader/open_in_koreader.dart';
 import '../../tools/koreader_service.dart';
@@ -482,7 +483,7 @@ class WorkPlayButton extends StatelessWidget {
           return FloatingActionButton.extended(
             key: const ValueKey('work-play'),
             heroTag: 'work-play',
-            onPressed: () => _openBook(context, kit, e),
+            onPressed: () => playItem(context, kit, e.remoteId),
             icon: const Icon(Ti.headphones),
             label: Text(context.tr('app.listen.edition_listen')),
           );

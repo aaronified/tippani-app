@@ -4,9 +4,8 @@ import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
-import 'abs_book_screen.dart';
 import 'abs_cover.dart';
-import 'player_screen.dart';
+import 'play_item.dart';
 import 'progress_actions.dart';
 import '../../theme/tabler.dart';
 
@@ -100,13 +99,7 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     );
     if (choice == null || !context.mounted) return;
     if (choice == 'resume') {
-      await widget.kit.player.play(
-        itemId: b.id,
-        title: b.title,
-        author: b.author,
-        coverUrl: c.coverUri(b.id, width: 600, stamp: b.updatedAt).toString(),
-      );
-      if (context.mounted) await openPlayer(context, widget.kit);
+      await playItem(context, widget.kit, b.id, known: b);
       return;
     }
     final done = await runProgressAction(
@@ -155,12 +148,7 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onLongPress: () => _menu(context, b),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        AbsBookScreen(kit: widget.kit, itemId: b.id, known: b),
-                  ),
-                ),
+                onTap: () => openBook(context, widget.kit, b),
                 child: SizedBox(
                   width: 96,
                   child: Column(

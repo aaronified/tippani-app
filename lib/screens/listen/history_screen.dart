@@ -5,7 +5,7 @@ import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../theme/material_surface.dart';
-import 'abs_book_screen.dart';
+import 'play_item.dart';
 import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'listen_format.dart';
@@ -120,14 +120,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     isThreeLine: true,
                     onTap: s.itemId.isEmpty
                         ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AbsBookScreen(
-                                kit: widget.kit,
-                                itemId: s.itemId,
-                              ),
-                            ),
-                          ),
+                        : () => openBookById(context, widget.kit, s.itemId),
                   ),
                 if (_sessions.length < _total)
                   Padding(
