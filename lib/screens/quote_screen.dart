@@ -178,10 +178,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Future<void> _openWork() async {
     final w = _work;
     if (w == null) return;
-    await showDetailSheet<bool>(
+    await showWorkSheet<bool>(
       context,
-      (_) =>
-          WorkScreen(store: widget.store, workId: w.id, picker: widget.picker),
+      store: widget.store,
+      workId: w.id,
+      picker: widget.picker,
     );
     await _load();
   }

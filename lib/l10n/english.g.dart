@@ -1426,6 +1426,7 @@ const Map<String, String> englishTokens = {
   'app.listen.open_player': 'Open the player',
   'app.listen.open_server_settings': 'Audiobookshelf settings',
   'app.listen.open_voice_settings': 'Open voice settings',
+  'app.listen.open_work': 'Open the book\'s page',
   'app.listen.pause': 'Pause',
   'app.listen.play': 'Play',
   'app.listen.play_again': 'Play again',

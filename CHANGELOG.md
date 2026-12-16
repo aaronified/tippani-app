@@ -15,6 +15,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Book page from the player: a book icon beside the player's menu closes the player and opens the work the audiobook belongs to, while it keeps playing. If that page is already the one under the player, the player only closes. Shown only for a book linked to a work.
 - Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
 - Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
 

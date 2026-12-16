@@ -18,6 +18,7 @@ import 'tools/work_details_source.dart';
 import 'tools/work_edit_service.dart';
 import 'harness/update_ui.dart';
 import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
+import 'screens/work_screen.dart' show showWorkSheet;
 import 'screens/add_quote_sheet.dart';
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
@@ -178,6 +179,26 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                       .listen
                                                                       ?.abs,
                                                                 ),
+                                                            openWork:
+                                                                harness.library ==
+                                                                    null
+                                                                ? null
+                                                                : (
+                                                                    c,
+                                                                    id,
+                                                                  ) => showWorkSheet<void>(
+                                                                    c,
+                                                                    store: harness
+                                                                        .library!,
+                                                                    workId: id,
+                                                                    picker: harness
+                                                                        .picker,
+                                                                    anthologies:
+                                                                        harness
+                                                                            .anthologies,
+                                                                    lookup: harness
+                                                                        .lookup,
+                                                                  ),
                                                             child: TranslateScope(
                                                               service:
                                                                   _translate,

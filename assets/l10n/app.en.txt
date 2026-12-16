@@ -1533,6 +1533,7 @@ app.listen.series = Series
 app.listen.published = Published
 app.listen.duration = Length
 app.listen.open_player = Open the player
+app.listen.open_work = Open the book's page
 app.listen.resume = Resume
 app.listen.resume_at = Resume at {time}
 app.listen.jump_elsewhere = Jump to {time}, where you stopped on another device

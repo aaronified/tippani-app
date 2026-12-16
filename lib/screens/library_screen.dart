@@ -482,15 +482,13 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _openWork(Work w) async {
-    final result = await showDetailSheet<Object?>(
+    final result = await showWorkSheet<Object?>(
       context,
-      (_) => WorkScreen(
-        store: widget.store,
-        workId: w.id,
-        picker: widget.picker,
-        anthologies: widget.anthologies,
-        lookup: widget.lookup,
-      ),
+      store: widget.store,
+      workId: w.id,
+      picker: widget.picker,
+      anthologies: widget.anthologies,
+      lookup: widget.lookup,
     );
     await _applyChip(result);
     await _load();

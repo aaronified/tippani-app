@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import 'abs_cover.dart';
 import '../../listen/listen_kit.dart';
+import '../../listen/listen_scope.dart';
+import '../../listen/mirror/edition_store.dart';
+import '../work_screen.dart' show workRouteName;
 import '../../listen/player/player_state.dart';
 import 'abs_look.dart';
 import 'cover_color.dart';
@@ -44,6 +47,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   CoverColor _cover = CoverColor.fallback;
   String _coverFor = '';
+
+  /// The work the playing book is linked to, when it is linked to one; read once per book.
+  int? _work;
+  String _workFor = '';
+
+  void _findWork(String itemId, EditionStore? editions) {
+    if (itemId == _workFor) return;
+    _workFor = itemId;
+    _work = null;
+    editions?.byRemote('abs', itemId).then((e) {
+      if (mounted && _workFor == itemId && e != null) {
+        setState(() => _work = e.workId);
+      }
+    });
+  }
+
+  /// Closes the player and shows the book's page. Playback goes on under the mini player. When the page under the
+  /// player already is this work, the player only closes, so Back does not lead through the same page twice.
+  void _openWork(int workId) {
+    final open = ListenScope.of(context)?.openWork;
+    final nav = Navigator.of(context);
+    final me = ModalRoute.of(context);
+    String? under;
+    nav.popUntil((r) {
+      if (r == me) return false;
+      under = r.settings.name;
+      return true;
+    });
+    if (under == workRouteName(workId)) return;
+    open?.call(nav.context, workId);
+  }
 
   @override
   void initState() {
@@ -99,6 +133,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           return const Scaffold(body: SizedBox.shrink());
         }
         _readColour(s.coverUrl);
+        _findWork(s.itemId, ListenScope.of(context)?.editions);
         return Scaffold(
           backgroundColor: absBlack,
           body: GestureDetector(
@@ -186,6 +221,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
+                  if (_work case final workId?
+                      when ListenScope.of(context)?.openWork != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _openWork(workId),
+                      child: Tooltip(
+                        message: context.tr('app.listen.open_work'),
+                        child: const SizedBox(
+                          key: ValueKey('player-work'),
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: Icon(
+                              Ti.book,
+                              size: IconSizes.feature,
+                              color: absFg,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => showPlayerSettingsSheet(context, widget.kit),
