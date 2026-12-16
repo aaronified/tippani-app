@@ -399,6 +399,20 @@ class SettingsScreen extends StatelessWidget {
           );
         },
       ),
+    if (controller.paired)
+      StatefulBuilder(
+        builder: (context, set) => SwitchListTile(
+          key: const ValueKey('keep-all-offline'),
+          secondary: const Icon(Ti.download),
+          title: Text(context.tr('app.settings.keep_all_offline')),
+          subtitle: Text(context.tr('app.settings.keep_all_offline_note')),
+          value: harness.settings.keepAllOffline,
+          onChanged: (on) async {
+            await harness.settings.setKeepAllOffline(on);
+            set(() {});
+          },
+        ),
+      ),
     if (controller.paired && harness.sync != null)
       ListTile(
         leading: const Icon(Ti.cloudUpload),

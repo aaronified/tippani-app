@@ -2334,3 +2334,5 @@ app.koreader.import_unreadable = Passed over {n} files that were not readable KO
 app.koreader.import_failed = The server did not take the highlights of {n} books. Import again to retry.
 app.koreader.import_needs_server = Highlights wait for a paired server. Pair this phone and import again.
 app.koreader.import_nothing = Nothing new.
+app.settings.keep_all_offline = Keep every cover and detail on this phone
+app.settings.keep_all_offline_note = Full-size covers and each work's details are saved at the next sync, so the shelf and work pages read with no server. Off saves shelf-sized covers a few dozen at a time.

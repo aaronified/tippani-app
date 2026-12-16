@@ -2331,3 +2331,5 @@ app.koreader.import_unreadable = KOReader-এর পড়ার অযোগ্
 app.koreader.import_failed = সার্ভার {n}টি বইয়ের হাইলাইট নেয়নি। আবার আনলে আবার চেষ্টা হবে।
 app.koreader.import_needs_server = হাইলাইট একটি যুক্ত সার্ভারের অপেক্ষায় আছে। ফোন যুক্ত করে আবার আনুন।
 app.koreader.import_nothing = নতুন কিছু নেই।
+app.settings.keep_all_offline = প্রতিটি প্রচ্ছদ ও বিবরণ এই ফোনে রাখুন
+app.settings.keep_all_offline_note = পরের সিঙ্কেই পূর্ণ আকারের প্রচ্ছদ ও প্রতিটি রচনার বিবরণ সংরক্ষিত হয়, ফলে সার্ভার ছাড়াই শেলফ ও রচনার পাতা পড়া যায়। বন্ধ থাকলে শেলফ-মাপের প্রচ্ছদ কয়েক ডজন করে সংরক্ষিত হয়।

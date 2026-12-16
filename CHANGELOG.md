@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
+
 ### Changed
 
 - Eras follow your library: every century is a group, a thin stretch joins its neighbour up to Ancient (before 500), Medieval (500–1499), Early modern (1500–1799) or Modern (from 1800), and a crowded century splits into decades. "To 1949" is gone; a group is named by its years, and the four eras show theirs in brackets.

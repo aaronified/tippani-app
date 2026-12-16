@@ -122,6 +122,14 @@ class SettingsStore {
   Future<void> setLastSeenVersion(String version) =>
       _prefs.setString(_seenKey, version);
 
+  static const _keepAllKey = 'keep_all_offline';
+
+  /// Whether every cover (at full size) and every work's details are kept on the phone as soon as a sync can fetch
+  /// them. On unless the reader turns it off; off keeps shelf-sized covers and details a few dozen a sync.
+  bool get keepAllOffline => _prefs.getBool(_keepAllKey) ?? true;
+
+  Future<void> setKeepAllOffline(bool on) => _prefs.setBool(_keepAllKey, on);
+
   static const _quizKey = 'quiz_answers';
 
   /// The quiz answers made and not yet taken by the server (JSON), kept so they survive the app closing.
