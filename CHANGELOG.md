@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-16
+
 ### Fixed
 
 - The player's bars show how far in you are: the whole-book bar looked empty at chapter 18 because the played stretch was drawn with no height. The chapter bar and the mini player's bar had the same fault.
