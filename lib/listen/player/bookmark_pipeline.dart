@@ -1,49 +1,37 @@
-import '../../api/capabilities.dart';
-import '../../imports/import_service.dart';
-import '../../imports/quote_markdown.dart';
+import '../../library/bulk_ops.dart' show QuoteAsDraft;
+import '../../library/library_store.dart';
+import '../../library/models.dart';
 import '../abs/abs_client.dart';
 import '../portion/portion.dart';
 import '../portion/quote_audio.dart';
-import '../portion/quote_audio_waiting.dart';
 import 'bookmark_clip.dart';
 import 'bookmark_moves.dart';
 import 'listen_controller.dart';
 
-/// The step of the bookmark pipeline that Dart owns: a clip that has its words becomes one quote on its book, in
-/// the Pending imports queue, where it waits to be approved.
-///
-/// The quote goes as one small Markdown file named after the bookmark (`bookmark-<uuid>.md`), so the queue shows
-/// it as its own batch, and a retry after a lost answer finds the batch and sends nothing twice. The file names
-/// the book the way the library does (the work's own title, author and ISBN), so the server joins the quote to the
-/// book already there rather than making another.
+/// The step of the bookmark pipeline that Dart owns: a clip that has its words becomes one quote on its book, in the
+/// library, tagged `bookmark` and holding where in the audiobook it was said (ADR-0112). The ordinary push sync
+/// sends it to the server like any other quote, with its audio time (ADR-0057). It does not wait in the server's
+/// Pending imports: the reader tuned it on the phone, which is the review.
 class BookmarkPipeline {
   BookmarkPipeline({
     required this.player,
-    required this.imports,
-    this.workOf,
+    this.library,
+    this.workIdOf,
     this.absClient,
-    this.capabilities,
-    this.waiting,
     this.moves,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final ListenController player;
-  final ImportService imports;
 
-  /// The library's own title and author for a source item (the mirrored work), or null when there is none.
-  final Future<({String title, String author})?> Function(String itemId)?
-  workOf;
+  /// Where the quote is written: the phone's own library. Null where there is none (a test about something else).
+  final LibraryStore? library;
+
+  /// The work a source item belongs to (its audiobook edition), or null when the library has none.
+  final Future<int?> Function(String itemId)? workIdOf;
 
   /// The Audiobookshelf client the phone uses (the gateway one when there is one), for moving a bookmark.
   final AbsClient? Function()? absClient;
-
-  /// What the paired Tippani server says it can do; null when it is not known.
-  final Capabilities? Function()? capabilities;
-
-  /// Keeps the audio time of a sent quote until the reader approves it and the quote comes back with the sync
-  /// (ADR-0057). Null where there is nowhere to keep it (a test).
-  final QuoteAudioWaiting? waiting;
 
   /// Keeps an Audiobookshelf move that did not finish, to be tried again. Null where there is nowhere to keep it.
   final BookmarkMoveQueue? moves;
@@ -60,35 +48,14 @@ class BookmarkPipeline {
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
   }
 
-  /// The file for one bookmark.
-  static String markdownFor(BookmarkClip b, {String? title, String? author}) =>
-      bookQuoteMarkdown(
-        title: (title ?? b.bookTitle),
-        author: (author ?? b.author),
-        language: b.language,
-        isbn: b.isbn,
-        text: b.transcript,
-        chapter: b.chapterTitle,
-        location: b.chapterTitle.isEmpty
-            ? where(b.position)
-            : '${where(b.position)} · ${b.chapterTitle}',
-        note: 'From an audiobook bookmark',
-        tags: const ['bookmark'],
-        notedAt: b.createdAt,
-      );
-
-  /// The file for one bookmark with a chosen [portion]. The words are [words] (the selected sentences, or the whole
-  /// clip's when the engine gave no times). The quote is filed under the chapter where the portion starts; the end
-  /// chapter, when it is another one, is named in the location so nothing is hidden. This is the text every server
-  /// reads; the numeric audio fields go beside it only where the server has them ([QuoteAudio]).
-  static String markdownForPortion(
-    BookmarkClip b, {
-    required Portion portion,
-    required List<BookChapter> chapters,
-    required String words,
-    String? title,
-    String? author,
-  }) {
+  /// The quote for [b] with a chosen [portion]. The words are [words] (the selected sentences, or the whole clip's
+  /// when the engine gave no times). It is filed under the chapter where the portion starts; the end chapter, when
+  /// it is another one, is named in the location so nothing is hidden. The numeric audio fields go with it.
+  static ({String chapter, String location, QuoteAudio audio}) filingFor(
+    BookmarkClip b,
+    Portion portion,
+    List<BookChapter> chapters,
+  ) {
     final f = filingOf(portion, chapters);
     final chapter = f.start?.label ?? b.chapterTitle;
     final parts = [
@@ -96,19 +63,16 @@ class BookmarkPipeline {
       if (chapter.isNotEmpty) chapter,
       if (f.end != null) 'ends in ${f.end!.label}',
     ];
-    return bookQuoteMarkdown(
-      title: title ?? b.bookTitle,
-      author: author ?? b.author,
-      language: b.language,
-      isbn: b.isbn,
-      text: words,
+    return (
       chapter: chapter,
       location: parts.join(' · '),
-      note: 'From an audiobook bookmark',
-      tags: const ['bookmark'],
-      notedAt: b.createdAt,
+      audio: QuoteAudio.of(portion, chapters, b.itemId),
     );
   }
+
+  /// The words of [portion] in [b]: the selected sentences, or the whole clip's when it has none with times.
+  static String wordsOf(BookmarkClip b, Portion portion) =>
+      wordsIn(portion, sentencesOf(b)) ?? b.transcript;
 
   /// The title an Audiobookshelf bookmark gets from its words: the first 60 characters, cut at a space.
   static String bookmarkTitle(String words) {
@@ -119,37 +83,34 @@ class BookmarkPipeline {
     return '${t.substring(0, end).replaceAll(RegExp(r'[,;:\- ]+$'), '')}…';
   }
 
-  /// Sends the quote for [b] with the chosen [portion], then moves the Audiobookshelf bookmark to the portion's start
-  /// (ADR-0049, answer 2: always). The quote goes first and never waits on the bookmark: if the move fails the quote
-  /// is still in Pending imports and [PortionSent.bookmark] says what happened.
-  Future<PortionSent> sendPortion(
+  Future<int> _workFor(BookmarkClip b) async {
+    if (library == null) throw StateError('no library to add the quote to');
+    final id = await workIdOf?.call(b.itemId);
+    if (id == null) throw const NoWorkForBookmark();
+    return id;
+  }
+
+  /// Adds the quote for [b] with the chosen [portion] to its work's annotations, then moves the Audiobookshelf
+  /// bookmark to the portion's start (ADR-0049, answer 2: always). The quote goes first and never waits on the
+  /// bookmark: if the move fails the quote is still added and [PortionAdded.bookmark] says what happened.
+  Future<PortionAdded> addPortion(
     BookmarkClip b,
     Portion portion, {
     required List<BookChapter> chapters,
   }) async {
-    final words = wordsIn(portion, sentencesOf(b)) ?? b.transcript;
-    final mine = await workOf?.call(b.itemId);
-    final title = mine?.title ?? b.bookTitle;
-    if (title.trim().isEmpty) {
-      throw ArgumentError.value(b.itemId, 'bookTitle', 'a book needs a title');
-    }
-    final md = markdownForPortion(
-      b,
-      portion: portion,
-      chapters: chapters,
-      words: words,
-      title: title,
-      author: mine?.author,
-    );
-    await imports.queueOnce('bookmark-${b.uuid}.md', md);
-    // the server's queue carries no audio time: the phone keeps it for the quote the approval makes
-    await waiting?.add(
-      WaitingAudio.of(
-        title: title,
-        author: mine?.author ?? b.author,
+    final workId = await _workFor(b);
+    final words = wordsOf(b, portion);
+    final f = filingFor(b, portion, chapters);
+    final quote = await library!.addQuote(
+      QuoteDraft(
+        workId: workId,
         text: words,
-        audio: QuoteAudio.of(portion, chapters, b.itemId),
-        at: _clock(),
+        chapter: f.chapter,
+        location: f.location,
+        note: _note,
+        tags: const [bookmarkTag],
+        notedAt: b.createdAt,
+        audio: f.audio,
       ),
     );
     await player.markQueued(b.uuid);
@@ -160,14 +121,72 @@ class BookmarkPipeline {
       portion.end,
       moved: move == BookmarkMove.moved,
     );
-    final caps = capabilities?.call();
-    return PortionSent(
-      bookmark: move,
-      audio: serverHasQuoteAudio(caps)
-          ? QuoteAudio.of(portion, chapters, b.itemId)
-          : null,
-    );
+    return PortionAdded(bookmark: move, quote: quote);
   }
+
+  /// Adds a clip that cannot be tuned (a row made before the portion screen: it does not know where its clip lies)
+  /// whole, filed at the second it was pressed. Nothing moves on Audiobookshelf.
+  Future<PortionAdded> addWhole(BookmarkClip b) async {
+    final workId = await _workFor(b);
+    final quote = await library!.addQuote(
+      QuoteDraft(
+        workId: workId,
+        text: b.transcript,
+        chapter: b.chapterTitle,
+        location: b.chapterTitle.isEmpty
+            ? where(b.position)
+            : '${where(b.position)} · ${b.chapterTitle}',
+        note: _note,
+        tags: const [bookmarkTag],
+        notedAt: b.createdAt,
+        audio: QuoteAudio(start: b.position, itemId: b.itemId),
+      ),
+    );
+    await player.markQueued(b.uuid);
+    return PortionAdded(bookmark: BookmarkMove.unchanged, quote: quote);
+  }
+
+  /// Changes the quote [q] that was made from [b] to the portion now chosen: its words, time and chapter. The
+  /// reader's note, colour and tags stay. The Audiobookshelf bookmark is not moved again.
+  Future<Quote> updatePortion(
+    BookmarkClip b,
+    Quote q,
+    Portion portion, {
+    required List<BookChapter> chapters,
+  }) async {
+    final store = library;
+    if (store == null) throw StateError('no library to change the quote in');
+    final f = filingFor(b, portion, chapters);
+    final updated = await store.updateQuote(
+      q.id,
+      q.toDraft(
+        text: wordsOf(b, portion),
+        chapter: f.chapter,
+        location: f.location,
+        audio: f.audio,
+      ),
+    );
+    await player.setPortion(b.uuid, portion.start, portion.end);
+    return updated;
+  }
+
+  /// The quote that was made from [b], or null: the one on its work whose audio is in this clip of this book.
+  Future<Quote?> quoteOf(BookmarkClip b) async {
+    final store = library;
+    if (store == null) return null;
+    final id = await workIdOf?.call(b.itemId);
+    if (id == null) return null;
+    for (final q in await store.quotes(workId: id)) {
+      final a = q.audio;
+      if (a != null && b.holdsAudio(a.itemId, a.start)) return q;
+    }
+    return null;
+  }
+
+  static const _note = 'From an audiobook bookmark';
+
+  /// The tag every quote made from a bookmark wears.
+  static const bookmarkTag = 'bookmark';
 
   /// Moves the Audiobookshelf bookmark made at the press to [to]. The new one is made first and the old one removed
   /// after, so a failure between the two leaves two bookmarks and never none. A move that cannot be done now is kept
@@ -242,45 +261,9 @@ class BookmarkPipeline {
     }
     return done;
   }
-
-  /// Sends every bookmark that has its words and has not been sent. Returns how many went. A failure leaves that
-  /// bookmark as it was (its words are kept) and stops, because the next one would meet the same trouble; the
-  /// next opening of the queue tries again.
-  Future<int> sendTranscribed() async {
-    try {
-      await retryMoves();
-    } on Object {
-      // a failed retry is tried again at the next run and never holds the quotes back
-    }
-    var sent = 0;
-    for (final b in player.bookmarks) {
-      if (b.stage != BookmarkStage.transcribed || !b.hasWords) continue;
-      // a clip that knows where it lies is sent from its own screen, with the portion the reader chose
-      if (b.canChoosePortion) continue;
-      final mine = await workOf?.call(b.itemId);
-      final title = mine?.title ?? b.bookTitle;
-      if (title.trim().isEmpty) continue;
-      final md = markdownFor(b, title: title, author: mine?.author);
-      await imports.queueOnce('bookmark-${b.uuid}.md', md);
-      // no chosen portion: the press is where the quote starts
-      await waiting?.add(
-        WaitingAudio.of(
-          title: title,
-          author: mine?.author ?? b.author,
-          text: b.transcript,
-          audio: QuoteAudio(start: b.position, itemId: b.itemId),
-          at: _clock(),
-        ),
-      );
-      // queueOnce answers false when the batch was already waiting: either way it is in the queue now
-      await player.markQueued(b.uuid);
-      sent++;
-    }
-    return sent;
-  }
 }
 
-/// What happened to the Audiobookshelf bookmark when a portion was sent.
+/// What happened to the Audiobookshelf bookmark when a portion was added.
 enum BookmarkMove {
   /// Now at the portion's start.
   moved,
@@ -298,11 +281,19 @@ enum BookmarkMove {
   failed,
 }
 
-class PortionSent {
-  const PortionSent({required this.bookmark, this.audio});
+class PortionAdded {
+  const PortionAdded({required this.bookmark, required this.quote});
 
   final BookmarkMove bookmark;
 
-  /// The numeric audio fields for the quote; null on a server that does not store them.
-  final QuoteAudio? audio;
+  /// The quote that was added.
+  final Quote quote;
+}
+
+/// The clip's book is not a work in the library, so there is nowhere to put the quote.
+class NoWorkForBookmark implements Exception {
+  const NoWorkForBookmark();
+
+  @override
+  String toString() => 'NoWorkForBookmark';
 }

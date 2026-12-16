@@ -142,3 +142,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0109](ADR-0109-The-Android-Auto-Buttons-And-Seek-Bar-Are-The-Readers-Choice.md): The Android Auto buttons and seek bar are the reader's choice
 - [ADR-0110](ADR-0110-Eras-Follow-The-Library-Centuries-Joined-Up-To-Four-Eras-And-Split-To-Decades.md): Eras follow the library: centuries, joined up to four eras, split to decades
 - [ADR-0111](ADR-0111-Every-Cover-And-Detail-Is-Kept-On-The-Phone-Unless-The-Reader-Turns-It-Off.md): Every cover and detail is kept on the phone unless the reader turns it off
+- [ADR-0112](ADR-0112-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md): A bookmark is added to the annotations on the phone, and tuned again from its quote

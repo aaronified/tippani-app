@@ -1,6 +1,6 @@
 # ADR-0057: A bookmark quote keeps its audio time on the phone, sends it to the server, and plays from here
 
-- **Status:** Accepted. Carries out the rule of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md) (a quote keeps the time and chapter of the selected portion; the owner called it make or break) on top of [ADR-0055](ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md). The server side is its ADR-0943 (capability `quote-audio-time`, server pull request 114). Like ADR-0055 this page is numbered after ADR-0053 and ADR-0054, so the wiki check reports gaps until the pull requests that hold them are merged.
+- **Status:** Accepted; its sending to Pending imports is superseded by [ADR-0112](ADR-0112-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md). Carries out the rule of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md) (a quote keeps the time and chapter of the selected portion; the owner called it make or break) on top of [ADR-0055](ADR-0055-The-Portion-Screen-Files-A-Bookmark-Quote-By-Where-The-Portion-Starts.md). The server side is its ADR-0943 (capability `quote-audio-time`, server pull request 114). Like ADR-0055 this page is numbered after ADR-0053 and ADR-0054, so the wiki check reports gaps until the pull requests that hold them are merged.
 
 **What was built.**
 

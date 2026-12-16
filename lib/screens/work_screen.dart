@@ -63,6 +63,7 @@ import 'rating_marks.dart';
 import 'rating_stars.dart';
 import '../library/work_rating.dart' show FileFormat, ShownRating, providerLine;
 import '../listen/listen_scope.dart';
+import 'listen/work_bookmarks.dart';
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
@@ -1518,7 +1519,8 @@ class _WorkScreenState extends State<WorkScreen> {
               ),
               ..._linksSection(context),
               _pageActions(context, w),
-              const ImportsWaiting(),
+              ImportsWaiting.forWork(w.serverId),
+              WorkBookmarks(workId: w.id, onAdded: _load),
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

@@ -1,6 +1,6 @@
 # ADR-0055: The portion screen files a bookmark quote by where the portion starts
 
-- **Status:** Accepted. Builds the first slice of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md), whose seven answers the owner gave on the "Bookmark Words" mockup. The wiki check will report gaps at ADR-0053 and ADR-0054 until the two open pull requests that hold them are merged; this page is numbered after them on purpose.
+- **Status:** Accepted; its sending to Pending imports is superseded by [ADR-0112](ADR-0112-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md). Builds the first slice of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md), whose seven answers the owner gave on the "Bookmark Words" mockup. The wiki check will report gaps at ADR-0053 and ADR-0054 until the two open pull requests that hold them are merged; this page is numbered after them on purpose.
 
 **What was built.**
 
