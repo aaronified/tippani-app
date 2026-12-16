@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'era_bands.dart';
 import 'models.dart';
 import 'work_rating.dart';
 
@@ -44,18 +45,6 @@ WorkForm formOfFormat(String name) => switch (name.toUpperCase()) {
 /// the work's kind says.
 enum WorkState { active, paused, notStarted, finished, abandoned }
 
-/// When a work was made, in seven steps from the oldest to the newest, and a last one for a work with no year.
-enum WorkEra {
-  ancient,
-  medieval,
-  earlyModern,
-  c1800s,
-  to1949,
-  late1900s,
-  since2000,
-  noYear,
-}
-
 /// The lowest rating to keep, in stars. A rating is kept in half stars, 0 (none) to 10 (five stars).
 ///
 /// The rating read is Tippani's: the reader's own, and where they have none the one Grimmory (for the book) or
@@ -73,17 +62,6 @@ enum WorkRatingFloor {
 
   /// The least rating, in half stars, a work must have; for [unrated] the most (none at all).
   final int halves;
-}
-
-WorkEra eraOfYear(int? year) {
-  if (year == null) return WorkEra.noYear;
-  if (year < 500) return WorkEra.ancient;
-  if (year < 1500) return WorkEra.medieval;
-  if (year < 1800) return WorkEra.earlyModern;
-  if (year < 1900) return WorkEra.c1800s;
-  if (year < 1950) return WorkEra.to1949;
-  if (year < 2000) return WorkEra.late1900s;
-  return WorkEra.since2000;
 }
 
 /// The shelf state a status word names: '' not started, 'paused', 'abandoned', 'completed', and reading, watching or
@@ -146,7 +124,7 @@ class WorkFilters {
 
   final Set<WorkForm> forms;
   final Set<WorkState> states;
-  final Set<WorkEra> eras;
+  final Set<EraBand> eras;
   final Set<WorkKind> kinds;
   final WorkRatingFloor rating;
 
@@ -195,7 +173,7 @@ class WorkFilters {
   WorkFilters copyWith({
     Set<WorkForm>? forms,
     Set<WorkState>? states,
-    Set<WorkEra>? eras,
+    Set<EraBand>? eras,
     Set<WorkKind>? kinds,
     WorkRatingFloor? rating,
     RatingScope? ratingScope,
@@ -213,7 +191,7 @@ class WorkFilters {
 
   WorkFilters toggleForm(WorkForm v) => copyWith(forms: _flip(forms, v));
   WorkFilters toggleState(WorkState v) => copyWith(states: _flip(states, v));
-  WorkFilters toggleEra(WorkEra v) => copyWith(eras: _flip(eras, v));
+  WorkFilters toggleEra(EraBand v) => copyWith(eras: _flip(eras, v));
   WorkFilters toggleKind(WorkKind v) => copyWith(kinds: _flip(kinds, v));
 
   /// Choosing the rating already chosen clears it.
@@ -243,7 +221,7 @@ class WorkFilters {
         return states.isEmpty ||
             statesOf(w, hasAudio: hasAudio).any(states.contains);
       case WorkFacet.era:
-        return eras.isEmpty || eras.contains(eraOfYear(w.year));
+        return eras.isEmpty || eras.any((e) => e.holds(w.year));
       case WorkFacet.kind:
         return kinds.isEmpty || kinds.contains(w.kind);
       case WorkFacet.rating:
@@ -297,7 +275,10 @@ class WorkFilters {
   WorkTally tally(Iterable<Work> works, WorkFormSets sets) {
     final form = {for (final v in WorkForm.values) v: 0};
     final state = {for (final v in WorkState.values) v: 0};
-    final era = {for (final v in WorkEra.values) v: 0};
+    final bands = eraBands([for (final w in works) w.year]);
+    final era = {
+      for (final v in [...bands, EraBand.noYear]) v: 0,
+    };
     final kind = {for (final v in WorkKind.values) v: 0};
     final rate = {for (final v in WorkRatingFloor.values) v: 0};
     final present = <WorkForm>{};
@@ -325,7 +306,7 @@ class WorkFilters {
         }
       }
       if (othersPass(WorkFacet.era)) {
-        final v = eraOfYear(w.year);
+        final v = bandOf(bands, w.year)!;
         era[v] = era[v]! + 1;
       }
       if (othersPass(WorkFacet.kind)) kind[w.kind] = kind[w.kind]! + 1;
@@ -353,6 +334,7 @@ class WorkFilters {
       forms: form,
       states: state,
       eras: era,
+      eraBands: bands,
       kinds: kind,
       ratings: rate,
       formsPresent: present,
@@ -363,7 +345,7 @@ class WorkFilters {
   String encode() => jsonEncode({
     'forms': [for (final v in forms) v.name],
     'states': [for (final v in states) v.name],
-    'eras': [for (final v in eras) v.name],
+    'eras': [for (final v in eras) v.key],
     'kinds': [for (final v in kinds) v.name],
     'rating': rating.name,
     'rating_scope': ratingScope.name,
@@ -383,7 +365,10 @@ class WorkFilters {
       return WorkFilters(
         forms: read('forms', WorkForm.values),
         states: read('states', WorkState.values),
-        eras: read('eras', WorkEra.values),
+        eras: {
+          for (final n in (j['eras'] as List? ?? const []))
+            if (n is String && EraBand.fromKey(n) != null) EraBand.fromKey(n)!,
+        },
         kinds: read('kinds', WorkKind.values),
         rating:
             WorkRatingFloor.values
@@ -432,6 +417,7 @@ class WorkTally {
     required this.forms,
     required this.states,
     required this.eras,
+    required this.eraBands,
     required this.kinds,
     required this.ratings,
     this.formsPresent = const {},
@@ -444,7 +430,10 @@ class WorkTally {
   final int kept;
   final Map<WorkForm, int> forms;
   final Map<WorkState, int> states;
-  final Map<WorkEra, int> eras;
+  final Map<EraBand, int> eras;
+
+  /// The bands the library is grouped into, oldest first, that [eras] counts.
+  final List<EraBand> eraBands;
   final Map<WorkKind, int> kinds;
   final Map<WorkRatingFloor, int> ratings;
 }

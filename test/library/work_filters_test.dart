@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/library/era_bands.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/library/work_filters.dart';
 
@@ -51,21 +52,6 @@ void main() {
     audio: {meditations.id, odyssey.id, dune.id},
     file: {meditations.id, hail.id},
   );
-
-  test('eras step at the same years the screen says', () {
-    expect(eraOfYear(499), WorkEra.ancient);
-    expect(eraOfYear(500), WorkEra.medieval);
-    expect(eraOfYear(1499), WorkEra.medieval);
-    expect(eraOfYear(1500), WorkEra.earlyModern);
-    expect(eraOfYear(1799), WorkEra.earlyModern);
-    expect(eraOfYear(1800), WorkEra.c1800s);
-    expect(eraOfYear(1949), WorkEra.to1949);
-    expect(eraOfYear(1950), WorkEra.late1900s);
-    expect(eraOfYear(1999), WorkEra.late1900s);
-    expect(eraOfYear(2000), WorkEra.since2000);
-    expect(eraOfYear(-2100), WorkEra.ancient, reason: 'BCE is before 500');
-    expect(eraOfYear(null), WorkEra.noYear);
-  });
 
   test('a work with no audio, file or video is notes only', () {
     expect(sets.formsOf(notes), {WorkForm.notesOnly});
@@ -123,10 +109,10 @@ void main() {
   });
 
   test('a work with no year is only in the No year era', () {
-    expect(_t(const WorkFilters(eras: {WorkEra.noYear}).apply(all, sets)), [
+    expect(_t(WorkFilters(eras: {EraBand.noYear}).apply(all, sets)), [
       'Undated',
     ]);
-    expect(_t(const WorkFilters(eras: {WorkEra.ancient}).apply(all, sets)), [
+    expect(_t(WorkFilters(eras: {EraBand.ancient}).apply(all, sets)), [
       'Meditations',
       'The Odyssey',
       'Tao Te Ching',
@@ -170,9 +156,9 @@ void main() {
     test('a count matches the list the choice gives', () {
       final base = const WorkFilters(forms: {WorkForm.audio});
       final t = base.tally(all, sets);
-      for (final e in WorkEra.values) {
+      for (final e in t.eras.keys) {
         final listed = base.copyWith(eras: {e}).apply(all, sets).length;
-        expect(t.eras[e], listed, reason: e.name);
+        expect(t.eras[e], listed, reason: e.key);
       }
     });
   });
@@ -206,10 +192,10 @@ void main() {
 
   group('keeping the choice', () {
     test('what is encoded decodes to the same filters', () {
-      final f = const WorkFilters(
-        forms: {WorkForm.audio, WorkForm.notesOnly},
+      final f = WorkFilters(
+        forms: const {WorkForm.audio, WorkForm.notesOnly},
         states: {WorkState.paused},
-        eras: {WorkEra.medieval, WorkEra.noYear},
+        eras: {EraBand.medieval, EraBand.noYear},
         kinds: {WorkKind.film},
         rating: WorkRatingFloor.threeHalf,
       );

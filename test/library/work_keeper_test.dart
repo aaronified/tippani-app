@@ -49,17 +49,19 @@ void main() {
   late DateTime now;
   final clock = DateTime.utc(2026, 11, 13, 12);
 
-  Future<void> rig() async {
+  Future<void> rig({bool thumbs = false}) async {
     SharedPreferences.setMockInitialValues({
       'server_url': 'https://q.example.org',
     });
     server = FakeServer();
+    if (thumbs) server.features.add('cover-thumbnails');
     final controller = AppController(
       SettingsStore(await SharedPreferences.getInstance(), MemoryTokenVault()),
       clientFactory: server.factory,
     );
     await controller.load();
     await controller.pair('ABCD2345', 'My phone');
+    await controller.refresh();
     final dir = await Directory.systemTemp.createTemp('tippani_keeper');
     addTearDown(
       () => dir.delete(recursive: true).catchError((Object _) => dir),
@@ -104,6 +106,23 @@ void main() {
     );
     expect(again, 0, reason: 'nothing is asked for twice');
     expect(server.coverReads, unorderedEquals([one, two]));
+  });
+
+  test('with originals, the full-size cover is kept too', () async {
+    await rig(thumbs: true);
+    const one = '0123456789abcdef.png';
+    server.coverPicture(one, 1500, 2250);
+    await addWork('Walden', 3, cover: one);
+    await keepWorkExtras(lib, covers, details, clock: () => clock);
+    expect(await covers.keptOriginal(one), isFalse, reason: 'shelf-sized only');
+    await keepWorkExtras(
+      lib,
+      covers,
+      details,
+      clock: () => clock,
+      originals: true,
+    );
+    expect(await covers.keptOriginal(one), isTrue);
   });
 
   test(

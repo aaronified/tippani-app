@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/era_bands.dart';
 import '../library/work_filters.dart';
 import '../library/work_stacks.dart';
 import '../listen/listen_scope.dart';
@@ -178,12 +179,15 @@ List<WorkGroupRows> groupWorks(
 }) {
   if (group == WorkGroup.none) return [WorkGroupRows('', works)];
   // a work with several authors is in a group for each of them, so each author is there on their own
+  final bands = group == WorkGroup.era
+      ? eraBands([for (final w in works) w.year])
+      : const <EraBand>[];
   final keysOf = switch (group) {
     WorkGroup.creator => (Work w) => authorsOf(w.creator),
     WorkGroup.decade => (Work w) => [
       w.year == null ? '' : '${w.year! ~/ 10 * 10}',
     ],
-    WorkGroup.era => (Work w) => [eraOfYear(w.year).name],
+    WorkGroup.era => (Work w) => [bandOf(bands, w.year)!.key],
     WorkGroup.series => (Work w) => [seriesNameOf(w)],
     WorkGroup.status => (Work w) => [w.details.status],
     WorkGroup.genre => (Work w) => [
@@ -224,12 +228,7 @@ List<WorkGroupRows> groupWorks(
         return int.parse(b).compareTo(int.parse(a));
       });
     case WorkGroup.era:
-      keys.sort(
-        (a, b) => WorkEra.values
-            .byName(a)
-            .index
-            .compareTo(WorkEra.values.byName(b).index),
-      );
+      keys.sort((a, b) => EraBand.fromKey(a)!.compareTo(EraBand.fromKey(b)!));
     default:
       keys.sort((a, b) {
         if (a.isEmpty) return 1; // "unknown" last
@@ -615,7 +614,7 @@ class _WorksViewState extends State<WorksView> {
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
       case WorkGroup.era:
-        return eraLabel(context, WorkEra.values.byName(key));
+        return eraLabel(context, EraBand.fromKey(key)!);
       case WorkGroup.series:
         return key.isEmpty ? context.tr('app.works_view.no_series') : key;
       case WorkGroup.genre:

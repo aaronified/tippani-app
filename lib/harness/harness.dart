@@ -443,6 +443,9 @@ class Harness {
                 covers,
                 workDetails,
                 missed: missedCovers,
+                // the reader's setting: everything at once, or a few dozen a sync
+                limit: settings.keepAllOffline ? 1 << 30 : 60,
+                originals: settings.keepAllOffline,
               ),
             ],
           );
