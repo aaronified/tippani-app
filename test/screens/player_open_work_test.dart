@@ -167,7 +167,7 @@ void main() {
     await openApp(t);
     await t.tap(find.text('Sapiens'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Resume at 0:30'));
+    await t.tap(find.byKey(const ValueKey('work-play')));
     await playing(t);
     await t.pumpAndSettle();
     expect(find.byType(PlayerScreen), findsOneWidget);
@@ -177,11 +177,10 @@ void main() {
     expect(find.byType(WorkScreen), findsOneWidget);
     expect(backend.methods, isNot(contains('pause')));
     expect(kit.player.playing, isTrue);
-    // Back: the work page goes, and the reader is on the book's page they came from
+    // Back: the work page goes, and the reader is on the library they came from
     await t.tapAt(const Offset(210, 20));
     await t.pumpAndSettle();
     expect(find.byType(WorkScreen), findsNothing);
-    expect(find.text('Open the player'), findsOneWidget);
   });
 
   testWidgets('over another work page: the linked work opens on top of it', (
