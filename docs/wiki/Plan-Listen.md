@@ -694,3 +694,5 @@ New ADRs at build time (numbers taken then, after the last in `ADR-Index.md`; 00
 | D-W | Is a 90 s + 30 s default window the context you meant | Yes | Too much or too little text per bookmark |
 
 See also: [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md) · [ADR index](ADR-Index.md)
+
+> **Changed by [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md).** A bookmark is no longer queued in Pending imports as a one-quote file: the tuning screen adds it to the work's annotations on the phone, the work page lists clips not yet added, and a quote made from a clip can be tuned again from its menu. Where this plan says the bookmark goes to the imports queue, read it as the annotations.

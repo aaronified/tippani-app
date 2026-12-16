@@ -16,12 +16,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Bookmark clips on the book's page: clips not yet added show in the card with pending imports, with their time, chapter and first words, two at a time; pressing one opens the clip screen.
+- Tune a bookmark quote: a quote made from a clip still on the phone has Tune in its menu to change its words and time, with Save changes.
+- Pending imports on every work: a book, film or show with imports waiting for it shows how many, with a Review button.
 - Words with their times: a bookmark's transcript now keeps every word with when it starts and ends, and says which of those times were measured and which worked out. Where the speech model can tell voices apart, each sentence says which voice speaks it (S1, S2), and you can give a voice a name.
 - Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
 - Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
 
 ### Changed
 
+- Bookmarks go straight to your annotations: the clip screen ends in Add to annotations, the quote appears on the book's page at once and syncs like any other, with its time in the audiobook, and no longer waits in Pending imports.
 - Eras follow your library: every century is a group, a thin stretch joins its neighbour up to Ancient (before 500), Medieval (500–1499), Early modern (1500–1799) or Modern (from 1800), and a crowded century splits into decades. "To 1949" is gone; a group is named by its years, and the four eras show theirs in brackets.
 
 ### Fixed
