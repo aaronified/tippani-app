@@ -1,3 +1,4 @@
+import '../detail/year_dialog.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
@@ -610,7 +611,7 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null) '${work.year}',
+      if (work.year != null) yearText(context, work.year!),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),

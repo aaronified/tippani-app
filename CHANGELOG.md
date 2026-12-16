@@ -9,10 +9,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
 - Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.
 
 ### Added
 
+- Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
 - Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
 
 ### Changed

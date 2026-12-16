@@ -32,19 +32,41 @@
 
 - **Quotes without a server.** Books, films, shows and games, with quotes, speakers, chapters, tags and colours, kept in a database on the phone.
   Import a Kindle `My Clippings` file or a Markdown export; export as Markdown.
-- **Find and organise.** One search box for works, quotes and notes. Filter and group the Library by form, state, era, rating, author, series and more
+- **Find and organise.** One search box for works, quotes and notes. Filter and group the Library by form, state, era, rating, author, series and more; sort by series order; eras follow your library
+  (centuries joined or split to decades as the counts ask, [ADR-0110](docs/wiki/ADR-0110-Eras-Follow-The-Library-Centuries-Joined-Up-To-Four-Eras-And-Split-To-Decades.md))
   ([ADR-0090](docs/wiki/ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md)); Checks finds duplicates and suggests
   series.
 - **Read books in the app.** A downloaded EPUB opens in the built-in reader; a highlight becomes a quote. Other formats open but are untested
   ([ADR-0089](docs/wiki/ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md); what is missing is on
   [Plan: reader](https://github.com/aaronified/tippani-app/wiki/Plan-Reader)).
 - **Listen to audiobooks.** Through a Tippani server that holds an Audiobookshelf library: chapters, sleep timer, bookmarks transcribed on the phone,
-  offline downloads, a widget and Android Auto.
+  offline downloads, a widget and Android Auto, whose two buttons and seek bar you choose
+  ([ADR-0109](docs/wiki/ADR-0109-The-Android-Auto-Buttons-And-Seek-Bar-Are-The-Readers-Choice.md)).
+- **Everything offline.** Every cover and each work's details are kept on the phone at the next sync, unless you switch it off
+  ([ADR-0111](docs/wiki/ADR-0111-Every-Cover-And-Detail-Is-Kept-On-The-Phone-Unless-The-Reader-Turns-It-Off.md)).
 - **Share and remember.** Share a picture of a quote; Daily Quiz, statistics, anthologies and boards.
 - **English or Bengali, Material You colours.**
 
 With a [Tippani server](https://github.com/aaronified/tippani) the library, tags and people sync both ways and a connected Grimmory's book files can be
 downloaded. The server is optional ([ADR-0003](docs/wiki/ADR-0003-The-App-Works-On-Its-Own.md)).
+
+<p align="center">
+  <img src="docs/screenshots/hero.gif" alt="The Tippani Library board scrolling on an Android phone: a work per card with its quotes count and where you are" width="720">
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/library.gif" alt="The Library scrolling: a lettered tile, title, creator and year, quotes count and status for each work" width="230"></td>
+    <td align="center"><img src="docs/screenshots/listen.gif" alt="The audiobook player: cover, chapter, the progress bar moving, and the jump, play and chapter controls" width="230"></td>
+    <td align="center"><img src="docs/screenshots/quotes.gif" alt="A work's quotes: every highlight of A Tale of Two Cities, scrolling" width="230"></td>
+  </tr>
+</table>
+
+Made from the real screens: `TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart` writes the frames from a seeded library of
+public-domain works, and [`tools/readme_media`](tools/readme_media/make.mjs) dresses them in a phone with
+[appscreen](https://github.com/yuzu-hub/appscreen) and joins them into GIFs (no cover pictures are seeded, so a work wears the app's lettered tile).
 
 ## Install
 
@@ -71,7 +93,7 @@ Tippani is three repositories.
 | --- | --- |
 | [tippani](https://github.com/aaronified/tippani) | The server: one Go binary with the web app inside, for your library, search, quizzes and backups. |
 | [tippani-app](https://github.com/aaronified/tippani-app) | This repository: the Android app, on its own or paired with the server. |
-| [tippani.koreader](https://github.com/aaronified/tippani.koreader) | The KOReader plugin. Alpha (v0.1.0-alpha): sends a book's place and written notes to the server; not yet run on a device. Books and OPDS are not in it. |
+| [tippani.koreader](https://github.com/aaronified/tippani.koreader) | The KOReader plugin (alpha): syncs a book's place and notes with the server, calmer continuous scrolling, an OPDS catalogue entry and notes into PDFs. |
 
 ## Documentation
 

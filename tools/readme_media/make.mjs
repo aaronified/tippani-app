@@ -1,0 +1,116 @@
+// Dresses the frames the screenshots test writes (build/frames/<name>/NN.png) in a Samsung Galaxy S25 Ultra with the
+// appscreen tool (https://github.com/yuzu-hub/appscreen, MIT), driven in a headless browser, and joins them into the
+// GIFs the README shows. Needs Node with `playwright`, `ffmpeg`, and a checkout of appscreen:
+//
+//   TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart --plain-name frames
+//   git clone --depth 1 https://github.com/yuzu-hub/appscreen /tmp/appscreen
+//   node tools/readme_media/make.mjs /tmp/appscreen
+//
+// appscreen is a web page: this serves it from the checkout on 127.0.0.1, and the page's three.js comes from a CDN (jsDelivr; cdnjs's copy is
+// answered from jsDelivr too), and its Google Fonts are not fetched.
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import https from 'node:https';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = resolve(process.argv[2] ?? '/tmp/appscreen');
+const repo = resolve(import.meta.dirname, '../..');
+const frames = join(repo, 'build/frames');
+const out = join(repo, 'docs/screenshots');
+const work = join(repo, 'build/dressed');
+
+// background gradient (the app's own dark brown to its accent), the caption, and which size appscreen exports
+const gradient = ['#1b1210', '#7a3b2c'];
+const jobs = [
+  { name: 'library', size: 'android-phone-hd', headline: 'Your whole library', width: 360, fps: 6 },
+  { name: 'listen', size: 'android-phone-hd', headline: 'Listen, anywhere', width: 360, fps: 4 },
+  { name: 'quotes', size: 'android-phone-hd', headline: 'Every highlight of a work', width: 360, fps: 5 },
+  // the hero: the phone on the right, the words drawn by ffmpeg on the left (appscreen only centres its caption)
+  { name: 'hero', size: 'web-hero', source: 'library', width: 1080, fps: 6, rotateY: -14, noText: true,
+    set: { 'screenshot-scale': 100, 'screenshot-y': 52, 'screenshot-x': 74 },
+    words: [['Tippani', 140, 320], ['Your highlights,', 52, 500], ['quotes and notes,', 52, 570], ['in your pocket.', 52, 640]] },
+];
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.json': 'application/json' };
+const server = createServer((req, res) => {
+  const f = join(root, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!f.startsWith(root) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' });
+  createReadStream(f).pipe(res);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const port = server.address().port;
+
+const get = (u) => new Promise((ok, no) => https.get(u, (r) => { const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => ok(Buffer.concat(c))); }).on('error', no));
+const three = await get('https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js');
+const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+
+async function dress(job) {
+  const dir = join(frames, job.source ?? job.name);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir, f));
+  const dest = join(work, job.name);
+  mkdirSync(dest, { recursive: true });
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
+  const p = await ctx.newPage();
+  await p.route(/cdnjs\.cloudflare\.com.*three\.min\.js/, (r) => r.fulfill({ body: three, contentType: 'application/javascript' }));
+  await p.route(/fonts\.(googleapis|gstatic)|unpkg/, (r) => r.abort());
+  await p.goto(`http://127.0.0.1:${port}/index.html`);
+  await p.waitForTimeout(2000);
+  await p.setInputFiles('#file-input', files);
+  await p.waitForTimeout(2000 + files.length * 150);
+  const pick = (sel) => p.dispatchEvent(sel, 'click');
+  // the size
+  await pick('#output-size-trigger');
+  await pick(`#output-size-menu [data-device="${job.size}"]`);
+  // the device: 3D, the Samsung
+  await pick('[data-tab="screenshot"]');
+  await pick('#device-type-selector [data-type="3d"]');
+  await p.waitForTimeout(800);
+  await pick('#device-3d-selector [data-model="samsung"]');
+  if (job.rotateY) {
+    await p.$eval('#rotation-3d-y', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(job.rotateY));
+  }
+  for (const [id, v] of Object.entries(job.set ?? {})) {
+    await pick(/^(headline|text)/.test(id) ? '[data-tab="text"]' : '[data-tab="screenshot"]');
+    await p.$eval(`#${id}`, (el, x) => { el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, String(v));
+  }
+  // the background
+  await pick('[data-tab="background"]');
+  const colours = await p.$$('#gradient-stops input[type="color"]');
+  for (const [i, c] of gradient.entries()) {
+    await colours[i].evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, c);
+  }
+  if (job.noText) {
+    await pick('[data-tab="text"]');
+    await pick('#headline-toggle');
+  }
+  // the caption, on every frame
+  await pick('[data-tab="text"]');
+  await p.evaluate(() => { showApplyStyleModal(0); });
+  await p.click('#apply-style-confirm');
+  const items = await p.$$('.screenshot-item');
+  for (let i = 0; i < items.length; i++) {
+    await (await p.$$('.screenshot-item'))[i].click();
+    if (!job.noText) await p.fill('#headline-text', job.headline);
+    await p.waitForTimeout(250);
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export-current')]);
+    await dl.saveAs(join(dest, `${String(i).padStart(2, '0')}.png`));
+  }
+  await ctx.close();
+  return dest;
+}
+
+mkdirSync(out, { recursive: true });
+for (const job of jobs.filter((j) => !process.env.JOB || j.name === process.env.JOB)) {
+  if (!existsSync(join(frames, job.source ?? job.name))) { console.log(`no frames for ${job.name}`); continue; }
+  const dest = await dress(job);
+  const gif = join(out, `${job.name}.gif`);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(job.fps), '-i', join(dest, '%02d.png'),
+    '-vf', `${(job.words ?? []).map(([t, size, y]) => `drawtext=fontfile=${join(repo, 'assets/fonts/Inter.ttf')}:text='${t}':fontsize=${size}:fontcolor=white:x=110:y=${y}`).join(',')}${job.words ? ',' : ''}scale=${job.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', gif]);
+  console.log('wrote', gif, statSync(gif).size);
+}
+await browser.close();
+server.close();

@@ -1404,14 +1404,14 @@ class _WorkScreenState extends State<WorkScreen> {
           ? null
           : [
               workKindLabel(w.kind),
-              if (w.year != null) '${w.year}',
+              if (w.year != null) yearText(context, w.year!),
               if (w.language.isNotEmpty) w.language,
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
           : [
               if (w.creator.trim().isNotEmpty) w.creator.trim(),
-              if (w.year != null) '${w.year}',
+              if (w.year != null) yearText(context, w.year!),
             ].join(' · '),
       leading: w == null || !_loaded
           ? null
