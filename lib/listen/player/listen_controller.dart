@@ -152,6 +152,10 @@ class ListenController extends ChangeNotifier {
     'transcript': ?transcript,
   });
 
+  /// Keeps the name the reader gives one of a clip's voices ([speaker] is its id, "S1"). An empty [name] takes it away.
+  Future<void> setSpeakerName(String uuid, String speaker, String name) =>
+      _do('setSpeakerName', {'uuid': uuid, 'speaker': speaker, 'name': name});
+
   /// Plays [from] to [to] (seconds in the whole book) of a bookmark's own clip, so the words under it can be checked by
   /// ear. The book is paused first. False when the clip cannot be played.
   Future<bool> playClip(String uuid, double from, double to) async {

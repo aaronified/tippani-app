@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Bookmark sentences: a transcript no longer breaks a sentence at every breath. Sentences end where the narrator stops, and a sentence the clip cut into at its start or end is marked as cut.
 - A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
 - Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.
 - Audiobook bookmark: the player's bookmark mark stays lit across the whole bookmarked passage, also while the bookmark is still pending (not yet clipped or imported), instead of flashing for one second.
@@ -16,6 +17,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Added
 
 - Book page from the player: a book icon beside the player's menu closes the player and opens the work the audiobook belongs to, while it keeps playing. If that page is already the one under the player, the player only closes. Shown only for a book linked to a work.
+- Words with their times: a bookmark's transcript now keeps every word with when it starts and ends, and says which of those times were measured and which worked out. Where the speech model can tell voices apart, each sentence says which voice speaks it (S1, S2), and you can give a voice a name.
 - Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
 - Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
 

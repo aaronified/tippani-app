@@ -78,8 +78,9 @@ object SpeechCheck {
 
     /// Runs the saved sample through Tippani's own model, the same [WhisperTranscriber] a clip goes through, and says what
     /// it cost. [clip] is a file to use instead of the sample (a measurement). Returns `text` (or null), `error`,
-    /// `seconds` (voice detector and model), `loadSeconds`, `audioDecodeSeconds`, `audioSeconds`, `peakMb`, `sentences`
-    /// and `starts` (each sentence's start and end in seconds). The loaded model is let go afterwards.
+    /// `seconds` (voice detector and model), `loadSeconds`, `audioDecodeSeconds`, `audioSeconds`, `peakMb`, `sentences`,
+    /// `starts` (each sentence's start and end in seconds), `words`, `measuredWords` (those the model timed itself) and
+    /// `speakers` (voices told apart). The loaded model is let go afterwards.
     suspend fun testOwn(app: Context, clip: File? = null): Map<String, Any?> {
         val file = clip ?: File(app.cacheDir, "speech_check_sample.wav")
         if (clip == null) {
@@ -110,6 +111,9 @@ object SpeechCheck {
                 "peakMb" to stats.peakMb,
                 "sentences" to transcript.sentences.size,
                 "starts" to transcript.sentences.map { listOf(it.start, it.end) },
+                "words" to stats.words,
+                "measuredWords" to stats.measuredWords,
+                "speakers" to stats.speakers,
             )
         } finally {
             engine.close()

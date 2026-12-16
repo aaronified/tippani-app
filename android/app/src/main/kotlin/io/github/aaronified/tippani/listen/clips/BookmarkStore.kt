@@ -51,9 +51,12 @@ data class BookmarkRow(
     /// existed (its window is then worked out from the press and the settings).
     val clipStart: Double? = null,
     val clipSeconds: Double? = null,
-    /// The sentences of the whole clip with start and end in seconds from the clip's start. Empty when the engine
-    /// gives no times (the phone's speech service).
+    /// The sentences of the whole clip with start and end in seconds from the clip's start, each with its words and
+    /// their times and, when the voices were told apart, its speaker. Empty on a row whose engine gave none; a row
+    /// transcribed before words were kept has sentences with no words.
     val sentences: List<TimedSentence> = emptyList(),
+    /// The names the reader gave the clip's voices: speaker id ("S1") to name. The engine never names anyone.
+    val speakerNames: Map<String, String> = emptyMap(),
     /// The portion the reader chose, in seconds in the whole book. Null until they have chosen.
     val portionStart: Double? = null,
     val portionEnd: Double? = null,
@@ -86,7 +89,16 @@ data class BookmarkRow(
         "createdAt" to createdAt, "state" to state.code, "transcript" to transcript,
         "hasClip" to (clipPath != null), "transcribeError" to transcribeError, "absSynced" to absSynced,
         "clipStartSeconds" to clipStart, "clipSeconds" to clipSeconds,
-        "sentences" to sentences.map { mapOf("text" to it.text, "start" to it.start, "end" to it.end) },
+        "sentences" to sentences.map { s ->
+            mapOf(
+                "text" to s.text, "start" to s.start, "end" to s.end, "speaker" to s.speaker,
+                "cutStart" to s.cutStart, "cutEnd" to s.cutEnd,
+                "words" to s.words.map { w ->
+                    mapOf("text" to w.text, "start" to w.start, "end" to w.end, "estimated" to w.estimated, "speaker" to w.speaker)
+                },
+            )
+        },
+        "speakerNames" to speakerNames,
         "portionStart" to portionStart, "portionEnd" to portionEnd,
     )
 
@@ -98,12 +110,48 @@ data class BookmarkRow(
         .put("transcript", transcript ?: JSONObject.NULL).put("transcribeError", transcribeError ?: JSONObject.NULL)
         .put("absSynced", absSynced).put("titleSent", titleSent)
         .put("clipStart", clipStart ?: JSONObject.NULL).put("clipSeconds", clipSeconds ?: JSONObject.NULL)
-        .put("sentences", JSONArray().also { a -> sentences.forEach { a.put(JSONObject().put("text", it.text).put("start", it.start).put("end", it.end)) } })
+        .put("sentences", JSONArray().also { a -> sentences.forEach { a.put(sentenceJson(it)) } })
+        .put("speakerNames", JSONObject().also { o -> speakerNames.forEach { (k, v) -> o.put(k, v) } })
         .put("portionStart", portionStart ?: JSONObject.NULL).put("portionEnd", portionEnd ?: JSONObject.NULL)
 
     companion object {
         private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k)
         private fun JSONObject.num(k: String): Double? = if (isNull(k) || !has(k)) null else optDouble(k).takeIf { !it.isNaN() }
+
+        /// Only what is set is written, so a sentence with no words, speaker or cut reads as it did before they existed.
+        private fun sentenceJson(s: TimedSentence): JSONObject {
+            val j = JSONObject().put("text", s.text).put("start", s.start).put("end", s.end)
+            if (s.speaker != null) j.put("speaker", s.speaker)
+            if (s.cutStart) j.put("cutStart", true)
+            if (s.cutEnd) j.put("cutEnd", true)
+            if (s.words.isNotEmpty()) {
+                j.put(
+                    "words",
+                    JSONArray().also { a ->
+                        s.words.forEach { w ->
+                            val o = JSONObject().put("text", w.text).put("start", w.start).put("end", w.end)
+                            if (w.estimated) o.put("estimated", true)
+                            if (w.speaker != null) o.put("speaker", w.speaker)
+                            a.put(o)
+                        }
+                    },
+                )
+            }
+            return j
+        }
+
+        /// A sentence written before words were kept has none, no speaker and no cut.
+        private fun sentenceOf(j: JSONObject): TimedSentence = TimedSentence(
+            text = j.optString("text"), start = j.optDouble("start"), end = j.optDouble("end"),
+            words = j.optJSONArray("words")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONObject(i)?.let { w ->
+                        TimedWord(w.optString("text"), w.optDouble("start"), w.optDouble("end"), w.optBoolean("estimated"), w.str("speaker"))
+                    }
+                }
+            } ?: emptyList(),
+            speaker = j.str("speaker"), cutStart = j.optBoolean("cutStart"), cutEnd = j.optBoolean("cutEnd"),
+        )
 
         fun fromJson(j: JSONObject): BookmarkRow = BookmarkRow(
             uuid = j.optString("uuid"), itemId = j.optString("itemId"), bookTitle = j.optString("bookTitle"),
@@ -115,10 +163,11 @@ data class BookmarkRow(
             absSynced = j.optBoolean("absSynced"), titleSent = j.optBoolean("titleSent"),
             clipStart = j.num("clipStart"), clipSeconds = j.num("clipSeconds"),
             sentences = j.optJSONArray("sentences")?.let { a ->
-                (0 until a.length()).mapNotNull { i ->
-                    a.optJSONObject(i)?.let { TimedSentence(it.optString("text"), it.optDouble("start"), it.optDouble("end")) }
-                }
+                (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { sentenceOf(it) } }
             } ?: emptyList(),
+            speakerNames = j.optJSONObject("speakerNames")?.let { o ->
+                o.keys().asSequence().mapNotNull { k -> o.str(k)?.takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
+            } ?: emptyMap(),
             portionStart = j.num("portionStart"), portionEnd = j.num("portionEnd"),
         )
     }
