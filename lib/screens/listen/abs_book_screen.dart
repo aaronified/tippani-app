@@ -15,7 +15,7 @@ import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
-import 'player_screen.dart';
+import 'play_item.dart';
 import 'progress_actions.dart';
 
 /// One audiobook: its cover and details, Play or Resume, the chapters and the bookmarks. A chapter or a
@@ -129,22 +129,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
 
   Future<void> _play({double? from}) async {
     final b = _book;
-    final c = _client;
-    if (b == null || c == null) return;
-    final loaded = widget.kit.player.state?.itemId == b.id;
-    if (!loaded || from != null) {
-      await widget.kit.player.play(
-        itemId: b.id,
-        title: b.title,
-        author: b.author,
-        coverUrl: c.coverUri(b.id, width: 600, stamp: b.updatedAt).toString(),
-        startSeconds: from,
-      );
-    } else if (!widget.kit.player.playing) {
-      await widget.kit.player.resume();
-    }
-    if (!mounted) return;
-    await openPlayer(context, widget.kit);
+    if (b == null) return;
+    await playItem(context, widget.kit, b.id, from: from, known: b);
   }
 
   @override

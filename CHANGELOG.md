@@ -15,6 +15,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Listen plays from the book's page: Listen on a work's page starts or resumes the audiobook and shows the player, instead of opening the Audiobookshelf page first. The audiobook icon still opens that page, now the book's details. Continue, Browse and History open the work's page for a book that has one.
 - Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
 - Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
 

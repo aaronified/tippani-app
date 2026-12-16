@@ -9,7 +9,7 @@ import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import '../../listen/abs/abs_problem.dart';
-import 'abs_book_screen.dart';
+import 'play_item.dart';
 import 'abs_cover.dart';
 import 'listen_format.dart';
 
@@ -173,11 +173,7 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
     }
   }
 
-  void _open(AbsBook b) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => AbsBookScreen(kit: widget.kit, itemId: b.id, known: b),
-    ),
-  );
+  void _open(AbsBook b) => openBook(context, widget.kit, b);
 
   @override
   Widget build(BuildContext context) {

@@ -11,6 +11,7 @@ class ListenScope extends InheritedWidget {
     required this.kit,
     required this.editions,
     this.openAbsSettings,
+    this.openWork,
     this.bookFiles,
     required super.child,
   });
@@ -25,6 +26,10 @@ class ListenScope extends InheritedWidget {
   /// not available ([AbsAccount.available]); null where the app has no such screen to open.
   final void Function(BuildContext context)? openAbsSettings;
 
+  /// Opens a work's page over what [context] (a navigator's own) is showing; null where the app has no library to open
+  /// it from. The full-screen player asks it for the book's page.
+  final void Function(BuildContext context, int workId)? openWork;
+
   static ListenScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ListenScope>();
 
@@ -33,5 +38,6 @@ class ListenScope extends InheritedWidget {
       old.kit != kit ||
       old.editions != editions ||
       old.bookFiles != bookFiles ||
-      (old.openAbsSettings == null) != (openAbsSettings == null);
+      (old.openAbsSettings == null) != (openAbsSettings == null) ||
+      (old.openWork == null) != (openWork == null);
 }
