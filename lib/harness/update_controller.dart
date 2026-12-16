@@ -91,11 +91,8 @@ class UpdateController extends ChangeNotifier {
   /// checksum is the release's, the download is skipped.
   Future<void> download() async {
     final r = _release;
-    if (r == null ||
-        _stage == UpdateStage.downloading ||
-        _stage == UpdateStage.installing) {
-      return;
-    }
+    // Installing is allowed through: the reader who backed out of Android's installer comes back to try again.
+    if (r == null || _stage == UpdateStage.downloading) return;
     _installFailure = null;
     _percent = 0;
     _set(UpdateStage.downloading);
