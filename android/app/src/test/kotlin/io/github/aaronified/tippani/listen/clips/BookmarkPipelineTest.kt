@@ -124,12 +124,78 @@ class BookmarkStoreTest {
             it.copy(
                 state = BookmarkState.TRANSCRIBED, clipPath = "/x/u.m4a", transcript = "words", transcribeError = "e",
                 absSynced = true, titleSent = true, clipStart = 4010.5, clipSeconds = 120.0,
-                sentences = listOf(TimedSentence("One.", 0.5, 3.0), TimedSentence("Two.", 3.0, 9.25)),
+                sentences = listOf(
+                    TimedSentence(
+                        "One two.", 0.5, 3.0,
+                        words = listOf(TimedWord("One", 0.5, 1.0, speaker = "S1"), TimedWord("two.", 1.25, 3.0, estimated = true)),
+                        speaker = "S1", cutStart = true,
+                    ),
+                    TimedSentence("Two.", 3.0, 9.25, cutEnd = true),
+                ),
+                speakerNames = mapOf("S1" to "Ishmael"),
                 portionStart = 4014.0, portionEnd = 4020.5,
             )
         }
         val again = BookmarkStore(kv).get("u")!!
         assertEquals(s.get("u"), again)
+    }
+
+    @Test
+    fun aRowSavedBeforeWordsWereKeptStillReadsAndSavesAsItWas() {
+        val kv = MapKeyValue()
+        // What 0.25 wrote: sentences with text and times, nothing else.
+        kv.put(
+            "bookmarks.rows",
+            """[{"uuid":"u","itemId":"i","positionSeconds":5.0,"state":"transcribed","transcript":"One. Two.",
+               "sentences":[{"text":"One.","start":0.5,"end":3.0},{"text":"Two.","start":3.0,"end":9.0}]}]""",
+        )
+        val s = BookmarkStore(kv)
+        val row = s.get("u")!!
+        assertEquals(listOf("One.", "Two."), row.sentences.map { it.text })
+        assertEquals(9.0, row.sentences[1].end, 0.0)
+        assertTrue(row.sentences.all { it.words.isEmpty() && it.speaker == null && !it.cutStart && !it.cutEnd })
+        assertTrue(row.speakerNames.isEmpty())
+        // What Dart is handed for it: every sentence has the new keys, empty.
+        @Suppress("UNCHECKED_CAST")
+        val sent = (s.snapshot().single()["sentences"] as List<Map<String, Any?>>)
+        assertEquals(emptyList<Any>(), sent[0]["words"])
+        assertNull(sent[0]["speaker"])
+        // Saved again, a sentence with nothing new carries no new key.
+        s.update("u") { it.copy(absSynced = true) }
+        val saved = org.json.JSONArray(kv.get("bookmarks.rows")).getJSONObject(0).getJSONArray("sentences").getJSONObject(0)
+        assertEquals(setOf("text", "start", "end"), saved.keys().asSequence().toSet())
+    }
+
+    @Test
+    fun theMapHandsDartEveryWordWithItsTimesAndItsSpeaker() {
+        val s = BookmarkStore(MapKeyValue()) { "u" }
+        press(s, 5.0)
+        s.update("u") {
+            it.copy(
+                sentences = listOf(
+                    TimedSentence(
+                        "Call me", 1.0, 2.0,
+                        words = listOf(TimedWord("Call", 1.0, 1.4, speaker = "S2"), TimedWord("me", 1.5, 2.0, estimated = true)),
+                        speaker = "S2", cutEnd = true,
+                    ),
+                ),
+                speakerNames = mapOf("S2" to "Ishmael"),
+            )
+        }
+        val m = s.snapshot().single()
+        assertEquals(mapOf("S2" to "Ishmael"), m["speakerNames"])
+        @Suppress("UNCHECKED_CAST")
+        val sentence = (m["sentences"] as List<Map<String, Any?>>).single()
+        assertEquals("S2", sentence["speaker"])
+        assertEquals(false, sentence["cutStart"])
+        assertEquals(true, sentence["cutEnd"])
+        assertEquals(
+            listOf(
+                mapOf("text" to "Call", "start" to 1.0, "end" to 1.4, "estimated" to false, "speaker" to "S2"),
+                mapOf("text" to "me", "start" to 1.5, "end" to 2.0, "estimated" to true, "speaker" to null),
+            ),
+            sentence["words"],
+        )
     }
 
     @Test
@@ -162,7 +228,7 @@ class BookmarkStoreTest {
             setOf(
                 "uuid", "itemId", "bookTitle", "author", "isbn", "asin", "language", "positionSeconds", "chapterTitle", "createdAt",
                 "state", "transcript", "hasClip", "transcribeError", "absSynced",
-                "clipStartSeconds", "clipSeconds", "sentences", "portionStart", "portionEnd",
+                "clipStartSeconds", "clipSeconds", "sentences", "speakerNames", "portionStart", "portionEnd",
             ),
             m.keys,
         )
