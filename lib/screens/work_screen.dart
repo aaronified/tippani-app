@@ -71,6 +71,29 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 
+/// The name a work page's route carries, so the player can tell that the page under it is already this work.
+String workRouteName(int workId) => 'work/$workId';
+
+/// Opens [workId]'s page as a popup, on a route named for it ([workRouteName]).
+Future<T?> showWorkSheet<T>(
+  BuildContext context, {
+  required LibraryStore store,
+  required int workId,
+  required BackupPicker picker,
+  AnthologyService? anthologies,
+  WorkLookup? lookup,
+}) => showDetailSheet<T>(
+  context,
+  (_) => WorkScreen(
+    store: store,
+    workId: workId,
+    picker: picker,
+    anthologies: anthologies,
+    lookup: lookup,
+  ),
+  routeName: workRouteName(workId),
+);
+
 /// One work: its details, the quotes taken from it, and what can be done with it (edit, export, delete).
 class WorkScreen extends StatefulWidget {
   const WorkScreen({
