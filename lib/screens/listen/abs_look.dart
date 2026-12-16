@@ -60,10 +60,15 @@ class AbsBar extends StatelessWidget {
                       ),
                       if (ready > 0)
                         FractionallySizedBox(
+                          // the full height: a box with no child is as tall as its smallest allowance, which is none
+                          heightFactor: 1,
+                          alignment: Alignment.centerLeft,
                           widthFactor: ready.clamp(0.0, 1.0),
                           child: const ColoredBox(color: absTrackReady),
                         ),
                       FractionallySizedBox(
+                        heightFactor: 1,
+                        alignment: Alignment.centerLeft,
                         widthFactor: played.clamp(0.0, 1.0),
                         child: ColoredBox(color: cursor),
                       ),

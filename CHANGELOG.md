@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The player's bars show how far in you are: the whole-book bar looked empty at chapter 18 because the played stretch was drawn with no height. The chapter bar and the mini player's bar had the same fault.
+
 ### Added
 
 - Series order: Sort has a Series order, which puts each series in its numbered order. A series can be merged into another from its heading, and Set one field on a selection has Series and Series #.
