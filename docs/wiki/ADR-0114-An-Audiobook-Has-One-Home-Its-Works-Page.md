@@ -1,4 +1,4 @@
-# ADR-0113: An audiobook has one home, its work's page
+# ADR-0114: An audiobook has one home, its work's page
 
 - **Status:** Accepted. The owner approved the mockup, 16 December 2026. Changes where [ADR-0058](ADR-0058-Audiobookshelf-Is-Available-Through-The-Server-Or-A-Direct-Sign-In.md)'s Listen button leads.
 

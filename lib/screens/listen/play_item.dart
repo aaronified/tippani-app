@@ -55,7 +55,7 @@ Future<void> playItem(
   await openPlayer(context, kit);
 }
 
-/// Opens the audiobook a list shows: the work's page when the audiobook is linked to one (ADR-0113), else the Audiobookshelf
+/// Opens the audiobook a list shows: the work's page when the audiobook is linked to one (ADR-0114), else the Audiobookshelf
 /// page.
 Future<void> openBook(BuildContext context, ListenKit kit, AbsBook book) =>
     _open(context, kit, book.id, known: book);

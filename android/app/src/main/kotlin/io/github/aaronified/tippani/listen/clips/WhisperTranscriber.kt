@@ -2,11 +2,17 @@ package io.github.aaronified.tippani.listen.clips
 
 import android.os.Debug
 import android.os.SystemClock
+import com.k2fsa.sherpa.onnx.FastClusteringConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarization
+import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarizationConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationModelConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationPyannoteModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.Dispatchers
@@ -28,15 +34,30 @@ class WhisperStats(
     /// The most memory the app used during the run (proportional set size, megabytes).
     val peakMb: Int,
     val sentences: Int,
+    /// How many words came back, how many of them with a time the model measured, and how many voices were told apart.
+    val words: Int = 0,
+    val measuredWords: Int = 0,
+    val speakers: Int = 0,
 )
 
 /// Tippani's own speech model (ADR-0051, ADR-0052): OpenAI Whisper (English, int8) run by sherpa-onnx, with the Silero voice
 /// detector in front of it. The model is a download kept in `filesDir/speech_models/<id>/` (Dart writes it, with a
 /// `choice` file naming the model to use and a `ready.json` marker when a model is whole); nothing is in the APK.
 ///
-/// A clip is decoded to 16 kHz mono, cut into speech pieces of at most 28 seconds by the detector (Whisper reads only
-/// 30 seconds and writes tags like `[BLANK_AUDIO]` for silence), each piece is read, tag-only text is dropped, and the
-/// pieces are grouped into sentences by their end punctuation with the first piece's start as the sentence's time.
+/// A clip is decoded to 16 kHz mono. The detector finds the speech, and its pieces are packed into chunks of at most 28
+/// seconds, each cut at the longest pause near its end ([ChunkPacker]); Whisper reads only 30 seconds, and reads a
+/// piece cut at a breath as if it were a whole sentence. Each chunk is read whole, with the pauses inside it, so the
+/// model writes the punctuation with the sentence in front of it. Sentences are then made from that punctuation and
+/// the pauses ([SentenceBuilder]).
+///
+/// Word times: the model is asked for the time of every token (`enableTokenTimestamps`). A model exported with its
+/// attention outputs gives them, and they are kept as measured. A model exported without gives none; its words are then
+/// shared over the chunk's speech by length and marked estimated.
+///
+/// Speakers: when the model folder also holds a speaker segmentation model and a speaker embedding model
+/// ([ModelFiles.canTellVoices]), sherpa-onnx's speaker diarisation runs over the clip and each word and sentence is
+/// given its voice ("S1", "S2"). Without those two files no speaker is named.
+///
 /// English only: another language is refused with `language` so the chain goes on to the phone's service.
 ///
 /// The model stays loaded between clips of one run and is let go by [close] (about 100 to 160 MB of files and 0.3 to
@@ -125,7 +146,7 @@ class WhisperTranscriber(
             }
             val samples = FloatArray(pcm.size) { pcm[it] / 32768f }
             val t2 = SystemClock.elapsedRealtime()
-            val fragments = try {
+            val chunks = try {
                 recognise(model, samples)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -133,17 +154,30 @@ class WhisperTranscriber(
                 lastError = "model_load"
                 return null
             }
+            val audioSeconds = samples.size / CLIP_RATE.toDouble()
+            val plain = SentenceBuilder.build(chunks, audioSeconds)
+            // The voices are an extra: a clip whose voices cannot be told apart still has its words.
+            val turns = if (plain.isEmpty()) emptyList() else try {
+                voices(dir, files, samples)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                emptyList()
+            }
+            val sentences = Speakers.assign(plain, turns)
             val t3 = SystemClock.elapsedRealtime()
-            val sentences = SentenceGrouper.group(fragments)
-            val text = sentences.joinToString(" ") { it.text }
+            val text = SentenceBuilder.text(sentences)
             stop = true
             lastStats = WhisperStats(
                 loadSeconds = (t1 - t0) / 1000.0,
                 audioDecodeSeconds = (t2 - t1) / 1000.0,
                 recogniseSeconds = (t3 - t2) / 1000.0,
-                audioSeconds = samples.size / CLIP_RATE.toDouble(),
+                audioSeconds = audioSeconds,
                 peakMb = (peak / 1024).toInt(),
                 sentences = sentences.size,
+                words = sentences.sumOf { it.words.size },
+                measuredWords = sentences.sumOf { s -> s.words.count { !it.estimated } },
+                speakers = sentences.mapNotNull { it.speaker }.toSet().size,
             )
             return Transcript(text, sentences)
         } finally {
@@ -152,14 +186,16 @@ class WhisperTranscriber(
         }
     }
 
-    private suspend fun recognise(model: Loaded, samples: FloatArray): List<Fragment> {
+    /// The speech of the clip, as the detector hears it.
+    private fun speech(model: Loaded, samples: FloatArray): List<Span> {
         val vad = Vad(
             null,
             VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
                     model = model.vadModel,
                     threshold = 0.5f,
-                    minSilenceDuration = 0.4f,
+                    // Short, so every pause is a place a chunk may be cut; a piece is no longer read alone.
+                    minSilenceDuration = 0.3f,
                     minSpeechDuration = 0.25f,
                     windowSize = VAD_WINDOW,
                     maxSpeechDuration = MAX_PIECE_SECONDS,
@@ -169,7 +205,7 @@ class WhisperTranscriber(
                 provider = "cpu",
             ),
         )
-        val out = ArrayList<Fragment>()
+        val out = ArrayList<Span>()
         try {
             var i = 0
             while (i + VAD_WINDOW <= samples.size) {
@@ -178,23 +214,66 @@ class WhisperTranscriber(
             }
             vad.flush()
             while (!vad.empty()) {
-                currentCoroutineContext().ensureActive()
                 val piece = vad.front()
                 vad.pop()
-                val stream = model.recognizer.createStream()
-                try {
-                    stream.acceptWaveform(piece.samples, CLIP_RATE)
-                    model.recognizer.decode(stream)
-                    val start = piece.start / CLIP_RATE.toDouble()
-                    out.add(Fragment(model.recognizer.getResult(stream).text, start, start + piece.samples.size / CLIP_RATE.toDouble()))
-                } finally {
-                    stream.release()
-                }
+                val start = piece.start / CLIP_RATE.toDouble()
+                out.add(Span(start, start + piece.samples.size / CLIP_RATE.toDouble()))
             }
         } finally {
             vad.release()
         }
         return out
+    }
+
+    private suspend fun recognise(model: Loaded, samples: FloatArray): List<ChunkWords> {
+        val out = ArrayList<ChunkWords>()
+        for (spans in ChunkPacker.pack(speech(model, samples), MAX_PIECE_SECONDS.toDouble())) {
+            currentCoroutineContext().ensureActive()
+            // A little room each side, so a word's first sound is not lost to the detector's edge.
+            val from = ((spans.first().start - EDGE_ROOM) * CLIP_RATE).toInt().coerceIn(0, samples.size)
+            val to = ((spans.last().end + EDGE_ROOM) * CLIP_RATE).toInt().coerceIn(from, samples.size)
+            if (to - from < CLIP_RATE / 10) continue
+            val stream = model.recognizer.createStream()
+            try {
+                stream.acceptWaveform(samples.copyOfRange(from, to), CLIP_RATE)
+                model.recognizer.decode(stream)
+                val r = model.recognizer.getResult(stream)
+                val text = BracketTags.clean(r.text)
+                if (text.isEmpty()) continue
+                val words = WordTimes.fromTokens(text, r.tokens.toList(), r.timestamps, r.durations, from / CLIP_RATE.toDouble(), spans)
+                    ?: WordTimes.estimate(text, spans)
+                out.add(ChunkWords(words))
+            } finally {
+                stream.release()
+            }
+        }
+        return out
+    }
+
+    /// Who speaks when, or nothing when the folder has no voice models. The diarisation model is loaded for the one
+    /// clip and let go.
+    private fun voices(dir: File, files: ModelFiles, samples: FloatArray): List<SpeakerTurn> {
+        val segmentation = files.segmentation ?: return emptyList()
+        val speaker = files.speaker ?: return emptyList()
+        val config = OfflineSpeakerDiarizationConfig(
+            segmentation = OfflineSpeakerSegmentationModelConfig(
+                pyannote = OfflineSpeakerSegmentationPyannoteModelConfig(model = File(dir, segmentation).path),
+                numThreads = threads,
+                debug = false,
+                provider = "cpu",
+            ),
+            embedding = SpeakerEmbeddingExtractorConfig(model = File(dir, speaker).path, numThreads = threads, debug = false, provider = "cpu"),
+            // The number of voices is not known: the clustering finds it.
+            clustering = FastClusteringConfig(numClusters = -1, threshold = 0.5f),
+            minDurationOn = 0.3f,
+            minDurationOff = 0.5f,
+        )
+        val diariser = OfflineSpeakerDiarization(null, config)
+        try {
+            return diariser.process(samples).map { SpeakerTurn(it.start.toDouble(), it.end.toDouble(), it.speaker) }
+        } finally {
+            diariser.release()
+        }
     }
 
     private fun load(dir: File, files: ModelFiles): Loaded = synchronized(lock) {
@@ -208,6 +287,8 @@ class WhisperTranscriber(
                     decoder = File(dir, files.decoder).path,
                     language = "en",
                     task = "transcribe",
+                    // Harmless on a model exported without attention outputs: it then gives no times.
+                    enableTokenTimestamps = true,
                 ),
                 tokens = File(dir, files.tokens).path,
                 numThreads = threads,
@@ -227,5 +308,6 @@ class WhisperTranscriber(
     companion object {
         const val MAX_PIECE_SECONDS = 28f
         private const val VAD_WINDOW = 512
+        private const val EDGE_ROOM = 0.15
     }
 }

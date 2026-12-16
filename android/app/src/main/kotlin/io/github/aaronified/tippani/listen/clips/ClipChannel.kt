@@ -152,13 +152,22 @@ object ClipChannel {
                 // The words a reader corrected, sentence by sentence; the times stay where the engine put them.
                 rows.update(uuid) {
                     val sentences = if (texts != null && texts.size == it.sentences.size) {
-                        it.sentences.mapIndexed { i, sentence -> sentence.copy(text = texts[i]) }
+                        it.sentences.mapIndexed { i, sentence -> if (sentence.text == texts[i]) sentence else WordTimes.retext(sentence, texts[i]) }
                     } else {
                         it.sentences
                     }
                     it.copy(transcript = whole ?: texts!!.joinToString(" "), sentences = sentences)
                 }
                 result.success(row.uuid.isNotEmpty())
+            }
+            "setSpeakerName" -> {
+                val uuid = call.argument<String>("uuid")
+                val speaker = call.argument<String>("speaker")
+                if (uuid.isNullOrBlank() || speaker.isNullOrBlank()) return result.error("bad_args", "uuid and speaker are required", null).let { true }
+                if (rows.get(uuid) == null) return result.error("not_found", "no such bookmark", null).let { true }
+                val name = call.argument<String>("name")
+                rows.update(uuid) { it.copy(speakerNames = SpeakerNames.with(it.speakerNames, speaker, name)) }
+                result.success(true)
             }
             "playClip" -> {
                 val uuid = call.argument<String>("uuid")
