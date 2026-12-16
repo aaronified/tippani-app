@@ -14,6 +14,11 @@ flutter build apk --debug
 
 `flutter test` needs no device and no network: the HTTP client is injected, and the tests give it a fake.
 
+The README's animated screenshots are made again in two steps. `TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart` draws the real screens
+at phone size, in the app's own fonts, from a seeded library into `build/frames/` (it is skipped in a normal run). Then `node tools/readme_media/make.mjs
+<appscreen checkout>` dresses each frame in a Samsung phone with [appscreen](https://github.com/yuzu-hub/appscreen) in a headless browser and joins
+the frames with ffmpeg into `docs/screenshots/*.gif`. It needs Node with Playwright and ffmpeg.
+
 The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-256 checked) into `android/app/libs/`, which is git-ignored: the Gradle task
 `fetchSherpaOnnx` does it before anything that uses the library is built, and a cached copy is reused ([ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md)).
 `flutter build apk --debug --target-platform android-x64` builds for the emulator only, in a few minutes. The Kotlin unit tests run with a JDK 17 or newer
@@ -80,7 +85,7 @@ repository path.
 
 ## The release tools
 
-`tools/` is Python with only the standard library, tested by `python3 -m unittest discover -s tools -p 'test_*.py'` (also in CI):
+`tools/` is Python with only the standard library (apart from `tools/readme_media`, a Node script for the README GIFs), tested by `python3 -m unittest discover -s tools -p 'test_*.py'` (also in CI):
 `check_release_version.py` (tag against `pubspec.yaml` and `appVersion`), `prepare_release.py` (the version bump and the dated
 changelog) and `check_wiki.py`.
 

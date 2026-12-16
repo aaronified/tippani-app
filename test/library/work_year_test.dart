@@ -25,6 +25,11 @@ void main() {
     await t.tap(find.byTooltip('Save Year'));
     await t.pumpAndSettle();
     expect(find.text('400 BCE'), findsOneWidget);
+    expect(
+      find.textContaining('· 400 BCE'),
+      findsWidgets,
+      reason: 'the page header says it the same way, not as -400',
+    );
     expect((await rig.library.works()).single.year, -400);
   });
 
