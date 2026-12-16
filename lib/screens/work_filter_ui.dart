@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../detail/anchored_popup.dart';
 import '../library/models.dart';
+import '../library/era_bands.dart';
 import '../library/work_filters.dart';
 import '../library/work_rating.dart';
 import '../theme/icon_sizes.dart';
@@ -65,27 +66,26 @@ String _stateLabel(BuildContext c, WorkState s, {required bool catalogue}) =>
       WorkState.abandoned => c.tr('app.filters.state_abandoned'),
     };
 
-String eraLabel(BuildContext c, WorkEra e) => switch (e) {
-  WorkEra.ancient => c.tr('app.filters.era_ancient'),
-  WorkEra.medieval => c.tr('app.filters.era_medieval'),
-  WorkEra.earlyModern => c.tr('app.filters.era_early_modern'),
-  WorkEra.c1800s => c.tr('app.filters.era_1800s'),
-  WorkEra.to1949 => c.tr('app.filters.era_to_1949'),
-  WorkEra.late1900s => c.tr('app.filters.era_late_1900s'),
-  WorkEra.since2000 => c.tr('app.filters.era_2000s'),
-  WorkEra.noYear => c.tr('app.filters.era_no_year'),
-};
-
-String _eraRange(BuildContext c, WorkEra e) => switch (e) {
-  WorkEra.ancient => c.tr('app.filters.era_ancient_range'),
-  WorkEra.medieval => c.tr('app.filters.era_medieval_range'),
-  WorkEra.earlyModern => c.tr('app.filters.era_early_modern_range'),
-  WorkEra.c1800s => c.tr('app.filters.era_1800s_range'),
-  WorkEra.to1949 => c.tr('app.filters.era_to_1949_range'),
-  WorkEra.late1900s => c.tr('app.filters.era_late_1900s_range'),
-  WorkEra.since2000 => c.tr('app.filters.era_2000s_range'),
-  WorkEra.noYear => c.tr('app.filters.era_no_year'),
-};
+/// A band's heading: the four coarse eras by name with their years in brackets, a century or decade as "1800s", and
+/// any other stretch (a few thin centuries joined) by its years.
+String eraLabel(BuildContext c, EraBand e) {
+  if (e.isNoYear) return c.tr('app.filters.era_no_year');
+  if (e == EraBand.ancient) return c.tr('app.filters.era_ancient');
+  if (e == EraBand.medieval) return c.tr('app.filters.era_medieval');
+  if (e == EraBand.earlyModern) return c.tr('app.filters.era_early_modern');
+  if (e == EraBand.modern) return c.tr('app.filters.era_modern');
+  final whole = e.lo > 0 && e.lo % 10 == 0;
+  if (whole && (e.hi - e.lo == 99 || e.hi - e.lo == 9)) {
+    return c.tr('app.filters.era_decade', {'year': e.lo});
+  }
+  if (e.hi < 0) {
+    return c.tr('app.filters.era_range_bce', {'from': -e.lo, 'to': -e.hi});
+  }
+  if (e.lo < 0) {
+    return c.tr('app.filters.era_range_bce_ce', {'from': -e.lo, 'to': e.hi});
+  }
+  return c.tr('app.filters.era_range', {'from': e.lo, 'to': e.hi});
+}
 
 String _ratingLabel(BuildContext c, WorkRatingFloor r) => switch (r) {
   WorkRatingFloor.any => c.tr('app.filters.rating_any'),
@@ -358,7 +358,7 @@ List<Widget> workFilterChips(
         filters.toggleState(v),
       ),
     for (final v in filters.eras)
-      chip('era-${v.name}', eraLabel(context, v), filters.toggleEra(v)),
+      chip('era-${v.key}', eraLabel(context, v), filters.toggleEra(v)),
     if (filters.rating != WorkRatingFloor.any)
       chip(
         'rating',
@@ -901,19 +901,11 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
   Widget _eras(BuildContext context, WorkTally t) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const bars = [
-      WorkEra.ancient,
-      WorkEra.medieval,
-      WorkEra.earlyModern,
-      WorkEra.c1800s,
-      WorkEra.to1949,
-      WorkEra.late1900s,
-      WorkEra.since2000,
-    ];
+    final bars = t.eraBands;
     final most = bars
         .map((e) => t.eras[e] ?? 0)
         .fold<int>(1, (a, b) => b > a ? b : a);
-    final none = t.eras[WorkEra.noYear] ?? 0;
+    final none = t.eras[EraBand.noYear] ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -927,10 +919,9 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
                 child: Semantics(
                   button: true,
                   selected: _f.eras.contains(e),
-                  label:
-                      '${eraLabel(context, e)}, ${_eraRange(context, e)}, ${t.eras[e] ?? 0}',
+                  label: '${eraLabel(context, e)}, ${t.eras[e] ?? 0}',
                   child: InkWell(
-                    key: ValueKey('filter-era-${e.name}'),
+                    key: ValueKey('filter-era-${e.key}'),
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => _set(_f.toggleEra(e)),
                     child: ExcludeSemantics(
@@ -996,13 +987,13 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
               ),
           ],
         ),
-        if (none > 0 || _f.eras.contains(WorkEra.noYear))
+        if (none > 0 || _f.eras.contains(EraBand.noYear))
           FilterChip(
-            key: const ValueKey('filter-era-noYear'),
-            selected: _f.eras.contains(WorkEra.noYear),
+            key: const ValueKey('filter-era-none'),
+            selected: _f.eras.contains(EraBand.noYear),
             showCheckmark: false,
-            label: Text('${eraLabel(context, WorkEra.noYear)}  $none'),
-            onSelected: (_) => _set(_f.toggleEra(WorkEra.noYear)),
+            label: Text('${eraLabel(context, EraBand.noYear)}  $none'),
+            onSelected: (_) => _set(_f.toggleEra(EraBand.noYear)),
           ),
       ],
     );

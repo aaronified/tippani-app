@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Eras follow your library: every century is a group, a thin stretch joins its neighbour up to Ancient (before 500), Medieval (500–1499), Early modern (1500–1799) or Modern (from 1800), and a crowded century splits into decades. "To 1949" is gone; a group is named by its years, and the four eras show theirs in brackets.
+
 ### Fixed
 
 - Install after a download: if the update was downloaded but not installed, Settings now offers Ready to install instead of Check for updates.

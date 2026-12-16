@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/library/era_bands.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:tippani/library/work_filters.dart';
@@ -90,7 +91,10 @@ void main() {
       await sheet(tester);
       expect(find.byKey(const ValueKey('filter-form-audio')), findsOneWidget);
       expect(find.byKey(const ValueKey('filter-state-active')), findsOneWidget);
-      expect(find.byKey(const ValueKey('filter-era-ancient')), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('filter-era-${EraBand.ancient.key}')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('filter-rating-four')), findsOneWidget);
       expect(find.byKey(const ValueKey('filter-kind-film')), findsNothing);
       expect(find.text('Show 4 works'), findsOneWidget);
@@ -174,15 +178,22 @@ void main() {
     ) async {
       final seen = <WorkFilters>[];
       await sheet(tester, seen: seen);
-      expect(find.byKey(const ValueKey('filter-era-noYear')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('filter-era-ancient')));
+      expect(find.byKey(const ValueKey('filter-era-none')), findsNothing);
+      expect(
+        find.text('Ancient (before 500)'),
+        findsOneWidget,
+        reason: 'a coarse era names its years',
+      );
+      await tester.tap(
+        find.byKey(ValueKey('filter-era-${EraBand.ancient.key}')),
+      );
       await tester.pumpAndSettle();
-      expect(seen.single.eras, {WorkEra.ancient});
+      expect(seen.single.eras, {EraBand.ancient});
       expect(find.text('Show 2 works'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await sheet(tester, works: [...all, _w('Undated')]);
-      expect(find.byKey(const ValueKey('filter-era-noYear')), findsOneWidget);
+      expect(find.byKey(const ValueKey('filter-era-none')), findsOneWidget);
     });
   });
 

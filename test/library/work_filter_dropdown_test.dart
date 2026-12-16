@@ -95,7 +95,7 @@ void main() {
       final seen = await open(tester, facet: WorkFacet.state);
       expect(find.byKey(const ValueKey('filter-state-active')), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('filter-era-to1949')),
+        find.byKey(const ValueKey('filter-era-1900..1999')),
         findsNothing,
         reason: 'the other filters are not in it',
       );
@@ -119,7 +119,10 @@ void main() {
         tester,
         filters: WorkFilters.none.toggleState(WorkState.active),
       );
-      expect(find.byKey(const ValueKey('filter-era-to1949')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('filter-era-1900..1999')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('filter-count')), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('filter-count'))).data,
@@ -154,7 +157,7 @@ void main() {
 
   test('stacks by era and by series', () {
     final eras = groupWorks(all, WorkGroup.era, labelOf: (k) => k);
-    expect(eras.map((g) => g.title), ['late1900s']);
+    expect(eras.map((g) => g.title), ['1900..1999']);
     final series = groupWorks(
       all,
       WorkGroup.series,
