@@ -180,10 +180,13 @@ Portion snapped(Portion p, List<BookChapter> chapters, ClipSpan span) {
 
 /// A sentence in book time.
 class PortionSentence {
-  const PortionSentence(this.text, this.start, this.end);
+  const PortionSentence(this.text, this.start, this.end, {this.speaker});
 
   final String text;
   final double start, end;
+
+  /// Who says it: the name the reader gave the voice, else its id ("S1"); null when the voices were not told apart.
+  final String? speaker;
 }
 
 /// The sentences of [b] in book time, or empty when the engine gave no times or the row has no clip bounds.
@@ -192,7 +195,12 @@ List<PortionSentence> sentencesOf(BookmarkClip b) {
   if (base == null) return const [];
   return [
     for (final s in b.sentences)
-      PortionSentence(s.text, base + s.start, base + s.end),
+      PortionSentence(
+        s.text,
+        base + s.start,
+        base + s.end,
+        speaker: b.speakerLabel(s.speaker),
+      ),
   ];
 }
 

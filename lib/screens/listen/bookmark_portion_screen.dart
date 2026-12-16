@@ -536,7 +536,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                               )
                             : _SentenceTile(
                                 key: Key('sentence-$i'),
-                                time: clock(sentences[i].start),
+                                time: [
+                                  clock(sentences[i].start),
+                                  ?sentences[i].speaker,
+                                ].join(' · '),
                                 words: sentences[i].text,
                                 selected:
                                     range != null &&
