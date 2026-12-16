@@ -191,9 +191,14 @@ class ListenService : MediaLibraryService() {
     /// controller never reaches Android Auto, and one made for the notification controller replaces the session's. So the
     /// session carries the car's layout (rewind and bookmark in the two slots of the small player), for every controller,
     /// and the phone's notification is built from the phone layout by [PhoneLayoutNotificationProvider] instead.
+    private fun carPlan(): List<Placement> {
+        val c = ListenGraph.store(this).settings
+        return ButtonPlan.sessionWide(c.carBack, c.carForward)
+    }
+
     private fun updateButtons() {
         val s = session ?: return
-        s.setMediaButtonPreferences(buttonsFor(ButtonPlan.sessionWide()))
+        s.setMediaButtonPreferences(buttonsFor(carPlan()))
     }
 
     // ---- the session's callback
@@ -208,7 +213,7 @@ class ListenService : MediaLibraryService() {
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .setMediaButtonPreferences(buttonsFor(ButtonPlan.sessionWide()))
+                .setMediaButtonPreferences(buttonsFor(carPlan()))
                 .build()
         }
 

@@ -42,4 +42,32 @@ class ButtonPlanTest {
         assertEquals(ButtonPlan.place(forCar = true), ButtonPlan.sessionWide())
         assertTrue(ButtonPlan.sessionWide() != ButtonPlan.place(forCar = false))
     }
+
+    @Test fun theReadersChoiceTakesTheCarsTwoSlotsAndTheRestGoToTheOverflow() {
+        val plan = ButtonPlan.sessionWide("speed", "forward")
+        assertEquals(PlayerSlot.BACK, slotOf(plan, PlayerButton.SPEED))
+        assertEquals(PlayerSlot.FORWARD, slotOf(plan, PlayerButton.FORWARD))
+        assertEquals(PlayerSlot.OVERFLOW, slotOf(plan, PlayerButton.BACK))
+        assertEquals(PlayerSlot.OVERFLOW, slotOf(plan, PlayerButton.BOOKMARK))
+    }
+
+    @Test fun swappedChoicesSwapTheSlots() {
+        val plan = ButtonPlan.sessionWide("bookmark", "back")
+        assertEquals(PlayerSlot.BACK, slotOf(plan, PlayerButton.BOOKMARK))
+        assertEquals(PlayerSlot.FORWARD, slotOf(plan, PlayerButton.BACK))
+    }
+
+    @Test fun anUnknownNameOrTheSameButtonTwiceFallsBackToTheDefaultPair() {
+        assertEquals(ButtonPlan.sessionWide(), ButtonPlan.sessionWide("nonsense", "speed"))
+        assertEquals(ButtonPlan.sessionWide(), ButtonPlan.sessionWide("speed", "speed"))
+    }
+
+    @Test fun everyChoiceStillPlacesEveryButtonOnce() {
+        for (a in listOf("back", "forward", "speed", "bookmark")) for (b in listOf("back", "forward", "speed", "bookmark")) {
+            val plan = ButtonPlan.sessionWide(a, b)
+            assertEquals(4, plan.size)
+            assertEquals(1, plan.count { it.slot == PlayerSlot.BACK })
+            assertEquals(1, plan.count { it.slot == PlayerSlot.FORWARD })
+        }
+    }
 }

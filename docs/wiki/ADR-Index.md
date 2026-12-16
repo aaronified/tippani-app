@@ -139,3 +139,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0106](ADR-0106-Books-Found-By-A-Search-Can-Be-Put-In-A-Series-Together.md): Books found by a search can be put in a series together
 - [ADR-0107](ADR-0107-A-Series-Has-A-Plus-That-Searches-The-Library-Then-Online.md): A series has a + that searches the library, then online
 - [ADR-0108](ADR-0108-Series-Order-Merge-Its-Own-Number-And-Years-Before-1000.md): Series order, merge, a number of its own, and years before 1000
+- [ADR-0109](ADR-0109-The-Android-Auto-Buttons-And-Seek-Bar-Are-The-Readers-Choice.md): The Android Auto buttons and seek bar are the reader's choice

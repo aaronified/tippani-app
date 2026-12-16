@@ -26,6 +26,13 @@ class ListenPrefs extends ChangeNotifier {
   bool disableAutoRewind = false;
   bool disableFade = false;
 
+  /// Android Auto: which of the four buttons take its two slots (the rest go to its overflow), and what its seek bar
+  /// follows: the chapter being played, or the whole book.
+  static const carButtons = ['back', 'forward', 'speed', 'bookmark'];
+  String carBack = 'back';
+  String carForward = 'bookmark';
+  String carSeek = 'chapter';
+
   /// Downloads: only on an unmetered network (default), the most storage books may take, and whether a book is
   /// deleted from the phone once it is finished.
   bool wifiOnly = true;
@@ -62,6 +69,12 @@ class ListenPrefs extends ChangeNotifier {
     scaleBySpeed = p.getBool(_k('scale_by_speed')) ?? true;
     disableAutoRewind = p.getBool(_k('disable_auto_rewind')) ?? false;
     disableFade = p.getBool(_k('disable_fade')) ?? false;
+    carBack = _button(p.getString(_k('car_back')), 'back');
+    carForward = _button(p.getString(_k('car_forward')), 'bookmark');
+    if (carBack == carForward) {
+      carForward = carBack == 'bookmark' ? 'back' : 'bookmark';
+    }
+    carSeek = p.getString(_k('car_seek')) == 'book' ? 'book' : 'chapter';
     wifiOnly = p.getBool(_k('wifi_only')) ?? true;
     storageGb = p.getInt(_k('storage_gb')) ?? 5;
     deleteAfterFinishing = p.getBool(_k('delete_after_finishing')) ?? false;
@@ -80,6 +93,9 @@ class ListenPrefs extends ChangeNotifier {
     await _push();
   }
 
+  static String _button(String? v, String fallback) =>
+      carButtons.contains(v) ? v! : fallback;
+
   Future<void> _push() => _player?.setSettings(native()) ?? Future.value();
 
   /// What the native player is told.
@@ -89,6 +105,9 @@ class ListenPrefs extends ChangeNotifier {
     'disableAutoRewind': disableAutoRewind,
     'disableFade': disableFade,
     'chapterTrack': chapterTrack,
+    'carBack': carBack,
+    'carForward': carForward,
+    'carSeek': carSeek,
     'wifiOnly': wifiOnly,
     'storageCeilingBytes': storageGb * 1024 * 1024 * 1024,
     'deleteAfterFinishing': deleteAfterFinishing,
@@ -105,6 +124,8 @@ class ListenPrefs extends ChangeNotifier {
         await p.setInt(_k(name), i);
       case final bool b:
         await p.setBool(_k(name), b);
+      case final String t:
+        await p.setString(_k(name), t);
     }
     notifyListeners();
     await _push();
@@ -139,6 +160,26 @@ class ListenPrefs extends ChangeNotifier {
     await p.setBool(_k('total_track'), totalTrack);
     notifyListeners();
     await _push();
+  }
+
+  /// The two Android Auto slots hold two different buttons: choosing the one the other slot has swaps them.
+  Future<void> setCarBack(String button) async {
+    if (button == carForward) carForward = carBack;
+    carBack = button;
+    await _save('car_forward', carForward);
+    await _save('car_back', carBack);
+  }
+
+  Future<void> setCarForward(String button) async {
+    if (button == carBack) carBack = carForward;
+    carForward = button;
+    await _save('car_back', carBack);
+    await _save('car_forward', carForward);
+  }
+
+  Future<void> setCarSeek(String seek) {
+    carSeek = seek == 'book' ? 'book' : 'chapter';
+    return _save('car_seek', carSeek);
   }
 
   Future<void> setScaleBySpeed(bool on) {

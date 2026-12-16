@@ -503,6 +503,47 @@ void main() {
       expect(kit.prefs.deleteAfterFinishing, isTrue);
     });
 
+    testWidgets('the Android Auto buttons can be chosen, and choosing the '
+        'other side\'s button swaps them', (t) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.carBack, 'back');
+      expect(kit.prefs.carForward, 'bookmark');
+      // Left button: Bookmark. The right one had it, so the two trade places.
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('car-back')),
+          matching: find.byType(DropdownButton<String>),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Bookmark').last);
+      await t.pumpAndSettle();
+      expect(kit.prefs.carBack, 'bookmark');
+      expect(kit.prefs.carForward, 'back');
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['carBack'], 'bookmark');
+      expect(sent['carForward'], 'back');
+    });
+
+    testWidgets('the Android Auto seek bar can follow the whole book', (
+      t,
+    ) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.carSeek, 'chapter');
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('car-seek')),
+          matching: find.byType(DropdownButton<String>),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Whole book').last);
+      await t.pumpAndSettle();
+      expect(kit.prefs.carSeek, 'book');
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['carSeek'], 'book');
+    });
+
     test('sizes read as people read them', () {
       expect(bytesLabel(512), '512 B');
       expect(bytesLabel(2048), '2.0 KB');

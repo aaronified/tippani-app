@@ -16,12 +16,7 @@ object ButtonPlan {
     /// The buttons in order, each in exactly one slot. [forCar]: the layout Android Auto shows.
     fun place(forCar: Boolean): List<Placement> =
         if (forCar) {
-            listOf(
-                Placement(PlayerButton.BACK, PlayerSlot.BACK),
-                Placement(PlayerButton.BOOKMARK, PlayerSlot.FORWARD),
-                Placement(PlayerButton.FORWARD, PlayerSlot.OVERFLOW),
-                Placement(PlayerButton.SPEED, PlayerSlot.OVERFLOW),
-            )
+            car("back", "bookmark")
         } else {
             listOf(
                 Placement(PlayerButton.BACK, PlayerSlot.BACK),
@@ -36,5 +31,28 @@ object ButtonPlan {
     /// for a single controller never reaches it. That is why the small player showed rewind and forward even though a
     /// car layout was set for the car's controller. The car's layout is therefore the session-wide one, and the phone's
     /// own notification controller is given the phone layout for itself.
-    fun sessionWide(): List<Placement> = place(forCar = true)
+    fun sessionWide(back: String = "back", forward: String = "bookmark"): List<Placement> = car(back, forward)
+
+    /// The car's layout with the two slots given by the reader's choice (ADR-0109): [back] and [forward] are button names
+    /// ("back", "forward", "speed", "bookmark"). A name not known, or the same button twice, falls back to the default
+    /// pair; the buttons not chosen go to the overflow in their usual order.
+    fun car(back: String, forward: String): List<Placement> {
+        fun named(n: String) = PlayerButton.values().firstOrNull { it.name.equals(n, ignoreCase = true) }
+        var b = named(back)
+        var f = named(forward)
+        if (b == null || f == null || b == f) {
+            b = PlayerButton.BACK
+            f = PlayerButton.BOOKMARK
+        }
+        return PlayerButton.values().map {
+            Placement(
+                it,
+                when (it) {
+                    b -> PlayerSlot.BACK
+                    f -> PlayerSlot.FORWARD
+                    else -> PlayerSlot.OVERFLOW
+                },
+            )
+        }
+    }
 }
