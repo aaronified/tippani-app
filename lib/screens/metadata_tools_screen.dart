@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -289,26 +290,28 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     return Column(
       children: [
         if (gaps.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                for (final g in gaps)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(
-                        context.tr('app.metadata_tools.no_g_n', {
-                          'g': g,
-                          'n': all.where((w) => w.gaps.contains(g)).length,
-                        }),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  for (final g in gaps)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(
+                          context.tr('app.metadata_tools.no_g_n', {
+                            'g': g,
+                            'n': all.where((w) => w.gaps.contains(g)).length,
+                          }),
+                        ),
+                        selected: _gap == g,
+                        onSelected: (v) => setState(() => _gap = v ? g : ''),
                       ),
-                      selected: _gap == g,
-                      onSelected: (v) => setState(() => _gap = v ? g : ''),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         if (_checking) const LinearProgressIndicator(),

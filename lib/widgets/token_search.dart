@@ -4,6 +4,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import 'combo_field.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
 
 /// What a search box holds, taken apart: the free words, and the tokens `tag:sea`, `by:"Herman Melville"` and
 /// `in:Walden` (a token's value is one word, or several in quotes).
@@ -185,36 +186,40 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
         c.selection = TextSelection.collapsed(offset: c.text.length);
         widget.onChanged?.call();
       },
-      fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
-        controller: controller,
-        focusNode: focus,
-        readOnly: widget.readOnly,
-        onTap: widget.onTap,
-        textCapitalization: TextCapitalization.none,
-        textInputAction: TextInputAction.search,
-        onChanged: (_) => widget.onChanged?.call(),
-        onSubmitted: widget.onSubmitted,
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          prefixIcon: const Icon(Ti.search),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (controller.text.isNotEmpty)
-                IconButton(
-                  tooltip: context.tr('common.selection.shelf.clear.label'),
-                  icon: const Icon(Ti.x),
-                  onPressed: () {
-                    controller.clear();
-                    widget.onChanged?.call();
-                  },
-                ),
-              ?widget.trailing,
-            ],
+      // the page's search bar is a raised pill (ADR-0118); its shadow is cast in the shape of the pill
+      fieldViewBuilder: (context, controller, focus, onSubmit) => Raised(
+        shape: const StadiumBorder(),
+        child: TextField(
+          controller: controller,
+          focusNode: focus,
+          readOnly: widget.readOnly,
+          onTap: widget.onTap,
+          textCapitalization: TextCapitalization.none,
+          textInputAction: TextInputAction.search,
+          onChanged: (_) => widget.onChanged?.call(),
+          onSubmitted: widget.onSubmitted,
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            prefixIcon: const Icon(Ti.search),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (controller.text.isNotEmpty)
+                  IconButton(
+                    tooltip: context.tr('common.selection.shelf.clear.label'),
+                    icon: const Icon(Ti.x),
+                    onPressed: () {
+                      controller.clear();
+                      widget.onChanged?.call();
+                    },
+                  ),
+                ?widget.trailing,
+              ],
+            ),
+            border: _pill(),
+            enabledBorder: _pill(),
+            focusedBorder: _pill(BorderSide(color: scheme.primary, width: 2)),
           ),
-          border: _pill(),
-          enabledBorder: _pill(),
-          focusedBorder: _pill(BorderSide(color: scheme.primary, width: 2)),
         ),
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
@@ -222,7 +227,8 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
         child: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Material(
-            elevation: 4,
+            elevation: Elevation.of(context, Lift.overlay),
+            shadowColor: Elevation.shadowOf(context),
             color: scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(16),
             clipBehavior: Clip.antiAlias,

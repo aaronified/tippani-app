@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
 
 final _windows = <(String, Duration)>[
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
@@ -175,46 +176,51 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
               ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
-              children: [
-                for (final (label, span) in _windows)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: _filter.since == span,
-                      onSelected: (_) => _apply(_filter.copyWith(since: span)),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  for (final (label, span) in _windows)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: _filter.since == span,
+                        onSelected: (_) =>
+                            _apply(_filter.copyWith(since: span)),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                for (final level in serverLogLevels)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(level),
-                      selected: _filter.levels.contains(level),
-                      onSelected: (on) {
-                        final next = {..._filter.levels};
-                        on ? next.add(level) : next.remove(level);
-                        // an empty set would ask for "every level" on the server, which is not what an
-                        // all-clear row of chips says, so the last one stays on
-                        if (next.isNotEmpty) {
-                          _apply(_filter.copyWith(levels: next));
-                        }
-                      },
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  for (final level in serverLogLevels)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilterChip(
+                        label: Text(level),
+                        selected: _filter.levels.contains(level),
+                        onSelected: (on) {
+                          final next = {..._filter.levels};
+                          on ? next.add(level) : next.remove(level);
+                          // an empty set would ask for "every level" on the server, which is not what an
+                          // all-clear row of chips says, so the last one stays on
+                          if (next.isNotEmpty) {
+                            _apply(_filter.copyWith(levels: next));
+                          }
+                        },
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const Divider(height: 8),

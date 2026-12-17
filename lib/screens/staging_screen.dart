@@ -15,6 +15,8 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -446,46 +448,48 @@ class _StagingScreenState extends State<StagingScreen> {
                 if (batches.length > 1)
                   SizedBox(
                     height: 48,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(
-                              context.tr('app.staging.all_files_pending', {
-                                'pending': pending,
-                              }),
-                            ),
-                            selected: _batch == 0,
-                            onSelected: (_) {
-                              _batch = 0;
-                              _picked.clear();
-                              _load();
-                            },
-                          ),
-                        ),
-                        for (final b in batches)
+                    child: EdgeFade(
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
                               label: Text(
-                                context.tr('app.staging.filename_quotes', {
-                                  'filename': b.filename.isEmpty
-                                      ? sourceName(b.source)
-                                      : b.filename,
-                                  'quotes': b.quotes,
+                                context.tr('app.staging.all_files_pending', {
+                                  'pending': pending,
                                 }),
                               ),
-                              selected: _batch == b.id,
+                              selected: _batch == 0,
                               onSelected: (_) {
-                                _batch = b.id;
+                                _batch = 0;
                                 _picked.clear();
                                 _load();
                               },
                             ),
                           ),
-                      ],
+                          for (final b in batches)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  context.tr('app.staging.filename_quotes', {
+                                    'filename': b.filename.isEmpty
+                                        ? sourceName(b.source)
+                                        : b.filename,
+                                    'quotes': b.quotes,
+                                  }),
+                                ),
+                                selected: _batch == b.id,
+                                onSelected: (_) {
+                                  _batch = b.id;
+                                  _picked.clear();
+                                  _load();
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 Padding(
@@ -865,7 +869,8 @@ class _SelectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      elevation: 8,
+      elevation: Elevation.of(context, Lift.floating),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       child: SafeArea(
         top: false,
@@ -901,45 +906,49 @@ class _SelectionBar extends StatelessWidget {
                   ),
                 ],
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final c in quoteColors)
-                      IconButton(
-                        tooltip: context.tr('app.staging.make_it_c', {'c': c}),
-                        icon: CircleAvatar(
-                          radius: 9,
-                          backgroundColor: quoteColour(c),
+              EdgeFade(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final c in quoteColors)
+                        IconButton(
+                          tooltip: context.tr('app.staging.make_it_c', {
+                            'c': c,
+                          }),
+                          icon: CircleAvatar(
+                            radius: 9,
+                            backgroundColor: quoteColour(c),
+                          ),
+                          onPressed: () => onColour(c),
                         ),
-                        onPressed: () => onColour(c),
+                      IconButton(
+                        tooltip: context.tr('common.field.favourite.label'),
+                        icon: const Icon(Ti.heart),
+                        onPressed: () => onFavourite(true),
                       ),
-                    IconButton(
-                      tooltip: context.tr('common.field.favourite.label'),
-                      icon: const Icon(Ti.heart),
-                      onPressed: () => onFavourite(true),
-                    ),
-                    IconButton(
-                      tooltip: context.tr('staging.bulk.unfavourite.tip'),
-                      icon: const Icon(Ti.heartBroken),
-                      onPressed: () => onFavourite(false),
-                    ),
-                    TextButton.icon(
-                      onPressed: onFields,
-                      icon: const Icon(Ti.pencil),
-                      label: Text(context.tr('app.staging.edit_fields')),
-                    ),
-                    TextButton.icon(
-                      onPressed: onShift,
-                      icon: const Icon(Ti.arrowsUpDown),
-                      label: Text(context.tr('app.staging.locations')),
-                    ),
-                    TextButton.icon(
-                      onPressed: onMove,
-                      icon: const Icon(Ti.folderShare),
-                      label: Text(context.tr('staging.bulk.move.label')),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: context.tr('staging.bulk.unfavourite.tip'),
+                        icon: const Icon(Ti.heartBroken),
+                        onPressed: () => onFavourite(false),
+                      ),
+                      TextButton.icon(
+                        onPressed: onFields,
+                        icon: const Icon(Ti.pencil),
+                        label: Text(context.tr('app.staging.edit_fields')),
+                      ),
+                      TextButton.icon(
+                        onPressed: onShift,
+                        icon: const Icon(Ti.arrowsUpDown),
+                        label: Text(context.tr('app.staging.locations')),
+                      ),
+                      TextButton.icon(
+                        onPressed: onMove,
+                        icon: const Icon(Ti.folderShare),
+                        label: Text(context.tr('staging.bulk.move.label')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

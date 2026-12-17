@@ -70,6 +70,8 @@ import 'work_read_screen.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart';
 
 /// The name a work page's route carries, so the player can tell that the page under it is already this work.
 String workRouteName(int workId) => 'work/$workId';
@@ -971,6 +973,8 @@ class _WorkScreenState extends State<WorkScreen> {
   Widget _sortPill(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
+      elevation: Elevation.of(context),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
       child: Row(
@@ -1586,17 +1590,8 @@ class _WorkScreenState extends State<WorkScreen> {
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (r) => const LinearGradient(
-                      colors: [
-                        Color(0x00FFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0x00FFFFFF),
-                      ],
-                      stops: [0, 0.05, 0.93, 1],
-                    ).createShader(r),
+                  // measured, as every sideways row is: a fade that was always on said "more" over a row that fitted
+                  child: EdgeFade(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),

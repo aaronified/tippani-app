@@ -21,6 +21,7 @@ import '../theme/tabler.dart';
 import '../detail/pickers.dart' show pickOne;
 import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
+import '../theme/elevation.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -538,6 +539,8 @@ class _ShareScreenState extends State<ShareScreen> {
             shape: shape,
             side: shape.side,
             backgroundColor: Colors.transparent,
+            // an outline with nothing in it is flat; filled, it is raised and takes the theme's shadow
+            shadowColor: Colors.transparent,
             selectedColor: tonal,
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -556,6 +559,8 @@ class _ShareScreenState extends State<ShareScreen> {
             shape: shape,
             side: shape.side,
             backgroundColor: Colors.transparent,
+            // an outline with nothing in it is flat; filled, it is raised and takes the theme's shadow
+            shadowColor: Colors.transparent,
             selectedColor: tonal,
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -795,6 +800,7 @@ class _ShareScreenState extends State<ShareScreen> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1024,6 +1030,7 @@ class _ShareScreenState extends State<ShareScreen> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

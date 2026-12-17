@@ -16,6 +16,7 @@ import 'listen_format.dart';
 import 'player_sheets.dart';
 import '../../theme/tabler.dart';
 import '../../theme/icon_sizes.dart';
+import '../../theme/elevation.dart';
 
 /// Opens the full-screen player over whatever is showing.
 Future<void> openPlayer(BuildContext context, ListenKit kit) =>
@@ -739,7 +740,7 @@ class PlayDisc extends StatelessWidget {
       decoration: BoxDecoration(
         color: colour.color,
         shape: BoxShape.circle,
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2)],
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Stack(
         alignment: Alignment.center,

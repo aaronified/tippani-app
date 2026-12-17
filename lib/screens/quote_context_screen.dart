@@ -17,6 +17,7 @@ import 'person_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -369,6 +370,7 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
                   ),
                   Expanded(
                     child: EdgeFadeRow(
+                      padding: Elevation.room,
                       children: [
                         for (final i in present)
                           _Pill(
@@ -674,6 +676,8 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
+      elevation: Elevation.of(context),
+      shadowColor: Elevation.shadowOf(context),
       color: theme.colorScheme.surfaceContainerHigh,
       shape: const StadiumBorder(),
       child: InkWell(
