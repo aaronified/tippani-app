@@ -58,7 +58,8 @@ class WhisperStats(
 /// ([ModelFiles.canTellVoices]), sherpa-onnx's speaker diarisation runs over the clip and each word and sentence is
 /// given its voice ("S1", "S2"). Without those two files no speaker is named.
 ///
-/// English only: another language is refused with `language` so the chain goes on to the phone's service.
+/// Language: an English-only (`.en`) model reads English and refuses another language with `language`, so the chain goes
+/// on to the phone's service; a multilingual model (the attention exports) is given the clip's own language.
 ///
 /// The model stays loaded between clips of one run and is let go by [close] (about 100 to 160 MB of files and 0.3 to
 /// 0.55 GB of memory while loaded). Nothing here logs audio or text.
@@ -78,15 +79,18 @@ class WhisperTranscriber(
     private val lock = Any()
     private var loaded: Loaded? = null
 
-    private class Loaded(val id: String, val recognizer: OfflineRecognizer, val vadModel: String)
+    private class Loaded(val id: String, val language: String, val recognizer: OfflineRecognizer, val vadModel: String)
 
-    /// The folder of the model to use, with its files, or null when none is whole. The chosen model first, then any.
-    fun modelFolder(): Pair<File, ModelFiles>? {
+    /// The folder of the model to use, with its files, or null when none is whole. The model the reader chose (the
+    /// `choice` file the settings write) comes first, then any other; when [language] is given, a model that cannot read
+    /// it (an English-only one asked for German) is passed over, so a multilingual model that is on the phone serves it.
+    fun modelFolder(language: String? = null): Pair<File, ModelFiles>? {
         val chosen = File(modelsDir, "choice").takeIf { it.isFile }?.readText()?.trim().orEmpty()
         val dirs = modelsDir.listFiles { f -> f.isDirectory }?.sortedBy { if (it.name == chosen) 0 else 1 } ?: return null
         for (d in dirs) {
             if (!File(d, "ready.json").isFile) continue
             val files = ModelFiles.find(d.list()?.toList() ?: emptyList()) ?: continue
+            if (language != null && files.languageFor(language) == null) continue
             return d to files
         }
         return null
@@ -98,19 +102,21 @@ class WhisperTranscriber(
 
     override suspend fun transcribeTimed(clip: File, language: String?): Transcript? {
         lastError = null
-        if (!LanguageTag.of(language).startsWith("en")) {
+        val found = modelFolder(language)
+        if (found == null) {
+            // Nothing whole at all is a missing model; something whole that cannot read this language is `language`.
+            lastError = if (modelFolder() == null) "model_files" else "language"
+            return null
+        }
+        val code = found.second.languageFor(language)
+        if (code == null) {
             lastError = "language"
             return null
         }
-        val found = modelFolder()
-        if (found == null) {
-            lastError = "model_files"
-            return null
-        }
-        return withContext(Dispatchers.Default) { run(clip, found.first, found.second) }
+        return withContext(Dispatchers.Default) { run(clip, found.first, found.second, code) }
     }
 
-    private suspend fun run(clip: File, dir: File, files: ModelFiles): Transcript? {
+    private suspend fun run(clip: File, dir: File, files: ModelFiles, code: String): Transcript? {
         var peak = 0L
         var stop = false
         val sampler = thread(isDaemon = true) {
@@ -128,7 +134,7 @@ class WhisperTranscriber(
         try {
             val t0 = SystemClock.elapsedRealtime()
             val model = try {
-                load(dir, files)
+                load(dir, files, code)
             } catch (e: Throwable) {
                 lastError = "model_load"
                 return null
@@ -276,8 +282,8 @@ class WhisperTranscriber(
         }
     }
 
-    private fun load(dir: File, files: ModelFiles): Loaded = synchronized(lock) {
-        loaded?.takeIf { it.id == dir.name }?.let { return it }
+    private fun load(dir: File, files: ModelFiles, code: String): Loaded = synchronized(lock) {
+        loaded?.takeIf { it.id == dir.name && it.language == code }?.let { return it }
         loaded?.recognizer?.release()
         loaded = null
         val config = OfflineRecognizerConfig(
@@ -285,7 +291,7 @@ class WhisperTranscriber(
                 whisper = OfflineWhisperModelConfig(
                     encoder = File(dir, files.encoder).path,
                     decoder = File(dir, files.decoder).path,
-                    language = "en",
+                    language = code,
                     task = "transcribe",
                     // Harmless on a model exported without attention outputs: it then gives no times.
                     enableTokenTimestamps = true,
@@ -296,7 +302,7 @@ class WhisperTranscriber(
                 provider = "cpu",
             ),
         )
-        Loaded(dir.name, OfflineRecognizer(null, config), File(dir, files.vad).path).also { loaded = it }
+        Loaded(dir.name, code, OfflineRecognizer(null, config), File(dir, files.vad).path).also { loaded = it }
     }
 
     /// Lets go of the loaded model.

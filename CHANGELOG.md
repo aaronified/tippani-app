@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Choose any speech model: the speech settings list every model your Tippani server offers, including the ones that measure when each word starts and work in other languages than English. A downloaded model shows Word times and Speakers when its files give them.
+- Update a speech model: a model downloaded before the voice files were added says so and has an Update button that fetches only the missing files, so it can name who is speaking.
+
 ## [0.25.2] - 2026-12-17
 
 ### Fixed

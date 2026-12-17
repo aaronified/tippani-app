@@ -11,6 +11,7 @@ import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/speech/speech_check.dart';
 import 'package:tippani/listen/speech/speech_model_engine.dart';
+import 'package:tippani/listen/speech/speech_model_files.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/screens/listen/speech_check_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
@@ -37,6 +38,27 @@ SpeechCheckResult _res(bool ok) => SpeechCheckResult(
   error: ok ? null : 'no_speech',
 );
 
+SpeechModelOption _option(
+  String id,
+  int mb, {
+  required bool installed,
+  bool times = false,
+  bool voices = false,
+  bool multilingual = false,
+  int updateMb = 0,
+}) => SpeechModelOption(
+  id: id,
+  sizeBytes: mb * 1024 * 1024,
+  language: 'en',
+  installed: installed,
+  features: SpeechModelFeatures(
+    wordTimes: times,
+    speakers: voices,
+    multilingual: multilingual,
+  ),
+  updateBytes: updateMb * 1024 * 1024,
+);
+
 /// The model manager's face, in memory: a test sets what it reports and records what the screen asked of it.
 class _Models extends ChangeNotifier implements SpeechModelController {
   _Models({this.state = SpeechModelState.notDownloaded, this.issue});
@@ -55,6 +77,11 @@ class _Models extends ChangeNotifier implements SpeechModelController {
   double progress = 0.4;
   @override
   int sizeBytes = 104 * 1024 * 1024;
+  @override
+  List<SpeechModelOption> options = [
+    _option(whisperTinyId, 104, installed: false),
+    _option(whisperBaseId, 161, installed: false),
+  ];
   final asked = <String>[];
 
   @override
@@ -66,6 +93,8 @@ class _Models extends ChangeNotifier implements SpeechModelController {
     notifyListeners();
   }
 
+  @override
+  Future<void> update(String id) async => asked.add('update $id');
   @override
   Future<void> download() async => asked.add('download');
   @override
