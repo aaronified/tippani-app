@@ -31,6 +31,7 @@ class Work {
     this.syncedHash,
     this.cover = '',
     this.details = const WorkDetails(),
+    this.yearCirca = false,
   });
 
   final int id;
@@ -40,6 +41,10 @@ class Work {
   /// The author of a book, the director of a film, the studio of a game: whoever the reader would name.
   final String creator;
   final int? year;
+
+  /// That the year is a guess ("c. 300 BCE"): the server's `published_circa` / `release_circa`. Only said of a year that
+  /// is there.
+  final bool yearCirca;
   final String language;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -66,6 +71,7 @@ class Work {
     title: title,
     creator: creator,
     year: year,
+    yearCirca: yearCirca,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -81,6 +87,7 @@ class Work {
     title: title,
     creator: creator,
     year: year,
+    yearCirca: yearCirca,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -96,6 +103,7 @@ class Work {
     title: title,
     creator: creator,
     year: year,
+    yearCirca: yearCirca,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -111,6 +119,7 @@ class Work {
     title: title,
     creator: creator,
     year: year,
+    yearCirca: yearCirca,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -126,6 +135,7 @@ class Work {
     'title': title,
     'creator': creator,
     'year': year,
+    'year_circa': yearCirca,
     'language': language,
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
@@ -603,6 +613,7 @@ class WorkDraft {
     this.kind = WorkKind.book,
     this.creator = '',
     this.year,
+    this.yearCirca = false,
     this.language = '',
   });
 
@@ -610,6 +621,7 @@ class WorkDraft {
   final WorkKind kind;
   final String creator;
   final int? year;
+  final bool yearCirca;
   final String language;
 }
 

@@ -327,7 +327,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 13;
+  static const schemaVersion = 14;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -419,6 +419,18 @@ class SqliteLibraryStore implements LibraryStore {
           // The series and ISBN of a book now come with every sync (ADR-0085), but the change feed sends only what changed
           // after its place: forget the place, so the first sync after this reads the whole library once and every work
           // takes its series.
+          await db.execute('DELETE FROM sync_cursor');
+        }
+        if (from < 14) {
+          // Whether a work's year is a guess ("c. 300 BCE"): no for every work already here
+          // (read first: a step that runs twice, as when a version is set back by hand, must not stop the library opening)
+          final cols = await db.rawQuery('PRAGMA table_info(works)');
+          if (!cols.any((c) => c['name'] == 'year_circa')) {
+            await db.execute(
+              'ALTER TABLE works ADD COLUMN year_circa INTEGER NOT NULL DEFAULT 0',
+            );
+          }
+          // and the server holds the flag too, which the first sync after this should read off every work
           await db.execute('DELETE FROM sync_cursor');
         }
       },
@@ -790,6 +802,7 @@ class SqliteLibraryStore implements LibraryStore {
         title TEXT NOT NULL,
         creator TEXT NOT NULL DEFAULT '',
         year INTEGER,
+        year_circa INTEGER NOT NULL DEFAULT 0,
         language TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -851,6 +864,7 @@ class SqliteLibraryStore implements LibraryStore {
     title: r['title']! as String,
     creator: r['creator']! as String,
     year: r['year'] as int?,
+    yearCirca: r['year_circa'] == 1,
     language: r['language']! as String,
     createdAt: DateTime.parse(r['created_at']! as String),
     updatedAt: DateTime.parse(r['updated_at']! as String),
@@ -886,6 +900,7 @@ class SqliteLibraryStore implements LibraryStore {
       'title': _title(d.title),
       'creator': d.creator.trim(),
       'year': d.year,
+      'year_circa': d.year != null && d.yearCirca ? 1 : 0,
       'language': d.language.trim(),
       'created_at': now,
       'updated_at': now,
@@ -909,6 +924,7 @@ class SqliteLibraryStore implements LibraryStore {
         'title': _title(d.title),
         'creator': d.creator.trim(),
         'year': d.year,
+        'year_circa': d.year != null && d.yearCirca ? 1 : 0,
         'language': d.language.trim(),
         'updated_at': _now(),
       },
@@ -2017,6 +2033,7 @@ class SqliteLibraryStore implements LibraryStore {
       'title': _title(d.title),
       'creator': d.creator.trim(),
       'year': d.year,
+      'year_circa': d.year != null && d.yearCirca ? 1 : 0,
       'language': d.language.trim(),
       'created_at': now,
       'updated_at': now,
@@ -2140,6 +2157,7 @@ class SqliteLibraryStore implements LibraryStore {
           'title': (m['title'] as String).trim(),
           'creator': _str(m['creator']),
           'year': m['year'] is int ? m['year'] : null,
+          'year_circa': m['year'] is int && m['year_circa'] == true ? 1 : 0,
           'language': _str(m['language']),
           'created_at': _time(m['created_at']),
           'updated_at': _time(m['updated_at']),

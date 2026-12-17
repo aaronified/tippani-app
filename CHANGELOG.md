@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Circa years: a work's year has a Circa switch, in the Year editor and in the work form, and reads "c. 300 BCE" or "c. 1558" on the work's page and its row on a shelf. It syncs with the server's own circa flag, both ways, so a year set as a guess on the web stays a guess on the phone.
+- [ADR-0115](ADR-0115-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
+
 ## [0.25.2] - 2026-12-17
 
 ### Fixed

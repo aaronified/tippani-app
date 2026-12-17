@@ -145,3 +145,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0114](ADR-0114-An-Audiobook-Has-One-Home-Its-Works-Page.md): An audiobook has one home, its work's page
 - [ADR-0112](ADR-0112-A-Bookmarks-Words-Carry-Their-Times-And-Voices-And-Sentences-End-Where-The-Narrator-Stops.md): A bookmark's words carry their times and voices, and sentences end where the narrator stops
 - [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md): A bookmark is added to the annotations on the phone, and tuned again from its quote
+- [ADR-0115](ADR-0115-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server

@@ -1255,6 +1255,7 @@ class PullSync {
           : workKindOf(kind),
       creator: sf['creator']! as String,
       year: sf['year'] as int?,
+      yearCirca: sf['circa'] == true,
       language: old?.language ?? '',
     );
   }
@@ -1279,10 +1280,12 @@ class PullSync {
       if (realm == Realm.screen) ...{
         'director': w.creator,
         'release_year': w.year ?? 0,
+        'release_circa': w.year != null && w.yearCirca,
         'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
       } else ...{
         'author': w.creator,
         'published_year': w.year ?? 0,
+        'published_circa': w.year != null && w.yearCirca,
       },
     };
     await c.putJson(path, body);

@@ -70,6 +70,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     text: widget.work?.year?.toString() ?? '',
   );
   late final _language = TextEditingController(text: widget.work?.language);
+  late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
   String? _error;
   bool _saving = false;
@@ -164,6 +165,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       kind: _kind,
       creator: _creator.text,
       year: year,
+      yearCirca: year != null && _circa,
       language: _language.text,
     );
     try {
@@ -272,6 +274,16 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
             keyboardType: TextInputType.numberWithOptions(signed: true),
             decoration: InputDecoration(
               labelText: context.tr('common.field.year.label'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilterChip(
+              key: const ValueKey('form-year-circa'),
+              label: Text(context.tr('app.detail.circa')),
+              selected: _circa,
+              onSelected: (v) => setState(() => _circa = v),
             ),
           ),
           const SizedBox(height: 12),

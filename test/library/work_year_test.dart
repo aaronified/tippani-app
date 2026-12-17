@@ -48,4 +48,67 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('A year from 1 to 3000 CE'), findsOneWidget);
   });
+
+  /// Presses Year's pencil, types [digits], picks the era, optionally flips Circa, and confirms both ticks.
+  Future<void> setYear(
+    WidgetTester t,
+    String digits, {
+    bool bce = false,
+    bool circa = false,
+    bool clear = false,
+  }) async {
+    final year = find.byTooltip('Edit Year');
+    await t.scrollUntilVisible(
+      year,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.tap(year);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('year-digits')), digits);
+    if (bce) await t.tap(find.byKey(const ValueKey('year-bce')));
+    if (circa) await t.tap(find.byKey(const ValueKey('year-circa')));
+    await t.pump();
+    await t.tap(find.byTooltip('Save'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Save Year'));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'a circa year reads "c. 300 BCE" and turning Circa off drops it',
+    (t) async {
+      final rig = await WorkPageRig.open(t);
+      await setYear(t, '300', bce: true, circa: true);
+      expect(find.text('c. 300 BCE'), findsOneWidget);
+      expect(find.textContaining('· c. 300 BCE'), findsWidgets);
+      final w = (await rig.library.works()).single;
+      expect((w.year, w.yearCirca), (-300, true));
+
+      // the flag alone is an edit: same year, Circa off
+      final year = find.byTooltip('Edit Year');
+      await t.tap(year);
+      await t.pumpAndSettle();
+      expect(
+        t.widget<FilterChip>(find.byKey(const ValueKey('year-circa'))).selected,
+        isTrue,
+        reason: 'the dialog opens as the year was saved',
+      );
+      await t.tap(find.byKey(const ValueKey('year-circa')));
+      await t.pump();
+      await t.tap(find.byTooltip('Save'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Save Year'));
+      await t.pumpAndSettle();
+      expect(find.text('300 BCE'), findsOneWidget);
+      expect(find.textContaining('c. 300'), findsNothing);
+      expect((await rig.library.works()).single.yearCirca, isFalse);
+    },
+  );
+
+  testWidgets('a circa CE year reads "c. 1558"', (t) async {
+    await WorkPageRig.open(t);
+    await setYear(t, '1558', circa: true);
+    expect(find.text('c. 1558'), findsOneWidget);
+  });
 }

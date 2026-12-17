@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/library/library_store.dart';
+import 'package:tippani/library/bulk_ops.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/library/work_rating.dart';
 
@@ -81,6 +82,25 @@ void main() {
       expect(w.year, 1942);
       expect((await store.work(w.id))?.title, 'Casablanca');
     });
+
+    test(
+      'a work keeps that its year is a guess, and only while it has a year',
+      () async {
+        final w = await store.addWork(
+          const WorkDraft(title: 'Niti', year: -300, yearCirca: true),
+        );
+        expect((await store.work(w.id))!.yearCirca, isTrue);
+        final cleared = await store.updateWork(
+          w.id,
+          w.toDraft(clearYear: true),
+        );
+        expect(cleared.yearCirca, isFalse);
+        final noYear = await store.addWork(
+          const WorkDraft(title: 'Undated', yearCirca: true),
+        );
+        expect(noYear.yearCirca, isFalse);
+      },
+    );
 
     test('a work needs a title, and not a huge one', () async {
       await expectLater(
@@ -1137,8 +1157,9 @@ void main() {
       expect(back.rating, 7);
       expect(back.audioRating, 0);
       expect(back.formats, isNull);
-      // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place.
-      expect(SqliteLibraryStore.schemaVersion, 13);
+      // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place;
+      // step 14 (ADR-0115) adds the year's circa flag.
+      expect(SqliteLibraryStore.schemaVersion, 14);
     });
 
     test('the book\'s and the audiobook\'s ratings are kept apart', () async {
