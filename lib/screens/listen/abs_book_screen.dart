@@ -1,3 +1,5 @@
+import '../../text/rich_description.dart';
+
 import 'package:flutter/material.dart';
 
 import '../admin_widgets.dart' show confirmDialog;
@@ -397,8 +399,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
         const SizedBox(height: 4),
         GestureDetector(
           onTap: () => setState(() => _wholeDescription = !_wholeDescription),
-          child: Text(
-            _stripTags(d.description),
+          child: RichDescription(
+            d.description,
             maxLines: _wholeDescription ? null : 5,
             overflow: _wholeDescription ? null : TextOverflow.ellipsis,
           ),
@@ -440,15 +442,4 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       ],
     ];
   }
-
-  /// ABS descriptions can carry HTML; the words are what is shown.
-  static String _stripTags(String html) => html
-      .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'<[^>]*>'), '')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
 }

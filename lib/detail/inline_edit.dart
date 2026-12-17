@@ -1,3 +1,5 @@
+import '../text/rich_description.dart';
+
 import 'package:tippani/theme/icon_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -131,6 +133,7 @@ class InlineText extends StatefulWidget {
     this.style,
     this.placeholder,
     this.quoted = false,
+    this.rich = false,
     this.lockedReason,
     this.keyboard,
     this.caps = TextCapitalization.sentences,
@@ -147,6 +150,10 @@ class InlineText extends StatefulWidget {
 
   /// Draws the text between quotation marks, as a quote is read; the marks are not part of what is edited.
   final bool quoted;
+
+  /// Draws the words as formatting (HTML or Markdown a provider or the reader wrote) while they are not being edited.
+  /// The editor still shows the text as stored.
+  final bool rich;
   final bool multiline;
 
   /// The label sits above the text (for long text) instead of beside it.
@@ -262,26 +269,35 @@ class _InlineTextState extends State<InlineText> {
           )
         : Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Text(
-              textAlign: widget.stacked || !widget.showLabel
-                  ? TextAlign.start
-                  : TextAlign.end,
-              empty
-                  ? (widget.placeholder ?? context.tr('app.detail.not_said'))
-                  : widget.quoted
-                  ? '“${widget.value}”'
-                  : widget.value,
-              strutStyle: StrutStyle.fromTextStyle(
-                style,
-                forceStrutHeight: true,
-              ),
-              style: empty
-                  ? style.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    )
-                  : style,
-            ),
+            child: widget.rich && !empty
+                ? RichDescription(
+                    widget.value,
+                    style: style,
+                    textAlign: widget.stacked || !widget.showLabel
+                        ? TextAlign.start
+                        : TextAlign.end,
+                  )
+                : Text(
+                    textAlign: widget.stacked || !widget.showLabel
+                        ? TextAlign.start
+                        : TextAlign.end,
+                    empty
+                        ? (widget.placeholder ??
+                              context.tr('app.detail.not_said'))
+                        : widget.quoted
+                        ? '“${widget.value}”'
+                        : widget.value,
+                    strutStyle: StrutStyle.fromTextStyle(
+                      style,
+                      forceStrutHeight: true,
+                    ),
+                    style: empty
+                        ? style.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontStyle: FontStyle.italic,
+                          )
+                        : style,
+                  ),
           );
     final shown = _editing && widget.quoted
         ? Row(
