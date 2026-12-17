@@ -179,6 +179,13 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                       .listen
                                                                       ?.abs,
                                                                 ),
+                                                            openBookmarks: (c) =>
+                                                                openImports(
+                                                                  c,
+                                                                  harness,
+                                                                  tab: ChecksTab
+                                                                      .bookmarks,
+                                                                ),
                                                             openWork:
                                                                 harness.library ==
                                                                     null
@@ -594,15 +601,19 @@ bool _labelsFit(BuildContext context, List<String> labels, {double inset = 0}) {
 }
 
 /// The pending imports, on the screen where they are looked over.
-Future<void> openImports(BuildContext context, Harness h) =>
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ChecksScreen(
-          imports: h.imports,
-          checks: h.checks,
-          library: h.library,
-          picker: h.importPicker,
-          auto: h.auto,
-        ),
-      ),
-    );
+Future<void> openImports(
+  BuildContext context,
+  Harness h, {
+  ChecksTab tab = ChecksTab.imports,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute<void>(
+    builder: (_) => ChecksScreen(
+      imports: h.imports,
+      checks: h.checks,
+      library: h.library,
+      picker: h.importPicker,
+      auto: h.auto,
+      initialTab: tab,
+    ),
+  ),
+);

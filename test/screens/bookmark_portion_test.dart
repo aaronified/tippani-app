@@ -12,7 +12,7 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/portion/portion.dart';
 import 'package:tippani/listen/portion/quote_audio.dart';
 import 'package:tippani/screens/listen/bookmark_portion_screen.dart';
-import 'package:tippani/screens/listen/bookmarks_screen.dart';
+import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
@@ -407,7 +407,9 @@ void main() {
     testWidgets('a clip that knows its place opens the portion screen', (
       t,
     ) async {
-      await show(t, BookmarksScreen(kit: kit), [row()]);
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+        row(),
+      ]);
       expect(find.text('Choose the portion, then add it'), findsOneWidget);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
@@ -417,7 +419,9 @@ void main() {
     testWidgets('an old row has no portion line and opens to be added whole', (
       t,
     ) async {
-      await show(t, BookmarksScreen(kit: kit), [row(bounds: false)]);
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+        row(bounds: false),
+      ]);
       expect(find.text('Choose the portion, then add it'), findsNothing);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
@@ -430,7 +434,7 @@ void main() {
     });
 
     testWidgets('a chosen portion is shown on its card', (t) async {
-      await show(t, BookmarksScreen(kit: kit), [
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
         {...row(), 'portionStart': 4100.0, 'portionEnd': 4145.0},
       ]);
       expect(find.text('Portion 1:08:20–1:09:05'), findsOneWidget);

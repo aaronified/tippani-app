@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Bookmarks are in Import and checks: your audiobook bookmarks are a tab right after Imports, with their count, where the clips you have not yet added are looked over with the imports. The Bookmarks row in Audiobooks and voice is still there and opens that tab.
+
 ## [0.26.0] - 2026-12-17
 
 ### Added

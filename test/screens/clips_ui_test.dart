@@ -8,7 +8,10 @@ import 'package:tippani/listen/player/bookmark_clip.dart';
 import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
-import 'package:tippani/screens/listen/bookmarks_screen.dart';
+import 'package:tippani/screens/checks_screen.dart';
+import 'package:tippani/screens/listen/bookmarks_screen.dart'
+    show bookmarkStageToken;
+import 'package:tippani/screens/libraries_screen.dart';
 import 'package:tippani/screens/listen/work_bookmarks.dart'
     show transcribeRefusalToken;
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
@@ -129,12 +132,13 @@ void main() {
 
   group('the Bookmarks page', () {
     testWidgets('lists each with where it has got to', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [
         bm(state: 'clipped'),
         bm(uuid: 'b', state: 'queued', transcript: 'A line from the book'),
       ]);
-      expect(find.text('Bookmarks (2)'), findsOneWidget);
+      expect(find.text('Bookmarks'), findsOneWidget); // the tab
+      expect(find.text('2'), findsOneWidget); // its count
       expect(find.text('Clip saved. Waiting for its words.'), findsOneWidget);
       expect(
         find.text('Added to annotations, or sent to Pending imports.'),
@@ -146,7 +150,7 @@ void main() {
     testWidgets('says why a clip has no words, not only that it waits', (
       t,
     ) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'clipped', error: 'online_not_allowed')]);
       expect(
         find.textContaining('can only recognise speech online'),
@@ -156,7 +160,7 @@ void main() {
     });
 
     testWidgets('deleting the clip and words asks first', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'transcribed', transcript: 'Words')]);
       await t.tap(find.byTooltip('Delete clip and words'));
       await t.pumpAndSettle();
@@ -167,8 +171,33 @@ void main() {
       expect(backend.calls.last.$2, {'uuid': 'u1'});
     });
 
+    testWidgets('are a tab of Import and checks, right after Imports', (
+      t,
+    ) async {
+      await show(t, const ChecksScreen());
+      await push(t, [bm()]);
+      final tabs = t
+          .widgetList<Tab>(find.byType(Tab))
+          .map((w) => (w.child as Row).children.first)
+          .map((w) => (w as Text).data)
+          .toList();
+      expect(tabs.take(2), ['Imports', 'Bookmarks']);
+      await t.tap(find.text('Bookmarks'));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+    });
+
+    testWidgets('the Audiobooks and voice row opens that same tab', (t) async {
+      await show(t, Scaffold(body: AbsEntries(kit: kit)));
+      await push(t, [bm()]);
+      await t.tap(find.text('Bookmarks (1)'));
+      await t.pumpAndSettle();
+      expect(find.text('Import and checks'), findsOneWidget);
+      expect(find.text('Sapiens'), findsOneWidget);
+    });
+
     testWidgets('says so when there are none', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       expect(find.textContaining('No audiobook bookmarks yet'), findsOneWidget);
     });
 
