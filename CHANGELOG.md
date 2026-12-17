@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-17
+
 ### Added
 
 - Grimmory limits shown: where your Grimmory can only hold a nearest form of a detail (a BCE year, a description too long for it), the work's page puts a small info dot beside that detail, and pressing it says why. Tippani keeps the true value and a sync does not change it.
