@@ -1520,6 +1520,7 @@ class _WorkScreenState extends State<WorkScreen> {
               DetailCard(
                 child: InlineText(
                   key: const ValueKey('work-description'),
+                  rich: true,
                   label: context.tr('common.field.description.label'),
                   value: w.details.description,
                   multiline: true,

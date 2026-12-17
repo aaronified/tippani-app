@@ -11,11 +11,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Circa years: a work's year has a Circa switch, in the Year editor and in the work form, and reads "c. 300 BCE" or "c. 1558" on the work's page and its row on a shelf. It syncs with the server's own circa flag, both ways, so a year set as a guess on the web stays a guess on the phone.
 - [ADR-0115](ADR-0115-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
+- Choose any speech model: the speech settings list every model your Tippani server offers, including the ones that measure when each word starts and work in other languages than English. A downloaded model shows Word times and Speakers when its files give them.
+- Update a speech model: a model downloaded before the voice files were added says so and has an Update button that fetches only the missing files, so it can name who is speaking.
 
 ## [0.25.2] - 2026-12-17
 
 ### Fixed
 
+- Descriptions: HTML and Markdown in a work's description (bold, line breaks, lists, links, `&#8211;` and other entities) are drawn as formatting instead of printed as marks, on the work page, the book's detail and the audiobook page. Scripts are never run, and only web and mail links are tappable. Editing still shows the text as stored.
 - Bookmark sentences: a transcript no longer breaks a sentence at every breath. Sentences end where the narrator stops, and a sentence the clip cut into at its start or end is marked as cut.
 - A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
 - Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.

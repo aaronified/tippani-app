@@ -1158,7 +1158,7 @@ void main() {
       expect(back.audioRating, 0);
       expect(back.formats, isNull);
       // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place;
-      // step 14 (ADR-0115) adds the year's circa flag.
+      // step 14 (ADR-0116) adds the year's circa flag.
       expect(SqliteLibraryStore.schemaVersion, 14);
     });
 

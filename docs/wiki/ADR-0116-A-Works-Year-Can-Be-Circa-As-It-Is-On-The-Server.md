@@ -1,4 +1,4 @@
-# ADR-0115: A work's year can be circa, as it is on the server
+# ADR-0116: A work's year can be circa, as it is on the server
 
 - **Status:** Accepted and built. The owner, 17 December 2026, after setting a work's year to 300 BCE and asking whether a circa flag had been dropped: it never existed in the app for works.
 
