@@ -402,6 +402,7 @@ class _WorkScreenState extends State<WorkScreen> {
     final rows = <Widget>[
       InlineText(
         key: const ValueKey('work-title'),
+        limitedWhy: w.details.limitedWhy('title'),
         label: context.tr('common.field.title.label'),
         value: w.title,
         onSave: (v) =>
@@ -410,6 +411,7 @@ class _WorkScreenState extends State<WorkScreen> {
       if (isBook)
         InlineText(
           key: const ValueKey('work-subtitle'),
+          limitedWhy: w.details.limitedWhy('subtitle'),
           label: context.tr('common.field.subtitle.label'),
           value: d.subtitle,
           lockedReason: lock,
@@ -417,6 +419,7 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
       InlineDraft<({int? year, bool circa})>(
         key: const ValueKey('work-year'),
+        limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
         saved: (year: w.year, circa: w.yearCirca),
         view: (ctx, v, editing) => Text(
@@ -453,6 +456,7 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
       InlineText(
         key: const ValueKey('work-series'),
+        limitedWhy: w.details.limitedWhy('series'),
         label: context.tr('common.field.series.label'),
         value: seriesNameOf(w),
         lockedReason: lock,
@@ -460,6 +464,7 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
       InlineText(
         key: const ValueKey('work-series-no'),
+        limitedWhy: w.details.limitedWhy('series_index'),
         label: context.tr('app.series.number'),
         value: _numberText(seriesNumberOf(w)),
         keyboard: TextInputType.number,
@@ -483,6 +488,7 @@ class _WorkScreenState extends State<WorkScreen> {
       if (isBook || w.kind == WorkKind.game)
         InlineText(
           key: const ValueKey('work-publisher'),
+          limitedWhy: w.details.limitedWhy('publisher'),
           label: context.tr('common.field.publisher.label'),
           value: d.publisher,
           lockedReason: lock,
@@ -491,6 +497,7 @@ class _WorkScreenState extends State<WorkScreen> {
       if (isBook) ...[
         InlineText(
           key: const ValueKey('work-pages'),
+          limitedWhy: w.details.limitedWhy('pages'),
           label: context.tr('common.field.pages.label'),
           value: d.pages > 0 ? '${d.pages}' : '',
           keyboard: TextInputType.number,
@@ -513,6 +520,7 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
         InlineText(
           key: const ValueKey('work-isbn'),
+          limitedWhy: w.details.limitedWhy('isbn'),
           label: context.tr('common.field.isbn.label'),
           value: d.isbn,
           caps: TextCapitalization.none,
@@ -522,6 +530,7 @@ class _WorkScreenState extends State<WorkScreen> {
       ],
       InlineDraft<List<String>>(
         key: const ValueKey('work-genres'),
+        limitedWhy: w.details.limitedWhy('genres'),
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
@@ -1520,6 +1529,7 @@ class _WorkScreenState extends State<WorkScreen> {
               DetailCard(
                 child: InlineText(
                   key: const ValueKey('work-description'),
+                  limitedWhy: w.details.limitedWhy('description'),
                   rich: true,
                   label: context.tr('common.field.description.label'),
                   value: w.details.description,

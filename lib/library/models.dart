@@ -146,6 +146,34 @@ class Work {
   };
 }
 
+/// One field of a work that the server's Grimmory holds only in a nearest form (`grimmory_limited` on a book): [field] is
+/// Tippani's own name for it (title, subtitle, publisher, description, series, series_index, isbn, pages, genres,
+/// published_year) and [why] is range, length, circa, precision or server, or a word this app does not know yet. Read
+/// only: it is drawn as a dot and never sent back, so it is no part of what syncs.
+class GrimmoryLimit {
+  const GrimmoryLimit(this.field, this.why);
+  final String field;
+  final String why;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GrimmoryLimit && other.field == field && other.why == why;
+  @override
+  int get hashCode => Object.hash(field, why);
+
+  /// The list in a server answer, or null when it carries none (an older server, which leaves what is held as it is).
+  static List<GrimmoryLimit>? readAll(Object? raw) {
+    if (raw is! List) return null;
+    return [
+      for (final x in raw)
+        if (x is Map &&
+            x['field'] is String &&
+            (x['field'] as String).isNotEmpty)
+          GrimmoryLimit(x['field'] as String, '${x['why'] ?? ''}'),
+    ];
+  }
+}
+
 /// A character in a work, and the actor who plays them (empty for a book).
 class CastMember {
   const CastMember({
@@ -278,8 +306,21 @@ class WorkDetails {
     this.formats,
     this.providerRatings,
     this.ratingsFromServer = false,
+    this.grimmoryLimited,
     this.fetchedAt,
   });
+
+  /// Where Grimmory holds a nearest form of this work's value (ADR-0117). Null when the server does not say; empty when
+  /// it says there is none. Owned by the server and never sent back, so no fingerprint reads it.
+  final List<GrimmoryLimit>? grimmoryLimited;
+
+  /// Why Grimmory is limited in [field] (the server's own name for it), or null when it is not.
+  String? limitedWhy(String field) {
+    for (final l in grimmoryLimited ?? const <GrimmoryLimit>[]) {
+      if (l.field == field) return l.why;
+    }
+    return null;
+  }
 
   /// Whether the work is a favourite. Owned by the server (the web's heart); changed through it.
   final bool favorite;
@@ -410,6 +451,7 @@ class WorkDetails {
       bookInherited == null &&
       audioInherited == null &&
       formats == null &&
+      (grimmoryLimited ?? const []).isEmpty &&
       providerRatings == null;
 
   /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
@@ -450,6 +492,7 @@ class WorkDetails {
     Object? audioInherited = _keep,
     Object? formats = _keep,
     Object? providerRatings = _keep,
+    Object? grimmoryLimited = _keep,
     bool? ratingsFromServer,
   }) => WorkDetails(
     description: description ?? this.description,
@@ -480,6 +523,9 @@ class WorkDetails {
     providerRatings: identical(providerRatings, _keep)
         ? this.providerRatings
         : providerRatings as List<ProviderRating>?,
+    grimmoryLimited: identical(grimmoryLimited, _keep)
+        ? this.grimmoryLimited
+        : grimmoryLimited as List<GrimmoryLimit>?,
     ratingsFromServer: ratingsFromServer ?? this.ratingsFromServer,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
@@ -506,6 +552,7 @@ class WorkDetails {
       ? copyWith(
           formats: formats ?? kept.formats,
           providerRatings: providerRatings ?? kept.providerRatings,
+          grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
           ratingsFromServer: false,
         )
       : copyWith(
@@ -515,6 +562,7 @@ class WorkDetails {
           audioInherited: kept.audioInherited,
           formats: formats ?? kept.formats,
           providerRatings: providerRatings ?? kept.providerRatings,
+          grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
         );
 
   /// A record read from a server answer: [WorkDetails.fromJson], marked so the store takes its ratings as the server's
@@ -550,6 +598,10 @@ class WorkDetails {
     if (formats != null) 'formats': [for (final f in formats!) f.toJson()],
     if (providerRatings != null)
       'provider_ratings': [for (final r in providerRatings!) r.toJson()],
+    if (grimmoryLimited != null && grimmoryLimited!.isNotEmpty)
+      'grimmory_limited': [
+        for (final l in grimmoryLimited!) {'field': l.field, 'why': l.why},
+      ],
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
   };
 
@@ -574,6 +626,7 @@ class WorkDetails {
       audioInherited: shelf.audioInherited,
       formats: shelf.formats,
       providerRatings: shelf.providerRatings,
+      grimmoryLimited: GrimmoryLimit.readAll(j['grimmory_limited']),
       status: s('status'),
       audioStatus: s('audio_status'),
       audioProgress: j['audio_progress'] is int

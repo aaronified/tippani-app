@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
@@ -1212,7 +1214,12 @@ class PullSync {
     final series = rowSeries.isEmpty ? w.details.series : rowSeries;
     final rowIsbn = row['isbn'] is String ? (row['isbn'] as String).trim() : '';
     final isbn = w.details.isbn.isEmpty ? rowIsbn : w.details.isbn;
-    if (w.details.status == status &&
+    // Where Grimmory holds a nearest form (ADR-0117): read-only, and a row that does not say leaves what is held.
+    final limited = GrimmoryLimit.readAll(row['grimmory_limited']);
+    final sameLimited =
+        limited == null || listEquals(limited, w.details.grimmoryLimited ?? []);
+    if (sameLimited &&
+        w.details.status == status &&
         w.details.progress == progress &&
         w.details.audioStatus == audioStatus &&
         w.details.audioProgress == audioProgress &&
@@ -1232,6 +1239,7 @@ class PullSync {
         genres: genres,
         series: series,
         isbn: isbn,
+        grimmoryLimited: limited ?? w.details.grimmoryLimited,
         // `taken` already holds the phone's own ratings where one waits, so the store may take the record as it is
         ratingsFromServer: shelf.ratingsKnown,
       ),

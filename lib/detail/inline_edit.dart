@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
+import 'limit_dot.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -137,8 +138,11 @@ class InlineText extends StatefulWidget {
     this.lockedReason,
     this.keyboard,
     this.caps = TextCapitalization.sentences,
+    this.limitedWhy,
   });
 
+  /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
+  final String? limitedWhy;
   final String label;
   final String value;
   final Future<void> Function(String value) onSave;
@@ -325,8 +329,9 @@ class _InlineTextState extends State<InlineText> {
             whyNot: widget.lockedReason,
           );
     final label = widget.showLabel
-        ? Text(
-            widget.label,
+        ? LimitedLabel(
+            label: widget.label,
+            why: widget.limitedWhy,
             style: theme.textTheme.labelLarge?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -397,8 +402,11 @@ class InlineDraft<T> extends StatefulWidget {
     required this.onSave,
     this.same,
     this.showLabel = true,
+    this.limitedWhy,
   });
 
+  /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
+  final String? limitedWhy;
   final String label;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
@@ -476,8 +484,9 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
           if (widget.showLabel)
             SizedBox(
               width: 112,
-              child: Text(
-                widget.label,
+              child: LimitedLabel(
+                label: widget.label,
+                why: widget.limitedWhy,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
