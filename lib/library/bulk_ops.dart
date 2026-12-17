@@ -50,12 +50,15 @@ extension WorkAsDraft on Work {
     String? creator,
     String? language,
     int? year,
+    bool? yearCirca,
     bool clearYear = false,
   }) => WorkDraft(
     title: title ?? this.title,
     kind: kind ?? this.kind,
     creator: creator ?? this.creator,
     year: clearYear ? null : (year ?? this.year),
+    // a year that is gone has nothing to be a guess about
+    yearCirca: clearYear ? false : (yearCirca ?? this.yearCirca),
     language: language ?? this.language,
   );
 }
@@ -210,13 +213,7 @@ class BulkOps {
       await store.updateWork(w.id, switch (field) {
         WorkField.creator => w.toDraft(creator: v),
         WorkField.language => w.toDraft(language: v),
-        WorkField.year => WorkDraft(
-          title: w.title,
-          kind: w.kind,
-          creator: w.creator,
-          year: year,
-          language: w.language,
-        ),
+        WorkField.year => w.toDraft(year: year, clearYear: year == null),
       });
       n++;
     }

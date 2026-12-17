@@ -415,14 +415,16 @@ class _WorkScreenState extends State<WorkScreen> {
           lockedReason: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
-      InlineDraft<int?>(
+      InlineDraft<({int? year, bool circa})>(
         key: const ValueKey('work-year'),
         label: context.tr('common.field.year.label'),
-        saved: w.year,
+        saved: (year: w.year, circa: w.yearCirca),
         view: (ctx, v, editing) => Text(
-          v == null ? ctx.tr('app.detail.not_said') : yearText(ctx, v),
+          v.year == null
+              ? ctx.tr('app.detail.not_said')
+              : workYearText(ctx, v.year!, circa: v.circa),
           textAlign: TextAlign.end,
-          style: v == null
+          style: v.year == null
               ? TextStyle(
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                   fontStyle: FontStyle.italic,
@@ -431,11 +433,17 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
         // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
         open: (anchor, draft, set) async {
-          final got = await askYear(anchor, draft);
-          if (got != null) set(got);
+          final got = await askYear(anchor, draft.year, circa: draft.circa);
+          if (got != null) set((year: got.year, circa: got.circa));
         },
-        onSave: (y) =>
-            _saveLocal((w) => w.toDraft(year: y, clearYear: y == null)),
+        // the year and its flag are one edit: one tick, one write
+        onSave: (y) => _saveLocal(
+          (w) => w.toDraft(
+            year: y.year,
+            yearCirca: y.circa,
+            clearYear: y.year == null,
+          ),
+        ),
       ),
       InlineText(
         key: const ValueKey('work-language'),
@@ -1428,14 +1436,16 @@ class _WorkScreenState extends State<WorkScreen> {
           ? null
           : [
               workKindLabel(w.kind),
-              if (w.year != null) yearText(context, w.year!),
+              if (w.year != null)
+                workYearText(context, w.year!, circa: w.yearCirca),
               if (w.language.isNotEmpty) w.language,
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
           : [
               if (w.creator.trim().isNotEmpty) w.creator.trim(),
-              if (w.year != null) yearText(context, w.year!),
+              if (w.year != null)
+                workYearText(context, w.year!, circa: w.yearCirca),
             ].join(' · '),
       leading: w == null || !_loaded
           ? null

@@ -314,12 +314,14 @@ class PushSync {
           'director': w.creator,
           'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
           if (w.year != null) 'release_year': w.year,
+          if (w.year != null) 'release_circa': w.yearCirca,
         }
       : {
           'title': w.title,
           'author': w.creator,
           'language': w.language,
           if (w.year != null) 'published_year': w.year,
+          if (w.year != null) 'published_circa': w.yearCirca,
         };
 
   /// What a quote carries on every route, in the server's names. The server takes `manual`, `ocr` and, from the

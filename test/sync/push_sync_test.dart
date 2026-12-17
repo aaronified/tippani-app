@@ -501,4 +501,42 @@ void main() {
     expect(res.worksSent, 1);
     expect(r.server.created['/books'], hasLength(2));
   });
+
+  test(
+    'a circa year goes up with its flag, for a book and for a film',
+    () async {
+      final r = await rig();
+      await r.lib.addWork(
+        const WorkDraft(title: 'Chanakya Niti', year: -300, yearCirca: true),
+      );
+      await r.lib.addWork(const WorkDraft(title: 'Exact', year: 1854));
+      await r.lib.addWork(
+        const WorkDraft(
+          title: 'Old film',
+          kind: WorkKind.film,
+          year: 1920,
+          yearCirca: true,
+        ),
+      );
+      await r.sync.push();
+      final books = r.server.created['/books']!;
+      expect(
+        books.firstWhere(
+          (b) => b['title'] == 'Chanakya Niti',
+        )['published_year'],
+        -300,
+      );
+      expect(
+        books.firstWhere(
+          (b) => b['title'] == 'Chanakya Niti',
+        )['published_circa'],
+        true,
+      );
+      expect(
+        books.firstWhere((b) => b['title'] == 'Exact')['published_circa'],
+        false,
+      );
+      expect(r.server.created['/movies']!.single['release_circa'], true);
+    },
+  );
 }

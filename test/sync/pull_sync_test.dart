@@ -5,6 +5,7 @@ import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/app_log.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/library/bulk_ops.dart';
 import 'package:tippani/sync/pull_sync.dart';
 import 'package:tippani/sync/push_sync.dart';
 
@@ -1105,5 +1106,34 @@ void main() {
       expect(changes, 0);
       expect(updates, greaterThan(0));
     });
+  });
+
+  test('a circa year made on the web comes down as circa, and one made on the phone goes up with the flag', () async {
+    final r = await rig();
+    r.server.seed('/books', {
+      'title': 'Chanakya Niti',
+      'author': 'Chanakya',
+      'published_year': -300,
+      'published_circa': true,
+    });
+    await r.pull.sync();
+    var w = (await r.lib.works()).single;
+    expect((w.year, w.yearCirca), (-300, true));
+
+    // switched off on the phone: the server's row takes it, over the row the server already holds
+    await r.lib.updateWork(w.id, w.toDraft(yearCirca: false));
+    final res = await r.pull.sync();
+    expect(res.worksSent, 1);
+    expect(r.server.updated.single.body['published_circa'], false);
+    expect(r.server.updated.single.body['published_year'], -300);
+    w = (await r.lib.works()).single;
+    expect(w.yearCirca, isFalse);
+    final again = await r.pull.sync();
+    expect(again.sent + again.brought + again.conflicts.length, 0);
+
+    // and back on: the flag alone is a change worth sending
+    await r.lib.updateWork(w.id, w.toDraft(yearCirca: true));
+    await r.pull.sync();
+    expect(r.server.updated.last.body['published_circa'], true);
   });
 }

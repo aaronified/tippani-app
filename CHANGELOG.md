@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Circa years: a work's year has a Circa switch, in the Year editor and in the work form, and reads "c. 300 BCE" or "c. 1558" on the work's page and its row on a shelf. It syncs with the server's own circa flag, both ways, so a year set as a guess on the web stays a guess on the phone.
+- [ADR-0115](ADR-0115-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
 - Choose any speech model: the speech settings list every model your Tippani server offers, including the ones that measure when each word starts and work in other languages than English. A downloaded model shows Word times and Speakers when its files give them.
 - Update a speech model: a model downloaded before the voice files were added says so and has an Update button that fetches only the missing files, so it can name who is speaking.
 

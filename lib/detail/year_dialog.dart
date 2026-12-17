@@ -8,17 +8,32 @@ import '../theme/tabler.dart';
 String yearText(BuildContext context, int year) =>
     year < 0 ? context.tr('app.year.bce', {'n': -year}) : '$year';
 
+/// A work's year as drawn anywhere it appears: [yearText], and "c. " before it when the reader said it is a guess. The
+/// one place that decides how a circa year reads, so the header, a shelf row and the Year row cannot differ.
+String workYearText(BuildContext context, int year, {bool circa = false}) {
+  final y = yearText(context, year);
+  return circa ? context.tr('app.detail.circa_short', {'year': y}) : y;
+}
+
+/// What the year dialog hands back: the year (negative for BCE) and whether it is a guess.
+typedef YearChoice = ({int year, bool circa});
+
 /// Asks for a year in any era: digits, and CE or BCE beside them (a date picker cannot go before 1000, and a minus sign
-/// is not how anyone says 400 BCE). Returns the year (negative for BCE), or null when cancelled.
-Future<int?> askYear(BuildContext context, int? current) => showDialog<int>(
+/// is not how anyone says 400 BCE), and a Circa switch for a year that is a guess. Returns both, or null when cancelled.
+Future<YearChoice?> askYear(
+  BuildContext context,
+  int? current, {
+  bool circa = false,
+}) => showDialog<YearChoice>(
   context: context,
-  builder: (_) => _YearDialog(current: current),
+  builder: (_) => _YearDialog(current: current, circa: circa),
 );
 
 class _YearDialog extends StatefulWidget {
-  const _YearDialog({required this.current});
+  const _YearDialog({required this.current, required this.circa});
 
   final int? current;
+  final bool circa;
 
   @override
   State<_YearDialog> createState() => _YearDialogState();
@@ -30,6 +45,7 @@ class _YearDialogState extends State<_YearDialog> {
   late final _digits = TextEditingController(
     text: widget.current == null ? '' : '${widget.current!.abs()}',
   );
+  late bool _circa = widget.circa;
   String? _error;
 
   @override
@@ -71,6 +87,14 @@ class _YearDialogState extends State<_YearDialog> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        // the same switch, the same word, as a quote's date
+        FilterChip(
+          key: const ValueKey('year-circa'),
+          label: Text(context.tr('app.detail.circa')),
+          selected: _circa,
+          onSelected: (v) => setState(() => _circa = v),
+        ),
       ],
     ),
     actions: [
@@ -88,7 +112,7 @@ class _YearDialogState extends State<_YearDialog> {
             setState(() => _error = context.tr('app.year.range'));
             return;
           }
-          Navigator.pop(context, _bce ? -n : n);
+          Navigator.pop(context, (year: _bce ? -n : n, circa: _circa));
         },
       ),
     ],

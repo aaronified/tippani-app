@@ -611,7 +611,8 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null) yearText(context, work.year!),
+      if (work.year != null)
+        workYearText(context, work.year!, circa: work.yearCirca),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
