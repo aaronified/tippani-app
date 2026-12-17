@@ -11,6 +11,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Descriptions: HTML and Markdown in a work's description (bold, line breaks, lists, links, `&#8211;` and other entities) are drawn as formatting instead of printed as marks, on the work page, the book's detail and the audiobook page. Scripts are never run, and only web and mail links are tappable. Editing still shows the text as stored.
 - Bookmark sentences: a transcript no longer breaks a sentence at every breath. Sentences end where the narrator stops, and a sentence the clip cut into at its start or end is marked as cut.
 - A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
 - Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.

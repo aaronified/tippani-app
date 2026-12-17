@@ -1,3 +1,5 @@
+import '../text/rich_description.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
@@ -495,12 +497,12 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.showOverview && d.description.isNotEmpty) ...[
-            Text(
+            RichDescription(
               d.description,
               maxLines: _moreText ? null : 6,
               overflow: _moreText ? null : TextOverflow.ellipsis,
             ),
-            if (d.description.length > 280)
+            if (plainText(d.description).length > 280)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
