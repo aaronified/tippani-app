@@ -291,6 +291,14 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
 interface and Source Serif 4 for the words of a quote (`quoteStyle`), both bundled as variable fonts in `assets/fonts` with their SIL OFL licences.
 Colours are never picked there, only taken from the scheme. `materials.dart` is the web's material table (sets, tiles, dials) and `material_surface.dart` paints a surface from it (`MaterialSurface`, `ShellAppBar`, `SurfaceCard`); the 27 tiles are in `assets/textures`. `QuoteTile`, `WorkTile`, `MonogramCover` and `EmptyState` are in `library_widgets.dart`.
 
+**Shadows and edge fades** (ADR-0118). `lib/theme/elevation.dart` is the one source of shadows: `Lift.raised` (cards, chips and pills, the
+search bar, tiles), `Lift.floating` (tab bar, mini-player, add button, snack bars, bottom bars) and `Lift.overlay` (dialogs, sheets, menus,
+popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowOf(context)`; a surface drawn by hand wears `Raised` or
+`Elevation.boxShadowsOf`. A row that scrolls sideways is an `EdgeFadeRow` (or a lazy list inside an `EdgeFade`), from
+`lib/widgets/edge_fade_row.dart`, which fades measured, side-aware and 26 px wide as the server's `useEdgeScroll` does; give it
+`padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
+sideways scroller.
+
 To see every screen without a phone, build the browser preview and open it in a phone-sized window (an iPhone user agent shows how the page
 transitions and scrolling feel on iOS):
 

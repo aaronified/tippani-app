@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -595,6 +596,8 @@ class _QuizScreenState extends State<QuizScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

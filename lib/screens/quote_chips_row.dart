@@ -7,6 +7,7 @@ import '../people/people_directory.dart';
 import '../people/people_service.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme/elevation.dart';
 
 /// The people on a quote as a row of chips that scrolls sideways rather than wrapping (as on the web, so a long name
 /// never pushes the words down): the author of the book, and each character or speaker with the actor under their
@@ -37,6 +38,7 @@ class QuoteChipsRow extends StatelessWidget {
     final chips = chipsFor(quote, work, omitAuthor: omitAuthor);
     if (chips.isEmpty) return const SizedBox.shrink();
     return EdgeFadeRow(
+      padding: Elevation.room,
       children: [
         for (final c in chips)
           PersonChip(
@@ -72,6 +74,7 @@ class CreatorPills extends StatelessWidget {
   Widget build(BuildContext context) {
     if (names.isEmpty) return const SizedBox.shrink();
     return EdgeFadeRow(
+      padding: Elevation.room,
       children: [
         for (final n in names)
           PersonChip(
@@ -136,6 +139,8 @@ class PersonChip extends StatelessWidget {
             ? chip.name
             : '${chip.name} — ${chip.actor}',
         child: Material(
+          elevation: Elevation.of(context),
+          shadowColor: Elevation.shadowOf(context),
           color: scheme.surfaceContainerHigh,
           shape: const StadiumBorder(),
           child: InkWell(

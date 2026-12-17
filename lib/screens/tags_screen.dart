@@ -17,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
+import '../theme/elevation.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -562,20 +563,23 @@ class _TagsScreenState extends State<TagsScreen> {
                 if (_queue.working) const LinearProgressIndicator(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Ti.search),
-                      hintText: context.tr('app.tags.find_a_tag'),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHigh,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: BorderSide.none,
+                  child: Raised(
+                    shape: const StadiumBorder(),
+                    child: TextField(
+                      textCapitalization: TextCapitalization.none,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Ti.search),
+                        hintText: context.tr('app.tags.find_a_tag'),
+                        filled: true,
+                        fillColor: scheme.surfaceContainerHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(28),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      onChanged: (v) => setState(() => _query = v),
                     ),
-                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
                 if (_note != null)

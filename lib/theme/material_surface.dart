@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../account/preferences.dart';
+import 'elevation.dart';
 import 'materials.dart';
 import '../screens/server_link.dart' show ServerLinkIcon;
 
@@ -709,38 +710,49 @@ class SurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = materialLookOf(context);
-    if (!look.drawn('card')) {
-      return Card(
-        color: color,
-        margin: margin,
-        clipBehavior: clipBehavior,
-        shape: shape,
-        child: child,
-      );
-    }
     final theme = Theme.of(context);
     final border = shape ?? theme.cardTheme.shape;
     final radius = border is RoundedRectangleBorder
         ? border.borderRadius.resolve(Directionality.of(context))
         : BorderRadius.circular(20);
-    final base =
-        color ?? theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
-    final surface = MaterialSurface(
-      slot: 'card',
-      color: base,
-      look: look,
-      borderRadius: radius,
-      child: Card(
-        color: Colors.transparent,
+    // The shadow is cast here, the same for a plain card and a textured one (ADR-0118); the [Card] inside is flat, or a
+    // textured card would cast its shadow over its own grain.
+    final Widget surface;
+    if (!look.drawn('card')) {
+      surface = Card(
+        color: color,
+        elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: clipBehavior,
         shape: shape,
         child: child,
-      ),
+      );
+    } else {
+      final base =
+          color ??
+          theme.cardTheme.color ??
+          theme.colorScheme.surfaceContainerLow;
+      surface = MaterialSurface(
+        slot: 'card',
+        color: base,
+        look: look,
+        borderRadius: radius,
+        child: Card(
+          color: Colors.transparent,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          clipBehavior: clipBehavior,
+          shape: shape,
+          child: child,
+        ),
+      );
+    }
+    final raised = Raised(
+      shape: border ?? RoundedRectangleBorder(borderRadius: radius),
+      child: surface,
     );
-    final m = margin ?? theme.cardTheme.margin;
-    return m == null || m == EdgeInsets.zero
-        ? surface
-        : Padding(padding: m, child: surface);
+    // Card's own default where the theme names none, so a card under a bare theme keeps the room it had
+    final m = margin ?? theme.cardTheme.margin ?? const EdgeInsets.all(4);
+    return m == EdgeInsets.zero ? raised : Padding(padding: m, child: raised);
   }
 }

@@ -12,6 +12,7 @@ import '../../listen/abs/abs_problem.dart';
 import 'play_item.dart';
 import 'abs_cover.dart';
 import 'listen_format.dart';
+import '../../theme/elevation.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -402,15 +403,18 @@ class _AllBooksState extends State<_AllBooks>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _query,
-            onChanged: _search,
-            textCapitalization: TextCapitalization.none,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Ti.search),
-              hintText: context.tr('app.listen.search'),
-              border: const OutlineInputBorder(),
-              isDense: true,
+          child: Raised(
+            borderRadius: BorderRadius.circular(4),
+            child: TextField(
+              controller: _query,
+              onChanged: _search,
+              textCapitalization: TextCapitalization.none,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Ti.search),
+                hintText: context.tr('app.listen.search'),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
             ),
           ),
         ),

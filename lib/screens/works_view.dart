@@ -27,6 +27,8 @@ import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/alphabet_rail.dart';
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -713,85 +715,82 @@ class _WorksViewState extends State<WorksView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 8,
-              children: [
-                _menu<WorkSort>(
-                  key: const ValueKey('works-sort'),
-                  title: context.tr('common.filters.sort.aria'),
-                  icon: Ti.arrowsSort,
-                  values: WorkSort.values,
-                  value: _sort,
-                  label: (v) => context.tr(v.label),
-                  onPicked: (v) {
-                    setState(() => _sort = v);
-                    _keep('sort', v);
-                  },
-                ),
-                _menu<WorkGroup>(
-                  key: const ValueKey('works-group'),
-                  title: context.tr('app.board.group'),
-                  icon: Ti.layoutRows,
-                  values: WorkGroup.values,
-                  value: _group,
-                  label: (v) => context.tr(v.label),
-                  onPicked: (v) {
-                    _reflow(() {
-                      _group = v;
-                      _folded.clear();
-                    });
-                    _keep('group', v);
-                  },
-                ),
-                IconButton.filledTonal(
-                  key: const ValueKey('works-stack'),
-                  tooltip: context.tr('app.works_view.stack_series'),
-                  isSelected: _stackSeries,
-                  icon: const Icon(Ti.stack2),
-                  selectedIcon: const Icon(Ti.stack2),
-                  // the icon wears the same colour as every other glyph on the row, on or off
-                  style: _stackSeries
-                      ? IconButton.styleFrom(
-                          foregroundColor: theme.colorScheme.onSurface,
-                        )
-                      : IconButton.styleFrom(
-                          foregroundColor: theme.colorScheme.onSurface,
-                          backgroundColor: Colors.transparent,
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
+          EdgeFadeRow(
+            padding: Elevation.room,
+            children: [
+              _menu<WorkSort>(
+                key: const ValueKey('works-sort'),
+                title: context.tr('common.filters.sort.aria'),
+                icon: Ti.arrowsSort,
+                values: WorkSort.values,
+                value: _sort,
+                label: (v) => context.tr(v.label),
+                onPicked: (v) {
+                  setState(() => _sort = v);
+                  _keep('sort', v);
+                },
+              ),
+              _menu<WorkGroup>(
+                key: const ValueKey('works-group'),
+                title: context.tr('app.board.group'),
+                icon: Ti.layoutRows,
+                values: WorkGroup.values,
+                value: _group,
+                label: (v) => context.tr(v.label),
+                onPicked: (v) {
+                  _reflow(() {
+                    _group = v;
+                    _folded.clear();
+                  });
+                  _keep('group', v);
+                },
+              ),
+              IconButton.filledTonal(
+                key: const ValueKey('works-stack'),
+                tooltip: context.tr('app.works_view.stack_series'),
+                isSelected: _stackSeries,
+                icon: const Icon(Ti.stack2),
+                selectedIcon: const Icon(Ti.stack2),
+                // the icon wears the same colour as every other glyph on the row, on or off
+                style: _stackSeries
+                    ? IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface,
+                      )
+                    : IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface,
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
                         ),
-                  onPressed: () {
-                    setState(() => _stackSeries = !_stackSeries);
-                    _keep('stack', _stackSeries);
-                  },
+                      ),
+                onPressed: () {
+                  setState(() => _stackSeries = !_stackSeries);
+                  _keep('stack', _stackSeries);
+                },
+              ),
+              IconButton.filledTonal(
+                key: const ValueKey('works-view'),
+                tooltip: _grid
+                    ? context.tr('app.works_view.show_as_a_list')
+                    : context.tr('app.works_view.show_as_covers'),
+                icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
+                style: IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurface,
                 ),
-                IconButton.filledTonal(
-                  key: const ValueKey('works-view'),
-                  tooltip: _grid
-                      ? context.tr('app.works_view.show_as_a_list')
-                      : context.tr('app.works_view.show_as_covers'),
-                  icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
-                  style: IconButton.styleFrom(
-                    foregroundColor: theme.colorScheme.onSurface,
-                  ),
-                  onPressed: () {
-                    _reflow(() => _grid = !_grid);
-                    _keep('grid', _grid);
-                  },
-                ),
-              ],
-            ),
+                onPressed: () {
+                  _reflow(() => _grid = !_grid);
+                  _keep('grid', _grid);
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           WorkLensRow(
             catalogue: _catalogue,
             filters: _filters,
             onChanged: _setFilters,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           WorkFilterDock(
             catalogue: _catalogue,
             filters: _filters,

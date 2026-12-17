@@ -12,6 +12,8 @@ import 'filtered_quotes_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
@@ -479,64 +481,66 @@ class _Calendar extends StatelessWidget {
       return scheme.primary.withValues(alpha: 0.2 + level * 0.2);
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(
-        children: [
-          for (var w = 0; w < weeks; w++)
-            Padding(
-              padding: const EdgeInsets.only(right: gap),
-              child: Column(
-                children: [
-                  for (var d = 0; d < 7; d++)
-                    Builder(
-                      builder: (context) {
-                        final day = DateTime(
-                          first.year,
-                          first.month,
-                          first.day + w * 7 + d,
-                        );
-                        if (day.isAfter(today)) {
-                          return const SizedBox(
-                            width: cell,
-                            height: cell + gap,
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(
+          children: [
+            for (var w = 0; w < weeks; w++)
+              Padding(
+                padding: const EdgeInsets.only(right: gap),
+                child: Column(
+                  children: [
+                    for (var d = 0; d < 7; d++)
+                      Builder(
+                        builder: (context) {
+                          final day = DateTime(
+                            first.year,
+                            first.month,
+                            first.day + w * 7 + d,
                           );
-                        }
-                        final k = _key(day);
-                        final n = counts[k] ?? 0;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: gap),
-                          child: Semantics(
-                            label: context.tr('app.stats.n_on_k', {
-                              'n': n,
-                              'k': k,
-                            }),
-                            child: GestureDetector(
-                              onTap: () => onDay(DayCount(k, n)),
-                              child: Container(
-                                width: cell,
-                                height: cell,
-                                decoration: BoxDecoration(
-                                  color: fill(n),
-                                  borderRadius: BorderRadius.circular(3),
-                                  border: k == selected
-                                      ? Border.all(
-                                          color: scheme.onSurface,
-                                          width: 1.5,
-                                        )
-                                      : null,
+                          if (day.isAfter(today)) {
+                            return const SizedBox(
+                              width: cell,
+                              height: cell + gap,
+                            );
+                          }
+                          final k = _key(day);
+                          final n = counts[k] ?? 0;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: gap),
+                            child: Semantics(
+                              label: context.tr('app.stats.n_on_k', {
+                                'n': n,
+                                'k': k,
+                              }),
+                              child: GestureDetector(
+                                onTap: () => onDay(DayCount(k, n)),
+                                child: Container(
+                                  width: cell,
+                                  height: cell,
+                                  decoration: BoxDecoration(
+                                    color: fill(n),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: k == selected
+                                        ? Border.all(
+                                            color: scheme.onSurface,
+                                            width: 1.5,
+                                          )
+                                        : null,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -779,6 +783,8 @@ class _SuperTile extends StatelessWidget {
           )
         : null;
     return Material(
+      elevation: Elevation.of(context),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -877,48 +883,50 @@ class _Timeline extends StatelessWidget {
       ),
       child: SizedBox(
         height: 170,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: [
-            for (final k in keys)
-              Tooltip(
-                message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
-                  'x': name(k),
-                  'x2': buckets[k]!.$2,
-                  'x3': buckets[k]!.$1,
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SizedBox(
-                    width: 38,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${buckets[k]!.$2}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Container(
-                          height: 8 + 80 * buckets[k]!.$2 / peak,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: BorderRadius.circular(5),
+        child: EdgeFade(
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final k in keys)
+                Tooltip(
+                  message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
+                    'x': name(k),
+                    'x2': buckets[k]!.$2,
+                    'x3': buckets[k]!.$1,
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SizedBox(
+                      width: 38,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${buckets[k]!.$2}',
+                            style: theme.textTheme.labelSmall,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          name(k),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          const SizedBox(height: 2),
+                          Container(
+                            height: 8 + 80 * buckets[k]!.$2 / peak,
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            name(k),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -982,20 +990,22 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final k in have)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(k.$2),
-                      selected: k == current,
-                      onSelected: (_) => setState(() => _kind = k.$1),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final k in have)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(k.$2),
+                        selected: k == current,
+                        onSelected: (_) => setState(() => _kind = k.$1),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),

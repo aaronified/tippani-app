@@ -13,6 +13,7 @@ import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -344,6 +345,8 @@ class ShelfButton extends StatelessWidget {
     );
     if (pill) {
       return Material(
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         key: const ValueKey('shelf-button'),
         color: scheme.tertiaryContainer,
         shape: const StadiumBorder(),
