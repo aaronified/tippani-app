@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-17
+
 ### Fixed
 
 - Bookmark sentences: a transcript no longer breaks a sentence at every breath. Sentences end where the narrator stops, and a sentence the clip cut into at its start or end is marked as cut.
