@@ -11,12 +11,16 @@ import '../library/library_store.dart';
 import '../sync/auto_sync.dart';
 import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
+import 'listen/bookmarks_screen.dart';
 import 'duplicates_tab.dart';
 import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+
+/// The tab Import and checks opens on.
+enum ChecksTab { imports, bookmarks }
 
 /// Where the things that wait on the reader are: files imported into the server's queue, stray marks in the
 /// words, corrections from a work's own file, and times and places from it. Each tab carries a count of what is
@@ -29,6 +33,7 @@ class ChecksScreen extends StatefulWidget {
     this.library,
     this.picker = const SystemImportPicker(),
     this.auto,
+    this.initialTab = ChecksTab.imports,
   });
 
   final ImportService? imports;
@@ -36,6 +41,7 @@ class ChecksScreen extends StatefulWidget {
   final LibraryStore? library;
   final ImportPicker picker;
   final AutoSync? auto;
+  final ChecksTab initialTab;
 
   @override
   State<ChecksScreen> createState() => _ChecksScreenState();
@@ -101,6 +107,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
   @override
   Widget build(BuildContext context) {
     final checks = widget.checks;
+    final kit = ListenScope.of(context)?.kit;
     final tabs = <(Widget, Widget)>[
       (
         _tab(context.tr('checks.tab.imports.label'), _pending),
@@ -113,6 +120,17 @@ class _ChecksScreenState extends State<ChecksScreen> {
           onApproved: _pull,
         ),
       ),
+      if (kit != null)
+        (
+          ListenableBuilder(
+            listenable: kit.player,
+            builder: (context, _) => _tab(
+              context.tr('app.checks_tabs.bookmarks_tab'),
+              kit.player.bookmarks.length,
+            ),
+          ),
+          BookmarksList(kit: kit),
+        ),
       if (checks != null) ...[
         (
           _tab(context.tr('checks.tab.marks.label'), _counts.strayMarks),
@@ -141,6 +159,9 @@ class _ChecksScreenState extends State<ChecksScreen> {
     }
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: widget.initialTab == ChecksTab.bookmarks && kit != null
+          ? 1
+          : 0,
       child: Scaffold(
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),

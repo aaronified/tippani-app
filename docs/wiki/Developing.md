@@ -382,7 +382,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
 | `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into the annotations |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
-| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
+| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
 | `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault (the server address and device token; it deletes the old Audiobookshelf sign-ins) |
 | `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
