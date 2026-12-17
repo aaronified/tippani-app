@@ -60,4 +60,44 @@ class ModelFilesTest {
         // One of the two is not enough to tell voices apart.
         assertFalse(ModelFiles.find(listOf("a-encoder.onnx", "a-decoder.onnx", "a-tokens.txt", "silero_vad.onnx", "speaker-embedding.onnx"))!!.canTellVoices)
     }
+
+    private val voices = listOf("pyannote-segmentation-3-0.onnx", "wespeaker_en_voxceleb_resnet34.onnx")
+
+    @Test
+    fun anEnglishOnlyModelReadsEnglishAndAMultilingualOneReadsTheClipsLanguage() {
+        val en = ModelFiles.find(listOf("tiny.en-encoder.int8.onnx", "tiny.en-decoder.int8.onnx", "tiny.en-tokens.txt", "silero_vad.onnx"))!!
+        assertEquals("en", en.languageFor("en-US"))
+        assertEquals("en", en.languageFor(null))
+        assertNull(en.languageFor("de-DE"))
+        val multi = ModelFiles.find(listOf("tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx", "tiny-tokens.txt", "silero_vad.onnx"))!!
+        assertEquals("de", multi.languageFor("de-DE"))
+        assertEquals("bn", multi.languageFor("bn-IN"))
+        assertEquals("en", multi.languageFor("en-GB"))
+    }
+
+    @Test
+    fun aFoldersCapabilitiesComeFromItsIdAndItsFiles() {
+        val att = ModelCapabilities.of(
+            "whisper-tiny-attention-int8",
+            listOf("tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx", "tiny-tokens.txt", "silero_vad.onnx") + voices,
+        )!!
+        assertTrue(att.wordTimes)
+        assertTrue(att.speakers)
+        assertTrue(att.multilingual)
+        // fetched before the server added the voice pair: sentences only, and the voices are what is missing
+        val old = ModelCapabilities.of(
+            "whisper-tiny.en-int8",
+            listOf("tiny.en-encoder.int8.onnx", "tiny.en-decoder.int8.onnx", "tiny.en-tokens.txt", "silero_vad.onnx", "ready.json"),
+        )!!
+        assertFalse(old.wordTimes)
+        assertFalse(old.speakers)
+        assertFalse(old.multilingual)
+        // a half-fetched voice file counts for nothing
+        val part = ModelCapabilities.of(
+            "whisper-tiny.en-int8",
+            listOf("tiny.en-encoder.int8.onnx", "tiny.en-decoder.int8.onnx", "tiny.en-tokens.txt", "silero_vad.onnx", voices[0], voices[1] + ".part"),
+        )!!
+        assertFalse(part.speakers)
+        assertNull(ModelCapabilities.of("x", listOf("ready.json")))
+    }
 }

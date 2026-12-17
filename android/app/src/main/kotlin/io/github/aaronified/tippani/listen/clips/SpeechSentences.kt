@@ -57,7 +57,19 @@ class ModelFiles(
     /// True when both voice models are there.
     val canTellVoices: Boolean get() = segmentation != null && speaker != null
 
+    /// True for an OpenAI `.en` export, which reads English only; any other export is multilingual.
+    val englishOnly: Boolean get() = ENGLISH_ONLY.containsMatchIn(encoder)
+
+    /// The Whisper language code to decode a clip in [tag] with, or null when this model cannot read that language
+    /// (an English-only model asked for another one). A multilingual model gets the clip's own language, not "en".
+    fun languageFor(tag: String?): String? {
+        val code = LanguageTag.of(tag).substringBefore('-').lowercase()
+        if (code.isEmpty()) return null
+        return if (englishOnly && code != "en") null else code
+    }
+
     companion object {
+        private val ENGLISH_ONLY = Regex("""\.en[-.]""")
         private val SPEAKER_HINTS = listOf("speaker", "embedding", "titanet", "voxceleb", "eres2net", "campplus")
 
         /// The four files in [names], or null when one is missing. Partial downloads (`.part`) are never picked.
@@ -73,6 +85,24 @@ class ModelFiles(
             val segmentation = rest.firstOrNull { it.contains("segmentation", true) }
             val speaker = rest.firstOrNull { n -> n != segmentation && SPEAKER_HINTS.any { n.contains(it, true) } }
             return ModelFiles(encoder, decoder, tokens, vad, segmentation, speaker)
+        }
+    }
+}
+
+/// What a model folder gives the reader, from the folder's id and the files it holds, as the speech settings say it in
+/// "Word times" and "Speakers". Dart's `SpeechModelFeatures` is the same rule on the other side of the channel.
+///
+/// A Whisper export with attention outputs is the only one that measures word times, and nothing in a file's bytes
+/// says so cheaply, so the server names such a model `...-attention-...`; speakers need both voice models in the folder.
+class ModelCapabilities(val wordTimes: Boolean, val speakers: Boolean, val multilingual: Boolean) {
+    companion object {
+        fun of(id: String, names: List<String>): ModelCapabilities? {
+            val files = ModelFiles.find(names) ?: return null
+            return ModelCapabilities(
+                wordTimes = id.contains("attention", true),
+                speakers = files.canTellVoices,
+                multilingual = !files.englishOnly,
+            )
         }
     }
 }

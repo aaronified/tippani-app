@@ -10,6 +10,7 @@ import '../../harness/transfers.dart';
 import '../../api/capabilities.dart';
 import '../../api/speech_models.dart';
 import 'speech_model_engine.dart';
+import 'speech_model_files.dart';
 
 /// Where the model files are kept and how much room there is, as the native side says.
 class SpeechModelStorage {
@@ -74,6 +75,12 @@ class SpeechModelManager extends ChangeNotifier
 
   String _chosen = whisperTinyId;
   final _installed = <String>{};
+
+  /// The files each whole model holds (its `ready.json`): what the chips are read from.
+  final _held = <String, List<String>>{};
+
+  /// Whole models the server now lists more files for, and the bytes those files weigh.
+  final _missing = <String, int>{};
   final _infos = <String, SpeechModelInfo>{};
   SpeechModelIssue? _issue;
   String? _detail;
@@ -90,6 +97,39 @@ class SpeechModelManager extends ChangeNotifier
   String get chosenId => _chosen;
 
   @override
+  List<SpeechModelOption> get options {
+    final ids = <String>[
+      ..._infos.keys,
+      for (final id in plannedBytes.keys)
+        if (!_infos.containsKey(id)) id,
+      for (final id in _installed)
+        if (!_infos.containsKey(id) && !plannedBytes.containsKey(id)) id,
+    ];
+    return [
+      for (final id in ids)
+        SpeechModelOption(
+          id: id,
+          sizeBytes: _sizeOf(id),
+          language: _infos[id]?.language ?? (id.contains('.en') ? 'en' : ''),
+          installed: _installed.contains(id),
+          features: SpeechModelFeatures.of(
+            id,
+            _installed.contains(id)
+                ? _held[id] ?? const []
+                : [for (final f in _infos[id]?.files ?? const []) f.name],
+          ),
+          updateBytes: _installed.contains(id) ? _missing[id] ?? 0 : 0,
+        ),
+    ];
+  }
+
+  int _sizeOf(String id) {
+    final info = _infos[id];
+    if (info != null && info.filesBytes > 0) return info.filesBytes;
+    return plannedBytes[id] ?? 0;
+  }
+
+  @override
   SpeechModelIssue? get issue => _issue;
 
   @override
@@ -102,11 +142,7 @@ class SpeechModelManager extends ChangeNotifier
   double get progress => _progress;
 
   @override
-  int get sizeBytes {
-    final info = _infos[_chosen];
-    if (info != null && info.filesBytes > 0) return info.filesBytes;
-    return plannedBytes[_chosen] ?? 0;
-  }
+  int get sizeBytes => _sizeOf(_chosen);
 
   @override
   SpeechModelState get state {
@@ -142,38 +178,84 @@ class SpeechModelManager extends ChangeNotifier
     final choice = _choiceFile(s);
     if (await choice.exists()) {
       final id = (await choice.readAsString()).trim();
-      if (plannedBytes.containsKey(id)) _chosen = id;
+      if (_validId(id)) _chosen = id;
     }
     _installed.clear();
-    for (final id in plannedBytes.keys) {
-      if (await _isWhole(Directory('${s.directory.path}/$id'))) {
+    _held.clear();
+    // Every folder is looked at, not a fixed pair: whatever the server has listed may have been downloaded.
+    await for (final e in s.directory.list()) {
+      if (e is! Directory) continue;
+      final id = e.uri.pathSegments.where((p) => p.isNotEmpty).last;
+      final names = await _wholeFiles(e);
+      if (names != null) {
         _installed.add(id);
+        _held[id] = names;
       }
     }
+    _missing.removeWhere((id, _) => !_installed.contains(id));
     return s;
   }
 
-  /// The marker exists and every file it names is there at the size it names. The hashes were checked as each file
-  /// arrived, so opening the screen does not read 100 MB again.
-  static Future<bool> _isWhole(Directory dir) async {
+  /// A model id is a folder name: something the server lists, never a path.
+  static bool _validId(String id) =>
+      id.isNotEmpty && !id.contains('/') && !id.contains('\\') && id != '..';
+
+  /// The names the marker lists when it exists and every file it names is there at the size it names; null otherwise.
+  /// The hashes were checked as each file arrived, so opening the screen does not read 100 MB again.
+  static Future<List<String>?> _wholeFiles(Directory dir) async {
     final marker = File('${dir.path}/ready.json');
     try {
-      if (!await marker.exists()) return false;
-      var any = false;
+      if (!await marker.exists()) return null;
+      final names = <String>[];
       for (final line in (await marker.readAsString()).split('\n')) {
         if (line.trim().isEmpty) continue;
         final at = line.lastIndexOf(' ');
-        if (at < 1) return false;
+        if (at < 1) return null;
         final size = int.tryParse(line.substring(at + 1));
-        final f = File('${dir.path}/${line.substring(0, at)}');
+        final name = line.substring(0, at);
+        final f = File('${dir.path}/$name');
         if (size == null || !await f.exists() || await f.length() != size) {
-          return false;
+          return null;
         }
-        any = true;
+        names.add(name);
       }
-      return any;
+      return names.isEmpty ? null : names;
     } on FileSystemException {
-      return false;
+      return null;
+    }
+  }
+
+  /// Notes which whole models the server now lists files for that they do not hold.
+  void _noteMissing() {
+    for (final id in _installed) {
+      final info = _infos[id];
+      if (info == null || info.state != ServerModelState.ready) continue;
+      final held = (_held[id] ?? const []).toSet();
+      final lacking = info.files.where((f) => !held.contains(f.name));
+      final bytes = lacking.fold<int>(0, (a, f) => a + f.size);
+      if (bytes > 0) {
+        _missing[id] = bytes;
+      } else {
+        _missing.remove(id);
+      }
+    }
+  }
+
+  /// Reads the server's list without saying anything about it: a model already on the phone works with no server, so
+  /// a server that does not answer is no issue, only no news.
+  Future<void> _listQuietly() async {
+    if (!serverHasSpeechModels(capabilities())) return;
+    final client = api();
+    if (client == null) return;
+    try {
+      for (final m in await client.list()) {
+        _infos[m.id] = m;
+      }
+      _noteMissing();
+    } on ApiException {
+      // no news
+    } finally {
+      client.close();
     }
   }
 
@@ -183,7 +265,11 @@ class SpeechModelManager extends ChangeNotifier
 
   @override
   Future<void> choose(String id) async {
-    if (!plannedBytes.containsKey(id) || id == _chosen) return;
+    final known =
+        plannedBytes.containsKey(id) ||
+        _infos.containsKey(id) ||
+        _installed.contains(id);
+    if (!known || !_validId(id) || id == _chosen) return;
     _chosen = id;
     _issue = null;
     _detail = null;
@@ -213,8 +299,18 @@ class SpeechModelManager extends ChangeNotifier
     _detail = null;
     _needed = null;
     _changed();
-    if (_installed.contains(_chosen)) return;
+    if (_installed.contains(_chosen)) {
+      await _listQuietly();
+      return _changed();
+    }
     await _askServer();
+  }
+
+  @override
+  Future<void> update(String id) async {
+    await choose(id);
+    if (_chosen != id) return;
+    await download();
   }
 
   /// Sets the issue the server's answer for the chosen model stands for, or clears it. Returns the model's info when it
@@ -238,6 +334,7 @@ class SpeechModelManager extends ChangeNotifier
       for (final m in await client.list()) {
         _infos[m.id] = m;
       }
+      _noteMissing();
       final info = _infos[id];
       if (info == null || info.state == ServerModelState.absent) {
         _issue = SpeechModelIssue.notFetched;
@@ -327,7 +424,8 @@ class SpeechModelManager extends ChangeNotifier
     final id = _chosen;
     try {
       final s = await _scan();
-      if (_installed.contains(id)) return;
+      // A whole model is left alone unless the server lists files it lacks (an update), and then only those are fetched.
+      if (_installed.contains(id) && !_missing.containsKey(id)) return;
       final info = await _askServer();
       if (info == null || _cancel) return;
       final dir = Directory('${s.directory.path}/$id');
@@ -335,7 +433,7 @@ class SpeechModelManager extends ChangeNotifier
 
       var have = 0;
       for (final f in info.files) {
-        have += await _held(dir, f);
+        have += await _bytesHeld(dir, f);
       }
       final need = info.filesBytes - have;
       final free = s.freeBytes;
@@ -361,6 +459,8 @@ class SpeechModelManager extends ChangeNotifier
         '${dir.path}/ready.json',
       ).writeAsString(info.files.map((f) => '${f.name} ${f.size}').join('\n'));
       _installed.add(id);
+      _held[id] = [for (final f in info.files) f.name];
+      _missing.remove(id);
       await _writeChoice(s);
       _progress = 1;
       _issue = null;
@@ -381,7 +481,7 @@ class SpeechModelManager extends ChangeNotifier
   }
 
   /// Bytes of [f] already on the phone: the finished file, or the part that resumes.
-  Future<int> _held(Directory dir, SpeechModelFile f) async {
+  Future<int> _bytesHeld(Directory dir, SpeechModelFile f) async {
     final done = File('${dir.path}/${f.name}');
     if (await done.exists() && await done.length() == f.size) return f.size;
     final part = File('${dir.path}/${f.name}.part');
