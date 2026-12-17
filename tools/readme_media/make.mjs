@@ -8,10 +8,15 @@
 //
 // appscreen is a web page: this serves it from the checkout on 127.0.0.1, and the page's three.js comes from a CDN (jsDelivr; cdnjs's copy is
 // answered from jsDelivr too), and its Google Fonts are not fetched.
+//
+// The frames arrive with Android's status bar and gesture handle already on them (test/support/system_bars.dart):
+// appscreen has no system bars of its own to switch on, and no hand to hold the phone. So the hero is not appscreen's:
+// it is a photograph of a phone in a hand (hand.jpg, CC0, credited in docs/screenshots/CREDITS.md) with the hero frame
+// laid over the phone's screen, corner to corner, in the same headless browser.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import https from 'node:https';
 
@@ -28,10 +33,6 @@ const jobs = [
   { name: 'library', size: 'android-phone-hd', headline: 'Your whole library', width: 360, fps: 6 },
   { name: 'listen', size: 'android-phone-hd', headline: 'Listen, anywhere', width: 360, fps: 4 },
   { name: 'quotes', size: 'android-phone-hd', headline: 'Every highlight of a work', width: 360, fps: 5 },
-  // the hero: the phone on the right, the words drawn by ffmpeg on the left (appscreen only centres its caption)
-  { name: 'hero', size: 'web-hero', source: 'library', width: 1080, fps: 6, rotateY: -14, noText: true,
-    set: { 'screenshot-scale': 100, 'screenshot-y': 52, 'screenshot-x': 74 },
-    words: [['Tippani', 140, 320], ['Your highlights,', 52, 500], ['quotes and notes,', 52, 570], ['in your pocket.', 52, 640]] },
 ];
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.json': 'application/json' };
@@ -103,13 +104,68 @@ async function dress(job) {
   return dest;
 }
 
+// The hero: hand.jpg with build/frames/hero/00.png over the screen of the phone in it, the words beside it.
+// `screen` is where the four corners of that phone's display are in the photograph (as taken, 1280 wide; hand.jpg is
+// kept at 960), clockwise from the top left; the frame is drawn through the one perspective that puts its corners there.
+const photo = { file: join(import.meta.dirname, 'hand.jpg'), width: 1280, height: 1707, kept: 960,
+  screen: [[435.6, 351], [978.3, 355], [926.5, 1364], [443.4, 1345]] };
+
+// The CSS matrix3d that takes a w by h box (origin at its top left) to the quadrilateral q.
+function quadMatrix(w, h, q) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  const det = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, d = y1 - y0 + g * y1, e = y3 - y0 + k * y3;
+  // unit square to q, then the box to the unit square
+  return `matrix3d(${a / w},${d / w},0,${g / w}, ${b / h},${e / h},0,${k / h}, 0,0,1,0, ${x0},${y0},0,1)`;
+}
+
+async function hero() {
+  const frame = join(frames, 'hero/00.png');
+  if (!existsSync(frame)) { console.log('no frame for hero'); return; }
+  const uri = (f, type) => `data:${type};base64,${readFileSync(f).toString('base64')}`;
+  const [fw, fh] = [412, 806];
+  const scale = 0.62, top = -125, W = 1440, H = 810;
+  const left = W - photo.width * scale;
+  const html = `<!doctype html><style>
+    @font-face { font-family: Inter; src: url(${uri(join(repo, 'assets/fonts/Inter.ttf'), 'font/ttf')}); font-weight: 100 900; }
+    body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; position: relative; font-family: Inter; color: #fff;
+      background: linear-gradient(135deg, ${gradient[0]}, ${gradient[1]}); }
+    .photo { position: absolute; left: ${left}px; top: ${top}px; width: ${photo.width}px; height: ${photo.height}px;
+      transform-origin: 0 0; transform: scale(${scale});
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%); mask-image: linear-gradient(90deg, transparent 0, #000 26%); }
+    .photo > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    .photo > .screen { width: ${fw}px; height: ${fh}px; transform-origin: 0 0; border-radius: 26px;
+      transform: ${quadMatrix(fw, fh, photo.screen)}; }
+    /* the room behind the hand, turned down so the phone is what is looked at */
+    .dim { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 78% at ${left + 700 * scale}px 52%, transparent 55%, rgba(27,18,16,.78) 100%); }
+    h1 { position: absolute; left: 96px; top: 200px; margin: 0; font-size: 128px; font-weight: 700; letter-spacing: -3px; }
+    p { position: absolute; left: 100px; top: 392px; margin: 0; font-size: 46px; line-height: 64px; font-weight: 500; opacity: .92; }
+  </style>
+  <div class="photo"><img src="${uri(photo.file, 'image/jpeg')}"><img class="screen" src="${uri(frame, 'image/png')}"></div>
+  <div class="dim"></div>
+  <h1>Tippani</h1><p>Your highlights,<br>quotes and notes,<br>in your pocket.</p>`;
+  const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+  const p = await ctx.newPage();
+  await p.setContent(html);
+  await p.evaluate(() => document.fonts.ready);
+  await p.waitForTimeout(300);
+  const file = join(out, 'hero.jpg');
+  await p.screenshot({ path: file, type: 'jpeg', quality: 84 });
+  await ctx.close();
+  console.log('wrote', file, statSync(file).size);
+}
+
 mkdirSync(out, { recursive: true });
+if (!process.env.JOB || process.env.JOB === 'hero') await hero();
 for (const job of jobs.filter((j) => !process.env.JOB || j.name === process.env.JOB)) {
   if (!existsSync(join(frames, job.source ?? job.name))) { console.log(`no frames for ${job.name}`); continue; }
   const dest = await dress(job);
   const gif = join(out, `${job.name}.gif`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(job.fps), '-i', join(dest, '%02d.png'),
-    '-vf', `${(job.words ?? []).map(([t, size, y]) => `drawtext=fontfile=${join(repo, 'assets/fonts/Inter.ttf')}:text='${t}':fontsize=${size}:fontcolor=white:x=110:y=${y}`).join(',')}${job.words ? ',' : ''}scale=${job.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', gif]);
+    '-vf', `scale=${job.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', gif]);
   console.log('wrote', gif, statSync(gif).size);
 }
 await browser.close();
