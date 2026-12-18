@@ -7,8 +7,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The middle label under a bookmark's portion slider tells the truth: it showed the time you pressed, so it read wrong against the handles; it now shows the time at the middle of the slider, and the blue mark still shows the press.
+
 ### Changed
 
+- The plus and minus on a bookmark's portion keep stepping while held: a tap is one second, and holding goes on, quicker the longer it is held, like dragging the handle.
 - Raised surfaces cast shadows: cards, chips and pills, the search bar, tiles, the tab bar, the mini-player, sheets, dialogs and menus all cast one shared drop shadow, a little deeper in the dark theme so it can still be seen.
 - Rows that scroll sideways fade at the edge: every sideways row of pills, chips or filters (the Library's filter buttons among them) fades on the side where there is more to scroll to, and wears no fade when everything fits, as on the web.
 - [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more
