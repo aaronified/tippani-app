@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../dictionary/quote_lookup.dart';
+import '../theme/app_theme.dart' show quoteStyle;
 import '../theme/danger.dart';
 
 import 'package:flutter/services.dart';
@@ -435,11 +436,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     showLabel: false,
                     quoted: true,
                     // lighter and smaller than a heading: a long quote has to fit more of itself on the first screen
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontFamily: 'serif',
-                      fontSize: 19,
-                      fontWeight: FontWeight.w500,
+                    style: quoteStyle(
+                      context,
+                      size: 19,
                       height: 1.4,
+                      weight: FontWeight.w500,
+                      language: q.language,
                     ),
                     onSave: (v) =>
                         _save((q) => q.toDraft(text: v.isEmpty ? q.text : v)),

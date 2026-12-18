@@ -163,6 +163,20 @@ void main() {
       expect(find.text('Noted 2026-11-06'), findsOneWidget);
     });
 
+    testWidgets(
+      'the words are set in a face the app carries, not a name the phone may not have',
+      (tester) async {
+        await open(tester);
+        final words = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('quote-words')),
+            matching: find.text('“Simplify, simplify.”'),
+          ),
+        );
+        expect(words.style?.fontFamily, 'SourceSerif4');
+      },
+    );
+
     testWidgets('favouriting toggles the star and keeps it', (tester) async {
       await open(tester);
       await tester.tap(find.byTooltip('Favourite'));
