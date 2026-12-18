@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-18
+
 ### Fixed
 
 - The words on a quote's page use your quote typeface: they were set in a font name the phone might not have, so the typeface you chose in Settings, and the Bengali and Devanagari faces, were ignored there.
