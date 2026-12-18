@@ -38,6 +38,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
 
 enum _Mode { quotes, works }
 
@@ -808,8 +809,9 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
           if (_people.isNotEmpty || _tagHits.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
               child: EdgeFadeRow(
+                padding: Elevation.room,
                 children: [
                   for (final c in _people)
                     PersonChip(
@@ -867,79 +869,68 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
           if (_mode == _Mode.quotes)
-            SizedBox(
-              height: 44,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    FilterChip(
-                      label: Text(
-                        context.tr('stats.overview.favourites.label'),
-                      ),
-                      selected: _favourites,
-                      onSelected: (v) {
-                        setState(() => _favourites = v);
-                        _load();
-                      },
-                    ),
-                    InputChip(
-                      label: Text(_tag == null ? 'Tag' : '#$_tag'),
-                      selected: _tag != null,
-                      onPressed: _pickTag,
-                      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                      onDeleted: _tag == null
-                          ? null
-                          : () {
-                              setState(() => _tag = null);
-                              _load();
-                            },
-                    ),
-                    InputChip(
-                      label: Text(
-                        _boardFilter == null
-                            ? context.tr('common.field.board.label')
-                            : _boardFilter == _noBoard
-                            ? context.tr('app.bulk_bar.no_board')
-                            : _boards
-                                      .where((b) => b.id == _boardFilter)
-                                      .map((b) => b.name)
-                                      .firstOrNull ??
-                                  context.tr('common.field.board.label'),
-                      ),
-                      selected: _boardFilter != null,
-                      onPressed: _pickBoard,
-                      deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                      onDeleted: _boardFilter == null
-                          ? null
-                          : () {
-                              setState(() => _boardFilter = null);
-                              _load();
-                            },
-                    ),
-                    FilterChip(
-                      label: Text(context.tr('app.library.group_by_board')),
-                      selected: _groupByBoard,
-                      onSelected: (v) {
-                        // grouped, every quote is read: each board's heading counts its own
-                        setState(() => _groupByBoard = v);
-                        _load();
-                      },
-                    ),
-                    if (widget.embedded)
-                      ActionChip(
-                        avatar: const Icon(
-                          Ti.layoutBoard,
-                          size: IconSizes.inline,
-                        ),
-                        label: Text(context.tr('tour.step.boards.name')),
-                        onPressed: _manageBoards,
-                      ),
-                  ],
+            EdgeFadeRow(
+              // a chip keeps a thumb's height round itself, which is room enough for its shadow
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                FilterChip(
+                  label: Text(context.tr('stats.overview.favourites.label')),
+                  selected: _favourites,
+                  onSelected: (v) {
+                    setState(() => _favourites = v);
+                    _load();
+                  },
                 ),
-              ),
+                InputChip(
+                  label: Text(_tag == null ? 'Tag' : '#$_tag'),
+                  selected: _tag != null,
+                  onPressed: _pickTag,
+                  deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+                  onDeleted: _tag == null
+                      ? null
+                      : () {
+                          setState(() => _tag = null);
+                          _load();
+                        },
+                ),
+                InputChip(
+                  label: Text(
+                    _boardFilter == null
+                        ? context.tr('common.field.board.label')
+                        : _boardFilter == _noBoard
+                        ? context.tr('app.bulk_bar.no_board')
+                        : _boards
+                                  .where((b) => b.id == _boardFilter)
+                                  .map((b) => b.name)
+                                  .firstOrNull ??
+                              context.tr('common.field.board.label'),
+                  ),
+                  selected: _boardFilter != null,
+                  onPressed: _pickBoard,
+                  deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+                  onDeleted: _boardFilter == null
+                      ? null
+                      : () {
+                          setState(() => _boardFilter = null);
+                          _load();
+                        },
+                ),
+                FilterChip(
+                  label: Text(context.tr('app.library.group_by_board')),
+                  selected: _groupByBoard,
+                  onSelected: (v) {
+                    // grouped, every quote is read: each board's heading counts its own
+                    setState(() => _groupByBoard = v);
+                    _load();
+                  },
+                ),
+                if (widget.embedded)
+                  ActionChip(
+                    avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
+                    label: Text(context.tr('tour.step.boards.name')),
+                    onPressed: _manageBoards,
+                  ),
+              ],
             ),
           const SizedBox(height: 4),
           Expanded(child: _list()),

@@ -8,6 +8,7 @@ import 'abs_cover.dart';
 import 'play_item.dart';
 import 'progress_actions.dart';
 import '../../theme/tabler.dart';
+import '../../widgets/edge_fade_row.dart';
 
 /// Home's "Continue listening": the books the listener is partway through, as a row of covers. It is there only
 /// while an Audiobookshelf sign-in exists, and says nothing when the server cannot be reached or nothing is
@@ -138,46 +139,48 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
         ),
         SizedBox(
           height: 148,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _books.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final b = _books[i];
-              return InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onLongPress: () => _menu(context, b),
-                onTap: () => openBook(context, widget.kit, b),
-                child: SizedBox(
-                  width: 96,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AbsCover(
-                        // a poster already on the phone shows with no network
-                        uri: switch (widget.kit.player.posterOf(b.id)) {
-                          final path? => Uri.file(path),
-                          null => c.coverUri(
-                            b.id,
-                            width: 240,
-                            stamp: b.updatedAt,
-                          ),
-                        },
-                        size: 96,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        b.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium,
-                      ),
-                    ],
+          child: EdgeFade(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _books.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final b = _books[i];
+                return InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onLongPress: () => _menu(context, b),
+                  onTap: () => openBook(context, widget.kit, b),
+                  child: SizedBox(
+                    width: 96,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AbsCover(
+                          // a poster already on the phone shows with no network
+                          uri: switch (widget.kit.player.posterOf(b.id)) {
+                            final path? => Uri.file(path),
+                            null => c.coverUri(
+                              b.id,
+                              width: 240,
+                              stamp: b.updatedAt,
+                            ),
+                          },
+                          size: 96,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          b.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         const SizedBox(height: 8),

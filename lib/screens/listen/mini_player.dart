@@ -11,6 +11,7 @@ import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
 import '../../theme/icon_sizes.dart';
+import '../../theme/elevation.dart';
 
 /// The bar above the tabs while a book is loaded, laid out and sized as the Audiobookshelf app's minimised player in
 /// its black theme: a 120-high block with the cover, the title ("title | chapter", scrolling when it is long) and the
@@ -127,14 +128,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(_radius),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  offset: Offset(0, 6),
-                  blurRadius: 20,
-                  spreadRadius: 1,
-                ),
-              ],
+              boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(_radius),

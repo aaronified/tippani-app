@@ -148,3 +148,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0115](ADR-0115-The-Speech-Models-Offered-Are-The-Ones-The-Server-Lists-And-Each-Says-What-Its-Files-Give.md): The speech models offered are the ones the server lists, and each says what its files give
 - [ADR-0116](ADR-0116-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
 - [ADR-0117](ADR-0117-A-Work-Page-Marks-Where-Grimmory-Holds-Only-A-Nearest-Form-Of-A-Value.md): A work page marks where Grimmory holds only a nearest form of a value
+- [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more

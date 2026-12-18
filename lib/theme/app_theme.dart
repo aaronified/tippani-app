@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
+import 'elevation.dart';
 import 'icon_sizes.dart';
 import 'tabler.dart';
 import 'theme_choice.dart';
@@ -32,6 +33,12 @@ ThemeData buildTheme(
     fontFamily: uiFont,
   );
   final text = _text(base.textTheme, scheme);
+  // ADR-0118: every raised surface takes its elevation and shadow colour from one place.
+  final b = scheme.brightness;
+  final shadow = Elevation.shadow(b);
+  final raised = Elevation.level(Lift.raised, b);
+  final floating = Elevation.level(Lift.floating, b);
+  final overlay = Elevation.level(Lift.overlay, b);
   const radius = 20.0;
   final shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
@@ -39,6 +46,7 @@ ThemeData buildTheme(
   return base.copyWith(
     textTheme: text,
     scaffoldBackgroundColor: ground ? Colors.transparent : scheme.surface,
+    shadowColor: shadow,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
     // a colour is named: without one a bare Icon falls back to black, which is invisible on a dark surface
@@ -81,7 +89,8 @@ ThemeData buildTheme(
       ),
     ),
     cardTheme: CardThemeData(
-      elevation: 0,
+      elevation: raised,
+      shadowColor: shadow,
       margin: EdgeInsets.zero,
       color: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
@@ -131,7 +140,8 @@ ThemeData buildTheme(
       hintStyle: TextStyle(color: scheme.onSurfaceVariant),
     ),
     searchBarTheme: SearchBarThemeData(
-      elevation: const WidgetStatePropertyAll(0),
+      elevation: WidgetStatePropertyAll(raised),
+      shadowColor: WidgetStatePropertyAll(shadow),
       backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
     ),
@@ -164,8 +174,10 @@ ThemeData buildTheme(
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      elevation: 2,
-      highlightElevation: 3,
+      elevation: floating,
+      focusElevation: floating,
+      hoverElevation: floating,
+      highlightElevation: overlay,
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -173,6 +185,8 @@ ThemeData buildTheme(
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        elevation: raised,
+        shadowColor: shadow,
         iconSize: IconSizes.dense,
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -201,6 +215,11 @@ ThemeData buildTheme(
       side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.secondaryContainer,
+      // a chip is a raised pill: it casts the same shadow as a card, chosen or not
+      elevation: raised,
+      pressElevation: raised,
+      shadowColor: shadow,
+      selectedShadowColor: shadow,
       labelStyle: text.labelLarge,
       iconTheme: const IconThemeData(size: IconSizes.inline),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -212,12 +231,17 @@ ThemeData buildTheme(
       ),
     ),
     dialogTheme: DialogThemeData(
+      elevation: overlay,
+      shadowColor: shadow,
       backgroundColor: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       titleTextStyle: text.headlineSmall?.copyWith(color: scheme.onSurface),
     ),
     bottomSheetTheme: BottomSheetThemeData(
+      elevation: overlay,
+      modalElevation: overlay,
+      shadowColor: shadow,
       backgroundColor: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
@@ -226,6 +250,7 @@ ThemeData buildTheme(
       ),
     ),
     snackBarTheme: SnackBarThemeData(
+      elevation: floating,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: scheme.inverseSurface,
@@ -234,9 +259,23 @@ ThemeData buildTheme(
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      elevation: overlay,
+      shadowColor: shadow,
       color: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        elevation: WidgetStatePropertyAll(overlay),
+        shadowColor: WidgetStatePropertyAll(shadow),
+      ),
+    ),
+    sliderTheme: SliderThemeData(
+      thumbShape: RoundSliderThumbShape(
+        elevation: raised,
+        pressedElevation: floating,
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       circularTrackColor: Colors.transparent,

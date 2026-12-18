@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+/// How wide a sideways fade is, in logical pixels: the server's `EDGE_FADE_X` (26px). Sideways it is spacing, so it does
+/// not grow with the type: what it has to clear is a thumb, not a word.
+const double edgeFadeX = 26;
+
 /// A row that scrolls sideways when it is longer than the space it has. Where more is hidden past an edge, that edge
 /// fades out (an edge mask), so a long name or a run of tags reads as "there is more this way" instead of being cut
 /// off hard. Nothing fades when everything fits.
-class EdgeFadeRow extends StatefulWidget {
+///
+/// Every row of controls that scrolls sideways is one of these or sits in an [EdgeFade] (ADR-0118); a bare sideways
+/// scroller fails `edge_fade_rule_test.dart`.
+class EdgeFadeRow extends StatelessWidget {
   const EdgeFadeRow({
     super.key,
     required this.children,
     this.gap = 8,
-    this.fade = 24,
+    this.fade = edgeFadeX,
     this.crossAxisAlignment = CrossAxisAlignment.center,
+    this.padding = EdgeInsets.zero,
   });
 
   final List<Widget> children;
@@ -22,28 +30,66 @@ class EdgeFadeRow extends StatefulWidget {
   final double fade;
   final CrossAxisAlignment crossAxisAlignment;
 
+  /// Space inside the scroller round the row: the page's margin, which scrolls away under the fade, and
+  /// `Elevation.room` where the children are raised, so their shadows are not cut off by the scroller's edge.
+  final EdgeInsetsGeometry padding;
+
   @override
-  State<EdgeFadeRow> createState() => _EdgeFadeRowState();
+  Widget build(BuildContext context) => EdgeFade(
+    fade: fade,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) SizedBox(width: gap),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
-class _EdgeFadeRowState extends State<EdgeFadeRow> {
-  final _controller = ScrollController();
-  bool _before = false;
-  bool _after = false;
+/// Fades the edges of the sideways scroller [child] that it can still scroll toward, measured from the scroller itself,
+/// as the server's `useEdgeScroll` does: "start", "end", both, or no fade at all for a row that fits. The fade follows
+/// the position, so it comes and goes as the row is scrolled. A right-to-left row, or one laid out `reverse`, scrolls
+/// from the right, and its start is then the right-hand edge: the fade is put by which way the scroller runs, not by
+/// left and right.
+///
+/// For a sideways list built lazily ([ListView]) or with a controller of its own; a plain row of controls is an
+/// [EdgeFadeRow].
+class EdgeFade extends StatefulWidget {
+  const EdgeFade({super.key, required this.child, this.fade = edgeFadeX});
+
+  /// A scroller along [Axis.horizontal].
+  final Widget child;
+
+  /// How wide the fade is.
+  final double fade;
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  State<EdgeFade> createState() => _EdgeFadeState();
+}
+
+class _EdgeFadeState extends State<EdgeFade> {
+  bool _left = false;
+  bool _right = false;
 
   bool _measure(ScrollMetrics m) {
+    if (m.axis != Axis.horizontal) return false;
+    // a scroller parked at its end can still report a fraction of a pixel left: the server's EDGE_SLACK
     final before = m.extentBefore > 1;
     final after = m.extentAfter > 1;
-    if (before != _before || after != _after) {
+    final fromRight = m.axisDirection == AxisDirection.left;
+    final left = fromRight ? after : before;
+    final right = fromRight ? before : after;
+    if (left != _left || right != _right) {
       setState(() {
-        _before = before;
-        _after = after;
+        _left = left;
+        _right = right;
       });
     }
     return false;
@@ -51,9 +97,9 @@ class _EdgeFadeRowState extends State<EdgeFadeRow> {
 
   @override
   Widget build(BuildContext context) {
-    final fade = widget.fade;
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) {
+        if (n.depth != 0) return false;
         // metrics change while laying out; settle after the frame
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _measure(n.metrics);
@@ -61,32 +107,20 @@ class _EdgeFadeRowState extends State<EdgeFadeRow> {
         return false;
       },
       child: NotificationListener<ScrollNotification>(
-        onNotification: (n) => _measure(n.metrics),
+        onNotification: (n) => n.depth == 0 ? _measure(n.metrics) : false,
         child: EdgeMask(
           axis: Axis.horizontal,
-          before: _before,
-          after: _after,
-          fade: fade,
-          child: SingleChildScrollView(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: widget.crossAxisAlignment,
-              children: [
-                for (var i = 0; i < widget.children.length; i++) ...[
-                  if (i > 0) SizedBox(width: widget.gap),
-                  widget.children[i],
-                ],
-              ],
-            ),
-          ),
+          before: _left,
+          after: _right,
+          fade: widget.fade,
+          child: widget.child,
         ),
       ),
     );
   }
 }
 
-/// Fades the [before] and [after] edges of its child along [axis] over [fade] logical pixels, or over [share] of its
+/// Fades the [before] (left or top) and [after] (right or bottom) edges of its child along [axis] over [fade] logical pixels, or over [share] of its
 /// length when that is given. A mask is a layer of its own, the size of the child, so where neither edge fades it
 /// draws the child as it is and makes no layer at all: a card's row of tags that fits, or a sheet that does not
 /// scroll, costs nothing.

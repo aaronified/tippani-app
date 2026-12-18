@@ -10,6 +10,8 @@ import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'status_bar.dart';
 import 'work_form_screen.dart' show workKindLabel;
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart';
 
 /// The words and parts of the filters on the Library and Catalogue screens (ADR-0074): a row of ready-made lenses, a
 /// dock of buttons that each open one filter, the chips of what is set, and one sheet with every filter in it.
@@ -158,56 +160,55 @@ class WorkLensRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: 8,
-        children: [
-          for (final lens in WorkLens.of(catalogue: catalogue))
-            Builder(
-              builder: (context) {
-                final on = filters == lens.filters;
-                final fg = on ? scheme.onPrimary : scheme.onSurface;
-                return Material(
-                  color: on ? scheme.primary : scheme.surfaceContainerHighest,
+    return EdgeFadeRow(
+      padding: Elevation.room,
+      children: [
+        for (final lens in WorkLens.of(catalogue: catalogue))
+          Builder(
+            builder: (context) {
+              final on = filters == lens.filters;
+              final fg = on ? scheme.onPrimary : scheme.onSurface;
+              return Material(
+                color: on ? scheme.primary : scheme.surfaceContainerHighest,
+                elevation: Elevation.of(context),
+                shadowColor: Elevation.shadowOf(context),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  key: ValueKey('works-lens-${lens.name}'),
                   borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    key: ValueKey('works-lens-${lens.name}'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => onChanged(lens.pressed(filters)),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
-                      ),
-                      child: Semantics(
-                        selected: on,
-                        button: true,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _lensTitle(context, lens),
-                              style: text.labelLarge?.copyWith(color: fg),
+                  onTap: () => onChanged(lens.pressed(filters)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    child: Semantics(
+                      selected: on,
+                      button: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _lensTitle(context, lens),
+                            style: text.labelLarge?.copyWith(color: fg),
+                          ),
+                          Text(
+                            _lensNote(context, lens),
+                            style: text.labelSmall?.copyWith(
+                              color: on
+                                  ? scheme.onPrimary
+                                  : scheme.onSurfaceVariant,
                             ),
-                            Text(
-                              _lensNote(context, lens),
-                              style: text.labelSmall?.copyWith(
-                                color: on
-                                    ? scheme.onPrimary
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-        ],
-      ),
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -231,27 +232,25 @@ class WorkFilterDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: 8,
-        children: [
+    // The Filters button leads the row: it is the button that opens the full set, so it is never under the fade.
+    return EdgeFadeRow(
+      padding: Elevation.room,
+      children: [
+        _DockButton(
+          key: const ValueKey('works-filters'),
+          icon: Ti.filter,
+          label: context.tr('app.filters.dock_filters'),
+          count: filters.choices,
+          onTap: (c) => onOpen(c, null),
+        ),
+        for (final f in facetsOf(catalogue: catalogue))
           _DockButton(
-            key: const ValueKey('works-filters'),
-            icon: Ti.filter,
-            label: context.tr('app.filters.dock_filters'),
-            count: filters.choices,
-            onTap: (c) => onOpen(c, null),
+            key: ValueKey('works-dock-${f.name}'),
+            label: _facetTitle(context, f, catalogue: catalogue),
+            count: _choicesIn(filters, f),
+            onTap: (c) => onOpen(c, f),
           ),
-          for (final f in facetsOf(catalogue: catalogue))
-            _DockButton(
-              key: ValueKey('works-dock-${f.name}'),
-              label: _facetTitle(context, f, catalogue: catalogue),
-              count: _choicesIn(filters, f),
-              onTap: (c) => onOpen(c, f),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -275,8 +274,11 @@ class _DockButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final on = count > 0;
     return Builder(
+      // a raised pill, filled like a chip: a see-through one could not carry a shadow
       builder: (anchor) => Material(
-        color: on ? scheme.secondaryContainer : Colors.transparent,
+        color: on ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         shape: StadiumBorder(
           side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant),
         ),
@@ -490,8 +492,9 @@ Future<void> showWorkFilterDropdown(
 }) => showAnchoredPopup<void>(
   anchor,
   width: 340,
-  builder: (_) => Material(
-    elevation: 6,
+  builder: (context) => Material(
+    elevation: Elevation.of(context, Lift.overlay),
+    shadowColor: Elevation.shadowOf(context),
     borderRadius: BorderRadius.circular(16),
     clipBehavior: Clip.antiAlias,
     child: WorkFilterSheet(

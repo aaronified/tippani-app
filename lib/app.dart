@@ -45,6 +45,7 @@ import 'theme/materials.dart';
 import 'theme/tabler.dart';
 import 'tour/tour.dart';
 import 'tour/tour_steps.dart';
+import 'theme/elevation.dart';
 
 /// Tippani's own red, used as the seed where the phone gives no wallpaper colours (before Android 12,
 /// and on devices that opt out). The web app's accent is the same colour.
@@ -526,14 +527,7 @@ class _ShellState extends State<Shell> {
               key: const ValueKey('floating-tabs'),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    blurRadius: 22,
-                    spreadRadius: 1,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
               ),
               // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
               foregroundDecoration: BoxDecoration(

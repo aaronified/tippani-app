@@ -15,6 +15,7 @@ import 'person_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -375,14 +376,16 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     );
   }
 
-  Widget _filters(List<Widget> extra) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Row(
-      children: [
-        for (final w in extra)
-          Padding(padding: const EdgeInsets.only(right: 8), child: w),
-      ],
+  Widget _filters(List<Widget> extra) => EdgeFade(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          for (final w in extra)
+            Padding(padding: const EdgeInsets.only(right: 8), child: w),
+        ],
+      ),
     ),
   );
 

@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Raised surfaces cast shadows: cards, chips and pills, the search bar, tiles, the tab bar, the mini-player, sheets, dialogs and menus all cast one shared drop shadow, a little deeper in the dark theme so it can still be seen.
+- Rows that scroll sideways fade at the edge: every sideways row of pills, chips or filters (the Library's filter buttons among them) fades on the side where there is more to scroll to, and wears no fade when everything fits, as on the web.
+- [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more
+
 ## [0.26.1] - 2026-12-17
 
 ### Changed

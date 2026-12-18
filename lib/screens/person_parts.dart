@@ -9,6 +9,8 @@ import '../people/picture.dart';
 import '../theme/danger.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
 
 /// The same name always gets the same colour, so a face with no picture is still recognisable from one visit to the next.
 Color faceColor(String name, {required bool dark}) {
@@ -168,72 +170,78 @@ class WorksRail extends StatelessWidget {
     final scheme = theme.colorScheme;
     final scale = MediaQuery.textScalerOf(context);
     final w = scale.scale(105);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++)
-              Padding(
-                padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 6),
-                child: SizedBox(
-                  width: w,
-                  child: Semantics(
-                    button: true,
-                    selected: i == selected,
-                    child: Material(
-                      color: i == selected
-                          ? Color.alphaBlend(
-                              scheme.primaryContainer.withValues(alpha: 0.45),
-                              scheme.surfaceContainerHigh,
-                            )
-                          : scheme.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          width: 2,
-                          color: i == selected
-                              ? scheme.primary
-                              : Colors.transparent,
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < tiles.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    right: i == tiles.length - 1 ? 0 : 6,
+                  ),
+                  child: SizedBox(
+                    width: w,
+                    child: Semantics(
+                      button: true,
+                      selected: i == selected,
+                      child: Material(
+                        elevation: Elevation.of(context),
+                        shadowColor: Elevation.shadowOf(context),
+                        color: i == selected
+                            ? Color.alphaBlend(
+                                scheme.primaryContainer.withValues(alpha: 0.45),
+                                scheme.surfaceContainerHigh,
+                              )
+                            : scheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            width: 2,
+                            color: i == selected
+                                ? scheme.primary
+                                : Colors.transparent,
+                          ),
                         ),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => onSelect(i),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _cover(context, tiles[i]),
-                              const SizedBox(height: 4),
-                              Text(
-                                tiles[i].title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                ),
-                              ),
-                              if (tiles[i].line.isNotEmpty)
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => onSelect(i),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _cover(context, tiles[i]),
+                                const SizedBox(height: 4),
                                 Text(
-                                  tiles[i].line,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                  tiles[i].title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
                                   ),
                                 ),
-                            ],
+                                if (tiles[i].line.isNotEmpty)
+                                  Text(
+                                    tiles[i].line,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

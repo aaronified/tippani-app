@@ -38,6 +38,7 @@ import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import '../theme/tabler.dart';
+import '../theme/elevation.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -865,6 +866,8 @@ class _ActionTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: Material(
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         color: on ? scheme.primaryContainer : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
