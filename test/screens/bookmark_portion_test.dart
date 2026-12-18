@@ -254,6 +254,33 @@ void main() {
       expect(set.$2!['end'], 4172.0);
     });
 
+    testWidgets('holding a step button goes on stepping until it is let go', (
+      t,
+    ) async {
+      await show(t, portionScreen(), [row()]);
+      expect(find.text('1:07:32–1:09:32'), findsOneWidget);
+      final hold = await t.startGesture(
+        t.getCenter(find.byTooltip('Forward 1 second').first),
+      );
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      await hold.up();
+      await t.pump();
+      expect(find.text('1:07:32–1:09:32'), findsNothing);
+      // let go means stopped: nothing moves afterwards
+      final seen = (t.widgetList<Text>(find.textContaining('–')).first).data;
+      await t.pump(const Duration(seconds: 2));
+      expect((t.widgetList<Text>(find.textContaining('–')).first).data, seen);
+    });
+
+    testWidgets('the middle of the slider is labelled with its middle', (
+      t,
+    ) async {
+      await show(t, portionScreen(), [row()]);
+      // the clip runs 1:07:32 to 1:09:32, so the middle is 1:08:32; the press has its own mark
+      expect(find.text('1:08:32'), findsOneWidget);
+    });
+
     testWidgets('the one-second buttons move a handle and the card follows', (
       t,
     ) async {

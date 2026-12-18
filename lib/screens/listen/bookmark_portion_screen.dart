@@ -369,7 +369,11 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(clock(span.start), style: text.labelSmall),
-                      Text(clock(b.position), style: text.labelSmall),
+                      // the middle of the track, not the press: the press has its own blue mark on it
+                      Text(
+                        clock((span.start + span.end) / 2),
+                        style: text.labelSmall,
+                      ),
                       Text(clock(span.end), style: text.labelSmall),
                     ],
                   ),
@@ -782,11 +786,10 @@ class _Nudge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           children: [
-            IconButton(
+            _HoldButton(
               tooltip: context.tr('app.listen.portion_back'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Ti.minus),
-              onPressed: back,
+              icon: Ti.minus,
+              onStep: back,
             ),
             Expanded(
               child: Column(
@@ -797,11 +800,10 @@ class _Nudge extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
+            _HoldButton(
               tooltip: context.tr('app.listen.portion_forward'),
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Ti.plus),
-              onPressed: forward,
+              icon: Ti.plus,
+              onStep: forward,
             ),
           ],
         ),
@@ -1032,4 +1034,69 @@ class _TrackPainter extends CustomPainter {
       old.pressedAt != pressedAt ||
       old.line != line ||
       old.flag != flag;
+}
+
+/// A step button that goes on stepping while it is held, quicker the longer it is: a tap is one step, a long
+/// press is the drag the slider gives, one hand on one thumb.
+class _HoldButton extends StatefulWidget {
+  const _HoldButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onStep,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onStep;
+
+  @override
+  State<_HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<_HoldButton> {
+  Timer? _timer;
+  int _steps = 0;
+
+  void _start() {
+    _steps = 0;
+    _tick();
+  }
+
+  void _tick() {
+    widget.onStep();
+    _steps++;
+    // 250 ms between steps at first, 40 ms once it has been going a couple of seconds
+    final gap = _steps < 4
+        ? 250
+        : (_steps < 12 ? 120 : (_steps < 24 ? 70 : 40));
+    _timer = Timer(Duration(milliseconds: gap), _tick);
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPressStart: (_) => _start(),
+    onLongPressEnd: (_) => _stop(),
+    onLongPressCancel: _stop,
+    // the tooltip would take the long press for itself, so it only shows on hover
+    child: Tooltip(
+      message: widget.tooltip,
+      triggerMode: TooltipTriggerMode.manual,
+      child: IconButton(
+        visualDensity: VisualDensity.compact,
+        icon: Icon(widget.icon),
+        onPressed: widget.onStep,
+      ),
+    ),
+  );
 }
