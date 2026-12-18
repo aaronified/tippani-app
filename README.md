@@ -51,16 +51,16 @@ With a [Tippani server](https://github.com/aaronified/tippani) the library, tags
 downloaded. The server is optional ([ADR-0003](docs/wiki/ADR-0003-The-App-Works-On-Its-Own.md)).
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" alt="The Tippani Library board scrolling on an Android phone: a work per card with its quotes count and where you are" width="720">
+  <img src="docs/screenshots/hero.jpg" alt="An Android phone lying on a desk, showing the Tippani Library: a work per card with its cover, its quotes count and where you are" width="720">
 </p>
 
 ## Screenshots
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/library.gif" alt="The Library scrolling: a lettered tile, title, creator and year, quotes count and status for each work" width="230"></td>
+    <td align="center"><img src="docs/screenshots/library.gif" alt="The Library scrolling, the books and then the films: a cover or poster, title, creator and year, quotes count and status for each work" width="230"></td>
     <td align="center"><img src="docs/screenshots/listen.gif" alt="The audiobook player: cover, chapter, the progress bar moving, and the jump, play and chapter controls" width="230"></td>
-    <td align="center"><img src="docs/screenshots/quotes.gif" alt="A work's quotes: every highlight of A Tale of Two Cities, scrolling" width="230"></td>
+    <td align="center"><img src="docs/screenshots/quotes.gif" alt="A work's page, then its quotes: every highlight of A Tale of Two Cities, scrolling" width="230"></td>
   </tr>
 </table>
 
@@ -116,6 +116,7 @@ Android only ([ADR-0001](docs/wiki/ADR-0001-Android-Only.md)); text recognition 
   `assets/fonts/tabler/*.ttf` hold only the icons the app draws.
 - The marks beside links to IMDb, TMDB, Letterboxd, IGDB, Wikipedia, Fandom, Wikidata, Wikimedia, Open Library and Google Books are from [Simple Icons](https://simpleicons.org) (CC0-1.0). The Amazon mark is the letterform from [Font Awesome Free 6.7.2](https://fontawesome.com) by @fontawesome, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: the smile was removed.
 - Inter, Source Serif 4, Newsreader and the other faces are under the SIL Open Font Licence, with their licences beside them.
+- The covers, posters and the photograph in this page's pictures are in the public domain or under CC0, from Wikimedia Commons: each is listed in [docs/screenshots/CREDITS.md](docs/screenshots/CREDITS.md).
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache-2.0) for text recognition.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0, with the MIT onnxruntime inside it) runs Tippani's own speech model, [OpenAI Whisper](https://github.com/openai/whisper) (MIT; its Hugging Face card says Apache-2.0), with the [Silero VAD](https://github.com/snakers4/silero-vad) voice detector (MIT). The model is downloaded from your Tippani server, not shipped in the app. The licence texts are in [assets/licences](assets/licences) and in Settings.
 

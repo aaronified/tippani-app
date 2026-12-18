@@ -14,10 +14,13 @@ flutter build apk --debug
 
 `flutter test` needs no device and no network: the HTTP client is injected, and the tests give it a fake.
 
-The README's animated screenshots are made again in two steps. `TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart` draws the real screens
-at phone size, in the app's own fonts, from a seeded library into `build/frames/` (it is skipped in a normal run). Then `node tools/readme_media/make.mjs
-<appscreen checkout>` dresses each frame in a Samsung phone with [appscreen](https://github.com/yuzu-hub/appscreen) in a headless browser and joins
-the frames with ffmpeg into `docs/screenshots/*.gif`. It needs Node with Playwright and ffmpeg.
+The README's pictures are made again in two steps. `TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart` draws the real screens
+at phone size, in the app's own fonts, from a demo library into `build/frames/` (it is skipped in a normal run). The demo library is public-domain books
+and silent films with their covers and posters in `test/fixtures/covers/` (credited in `docs/screenshots/CREDITS.md`), and each frame carries Android's
+status bar and gesture handle, drawn by `test/support/system_bars.dart`. Then `node tools/readme_media/make.mjs <appscreen checkout>` dresses each frame
+in a Samsung phone with [appscreen](https://github.com/yuzu-hub/appscreen) in a headless browser and joins the frames with ffmpeg into
+`docs/screenshots/*.gif`, and makes `docs/screenshots/hero.jpg` the same way, the phone tilted on a drawn desk (`tools/readme_media/desk.py`).
+It needs Node with Playwright and ffmpeg.
 
 The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-256 checked) into `android/app/libs/`, which is git-ignored: the Gradle task
 `fetchSherpaOnnx` does it before anything that uses the library is built, and a cached copy is reused ([ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md)).

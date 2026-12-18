@@ -5,8 +5,9 @@
 //   TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart
 //
 // The PNGs are written to build/frames/<name>/; tools/readme_media/make.mjs dresses them in a phone and joins them into
-// docs/screenshots/*.gif. No cover pictures are seeded (the container cannot fetch any), so a work without one wears
-// the app's own lettered tile.
+// docs/screenshots/*.gif. The works wear public-domain covers and posters kept in test/fixtures/covers/
+// (support/demo_library.dart), and Android's status bar and gesture handle are drawn over each screen
+// (support/system_bars.dart), since a widget test has neither.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -19,9 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
-import 'package:tippani/library/library_store.dart';
-
-import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 
 import 'package:tippani/l10n/l10n.dart';
@@ -31,10 +29,12 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
+import 'support/demo_library.dart';
 import 'support/fake_abs.dart';
 import 'support/fake_listen.dart';
 import 'support/fake_tippani.dart';
 import 'support/memory_library.dart';
+import 'support/system_bars.dart';
 
 final skip = Platform.environment.containsKey('TIPPANI_SCREENSHOTS')
     ? null
@@ -81,10 +81,13 @@ void main() {
     String name, {
     String dir = 'docs/screenshots',
   }) async {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 600)),
-    );
-    await t.pump();
+    // a cover is a file: each is read and decoded in real time, then drawn on the next frame
+    for (var i = 0; i < 8; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await t.pump();
+    }
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(key));
     final image = (await t.runAsync(() => boundary.toImage(pixelRatio: 2)))!;
     final data = (await t.runAsync(
@@ -96,10 +99,22 @@ void main() {
     print('wrote ${file.path} (${file.lengthSync()} bytes)');
   }
 
-  Future<void> boot(WidgetTester t) async {
-    t.view.physicalSize = phone * 2;
+  // A phone's screen with Android's bars on it: the app is told how much of the top and the bottom they take, and
+  // SystemBars draws them there.
+  void phoneView(WidgetTester t, [Size size = phone]) {
+    t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2;
+    const bars = FakeViewPadding(
+      top: systemBarTop * 2,
+      bottom: systemBarBottom * 2,
+    );
+    t.view.padding = bars;
+    t.view.viewPadding = bars;
     addTearDown(t.view.reset);
+  }
+
+  Future<void> boot(WidgetTester t, [Size size = phone]) async {
+    phoneView(t, size);
     SharedPreferences.setMockInitialValues({});
     final store = SettingsStore(
       await SharedPreferences.getInstance(),
@@ -108,13 +123,20 @@ void main() {
     final controller = AppController(store);
     await controller.load();
     lib = MemoryLibrary();
-    await _seed(lib);
+    await seedDemoLibrary(lib);
     await t.pumpWidget(
       RepaintBoundary(
         key: key,
-        child: TippaniApp(
-          controller: controller,
-          harness: Harness.fake(store, controller: controller, library: lib),
+        child: SystemBars(
+          child: TippaniApp(
+            controller: controller,
+            harness: Harness.fake(
+              store,
+              controller: controller,
+              library: lib,
+              covers: DemoCovers(),
+            ),
+          ),
         ),
       ),
     );
@@ -139,11 +161,35 @@ void main() {
     await t.tap(find.text('Boards'));
     await t.pumpAndSettle();
     n = 0;
-    for (var i = 0; i < 14; i++) {
+    // the books, then the next page along: the films
+    for (var i = 0; i < 9; i++) {
       await frame(t, 'library');
-      await t.drag(find.byType(Scrollable).last, const Offset(0, -150));
+      await t.dragFrom(const Offset(206, 500), const Offset(0, -150));
       await t.pumpAndSettle();
     }
+    // the arrow at the right of the page's title
+    await t.tapAt(const Offset(380, 64));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 9; i++) {
+      await frame(t, 'library');
+      await t.dragFrom(const Offset(206, 500), const Offset(0, -150));
+      await t.pumpAndSettle();
+    }
+  }, skip: skip != null);
+
+  // The README's first picture is a photograph of a phone in a hand, with this on its screen: one still of the
+  // library part-way down, at the shape of that phone's screen (two to one, near enough).
+  testWidgets('frames: the hero still', (t) async {
+    await dark(t);
+    await boot(t, const Size(412, 806));
+    await t.tap(find.text('Boards'));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await t.dragFrom(const Offset(206, 500), const Offset(0, -150));
+      await t.pumpAndSettle();
+    }
+    n = 0;
+    await frame(t, 'hero');
   }, skip: skip != null);
 
   testWidgets('frames: a work\'s quotes scroll', (t) async {
@@ -153,10 +199,14 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('A Tale of Two Cities').first);
     await t.pumpAndSettle();
+    n = 0;
+    // the work's own page first, long enough to be seen
+    for (var i = 0; i < 3; i++) {
+      await frame(t, 'quotes');
+    }
     await t.tap(find.textContaining('Read '));
     await t.pumpAndSettle();
-    n = 0;
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 11; i++) {
       await frame(t, 'quotes');
       await t.dragFrom(const Offset(206, 500), const Offset(0, -170));
       await t.pumpAndSettle();
@@ -165,9 +215,7 @@ void main() {
 
   testWidgets('frames: the player plays', (t) async {
     await dark(t);
-    t.view.physicalSize = phone * 2;
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
+    phoneView(t);
     SharedPreferences.setMockInitialValues({});
     final server = FakeAbs();
     final backend = FakeListenBackend();
@@ -179,53 +227,35 @@ void main() {
     await t.pumpWidget(
       RepaintBoundary(
         key: key,
-        child: L10nScope(
-          l10n: L10n(deviceLanguage: 'en'),
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter'),
-            home: PlayerScreen(kit: kit),
+        child: SystemBars(
+          child: L10nScope(
+            l10n: L10n(deviceLanguage: 'en'),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                brightness: Brightness.dark,
+                fontFamily: 'Inter',
+              ),
+              home: PlayerScreen(kit: kit),
+            ),
           ),
         ),
       ),
     );
     addTearDown(() => t.pumpWidget(const SizedBox()));
-    // a cover drawn here, since no picture can be fetched: the player reads a file: address from disk
-    final cover = await t.runAsync(() async {
-      final rec = ui.PictureRecorder();
-      final c = Canvas(rec);
-      const w = 600.0, h = 900.0;
-      c.drawRect(
-        const Rect.fromLTWH(0, 0, w, h),
-        Paint()
-          ..shader = ui.Gradient.linear(Offset.zero, const Offset(w, h), [
-            const Color(0xFF2F5D62),
-            const Color(0xFF14213D),
-          ]),
-      );
-      final title = TextPainter(
-        text: const TextSpan(
-          text: 'Sapiens',
-          style: TextStyle(
-            fontFamily: 'SourceSerif4',
-            fontSize: 96,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFFF1E6D2),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: w - 80);
-      title.paint(c, Offset((w - title.width) / 2, 300));
-      final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
-      final data = await img.toByteData(format: ui.ImageByteFormat.png);
-      final f = File('build/frames/cover.png')..createSync(recursive: true);
-      f.writeAsBytesSync(data!.buffer.asUint8List());
-      return f.absolute.uri.toString();
-    });
+    // the player reads a file: address from disk
+    final cover = File('$demoCoverFolder/dracula-audiobook.jpg').absolute.uri
+        .toString();
     n = 0;
     for (var i = 0; i < 12; i++) {
       backend.push({
         ...snapshotOf(position: 30.5 + i * 55, chapterIndex: i < 11 ? 0 : 1),
+        'title': 'Dracula',
+        'author': 'Bram Stoker',
+        'chapters': [
+          {'title': 'Chapter 1', 'start': 0.0, 'end': 600.5},
+          {'title': 'Chapter 2', 'start': 600.5, 'end': 1147.6},
+        ],
         'coverUrl': cover,
       });
       await t.pump();
@@ -239,87 +269,3 @@ void main() {
     }
   }, skip: skip != null);
 }
-
-Future<void> _seed(LibraryStore lib) async {
-  final works = <(String, String, int, String, WorkKind)>[
-    ('Walden', 'Henry David Thoreau', 1854, 'completed', WorkKind.book),
-    ('Pride and Prejudice', 'Jane Austen', 1813, 'reading', WorkKind.book),
-    ('Meditations', 'Marcus Aurelius', 180, 'completed', WorkKind.book),
-    ('The Idiot', 'Fyodor Dostoyevsky', 1869, 'reading', WorkKind.book),
-    ('Les Misérables', 'Victor Hugo', 1862, '', WorkKind.book),
-    ('A Tale of Two Cities', 'Charles Dickens', 1859, '', WorkKind.book),
-    ('The Odyssey', 'Homer', -700, 'completed', WorkKind.book),
-    ('Dracula', 'Bram Stoker', 1897, 'paused', WorkKind.book),
-    ('Casablanca', '', 1942, 'completed', WorkKind.film),
-    ('The Third Man', '', 1949, '', WorkKind.film),
-    ('Emma', 'Jane Austen', 1815, '', WorkKind.book),
-    ('Frankenstein', 'Mary Shelley', 1818, 'completed', WorkKind.book),
-    ('Moby-Dick', 'Herman Melville', 1851, '', WorkKind.book),
-    (
-      'Crime and Punishment',
-      'Fyodor Dostoevsky',
-      1866,
-      'reading',
-      WorkKind.book,
-    ),
-    ('Great Expectations', 'Charles Dickens', 1861, '', WorkKind.book),
-    ('The Republic', 'Plato', -375, '', WorkKind.book),
-    ('The Prince', 'Niccolo Machiavelli', 1532, '', WorkKind.book),
-    ('Don Quixote', 'Miguel de Cervantes', 1605, 'paused', WorkKind.book),
-    ('Gulliver\'s Travels', 'Jonathan Swift', 1726, '', WorkKind.book),
-    ('Middlemarch', 'George Eliot', 1871, '', WorkKind.book),
-    ('Ulysses', 'James Joyce', 1922, '', WorkKind.book),
-    (
-      'The Great Gatsby',
-      'F. Scott Fitzgerald',
-      1925,
-      'completed',
-      WorkKind.book,
-    ),
-  ];
-  for (final (title, creator, year, status, kind) in works) {
-    final w = await lib.addWork(
-      WorkDraft(title: title, creator: creator, year: year, kind: kind),
-    );
-    if (status.isNotEmpty) {
-      await lib.setWorkDetails(w.id, WorkDetails(status: status));
-    }
-    for (final text in _quotes[title] ?? const <String>[]) {
-      await lib.addQuote(QuoteDraft(text: text, workId: w.id));
-    }
-  }
-}
-
-const _quotes = {
-  'A Tale of Two Cities': [
-    'It was the best of times, it was the worst of times.',
-    'It is a far, far better thing that I do, than I have ever done.',
-    'There are a few things never reached by storms.',
-    'A wonderful fact to reflect upon, that every human creature is constituted to be that profound secret and mystery to every other.',
-    'I have been shiningly tried.',
-    'Nothing that we do is done in vain.',
-    'The wine was red; the stones it stained were darker.',
-    'Every through street should be a lane of quiet, and Paris was no different.',
-    'I see a beautiful city and a brilliant people rising from this abyss.',
-    'Sydney Carton wrote his own ending on the last page of the book.',
-    'Whatever is done in this world is done in the light of a thousand small choices.',
-    'Hunger was shred into atomies in every farthing porringer of husky chips of potato.',
-    'There is a man at the door, and he has not stopped knocking.',
-    'The earth was dark with the dust of a long and weary road.',
-    'It was the spring of hope, it was the winter of despair.',
-  ],
-  'Walden': [
-    'I went to the woods because I wished to live deliberately.',
-    'The mass of men lead lives of quiet desperation.',
-    'Simplify, simplify.',
-  ],
-  'Pride and Prejudice': [
-    'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.',
-  ],
-  'Meditations': [
-    'You have power over your mind, not outside events. Realize this, and you will find strength.',
-    'The impediment to action advances action. What stands in the way becomes the way.',
-  ],
-  'The Idiot': ['Beauty will save the world.'],
-  'Casablanca': ['Here is looking at you, kid.', 'We will always have Paris.'],
-};
