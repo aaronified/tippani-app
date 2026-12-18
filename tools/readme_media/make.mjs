@@ -129,13 +129,17 @@ async function hero() {
   const [fw, fh] = [412, 806];
   const scale = 0.62, top = -125, W = 1440, H = 810;
   const left = W - photo.width * scale;
+  // eased (smoothstep) ramps in and out, so the photo melts into the background on both sides instead of showing a band or a cut
+  const ramp = (from, to, up) => Array.from({ length: 17 }, (_, i) => { const t = i / 16, v = t * t * (3 - 2 * t);
+    return `rgba(0,0,0,${(up ? v : 1 - v).toFixed(3)}) ${(from + (to - from) * t).toFixed(1)}%`; }).join(',');
+  const fade = `linear-gradient(90deg, ${ramp(0, 30, true)}, ${ramp(80, 100, false)})`;
   const html = `<!doctype html><style>
     @font-face { font-family: Inter; src: url(${uri(join(repo, 'assets/fonts/Inter.ttf'), 'font/ttf')}); font-weight: 100 900; }
     body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; position: relative; font-family: Inter; color: #fff;
       background: linear-gradient(135deg, ${gradient[0]}, ${gradient[1]}); }
     .photo { position: absolute; left: ${left}px; top: ${top}px; width: ${photo.width}px; height: ${photo.height}px;
       transform-origin: 0 0; transform: scale(${scale});
-      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%); mask-image: linear-gradient(90deg, transparent 0, #000 26%); }
+      -webkit-mask-image: ${fade}; mask-image: ${fade}; }
     .photo > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
     .photo > .screen { width: ${fw}px; height: ${fh}px; transform-origin: 0 0; border-radius: 26px;
       transform: ${quadMatrix(fw, fh, photo.screen)}; }
