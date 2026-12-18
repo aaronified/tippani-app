@@ -51,7 +51,7 @@ With a [Tippani server](https://github.com/aaronified/tippani) the library, tags
 downloaded. The server is optional ([ADR-0003](docs/wiki/ADR-0003-The-App-Works-On-Its-Own.md)).
 
 <p align="center">
-  <img src="docs/screenshots/hero.jpg" alt="An Android phone held in a hand, showing the Tippani Library: a work per card with its cover, its quotes count and where you are" width="720">
+  <img src="docs/screenshots/hero.jpg" alt="An Android phone lying on a desk, showing the Tippani Library: a work per card with its cover, its quotes count and where you are" width="720">
 </p>
 
 ## Screenshots

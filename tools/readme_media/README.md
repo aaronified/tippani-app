@@ -4,7 +4,7 @@ Makes the README's pictures. `make.mjs` takes the frames `test/screenshots_test.
 
 - `docs/screenshots/{library,listen,quotes}.gif`: each frame dressed in a Samsung Galaxy S25 Ultra with
   [appscreen](https://github.com/yuzu-hub/appscreen) (a web page, driven headless on 127.0.0.1), joined with ffmpeg.
-- `docs/screenshots/hero.jpg`: a still, the phone lying on a desk (appscreen's 3D device tilted, on `desk.jpg`, which `desk.py` draws, so no photograph and no licence).
+- `docs/screenshots/hero.jpg`: a still, the phone lying on a desk (appscreen's 3D device tilted, on `desk.jpg`, as the GIFs are; `desk.py` draws it, so no photograph and no licence).
 
 What the frames already carry when they arrive, since appscreen adds neither:
 

@@ -11,7 +11,7 @@
 //
 // The frames arrive with Android's status bar and gesture handle already on them (test/support/system_bars.dart):
 // appscreen has no system bars of its own to switch on. The hero is a still of the phone lying on a desk: appscreen's
-// 3D device tilted, on desk.jpg (drawn by desk.py, so it carries no licence).
+// 3D device tilted, on desk.jpg, as the GIFs are (drawn by desk.py, so it carries no licence).
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -31,10 +31,13 @@ const gradient = ['#1b1210', '#7a3b2c'];
 const jobs = [
   { name: 'library', size: 'android-phone-hd', headline: 'Your whole library', width: 360, fps: 6 },
   { name: 'listen', size: 'android-phone-hd', headline: 'Listen, anywhere', width: 360, fps: 4 },
-  { name: 'hero', source: 'hero', custom: [1440, 810], bgImage: join(import.meta.dirname, 'desk.jpg'), rotateX: -38, rotateY: 0, rotateZ: 14, set: { 'screenshot-scale': 78, 'screenshot-y': 66, 'screenshot-x': 70 },
+  { name: 'hero', source: 'hero', custom: [1440, 810], rotateX: -38, rotateY: 0, rotateZ: 14, set: { 'screenshot-scale': 78, 'screenshot-y': 66, 'screenshot-x': 70 },
     headline: 'Tippani', still: true },
   { name: 'quotes', size: 'android-phone-hd', headline: 'Every highlight of a work', width: 360, fps: 5 },
 ];
+
+// every picture lies on the same desk
+for (const j of jobs) j.bgImage ??= join(import.meta.dirname, 'desk.jpg');
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.json': 'application/json' };
 const server = createServer((req, res) => {

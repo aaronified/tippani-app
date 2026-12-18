@@ -21,3 +21,4 @@ light = np.clip(1.25 - d * 1.7, 0.18, 1.25)
 img = img * light[..., None]
 out = Image.fromarray(np.clip(img, 0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.2)).resize((1440, 810), Image.LANCZOS)
 out.save('tools/readme_media/desk.jpg', quality=88)
+
