@@ -44,7 +44,6 @@ audiobook's cover has in the player.
 
 | File | What it is | Who made it | Licence | Source |
 |---|---|---|---|---|
-| `tools/readme_media/hand.jpg` | A phone held in a hand (2023), scaled to 960 pixels wide; `hero.jpg` is this with the app's screen laid over the phone's | EricBearLudwig | CC0 1.0 | [Wiki Med App on an offline android in a clinical setting 2.jpg](https://commons.wikimedia.org/wiki/File:Wiki_Med_App_on_an_offline_android_in_a_clinical_setting_2.jpg) |
 
 ## The phone in the GIFs
 

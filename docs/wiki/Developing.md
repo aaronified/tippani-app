@@ -19,7 +19,7 @@ at phone size, in the app's own fonts, from a demo library into `build/frames/` 
 and silent films with their covers and posters in `test/fixtures/covers/` (credited in `docs/screenshots/CREDITS.md`), and each frame carries Android's
 status bar and gesture handle, drawn by `test/support/system_bars.dart`. Then `node tools/readme_media/make.mjs <appscreen checkout>` dresses each frame
 in a Samsung phone with [appscreen](https://github.com/yuzu-hub/appscreen) in a headless browser and joins the frames with ffmpeg into
-`docs/screenshots/*.gif`, and lays the hero frame over the phone in a photograph of a hand (`tools/readme_media/hand.jpg`) for `docs/screenshots/hero.jpg`.
+`docs/screenshots/*.gif`, and makes `docs/screenshots/hero.jpg` the same way, the phone tilted on a drawn desk (`tools/readme_media/desk.py`).
 It needs Node with Playwright and ffmpeg.
 
 The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-256 checked) into `android/app/libs/`, which is git-ignored: the Gradle task

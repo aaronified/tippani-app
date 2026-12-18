@@ -10,9 +10,8 @@
 // answered from jsDelivr too), and its Google Fonts are not fetched.
 //
 // The frames arrive with Android's status bar and gesture handle already on them (test/support/system_bars.dart):
-// appscreen has no system bars of its own to switch on, and no hand to hold the phone. So the hero is not appscreen's:
-// it is a photograph of a phone in a hand (hand.jpg, CC0, credited in docs/screenshots/CREDITS.md) with the hero frame
-// laid over the phone's screen, corner to corner, in the same headless browser.
+// appscreen has no system bars of its own to switch on. The hero is a still of the phone lying on a desk: appscreen's
+// 3D device tilted, on desk.jpg (drawn by desk.py, so it carries no licence).
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -32,6 +31,8 @@ const gradient = ['#1b1210', '#7a3b2c'];
 const jobs = [
   { name: 'library', size: 'android-phone-hd', headline: 'Your whole library', width: 360, fps: 6 },
   { name: 'listen', size: 'android-phone-hd', headline: 'Listen, anywhere', width: 360, fps: 4 },
+  { name: 'hero', source: 'hero', custom: [1440, 810], bgImage: join(import.meta.dirname, 'desk.jpg'), rotateX: -38, rotateY: 0, rotateZ: 14, set: { 'screenshot-scale': 78, 'screenshot-y': 66, 'screenshot-x': 70 },
+    headline: 'Tippani', still: true },
   { name: 'quotes', size: 'android-phone-hd', headline: 'Every highlight of a work', width: 360, fps: 5 },
 ];
 
@@ -65,14 +66,20 @@ async function dress(job) {
   const pick = (sel) => p.dispatchEvent(sel, 'click');
   // the size
   await pick('#output-size-trigger');
-  await pick(`#output-size-menu [data-device="${job.size}"]`);
+  await pick(`#output-size-menu [data-device="${job.custom ? 'custom' : job.size}"]`);
+  if (job.custom) {
+    await p.fill('#custom-width', String(job.custom[0]));
+    await p.fill('#custom-height', String(job.custom[1]));
+    await p.dispatchEvent('#custom-height', 'change');
+  }
   // the device: 3D, the Samsung
   await pick('[data-tab="screenshot"]');
   await pick('#device-type-selector [data-type="3d"]');
   await p.waitForTimeout(800);
   await pick('#device-3d-selector [data-model="samsung"]');
-  if (job.rotateY) {
-    await p.$eval('#rotation-3d-y', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(job.rotateY));
+  for (const [axis, v] of [['x', job.rotateX], ['y', job.rotateY], ['z', job.rotateZ]]) {
+    if (!v) continue;
+    await p.$eval(`#rotation-3d-${axis}`, (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, String(v));
   }
   for (const [id, v] of Object.entries(job.set ?? {})) {
     await pick(/^(headline|text)/.test(id) ? '[data-tab="text"]' : '[data-tab="screenshot"]');
@@ -80,8 +87,14 @@ async function dress(job) {
   }
   // the background
   await pick('[data-tab="background"]');
-  const colours = await p.$$('#gradient-stops input[type="color"]');
+  if (job.bgImage) {
+    await pick('#bg-type-selector [data-type="image"]');
+    await p.setInputFiles('#bg-image-input', job.bgImage);
+    await p.waitForTimeout(800);
+  }
+  const colours = job.bgImage ? [] : await p.$$('#gradient-stops input[type="color"]');
   for (const [i, c] of gradient.entries()) {
+    if (!colours[i]) continue;
     await colours[i].evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, c);
   }
   if (job.noText) {
@@ -104,69 +117,16 @@ async function dress(job) {
   return dest;
 }
 
-// The hero: hand.jpg with build/frames/hero/00.png over the screen of the phone in it, the words beside it.
-// `screen` is where the four corners of that phone's display are in the photograph (as taken, 1280 wide; hand.jpg is
-// kept at 960), clockwise from the top left; the frame is drawn through the one perspective that puts its corners there.
-const photo = { file: join(import.meta.dirname, 'hand.jpg'), width: 1280, height: 1707, kept: 960,
-  screen: [[435.6, 351], [978.3, 355], [926.5, 1364], [443.4, 1345]] };
-
-// The CSS matrix3d that takes a w by h box (origin at its top left) to the quadrilateral q.
-function quadMatrix(w, h, q) {
-  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
-  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
-  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
-  const det = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
-  const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, d = y1 - y0 + g * y1, e = y3 - y0 + k * y3;
-  // unit square to q, then the box to the unit square
-  return `matrix3d(${a / w},${d / w},0,${g / w}, ${b / h},${e / h},0,${k / h}, 0,0,1,0, ${x0},${y0},0,1)`;
-}
-
-async function hero() {
-  const frame = join(frames, 'hero/00.png');
-  if (!existsSync(frame)) { console.log('no frame for hero'); return; }
-  const uri = (f, type) => `data:${type};base64,${readFileSync(f).toString('base64')}`;
-  const [fw, fh] = [412, 806];
-  const scale = 0.62, top = -125, W = 1440, H = 810;
-  const left = W - photo.width * scale;
-  // eased (smoothstep) ramps in and out, so the photo melts into the background on both sides instead of showing a band or a cut
-  const ramp = (from, to, up) => Array.from({ length: 17 }, (_, i) => { const t = i / 16, v = t * t * (3 - 2 * t);
-    return `rgba(0,0,0,${(up ? v : 1 - v).toFixed(3)}) ${(from + (to - from) * t).toFixed(1)}%`; }).join(',');
-  const fade = `linear-gradient(90deg, ${ramp(0, 30, true)}, ${ramp(80, 100, false)})`;
-  const html = `<!doctype html><style>
-    @font-face { font-family: Inter; src: url(${uri(join(repo, 'assets/fonts/Inter.ttf'), 'font/ttf')}); font-weight: 100 900; }
-    body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; position: relative; font-family: Inter; color: #fff;
-      background: linear-gradient(135deg, ${gradient[0]}, ${gradient[1]}); }
-    .photo { position: absolute; left: ${left}px; top: ${top}px; width: ${photo.width}px; height: ${photo.height}px;
-      transform-origin: 0 0; transform: scale(${scale});
-      -webkit-mask-image: ${fade}; mask-image: ${fade}; }
-    .photo > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-    .photo > .screen { width: ${fw}px; height: ${fh}px; transform-origin: 0 0; border-radius: 26px;
-      transform: ${quadMatrix(fw, fh, photo.screen)}; }
-    /* the room behind the hand, turned down so the phone is what is looked at */
-    .dim { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 78% at ${left + 700 * scale}px 52%, transparent 55%, rgba(27,18,16,.78) 100%); }
-    h1 { position: absolute; left: 96px; top: 200px; margin: 0; font-size: 128px; font-weight: 700; letter-spacing: -3px; }
-    p { position: absolute; left: 100px; top: 392px; margin: 0; font-size: 46px; line-height: 64px; font-weight: 500; opacity: .92; }
-  </style>
-  <div class="photo"><img src="${uri(photo.file, 'image/jpeg')}"><img class="screen" src="${uri(frame, 'image/png')}"></div>
-  <div class="dim"></div>
-  <h1>Tippani</h1><p>Your highlights,<br>quotes and notes,<br>in your pocket.</p>`;
-  const ctx = await browser.newContext({ viewport: { width: W, height: H } });
-  const p = await ctx.newPage();
-  await p.setContent(html);
-  await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(300);
-  const file = join(out, 'hero.jpg');
-  await p.screenshot({ path: file, type: 'jpeg', quality: 84 });
-  await ctx.close();
-  console.log('wrote', file, statSync(file).size);
-}
-
 mkdirSync(out, { recursive: true });
-if (!process.env.JOB || process.env.JOB === 'hero') await hero();
 for (const job of jobs.filter((j) => !process.env.JOB || j.name === process.env.JOB)) {
   if (!existsSync(join(frames, job.source ?? job.name))) { console.log(`no frames for ${job.name}`); continue; }
   const dest = await dress(job);
+  if (job.still) {
+    const jpg = join(out, `${job.name}.jpg`);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dest, '00.png'), '-q:v', '4', jpg]);
+    console.log('wrote', jpg, statSync(jpg).size);
+    continue;
+  }
   const gif = join(out, `${job.name}.gif`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(job.fps), '-i', join(dest, '%02d.png'),
     '-vf', `scale=${job.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', gif]);
