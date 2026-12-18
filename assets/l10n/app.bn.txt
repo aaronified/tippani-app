@@ -971,6 +971,7 @@ app.quote_context.the_start_of_the_chapter_or = অধ্যায় বা দ
 app.quote_form.it_is_removed_from_this_phone = এটি এই ফোন থেকে সরে যায়। এটি আর ফেরানো যাবে না।
 app.quote_form.language_of_the_words = লেখার ভাষা
 app.quote_form.new_work = নতুন রচনা
+app.quote_form.choose_the_work = এই লাইনটি কোন রচনা থেকে, সেটি বেছে নিন।
 app.quote_form.no_work_a_standalone_quote = কোনো রচনা নয় (আলাদা উক্তি)
 app.quote_form.separated_by_commas = কমা দিয়ে আলাদা করুন।
 app.quote_form.speak = বলুন

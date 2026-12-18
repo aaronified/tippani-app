@@ -155,6 +155,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     }
   }
 
+  /// A new line from a book, or from a film, show or game, belongs to a work: its form is the work's (who said it,
+  /// chapter, page) and wants a work chosen. Only a quote from anywhere is standalone.
+  bool get _fromWork =>
+      widget.quote == null &&
+      (widget.kind == AddKind.book || widget.kind == AddKind.screen);
+
   /// The works the box offers: those of the kind being added.
   List<Work> get _offered => switch (widget.kind) {
     AddKind.book => [
@@ -365,6 +371,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
 
   Future<void> _save() async {
     final when = _date.text.trim();
+    if (_fromWork && _workId == null) {
+      setState(() => _error = context.tr('app.quote_form.choose_the_work'));
+      return;
+    }
     if (_workId == null && when.isNotEmpty && !_dateShape.hasMatch(when)) {
       setState(() => _error = context.tr('app.detail.date_shape'));
       return;
@@ -641,12 +651,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               labelText: context.tr('anthologies.fill.from.label'),
             ),
             items: [
-              DropdownMenuItem<int?>(
-                value: null,
-                child: Text(
-                  context.tr('app.quote_form.no_work_a_standalone_quote'),
+              if (!_fromWork)
+                DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text(
+                    context.tr('app.quote_form.no_work_a_standalone_quote'),
+                  ),
                 ),
-              ),
               for (final w in _offered)
                 DropdownMenuItem<int?>(
                   value: w.id,
@@ -674,7 +685,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               label: Text(context.tr('app.quote_form.new_work')),
             ),
           ),
-          if (_workId == null && _boards.isNotEmpty) ...[
+          if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
             DropdownButtonFormField<int?>(
               icon: const Icon(Ti.chevronDown),
               initialValue: _boards.any((b) => b.id == _boardId)
@@ -698,7 +709,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (_workId == null)
+          if (_workId == null && !_fromWork)
             ..._kindFieldWidgets(context)
           else
             ..._workFieldWidgets(context),

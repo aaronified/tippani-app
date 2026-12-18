@@ -1841,6 +1841,7 @@ const Map<String, String> englishTokens = {
   'app.quote_context.the_server_has_no_context_for': 'The server has no context for this quote: it was not found in a file.',
   'app.quote_context.the_start_of_the_chapter_or': 'The start of the chapter or scene.',
   'app.quote_form.chapter': 'Chapter',
+  'app.quote_form.choose_the_work': 'Choose the work this line is from.',
   'app.quote_form.it_is_removed_from_this_phone': 'It is removed from this phone. This cannot be undone.',
   'app.quote_form.language_of_the_words': 'Language of the words',
   'app.quote_form.new_work': 'New work',

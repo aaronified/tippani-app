@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- The words on a quote's page use your quote typeface: they were set in a font name the phone might not have, so the typeface you chose in Settings, and the Bengali and Devanagari faces, were ignored there.
+- A line from a book or from a film has its own form: it asks who said it, the chapter and the page, and wants a work chosen before it saves; only a quote from anywhere is a standalone quote with an occasion, date and place.
 - The middle label under a bookmark's portion slider tells the truth: it showed the time you pressed, so it read wrong against the handles; it now shows the time at the middle of the slider, and the blue mark still shows the press.
 
 ### Changed
