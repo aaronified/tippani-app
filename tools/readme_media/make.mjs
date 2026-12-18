@@ -31,7 +31,7 @@ const gradient = ['#1b1210', '#7a3b2c'];
 const jobs = [
   { name: 'library', size: 'android-phone-hd', headline: 'Your whole library', width: 360, fps: 6 },
   { name: 'listen', size: 'android-phone-hd', headline: 'Listen, anywhere', width: 360, fps: 4 },
-  { name: 'hero', source: 'hero', custom: [1440, 810], rotateX: -38, rotateY: 0, rotateZ: 14, set: { 'screenshot-scale': 78, 'screenshot-y': 66, 'screenshot-x': 70 },
+  { name: 'hero', source: 'hero', custom: [2160, 810], noText: true, rotateX: -38, rotateY: 0, rotateZ: 14, set: { 'screenshot-scale': 78, 'screenshot-y': 66, 'screenshot-x': 70 },
     headline: 'Tippani', still: true },
   { name: 'quotes', size: 'android-phone-hd', headline: 'Every highlight of a work', width: 360, fps: 5 },
 ];
@@ -125,8 +125,22 @@ for (const job of jobs.filter((j) => !process.env.JOB || j.name === process.env.
   if (!existsSync(join(frames, job.source ?? job.name))) { console.log(`no frames for ${job.name}`); continue; }
   const dest = await dress(job);
   if (job.still) {
+    // appscreen centres the phone and has no sideways text, so it draws a canvas half as wide again; the left 1440 pixels
+    // put the phone on the right, and the words go on the left over the same desk
     const jpg = join(out, `${job.name}.jpg`);
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(dest, '00.png'), '-q:v', '4', jpg]);
+    const wide = `data:image/png;base64,${readFileSync(join(dest, '00.png')).toString('base64')}`;
+    const font = `data:font/ttf;base64,${readFileSync(join(repo, 'assets/fonts/Inter.ttf')).toString('base64')}`;
+    const page = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+    await page.setContent(`<!doctype html><style>
+      @font-face { font-family: Inter; src: url(${font}); font-weight: 100 900; }
+      body { margin: 0; width: 1440px; height: 810px; overflow: hidden; position: relative; font-family: Inter; color: #fff; background: #1b1210; }
+      img { position: absolute; left: 0; top: 0; width: 2160px; height: 810px; }
+      h1 { position: absolute; left: 96px; top: 200px; margin: 0; font-size: 128px; font-weight: 700; letter-spacing: -3px; }
+      p { position: absolute; left: 100px; top: 392px; margin: 0; font-size: 46px; line-height: 64px; font-weight: 500; opacity: .92; }
+    </style><img src="${wide}"><h1>Tippani</h1><p>Your highlights,<br>quotes and notes,<br>in your pocket.</p>`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: jpg, type: 'jpeg', quality: 86 });
+    await page.close();
     console.log('wrote', jpg, statSync(jpg).size);
     continue;
   }
