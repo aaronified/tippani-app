@@ -322,7 +322,7 @@ class _WorksViewState extends State<WorksView> {
   WorkFilters _filters = WorkFilters.none;
   bool _grid = false;
 
-  /// Whether books of one series are gathered into a pile. Episodes of a show always are.
+  /// Whether books of one series are gathered into a pile. Episodes always are, a show's and a book's (ADR-0120).
   bool _stackSeries = false;
 
   /// The groups folded shut, by heading; cleared when the grouping changes.
@@ -450,6 +450,9 @@ class _WorksViewState extends State<WorksView> {
             // its own, so the choice is exact and every match is seen.
             items: loose
                 ? [for (final w in g.works) SingleWork(w)]
+                : _sort == WorkSort.title
+                // a pile prints its show's name, so in title order it stands under that name (ADR-0120)
+                ? byShelfTitle(stackWorks(g.works, series: _stackSeries))
                 : stackWorks(g.works, series: _stackSeries),
           ),
       ],
@@ -462,7 +465,8 @@ class _WorksViewState extends State<WorksView> {
     _rows = null;
   });
 
-  /// What a row is filed under on the rail: the title, or the maker where that is the order.
+  /// What a row is filed under on the rail: the name its card prints (a pile's show, not its first episode), or the
+  /// maker where that is the order.
   String _railKey(ShelfItem item) {
     final w = switch (item) {
       SingleWork(:final work) => work,
@@ -471,7 +475,7 @@ class _WorksViewState extends State<WorksView> {
     if (_sort == WorkSort.creator && w.creator.trim().isNotEmpty) {
       return w.creator;
     }
-    return w.title;
+    return shelfTitleOf(item);
   }
 
   List<_Row> _rowsOf(_Arrangement shelf) {
@@ -733,6 +737,10 @@ class _WorksViewState extends State<WorksView> {
     return tile;
   }
 
+  /// How many quotes the works of [stack] hold between them: the count on the pile's chip.
+  int _quotesIn(WorkStack stack) =>
+      stack.works.fold(0, (n, w) => n + (widget.quoteCounts[w.id] ?? 0));
+
   void _openStack(WorkStack stack) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WorkStackScreen(stack: stack, tile: _tile),
@@ -959,6 +967,8 @@ class _WorksViewState extends State<WorksView> {
               SingleWork(:final work) => _tile(work),
               final WorkStack stack => StackListTile(
                 stack: stack,
+                quotes: _quotesIn(stack),
+                video: stack.works.any((w) => _video.contains(w.id)),
                 onOpen: () => _openStack(stack),
               ),
             },

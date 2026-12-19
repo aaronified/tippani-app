@@ -470,24 +470,7 @@ class WorkFormsRow extends StatelessWidget {
       for (final v in named) _FormChip(null, v.name.toUpperCase()),
       if (named.isEmpty && anyFile)
         _FormChip(Ti.book2, context.tr('app.library.form_file')),
-      if (forms.video)
-        _FormChip(Ti.movie, context.tr('app.library.form_video')),
-      if (work.kind != WorkKind.book && !forms.video)
-        _FormChip(
-          Ti.quote,
-          forms.quotes > 0
-              ? context.tr('app.library.form_quotes_only_n', {
-                  'n': forms.quotes,
-                })
-              : context.tr('app.library.form_quotes_only'),
-        )
-      else
-        _FormChip(
-          Ti.quote,
-          forms.quotes > 0
-              ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
-              : context.tr('app.library.form_no_quotes'),
-        ),
+      ..._quoteChips(context, work.kind, forms),
       // the server says the book has no file, and nothing on the phone holds one
       if (work.kind == WorkKind.book &&
           formats != null &&
@@ -501,53 +484,98 @@ class WorkFormsRow extends StatelessWidget {
           dashed: true,
         ),
     ];
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(color: scheme.onSecondaryContainer);
-    final marks = RatingMarks(details: work.details);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final c in chips)
-          CustomPaint(
-            foregroundPainter: c.dashed
-                ? _DashedOutline(color: scheme.onSurfaceVariant)
-                : null,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.dashed ? null : scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (c.icon != null) ...[
-                      Icon(
-                        c.icon,
-                        size: IconSizes.inline,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(
-                      c.label,
-                      style: c.dashed
-                          ? style?.copyWith(color: scheme.onSurfaceVariant)
-                          : style,
+    return _chipWrap(context, chips, RatingMarks(details: work.details));
+  }
+}
+
+/// The Video chip where the video is on a source, then the quotes chip: "12 quotes" or "No quotes yet" for a book,
+/// "Quotes only" for a film or show with no video. One rule for a work's row and a pile's (ADR-0120).
+List<_FormChip> _quoteChips(
+  BuildContext context,
+  WorkKind kind,
+  WorkForms forms,
+) => [
+  if (forms.video) _FormChip(Ti.movie, context.tr('app.library.form_video')),
+  if (kind != WorkKind.book && !forms.video)
+    _FormChip(
+      Ti.quote,
+      forms.quotes > 0
+          ? context.tr('app.library.form_quotes_only_n', {'n': forms.quotes})
+          : context.tr('app.library.form_quotes_only'),
+    )
+  else
+    _FormChip(
+      Ti.quote,
+      forms.quotes > 0
+          ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
+          : context.tr('app.library.form_no_quotes'),
+    ),
+];
+
+/// The chips of a pile's row: whether any of its works has its video on a source, and the quotes of all of them,
+/// drawn as a work's row draws them ([WorkFormsRow]).
+class StackFormsRow extends StatelessWidget {
+  const StackFormsRow({super.key, required this.kind, required this.forms});
+
+  final WorkKind kind;
+  final WorkForms forms;
+
+  @override
+  Widget build(BuildContext context) =>
+      _chipWrap(context, _quoteChips(context, kind, forms), null);
+}
+
+/// [chips] as a row of rounded chips that wraps, then [trailing] (a work's ratings) where there is one.
+Widget _chipWrap(
+  BuildContext context,
+  List<_FormChip> chips,
+  Widget? trailing,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  final style = Theme.of(context).textTheme.labelMedium
+      ?.copyWith(color: scheme.onSecondaryContainer);
+  return Wrap(
+    spacing: 6,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      for (final c in chips)
+        CustomPaint(
+          foregroundPainter: c.dashed
+              ? _DashedOutline(color: scheme.onSurfaceVariant)
+              : null,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.dashed ? null : scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (c.icon != null) ...[
+                    Icon(
+                      c.icon,
+                      size: IconSizes.inline,
+                      color: scheme.onSecondaryContainer,
                     ),
+                    const SizedBox(width: 4),
                   ],
-                ),
+                  Text(
+                    c.label,
+                    style: c.dashed
+                        ? style?.copyWith(color: scheme.onSurfaceVariant)
+                        : style,
+                  ),
+                ],
               ),
             ),
           ),
-        marks,
-      ],
-    );
-  }
+        ),
+      ?trailing,
+    ],
+  );
 }
 
 /// One chip of [WorkFormsRow]: an icon (none for a file type, which is a name) and its words.

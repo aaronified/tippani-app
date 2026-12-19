@@ -183,6 +183,8 @@ void main() {
       WidgetTester tester, {
       List<Work>? works,
       List<Work>? opened,
+      Map<int, int> quoteCounts = const {},
+      String section = 'books',
     }) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
@@ -195,7 +197,8 @@ void main() {
             body: WorksView(
               works: works ?? all,
               onOpen: (w) => opened?.add(w),
-              sectionKey: 'books',
+              sectionKey: section,
+              quoteCounts: quoteCounts,
               prefs: prefs,
             ),
           ),
@@ -326,7 +329,8 @@ void main() {
         await open(tester, works: [ep1, main, a, b, dune], opened: opened);
         // episodes are stacked, the Mythos books are not yet
         expect(find.byKey(const ValueKey('stack-Gangs')), findsOneWidget);
-        expect(find.text('2 episodes'), findsOneWidget);
+        // a book read in parts counts parts, not episodes (ADR-0120)
+        expect(find.text('2 parts'), findsOneWidget);
         expect(find.byKey(const ValueKey('stack-Mythos')), findsNothing);
         expect(find.byType(WorkTile), findsNWidgets(3));
         // the chip gathers the series
@@ -348,6 +352,71 @@ void main() {
         await tester.tap(find.text('Heroes'));
         await tester.pumpAndSettle();
         expect(opened.single.title, 'Heroes');
+      },
+    );
+
+    testWidgets(
+      'a 200-episode show is one card in the Catalogue that opens its episodes',
+      (tester) async {
+        final opened = <Work>[];
+        final episodes = [
+          for (var i = 200; i >= 1; i--)
+            _w(
+              'Episode $i: The ${i}th Hour',
+              kind: WorkKind.show,
+              series: 'The Endless Show #$i',
+            ),
+        ];
+        final alien = _w('Alien', kind: WorkKind.film, series: 'Alien #1');
+        final aliens = _w('Aliens', kind: WorkKind.film, series: 'Alien #2');
+        final zodiac = _w('Zodiac', kind: WorkKind.film);
+        await open(
+          tester,
+          works: [zodiac, ...episodes, aliens, alien],
+          opened: opened,
+          section: 'catalogue',
+          quoteCounts: {episodes[0].id: 3, episodes[5].id: 4},
+        );
+        // one card for the show, the films each their own, in the order of the names the cards print
+        expect(find.byKey(const ValueKey('stack-The Endless Show')), findsOne);
+        expect(
+          [
+            for (final t
+                in find
+                    .byWidgetPredicate(
+                      (w) =>
+                          w is Text &&
+                          const {
+                            'Alien',
+                            'Aliens',
+                            'The Endless Show',
+                            'Zodiac',
+                          }.contains(w.data),
+                    )
+                    .evaluate())
+              (t.widget as Text).data,
+          ],
+          ['Alien', 'Aliens', 'The Endless Show', 'Zodiac'],
+        );
+        expect(find.byType(WorkTile), findsNWidgets(3));
+        // the card reads as a work's card does: its count, its quotes, its kind and the chevron
+        final card = find.byKey(const ValueKey('stack-The Endless Show'));
+        Finder inCard(Finder f) => find.descendant(of: card, matching: f);
+        expect(inCard(find.text('200 episodes')), findsOne);
+        expect(inCard(find.text('Quotes only · 7')), findsOne);
+        expect(inCard(find.text('SHOW')), findsOne);
+        expect(inCard(find.byIcon(Ti.chevronRight)), findsOne);
+        // a tap opens the episodes, first to last
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('200 episodes'), findsOne);
+        expect(
+          tester.widget<WorkTile>(find.byType(WorkTile).first).work.title,
+          'Episode 1: The 1th Hour',
+        );
+        await tester.tap(find.text('Episode 1: The 1th Hour'));
+        await tester.pumpAndSettle();
+        expect(opened.single.title, 'Episode 1: The 1th Hour');
       },
     );
 

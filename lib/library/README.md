@@ -9,7 +9,7 @@ The app's own library of works and quotes, kept on the phone, and the plain-Dart
 | `work_rating.dart` | The two ratings of a work (the book's and the audiobook's), the ones inherited from Grimmory or Audiobookshelf, the file types the server names, and the reading of a server answer into them. Pure. ADR-0075. |
 | `works_index.dart` | Every work by title, read once and shared by all screens until a work is written. |
 | `work_filters.dart` | The Library and Catalogue filters (form, state, era, rating, kind), their counts, the lenses, and how a choice is kept. Pure. ADR-0074, and ADR-0075 for the file types and the rating scope. |
-| `work_stacks.dart` | Works of one series piled into a stack on a shelf. |
+| `work_stacks.dart` | Works of one series piled into a stack on a shelf: a show's episodes, a book's parts, a series on the switch (ADR-0040, ADR-0120). |
 | `work_order.dart` | Ordering and grouping of a work's quotes in reading order. |
 | `work_keeper.dart` | Keeps covers and details on the phone so a shelf reads with no server. |
 | `duplicates.dart`, `dismissed_duplicates.dart` | Finding works held twice, and the groups the reader said are not duplicates. |

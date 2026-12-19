@@ -1906,6 +1906,7 @@ app.works_view.stack_series = Stack series
 app.works_view.n_books = {n} books
 app.works_view.n_episodes = {n} episodes
 app.works_view.n_finished = {n} finished
+app.works_view.n_parts = {n} parts
 app.listen.dl_progress_rate = Downloading... {percent}% · {rate}
 
 # --- search match: the field a result matched in, when its card does not show that field ---
