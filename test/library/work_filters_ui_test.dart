@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/library/era_bands.dart';
@@ -56,8 +57,9 @@ void main() {
     List<Work>? works,
     List<WorkFilters>? seen,
     WorkFacet? focus,
+    Size size = const Size(800, 2400),
   }) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -85,6 +87,45 @@ void main() {
   }
 
   group('the sheet', () {
+    testWidgets(
+      'at 150% text on a phone the names under the era bars are whole words',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await sheet(
+          tester,
+          size: const Size(412, 1600),
+          focus: WorkFacet.era,
+          works: [
+            for (final y in [-700, 600, 1600, 1850, 1925, 1965, 1995, 2021])
+              _w('Year $y', year: y),
+          ],
+        );
+        final bars = find.byWidgetPredicate(
+          (w) =>
+              w is InkWell &&
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('filter-era-'),
+        );
+        expect(bars, findsWidgets);
+        for (final bar in bars.evaluate()) {
+          final words = find
+              .descendant(
+                of: find.byWidget(bar.widget),
+                matching: find.byType(Text),
+              )
+              .last;
+          final paragraph = tester.renderObject<RenderParagraph>(words);
+          expect(
+            paragraph.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(paragraph.size.width + 0.5),
+            reason:
+                '${paragraph.text.toPlainText()}: a word broken across lines',
+          );
+        }
+      },
+    );
+
     testWidgets('offers file type, state, era and rating on the Library', (
       tester,
     ) async {
