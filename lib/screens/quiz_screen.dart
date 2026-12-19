@@ -503,6 +503,7 @@ class _QuizScreenState extends State<QuizScreen> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

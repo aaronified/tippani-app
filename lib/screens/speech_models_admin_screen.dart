@@ -207,10 +207,15 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.speech_admin.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [if (!_supported) ..._tooOld(context) else ..._body(context)],
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (!_supported) ..._tooOld(context) else ..._body(context),
+          ],
+        ),
       ),
     );
   }

@@ -146,61 +146,67 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final scheme = Theme.of(context).colorScheme;
     final anyCurrent = devices?.any((d) => d.current) ?? false;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.devices.paired_devices')),
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_problem != null)
-              Text(_problem!, style: TextStyle(color: scheme.error)),
-            if (devices == null && _problem == null)
-              const LinearProgressIndicator(),
-            if (devices != null && devices.isEmpty)
-              Text(context.tr('app.devices.no_devices_are_paired')),
-            if (devices != null && !anyCurrent && devices.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  context.tr('app.devices.this_server_is_too_old_to'),
-                ),
-              ),
-            if (devices != null && devices.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton(
-                    style: dangerOutlinedStyle(context),
-                    onPressed: _revokeAll,
-                    child: Text(context.tr('app.devices.unpair_every_device')),
+      body: UnderTheBar(
+        builder: (context) => RefreshIndicator(
+          edgeOffset: PageHead.bar(context),
+          onRefresh: _load,
+          child: ListView(
+            padding: PageHead.under(context, const EdgeInsets.all(16)),
+            children: [
+              if (_problem != null)
+                Text(_problem!, style: TextStyle(color: scheme.error)),
+              if (devices == null && _problem == null)
+                const LinearProgressIndicator(),
+              if (devices != null && devices.isEmpty)
+                Text(context.tr('app.devices.no_devices_are_paired')),
+              if (devices != null && !anyCurrent && devices.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    context.tr('app.devices.this_server_is_too_old_to'),
                   ),
                 ),
-              ),
-            for (final d in devices ?? const <DeviceInfo>[])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: SurfaceCard(
-                  child: ListTile(
-                    title: Text(
-                      d.name.isEmpty
-                          ? context.tr('app.devices.unnamed_device')
-                          : d.name,
+              if (devices != null && devices.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton(
+                      style: dangerOutlinedStyle(context),
+                      onPressed: _revokeAll,
+                      child: Text(
+                        context.tr('app.devices.unpair_every_device'),
+                      ),
                     ),
-                    subtitle: Text(_seen(context, d)),
-                    trailing: d.current
-                        ? const Icon(Ti.deviceMobile)
-                        : TextButton(
-                            style: dangerTextStyle(context),
-                            onPressed: () => _revoke(d),
-                            child: Text(context.tr('app.devices.unpair')),
-                          ),
                   ),
                 ),
-              ),
-          ],
+              for (final d in devices ?? const <DeviceInfo>[])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SurfaceCard(
+                    child: ListTile(
+                      title: Text(
+                        d.name.isEmpty
+                            ? context.tr('app.devices.unnamed_device')
+                            : d.name,
+                      ),
+                      subtitle: Text(_seen(context, d)),
+                      trailing: d.current
+                          ? const Icon(Ti.deviceMobile)
+                          : TextButton(
+                              style: dangerTextStyle(context),
+                              onPressed: () => _revoke(d),
+                              child: Text(context.tr('app.devices.unpair')),
+                            ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

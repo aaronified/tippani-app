@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -548,7 +550,7 @@ class _TagsScreenState extends State<TagsScreen> {
       ),
       floatingActionButton: _svc == null || selecting
           ? null
-          : FloatingActionButton.extended(
+          : FloatingButton(
               heroTag: 'add-tag',
               onPressed: _create,
               icon: const Icon(Ti.plus),

@@ -59,11 +59,18 @@ Future<MemoryLibrary> _board(WidgetTester tester, {int n = 250}) async {
   return lib;
 }
 
+/// The page's own list, the one that runs down the screen: the floating top over it holds rows that run sideways.
+final _pageList = find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .last;
+
 Future<void> _scrollTo(WidgetTester tester, String text) =>
     tester.scrollUntilVisible(
       find.text(text),
       400,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: _pageList,
       maxScrolls: 400,
     );
 
@@ -177,7 +184,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('letter 4999'),
         1500,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: _pageList,
         maxScrolls: 1000,
       );
       await tester.longPress(find.text('letter 4999'));

@@ -155,6 +155,7 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.work.edit_details')),
         actions: [
@@ -164,62 +165,64 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_error != null) ...[
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (!_loaded && _error == null)
-            const Center(child: CircularProgressIndicator()),
-          if (_loaded) ...[
-            _field(
-              _description,
-              context.tr('common.field.description.label'),
-              lines: 4,
-            ),
-            _field(
-              _genres,
-              context.tr('common.field.genres.label'),
-              helper: context.tr('app.work.details_genres_hint'),
-            ),
-            if (_isBook)
-              _field(_subtitle, context.tr('common.field.subtitle.label')),
-            _field(_series, context.tr('common.field.series.label')),
-            _field(
-              _seriesNo,
-              context.tr('common.field.series-no.label'),
-              keyboard: const TextInputType.numberWithOptions(decimal: true),
-              caps: TextCapitalization.none,
-            ),
-            if (_hasPublisher)
-              _field(_publisher, context.tr('common.field.publisher.label')),
-            if (_isBook) ...[
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (!_loaded && _error == null)
+              const Center(child: CircularProgressIndicator()),
+            if (_loaded) ...[
               _field(
-                _pages,
-                context.tr('common.field.pages.label'),
-                keyboard: TextInputType.number,
-                caps: TextCapitalization.none,
+                _description,
+                context.tr('common.field.description.label'),
+                lines: 4,
               ),
               _field(
-                _isbn,
-                context.tr('common.field.isbn.label'),
+                _genres,
+                context.tr('common.field.genres.label'),
+                helper: context.tr('app.work.details_genres_hint'),
+              ),
+              if (_isBook)
+                _field(_subtitle, context.tr('common.field.subtitle.label')),
+              _field(_series, context.tr('common.field.series.label')),
+              _field(
+                _seriesNo,
+                context.tr('common.field.series-no.label'),
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+                caps: TextCapitalization.none,
+              ),
+              if (_hasPublisher)
+                _field(_publisher, context.tr('common.field.publisher.label')),
+              if (_isBook) ...[
+                _field(
+                  _pages,
+                  context.tr('common.field.pages.label'),
+                  keyboard: TextInputType.number,
+                  caps: TextCapitalization.none,
+                ),
+                _field(
+                  _isbn,
+                  context.tr('common.field.isbn.label'),
+                  caps: TextCapitalization.none,
+                ),
+              ],
+              _field(
+                _links,
+                context.tr('common.field.links.label'),
+                helper: context.tr('app.work.details_links_hint'),
+                lines: 3,
                 caps: TextCapitalization.none,
               ),
             ],
-            _field(
-              _links,
-              context.tr('common.field.links.label'),
-              helper: context.tr('app.work.details_links_hint'),
-              lines: 3,
-              caps: TextCapitalization.none,
-            ),
           ],
-        ],
+        ),
       ),
     );
   }

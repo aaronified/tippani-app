@@ -135,25 +135,28 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.speech.title'))),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([widget.kit.prefs, ?_models]),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              context.tr('app.speech.intro'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            _phoneCard(context),
-            const SizedBox(height: 12),
-            _ownCard(context),
-            const SizedBox(height: 12),
-            _onlineCard(context),
-            const SizedBox(height: 16),
-            _willUse(context),
-          ],
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: Listenable.merge([widget.kit.prefs, ?_models]),
+          builder: (context, _) => ListView(
+            padding: PageHead.under(context, const EdgeInsets.all(16)),
+            children: [
+              Text(
+                context.tr('app.speech.intro'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              _phoneCard(context),
+              const SizedBox(height: 12),
+              _ownCard(context),
+              const SizedBox(height: 12),
+              _onlineCard(context),
+              const SizedBox(height: 16),
+              _willUse(context),
+            ],
+          ),
         ),
       ),
     );

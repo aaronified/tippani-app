@@ -9,6 +9,7 @@ import '../quiz/quiz.dart';
 import '../sync/auto_sync.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
+import '../theme/top_bar.dart';
 import '../tools/work_lookup.dart';
 import '../widgets/swipe_pager.dart';
 import 'anthologies_screen.dart';
@@ -127,28 +128,28 @@ class _BoardsTabState extends State<BoardsTab> {
   Widget build(BuildContext context) {
     final boards = widget.boards;
     if (boards.isEmpty) return const SizedBox.shrink();
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Stack(
-            children: [
-              _header(context),
-              if (widget.auto != null)
-                Positioned(
-                  right: 52,
-                  top: 4,
+    // the boards run under their header as every page runs under its bar: the header floats, the shadow at the top
+    // of the screen darkens what passes under it (ADR-0119)
+    return UnderTopBar(
+      bar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _header(context),
+            if (widget.auto != null)
+              PositionedDirectional(
+                end: 0,
+                child: FloatingControl(
                   child: _syncState(context, widget.auto!),
                 ),
-            ],
-          ),
-          Expanded(
-            child: SwipePager(
-              tab: _page,
-              children: [for (final k in boards) _board(k)],
-            ),
-          ),
-        ],
+              ),
+          ],
+        ),
+      ),
+      child: SwipePager(
+        tab: _page,
+        children: [for (final k in boards) _board(k)],
       ),
     );
   }
@@ -198,9 +199,10 @@ class _BoardsTabState extends State<BoardsTab> {
       valueListenable: _page,
       builder: (context, i, _) {
         final at = i.clamp(0, boards.length - 1);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        // one pill, as Lexodle's: the arrows either side of the board's name, the dots under it
+        return FloatingControl(
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconButton(
@@ -209,46 +211,54 @@ class _BoardsTabState extends State<BoardsTab> {
                 onPressed: at == 0 ? null : () => _page.value = at - 1,
                 icon: const Icon(Ti.chevronLeft),
               ),
-              Expanded(
+              ConstrainedBox(
+                // wide enough for the longest board's name, so the pill does not jump as the boards are swiped
+                constraints: const BoxConstraints(minWidth: 140),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     // As tall as the arrow buttons, so the arrows sit on the title's line and not on the
                     // title with the dots under it.
                     SizedBox(
                       height: 48,
                       child: Center(
+                        widthFactor: 1,
                         child: Text(
                           context.tr(boards[at].label),
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var d = 0; d < boards.length; d++)
-                          GestureDetector(
-                            onTap: () => _page.value = d,
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 4,
-                              ),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: d == at ? 18 : 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: d == at
-                                      ? scheme.primary
-                                      : scheme.outlineVariant,
-                                  borderRadius: BorderRadius.circular(3),
+                    // the dots keep the pill's rounding clear under them
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var d = 0; d < boards.length; d++)
+                            GestureDetector(
+                              onTap: () => _page.value = d,
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                  vertical: 4,
+                                ),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  width: d == at ? 18 : 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: d == at
+                                        ? scheme.primary
+                                        : scheme.outlineVariant,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),

@@ -473,7 +473,6 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                     Card(
                       key: const Key('filed-under'),
                       margin: EdgeInsets.zero,
-                      elevation: 0,
                       color: crosses
                           ? scheme.tertiaryContainer
                           : scheme.surfaceContainerHigh,
@@ -852,7 +851,6 @@ class _Nudge extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 0,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),

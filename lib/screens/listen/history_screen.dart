@@ -85,59 +85,65 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final c = _client;
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.listen.history'))),
-      body: _error != null && _sessions.isEmpty
-          ? AbsProblem(error: _error!, onRetry: _load)
-          : _loading && _sessions.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : _sessions.isEmpty
-          ? Center(child: Text(context.tr('app.listen.history_empty')))
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 32),
-              children: [
-                for (final s in _sessions)
-                  ListTile(
-                    key: ValueKey('session-${s.id}'),
-                    leading: c == null
-                        ? null
-                        : AbsCover(uri: c.coverUri(s.itemId, width: 160)),
-                    title: Text(
-                      s.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      body: UnderTheBar(
+        builder: (context) => _error != null && _sessions.isEmpty
+            ? AbsProblem(error: _error!, onRetry: _load)
+            : _loading && _sessions.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : _sessions.isEmpty
+            ? Center(child: Text(context.tr('app.listen.history_empty')))
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  const EdgeInsets.only(bottom: 32),
+                ),
+                children: [
+                  for (final s in _sessions)
+                    ListTile(
+                      key: ValueKey('session-${s.id}'),
+                      leading: c == null
+                          ? null
+                          : AbsCover(uri: c.coverUri(s.itemId, width: 160)),
+                      title: Text(
+                        s.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        [
+                          _day(context, s.startedAt),
+                          context.tr('app.listen.history_row', {
+                            'listened': clock(s.listened),
+                            'from': clock(s.from),
+                            'to': clock(s.to),
+                          }),
+                        ].where((x) => x.isNotEmpty).join('\n'),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      isThreeLine: true,
+                      onTap: s.itemId.isEmpty
+                          ? null
+                          : () => openBookById(context, widget.kit, s.itemId),
                     ),
-                    subtitle: Text(
-                      [
-                        _day(context, s.startedAt),
-                        context.tr('app.listen.history_row', {
-                          'listened': clock(s.listened),
-                          'from': clock(s.from),
-                          'to': clock(s.to),
-                        }),
-                      ].where((x) => x.isNotEmpty).join('\n'),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    isThreeLine: true,
-                    onTap: s.itemId.isEmpty
-                        ? null
-                        : () => openBookById(context, widget.kit, s.itemId),
-                  ),
-                if (_sessions.length < _total)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: _loading
-                          ? const CircularProgressIndicator()
-                          : OutlinedButton(
-                              onPressed: _load,
-                              child: Text(
-                                context.tr('app.listen.history_more'),
+                  if (_sessions.length < _total)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: _loading
+                            ? const CircularProgressIndicator()
+                            : OutlinedButton(
+                                onPressed: _load,
+                                child: Text(
+                                  context.tr('app.listen.history_more'),
+                                ),
                               ),
-                            ),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

@@ -365,14 +365,17 @@ class _DashboardScreenState extends State<DashboardScreen>
         : _favourites.take(_favouritesShown).toList();
     return RefreshIndicator(
       onRefresh: _refresh,
+      edgeOffset: PageHead.bar(context),
       child: ListView(
-        // Home wears the add button (app.dart), so its last card scrolls clear of it
+        // Home wears the add button (app.dart), so its last card scrolls clear of it; its first line starts under the
+        // status bar it scrolls under (ADR-0119)
         padding: EdgeInsets.only(
+          top: PageHead.of(context),
           bottom: PageFoot.of(context, withButton: true),
         ),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
               dateLine(now).toUpperCase(),
               style: theme.textTheme.labelMedium?.copyWith(

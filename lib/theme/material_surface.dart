@@ -9,6 +9,9 @@ import '../account/preferences.dart';
 import 'elevation.dart';
 import 'materials.dart';
 import '../screens/server_link.dart' show ServerLinkIcon;
+import 'top_bar.dart';
+
+export 'top_bar.dart';
 
 /// The decoded tiles, each once for the life of the app. A tile is 60 KB or so and the same few are laid on every screen.
 class TileCache {
@@ -639,7 +642,10 @@ MaterialLook materialLookOf(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<LookScope>()?.look ??
     MaterialLook.fromPrefs(PrefsScope.of(context));
 
-/// The top bar: the app's own [AppBar] drawn on the "shell" material. Takes the few arguments the app's bars use.
+/// The top bar: the app's own [AppBar], floating over the page (ADR-0119). It has no background: the way back, the
+/// title, the actions and a tab row under them each float on a [FloatingControl], and a [TopEdgeShadow] falls from the
+/// top of the screen over what the page scrolls under them. The page runs under it when its [Scaffold] sets
+/// `extendBodyBehindAppBar` and builds its body in an [UnderTheBar]. Takes the few arguments the app's bars use.
 class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ShellAppBar({
     super.key,
@@ -652,40 +658,109 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   final Widget? title;
   final List<Widget>? actions;
+
+  /// Under the title: a [TabBar] floats on a pill of its own; anything else is drawn as it is, and floats its own parts.
   final PreferredSizeWidget? bottom;
   final Widget? leading;
   final double? titleSpacing;
 
+  /// The room round a tab row's pill under the title.
+  static const EdgeInsets bottomRoom = EdgeInsets.fromLTRB(12, 2, 12, 6);
+
   @override
   Size get preferredSize =>
-      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+      Size.fromHeight(kToolbarHeight + (_bottom?.preferredSize.height ?? 0));
+
+  PreferredSizeWidget? get _bottom {
+    final b = bottom;
+    if (b is! TabBar) return b;
+    return PreferredSize(
+      preferredSize: Size.fromHeight(
+        b.preferredSize.height + bottomRoom.vertical,
+      ),
+      child: Padding(
+        padding: bottomRoom,
+        child: FloatingControl(child: b),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final look = materialLookOf(context);
-    final scheme = Theme.of(context).colorScheme;
-    final flat = !look.drawn('shell');
+    final route = ModalRoute.of(context);
+    final back = route?.impliesAppBarDismissal ?? false;
+    final lead =
+        leading ??
+        (!back
+            ? null
+            : route is PageRoute && route.fullscreenDialog
+            ? const CloseButton()
+            : const BackButton());
     final t = title;
-    return AppBar(
-      title: t is Text && t.data != null
-          ? BarTitle(t.data!, style: t.style)
-          : t,
-      actions: [const ServerLinkIcon(), ...?actions],
-      bottom: bottom,
-      leading: leading,
-      titleSpacing: titleSpacing,
-      // A plain bar keeps the theme's own colour; a textured one is transparent over its own surface.
-      backgroundColor: flat ? null : Colors.transparent,
-      flexibleSpace: flat
+    final bar = AppBar(
+      automaticallyImplyLeading: false,
+      leading: lead == null
           ? null
-          : RepaintBoundary(
-              child: MaterialSurface(
-                slot: 'shell',
-                color: scheme.surfaceContainer,
-                look: look,
-                child: const SizedBox.expand(),
+          : Center(child: FloatingControl(child: lead)),
+      titleSpacing: titleSpacing ?? (lead == null ? 12 : 4),
+      title: t == null
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FloatingControl(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  // as tall as a round button at least, and short enough to leave the bar's edges clear
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 48,
+                      maxHeight: kToolbarHeight - 4,
+                    ),
+                    child: Align(
+                      widthFactor: 1,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: t is Text && t.data != null
+                          ? BarTitle(t.data!, style: t.style)
+                          : t,
+                    ),
+                  ),
+                ),
               ),
             ),
+      // one pill for all of them; an action that is not there now draws none
+      actions: [
+        Center(
+          child: FloatingControl(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [const ServerLinkIcon(), ...?actions],
+            ),
+          ),
+        ),
+      ],
+      bottom: _bottom,
+      backgroundColor: Colors.transparent,
+      // the controls' shadows fall past the foot of the bar; a bar clips its contents to itself by default
+      clipBehavior: Clip.none,
+    );
+    final reach =
+        MediaQuery.paddingOf(context).top +
+        preferredSize.height +
+        Elevation.topEdgeReach;
+    // under a bar that already shades the top of the screen (a list's selection bar inside the boards) it casts none
+    if (PageHead.shaded(context)) return bar;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: reach,
+          child: const TopEdgeShadow(),
+        ),
+        bar,
+      ],
     );
   }
 }

@@ -140,6 +140,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final b = _book;
     final c = _client;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       // the title is the page's own heading under the cover, in full; the bar does not say it a second time, cut short
       appBar: ShellAppBar(
         actions: [
@@ -188,72 +189,77 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             ),
         ],
       ),
-      body: _error != null && b == null
-          ? AbsProblem(error: _error!, onRetry: _load)
-          : b == null || c == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                Center(
-                  child: AbsCover(
-                    uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
-                    size: 220,
-                    radius: 12,
-                  ),
+      body: UnderTheBar(
+        builder: (context) => _error != null && b == null
+            ? AbsProblem(error: _error!, onRetry: _load)
+            : b == null || c == null
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  b.title,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                if (b.subtitle.isNotEmpty)
-                  Text(
-                    b.subtitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                if (b.author.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      b.author,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
+                children: [
+                  Center(
+                    child: AbsCover(
+                      uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
+                      size: 220,
+                      radius: 12,
                     ),
                   ),
-                const SizedBox(height: 12),
-                _facts(context, b),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: widget.kit.player,
-                  builder: (context, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _playButton(context, b),
-                      ..._elsewhere(context, b),
-                    ],
+                  const SizedBox(height: 16),
+                  Text(
+                    b.title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                if (_canDownload) ...[
-                  const SizedBox(height: 8),
+                  if (b.subtitle.isNotEmpty)
+                    Text(
+                      b.subtitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  if (b.author.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        b.author,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _facts(context, b),
+                  const SizedBox(height: 16),
                   ListenableBuilder(
                     listenable: widget.kit.player,
-                    builder: (context, _) => _downloadButton(context, b),
+                    builder: (context, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _playButton(context, b),
+                        ..._elsewhere(context, b),
+                      ],
+                    ),
                   ),
+                  if (_canDownload) ...[
+                    const SizedBox(height: 8),
+                    ListenableBuilder(
+                      listenable: widget.kit.player,
+                      builder: (context, _) => _downloadButton(context, b),
+                    ),
+                  ],
+                  if (_loading) ...[
+                    const SizedBox(height: 24),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
+                  if (_error != null && _detail == null) ...[
+                    const SizedBox(height: 16),
+                    AbsProblem(error: _error!, onRetry: _load),
+                  ],
+                  if (_detail != null) ..._more(context, _detail!),
                 ],
-                if (_loading) ...[
-                  const SizedBox(height: 24),
-                  const Center(child: CircularProgressIndicator()),
-                ],
-                if (_error != null && _detail == null) ...[
-                  const SizedBox(height: 16),
-                  AbsProblem(error: _error!, onRetry: _load),
-                ],
-                if (_detail != null) ..._more(context, _detail!),
-              ],
-            ),
+              ),
+      ),
     );
   }
 

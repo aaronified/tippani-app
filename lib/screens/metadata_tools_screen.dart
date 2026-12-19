@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -554,28 +556,35 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     'app.metadata_tools.search_titles_and_creators',
                   ),
                   leading: const Icon(Ti.search),
-                  elevation: const WidgetStatePropertyAll(0),
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
-              TabBar(
-                controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: works == null
-                        ? context.tr('app.metadata_tools.gaps')
-                        : context.tr('app.metadata_tools.gaps_n', {
-                            'n': works.where((w) => w.gaps.isNotEmpty).length,
-                          }),
+              // the tabs float under the search, as a bar's tabs do (ADR-0119)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: FloatingControl(
+                  child: TabBar(
+                    controller: _tabs,
+                    tabs: [
+                      Tab(
+                        text: works == null
+                            ? context.tr('app.metadata_tools.gaps')
+                            : context.tr('app.metadata_tools.gaps_n', {
+                                'n': works
+                                    .where((w) => w.gaps.isNotEmpty)
+                                    .length,
+                              }),
+                      ),
+                      Tab(
+                        text: _dups == null
+                            ? context.tr('app.metadata_tools.saved_twice')
+                            : context.tr('app.metadata_tools.saved_twice_n', {
+                                'n': _dups!.length,
+                              }),
+                      ),
+                    ],
                   ),
-                  Tab(
-                    text: _dups == null
-                        ? context.tr('app.metadata_tools.saved_twice')
-                        : context.tr('app.metadata_tools.saved_twice_n', {
-                            'n': _dups!.length,
-                          }),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -723,88 +732,92 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.metadata_tools.what_the_web_says')),
       ),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: PageFoot.of(context, withButton: true),
-        ),
-        children: [
-          if (widget.note.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Text(widget.note, style: theme.textTheme.bodySmall),
-            ),
-          for (final i in widget.items) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text(
-                i.title.isEmpty ? context.tr('add.mode.work.label') : i.title,
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            for (final d in i.diffs)
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(
+            context,
+            EdgeInsets.only(bottom: PageFoot.of(context, withButton: true)),
+          ),
+          children: [
+            if (widget.note.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Text(widget.note, style: theme.textTheme.bodySmall),
+              ),
+            for (final i in widget.items) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Text(
+                  i.title.isEmpty ? context.tr('add.mode.work.label') : i.title,
+                  style: theme.textTheme.titleMedium,
                 ),
-                child: SurfaceCard(
-                  child: CheckboxListTile(
-                    value: _on[_k(i, d)] ?? false,
-                    onChanged: (v) =>
-                        setState(() => _on[_k(i, d)] = v ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(fieldName(d.field)),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.tr('app.checks_tabs.now_x', {
-                            'x': valueText(d.stored),
-                          }),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        Text(
-                          context.tr('app.metadata_tools.web_x', {
-                            'x': valueText(_pick(i, d).value),
-                          }),
-                          maxLines: 6,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (d.alts.length > 1)
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (var n = 0; n < d.alts.length; n++)
-                                ChoiceChip(
-                                  label: Text(d.alts[n].source),
-                                  selected: (_alt[_k(i, d)] ?? 0) == n,
-                                  visualDensity: VisualDensity.compact,
-                                  onSelected: (_) =>
-                                      setState(() => _alt[_k(i, d)] = n),
-                                ),
-                            ],
-                          )
-                        else if (_pick(i, d).source.isNotEmpty)
+              ),
+              for (final d in i.diffs)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: SurfaceCard(
+                    child: CheckboxListTile(
+                      value: _on[_k(i, d)] ?? false,
+                      onChanged: (v) =>
+                          setState(() => _on[_k(i, d)] = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(fieldName(d.field)),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            context.tr('app.metadata_tools.from_source', {
-                              'source': _pick(i, d).source,
+                            context.tr('app.checks_tabs.now_x', {
+                              'x': valueText(d.stored),
                             }),
-                            style: theme.textTheme.labelSmall,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
-                      ],
+                          Text(
+                            context.tr('app.metadata_tools.web_x', {
+                              'x': valueText(_pick(i, d).value),
+                            }),
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (d.alts.length > 1)
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (var n = 0; n < d.alts.length; n++)
+                                  ChoiceChip(
+                                    label: Text(d.alts[n].source),
+                                    selected: (_alt[_k(i, d)] ?? 0) == n,
+                                    visualDensity: VisualDensity.compact,
+                                    onSelected: (_) =>
+                                        setState(() => _alt[_k(i, d)] = n),
+                                  ),
+                              ],
+                            )
+                          else if (_pick(i, d).source.isNotEmpty)
+                            Text(
+                              context.tr('app.metadata_tools.from_source', {
+                                'source': _pick(i, d).source,
+                              }),
+                              style: theme.textTheme.labelSmall,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         heroTag: 'apply-checks',
         onPressed: _count == 0 || _saving ? null : _apply,
         icon: _saving

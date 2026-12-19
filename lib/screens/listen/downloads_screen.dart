@@ -79,30 +79,36 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             files.fold<int>(0, (a, f) => a + f.bytes);
         final count = list.length + files.length;
         return Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: ShellAppBar(
             title: Text(context.tr('app.listen.downloads_count', {'n': count})),
           ),
-          body: count == 0 && flying.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      context.tr('app.listen.no_downloads'),
-                      textAlign: TextAlign.center,
+          body: UnderTheBar(
+            builder: (context) => count == 0 && flying.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        context.tr('app.listen.no_downloads'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
+                  )
+                : ListView(
+                    padding: PageHead.under(
+                      context,
+                      EdgeInsets.only(
+                        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                    ),
+                    children: [
+                      DownloadsTotal(bytes: total),
+                      for (final d in list)
+                        DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
+                      ...bookFileRows(context, files, flying),
+                    ],
                   ),
-                )
-              : ListView(
-                  padding: EdgeInsets.only(
-                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  children: [
-                    DownloadsTotal(bytes: total),
-                    for (final d in list)
-                      DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
-                    ...bookFileRows(context, files, flying),
-                  ],
-                ),
+          ),
         );
       },
     ),

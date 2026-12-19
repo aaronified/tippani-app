@@ -15,7 +15,8 @@
    - **overlay**: a dialog, a sheet, a menu, a popup (the anchored popup, the filter dropdown, the search suggestions, the combo list), the tour.
 
    **Flat** is a row inside a card, an outlined or text button, an outline chip with nothing in it, a label such as a quote's tags, a well
-   (a field inside a dialog or sheet, the share preview's stage), a divider, and a bar that is the page's own top.
+   (a field inside a dialog or sheet, the share preview's stage), a divider, and a bar that is the page's own top (superseded by
+     [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md): the top bar is not a surface, and its controls float).
 2. **Two models, one table.** What Material draws (cards, chips, dialogs, menus, sheets, the add button, a `Material` pill) takes
    `Elevation.level` and `Elevation.shadow`, through `buildTheme` or at the `Material` itself. What the app draws itself (a textured card,
    the tab bar, the mini-player, the share panels, the search bar) takes `Elevation.boxShadows`, through `Raised` or a `BoxDecoration`. No

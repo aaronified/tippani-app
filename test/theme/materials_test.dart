@@ -481,7 +481,8 @@ void main() {
       await tester.pumpWidget(widget);
       final slider = find.byKey(const ValueKey('dial-glass-sss'));
       await tester.scrollUntilVisible(slider, 200);
-      await tester.ensureVisible(slider);
+      // to the middle of the screen, where a thumb would take it: at the top of the list it is under the floating bar
+      await Scrollable.ensureVisible(tester.element(slider), alignment: .5);
       await tester.pumpAndSettle();
       await tester.drag(slider, const Offset(80, 0));
       await settle(tester);

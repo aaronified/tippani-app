@@ -239,24 +239,27 @@ class WorkStackScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(stack.name)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              [
-                if (stack.creators.isNotEmpty) stack.creators,
-                stackSummary(context, stack),
-              ].join(' · '),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.only(bottom: 32)),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                [
+                  if (stack.creators.isNotEmpty) stack.creators,
+                  stackSummary(context, stack),
+                ].join(' · '),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          for (final w in stack.works) tile(w),
-        ],
+            for (final w in stack.works) tile(w),
+          ],
+        ),
       ),
     );
   }

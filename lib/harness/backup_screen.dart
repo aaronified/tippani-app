@@ -177,53 +177,56 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     final copies = _copies;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.backup.backup_and_restore')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(context.tr('app.backup.a_backup_keeps_the_app_s')),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy ? null : _backUp,
-            child: Text(context.tr('settings.backup.now.label')),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _busy ? null : _saveAs,
-            child: Text(context.tr('app.backup.save_a_copy_somewhere')),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _busy ? null : _restoreFromFile,
-            child: Text(context.tr('app.backup.restore_from_a_file')),
-          ),
-          if (_message != null) ...[
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            Text(context.tr('app.backup.a_backup_keeps_the_app_s')),
             const SizedBox(height: 16),
-            Text(_message!),
-          ],
-          const SizedBox(height: 24),
-          Text(
-            context.tr('app.backup.copies_on_this_phone'),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          if (copies == null)
-            const LinearProgressIndicator()
-          else if (copies.isEmpty)
-            Text(context.tr('app.backup.none_yet'))
-          else
-            for (final name in copies)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(name),
-                trailing: TextButton(
-                  onPressed: () => _restoreCopy(name),
-                  child: Text(context.tr('common.action.restore.label')),
+            FilledButton(
+              onPressed: _busy ? null : _backUp,
+              child: Text(context.tr('settings.backup.now.label')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : _saveAs,
+              child: Text(context.tr('app.backup.save_a_copy_somewhere')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : _restoreFromFile,
+              child: Text(context.tr('app.backup.restore_from_a_file')),
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: 16),
+              Text(_message!),
+            ],
+            const SizedBox(height: 24),
+            Text(
+              context.tr('app.backup.copies_on_this_phone'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (copies == null)
+              const LinearProgressIndicator()
+            else if (copies.isEmpty)
+              Text(context.tr('app.backup.none_yet'))
+            else
+              for (final name in copies)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(name),
+                  trailing: TextButton(
+                    onPressed: () => _restoreCopy(name),
+                    child: Text(context.tr('common.action.restore.label')),
+                  ),
                 ),
-              ),
-        ],
+          ],
+        ),
       ),
     );
   }

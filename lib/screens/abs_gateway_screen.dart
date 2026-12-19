@@ -314,10 +314,13 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.abs_gateway.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
@@ -84,10 +85,15 @@ ThemeData buildTheme(
         TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
       },
     ),
+    // ADR-0119: the bar has no background of its own; the page runs under it and its controls float (ShellAppBar).
+    // Its status bar icons are the theme's, named here: a clear bar would otherwise be read as a dark one, and light
+    // icons put on a light page.
     appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: statusBarStyle(b),
       centerTitle: false,
       titleSpacing: 20,
       // a word at the end of the bar (Save, Done) keeps the side margin the title keeps, at any text size; with none,
@@ -203,7 +209,11 @@ ThemeData buildTheme(
       highlightElevation: overlay,
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      // the floating tabs' hairline: a shadow alone cannot be seen on a dark page (FloatingButton casts the shadow)
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
       extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -253,6 +263,8 @@ ThemeData buildTheme(
       iconTheme: const IconThemeData(size: IconSizes.inline),
       padding: const EdgeInsets.symmetric(horizontal: 4),
     ),
+    // a row of tabs floats on a pill under a bar's title (ADR-0119): a line under the row would cut across the pill
+    tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         side: BorderSide(color: scheme.outlineVariant),
@@ -312,6 +324,14 @@ ThemeData buildTheme(
     ),
   );
 }
+
+/// The status bar over a page in a theme of [brightness]: clear, with icons that read on the page and on the shadow at
+/// its top edge (dark icons on a light page, light on a dark one).
+SystemUiOverlayStyle statusBarStyle(Brightness brightness) =>
+    (brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
 
 TextTheme _text(TextTheme t, ColorScheme scheme) {
   TextStyle? w(TextStyle? s, FontWeight weight, [double spacing = 0]) =>

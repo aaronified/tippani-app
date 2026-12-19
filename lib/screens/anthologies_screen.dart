@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -213,23 +215,26 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   @override
   Widget build(BuildContext context) {
     final all = _all;
-    return Scaffold(
+    final scaffold = Scaffold(
+      // the list runs under the bar, and under the note of what waits for the server, which floats (ADR-0119)
+      extendBodyBehindAppBar: true,
       appBar: widget.embedded
           ? null
           : ShellAppBar(title: Text(context.tr('nav.tab.anthologies.label'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         heroTag: 'add-anthology',
         onPressed: _create,
         icon: const Icon(Ti.plus),
         label: Text(context.tr('anthologies.list.new.label')),
       ),
-      body: Column(
-        children: [
-          _WaitingNote(widget.service),
-          Expanded(child: _list(context, all)),
-        ],
+      body: UnderTheBar(
+        builder: (context) => UnderTopBar(
+          bar: _WaitingNote(widget.service),
+          child: Builder(builder: (context) => _list(context, all)),
+        ),
       ),
     );
+    return widget.embedded ? UnderAnotherBar(child: scaffold) : scaffold;
   }
 
   Widget _list(BuildContext context, List<Anthology>? all) {
@@ -261,7 +266,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
           )
         : ListView(
             padding: EdgeInsets.only(
-              top: 8,
+              top: PageHead.of(context),
               bottom: PageFoot.of(context, withButton: true),
             ),
             children: [
@@ -969,6 +974,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     final d = _detail;
     final slots = d?.slots ?? const <AnthologySlot>[];
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(
           d == null
@@ -1041,37 +1047,43 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
           ],
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _load,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
+      body: UnderTheBar(
+        builder: (context) => Column(
+          children: [
+            Expanded(
+              child: _problem != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_problem!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _load,
+                              child: Text(context.tr('common.source.retry')),
+                            ),
+                          ],
+                        ),
                       ),
+                    )
+                  : d == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ReorderableListView.builder(
+                      header: _front(context, d),
+                      padding: PageHead.under(
+                        context,
+                        const EdgeInsets.only(bottom: 32),
+                      ),
+                      itemCount: slots.length,
+                      onReorderItem: (from, to) => _moveTo(slots, from, to),
+                      itemBuilder: (context, i) =>
+                          _passage(context, d, slots, i),
                     ),
-                  )
-                : d == null
-                ? const Center(child: CircularProgressIndicator())
-                : ReorderableListView.builder(
-                    header: _front(context, d),
-                    padding: const EdgeInsets.only(bottom: 32),
-                    itemCount: slots.length,
-                    onReorderItem: (from, to) => _moveTo(slots, from, to),
-                    itemBuilder: (context, i) => _passage(context, d, slots, i),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

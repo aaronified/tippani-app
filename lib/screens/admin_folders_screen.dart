@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../widgets/problem_note.dart';
 
 import '../admin/admin_service.dart';
@@ -35,13 +37,16 @@ class AdminFoldersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
     appBar: ShellAppBar(
       title: Text(context.tr('settings.library.folders.label')),
     ),
-    body: Loader<LibraryFolders>(
-      load: service.folders,
-      builder: (context, folders, reload) =>
-          _Folders(service: service, folders: folders, reload: reload),
+    body: UnderTheBar(
+      builder: (context) => Loader<LibraryFolders>(
+        load: service.folders,
+        builder: (context, folders, reload) =>
+            _Folders(service: service, folders: folders, reload: reload),
+      ),
     ),
   );
 }
@@ -133,13 +138,17 @@ class _Folders extends StatelessWidget {
     return Stack(
       children: [
         RefreshIndicator(
+          edgeOffset: PageHead.bar(context),
           onRefresh: reload,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
-              PageFoot.of(context, withButton: true),
+            padding: PageHead.under(
+              context,
+              EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                PageFoot.of(context, withButton: true),
+              ),
             ),
             children: [
               if (folders.mounts.isEmpty)
@@ -250,7 +259,7 @@ class _Folders extends StatelessWidget {
           right: 16,
           // above the phone's gesture bar, as a Scaffold places its own button
           bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingActionButton.extended(
+          child: FloatingButton(
             heroTag: 'add-folder',
             onPressed: () => _add(context),
             icon: const Icon(Ti.folderPlus),

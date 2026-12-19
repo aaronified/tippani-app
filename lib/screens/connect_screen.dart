@@ -78,47 +78,50 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.connect.your_tippani_server')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            context.tr('app.connect.tippani_runs_on_a_server_you'),
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 16),
-          AddressFields(
-            controller: _address,
-            enabled: !_busy,
-            onSubmitted: _check,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy ? null : _check,
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(context.tr('app.connect.check_and_connect')),
-          ),
-          if (_problem != null) ...[
-            const SizedBox(height: 16),
-            Text(_problem!, style: TextStyle(color: scheme.error)),
-          ],
-          if (_warning != null) ...[
-            const SizedBox(height: 16),
-            Text(_warning!),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(context.tr('home.daily.resume.label')),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            Text(
+              context.tr('app.connect.tippani_runs_on_a_server_you'),
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
+            const SizedBox(height: 16),
+            AddressFields(
+              controller: _address,
+              enabled: !_busy,
+              onSubmitted: _check,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy ? null : _check,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(context.tr('app.connect.check_and_connect')),
+            ),
+            if (_problem != null) ...[
+              const SizedBox(height: 16),
+              Text(_problem!, style: TextStyle(color: scheme.error)),
+            ],
+            if (_warning != null) ...[
+              const SizedBox(height: 16),
+              Text(_warning!),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(context.tr('home.daily.resume.label')),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
