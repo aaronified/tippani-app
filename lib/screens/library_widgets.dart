@@ -2,6 +2,7 @@ import '../detail/year_dialog.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
+import '../library/kind_fields.dart' show quoteKindToken;
 import '../people/face_stack.dart';
 import 'quote_chips_row.dart';
 import 'rating_marks.dart';
@@ -103,7 +104,11 @@ class QuoteTile extends StatelessWidget {
         chipsFor(quote, _source, omitAuthor: omitAuthor).isNotEmpty;
     // the header names the work; on a work's own page the page does, so there is none
     final header = work != null || chipWork == null;
+    // a quote of its own says what kind of thing it is: its heading when no one is named, beside them when someone is
+    final kind = work == null && chipWork == null ? quote.kindFields.kind : '';
+    final kindName = kind.isEmpty ? '' : context.tr(quoteKindToken(kind));
     final where = [
+      if (speakerHead && kindName.isNotEmpty) kindName,
       if (quote.speaker.isNotEmpty && !chips && !speakerHead) quote.speaker,
       if (work != null && work!.creator.isNotEmpty) work!.creator,
       if (quote.chapter.isNotEmpty) quote.chapter,
@@ -249,6 +254,8 @@ class QuoteTile extends StatelessWidget {
                                       work?.title ??
                                           (speakerHead
                                               ? quote.speaker.trim()
+                                              : kindName.isNotEmpty
+                                              ? kindName
                                               : context.tr(
                                                   'app.quote_card.note',
                                                 )),
@@ -661,32 +668,35 @@ class WorkTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 2),
-                      // the faces lead the creator's line: they are that creator's
-                      Row(
-                        children: [
-                          FaceStack(
-                            names: makers,
-                            ringColor:
-                                theme.cardTheme.color ??
-                                scheme.surfaceContainerLow,
-                          ),
-                          if (work.creator.isNotEmpty && makers.isNotEmpty)
-                            const SizedBox(width: 6),
-                          Expanded(
-                            child: matchText(
-                              context,
-                              meta,
-                              highlight,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                      // with no one and no year there is no line, rather than an empty one under the title
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        // the faces lead the creator's line: they are that creator's
+                        Row(
+                          children: [
+                            FaceStack(
+                              names: makers,
+                              ringColor:
+                                  theme.cardTheme.color ??
+                                  scheme.surfaceContainerLow,
+                            ),
+                            if (work.creator.isNotEmpty && makers.isNotEmpty)
+                              const SizedBox(width: 6),
+                            Expanded(
+                              child: matchText(
+                                context,
+                                meta,
+                                highlight,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                       if (hiddenWorkMatch(work, highlight) case final line?)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
