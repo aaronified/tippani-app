@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
@@ -12,6 +14,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/dashboard_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/fake_checks.dart';
 import '../support/fake_quiz.dart';
@@ -397,6 +400,46 @@ void main() {
       expect(find.text('1 of 123,456 recalled'), findsOneWidget);
     },
   );
+
+  testWidgets('on a phone Home\'s search box shows its hint whole', (
+    tester,
+  ) async {
+    // measured in the app's own face: the test font draws every letter a full em wide, which no phone does
+    await tester.runAsync(() async {
+      final data = ByteData.sublistView(
+        File('assets/fonts/Inter.ttf').readAsBytesSync(),
+      );
+      await (FontLoader(uiFont)..addFont(Future.value(data))).load();
+    });
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await _controller();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D)),
+        ),
+        home: Scaffold(
+          body: DashboardScreen(
+            store: MemoryLibrary(),
+            quiz: FakeQuiz(),
+            controller: controller,
+            picker: _Picker(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final hint = find.text('Search words and names');
+    expect(hint, findsOneWidget);
+    final p = tester.renderObject<RenderParagraph>(hint);
+    expect(p.didExceedMaxLines, isFalse, reason: 'the hint was cut');
+    expect(
+      p.size.width,
+      greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity)),
+    );
+  });
 
   testWidgets(
     'in Bengali, Home\'s date, greeting, line of the day and tiles are Bengali',
