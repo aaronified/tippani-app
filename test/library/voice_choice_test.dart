@@ -20,13 +20,15 @@ SpeechVoice v(
 );
 
 class _Speaker implements Speaker {
-  _Speaker(this.all);
+  _Speaker(this.all, {this.cannotList = false});
   final List<SpeechVoice> all;
+  final bool cannotList;
   final said = <(String, String)>[];
   int stops = 0;
 
   @override
-  Future<List<SpeechVoice>> voices() async => all;
+  Future<List<SpeechVoice>> voices() async =>
+      cannotList ? throw Exception('no voices service') : all;
 
   @override
   Future<bool> speak(String text, String language) async {
@@ -169,6 +171,69 @@ void main() {
       await tester.drag(find.byType(Slider).first, const Offset(300, 0));
       await tester.pumpAndSettle();
       expect(settings.prefs.rate, greaterThan(0.5));
+    });
+
+    testWidgets('a phone that will not list its voices says so once', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReadAloudSettingsScreen(
+            speaker: _Speaker(const [], cannotList: true),
+            settings: SpeechSettings(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('The phone would not list its voices.'), findsOneWidget);
+      expect(find.text('The phone lists no voices.'), findsNothing);
+    });
+
+    testWidgets('speed and pitch say their values without being moved', (
+      tester,
+    ) async {
+      await open(tester);
+      String valueBeside(String label) {
+        final row = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(Row),
+        );
+        return tester
+            .widgetList<Text>(
+              find.descendant(of: row.first, matching: find.byType(Text)),
+            )
+            .map((t) => t.data)
+            .firstWhere((d) => d != label)!;
+      }
+
+      expect(valueBeside('Speed'), settings.prefs.rate.toStringAsFixed(1));
+      expect(valueBeside('Pitch'), settings.prefs.pitch.toStringAsFixed(1));
+    });
+
+    testWidgets('Automatic and each voice are the app\'s radio buttons, the '
+        'chosen one on', (tester) async {
+      await open(tester);
+      expect(find.byType(RadioListTile<String>), findsNWidgets(3));
+      await tester.tap(find.textContaining('en-local'));
+      await tester.pumpAndSettle();
+      final on = tester.getSemantics(
+        find.ancestor(
+          of: find.textContaining('en-local'),
+          matching: find.byType(RadioListTile<String>),
+        ),
+      );
+      expect(on, isSemantics(isChecked: true));
+      final auto = tester.getSemantics(
+        find.ancestor(
+          of: find.text('Automatic'),
+          matching: find.byType(RadioListTile<String>),
+        ),
+      );
+      expect(auto, isSemantics(isChecked: false));
     });
 
     testWidgets('Try this voice speaks a sample in the shown language', (
