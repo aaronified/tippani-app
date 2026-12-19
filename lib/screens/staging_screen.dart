@@ -837,7 +837,7 @@ class _QuoteRow extends StatelessWidget {
                 child: Icon(
                   Ti.heartFilled,
                   size: IconSizes.inline,
-                  color: scheme.error,
+                  color: scheme.primary,
                 ),
               ),
           ],

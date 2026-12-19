@@ -388,7 +388,13 @@ class SettingsScreen extends StatelessWidget {
                       ? '1 waiting for you'
                       : '$n waiting for you',
                 ),
-                trailing: n == 0 ? null : Badge(label: Text('$n')),
+                trailing: n == 0
+                    ? null
+                    : Badge(
+                        backgroundColor: dangerColor(context),
+                        textColor: Theme.of(context).colorScheme.onError,
+                        label: Text('$n'),
+                      ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => ConflictsScreen(auto: auto),
@@ -440,15 +446,17 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     if (controller.paired)
-      ListTile(
-        leading: const Icon(Ti.deviceMobileOff),
-        title: Text(context.tr('app.settings.unpair_this_phone_2')),
+      dangerListTile(
+        context,
+        icon: Ti.deviceMobileOff,
+        title: context.tr('app.settings.unpair_this_phone_2'),
         onTap: () => _unpair(context),
       ),
     if (url != null)
-      ListTile(
-        leading: const Icon(Ti.unlink),
-        title: Text(context.tr('app.settings.forget_this_server_2')),
+      dangerListTile(
+        context,
+        icon: Ti.unlink,
+        title: context.tr('app.settings.forget_this_server_2'),
         onTap: () => _forget(context),
       ),
   ];

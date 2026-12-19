@@ -133,4 +133,17 @@ void main() {
     expect(find.text('Forget this server'), findsOneWidget);
     expect(find.text('Paired devices'), findsNothing);
   });
+
+  testWidgets('Unpair this phone and Forget this server are drawn in the '
+      'danger red, so they do not read as one more setting', (t) async {
+    await open(t);
+    await openGroup(t, 'Servers and sync');
+    final red = Theme.of(t.element(find.text('Unpair this phone')))
+        .colorScheme
+        .error;
+    for (final label in ['Unpair this phone', 'Forget this server']) {
+      await t.ensureVisible(find.text(label));
+      expect(t.widget<Text>(find.text(label)).style?.color, red, reason: label);
+    }
+  });
 }

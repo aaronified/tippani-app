@@ -101,10 +101,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.devices.unpair_every_device')),
           ),
@@ -157,10 +154,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: scheme.error,
-                      side: BorderSide(color: scheme.error),
-                    ),
+                    style: dangerOutlinedStyle(context),
                     onPressed: _revokeAll,
                     child: Text(context.tr('app.devices.unpair_every_device')),
                   ),
@@ -191,6 +185,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     trailing: d.current
                         ? const Icon(Ti.deviceMobile)
                         : TextButton(
+                            style: dangerTextStyle(context),
                             onPressed: () => _revoke(d),
                             child: Text(context.tr('app.devices.unpair')),
                           ),

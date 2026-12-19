@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
+import 'danger.dart';
 import 'elevation.dart';
 import 'icon_sizes.dart';
 import 'tabler.dart';
@@ -22,9 +23,11 @@ const String uiFont = 'Inter';
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).
 ThemeData buildTheme(
-  ColorScheme scheme, {
+  ColorScheme phone, {
   MaterialLook look = MaterialLook.none,
 }) {
+  // The one place the danger red is settled (see [withDanger]): a dark theme's pale error is the accent's twin.
+  final scheme = withDanger(phone);
   // A textured ground is painted by the page transition under every page, so the page's own scaffold lets it show.
   final ground = look.drawn('ground');
   final base = ThemeData(
@@ -104,6 +107,12 @@ ThemeData buildTheme(
       subtitleTextStyle: text.bodyMedium?.copyWith(
         color: scheme.onSurfaceVariant,
       ),
+    ),
+    // A count is of things waiting (imports, checks), not a problem, so it wears the accent; a count that IS a problem
+    // (sync conflicts) asks for the danger red itself.
+    badgeTheme: BadgeThemeData(
+      backgroundColor: scheme.primary,
+      textColor: scheme.onPrimary,
     ),
     dividerTheme: DividerThemeData(
       color: scheme.outlineVariant.withValues(alpha: 0.5),

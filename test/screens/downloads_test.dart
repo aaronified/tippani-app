@@ -450,6 +450,29 @@ void main() {
       expect(backend.methods.last, 'deleteDownload');
     });
 
+    testWidgets('a download that is running or finished is not drawn in the '
+        'danger red: only the question that deletes it is', (t) async {
+      await openBook(t);
+      Color? colourOf(String words) {
+        final text = find.textContaining(words);
+        final button = t.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: text,
+            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          ),
+        );
+        return button.style?.foregroundColor?.resolve({});
+      }
+
+      final red = Theme.of(t.element(find.byType(AbsBookScreen)))
+          .colorScheme
+          .error;
+      await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
+      expect(colourOf('Downloading... 50%'), isNot(red));
+      await pushDownloads(t, [dl()]);
+      expect(colourOf('Downloaded (9.0 MB)'), isNot(red));
+    });
+
     testWidgets('offers the place the server holds when it is well ahead', (
       t,
     ) async {

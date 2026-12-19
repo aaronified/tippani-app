@@ -76,4 +76,36 @@ void main() {
     await tester.pumpAndSettle();
     expect((await lib.quotes()).single.kindFields.occasionDate, '1888-10');
   });
+
+  testWidgets('editing a quote keeps its delete away from Save, at the foot of '
+      'the form, and it still deletes', (tester) async {
+    final seed = MemoryLibrary();
+    final q = await seed.addQuote(const QuoteDraft(text: 'Call me Ishmael.'));
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuoteFormScreen(store: seed, quote: q),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // nothing that deletes sits in the bar beside Save
+    final bar = find.byType(AppBar);
+    expect(
+      find.descendant(of: bar, matching: find.byTooltip('Delete')),
+      findsNothing,
+    );
+    final delete = find.text('Delete this quote');
+    expect(delete, findsOneWidget);
+    expect(
+      tester.getTopLeft(delete).dy,
+      greaterThan(tester.getTopLeft(find.text('Favourite')).dy),
+    );
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(await seed.quotes(), isEmpty);
+  });
 }
