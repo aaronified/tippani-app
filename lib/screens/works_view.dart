@@ -348,6 +348,19 @@ class _WorksViewState extends State<WorksView> {
   Map<String, int> _stops = const {};
   bool _railed = false;
 
+  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters.
+  double _railTop = 8;
+  static const double _railWidth = 24;
+
+  void _measureToolbar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _toolbarBox.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      final top = box.size.height + 8;
+      if ((top - _railTop).abs() > 0.5) setState(() => _railTop = top);
+    });
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -847,7 +860,7 @@ class _WorksViewState extends State<WorksView> {
     final lead = empty ? 2 : 1;
     final list = ListView.builder(
       controller: _scroll,
-      padding: EdgeInsets.only(bottom: foot, right: _railed ? 24 : 0),
+      padding: EdgeInsets.only(bottom: foot),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -877,7 +890,8 @@ class _WorksViewState extends State<WorksView> {
             ),
           );
         }
-        return switch (rows[i - lead]) {
+        // the rows keep clear of the rail; the toolbar above them has the whole width, so its buttons are not cut
+        final row = switch (rows[i - lead]) {
           _HeadingRow(:final key, :final count) => () {
             final title = _heading(key);
             return GroupHeader(
@@ -935,15 +949,22 @@ class _WorksViewState extends State<WorksView> {
             },
           ),
         };
+        return _railed
+            ? Padding(
+                padding: const EdgeInsets.only(right: _railWidth),
+                child: row,
+              )
+            : row;
       },
     );
     if (!_railed || empty) return list;
+    _measureToolbar();
     return Stack(
       children: [
         list,
         Positioned(
           right: 0,
-          top: 8,
+          top: _railTop,
           bottom: foot,
           child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
         ),
