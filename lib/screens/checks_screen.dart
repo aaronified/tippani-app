@@ -138,7 +138,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
           StrayMarksTab(service: checks, onChanged: _pull),
         ),
         (
-          _tab('Corrections', _counts.corrections),
+          _tab(context.tr('app.checks.corrections'), _counts.corrections),
           CorrectionsTab(service: checks, onChanged: _pull),
         ),
         (
@@ -354,7 +354,7 @@ class _ImportsTabState extends State<ImportsTab> {
           _Panel(
             icon: Ti.fileText,
             title: context.tr('app.checks.import_markdown_into_this_phone'),
-            body: 'A file in the form the app exports (a "---" block naming each book or film, then its quotes). It goes straight into the library on this phone, and a book or quote you already have is left as it is.',
+            body: context.tr('app.checks.markdown_panel_body'),
             action: OutlinedButton.icon(
               onPressed: _busy == null ? _chooseLocalFile : null,
               icon: const Icon(Ti.fileImport),

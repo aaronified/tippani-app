@@ -3,7 +3,7 @@ import 'search_terms.dart';
 
 /// Which part of the library a search covers.
 enum SearchScope {
-  all('Everything'),
+  all('app.search_models.everything'),
   books('library.group.none.label'),
   movies('app.search_models.films_and_shows'),
   highlights('bin.kind.annotation.plural'),

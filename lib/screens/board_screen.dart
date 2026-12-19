@@ -22,9 +22,9 @@ import '../theme/material_surface.dart';
 enum BoardSort {
   newest('app.board.newest_first'),
   oldest('app.board.oldest_first'),
-  text('A to Z'),
+  text('app.board.a_to_z'),
   speaker('anthologies.form.fields.credit.label'),
-  colour('Colour'),
+  colour('common.field.colour.label'),
   favourites('app.board.favourites_first');
 
   const BoardSort(this.label);
@@ -35,8 +35,8 @@ enum BoardSort {
 enum BoardGroup {
   none('app.board.no_groups'),
   speaker('anthologies.form.fields.credit.label'),
-  language('Language'),
-  colour('Colour');
+  language('common.field.language.label'),
+  colour('common.field.colour.label');
 
   const BoardGroup(this.label);
   final String label;

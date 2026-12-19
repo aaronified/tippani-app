@@ -35,7 +35,7 @@ import '../widgets/page_foot.dart';
 
 /// How the works are ordered.
 enum WorkSort {
-  title('Title'),
+  title('common.field.title.label'),
   creator('app.works_view.author_or_maker'),
   yearNewest('app.works_view.year_newest_first'),
   yearOldest('app.works_view.year_oldest_first'),
@@ -50,12 +50,12 @@ enum WorkSort {
 enum WorkGroup {
   none('app.works_view.no_grouping'),
   creator('app.works_view.author_or_maker'),
-  decade('Decade'),
-  era('Era'),
-  series('Series'),
+  decade('library.group.decade.label'),
+  era('app.filters.facet_era'),
+  series('common.field.series.label'),
   status('app.works_view.where_i_am_with_it'),
-  genre('Genre'),
-  language('Language');
+  genre('library.group.genre.label'),
+  language('common.field.language.label');
 
   const WorkGroup(this.label);
   final String label;
@@ -63,12 +63,12 @@ enum WorkGroup {
 
 /// Which works to keep, by where the reader is with them.
 enum WorkShelfFilter {
-  all('All'),
+  all('search.scope.all.label'),
   inProgress('app.works_view.in_progress'),
   notStarted('app.shelf.not_started'),
-  paused('Paused'),
-  finished('Finished'),
-  abandoned('Abandoned');
+  paused('common.shelf.paused.book.label'),
+  finished('common.field.finished.label'),
+  abandoned('common.shelf.abandoned.book.label');
 
   const WorkShelfFilter(this.label);
   final String label;

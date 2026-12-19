@@ -25,7 +25,7 @@ Future<T> serverCall<T>(
   Future<T> Function(ApiClient client) run,
 ) async {
   if (!controller.paired) {
-    throw const ServerException('This phone is not paired with a server.');
+    throw ServerException(tx('app.anthologies.not_paired'));
   }
   try {
     return await controller.withClient(run) as T;
@@ -60,4 +60,4 @@ Future<T> serverCall<T>(
 
 Map<String, Object?> asMap(Object? v) => v is Map
     ? Map<String, Object?>.from(v)
-    : throw const ServerException('The server sent something unexpected.');
+    : throw ServerException(tx('app.server_call.unexpected'));

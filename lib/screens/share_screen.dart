@@ -853,13 +853,15 @@ class _ShareScreenState extends State<ShareScreen> {
                   final v = await pickOne(
                     anchor,
                     title: context.tr('app.share.material'),
-                    options: [for (final m in ShareMaterial.values) m.label],
-                    current: _material.label,
+                    options: [
+                      for (final m in ShareMaterial.values) context.tr(m.label),
+                    ],
+                    current: context.tr(_material.label),
                   );
                   if (v == null || v.isEmpty || !mounted) return;
                   setState(
                     () => _material = ShareMaterial.values.firstWhere(
-                      (m) => m.label == v,
+                      (m) => context.tr(m.label) == v,
                     ),
                   );
                   _remember();
@@ -870,7 +872,7 @@ class _ShareScreenState extends State<ShareScreen> {
                   children: [
                     ConstrainedBox(
                       constraints: const BoxConstraints(minWidth: 96),
-                      child: Text(_material.label),
+                      child: Text(context.tr(_material.label)),
                     ),
                     const SizedBox(width: 8),
                     const Icon(Ti.chevronDown, size: 16),

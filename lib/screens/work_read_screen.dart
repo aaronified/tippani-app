@@ -63,7 +63,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
             ? q.language
             : widget.work.language;
         if (!await _speaker.speak(q.text, language)) {
-          problem = 'This phone has no voice for "$language".';
+          problem = tx('app.quote.no_voice_for', {'language': language});
           break;
         }
       }

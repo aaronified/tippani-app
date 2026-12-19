@@ -437,9 +437,11 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                     onPressed: _working == null ? _make : null,
                                     icon: const Icon(Ti.databaseExport),
                                     label: Text(
-                                      info == null
-                                          ? 'Back up now'
-                                          : 'Back up again',
+                                      context.tr(
+                                        info == null
+                                            ? 'app.admin_backup.back_up_now'
+                                            : 'app.admin_backup.back_up_again',
+                                      ),
                                     ),
                                   ),
                                   if (info != null)

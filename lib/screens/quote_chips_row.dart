@@ -112,8 +112,8 @@ class PersonChip extends StatelessWidget {
   }
 
   String get _what => switch (chip.kind) {
-    ChipKind.author => 'Author',
-    ChipKind.character => 'Character',
+    ChipKind.author => tx('common.field.author.label'),
+    ChipKind.character => tx('common.field.character.label'),
     ChipKind.speaker => tx('app.search.said_by'),
   };
 

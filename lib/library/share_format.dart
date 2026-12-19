@@ -54,7 +54,11 @@ List<ShareField> shareFieldsOf(Quote q, Work? w) {
   if (w != null) {
     add('author', tx('common.field.author.label'), w.creator);
     add('work', tx('anthologies.group.work'), w.title);
-    add('year', 'Year', w.year == null ? '' : '${w.year}');
+    add(
+      'year',
+      tx('common.field.year.label'),
+      w.year == null ? '' : '${w.year}',
+    );
   }
   add('chapter', tx('board.sort.chapter.label'), q.chapter);
   add('location', tx('common.field.location.label'), q.location);

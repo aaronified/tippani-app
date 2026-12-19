@@ -110,7 +110,9 @@ class _TagsScreenState extends State<TagsScreen> {
             _draw(
               local,
               const [],
-              '${problemText(e)} Colours and styles are on the server.',
+              context.tr('app.tags.problem_styles_on_server', {
+                'problem': problemText(e),
+              }),
             );
           }
         },
@@ -181,11 +183,7 @@ class _TagsScreenState extends State<TagsScreen> {
     });
   }
 
-  Future<String?> _ask(
-    String title, {
-    String initial = '',
-    String action = 'Save',
-  }) {
+  Future<String?> _ask(String title, {String initial = '', String? action}) {
     final c = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -208,7 +206,7 @@ class _TagsScreenState extends State<TagsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(c.text),
-            child: Text(action),
+            child: Text(action ?? context.tr('common.action.save.label')),
           ),
         ],
       ),
@@ -247,9 +245,9 @@ class _TagsScreenState extends State<TagsScreen> {
       _say(
         failed == null
             ? (into == null
-                  ? 'Renamed to #$got.'
-                  : 'Merged into #${into.name}.')
-            : '$failed Changed on this phone only.',
+                  ? context.tr('app.tags.renamed_to', {'name': got})
+                  : context.tr('app.tags.merged_into', {'name': into.name}))
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
       );
     });
   }
@@ -389,7 +387,11 @@ class _TagsScreenState extends State<TagsScreen> {
         failed ??= f;
       }
       if (!mounted) return;
-      _say(failed == null ? 'Deleted.' : '$failed Changed on this phone only.');
+      _say(
+        failed == null
+            ? context.tr('app.tags.deleted')
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
+      );
     });
   }
 
@@ -453,8 +455,8 @@ class _TagsScreenState extends State<TagsScreen> {
       if (!mounted) return;
       _say(
         failed == null
-            ? 'Merged into #${chosen.name}.'
-            : '$failed Changed on this phone only.',
+            ? context.tr('app.tags.merged_into', {'name': chosen.name})
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
       );
     });
   }

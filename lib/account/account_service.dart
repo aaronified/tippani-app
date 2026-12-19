@@ -99,7 +99,9 @@ class PairedAccount implements AccountService {
     try {
       if (wrong401 != null) {
         final c = _controller.authedClient();
-        if (c == null) return const Outcome.fail('This phone is not paired.');
+        if (c == null) {
+          return Outcome.fail(tx('app.account_service.not_paired'));
+        }
         try {
           return Outcome.ok(await run(c));
         } finally {
@@ -160,7 +162,7 @@ class PairedAccount implements AccountService {
   @override
   Future<Outcome<void>> changePassword(String current, String next) => _call(
     (c) => c.postJson('/auth/password', {'current': current, 'new': next}),
-    wrong401: 'The current password is not right.',
+    wrong401: tx('app.account_service.current_password_wrong'),
   );
 
   @override

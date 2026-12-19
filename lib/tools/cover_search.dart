@@ -34,7 +34,7 @@ String coverSourceName(String slug) =>
       'google-images': tx('app.cover_search.web_images'),
       'images': tx('app.cover_search.web_images'),
     }[slug] ??
-    (slug.isEmpty ? 'Web' : slug);
+    (slug.isEmpty ? tx('app.cover_search.web') : slug);
 
 /// The largest picture the phone carries to the server as a cover (the server's own limit is 10 MB).
 const maxCoverBytes = 10 * 1024 * 1024;
@@ -163,21 +163,21 @@ class PairedCoverSearch implements CoverSearch {
   Future<Uint8List> download(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      throw const ServerException('That is not a picture address.');
+      throw ServerException(tx('app.cover_search.not_a_picture_address'));
     }
     try {
       final res = await _client.get(uri).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) {
-        throw const ServerException('That picture could not be fetched.');
+        throw ServerException(tx('app.cover_search.could_not_fetch'));
       }
       if (res.bodyBytes.length > maxCoverBytes) {
-        throw const ServerException('That picture is over 10 MB.');
+        throw ServerException(tx('app.cover_search.over_10_mb'));
       }
       return res.bodyBytes;
     } on ServerException {
       rethrow;
     } on Object {
-      throw const ServerException('That picture could not be fetched.');
+      throw ServerException(tx('app.cover_search.could_not_fetch'));
     }
   }
 }

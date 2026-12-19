@@ -37,6 +37,8 @@ app.account_service.the_server_could_not_be_reached = সার্ভারে �
 app.account_service.the_server_does_not_allow_that = সার্ভার এটির অনুমতি দেয় না।
 app.account_service.the_server_refused_that = সার্ভার এটি নাকচ করেছে।
 app.account_service.this_phone_is_not_paired = এই ফোনটি যুক্ত করা নেই।
+app.account_service.not_paired = এই ফোন জোড়া লাগানো নেই।
+app.account_service.current_password_wrong = এখনকার পাসওয়ার্ডটা ঠিক নয়।
 
 # --- adjust ---
 app.adjust.straighten_and_crop = সোজা করুন ও ছাঁটুন
@@ -57,6 +59,8 @@ app.admin.that_could_not_be_read = সেটি পড়া যায়নি�
 app.admin.the_version_it_runs_and_updating = সার্ভারটি কোন সংস্করণ চালাচ্ছে, আর তা হালনাগাদ করা
 app.admin.what_is_running_and_waiting_what = কী চলছে ও অপেক্ষায়, কী চলেছে, আর শুরু করার মতো সাধারণ কাজ
 app.admin.who_the_server_asks_for_details = সার্ভার কার কাছে তথ্য চায়, আর তার চাবিগুলো
+app.admin.users = ব্যবহারকারী
+app.admin.ok = ঠিক আছে
 
 # --- admin_backup ---
 app.admin_backup.a_copy_of_what_the_server = সার্ভারে এখন যা আছে তার একটি কপি
@@ -101,6 +105,8 @@ app.admin_backup.this_backup_is_not_sealed_press = এই ব্যাকআপ 
 app.admin_backup.this_backup_is_sealed_with_a = এই ব্যাকআপ একটি পাসফ্রেজ দিয়ে সিল করা।
 app.admin_backup.this_backup_is_sealed_with_the = এই ব্যাকআপ {account}-এর পাসওয়ার্ড দিয়ে সিল করা।
 app.admin_backup.this_replaces_every_reader_s_library = এটি সার্ভারের প্রত্যেক পাঠকের লাইব্রেরি বদলে দেয়। এখন সেখানে যা আছে তার একটি কপি আগে বানিয়ে এই ফোনে রাখা হয়।
+app.admin_backup.back_up_now = এখনই ব্যাকআপ নিন
+app.admin_backup.back_up_again = আবার ব্যাকআপ নিন
 
 # --- admin_folders ---
 app.admin_folders.a_folder_on_the_server = সার্ভারের একটি ফোল্ডার
@@ -171,6 +177,9 @@ app.admin_service.that_password_is_not_right = ওই পাসওয়ার�
 app.admin_service.the_server_could_not_be_reached = সার্ভারে পৌঁছানো যায়নি।
 app.admin_service.the_server_could_not_do_that = সার্ভার এটি করতে পারেনি।
 app.admin_service.the_server_took_too_long_to = সার্ভার উত্তর দিতে অনেক সময় নিয়েছে।
+app.admin_service.could_not_do_that = সার্ভার এটা করতে পারল না।
+app.admin_service.no_backup_yet = সার্ভারে এখনও কোনও ব্যাকআপ নেই। আগে একটা নিন।
+app.admin_service.no_safety_copy_path = সুরক্ষা-কপিটা কোথায়, সার্ভার জানায়নি।
 
 # --- admin_sources ---
 app.admin_sources.amazon_cookie = আমাজনের কুকি
@@ -191,6 +200,14 @@ app.admin_sources.the_search_index_is_rebuilt = খোঁজার সূচি 
 app.admin_sources.who_the_server_asks = সার্ভার কার কাছে চায়
 app.admin_sources.without_a_key_read_the_public = চাবি ছাড়া বইয়ের জনসাধারণের পাতা পড়ে তার তথ্য নেওয়া হয়।
 app.admin_sources.works_without_a_key = চাবি ছাড়াই কাজ করে
+app.admin_sources.working = চলছে
+app.admin_sources.tmdb_key = TMDB কী
+app.admin_sources.tvdb_key = TheTVDB কী
+app.admin_sources.tvdb_pin = TheTVDB PIN
+app.admin_sources.igdb_client_id = IGDB client id
+app.admin_sources.igdb_secret = IGDB secret
+app.admin_sources.value = মান
+app.admin_sources.cleared = মুছে দেওয়া হলো
 
 # --- admin_update ---
 app.admin_update.an_update_is_ready = একটি হালনাগাদ তৈরি
@@ -279,6 +296,7 @@ app.anthologies.trim = «{trim}»
 app.anthologies.what_it_shows = যা দেখায়…
 app.anthologies.where_in_the_work = রচনার কোন জায়গায়
 app.anthologies.who_it_is_by = কার লেখা
+app.anthologies.not_paired = এই ফোন কোনও সার্ভারের সঙ্গে জোড়া লাগানো নেই।
 
 # --- anthology_tools ---
 app.anthology_tools.a_passage_you_take_out_stays = আপনার বাদ দেওয়া অংশ সংকলন আবার ভরার সময়ও বাদ থাকে। এখানে একটি ফিরিয়ে আনুন।
@@ -330,6 +348,7 @@ app.backup.that_copy_could_not_be_read = ওই কপি পড়া যায
 app.backup.that_file_is_not_a_tippani = ওই ফাইল টিপ্পনীর ব্যাকআপ নয়।
 app.backup.that_file_is_too_big_to = ওই ফাইল টিপ্পনীর ব্যাকআপ হওয়ার পক্ষে বেশি বড়।
 app.backup.the_backup_could_not_be_written = ব্যাকআপ লেখা যায়নি।
+app.backup.not_readable = এটা টিপ্পনীর ব্যাকআপ নয় (ব্যাকআপ হিসেবে পড়া যাচ্ছে না)।
 
 # --- board ---
 app.board.favourites_first = প্রিয়গুলো আগে
@@ -342,10 +361,16 @@ app.board.file_a_standalone_quote_on_it = উক্তির ফর্ম থে
 app.board.nobody_named = কারও নাম নেই
 app.board.oldest_first = পুরনো আগে
 app.board.this_board_is_gone = এই বোর্ডটি আর নেই।
+app.board.a_to_z = বর্ণানুক্রমে
 
 # --- board_service ---
 app.board_service.the_server_asks_you_to_wait = সার্ভার আপনাকে একটু অপেক্ষা করতে বলছে।
 app.board_service.the_server_no_longer_accepts_this = সার্ভার আর এই ফোনকে মানছে না। আবার যুক্ত করুন।
+app.board_service.letters = চিঠি
+app.board_service.essays = প্রবন্ধ
+app.board_service.not_on_server_yet = বোর্ডটা এখনও সার্ভারে নেই। সিঙ্ক করে আবার চেষ্টা করুন।
+app.board_service.no_such_board = সার্ভারে এই বোর্ডটা নেই।
+app.board_service.picture_not_kept = সার্ভার ছবিটা রাখেনি।
 
 # --- boards ---
 app.boards.add_a_picture = ছবি যোগ করুন
@@ -394,11 +419,17 @@ app.bulk_bar.the_quotes_of_the_others_move = অন্যগুলোর উক�
 app.bulk_bar.their_q_quotes_are_deleted_with = তাদের {q}টি উক্তিও সঙ্গে মুছে যাবে। এটি ফেরানো যাবে না।
 app.bulk_bar.they_are_removed_from_this_phone = এগুলো এই ফোন থেকে সরে যাবে, আর পরের সিঙ্কে সার্ভার থেকেও (তার বিনে কিছুদিন থাকে)।
 app.bulk_bar.title_creator = {title} · {creator}
+app.bulk_bar.taken_off_favourites = {n}টা প্রিয় থেকে সরানো হলো।
+app.bulk_bar.added_to_favourites = {n}টা প্রিয়তে যোগ হলো।
+app.bulk_bar.tagged = {n}টায় ট্যাগ লাগল।
+app.bulk_bar.tag_taken_off = {n}টা থেকে ট্যাগ উঠে গেল।
+app.bulk_bar.set = বসান
 
 # --- bulk_ops ---
 app.bulk_ops.author_director_or_studio = লেখক, পরিচালক বা স্টুডিও
 app.bulk_ops.page_or_position = পৃষ্ঠা বা অবস্থান
 app.bulk_ops.quotes_from_a_book_or_film = বই বা ছবির উক্তি বোর্ডে রাখা হয় না।
+app.bulk_ops.same_kind_only = শুধু একই ধরনের উৎস এক করা যায় (বইয়ের সঙ্গে বই, সিনেমা আর শো একসঙ্গে)।
 
 # --- capture ---
 app.capture.correct_anything_it_got_wrong_and = যা ভুল পড়েছে ঠিক করুন, আর যা রাখতে চান না তা মুছে দিন।
@@ -411,6 +442,8 @@ app.capture.take_a_photo = ছবি তুলুন
 app.capture.the_text_as_read = পড়া লেখা
 app.capture.the_text_could_not_be_read = ওই ছবি থেকে লেখা পড়া যায়নি।
 app.capture.use_this_text = এই লেখা ব্যবহার করুন
+app.capture.english = ইংরেজি
+app.capture.hindi = হিন্দি
 
 # --- changelog ---
 app.changelog.every_change_in_full = প্রতিটি বদল পুরোপুরি
@@ -418,6 +451,7 @@ app.changelog.full_changelog_on_github = GitHub-এ পুরো পরিবর
 app.changelog.no_changelog_is_bundled_with_this = এই সংস্করণের সঙ্গে কোনো পরিবর্তন-তালিকা নেই।
 app.changelog.the_link_could_not_be_opened = লিংকটি খোলা যায়নি। এটি github.com/aaronified/tippani-app-এ আছে।
 app.changelog.what_s_new = নতুন কী
+app.changelog.unreleased = এখনও প্রকাশ হয়নি
 
 # --- checks ---
 app.checks.added_quotes = এই ফোনে {quotes} যোগ হয়েছে।
@@ -441,6 +475,11 @@ app.checks.reading_busy = পড়া হচ্ছে {busy}…
 app.checks.review_the_queue = সারি দেখুন
 app.checks.the_server_reads_kindle_goodreads_hardcover = সার্ভার কিন্ডল, গুডরিডস, হার্ডকভার, আইএমডিবি, রিডেস্ট, বুকসিশন ও মার্কডাউন ফাইল পড়ে, আর যা পায় তা আপনার দেখার জন্য ধরে রাখে, লাইব্রেরিতে ঢোকার আগে।
 app.checks.times_and_places = সময় ও জায়গা
+app.checks.corrections = সংশোধন
+app.checks.markdown_panel_body = অ্যাপ যে ধাঁচে এক্সপোর্ট করে সেই ধাঁচের ফাইল (প্রতিটা বই বা সিনেমার নাম লেখা একটা "---" অংশ, তারপর তার উদ্ধৃতিগুলো)। এটা সোজা এই ফোনের লাইব্রেরিতে ঢোকে; যে বই বা উদ্ধৃতি আগে থেকেই আছে, সেটা যেমন আছে তেমনই থাকে।
+app.checks.capitalisation = বড়-ছোট হাতের অক্ষর
+app.checks.capitalisation_note = একই শব্দ, শুধু বড়-ছোট হাতের অক্ষর আলাদা।
+app.checks.marks_note = চিহ্ন, বড়-ছোট অক্ষর আর যতিচিহ্ন একসঙ্গে; শব্দগুলো একই।
 
 # --- checks_entry ---
 app.checks_entry.bring_in_files_stray_marks_corrections = ফাইল আনুন; বাড়তি চিহ্ন, সংশোধন, সময় ও জায়গা
@@ -511,6 +550,10 @@ app.checks_tabs.work_title_differing_of_total_quotes = {work_title}: {total}ট�
 app.checks_tabs.worth_a_look_n = দেখার মতো ({n})
 app.checks_tabs.you_edited_this_quote_yourself = এই উক্তি আপনি নিজে সম্পাদনা করেছেন।
 app.checks_tabs.your_library_is_large_so_only = আপনার লাইব্রেরি বড়, তাই এগুলোর প্রথম অংশই তালিকায় আছে। এগুলোর উত্তর দিয়ে বাকিগুলোর জন্য আবার দেখুন।
+app.checks_tabs.takes_file_words = প্রতিটা উদ্ধৃতি ফাইলের শব্দ নেবে।
+app.checks_tabs.takes_file_words_edited = প্রতিটা উদ্ধৃতি ফাইলের শব্দ নেবে। আপনি নিজে বদলেছেন এমন {n}টা যেমন আছে থাকবে।
+app.checks_tabs.no_location = জায়গা নেই
+app.checks_tabs.no_time = সময় নেই
 
 # --- common ---
 app.common.ok = ঠিক আছে
@@ -549,6 +592,9 @@ app.connect.this_tippani_server_is_newer_than = সার্ভার অ্য�
 app.connect.this_tippani_server_is_older_than = সার্ভার অ্যাপের প্রয়োজনের চেয়ে পুরোনো। নতুন করুন।
 app.connect.tippani_runs_on_a_server_you = আপনার Tippani-র ঠিকানা লিখুন।
 app.connect.your_tippani_server = আপনার টিপ্পনী সার্ভার
+app.connect.connected = যুক্ত।
+app.connect.connected_version = যুক্ত (সংস্করণ {version})।
+app.connect.could_not_reach_that_address = ওই ঠিকানায় পৌঁছানো গেল না। ঠিকানাটা দেখে নিন, আর ফোন সার্ভারকে দেখতে পাচ্ছে কি না (একই ওয়াই-ফাই, বা আপনার VPN)।
 
 # --- count ---
 app.count.book_word.one = বই
@@ -591,6 +637,10 @@ app.cover_search.no_cover_found_try_the_isbn = কোনো প্রচ্ছ�
 app.cover_search.use_it = এটি ব্যবহার করুন
 app.cover_search.use_this_cover = এই প্রচ্ছদ ব্যবহার করবেন?
 app.cover_search.web_images = ওয়েবের ছবি
+app.cover_search.web = ওয়েব
+app.cover_search.over_10_mb = ছবিটা 10 MB-র বেশি।
+app.cover_search.could_not_fetch = ছবিটা আনা গেল না।
+app.cover_search.not_a_picture_address = এটা কোনও ছবির ঠিকানা নয়।
 
 # --- dashboard ---
 app.dashboard.a_few_minutes = কয়েক মিনিট, এর বেশি নয়।
@@ -683,6 +733,17 @@ app.import_service.the_server_could_not_read_that = সার্ভার ওই
 app.import_service.tippani_exports_of_books_or_the = বই বা ক্যাটালগের টিপ্পনী রপ্তানি, বা রিডেস্ট রপ্তানি।
 app.import_service.without_the_bookmarklet_import_the_saved = বুকমার্কলেট ছাড়া বদলে সংরক্ষিত কিন্ডল নোটবুকের পাতা আমদানি করুন। এতে রং থাকে।
 app.import_service.your_kindle_notes_highlights_page_colours = আপনার কিন্ডলের নোট ও হাইলাইটের পাতা। রং ও অবস্থান আসে।
+app.import_service.readest_step_1 = Readest-এ বইয়ের টীকাগুলো খুলে এক্সপোর্ট করুন।
+app.import_service.readest_step_2 = .json ফাইলটা ইমপোর্ট করুন। Readest-এর Markdown এক্সপোর্টও পড়া যায়।
+app.import_service.bookcision_step_1 = read.amazon.com/notebook-এ বইটার Notes & Highlights খুলুন।
+app.import_service.bookcision_step_2 = Bookcision বুকমার্কলেট চালান, তারপর Download → JSON, আর সেই ফাইলটা ইমপোর্ট করুন।
+app.import_service.hardcover_step_1 = আপনার জার্নালের পাতা খুলুন, যেমন hardcover.app/books/<book>/journals/@you।
+app.import_service.goodreads_step_1 = বইটার Quotes পাতা খুলুন, যেমন goodreads.com/work/quotes/<id>-<book>।
+app.import_service.imdb_step_1 = টাইটেলটার Quotes পাতা খুলুন, যেমন imdb.com/title/tt0434409/quotes।
+app.import_service.notebook_step_1 = read.amazon.com/notebook খুলে বইটা বাছুন।
+app.import_service.clippings_step_1 = USB দিয়ে Kindle লাগান।
+app.import_service.clippings_step_2 = যন্ত্রটা থেকে documents/My Clippings.txt কপি করে নিন।
+app.import_service.taking_too_long = সার্ভার বড্ড দেরি করছে। পরে দেখে নিন।
 
 # --- library ---
 app.library.add_a_book = একটি বই যোগ করুন
@@ -753,6 +814,19 @@ app.metadata_tools.what_the_web_says = ওয়েব কী বলে
 app.metadata_tools.works_updated.one = 1টা উৎস হালনাগাদ হয়েছে।
 app.metadata_tools.works_updated.other = {n}টা উৎস হালনাগাদ হয়েছে।
 app.metadata_tools.n_could_not_be = {n}টা করা গেল না: {why}
+app.metadata_tools.field_cast = অভিনয়ে
+app.metadata_tools.field_portrait = প্রতিকৃতি
+app.metadata_tools.field_about = পরিচয়
+app.metadata_tools.field_born = জন্ম
+app.metadata_tools.field_died = মৃত্যু
+app.metadata_tools.empty = (ফাঁকা)
+app.metadata_tools.entries.one = 1টা ঘর
+app.metadata_tools.entries.other = {n}টা ঘর
+app.metadata_tools.filling_in = সার্ভার যতটা পারে ভরছে। কাজের তালিকায় (অ্যাডমিন) দেখতে পাবেন।
+app.metadata_tools.gaps = ফাঁক
+app.metadata_tools.saved_twice = দুবার
+app.metadata_tools.nothing_ticked = কিছুই টিক দেওয়া নেই
+app.metadata_tools.apply_n = {n}টা লাগান
 
 # --- page_selector ---
 app.page_selector.tap_a_word_to_take_it = একটি শব্দে ট্যাপ করে নিন বা বাদ দিন। কয়েকটি শব্দের ওপর দিয়ে বাক্স টেনে সেগুলো নিন।
@@ -785,6 +859,8 @@ app.people_console.remove_what_nothing_uses = যা কেউ ব্যবহ�
 app.people_console.remove_what_nothing_uses_total = যা কেউ ব্যবহার করে না তা সরান ({total})
 app.people_console.search_names_and_spellings = নাম ও বানান খুঁজুন
 app.people_console.the_server_is_fetching_photos_and = যাদের নেই তাদের সবার ছবি ও তথ্য সার্ভার আনছে। কিছুক্ষণ লাগতে পারে।
+app.people_console.also = এ ছাড়া {names}
+app.people_console.creators = স্রষ্টা
 
 # --- people_console_actions ---
 app.people_console_actions.a_record_needs_at_least_one = একটি তথ্য-পাতায় অন্তত একটি নাম লাগে।
@@ -946,6 +1022,10 @@ app.pull_sync.the_server_answered_with_an_error = সার্ভার এক�
 app.pull_sync.the_server_asked_the_app_to = সার্ভার অ্যাপকে ধীরে চলতে বলেছে।
 app.pull_sync.the_server_no_longer_has_it = সার্ভারে এটি আর নেই।
 app.pull_sync.this_account_is_not_allowed_to = এই অ্যাকাউন্টের এটি বদলানোর অনুমতি নেই।
+app.pull_sync.words = শব্দ
+app.pull_sync.work_gone = উৎসটা আর এই ফোনে নেই।
+app.pull_sync.quote_gone = উদ্ধৃতিটা আর এই ফোনে নেই।
+app.pull_sync.refused_it = সার্ভার নিল না: {reason}।
 
 # --- quiz ---
 app.quiz.add_more_quotes_or_come_back = আরও উক্তি যোগ করুন, বা কাল আসুন।
@@ -973,6 +1053,8 @@ app.quiz.word_not_quite = ঠিক নয়
 app.quiz.word_noted = নোট করা
 app.quiz.word_recalled = মনে পড়েছে
 app.quiz.x_of_total = {total}-এর মধ্যে {x}
+app.quiz.choose_an_answer = একটা উত্তর বাছুন
+app.quiz.submit = জমা দিন
 
 # --- quote ---
 app.quote.noted_x = লেখা হয়েছে {x}
@@ -1034,6 +1116,7 @@ app.search.words_from_a_quote_a_title = উক্তির শব্দ, শি�
 
 # --- search_models ---
 app.search_models.films_and_shows = ছবি ও ধারাবাহিক
+app.search_models.everything = সবকিছু
 
 # --- server_files ---
 app.server_files.choose_a_backup_from_the_server = সার্ভার থেকে একটি ব্যাকআপ বেছে নিন
@@ -1049,6 +1132,7 @@ app.server_log.server_log = সার্ভারের লগ
 app.server_log.server_log_copied = সার্ভারের লগ কপি হয়েছে
 app.server_log.the_server_s_own_log_not = সার্ভারের নিজের লগ, এই ফোনের নয়। অ্যাপের লগ “অ্যাপের লগ”-এর নিচে।
 app.server_log.this_phone_is_not_paired_with = এই ফোন কোনো সার্ভারের সঙ্গে যুক্ত নয়।
+app.server_log.admins_only = সার্ভারের লগ শুধু অ্যাডমিন পড়তে পারেন। এই ফোন যাঁর নামে জোড়া, তিনি অ্যাডমিন নন।
 
 # --- settings ---
 app.settings.adds_what_is_only_on_this = শুধু এই ফোনে যা আছে তা যোগ করে
@@ -1186,6 +1270,11 @@ app.source_files.uploaded = আপলোড করা
 app.source_files.waiting_for_the_server_to_start = সার্ভারের শুরু করার অপেক্ষায়…
 app.source_files.which_work_is_it_for = এটি কোন রচনার জন্য?
 app.source_files.with_surroundings = {quotes}-র প্রসঙ্গ আছে
+app.source_files.attached_to = {file} এখন {title}-এর সঙ্গে যুক্ত।
+app.source_files.scan = খুঁজে দেখুন
+app.source_files.scan_again = আবার খুঁজে দেখুন
+app.source_files.attached = যুক্ত
+app.source_files.found = পাওয়া গেছে
 
 # --- source_picker ---
 app.source_picker.choose_an_ebook_or_a_subtitle = একটি ই-বই বা সাবটাইটেল ফাইল বেছে নিন
@@ -1247,6 +1336,20 @@ app.staging.you_chose_this_destination = আপনি এই গন্তব্�
 app.staging.you_have_more_than_one_title = এই নামে আপনার একাধিক রচনা আছে। ঠিকটিতে যুক্ত হয়েছে কি না দেখে নিন।
 app.staging.quotes_waiting.one = 1টা উদ্ধৃতি বাকি
 app.staging.quotes_waiting.other = {n}টা উদ্ধৃতি বাকি
+app.staging.imdb_quotes = IMDb-র উদ্ধৃতি
+app.staging.import = ইমপোর্ট
+app.staging.n_added = {n}টা যোগ হলো
+app.staging.n_enriched = {n}টায় তথ্য জুড়ল
+app.staging.n_matched = {n}টা আগে থেকে থাকা উদ্ধৃতির সঙ্গে মিলল
+app.staging.n_skipped = {n}টা বাদ গেল
+app.staging.approved = অনুমোদন হলো।
+app.staging.moved = সরানো হলো
+app.staging.saved = সেভ হলো
+app.staging.saved_n = সেভ হলো ({n})
+app.staging.said_n = {said} ({n})
+app.staging.edited = বদলানো হলো
+app.staging.shifted = সরানো হলো
+app.staging.unfavourited = প্রিয় থেকে সরানো হলো
 
 # --- stats ---
 app.stats.activity = কার্যকলাপ
@@ -1310,6 +1413,11 @@ app.tags.tag_actions = ট্যাগের কাজ
 app.tags.tag_name = ট্যাগের নাম
 app.tags.comes_off.one = 1টা উদ্ধৃতি থেকে এটা উঠে যাবে। উদ্ধৃতিটা থেকে যাবে।
 app.tags.comes_off.other = {n}টা উদ্ধৃতি থেকে এটা উঠে যাবে। উদ্ধৃতিগুলো থেকে যাবে।
+app.tags.problem_styles_on_server = {problem} রং আর ধরন সার্ভারে থাকে।
+app.tags.renamed_to = নতুন নাম #{name}।
+app.tags.merged_into = #{name}-এর সঙ্গে এক করা হলো।
+app.tags.changed_here_only = {problem} শুধু এই ফোনে বদলেছে।
+app.tags.deleted = মোছা হলো।
 
 # --- tools ---
 app.tools.delete_for_good = চিরতরে মুছুন
@@ -1321,6 +1429,7 @@ app.tools.it_cannot_be_brought_back_after = এরপর এটি আর ফি
 app.tools.the_bin_is_empty = ঝুড়ি খালি।
 app.tools.things_you_delete_are_kept_here = আপনার মোছা জিনিস এখানে {kept_days} দিন রাখা হয়।
 app.tools.with_quotes = {quotes} সহ
+app.tools.item = জিনিস
 
 # --- update_ui ---
 app.update_ui.a_newer_version_of_tippani_is = টিপ্পনীর একটি নতুন সংস্করণ তৈরি।
@@ -1343,6 +1452,9 @@ app.update_ui.there_is_no_update_to_install = ইনস্টল করার �
 app.update_ui.version_app_version = সংস্করণ {app_version}।
 app.update_ui.version_version_is_available = ভার্সন {version} পাওয়া যাচ্ছে
 app.update_ui.version_version_is_available_2 = সংস্করণ {version} পাওয়া যাচ্ছে।
+app.update_ui.not_allowed = Android এখনও টিপ্পনীকে আপডেট বসাতে দিচ্ছে না। ফোনের সেটিংসে টিপ্পনীর জন্য "Install unknown apps" চালু করে আবার চেষ্টা করুন।
+app.update_ui.rate_limited = GitHub এই নেটওয়ার্ক থেকে অনুরোধ আটকে রাখছে। খানিক পরে আবার চেষ্টা করুন।
+app.update_ui.bad_reply = GitHub উত্তর দিল, কিন্তু অ্যাপ সেটা বুঝতে পারল না।
 
 # --- voice ---
 app.voice.correct_anything_it_got_wrong = যা ভুল পড়েছে ঠিক করুন।
@@ -1353,6 +1465,11 @@ app.voice.start_speaking = বলতে শুরু করুন
 app.voice.the_words_as_heard = শোনা শব্দগুলো
 app.voice.this_phone_could_not_listen_allow = এই ফোন শুনতে পারেনি। টিপ্পনীর জন্য মাইক্রোফোনের অনুমতি দিন, আর একটি কথন-সেবা ইনস্টল আছে কি না দেখুন।
 app.voice.tippani_keeps_no_recording_your_phone = টিপ্পনী কোনো রেকর্ডিং রাখে না। শোনার কাজ আপনার ফোনের স্পিচ সেবা করে, আর কিছু ফোনে সেই সেবা অডিও Google-কে পাঠায়।
+app.voice.lang_en_in = ইংরেজি (ভারত)
+app.voice.lang_en_us = ইংরেজি (আমেরিকা)
+app.voice.lang_en_gb = ইংরেজি (ব্রিটেন)
+app.voice.lang_hi_in = হিন্দি
+app.voice.lang_bn_in = বাংলা
 
 # --- work ---
 app.work.add_a_quote = উক্তি যোগ করুন
@@ -1483,6 +1600,9 @@ app.devices.could_not_unpair_every_device = ডিভাইসগুলো ব�
 app.admin_jobs.stop_your_jobs = আপনার কাজগুলো থামাবেন?
 app.admin_jobs.your_running_job_and_every_waiting = আপনার চলমান কাজ আর আপনার অপেক্ষায় থাকা প্রতিটি কাজ থামানো হবে।
 app.admin_jobs.stop_your_jobs_2 = আপনার কাজগুলো থামান
+app.admin_jobs.state_now = এখন {state}
+app.admin_jobs.last_state = শেষবার: {state}
+app.admin_jobs.last_state_on = শেষবার: {day}-এ {state}
 app.materials.title = উপকরণ
 app.materials.sub = অ্যাপ কী দিয়ে তৈরি, আর আলো কীভাবে ধরে
 app.materials.each_surface = প্রতিটা তল
@@ -2087,6 +2207,7 @@ app.quote.more = আরও
 app.quote.from = উৎস
 app.quote_context.around_it = উৎস ফাইল থেকে এর চারপাশের লেখা
 app.quote.delete_this = এই উদ্ধৃতি মুছুন
+app.quote.no_voice_for = এই ফোনে "{language}"-এর কোনও কণ্ঠ নেই।
 app.share.portrait_backdrop = প্রতিকৃতির পটভূমি
 app.share.swap_sides = দিক বদল
 app.share.png_size = PNG · {w} × {h}
@@ -2417,6 +2538,8 @@ app.settings.keep_all_offline = প্রতিটি প্রচ্ছদ ও 
 app.settings.keep_all_offline_note = পরের সিঙ্কেই পূর্ণ আকারের প্রচ্ছদ ও প্রতিটি রচনার বিবরণ সংরক্ষিত হয়, ফলে সার্ভার ছাড়াই শেলফ ও রচনার পাতা পড়া যায়। বন্ধ থাকলে শেলফ-মাপের প্রচ্ছদ কয়েক ডজন করে সংরক্ষিত হয়।
 app.settings.waiting_for_you.one = 1টা আপনার জন্য বাকি
 app.settings.waiting_for_you.other = {n}টা আপনার জন্য বাকি
+app.settings.server = সার্ভার
+app.settings.automatic = নিজে থেকে
 
 # --- problem: how a screen says something could not be done, with the server's own words behind it ---
 app.problem.details = বিস্তারিত
@@ -2437,6 +2560,8 @@ app.date.weekday.7 = রবিবার
 app.admin_users.admin = অ্যাডমিন
 app.admin_users.you = আপনি
 app.admin_users.joined = যোগ দিয়েছেন {date}
+app.admin_users.is_added = {name} যোগ হলেন। প্রথমবার ঢোকার সময় নিজের পাসওয়ার্ড বেছে নেবেন।
+app.admin_users.no_longer_admin = {username} আর সার্ভার বদলাতে পারবেন না।
 app.devices.not_used_yet = এখনও ব্যবহার হয়নি।
 
 # --- lang: a language's name, by its ISO 639-1 code (lib/text/language_names.dart) ---
@@ -2488,3 +2613,23 @@ app.dictionary.pos.pron = সর্বনাম
 app.dictionary.pos.propn = নামবাচক বিশেষ্য
 app.dictionary.pos.suffix = প্রত্যয়
 app.dictionary.pos.verb = ক্রিয়া
+
+# --- markdown_import ---
+app.markdown_import.readest_export = এটা Readest-এর এক্সপোর্ট বলে মনে হচ্ছে। সার্ভারের ইমপোর্টার দিয়ে ইমপোর্ট করুন (সেটিংস → লাইব্রেরি → ইমপোর্ট ও যাচাই)।
+app.markdown_import.not_tippani = এটা টিপ্পনীর Markdown নয়: শুরুতে বই বা সিনেমার নাম লেখা একটা "---" অংশ থাকার কথা।
+app.markdown_import.empty = ফাইলটা ফাঁকা।
+
+# --- metadata ---
+app.metadata.source = সূত্রের লিংক
+
+# --- speaker ---
+app.speaker.quality_very_high = খুব ভালো মান
+app.speaker.quality_high = ভালো মান
+app.speaker.quality_low = কম মান
+app.speaker.quality_very_low = খুব কম মান
+app.speaker.quality_normal = সাধারণ মান
+app.speaker.online = অনলাইন
+app.speaker.on_this_phone = এই ফোনে
+
+# --- server_call ---
+app.server_call.unexpected = সার্ভার অপ্রত্যাশিত কিছু পাঠাল।

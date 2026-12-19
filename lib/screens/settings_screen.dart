@@ -283,7 +283,13 @@ class SettingsScreen extends StatelessWidget {
       leading: problem
           ? Icon(Ti.alertTriangle, color: red)
           : const Icon(Ti.server),
-      title: Text(url == null ? 'Connect to your server' : 'Server'),
+      title: Text(
+        context.tr(
+          url == null
+              ? 'app.home.connect_to_your_server'
+              : 'app.settings.server',
+        ),
+      ),
       subtitle: url == null
           ? Text(context.tr('app.home.not_connected_to_a_server_yet'))
           : Text.rich(
@@ -424,7 +430,7 @@ class SettingsScreen extends StatelessWidget {
                             ? context.tr('app.settings.automatic_up_to_date')
                             : context.tr('app.settings.automatic_sync_is_off'))
                       : (auto.enabled
-                            ? 'Automatic'
+                            ? context.tr('app.settings.automatic')
                             : context.tr('app.settings.automatic_sync_is_off')),
                 ),
                 trailing: const Icon(Ti.chevronRight),

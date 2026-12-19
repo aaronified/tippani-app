@@ -789,8 +789,8 @@ class ServerAnthologies implements AnthologyService {
 
   Future<T> _call<T>(Future<T> Function(ApiClient c) run) async {
     if (!available) {
-      throw const AnthologyException(
-        'This phone is not paired with a server.',
+      throw AnthologyException(
+        tx('app.anthologies.not_paired'),
         unreachable: true,
       );
     }
@@ -835,7 +835,7 @@ class ServerAnthologies implements AnthologyService {
 
   Map<String, Object?> _map(Object? v) => v is Map
       ? Map<String, Object?>.from(v)
-      : throw const AnthologyException('The server sent something unexpected.');
+      : throw AnthologyException(tx('app.server_call.unexpected'));
 
   @override
   Future<List<Anthology>> list() => _call((c) async {

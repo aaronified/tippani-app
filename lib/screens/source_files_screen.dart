@@ -397,7 +397,13 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
       ),
     );
     if (ok && mounted) {
-      _say(context, '${f.name} is attached to ${chosen.work.title}.');
+      _say(
+        context,
+        context.tr('app.source_files.attached_to', {
+          'file': f.name,
+          'title': chosen.work.title,
+        }),
+      );
       await _read();
       _tabs.animateTo(0);
     }
@@ -588,7 +594,13 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                 FilledButton.icon(
                   onPressed: _scan.live ? null : _startScan,
                   icon: const Icon(Ti.search),
-                  label: Text(_scan.state == 'none' ? 'Scan' : 'Scan again'),
+                  label: Text(
+                    context.tr(
+                      _scan.state == 'none'
+                          ? 'app.source_files.scan'
+                          : 'app.source_files.scan_again',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -764,14 +776,14 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
           tabs: [
             Tab(
               text: attached == null
-                  ? 'Attached'
+                  ? context.tr('app.source_files.attached')
                   : context.tr('app.source_files.attached_n_2', {
                       'n': attached.length,
                     }),
             ),
             Tab(
               text: _found.isEmpty
-                  ? 'Found'
+                  ? context.tr('app.source_files.found')
                   : context.tr('app.source_files.found_n', {
                       'n': _found.length,
                     }),

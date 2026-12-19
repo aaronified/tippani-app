@@ -27,7 +27,7 @@ String _stateWords(String s) => switch (s) {
   'needed' => tx('app.admin_sources.needs_a_key'),
   'optional' => tx('app.admin_sources.works_without_a_key'),
   'builtin' => tx('app.admin_sources.built_in'),
-  'ok' => 'Working',
+  'ok' => tx('app.admin_sources.working'),
   _ => s,
 };
 
@@ -38,11 +38,11 @@ class _KeyField {
 }
 
 final _keyFields = [
-  _KeyField('tmdb_key', 'TMDB key', 'tmdb'),
-  _KeyField('tvdb_key', 'TheTVDB key', 'tvdb'),
-  _KeyField('tvdb_pin', 'TheTVDB PIN', 'tvdb'),
-  _KeyField('igdb_client_id', 'IGDB client id', 'igdb'),
-  _KeyField('igdb_secret', 'IGDB secret', 'igdb'),
+  _KeyField('tmdb_key', 'app.admin_sources.tmdb_key', 'tmdb'),
+  _KeyField('tvdb_key', 'app.admin_sources.tvdb_key', 'tvdb'),
+  _KeyField('tvdb_pin', 'app.admin_sources.tvdb_pin', 'tvdb'),
+  _KeyField('igdb_client_id', 'app.admin_sources.igdb_client_id', 'igdb'),
+  _KeyField('igdb_secret', 'app.admin_sources.igdb_secret', 'igdb'),
   _KeyField(
     'google_books_key',
     tx('app.admin_sources.google_books_key'),
@@ -114,7 +114,7 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
       title: context.tr(f.label),
       label: f.secret
           ? context.tr('app.admin_sources.new_value_kept_secret')
-          : 'Value',
+          : context.tr('app.admin_sources.value'),
       secret: f.secret,
       initial: f.secret ? '' : (_keys?.text(f.field) ?? ''),
       yes: context.tr('common.action.save.label'),
@@ -126,7 +126,9 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
     if (ok && mounted) {
       say(
         context,
-        v.trim().isEmpty ? 'Cleared' : context.tr('settings.keys.saved.tip'),
+        v.trim().isEmpty
+            ? context.tr('app.admin_sources.cleared')
+            : context.tr('settings.keys.saved.tip'),
       );
       await _read(live: true);
     }

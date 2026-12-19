@@ -94,7 +94,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
       setState(() {
         _loading = false;
         _problem = switch (e.failure) {
-          ApiFailure.forbidden => "Only an admin can read the server's log. This phone is paired as someone who is not one.",
+          ApiFailure.forbidden => context.tr('app.server_log.admins_only'),
           ApiFailure.unauthorised => context.tr(
             'app.board_service.the_server_no_longer_accepts_this',
           ),

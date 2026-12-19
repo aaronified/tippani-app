@@ -367,10 +367,19 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
           title: Text(commonJobName(j.id)),
           subtitle: Text(
             j.current != null
-                ? '${_stateName(j.current!.state)} now'
+                ? context.tr('app.admin_jobs.state_now', {
+                    'state': _stateName(j.current!.state),
+                  })
                 : last == null
                 ? context.tr('app.admin_jobs.not_run_in_the_last_thirty')
-                : 'Last: ${_stateName(last.state)}${last.finishedAt == null ? '' : ' on ${_day(last.finishedAt!)}'}',
+                : last.finishedAt == null
+                ? context.tr('app.admin_jobs.last_state', {
+                    'state': _stateName(last.state),
+                  })
+                : context.tr('app.admin_jobs.last_state_on', {
+                    'state': _stateName(last.state),
+                    'day': _day(last.finishedAt!),
+                  }),
           ),
           trailing: j.current != null
               ? const SizedBox(

@@ -330,7 +330,10 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           subtitle: Text(
             [
               if (sub.isNotEmpty) sub,
-              if (spellings.isNotEmpty) 'also ${spellings.take(3).join(', ')}',
+              if (spellings.isNotEmpty)
+                context.tr('app.people_console.also', {
+                  'names': spellings.take(3).join(', '),
+                }),
             ].join('\n'),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -547,7 +550,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'actor' => context.tr('stats.breakdown.actors.label'),
     'director' => context.tr('stats.breakdown.directors.label'),
     'speaker' => context.tr('stats.breakdown.speakers.label'),
-    'creator' => 'Creators',
+    'creator' => context.tr('app.people_console.creators'),
     _ => k.isEmpty ? k : '${k[0].toUpperCase()}${k.substring(1)}',
   };
 
