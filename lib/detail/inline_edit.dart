@@ -18,6 +18,8 @@ class KeepOpen implements Exception {
 /// Tall enough for the tick and cross, so the pencil they replace takes the same room and nothing below moves.
 const double _keyHeight = 40;
 
+const int _foldedLines = 8;
+
 /// The pair that ends an edit: a tick that confirms and a cross that discards.
 ///
 /// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
@@ -177,6 +179,7 @@ class _InlineTextState extends State<InlineText> {
   final _focus = FocusNode();
   bool _editing = false;
   bool _busy = false;
+  bool _unfolded = false;
 
   @override
   void didUpdateWidget(InlineText old) {
@@ -220,6 +223,46 @@ class _InlineTextState extends State<InlineText> {
         });
       }
     }
+  }
+
+  /// A long note, description or About is read a few lines at a time on a page that has more below it: past
+  /// [_foldedLines] lines it folds, with Show more, so what follows the field is not pushed out of reach.
+  Widget _fold(
+    BuildContext context,
+    TextStyle style,
+    Widget Function(int? maxLines) view,
+  ) {
+    if (!widget.multiline || !widget.stacked || widget.value.trim().isEmpty) {
+      return view(null);
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final words = widget.rich ? plainText(widget.value) : widget.value;
+        final measure = TextPainter(
+          text: TextSpan(text: words, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: _foldedLines,
+        )..layout(maxWidth: box.maxWidth);
+        final long = measure.didExceedMaxLines;
+        measure.dispose();
+        if (!long) return view(null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            view(_unfolded ? null : _foldedLines),
+            TextButton(
+              onPressed: () => setState(() => _unfolded = !_unfolded),
+              child: Text(
+                _unfolded
+                    ? context.tr('common.action.show-less.label')
+                    : context.tr('context.more'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -271,37 +314,45 @@ class _InlineTextState extends State<InlineText> {
               ),
             ),
           )
-        : Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: widget.rich && !empty
-                ? RichDescription(
-                    widget.value,
-                    style: style,
-                    textAlign: widget.stacked || !widget.showLabel
-                        ? TextAlign.start
-                        : TextAlign.end,
-                  )
-                : Text(
-                    textAlign: widget.stacked || !widget.showLabel
-                        ? TextAlign.start
-                        : TextAlign.end,
-                    empty
-                        ? (widget.placeholder ??
-                              context.tr('app.detail.not_said'))
-                        : widget.quoted
-                        ? '“${widget.value}”'
-                        : widget.value,
-                    strutStyle: StrutStyle.fromTextStyle(
-                      style,
-                      forceStrutHeight: true,
+        : _fold(
+            context,
+            style,
+            (maxLines) => Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: widget.rich && !empty
+                  ? RichDescription(
+                      widget.value,
+                      style: style,
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                      textAlign: widget.stacked || !widget.showLabel
+                          ? TextAlign.start
+                          : TextAlign.end,
+                    )
+                  : Text(
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                      textAlign: widget.stacked || !widget.showLabel
+                          ? TextAlign.start
+                          : TextAlign.end,
+                      empty
+                          ? (widget.placeholder ??
+                                context.tr('app.detail.not_said'))
+                          : widget.quoted
+                          ? '“${widget.value}”'
+                          : widget.value,
+                      strutStyle: StrutStyle.fromTextStyle(
+                        style,
+                        forceStrutHeight: true,
+                      ),
+                      style: empty
+                          ? style.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontStyle: FontStyle.italic,
+                            )
+                          : style,
                     ),
-                    style: empty
-                        ? style.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          )
-                        : style,
-                  ),
+            ),
           );
     final shown = _editing && widget.quoted
         ? Row(
