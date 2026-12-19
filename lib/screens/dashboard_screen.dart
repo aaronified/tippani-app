@@ -546,34 +546,39 @@ class _DashboardScreenState extends State<DashboardScreen>
         bookQuotes += n.quotes;
       }
     }
+    // the two tiles are one height, so a label that wraps in one (large text, a narrow phone) does not leave the
+    // other shorter and lower
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: _tile(
-              context,
-              icon: Ti.notebook,
-              big: '$books',
-              label: books == 1
-                  ? context.tr('app.count.book_word.one')
-                  : context.tr('app.count.book_word.other'),
-              small: countWords('quote', bookQuotes),
-              onTap: widget.onOpenLibrary,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _tile(
+                context,
+                icon: Ti.notebook,
+                big: '$books',
+                label: books == 1
+                    ? context.tr('app.count.book_word.one')
+                    : context.tr('app.count.book_word.other'),
+                small: countWords('quote', bookQuotes),
+                onTap: widget.onOpenLibrary,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _tile(
-              context,
-              icon: Ti.movie,
-              big: '$titles',
-              label: titles == 1 ? 'title' : 'titles',
-              small: '$screenQuotes ${screenQuotes == 1 ? 'line' : 'lines'}',
-              onTap: widget.onOpenCatalogue,
+            const SizedBox(width: 12),
+            Expanded(
+              child: _tile(
+                context,
+                icon: Ti.movie,
+                big: '$titles',
+                label: titles == 1 ? 'title' : 'titles',
+                small: '$screenQuotes ${screenQuotes == 1 ? 'line' : 'lines'}',
+                onTap: widget.onOpenCatalogue,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
