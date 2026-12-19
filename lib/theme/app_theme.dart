@@ -184,14 +184,20 @@ ThemeData buildTheme(
       extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        elevation: raised,
-        shadowColor: shadow,
-        iconSize: IconSizes.dense,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      ),
+      style:
+          FilledButton.styleFrom(
+            shadowColor: shadow,
+            iconSize: IconSizes.dense,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ).copyWith(
+            // A button that cannot be pressed lies flat: its fill is a see-through tint, so a shadow under it
+            // shows through as a cold grey slab with a blurred rim (Say a quote's Use this text, in light).
+            elevation: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? 0 : raised,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
