@@ -10,6 +10,7 @@ import 'package:tippani/imports/import_picker.dart';
 import 'package:tippani/imports/import_service.dart';
 import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/screens/staging_screen.dart';
+import 'package:tippani/widgets/edge_fade_row.dart';
 
 import '../support/fake_checks.dart';
 import '../support/memory_library.dart';
@@ -197,6 +198,63 @@ void main() {
       expect(find.widgetWithText(Badge, '4'), findsOneWidget);
       expect(find.widgetWithText(Badge, '7'), findsOneWidget);
     });
+
+    // Knows the app's `EdgeMask`, whose flag says the far edge fades: a picture of tabs cut at the screen's edge and
+    // of tabs that happen to end there look alike, so the fade itself is what is measured.
+    testWidgets(
+      'on a phone the tabs that do not fit fade at the edge they continue past',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final checks = FakeChecks()
+          ..count = const CheckCounts(
+            strayMarks: 1000,
+            corrections: 3,
+            locators: 7,
+          );
+        await _open(
+          tester,
+          imports: FakeImports()..staging = _queue(),
+          checks: checks,
+          library: MemoryLibrary(),
+        );
+        await tester.pumpAndSettle();
+        final strip = find.ancestor(
+          of: find.byType(TabBar),
+          matching: find.byType(EdgeMask),
+        );
+        expect(strip, findsOneWidget);
+        expect(tester.widget<EdgeMask>(strip).after, isTrue);
+      },
+    );
+
+    testWidgets(
+      'the waiting-imports banner stands apart from the card under it',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _open(
+          tester,
+          imports: FakeImports()..staging = _queue(),
+          checks: FakeChecks(),
+        );
+        Rect card(String words) => tester.getRect(
+          find
+              .ancestor(of: find.text(words), matching: find.byType(Card))
+              .first,
+        );
+        final banner = card(
+          '2 imported quotes are waiting for you to okay them',
+        );
+
+        final import = card('Import a file');
+        final help = card('How to get a file from…');
+        expect(import.top - banner.bottom, greaterThan(0));
+        expect(import.top - banner.bottom, help.top - import.bottom);
+      },
+    );
 
     testWidgets('with no server only the local Markdown import is offered', (
       tester,
