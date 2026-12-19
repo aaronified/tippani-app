@@ -9,6 +9,7 @@ import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/screens/admin_jobs_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/tabler.dart';
 
 import 'support/server_link.dart';
 import 'support/fake_server.dart';
@@ -393,4 +394,55 @@ void main() {
       expect(find.text('Run the server'), findsOneWidget);
     },
   );
+
+  group('the Server row says a failure as a failure', () {
+    Color? colourOf(WidgetTester tester, String words) {
+      // the Server row's own words, not the toast that may say the same over the screen
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().contains(words),
+          ),
+        ),
+      );
+      Color? found;
+      rich.text.visitChildren((span) {
+        if (span is TextSpan && (span.text ?? '').contains(words)) {
+          found = span.style?.color;
+          return false;
+        }
+        return true;
+      });
+      return found;
+    }
+
+    testWidgets('a server that cannot be reached wears the warning mark and '
+        'the danger colour, not the healthy line\'s', (tester) async {
+      final (c, server) = await open(tester, url: 'https://q.example.org');
+      expect(find.byIcon(Ti.server), findsOneWidget);
+      server.unreachable = true;
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+      final red = Theme.of(tester.element(find.text('Check again')))
+          .colorScheme
+          .error;
+      expect(find.byIcon(Ti.server), findsNothing);
+      expect(tester.widget<Icon>(find.byIcon(Ti.alertTriangle)).color, red);
+      expect(colourOf(tester, 'Could not reach that address'), red);
+    });
+
+    testWidgets('a server that answers but turns the reads down does not say '
+        'only "Connected"', (tester) async {
+      final (c, _) = await open(tester, url: 'https://q.example.org');
+      c.offline.markRefused(DateTime.utc(2026, 11, 13), 'broken');
+      await tester.pump();
+      await tester.pump();
+      final red = Theme.of(tester.element(find.text('Check again')))
+          .colorScheme
+          .error;
+      expect(colourOf(tester, 'did not accept the refresh: broken'), red);
+      expect(tester.widget<Icon>(find.byIcon(Ti.alertTriangle)).color, red);
+    });
+  });
 }

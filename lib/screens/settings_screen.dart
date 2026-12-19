@@ -40,6 +40,7 @@ import '../harness/update_controller.dart';
 import '../harness/update_ui.dart';
 import '../harness/version.dart';
 import 'connect_screen.dart';
+import 'server_link.dart' show serverLinkWords;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -219,20 +220,14 @@ class SettingsScreen extends StatelessWidget {
 
   /// The connection, which stays on the first screen: the server, whether it answers, and pairing.
   List<Widget> _connection(BuildContext context, String? url) => [
-    ListTile(
-      leading: const Icon(Ti.server),
-      title: Text(url == null ? 'Connect to your server' : 'Server'),
-      subtitle: Text(
-        url == null
-            ? context.tr('app.home.not_connected_to_a_server_yet')
-            : '$url\n${serverStatusLine(controller)}',
-      ),
-      // not isThreeLine: that pins the icon to the first line, off the centre of the three it sits beside
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ConnectScreen(controller: controller),
-        ),
-      ),
+    ListenableBuilder(
+      // the reads' own state too: a server that answers "what are you" but refuses every read is not "connected" to
+      // the reader, and the card says so rather than only the mark in a bar
+      listenable: Listenable.merge([
+        controller.offline.servedFrom,
+        controller.offline.refusal,
+      ]),
+      builder: (context, _) => _serverRow(context, url),
     ),
     if (controller.revoked)
       ListTile(
@@ -269,6 +264,50 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
   ];
+
+  /// The Server row: the address and how the server is. A failure (the server does not answer, is too old or too new,
+  /// refused the question, or turns the reads down while the phone shows its copy) wears the danger colour and the
+  /// warning mark, so it cannot be read as the healthy line it replaces.
+  Widget _serverRow(BuildContext context, String? url) {
+    final red = Theme.of(context).colorScheme.error;
+    final check = controller.check;
+    final failed =
+        url != null && !controller.checking && check != null && !check.usable;
+    final reads = url == null || failed
+        ? null
+        : serverLinkWords(context, controller.offline);
+    final problem = failed || reads != null;
+    return ListTile(
+      leading: problem
+          ? Icon(Ti.alertTriangle, color: red)
+          : const Icon(Ti.server),
+      title: Text(url == null ? 'Connect to your server' : 'Server'),
+      subtitle: url == null
+          ? Text(context.tr('app.home.not_connected_to_a_server_yet'))
+          : Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$url\n'),
+                  TextSpan(
+                    text: serverStatusLine(controller),
+                    style: failed ? TextStyle(color: red) : null,
+                  ),
+                  if (reads != null)
+                    TextSpan(
+                      text: '\n$reads',
+                      style: TextStyle(color: red),
+                    ),
+                ],
+              ),
+            ),
+      // not isThreeLine: that pins the icon to the first line, off the centre of the three it sits beside
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ConnectScreen(controller: controller),
+        ),
+      ),
+    );
+  }
 
   /// Servers and sync, one page (ADR-0079): the servers this phone talks to through the Tippani server (Audiobookshelf,
   /// Grimmory and the speech models), then what keeps the phone and the Tippani server alike. The Tippani server itself is
