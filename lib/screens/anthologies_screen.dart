@@ -15,6 +15,7 @@ import 'anthology_tools.dart';
 import 'quiz_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
+import '../theme/app_theme.dart' show quoteStyle;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -838,7 +839,8 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                         context.tr('app.anthologies.trim', {
                           'trim': e.quote.trim(),
                         }),
-                        style: theme.textTheme.titleMedium,
+                        // a passage is a quote, and reads in the face every quote in the app reads in
+                        style: quoteStyle(context, language: e.language),
                       ),
                       if (eff('context') && e.contextAfter.trim().isNotEmpty)
                         quiet(e.contextAfter.trim(), italic: true),

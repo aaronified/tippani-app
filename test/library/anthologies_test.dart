@@ -170,6 +170,18 @@ void main() {
       },
     );
 
+    testWidgets('a passage reads in the serif every quote reads in, not in '
+        'bold sans', (tester) async {
+      final a = service.seed('Openings');
+      service.put(a.id, entry('Call me Ishmael.'));
+      await openList(tester);
+      await tester.tap(find.text('Openings'));
+      await tester.pumpAndSettle();
+      final style = tester.widget<Text>(find.text('“Call me Ishmael.”')).style!;
+      expect(style.fontFamily, 'SourceSerif4');
+      expect(style.fontWeight, FontWeight.w400);
+    });
+
     testWidgets('opening one shows its passages; sharing sends the text', (
       tester,
     ) async {
