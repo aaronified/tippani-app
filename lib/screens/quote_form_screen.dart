@@ -42,7 +42,12 @@ Color quoteColour(String name) {
 /// What a colour is called: the name the reader gave it in Settings, or its own.
 String quoteColourName(String token) {
   final own = PrefsEffects.current.colourName(token);
-  return own.isNotEmpty ? own : token;
+  if (own.isNotEmpty) return own;
+  // an account that never named a colour holds no name: the web's own word for the slot, never the stored token
+  // ("yellow"), which is a key and not a word
+  final slot = token == quoteColors.first ? 'unset' : token;
+  final word = tx('vocab.category.$slot.label');
+  return word == 'vocab.category.$slot.label' ? token : word;
 }
 
 /// Adds a quote, or changes one. Pops `true` when something was saved or deleted.

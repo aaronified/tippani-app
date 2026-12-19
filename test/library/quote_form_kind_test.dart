@@ -108,4 +108,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(await seed.quotes(), isEmpty);
   });
+
+  testWidgets('a colour nobody renamed is offered by its name, not by the word '
+      'the app stores for it', (tester) async {
+    await open(tester);
+    for (final (key, name) in [
+      ('yellow', 'Default'),
+      ('blue', 'Fact'),
+      ('purple', 'Meta'),
+    ]) {
+      final chip = find.byKey(ValueKey('colour-$key'));
+      await tester.ensureVisible(chip);
+      expect(
+        find.descendant(of: chip, matching: find.text(name)),
+        findsOneWidget,
+        reason: key,
+      );
+      expect(find.descendant(of: chip, matching: find.text(key)), findsNothing);
+    }
+  });
 }

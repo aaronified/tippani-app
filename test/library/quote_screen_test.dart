@@ -343,7 +343,8 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Edit Colour'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('pink'));
+      // a colour nobody renamed is offered by its category's name, not its slot
+      await tester.tap(find.text('Disagreed'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Save Colour'));
       await tester.pumpAndSettle();
