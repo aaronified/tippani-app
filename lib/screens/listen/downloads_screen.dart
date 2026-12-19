@@ -91,38 +91,44 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     ),
                   ),
                 )
-              : Column(
+              : ListView(
+                  padding: EdgeInsets.only(
+                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          for (final d in list)
-                            DownloadTile(
-                              kit: kit,
-                              item: d,
-                              onOpen: () => _open(d),
-                            ),
-                          ...bookFileRows(context, files, flying),
-                        ],
-                      ),
-                    ),
-                    SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          context.tr('app.listen.dl_total', {
-                            'size': bytesLabel(total),
-                          }),
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                      ),
-                    ),
+                    DownloadsTotal(bytes: total),
+                    for (final d in list)
+                      DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
+                    ...bookFileRows(context, files, flying),
                   ],
                 ),
         );
       },
     ),
   );
+}
+
+/// What the downloads take on this phone, on a line of its own at the head of the list. Shared by this screen and the
+/// Downloads tab, which had it at the foot here and squeezed beside a group's name there.
+class DownloadsTotal extends StatelessWidget {
+  const DownloadsTotal({super.key, required this.bytes});
+
+  final int bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Text(
+        context.tr('app.listen.dl_total', {'size': bytesLabel(bytes)}),
+        key: const ValueKey('downloads-total'),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
 }
 
 /// One downloaded audiobook: its poster, title, credit, size or progress, and a way to stop it or delete it. Shared by
@@ -160,6 +166,9 @@ class DownloadTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           Text(
+            style: item.problem != null && !item.isDone
+                ? TextStyle(color: Theme.of(context).colorScheme.error)
+                : null,
             item.isDone
                 ? context.tr('app.listen.dl_tracks_size', {
                     'n': item.tracks,
@@ -167,6 +176,8 @@ class DownloadTile extends StatelessWidget {
                   })
                 : item.problem != null
                 ? context.tr(downloadProblemToken(item.problem!))
+                : item.stage == DownloadStage.queued
+                ? context.tr('app.listen.dl_queued')
                 : item.stage == DownloadStage.downloading &&
                       item.bytesPerSecond > 0
                 ? context.tr('app.listen.dl_progress_rate', {
@@ -180,8 +191,14 @@ class DownloadTile extends StatelessWidget {
           if (item.isActive)
             Padding(
               padding: const EdgeInsets.only(top: 4),
+              // one style: a bar that moves on its own while nothing is known (waiting, or the size not yet sent), and
+              // the share done once it is
               child: LinearProgressIndicator(
-                value: item.fraction == 0 ? null : item.fraction,
+                value:
+                    item.stage == DownloadStage.downloading &&
+                        item.bytesTotal > 0
+                    ? item.fraction
+                    : null,
               ),
             ),
         ],
@@ -189,7 +206,8 @@ class DownloadTile extends StatelessWidget {
       trailing: item.isActive
           ? IconButton(
               tooltip: context.tr('app.listen.dl_cancel'),
-              icon: Icon(Ti.x, color: dangerColor(context)),
+              // stopping a download loses nothing kept: a plain cross; deleting one that finished is the red trash
+              icon: const Icon(Ti.x),
               onPressed: () => stopDownloadAsking(context, kit, item),
             )
           : IconButton(

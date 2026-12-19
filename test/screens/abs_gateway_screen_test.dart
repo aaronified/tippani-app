@@ -447,14 +447,20 @@ void main() {
     expect(server.seen, isEmpty);
   });
 
-  testWidgets('a server that cannot read the connection shows its words and '
-      'can try again', (t) async {
+  testWidgets('a server that cannot read the connection says so in a plain '
+      'sentence, keeps its own words behind Details, and can try again', (
+    t,
+  ) async {
     server.refuse['GET /integrations/abs'] = (
       502,
-      'Audiobookshelf refused the connection.',
+      'no such route: GET /integrations/abs',
     );
     await show(t);
-    expect(find.text('Audiobookshelf refused the connection.'), findsOneWidget);
+    expect(find.text('Could not read the connection.'), findsOneWidget);
+    expect(find.textContaining('no such route'), findsNothing);
+    await t.tap(find.text('Details'));
+    await t.pumpAndSettle();
+    expect(find.text('no such route: GET /integrations/abs'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();

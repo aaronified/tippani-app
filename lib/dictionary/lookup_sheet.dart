@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'dictionary_service.dart';
 import 'entry.dart';
@@ -226,7 +227,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
               ),
               if (e.partOfSpeech.isNotEmpty)
                 Chip(
-                  label: Text(e.partOfSpeech),
+                  label: Text(partOfSpeechName(e.partOfSpeech)),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                 ),
@@ -308,7 +309,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                e.etymology,
+                readableNote(e.etymology),
                 style: text.bodySmall?.copyWith(color: scheme.outline),
               ),
             ),
@@ -511,4 +512,17 @@ class _DictionarySheetState extends State<DictionarySheet> {
       ],
     );
   }
+}
+
+/// A dictionary's note as a person reads it: Wiktionary writes a note of several parts as a wiki list ("* As an English
+/// surname ... * As a French surname ..."), and its asterisks are markup, not words. Each part goes on its own line
+/// behind a bullet; a note with one part loses its asterisk.
+String readableNote(String note) {
+  final parts = note
+      .split(RegExp(r'(?:^|\s)\*+\s+'))
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.length < 2) return parts.isEmpty ? note.trim() : parts.single;
+  return parts.map((p) => '• $p').join('\n');
 }

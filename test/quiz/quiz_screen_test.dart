@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/quiz_screen.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/fake_quiz.dart';
 
@@ -84,6 +85,74 @@ void main() {
       expect(find.text('Finish'), findsOneWidget);
     },
   );
+
+  testWidgets('a long quote scrolls inside its card and leaves the answers on '
+      'the screen', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final long = QuizCard(
+      kind: 'book',
+      id: 7,
+      direction: 'source',
+      quote: 'It was a bright cold day in April. ' * 40,
+      title: 'Walden',
+      options: const ['Walden', 'Moby-Dick', 'Emma'],
+      answer: 0,
+    );
+    final quiz = FakeQuiz(deck: QuizDeck(items: [long]));
+    await _open(tester, quiz, QuizMode.daily);
+    for (final option in ['Walden', 'Moby-Dick', 'Emma']) {
+      expect(
+        tester.getRect(find.text(option)).bottom,
+        lessThan(860 - 80),
+        reason: '$option is below the fold',
+      );
+    }
+    // the rest of the quote is still there, a scroll away inside the card
+    await tester.drag(
+      find.textContaining('bright cold day'),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Emma')).bottom, lessThan(860));
+  });
+
+  for (final b in Brightness.values) {
+    testWidgets('after a wrong answer the right one is green and the wrong '
+        'one red, in $b', (tester) async {
+      final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(
+            ColorScheme.fromSeed(
+              seedColor: const Color(0xFFB4482D),
+              brightness: b,
+            ),
+          ),
+          home: QuizScreen(service: quiz, mode: QuizMode.daily),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Emma'));
+      await tester.pump();
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      double hue(String option) => HSLColor.fromColor(
+        tester
+            .widget<Material>(
+              find
+                  .ancestor(
+                    of: find.text(option).first,
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .color!,
+      ).hue;
+      expect(hue('Walden'), inInclusiveRange(80, 170), reason: 'right');
+      expect(hue('Emma'), isNot(inInclusiveRange(60, 190)), reason: 'wrong');
+    });
+  }
 
   testWidgets('the right choice is sent as got', (tester) async {
     final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));

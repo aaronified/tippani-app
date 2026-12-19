@@ -317,9 +317,14 @@ void main() {
     await leave(t);
   });
 
-  testWidgets('an unreadable list says so and can be tried again', (t) async {
+  testWidgets('an unreadable list says so in a plain sentence, keeps the '
+      'server\'s words behind Details, and can be tried again', (t) async {
     server.refuse['GET /models/speech'] = (500, 'The server is busy.');
     await show(t);
+    expect(find.text('Could not read the speech models.'), findsOneWidget);
+    expect(find.text('The server is busy.'), findsNothing);
+    await t.tap(find.text('Details'));
+    await t.pumpAndSettle();
     expect(find.text('The server is busy.'), findsOneWidget);
     await t.tap(find.text('Try again'));
     await settle(t);

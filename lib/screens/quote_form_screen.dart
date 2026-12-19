@@ -43,7 +43,12 @@ Color quoteColour(String name) {
 /// What a colour is called: the name the reader gave it in Settings, or its own.
 String quoteColourName(String token) {
   final own = PrefsEffects.current.colourName(token);
-  return own.isNotEmpty ? own : token;
+  if (own.isNotEmpty) return own;
+  // an account that never named a colour holds no name: the web's own word for the slot, never the stored token
+  // ("yellow"), which is a key and not a word
+  final slot = token == quoteColors.first ? 'unset' : token;
+  final word = tx('vocab.category.$slot.label');
+  return word == 'vocab.category.$slot.label' ? token : word;
 }
 
 /// Adds a quote, or changes one. Pops `true` when something was saved or deleted.
@@ -588,13 +593,8 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ? context.tr('common.quote.edit.title')
               : context.tr('app.work.add_a_quote'),
         ),
+        // the delete is at the foot of the form, as on the quote's own page: beside Save, a slip of the thumb lost a quote
         actions: [
-          if (editing)
-            IconButton(
-              tooltip: context.tr('common.action.delete.label'),
-              icon: Icon(Ti.trash, color: dangerColor(context)),
-              onPressed: _delete,
-            ),
           TextButton(
             onPressed: _saving ? null : _save,
             child: Text(context.tr('common.action.save.label')),
@@ -765,6 +765,18 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             value: _favourite,
             onChanged: (v) => setState(() => _favourite = v),
           ),
+          if (editing) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                style: dangerOutlinedStyle(context),
+                onPressed: _delete,
+                icon: const Icon(Ti.trash),
+                label: Text(context.tr('app.quote.delete_this')),
+              ),
+            ),
+          ],
         ],
       ),
     );

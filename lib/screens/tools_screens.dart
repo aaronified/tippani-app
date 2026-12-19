@@ -6,6 +6,7 @@ import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../tools/server_tools.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -175,9 +176,9 @@ class _BinScreenState extends State<BinScreen> {
                                         e.childCount,
                                       ),
                                     }),
-                                  if (e.deletedAt.isNotEmpty)
+                                  if (humanStamp(e.deletedAt) case final gone?)
                                     context.tr('app.tools.deleted_at', {
-                                      'when': e.deletedAt,
+                                      'when': gone,
                                     }),
                                 ].join(' · '),
                               ),
@@ -188,7 +189,7 @@ class _BinScreenState extends State<BinScreen> {
                                     tooltip: context.tr(
                                       'common.action.restore.label',
                                     ),
-                                    icon: const Icon(Ti.history),
+                                    icon: const Icon(Ti.restore),
                                     onPressed: () =>
                                         _act(() => widget.tools.restore(e.id)),
                                   ),

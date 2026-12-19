@@ -91,10 +91,8 @@ class _DownloadsTabState extends State<DownloadsTab> {
                     if (books.isNotEmpty) ...[
                       _GroupHeader(
                         title: context.tr('app.downloads.group_abs'),
-                        trailing: context.tr('app.listen.dl_total', {
-                          'size': bytesLabel(total),
-                        }),
                       ),
+                      DownloadsTotal(bytes: total),
                       for (final d in books)
                         DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
                     ],
@@ -149,10 +147,9 @@ class _DownloadsTabState extends State<DownloadsTab> {
 }
 
 class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({required this.title, this.trailing});
+  const _GroupHeader({required this.title});
 
   final String title;
-  final String? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -163,16 +160,7 @@ class _GroupHeader extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      // the total moves under the name where the two do not fit on one line, so the name is never broken mid-word
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: 12,
-        runSpacing: 2,
-        children: [
-          Text(title.toUpperCase(), style: style),
-          if (trailing != null) Text(trailing!, style: style),
-        ],
-      ),
+      child: Text(title.toUpperCase(), style: style),
     );
   }
 }

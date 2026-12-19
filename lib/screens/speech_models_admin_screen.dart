@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
-import '../theme/app_theme.dart' show flushTextButton;
 
 /// Runs one call on the server's speech model routes. The screen asks through this so a test can answer without a
 /// network.
@@ -63,6 +64,9 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   /// The server's words when the list could not be read.
   String? _loadProblem;
 
+  /// The server's own words behind [_loadProblem], shown only on asking.
+  String _loadDetail = '';
+
   /// Per model: the words of the last refused action, kept until the next action on that model.
   final Map<String, String> _problems = {};
 
@@ -89,8 +93,10 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     super.dispose();
   }
 
-  String _words(Object e, {String? fallback}) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) return e.detail.trim();
+  String _words(Object e, {String? fallback, bool plain = false}) {
+    if (!plain && e is ApiException && e.detail.trim().isNotEmpty) {
+      return e.detail.trim();
+    }
     if (e is ApiException && e.status == 503) {
       return context.tr('app.speech_admin.offline');
     }
@@ -117,10 +123,13 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        // a plain sentence; the server's raw words wait behind Details
         _loadProblem = _words(
           e,
           fallback: context.tr('app.speech_admin.cannot_read'),
+          plain: true,
         );
+        _loadDetail = serverWordsOf(e);
       });
     }
   }
@@ -215,18 +224,11 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     final models = _models;
     if (_loadProblem != null || models == null) {
       return [
-        Text(
-          _loadProblem ?? context.tr('app.speech_admin.cannot_read'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            style: flushTextButton,
-            onPressed: _load,
-            child: Text(context.tr('app.speech_admin.try_again')),
-          ),
+        ProblemNote(
+          message: _loadProblem ?? context.tr('app.speech_admin.cannot_read'),
+          detail: _loadDetail,
+          onRetry: _load,
+          retryLabel: context.tr('app.speech_admin.try_again'),
         ),
       ];
     }

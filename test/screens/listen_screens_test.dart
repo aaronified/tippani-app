@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -101,6 +103,16 @@ void main() {
         expect(t.getCenter(find.text('10s').first).dy, greaterThan(line + 10));
       },
     );
+
+    testWidgets('the phone\'s clock and battery are drawn light over the '
+        'black player, in the light theme too', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.pump();
+      final style = SystemChrome.latestStyle;
+      expect(style?.statusBarIconBrightness, Brightness.light);
+      expect(style?.statusBarBrightness, Brightness.dark);
+    });
 
     testWidgets('the top row is one row: collapse, the method and the menu', (
       t,
@@ -220,6 +232,33 @@ void main() {
       expect(backend.calls.last.$2!['speed'], 2.0);
     });
 
+    testWidgets('the speed and sleep timer sheets are equally wide, as wide '
+        'as a sheet goes', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      final widths = <double>[];
+      for (final tip in ['Playback speed', 'Sleep timer']) {
+        await t.tap(find.byTooltip(tip));
+        await t.pumpAndSettle();
+        widths.add(
+          t
+              .getSize(
+                find
+                    .descendant(
+                      of: find.byType(BottomSheet),
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .width,
+        );
+        await t.tapAt(const Offset(400, 40));
+        await t.pumpAndSettle();
+      }
+      // 640 is the widest a Material sheet is drawn, on this 800-wide screen
+      expect(widths, [640, 640]);
+    });
+
     testWidgets('the sleep timer sheet starts a timer', (t) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
@@ -303,14 +342,48 @@ void main() {
       },
     );
 
-    testWidgets('a sync that failed twice shows the red icon with its reason', (
+    testWidgets('a sync that failed twice says so under the title, with its '
+        'reason a tap away', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
+      expect(find.text('Progress sync failed'), findsOneWidget);
+      expect(
+        t.getRect(find.text('Progress sync failed')).top,
+        greaterThan(t.getRect(find.text('One')).bottom - 1),
+      );
+      await t.tap(find.text('Progress sync failed'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('kept on this phone'), findsOneWidget);
+    });
+
+    testWidgets('a book that would not play says why, and Try again plays it '
+        'again', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'server'},
+      );
+      expect(find.text('The server would not send the audio'), findsOneWidget);
+      // the words stand where the author did
+      expect(find.text('Yuval Noah Harari'), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pump();
+      expect(backend.methods.last, 'resume');
+    });
+
+    testWidgets('a sign-in turned down says so, with nothing to try again', (
       t,
     ) async {
       await show(t, PlayerScreen(kit: kit));
-      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
-      await t.tap(find.byTooltip('Progress sync failed'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('kept on this phone'), findsOneWidget);
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'unauthorised'},
+      );
+      expect(
+        find.text('Audiobookshelf did not accept the sign-in'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('settings: the two bars and the jump amount', (t) async {
@@ -415,6 +488,77 @@ void main() {
         expect(block.height - MiniPlayer.closeRise, lessThan(120));
       },
     );
+  });
+
+  group('at 150% text', () {
+    Widget big(Widget child) => Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: const TextScaler.linear(1.5)),
+        child: child,
+      ),
+    );
+
+    // a line of text is shown whole when its box is as tall as the text it holds; a box sized for 100% cuts it
+    void shownWhole(WidgetTester t, String text) {
+      final p = t.renderObject<RenderParagraph>(find.text(text).first);
+      expect(
+        p.size.height,
+        greaterThanOrEqualTo(p.getMinIntrinsicHeight(p.size.width) - 0.5),
+        reason: '"$text" is cut',
+      );
+    }
+
+    testWidgets('the player\'s chapter title and speed are shown whole, and '
+        'the title stays clear of the author', (t) async {
+      await show(t, big(PlayerScreen(kit: kit)));
+      await loaded(t);
+      shownWhole(t, 'One');
+      shownWhole(t, '1x');
+      expect(
+        t.getRect(find.text('One')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+    });
+
+    testWidgets('the mini player\'s title is shown whole, clear of the '
+        'author, and the jump numbers stay inside their rings', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(t);
+      shownWhole(t, 'Sapiens | One');
+      expect(
+        t.getRect(find.text('Sapiens | One')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+      for (final tip in ['Jump back', 'Jump forward']) {
+        final ring = t.getRect(
+          find.descendant(
+            of: find.byTooltip(tip),
+            matching: find.byType(JumpIcon),
+          ),
+        );
+        final number = t.getRect(
+          find.descendant(of: find.byTooltip(tip), matching: find.text('10')),
+        );
+        expect(ring.contains(number.topLeft), isTrue, reason: tip);
+        expect(ring.contains(number.bottomRight), isTrue, reason: tip);
+      }
+    });
+    testWidgets('a mini player title that fits at 100% but not at 150% '
+        'scrolls instead of being cut', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(), 'title': 'Sapiens: A Brief History'},
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Sapiens: A Brief History | One'),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   group('closing the mini player', () {

@@ -35,6 +35,7 @@ import 'work_form_screen.dart';
 import 'work_screen.dart';
 import 'works_view.dart';
 import '../l10n/l10n.dart';
+import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -735,6 +736,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                 return IconButton(
                   tooltip: n == 1 ? '1 sync conflict' : '$n sync conflicts',
                   icon: Badge(
+                    backgroundColor: dangerColor(context),
+                    textColor: Theme.of(context).colorScheme.onError,
                     label: Text('$n'),
                     child: const Icon(Ti.refreshAlert),
                   ),

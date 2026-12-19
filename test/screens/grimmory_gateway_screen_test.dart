@@ -608,13 +608,19 @@ void main() {
     expect(server.seen, isEmpty);
   });
 
-  testWidgets('a server that cannot read the connection shows its words and '
-      'can try again', (t) async {
+  testWidgets('a server that cannot read the connection says so in a plain '
+      'sentence, keeps its own words behind Details, and can try again', (
+    t,
+  ) async {
     server.refuse['GET /integrations/grimmory'] = (
       502,
       'Grimmory did not answer.',
     );
     await show(t);
+    expect(find.text('Could not read the connection.'), findsOneWidget);
+    expect(find.text('Grimmory did not answer.'), findsNothing);
+    await t.tap(find.text('Details'));
+    await t.pumpAndSettle();
     expect(find.text('Grimmory did not answer.'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.text('Try again'));

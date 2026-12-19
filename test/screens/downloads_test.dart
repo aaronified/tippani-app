@@ -380,6 +380,33 @@ void main() {
       expect(find.text('Downloading... 25%'), findsOneWidget);
     });
 
+    testWidgets('a download still waiting its turn says so, not Downloading '
+        '0%', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'queued', done: 0, total: 0)]);
+      expect(find.text('Waiting to download'), findsOneWidget);
+      expect(find.textContaining('Downloading'), findsNothing);
+    });
+
+    testWidgets('a failed download says why, in the error colour', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'failed', error: 'storage', done: 0)]);
+      final words = t.widget<Text>(find.textContaining('Not enough space'));
+      final error = Theme.of(t.element(find.textContaining('Not enough space')))
+          .colorScheme
+          .error;
+      expect(words.style?.color, error);
+    });
+
+    testWidgets('the total stands on its own line above the books', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl()]);
+      expect(
+        t.getRect(find.text('Total on this phone: 9.0 MB')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Sapiens')).top),
+      );
+    });
+
     testWidgets('a failed download says why', (t) async {
       await show(t, DownloadsScreen(kit: kit));
       await pushDownloads(t, [dl(state: 'failed', error: 'wifi', done: 0)]);
@@ -448,6 +475,29 @@ void main() {
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
       expect(backend.methods.last, 'deleteDownload');
+    });
+
+    testWidgets('a download that is running or finished is not drawn in the '
+        'danger red: only the question that deletes it is', (t) async {
+      await openBook(t);
+      Color? colourOf(String words) {
+        final text = find.textContaining(words);
+        final button = t.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: text,
+            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          ),
+        );
+        return button.style?.foregroundColor?.resolve({});
+      }
+
+      final red = Theme.of(t.element(find.byType(AbsBookScreen)))
+          .colorScheme
+          .error;
+      await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
+      expect(colourOf('Downloading... 50%'), isNot(red));
+      await pushDownloads(t, [dl()]);
+      expect(colourOf('Downloaded (9.0 MB)'), isNot(red));
     });
 
     testWidgets('offers the place the server holds when it is well ahead', (

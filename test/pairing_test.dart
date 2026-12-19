@@ -440,6 +440,42 @@ void main() {
     );
 
     testWidgets(
+      'the devices say when they were paired and last used as days a person '
+      'reads, and a time that cannot be true is not printed as a date',
+      (tester) async {
+        final s = FakeServer();
+        s.devices.addAll([
+          {
+            'id': 7,
+            'name': 'Epoch phone',
+            'created_at': '1970-01-01 00:00:00',
+            'last_seen_at': '',
+          },
+          {
+            'id': 8,
+            'name': 'Future phone',
+            'created_at': '2026-10-01 10:00:00',
+            'last_seen_at': '2999-12-31 23:59:59',
+          },
+        ]);
+        final r = await rig(s);
+        await r.controller.pair('ABCD2345', 'My Android phone');
+        await open(tester, r);
+        await openSettingsEntry(tester, 'Paired devices');
+        await tester.pumpAndSettle();
+        expect(find.text('Last used 1 November 2026, 09:00'), findsOneWidget);
+        expect(find.text('Not used yet.'), findsOneWidget);
+        expect(
+          find.text('Paired 1 October 2026. Not used yet.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('1970'), findsNothing);
+        expect(find.textContaining('2999'), findsNothing);
+        expect(find.textContaining(':00:00'), findsNothing);
+      },
+    );
+
+    testWidgets(
       'Unpair every device asks first, signs out every device of the account and unpairs this phone too',
       (tester) async {
         final s = FakeServer();

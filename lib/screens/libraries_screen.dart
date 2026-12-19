@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../listen/listen_kit.dart';
 import '../listen/listen_scope.dart';
+import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import 'listen/mirror_section.dart';
 import 'listen/abs_browse_screen.dart';
@@ -30,25 +31,29 @@ class AbsTab extends StatelessWidget {
 /// The Audiobookshelf rows themselves, with no scrolling of their own, so Settings can show them under its Audiobooks
 /// group.
 class AbsEntries extends StatelessWidget {
-  const AbsEntries({super.key, required this.kit});
+  const AbsEntries({super.key, required this.kit, this.more = const []});
 
   final ListenKit kit;
 
+  /// Rows of the page's own that belong with these (Settings' Read aloud). Given any, the rows stand on one card with
+  /// them, as every other Settings page draws its rows, rather than half flat on the page and half on a card.
+  final List<Widget> more;
+
   @override
   Widget build(BuildContext context) {
+    final carded = more.isNotEmpty;
+    final pad = carded ? null : EdgeInsets.zero;
     return ListenableBuilder(
       listenable: kit.abs,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ..._serverRoute(context),
-          const SizedBox(height: 8),
+      builder: (context, _) {
+        final rows = <Widget>[
           if (kit.abs.available)
             ListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: pad,
               leading: const Icon(Ti.book2),
               title: Text(context.tr('app.listen.browse')),
               subtitle: Text(context.tr('app.listen.browse_note')),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => AbsBrowseScreen(kit: kit),
@@ -57,10 +62,11 @@ class AbsEntries extends StatelessWidget {
             ),
           if (kit.abs.available)
             ListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: pad,
               leading: const Icon(Ti.history),
               title: Text(context.tr('app.listen.history')),
               subtitle: Text(context.tr('app.listen.history_note')),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => HistoryScreen(kit: kit),
@@ -70,7 +76,7 @@ class AbsEntries extends StatelessWidget {
           ListenableBuilder(
             listenable: kit.player,
             builder: (context, _) => ListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: pad,
               leading: const Icon(Ti.cloudDownload),
               title: Text(
                 context.tr('app.listen.downloads_count', {
@@ -78,6 +84,7 @@ class AbsEntries extends StatelessWidget {
                 }),
               ),
               subtitle: Text(context.tr('app.listen.downloads_note')),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => DownloadsScreen(kit: kit),
@@ -85,20 +92,35 @@ class AbsEntries extends StatelessWidget {
               ),
             ),
           ),
-          BookmarksLink(kit: kit),
+          BookmarksLink(kit: kit, padded: carded),
           ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Ti.settings),
+            contentPadding: pad,
+            leading: const Icon(Ti.playerTrackNext),
             title: Text(context.tr('app.listen.settings_title')),
             subtitle: Text(context.tr('app.listen.settings_note')),
+            trailing: const Icon(Ti.chevronRight),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ListenSettingsScreen(kit: kit),
               ),
             ),
           ),
-        ],
-      ),
+          ...more,
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ..._serverRoute(context),
+            const SizedBox(height: 8),
+            if (carded)
+              SurfaceCard(
+                child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+              )
+            else
+              ...rows,
+          ],
+        );
+      },
     );
   }
 
