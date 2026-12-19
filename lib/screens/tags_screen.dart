@@ -8,6 +8,7 @@ import '../api/server_call.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart' show quoteColors;
+import '../library/work_order.dart' show naturalCompare;
 import '../tags/tag_ops.dart';
 import '../tags/tag_service.dart';
 import 'filtered_quotes_screen.dart';
@@ -139,7 +140,7 @@ class _TagsScreenState extends State<TagsScreen> {
     rows.sort(
       (a, b) => _sort == _Sort.used && a.count != b.count
           ? b.count.compareTo(a.count)
-          : foldTag(a.name).compareTo(foldTag(b.name)),
+          : naturalCompare(foldTag(a.name), foldTag(b.name)),
     );
     return rows;
   }

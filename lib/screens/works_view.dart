@@ -12,6 +12,8 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/work_order.dart'
+    show naturalKey, compareNaturalKeys, naturalCompare, NaturalKey;
 import '../library/era_bands.dart';
 import '../library/work_filters.dart';
 import '../library/work_stacks.dart';
@@ -104,29 +106,32 @@ class WorkGroupRows {
   final List<Work> works;
 }
 
-int _compareText(String a, String b) =>
-    a.toLowerCase().compareTo(b.toLowerCase());
+/// Headings and titles are in the order a reader counts: "Part 2" before "Part 10", case ignored.
+int _compareText(String a, String b) => naturalCompare(a, b);
 
 /// [works] in the order asked for. Never changes the list it is given.
 ///
-/// Each work's lower-cased title (and maker, where that is the order) is worked out once before the sort, not twice in
-/// every comparison: ten thousand works are some 130,000 comparisons, and a lower-casing in each was most of the cost.
+/// Each work's title (and maker, where that is the order) is cut into its words and numbers once before the sort, not
+/// twice in every comparison: ten thousand works are some 130,000 comparisons, and the cutting in each was most of the
+/// cost. A number in a title counts as a number, so "Episode 9" comes before "Episode 10".
 List<Work> sortWorks(List<Work> works, WorkSort sort) {
   final keyed = [
     for (final w in works)
       (
         work: w,
-        title: w.title.toLowerCase(),
-        creator: sort == WorkSort.creator ? w.creator.toLowerCase() : '',
+        title: naturalKey(w.title),
+        creator: sort == WorkSort.creator
+            ? naturalKey(w.creator)
+            : const <(String, int?)>[],
       ),
   ];
-  int title(_Keyed a, _Keyed b) => a.title.compareTo(b.title);
+  int title(_Keyed a, _Keyed b) => compareNaturalKeys(a.title, b.title);
   switch (sort) {
     case WorkSort.title:
       keyed.sort(title);
     case WorkSort.creator:
       keyed.sort((a, b) {
-        final c = a.creator.compareTo(b.creator);
+        final c = compareNaturalKeys(a.creator, b.creator);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.yearNewest:
@@ -151,7 +156,7 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
         final bn = seriesNameOf(b.work).toLowerCase();
         // books in no series come after every series
         if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
-        var c = an.compareTo(bn);
+        var c = naturalCompare(an, bn);
         if (c != 0) return c;
         c = (seriesNumberOf(a.work) ?? double.infinity).compareTo(
           seriesNumberOf(b.work) ?? double.infinity,
@@ -170,7 +175,7 @@ List<String> authorsOf(String credit) {
   return n.isEmpty ? [''] : n;
 }
 
-typedef _Keyed = ({Work work, String title, String creator});
+typedef _Keyed = ({Work work, NaturalKey title, NaturalKey creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.

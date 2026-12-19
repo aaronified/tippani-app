@@ -5,6 +5,16 @@ import 'models.dart';
 int naturalCompare(String a, String b) =>
     _compareParts(_naturalParts(a), _naturalParts(b));
 
+/// [s] as [naturalCompare] compares it, worked out once: a list of thousands of titles is cut once per title and
+/// sorted with [compareNaturalKeys], rather than cut twice in every comparison.
+NaturalKey naturalKey(String s) => _naturalParts(s);
+
+/// Two [naturalKey]s in the order [naturalCompare] puts their strings in.
+int compareNaturalKeys(NaturalKey a, NaturalKey b) => _compareParts(a, b);
+
+/// A string cut into its runs of digits and of everything else (see [naturalKey]).
+typedef NaturalKey = List<(String, int?)>;
+
 final _digitRuns = RegExp(r'\d+|\D+');
 
 /// [s] cut into its runs of digits and of everything else, each with its number when it is one: what
@@ -181,7 +191,7 @@ List<QuoteSection> sectionQuotes(List<Quote> ordered, QuoteGroup group) {
     default:
       keys.sort((a, b) {
         final c = lastIfEmpty(a, b);
-        return c != 0 ? c : a.toLowerCase().compareTo(b.toLowerCase());
+        return c != 0 ? c : naturalCompare(a, b);
       });
   }
   return [for (final k in keys) QuoteSection(k, by[k]!)];

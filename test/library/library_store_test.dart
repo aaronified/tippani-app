@@ -264,6 +264,14 @@ void main() {
       },
     );
 
+    test('a quote\'s tags, and the list of tags, read in counting order: 2 before 10', () async {
+      final q = await store.addQuote(
+        const QuoteDraft(text: 'numbered', tags: ['tag-10', 'tag-2', 'tag-1']),
+      );
+      expect(q.tags, ['tag-1', 'tag-2', 'tag-10']);
+      expect(await store.tags(), ['tag-1', 'tag-2', 'tag-10']);
+    });
+
     test('updating a quote replaces its fields and its tags, and drops tags nothing uses', () async {
       final q = await store.addQuote(
         const QuoteDraft(text: 'first', tags: ['a', 'b']),
