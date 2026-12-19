@@ -2794,6 +2794,7 @@ const Map<String, String> englishTokens = {
   'app.works_view.n_of_total_books': '{n} of {total} books',
   'app.works_view.n_of_total_titles': '{n} of {total} titles',
   'app.works_view.n_of_total_works': '{n} of {total} works',
+  'app.works_view.n_parts': '{n} parts',
   'app.works_view.no_grouping': 'No grouping',
   'app.works_view.no_series': 'No series',
   'app.works_view.no_works_match_choose_all_to': 'No works match. Choose All to see everything.',

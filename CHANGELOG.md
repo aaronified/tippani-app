@@ -7,9 +7,18 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Shows stack like books: a show's episodes are one card in the Catalogue that opens them all, a book read in parts counts parts instead of episodes, and a stack shows its quotes, its kind and an arrow like every other card.
+
 ### Fixed
 
 - Textured cards are smooth: the count tiles on Home no longer show lines across them and a smear at their sides.
+
+## [0.26.3] - 2026-12-19
+
+### Fixed
+
 - The player says what went wrong: when a book will not play or its progress will not sync, the player says why under the title, with Try again, instead of a red ring.
 - Start speaking shows its microphone: the button's icon is drawn again and its label is centred.
 - What's new reads plainly: a change's notes no longer show stray asterisks, backticks or link brackets.

@@ -1903,6 +1903,7 @@ app.works_view.stack_series = সিরিজ একসাথে রাখুন
 app.works_view.n_books = {n}টা বই
 app.works_view.n_episodes = {n}টা পর্ব
 app.works_view.n_finished = {n}টা শেষ
+app.works_view.n_parts = {n}টা খণ্ড
 app.listen.dl_progress_rate = {percent}% · {rate}
 
 # --- search match: the field a result matched in, when its card does not show that field ---

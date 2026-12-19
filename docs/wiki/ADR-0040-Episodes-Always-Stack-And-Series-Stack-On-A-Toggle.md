@@ -1,6 +1,6 @@
 # ADR-0040: Episodes always stack, and series stack on a toggle
 
-- **Status:** Accepted. The owner, 29 November 2026: "Episodes should always stack. Series can be a toggle based." The mockup was approved the same day.
+- **Status:** Accepted. The owner, 29 November 2026: "Episodes should always stack. Series can be a toggle based." The mockup was approved the same day. **Only books stack, and the count words, are superseded by [ADR-0120](ADR-0120-A-Shows-Episodes-Stack-As-A-Books-Parts-Do-And-A-Pile-Reads-As-A-Works-Card.md):** a show's episodes stack too, and a book read in parts counts parts.
 
 **Decided.** In a list or a wall of covers, books that belong to one show are gathered into one pile. Two or more books of one show, with an episode title among them ("Ep. 1: ...", "Episode 4", "Part 2"), always stack. Other books of one series stack only while the Stack series button beside Group is on; it is off by default and remembered. A show with one work is shown as that work. Only books stack: a film, a show or a game never goes in a pile.
 
