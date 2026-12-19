@@ -12,6 +12,7 @@ const absTrackBase = Color(0x806B7280); // --color-track at 50%
 const absTrackReady = Color(0xFF4B5563); // --color-track-buffered
 const absTrackCursor = Color(0xFFE5E7EB);
 const absSuccess = Color(0xFF4CAF50);
+const absError = Color(0xFFFF5252); // --color-error
 const absMono = 'monospace';
 
 const absTime = TextStyle(fontFamily: absMono, fontSize: 12.8, color: absFg);

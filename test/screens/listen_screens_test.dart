@@ -302,14 +302,48 @@ void main() {
       },
     );
 
-    testWidgets('a sync that failed twice shows the red icon with its reason', (
+    testWidgets('a sync that failed twice says so under the title, with its '
+        'reason a tap away', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
+      expect(find.text('Progress sync failed'), findsOneWidget);
+      expect(
+        t.getRect(find.text('Progress sync failed')).top,
+        greaterThan(t.getRect(find.text('One')).bottom - 1),
+      );
+      await t.tap(find.text('Progress sync failed'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('kept on this phone'), findsOneWidget);
+    });
+
+    testWidgets('a book that would not play says why, and Try again plays it '
+        'again', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'server'},
+      );
+      expect(find.text('The server would not send the audio'), findsOneWidget);
+      // the words stand where the author did
+      expect(find.text('Yuval Noah Harari'), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pump();
+      expect(backend.methods.last, 'resume');
+    });
+
+    testWidgets('a sign-in turned down says so, with nothing to try again', (
       t,
     ) async {
       await show(t, PlayerScreen(kit: kit));
-      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
-      await t.tap(find.byTooltip('Progress sync failed'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('kept on this phone'), findsOneWidget);
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'unauthorised'},
+      );
+      expect(
+        find.text('Audiobookshelf did not accept the sign-in'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('settings: the two bars and the jump amount', (t) async {
