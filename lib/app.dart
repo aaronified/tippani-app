@@ -594,11 +594,16 @@ class _UnderTheTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foot = MediaQuery.paddingOf(context).bottom;
-    if (foot <= 0) return child;
+    // always the mask, an opaque one where there is no bar to fade under: a page whose tree changed shape when the
+    // keyboard rose (and took the bar's padding with it) would be built anew, and its search box would lose the cursor
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (bounds) {
         final h = math.max(bounds.height, 1.0);
+        if (foot <= 0) {
+          return const LinearGradient(colors: [Colors.black, Colors.black])
+              .createShader(bounds);
+        }
         final top = h - foot;
         double at(double y) => (y / h).clamp(0.0, 1.0);
         return LinearGradient(
