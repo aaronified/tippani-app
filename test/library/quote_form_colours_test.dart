@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     final p = tester.renderObject<RenderParagraph>(find.text(name));
     expect(p.didExceedMaxLines, isFalse);
-    final oneLine = tester.getSize(find.text('Green')).height;
+    final oneLine = tester.getSize(find.text('Funny')).height;
     expect(p.size.height, greaterThan(oneLine));
   });
 }
