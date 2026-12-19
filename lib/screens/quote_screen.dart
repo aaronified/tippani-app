@@ -585,7 +585,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               if (_hasMore) ...[
                 const SizedBox(width: 8),
                 _ActionTile(
-                  icon: Ti.plus,
+                  icon: _more ? Ti.chevronUp : Ti.chevronDown,
                   label: context.tr('app.quote.more'),
                   on: _more,
                   onTap: () => setState(() => _more = !_more),

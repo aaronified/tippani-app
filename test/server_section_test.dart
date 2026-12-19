@@ -382,7 +382,8 @@ void main() {
   });
 
   testWidgets(
-    'an administrator reaches Jobs through Run the server, not twice',
+    'an administrator reaches Jobs through Server administration, not twice, '
+    'and the row is named for the page it opens',
     (tester) async {
       final (c, _) = await openPaired(tester, admin: true);
       expect(c.isAdmin, isTrue);
@@ -391,9 +392,128 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await openGroup(tester, 'Administration');
-      expect(find.text('Run the server'), findsOneWidget);
+      await tester.tap(find.text('Server administration'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Server administration'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Jobs'), findsOneWidget);
     },
   );
+
+  // What each Settings group and the rows on its page are drawn with, as a person sees them: the row's title and its
+  // leading glyph, and whether it shows the chevron that says "this opens a page".
+  const groups = [
+    'Library',
+    'Servers and sync',
+    'Preferences',
+    'Audiobooks and voice',
+    'Look',
+    'Administration',
+    'About and updates',
+  ];
+  List<(String, IconData?, bool)> rowsOnScreen(WidgetTester tester) => [
+    for (final tile in tester.widgetList<ListTile>(
+      find.descendant(
+        of: find.byType(Scaffold).last,
+        matching: find.byType(ListTile),
+      ),
+    ))
+      if (tile.title is Text)
+        (
+          (tile.title! as Text).data ?? '',
+          tile.leading is Icon ? (tile.leading! as Icon).icon : null,
+          tile.trailing is Icon &&
+                  (tile.trailing! as Icon).icon == Ti.chevronRight ||
+              tile.trailing is Row &&
+                  (tile.trailing! as Row).children.any(
+                    (w) => w is Icon && w.icon == Ti.chevronRight,
+                  ),
+        ),
+  ];
+
+  testWidgets(
+    'an unpaired phone\'s Servers and sync page says what pairing would bring',
+    (tester) async {
+      await open(tester, url: 'https://q.example.org');
+      await openGroup(tester, 'Servers and sync');
+      expect(find.text('Forget this server'), findsOneWidget);
+      expect(
+        find.textContaining('Pair this phone to keep it in step'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'every Settings row that opens a page shows the chevron, as the hub rows do',
+    (tester) async {
+      await openPaired(tester, admin: true);
+      // a page underneath is offstage, so it is counted with skipOffstage off
+      int pagesOpen() =>
+          find.byType(Scaffold, skipOffstage: false).evaluate().length;
+      final bare = <String>[];
+      for (final group in groups) {
+        if (find.text(group).evaluate().isEmpty) continue;
+        await openGroup(tester, group);
+        for (final (title, _, chevron) in rowsOnScreen(tester)) {
+          if (chevron || title.isEmpty) continue;
+          final pages = pagesOpen();
+          final row = find.widgetWithText(ListTile, title).first;
+          await tester.ensureVisible(row);
+          await tester.tap(row, warnIfMissed: false);
+          await tester.pumpAndSettle();
+          if (pagesOpen() > pages) bare.add(title);
+          // back out of whatever the press opened, a page or a question
+          while (pagesOpen() > pages ||
+              find.byType(Dialog).evaluate().isNotEmpty ||
+              find.byType(BottomSheet).evaluate().isNotEmpty) {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          }
+        }
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      expect(bare, isEmpty);
+    },
+  );
+
+  testWidgets('no glyph stands for two different places in Settings', (
+    tester,
+  ) async {
+    await openPaired(tester, admin: true);
+    final owner = <IconData, String>{};
+    final clashes = <String>[];
+    void claim(String where, String title, IconData? glyph) {
+      if (glyph == null) return;
+      final had = owner[glyph];
+      if (had != null && had != title) clashes.add('$had / $title ($where)');
+      owner.putIfAbsent(glyph, () => title);
+    }
+
+    final hub = rowsOnScreen(tester);
+    for (final (title, glyph, _) in hub) {
+      claim('hub', title, glyph);
+    }
+    for (final group in groups) {
+      if (find.text(group).evaluate().isEmpty) continue;
+      final own = hub.firstWhere((r) => r.$1 == group).$2;
+      await openGroup(tester, group);
+      for (final (title, glyph, _) in rowsOnScreen(tester)) {
+        // a row on a group's own page may wear the group's glyph: it is the same place
+        if (glyph == own) continue;
+        claim(group, title, glyph);
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+    expect(clashes, isEmpty);
+  });
 
   group('the Server row says a failure as a failure', () {
     Color? colourOf(WidgetTester tester, String words) {

@@ -189,7 +189,7 @@ class _BinScreenState extends State<BinScreen> {
                                     tooltip: context.tr(
                                       'common.action.restore.label',
                                     ),
-                                    icon: const Icon(Ti.history),
+                                    icon: const Icon(Ti.restore),
                                     onPressed: () =>
                                         _act(() => widget.tools.restore(e.id)),
                                   ),

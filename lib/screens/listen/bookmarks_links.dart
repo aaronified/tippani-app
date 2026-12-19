@@ -29,6 +29,7 @@ class BookmarksLink extends StatelessWidget {
         }),
       ),
       subtitle: Text(context.tr('app.listen.bookmarks_note')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () {
         final open = ListenScope.of(context)?.openBookmarks;
         if (open != null) {

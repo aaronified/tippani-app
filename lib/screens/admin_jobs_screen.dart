@@ -6,6 +6,7 @@ import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/danger.dart';
 import '../theme/material_surface.dart';
 
 /// What a kind of job is called, in words. A kind the app has no words for is shown as "Job".
@@ -400,13 +401,18 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
           title: Text(context.tr('settings.section.jobs.label')),
           actions: [
             if (cur != null && cur.jobs.isNotEmpty)
-              IconButton(
-                tooltip: context.tr(
-                  widget.ownOnly
-                      ? 'app.admin_jobs.stop_your_jobs_2'
-                      : 'app.admin_jobs.stop_every_job_2',
-                ),
+              // Stopping every job is the screen's one weighty press, so it says what it does in words rather than
+              // as a bare square (F-049).
+              TextButton.icon(
+                style: dangerTextStyle(context),
                 icon: const Icon(Ti.playerStop),
+                label: Text(
+                  context.tr(
+                    widget.ownOnly
+                        ? 'app.admin_jobs.stop_your_jobs_2'
+                        : 'app.admin_jobs.stop_every_job_2',
+                  ),
+                ),
                 onPressed: _stopAll,
               ),
           ],
@@ -417,8 +423,8 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                     ? tx('locators.now')
                     : tx('app.admin_jobs.now_n', {'n': cur.jobs.length}),
               ),
-              const Tab(text: 'Past'),
-              const Tab(text: 'Common'),
+              Tab(text: context.tr('app.admin_jobs.past')),
+              Tab(text: context.tr('app.admin_jobs.common')),
             ],
           ),
         ),

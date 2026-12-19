@@ -137,7 +137,7 @@ class SettingsScreen extends StatelessWidget {
                 if (url != null)
                   _category(
                     context,
-                    icon: Ti.devices,
+                    icon: Ti.cloud,
                     title: context.tr('app.settings.cat_sync'),
                     note: context.tr('app.settings.cat_sync_note'),
                     page: (c) => _serversAndSync(c, url),
@@ -239,6 +239,7 @@ class SettingsScreen extends StatelessWidget {
           context.tr('app.settings.this_phone_was_unpaired_from_the'),
         ),
         subtitle: Text(context.tr('app.settings.pair_it_again_to_use_your')),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => PairScreen(controller: controller),
@@ -257,6 +258,7 @@ class SettingsScreen extends StatelessWidget {
         leading: const Icon(Ti.deviceMobileCode),
         title: Text(context.tr('app.home.pair_this_phone')),
         subtitle: Text(context.tr('app.settings.needed_to_use_your_library')),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => PairScreen(controller: controller),
@@ -301,6 +303,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
       // not isThreeLine: that pins the icon to the first line, off the centre of the three it sits beside
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ConnectScreen(controller: controller),
@@ -316,7 +319,16 @@ class SettingsScreen extends StatelessWidget {
     if (controller.paired) ...[
       _Group(children: _serverRows(context)),
       const SizedBox(height: 16),
-    ],
+    ] else
+      // Unpaired, the page holds one row; say what pairing would bring here rather than leave it unexplained (F-064).
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Text(
+          context.tr('app.settings.sync_needs_pairing'),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
     _Group(children: _sync(context, url)),
   ];
 
@@ -330,28 +342,31 @@ class SettingsScreen extends StatelessWidget {
             ? context.tr('app.abs_gateway.row_subtitle')
             : context.tr('app.abs_gateway.too_old'),
       ),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () =>
           openAbsServerSettings(context, controller, harness.listen?.abs),
     ),
     ListTile(
-      leading: const Icon(Ti.books),
+      leading: const Icon(Ti.stack2),
       title: Text(context.tr('app.grimmory_gateway.title')),
       subtitle: Text(
         serverHasGrimmory(controller.check?.capabilities)
             ? context.tr('app.grimmory_gateway.row_subtitle')
             : context.tr('app.grimmory_gateway.too_old'),
       ),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => openGrimmorySettings(context, controller),
     ),
     if (harness.koreader != null)
       ListTile(
-        leading: const Icon(Ti.devices),
+        leading: const Icon(Ti.notebook),
         title: Text(context.tr('app.koreader.title')),
         subtitle: Text(
           serverHasKoreaderSetup(controller.check?.capabilities)
               ? context.tr('app.koreader.row_subtitle')
               : context.tr('app.koreader.too_old'),
         ),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => KoreaderSetupScreen(
@@ -366,9 +381,10 @@ class SettingsScreen extends StatelessWidget {
       title: Text(context.tr('app.speech_admin.title')),
       subtitle: Text(
         serverHasSpeechModels(controller.check?.capabilities)
-            ? context.tr('app.speech_admin.row_subtitle')
+            ? context.tr('app.speech_admin.intro')
             : context.tr('app.speech_admin.too_old'),
       ),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SpeechModelsAdminScreen(
@@ -398,7 +414,7 @@ class SettingsScreen extends StatelessWidget {
                         height: 24,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Ti.refresh),
+                    : const Icon(Ti.arrowsUpDown),
                 title: Text(context.tr('app.pull.sync_with_server')),
                 subtitle: Text(
                   auto.failure != null
@@ -411,6 +427,7 @@ class SettingsScreen extends StatelessWidget {
                             ? 'Automatic'
                             : context.tr('app.settings.automatic_sync_is_off')),
                 ),
+                trailing: const Icon(Ti.chevronRight),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => PullScreen(auto: auto),
@@ -427,13 +444,19 @@ class SettingsScreen extends StatelessWidget {
                       ? '1 waiting for you'
                       : '$n waiting for you',
                 ),
-                trailing: n == 0
-                    ? null
-                    : Badge(
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (n > 0)
+                      Badge(
                         backgroundColor: dangerColor(context),
                         textColor: Theme.of(context).colorScheme.onError,
                         label: Text('$n'),
                       ),
+                    const SizedBox(width: 8),
+                    const Icon(Ti.chevronRight),
+                  ],
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => ConflictsScreen(auto: auto),
@@ -463,6 +486,7 @@ class SettingsScreen extends StatelessWidget {
         leading: const Icon(Ti.cloudUpload),
         title: Text(context.tr('app.settings.send_library_to_server')),
         subtitle: Text(context.tr('app.settings.adds_what_is_only_on_this')),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => SyncScreen(sync: harness.sync!),
@@ -478,6 +502,7 @@ class SettingsScreen extends StatelessWidget {
             'name': controller.username ?? '',
           }),
         ),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => DevicesScreen(controller: controller),
@@ -511,6 +536,7 @@ class SettingsScreen extends StatelessWidget {
           subtitle: Text(
             context.tr('app.settings.rename_colour_merge_and_delete_your'),
           ),
+          trailing: const Icon(Ti.chevronRight),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => TagsScreen(
@@ -529,6 +555,7 @@ class SettingsScreen extends StatelessWidget {
           subtitle: Text(
             context.tr('app.admin.what_is_running_and_waiting_what'),
           ),
+          trailing: const Icon(Ti.chevronRight),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>
@@ -543,6 +570,7 @@ class SettingsScreen extends StatelessWidget {
           subtitle: Text(
             context.tr('app.settings.the_ebooks_and_subtitles_your_quotes'),
           ),
+          trailing: const Icon(Ti.chevronRight),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => SourceFilesScreen(
@@ -562,6 +590,7 @@ class SettingsScreen extends StatelessWidget {
               'app.settings.authors_actors_speakers_and_characters_spellings',
             ),
           ),
+          trailing: const Icon(Ti.chevronRight),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (context) => PeopleConsoleScreen(
@@ -586,6 +615,7 @@ class SettingsScreen extends StatelessWidget {
           leading: const Icon(Ti.worldSearch),
           title: Text(context.tr('app.settings.details_and_duplicates')),
           subtitle: Text(context.tr('app.settings.works_that_lack_a_cover_or')),
+          trailing: const Icon(Ti.chevronRight),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => MetadataToolsScreen(
@@ -604,6 +634,7 @@ class SettingsScreen extends StatelessWidget {
         subtitle: Text(
           context.tr('app.settings.the_numbers_the_server_keeps_about'),
         ),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => StatsScreen(
@@ -621,6 +652,7 @@ class SettingsScreen extends StatelessWidget {
         subtitle: Text(
           context.tr('app.settings.what_you_deleted_lately_to_bring'),
         ),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => BinScreen(tools: harness.tools!),
@@ -632,33 +664,39 @@ class SettingsScreen extends StatelessWidget {
 
   /// Audiobooks and voice: listening (the library, history, downloads, bookmarks and the listening settings) and the voice
   /// the phone reads aloud with. The servers are in [_serversAndSync] (ADR-0079).
-  List<Widget> _audio(BuildContext context) => [
-    if (harness.listen != null)
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: AbsEntries(kit: harness.listen!),
-      ),
-    _Group(
-      children: [
-        ListTile(
-          leading: const Icon(Ti.speakerphone),
-          title: Text(context.tr('speech.play.aria')),
-          subtitle: Text(context.tr('app.settings.voice_speed_and_pitch')),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const ReadAloudSettingsScreen(),
-            ),
-          ),
+  List<Widget> _audio(BuildContext context) {
+    final readAloud = ListTile(
+      leading: const Icon(Ti.speakerphone),
+      title: Text(context.tr('speech.play.aria')),
+      subtitle: Text(context.tr('app.settings.voice_speed_and_pitch')),
+      trailing: const Icon(Ti.chevronRight),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ReadAloudSettingsScreen(),
         ),
-      ],
-    ),
-  ];
+      ),
+    );
+    // Audiobooks and the read-aloud voice are one card of rows, drawn the same way, rather than a bare list above a
+    // card of one (F-048).
+    if (harness.listen != null) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: AbsEntries(kit: harness.listen!, more: [readAloud]),
+        ),
+      ];
+    }
+    return [
+      _Group(children: [readAloud]),
+    ];
+  }
 
   List<Widget> _look(BuildContext context) => [
     ListTile(
       leading: const Icon(Ti.palette),
       title: Text(context.tr('app.theme.title')),
       subtitle: Text(context.tr('app.theme.settings_note')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ThemeColoursScreen(choice: harness.themeChoice),
@@ -674,6 +712,7 @@ class SettingsScreen extends StatelessWidget {
         leading: const Icon(Ti.language),
         title: Text(context.tr('app.translate_admin.title')),
         subtitle: Text(context.tr('app.translate_admin.row_subtitle')),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => TranslateAdminScreen(controller: controller),
@@ -682,11 +721,12 @@ class SettingsScreen extends StatelessWidget {
       ),
     if (harness.admin != null)
       ListTile(
-        leading: const Icon(Ti.shieldLock),
-        title: Text(context.tr('app.settings.run_the_server')),
+        leading: const Icon(Ti.layoutDashboard),
+        title: Text(context.tr('app.admin.server_administration')),
         subtitle: Text(
           context.tr('app.settings.users_jobs_backups_updates_library_folders'),
         ),
+        trailing: const Icon(Ti.chevronRight),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => AdminScreen(
@@ -698,9 +738,10 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     ListTile(
-      leading: const Icon(Ti.server),
+      leading: const Icon(Ti.article),
       title: Text(context.tr('app.server_log.server_log')),
       subtitle: Text(context.tr('app.settings.the_tippani_server_s_own_log')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ServerLogScreen(controller: controller),
@@ -756,6 +797,7 @@ class SettingsScreen extends StatelessWidget {
     ListTile(
       leading: const Icon(Ti.sparkles),
       title: Text(context.tr('app.changelog.what_s_new')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ChangelogScreen(harness: harness),
@@ -765,6 +807,7 @@ class SettingsScreen extends StatelessWidget {
     ListTile(
       leading: const Icon(Ti.databaseExport),
       title: Text(context.tr('app.backup.backup_and_restore')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => BackupScreen(harness: harness)),
       ),
@@ -775,6 +818,7 @@ class SettingsScreen extends StatelessWidget {
       leading: const Icon(Ti.receipt),
       title: Text(context.tr('app.settings.app_log')),
       subtitle: Text(context.tr('app.settings.what_this_app_did_on_this')),
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => LogScreen(log: harness.log)),
       ),
@@ -790,6 +834,7 @@ class SettingsScreen extends StatelessWidget {
         '${context.tr('app.settings.free_software_gpl_3_0_source')}\n${context.tr('app.settings.icons_by_tabler')}',
       ),
       isThreeLine: true,
+      trailing: const Icon(Ti.chevronRight),
       onTap: () => showLicensePage(
         context: context,
         applicationName: 'Tippani',
