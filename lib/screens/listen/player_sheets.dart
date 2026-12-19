@@ -8,6 +8,7 @@ import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/listen_prefs.dart';
 import '../../theme/tabler.dart';
+import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
@@ -483,11 +484,9 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                               ),
                             ),
                           if (_marks.isEmpty && _error == null)
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                context.tr('app.listen.no_bookmarks'),
-                              ),
+                            EmptyState(
+                              icon: Ti.bookmark,
+                              title: context.tr('app.listen.no_bookmarks'),
                             ),
                           for (final m in _marks)
                             ListTile(

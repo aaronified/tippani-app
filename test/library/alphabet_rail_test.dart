@@ -28,8 +28,12 @@ void main() {
   ];
   final others = [_w('বাংলা বই'), _w('Ελλάδα'), _w('1984'), _w('Éclair')];
 
-  Future<void> open(WidgetTester tester, List<Work> works) async {
-    tester.view.physicalSize = const Size(800, 1600);
+  Future<void> open(
+    WidgetTester tester,
+    List<Work> works, {
+    Size size = const Size(800, 1600),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
@@ -105,6 +109,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('alphabet-rail')), findsNothing);
   });
+
+  testWidgets('on a short phone every letter that has titles is on the strip', (
+    tester,
+  ) async {
+    await open(tester, [
+      for (final c in 'BDHLPT'.split(''))
+        for (var i = 1; i <= 4; i++) _w('$c title $i'),
+    ], size: const Size(600, 380));
+    for (final c in 'BDHLPT'.split('')) {
+      expect(find.byKey(ValueKey('rail-$c')), findsOneWidget, reason: c);
+    }
+  });
+
+  testWidgets(
+    'at 150% text the letters on the strip do not run into each other',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, [...latin, ...others], size: const Size(600, 480));
+      final shown = [
+        for (final s in railStops)
+          if (find.byKey(ValueKey('rail-$s')).evaluate().isNotEmpty)
+            tester.getRect(find.byKey(ValueKey('rail-$s'))),
+      ];
+      expect(shown.length, greaterThan(10));
+      for (var i = 1; i < shown.length; i++) {
+        expect(
+          shown[i].top,
+          greaterThanOrEqualTo(shown[i - 1].bottom),
+          reason: '$i',
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'the strip leaves the toolbar its whole width: sort, group and stack all show, none under the letters',
+    (tester) async {
+      // a width where the three buttons fit across the page, and would not with the strip's width taken off
+      await open(tester, [...latin, ...others], size: const Size(672, 1000));
+      final rail = tester.getRect(find.byKey(const ValueKey('alphabet-rail')));
+      for (final key in ['works-sort', 'works-group', 'works-stack']) {
+        final button = find.byKey(ValueKey(key));
+        expect(tester.getRect(button).overlaps(rail), isFalse, reason: key);
+        final row = tester.state<ScrollableState>(
+          find.ancestor(of: button, matching: find.byType(Scrollable)).first,
+        );
+        expect(
+          row.position.maxScrollExtent,
+          0,
+          reason: 'the toolbar has to be scrolled to reach $key',
+        );
+      }
+    },
+  );
 
   test('which stop a name files under', () {
     expect(railLetter('The Odyssey'), 'T');

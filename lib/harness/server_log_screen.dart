@@ -151,14 +151,14 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
               context.tr('app.server_log.the_server_s_own_log_not'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: TextField(
               textCapitalization: TextCapitalization.none,
               controller: _query,
@@ -179,7 +179,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           EdgeFade(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
                   for (final (label, span) in _windows)
@@ -199,7 +199,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           EdgeFade(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
                   for (final level in serverLogLevels)
@@ -226,14 +226,14 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           const Divider(height: 8),
           if (_problem != null)
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: Text(_problem!, style: TextStyle(color: scheme.error)),
             ),
           Expanded(
             child: _lines.isEmpty && !_loading && _problem == null
                 ? Center(child: Text(context.tr('settings.logs.empty')))
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: _lines.length + 1,
                     itemBuilder: (context, i) {
                       if (i == _lines.length) {

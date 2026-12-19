@@ -1124,15 +1124,14 @@ class _ShareScreenState extends State<ShareScreen> {
     ) {
       final scheme = Theme.of(context).colorScheme;
       final wide = MediaQuery.sizeOf(context).width >= _wide;
+      final labelStyle = Theme.of(context).textTheme.labelLarge
+          ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600);
       final size = ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 20),
         ),
-        textStyle: WidgetStatePropertyAll(
-          Theme.of(context).textTheme.labelLarge
-              ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
+        textStyle: WidgetStatePropertyAll(labelStyle),
       );
       return Material(
         color: scheme.surface,
@@ -1147,36 +1146,79 @@ class _ShareScreenState extends State<ShareScreen> {
             top: false,
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, wide ? 0 : 10, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: size,
-                      onPressed: ready ? share : null,
-                      icon: const Icon(Ti.share2),
-                      label: Text(context.tr('common.action.share.label')),
-                    ),
-                  ),
-                  if (copy != null) ...[
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: copyTip,
-                      child: FilledButton.tonalIcon(
-                        style: size,
-                        onPressed: ready ? copy : null,
-                        icon: const Icon(Ti.copy),
-                        label: Text(context.tr('common.action.copy.label')),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final shareLabel = context.tr('common.action.share.label');
+                  final copyLabel = context.tr('common.action.copy.label');
+                  final saveLabel = context.tr('common.action.save.label');
+                  // Copy and Save keep their words while all three buttons fit with theirs whole; past that they
+                  // are their glyphs, named by a tooltip, so Share is never broken into "Shar / e"
+                  double needs(String label) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: label, style: labelStyle),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout();
+                    final w = painter.width;
+                    painter.dispose();
+                    return w + 40 + 8 + 18;
+                  }
+
+                  final all = [
+                    shareLabel,
+                    if (copy != null) copyLabel,
+                    saveLabel,
+                  ];
+                  final worded =
+                      all.map(needs).fold(0.0, (a, b) => a + b) +
+                          8 * (all.length - 1) <=
+                      box.maxWidth;
+                  Widget side(
+                    IconData icon,
+                    String label,
+                    VoidCallback? onPressed, {
+                    bool named = true,
+                  }) => worded
+                      ? FilledButton.tonalIcon(
+                          style: size,
+                          onPressed: onPressed,
+                          icon: Icon(icon),
+                          label: Text(label),
+                        )
+                      : IconButton.filledTonal(
+                          // Copy is named by the tooltip around it
+                          tooltip: named ? label : null,
+                          onPressed: onPressed,
+                          icon: Icon(icon),
+                        );
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: size,
+                          onPressed: ready ? share : null,
+                          icon: const Icon(Ti.share2),
+                          label: Text(shareLabel),
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(width: 8),
-                  FilledButton.tonalIcon(
-                    style: size,
-                    onPressed: ready ? save : null,
-                    icon: const Icon(Ti.deviceFloppy),
-                    label: Text(context.tr('common.action.save.label')),
-                  ),
-                ],
+                      if (copy != null) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: copyTip,
+                          child: side(
+                            Ti.copy,
+                            copyLabel,
+                            ready ? copy : null,
+                            named: false,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      side(Ti.deviceFloppy, saveLabel, ready ? save : null),
+                    ],
+                  );
+                },
               ),
             ),
           ),

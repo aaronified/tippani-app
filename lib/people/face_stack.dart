@@ -15,6 +15,7 @@ class FaceStack extends StatelessWidget {
     this.radius = 12,
     this.max = 3,
     this.ringColor,
+    this.gap = 0,
   });
 
   final List<String> names;
@@ -24,6 +25,10 @@ class FaceStack extends StatelessWidget {
 
   /// The colour of the ring between faces; the surface the stack sits on by default.
   final Color? ringColor;
+
+  /// The space after the faces, before whatever follows them on the line. Only drawn with the faces: a stack with no
+  /// face to show takes no room at all, so the line beside it starts where the lines above and below it do.
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +49,8 @@ class FaceStack extends StatelessWidget {
         return Semantics(
           label: faced.join(', '),
           excludeSemantics: true,
-          child: SizedBox(
+          child: Container(
+            margin: EdgeInsetsDirectional.only(end: gap),
             width: width + (faced.length > max ? radius * 2 : 0),
             height: radius * 2 + 4,
             child: Stack(

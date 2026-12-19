@@ -10,6 +10,7 @@ import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
 import 'models.dart';
 import 'search_match.dart' show workMatches;
+import 'work_order.dart' show naturalCompare;
 import 'works_index.dart';
 import '../search/typo_correct.dart';
 
@@ -1117,8 +1118,7 @@ class SqliteLibraryStore implements LibraryStore {
     final tagList = r['tag_list']! as String;
     final tags = tagList.isEmpty
         ? <String>[]
-        : (tagList.split('\x1f')
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
+        : (tagList.split('\x1f')..sort(naturalCompare));
     return Quote(
       id: r['id']! as int,
       workId: r['work_id'] as int?,
@@ -1600,10 +1600,9 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<List<String>> tags() async {
-    final rows = await _ex.rawQuery(
-      'SELECT name FROM tags ORDER BY name COLLATE NOCASE',
-    );
-    return [for (final r in rows) r['name']! as String];
+    final rows = await _ex.rawQuery('SELECT name FROM tags');
+    // in the order a reader counts, "tag 2" before "tag 10": SQLite's own order is letter by letter
+    return [for (final r in rows) r['name']! as String]..sort(naturalCompare);
   }
 
   @override

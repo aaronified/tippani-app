@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'work_order.dart' show naturalCompare;
 
 /// Something on a shelf of works: a work on its own, or a stack of works that belong together.
 sealed class ShelfItem {
@@ -86,7 +87,7 @@ List<ShelfItem> stackWorks(List<Work> works, {bool series = false}) {
         if (x != null && y != null && x != y) return x.compareTo(y);
         if (x != null && y == null) return -1;
         if (x == null && y != null) return 1;
-        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        return naturalCompare(a.title, b.title);
       });
     stacks[e.key] = WorkStack(
       name: seriesNameOf(ordered.first),

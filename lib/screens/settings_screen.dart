@@ -869,7 +869,8 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(32, 4, 28, 0),
+    // the page's edge, where every other tab's title starts (an app bar's title spacing is 16)
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
     child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
   );
 }

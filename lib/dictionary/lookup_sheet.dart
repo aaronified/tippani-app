@@ -329,8 +329,15 @@ class _DictionarySheetState extends State<DictionarySheet> {
     final saved = widget.saved.isSaved(_lang, _word);
     return Column(
       children: [
+        // the word starts on the page's 16, as the entries under it do; the back arrow, when there is one, sits in
+        // that room with its own padding
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            _history.isEmpty ? 16 : 4,
+            0,
+            8,
+            0,
+          ),
           child: Row(
             children: [
               if (_history.isNotEmpty)

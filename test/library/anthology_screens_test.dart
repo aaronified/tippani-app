@@ -11,6 +11,7 @@ import 'package:tippani/screens/anthologies_screen.dart';
 import 'package:tippani/screens/anthology_tools.dart';
 import 'package:tippani/theme/app_theme.dart';
 
+import '../support/empty_state.dart';
 import '../support/fake_anthologies.dart';
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
@@ -272,10 +273,7 @@ void main() {
     expect(find.text('“First one.”'), findsOneWidget);
     await tester.tap(find.text('Put back'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Nothing was taken out of this anthology.'),
-      findsOneWidget,
-    );
+    expectEmptyState(tester, 'Nothing was taken out of this anthology.');
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('“First one.”'), findsOneWidget);

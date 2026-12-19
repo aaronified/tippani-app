@@ -17,6 +17,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -545,7 +546,10 @@ class _BoardsScreenState extends State<BoardsScreen> {
             )
           : canOrder
           ? ReorderableListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 88),
+              padding: EdgeInsets.only(
+                top: 8,
+                bottom: PageFoot.of(context, withButton: true),
+              ),
               itemCount: boards.length,
               onReorderItem: (from, to) {
                 final all = [...boards];
@@ -555,7 +559,10 @@ class _BoardsScreenState extends State<BoardsScreen> {
               itemBuilder: (context, i) => _card(context, boards, i),
             )
           : ListView(
-              padding: const EdgeInsets.only(top: 8, bottom: 88),
+              padding: EdgeInsets.only(
+                top: 8,
+                bottom: PageFoot.of(context, withButton: true),
+              ),
               children: [
                 for (var i = 0; i < boards.length; i++)
                   _card(context, boards, i),

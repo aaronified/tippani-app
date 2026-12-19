@@ -19,6 +19,14 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
+/// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
+/// keeps the 48 height a finger needs.
+final ButtonStyle flushTextButton = TextButton.styleFrom(
+  padding: EdgeInsets.zero,
+  minimumSize: const Size(48, 48),
+);
+
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).
@@ -82,6 +90,9 @@ ThemeData buildTheme(
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleSpacing: 20,
+      // a word at the end of the bar (Save, Done) keeps the side margin the title keeps, at any text size; with none,
+      // large text pressed it against the edge of the screen
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
       titleTextStyle: TextStyle(
         fontFamily: uiFont,
         fontSize: 26,
@@ -126,6 +137,9 @@ ThemeData buildTheme(
       // and dark on any card.
       fillColor: scheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      // a field's help and its error are sentences: they wrap, where one line would cut them to "if you want to…"
+      helperMaxLines: 4,
+      errorMaxLines: 4,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,

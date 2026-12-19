@@ -40,6 +40,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/page_foot.dart';
 
 enum _Mode { quotes, works }
 
@@ -1004,7 +1005,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
     return ListView.builder(
       padding: EdgeInsets.only(
-        bottom: 88 + MediaQuery.paddingOf(context).bottom,
+        bottom: PageFoot.of(context, withButton: !_selecting),
       ),
       itemCount: rows.length,
       itemBuilder: (context, i) => switch (rows[i]) {
@@ -1043,6 +1044,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final empty = _mode == _Mode.quotes ? _quotes.isEmpty : _works.isEmpty;
     if (empty) {
       return EmptyState(
+        foot: PageFoot.of(context, withButton: !_selecting),
         icon: searching
             ? Ti.searchOff
             : _mode == _Mode.quotes
@@ -1061,8 +1063,13 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
                 _ => context.tr('app.library.no_works_yet'),
               },
+        // a filter is offered as a way out only when one is on
         hint: searching
-            ? context.tr('app.library.try_fewer_words_or_clear_a')
+            ? context.tr(
+                _favourites || _tag != null || _boardFilter != null
+                    ? 'app.library.try_fewer_words_or_clear_a'
+                    : 'app.library.try_fewer_words',
+              )
             : _mode == _Mode.quotes
             ? context.tr('app.library.add_the_first_one_with_the')
             : context.tr('app.library.add_one_with_the_button_below'),
@@ -1107,6 +1114,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         sectionKey: widget.section == LibrarySection.catalogue
             ? 'catalogue'
             : 'books',
+        underButton: !_selecting,
       );
     }
     if (_groupByBoard) return _groupedQuotes();
@@ -1115,7 +1123,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final more = _quotes.length < _total;
     return ListView.builder(
       padding: EdgeInsets.only(
-        bottom: 88 + MediaQuery.paddingOf(context).bottom,
+        bottom: PageFoot.of(context, withButton: !_selecting),
       ),
       itemCount: _quotes.length + (more ? 1 : 0),
       itemBuilder: (context, i) {

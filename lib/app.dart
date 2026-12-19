@@ -1,6 +1,7 @@
 import 'screens/imports_waiting_card.dart' show ImportsScope;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
@@ -506,15 +507,17 @@ class _ShellState extends State<Shell> {
           kit: widget.harness.listen,
           child: SafeArea(
             bottom: false,
-            child: IndexedStack(
-              index: _index.clamp(0, tabs.length - 1),
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  _builtTab(
-                    tabs[i].screen,
-                    i == _index.clamp(0, tabs.length - 1),
-                  ),
-              ],
+            child: _UnderTheTabs(
+              child: IndexedStack(
+                index: _index.clamp(0, tabs.length - 1),
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    _builtTab(
+                      tabs[i].screen,
+                      i == _index.clamp(0, tabs.length - 1),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -542,18 +545,30 @@ class _ShellState extends State<Shell> {
                 child: MaterialSurface(
                   slot: 'shell',
                   color: Theme.of(context).colorScheme.surfaceContainer,
-                  child: NavigationBar(
-                    // A word like "Anthologies" is cut off when the bar is crowded (many tabs, a narrow phone, large text):
-                    // then only the open tab keeps its label, and the others are the icon alone.
-                    labelBehavior:
-                        _labelsFit(context, [
-                          for (final t in tabs) t.destination.label,
-                        ], inset: 24)
-                        ? NavigationDestinationLabelBehavior.alwaysShow
-                        : NavigationDestinationLabelBehavior.onlyShowSelected,
-                    selectedIndex: _index.clamp(0, tabs.length - 1),
-                    onDestinationSelected: (i) => setState(() => _index = i),
-                    destinations: [for (final t in tabs) t.destination],
+                  child: Builder(
+                    builder: (context) {
+                      final scale = _labelScale(context, [
+                        for (final t in tabs) t.destination.label,
+                      ], inset: 24);
+                      return MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: scale ?? MediaQuery.textScalerOf(context),
+                        ),
+                        child: NavigationBar(
+                          // Every tab keeps its name, at a smaller size where the reader's large text would cut one
+                          // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
+                          // does the open tab alone keep its label: a word broken in two reads as broken.
+                          labelBehavior: scale != null
+                              ? NavigationDestinationLabelBehavior.alwaysShow
+                              : NavigationDestinationLabelBehavior
+                                    .onlyShowSelected,
+                          selectedIndex: _index.clamp(0, tabs.length - 1),
+                          onDestinationSelected: (i) =>
+                              setState(() => _index = i),
+                          destinations: [for (final t in tabs) t.destination],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -565,10 +580,58 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Whether every tab's label fits on one line in the bar: the widest word, in the bar's own label style and the
-/// phone's text size, has to fit the width of one tab. When one does not, the bar keeps only the open tab's label
-/// (a label that wraps into two lines, or breaks in the middle of a word, looks broken).
-bool _labelsFit(BuildContext context, List<String> labels, {double inset = 0}) {
+/// Fades the page out where it runs under the floating tabs, so no row shows in the margins beside the bar or in the
+/// strip between it and the foot of the screen; the bar is a card over the page, and a line of text peeking out
+/// around it reads as the page leaking. How far the bar reaches is the bottom padding the shell gives its body.
+class _UnderTheTabs extends StatelessWidget {
+  const _UnderTheTabs({required this.child});
+
+  final Widget child;
+
+  /// How far above the bar's top edge the page starts to fade, and how far under it the fade is complete.
+  static const double _ease = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final foot = MediaQuery.paddingOf(context).bottom;
+    // always the mask, an opaque one where there is no bar to fade under: a page whose tree changed shape when the
+    // keyboard rose (and took the bar's padding with it) would be built anew, and its search box would lose the cursor
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final h = math.max(bounds.height, 1.0);
+        if (foot <= 0) {
+          return const LinearGradient(colors: [Colors.black, Colors.black])
+              .createShader(bounds);
+        }
+        final top = h - foot;
+        double at(double y) => (y / h).clamp(0.0, 1.0);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [
+            Colors.black,
+            Colors.black,
+            Colors.transparent,
+            Colors.transparent,
+          ],
+          stops: [0, at(top - _ease), at(top + _ease), 1],
+        ).createShader(bounds);
+      },
+      child: child,
+    );
+  }
+}
+
+/// The text size the bar draws its labels at so that every tab's label fits on one line in one tab: the reader's own
+/// size as far as the bar allows (Material holds a bar's labels to 1.3 times), smaller where that cuts the widest
+/// label off, but never smaller than the bar's own size at normal text. Null when even that does not fit: then the
+/// bar keeps only the open tab's label, since a label that wraps into two lines or breaks inside a word looks broken.
+TextScaler? _labelScale(
+  BuildContext context,
+  List<String> labels, {
+  double inset = 0,
+}) {
   final theme = Theme.of(context);
   final style =
       theme.navigationBarTheme.labelTextStyle?.resolve({
@@ -576,23 +639,31 @@ bool _labelsFit(BuildContext context, List<String> labels, {double inset = 0}) {
       }) ??
       theme.textTheme.labelMedium ??
       const TextStyle(fontSize: 11);
-  final scaler = MediaQuery.textScalerOf(context);
+  final size = style.fontSize ?? 11;
+  final reader = MediaQuery.textScalerOf(context).scale(size) / size;
+  final wanted = math.min(reader, _barLabelMostScale);
   final direction = Directionality.of(context);
-  final tab = (MediaQuery.sizeOf(context).width - inset) / labels.length;
+  // a little room each side, as the bar keeps
+  final room = (MediaQuery.sizeOf(context).width - inset) / labels.length - 12;
   var widest = 0.0;
   for (final l in labels) {
     final p = TextPainter(
       text: TextSpan(text: l, style: style),
       textDirection: direction,
-      textScaler: scaler,
       maxLines: 1,
     )..layout();
     if (p.width > widest) widest = p.width;
     p.dispose();
   }
-  // a little room each side, as the bar keeps
-  return widest + 12 <= tab;
+  if (widest <= 0) return TextScaler.linear(wanted);
+  final fits = room / widest;
+  if (fits >= wanted) return TextScaler.linear(wanted);
+  if (fits >= 1) return TextScaler.linear(fits);
+  return null;
 }
+
+/// The largest text scale Material's navigation bar draws a label at, however large the reader's text is.
+const _barLabelMostScale = 1.3;
 
 /// The pending imports, on the screen where they are looked over.
 Future<void> openImports(
