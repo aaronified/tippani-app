@@ -613,11 +613,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48 + 56),
+          // the search, its room, and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                 child: SearchBar(
                   hintText: context.tr(
                     'app.people_console.search_names_and_spellings',
@@ -626,30 +628,25 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
-              // the tabs float under the search, as a bar's tabs do (ADR-0119)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: FloatingControl(
-                  child: TabBar(
-                    controller: _tabs,
-                    tabs: [
-                      Tab(
-                        text: people == null
-                            ? context.tr('common.field.people.label')
-                            : context.tr('app.people_console.people_n', {
-                                'n': people.length,
-                              }),
-                      ),
-                      Tab(
-                        text: characters == null
-                            ? context.tr('stats.breakdown.characters.label')
-                            : context.tr('app.people_console.characters_n', {
-                                'n': characters.length,
-                              }),
-                      ),
-                    ],
+              // the tabs under the search, on the bar's one surface (ADR-0121)
+              TabBar(
+                controller: _tabs,
+                tabs: [
+                  Tab(
+                    text: people == null
+                        ? context.tr('common.field.people.label')
+                        : context.tr('app.people_console.people_n', {
+                            'n': people.length,
+                          }),
                   ),
-                ),
+                  Tab(
+                    text: characters == null
+                        ? context.tr('stats.breakdown.characters.label')
+                        : context.tr('app.people_console.characters_n', {
+                            'n': characters.length,
+                          }),
+                  ),
+                ],
               ),
             ],
           ),

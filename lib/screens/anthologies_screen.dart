@@ -14,6 +14,7 @@ import '../share/share_subject.dart';
 import 'share_screen.dart' show openShare;
 import '../quiz/quiz.dart' show QuizService;
 import 'anthology_tools.dart';
+import 'board_top.dart';
 import 'quiz_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
@@ -23,6 +24,7 @@ import 'library_widgets.dart' show EmptyState;
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/text_direction.dart';
+import '../widgets/token_search.dart' show parseSearch;
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -91,10 +93,18 @@ class AnthologiesScreen extends StatefulWidget {
     this.quiz,
     this.controller,
     this.embedded = false,
+    this.query,
+    this.top,
   });
 
-  /// Drawn inside the Boards tab, whose header names the board: no bar of its own.
+  /// Drawn inside the Boards tab, whose header names the board and holds the search: no bar of its own.
   final bool embedded;
+
+  /// The words the boards are searched by: the anthologies whose names hold them are shown. Null: every one.
+  final TextEditingController? query;
+
+  /// Where this board puts its part of the Boards tab's header (the search's hint).
+  final BoardTopSlot? top;
 
   /// When given, the list waits for the phone to read its pairing (the tabs are built at start, before that is
   /// known) and reads again if the pairing changes.
@@ -120,13 +130,40 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   void initState() {
     super.initState();
     widget.controller?.addListener(_pairingChanged);
+    widget.query?.addListener(_queryChanged);
+    widget.top?.part = (context) =>
+        BoardTopPart(hint: context.tr('app.anthologies.search_by_name'));
     _load();
   }
 
   @override
   void dispose() {
     widget.controller?.removeListener(_pairingChanged);
+    widget.query?.removeListener(_queryChanged);
+    widget.top?.part = null;
     super.dispose();
+  }
+
+  /// The words in the box, as this board reads them: the free words, not the tokens the other boards take
+  /// (`tag:`, `by:`, `in:`), which no anthology's name answers.
+  String _words = '';
+
+  void _queryChanged() {
+    final words = parseSearch(widget.query!.text).text.trim().toLowerCase();
+    if (words != _words) setState(() => _words = words);
+  }
+
+  /// The anthologies whose names hold every word in the box.
+  List<Anthology> _named(List<Anthology> all) {
+    if (_words.isEmpty) return all;
+    final words = _words.split(RegExp(r'\s+'));
+    return [
+      for (final a in all)
+        if (words.every(
+          (w) => anthologyName(context, a.title).toLowerCase().contains(w),
+        ))
+          a,
+    ];
   }
 
   void _pairingChanged() {
@@ -216,7 +253,8 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   Widget build(BuildContext context) {
     final all = _all;
     final scaffold = Scaffold(
-      // the list runs under the bar, and under the note of what waits for the server, which floats (ADR-0119)
+      // the list runs under the bar (ADR-0119); the note of what waits for the server is the list's first row, as only
+      // the top itself floats (ADR-0121)
       extendBodyBehindAppBar: true,
       appBar: widget.embedded
           ? null
@@ -227,17 +265,28 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         icon: const Icon(Ti.plus),
         label: Text(context.tr('anthologies.list.new.label')),
       ),
-      body: UnderTheBar(
-        builder: (context) => UnderTopBar(
-          bar: _WaitingNote(widget.service),
-          child: Builder(builder: (context) => _list(context, all)),
-        ),
-      ),
+      body: UnderTheBar(builder: (context) => _list(context, all)),
     );
     return widget.embedded ? UnderAnotherBar(child: scaffold) : scaffold;
   }
 
   Widget _list(BuildContext context, List<Anthology>? all) {
+    final shown = all == null ? null : _named(all);
+    if (shown != null && shown.isNotEmpty) return _rows(context, shown);
+    // a state in place of the list, with the note of what waits over it
+    return Padding(
+      padding: EdgeInsets.only(top: PageHead.bar(context)),
+      child: Column(
+        children: [
+          _WaitingNote(widget.service),
+          Expanded(child: _state(context, all)),
+        ],
+      ),
+    );
+  }
+
+  /// Why there is no list: what went wrong, that it is still coming, that there are none, or that none is named so.
+  Widget _state(BuildContext context, List<Anthology>? all) {
     return _problem != null
         ? Center(
             child: Padding(
@@ -264,55 +313,63 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
             hint: context.tr('app.anthologies.press_new_anthology_to_start'),
             foot: PageFoot.of(context, withButton: true),
           )
-        : ListView(
-            padding: EdgeInsets.only(
-              top: PageHead.of(context),
-              bottom: PageFoot.of(context, withButton: true),
-            ),
-            children: [
-              for (final a in all)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 5,
-                  ),
-                  child: SurfaceCard(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(
-                          width: 80,
-                          child: AnthologyPoster(
-                            name: a.posterPath,
-                            title: a.title,
-                            compact: true,
-                          ),
-                        ),
-                      ),
-                      title: Text(anthologyName(context, a.title)),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (a.description.trim().isNotEmpty)
-                            Text(
-                              a.description.trim(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          Text(countWords('passage', a.entries)),
-                        ],
-                      ),
-                      trailing: const Icon(Ti.chevronRight),
-                      onTap: () => _open(a),
+        : EmptyState(
+            icon: Ti.searchOff,
+            title: context.tr('app.search.nothing_matches'),
+            hint: context.tr('app.library.try_fewer_words'),
+            foot: PageFoot.of(context, withButton: true),
+          );
+  }
+
+  /// The anthologies, under the note of what waits for the server.
+  Widget _rows(BuildContext context, List<Anthology> shown) {
+    return ListView(
+      padding: EdgeInsets.only(
+        top: PageHead.of(context),
+        bottom: PageFoot.of(context, withButton: true),
+      ),
+      children: [
+        _WaitingNote(widget.service),
+        for (final a in shown)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+            child: SurfaceCard(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 80,
+                    child: AnthologyPoster(
+                      name: a.posterPath,
+                      title: a.title,
+                      compact: true,
                     ),
                   ),
                 ),
-            ],
-          );
+                title: Text(anthologyName(context, a.title)),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (a.description.trim().isNotEmpty)
+                      Text(
+                        a.description.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    Text(countWords('passage', a.entries)),
+                  ],
+                ),
+                trailing: const Icon(Ti.chevronRight),
+                onTap: () => _open(a),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 

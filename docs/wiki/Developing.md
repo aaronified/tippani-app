@@ -328,10 +328,12 @@ popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowO
 `padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
 sideways scroller.
 
-**The top of a page floats** (ADR-0119, after Lexodle's). The bar has no background: `ShellAppBar` puts its back button, its title and its
-actions on `FloatingControl` pills in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`) from the top of the screen. A
-screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home, the
-boards, the shelf's search) floats it over its page with `UnderTopBar`. Either way the list starts at `PageHead.of(context)` (or
+**The top of a page floats, as one surface** (ADR-0119, after Lexodle's; ADR-0121). The bar has no background: `ShellAppBar` puts its back
+button, its title, its actions and its tab row in one `TopBarUnit` in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`)
+from the top of the screen; the page fades out under the unit's foot by `Elevation.edgeEase`, as it does under the tabs (`FadeUnderTheBar`).
+A screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home,
+the boards) floats it over its page with `UnderTopBar`. The Boards tab's header is one `TopBarUnit` holding the board's name, the search all
+boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`). Either way the list starts at `PageHead.of(context)` (or
 `PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every add button is a
 `FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to.
 

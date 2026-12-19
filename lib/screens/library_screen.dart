@@ -21,6 +21,7 @@ import 'boards_screen.dart';
 import '../library/quote_chips.dart';
 import '../widgets/edge_fade_row.dart';
 import 'quote_chips_row.dart' show PersonChip, pressChip;
+import 'board_top.dart';
 import 'bulk_bar.dart';
 import 'quote_menu.dart';
 import 'library_widgets.dart';
@@ -76,13 +77,22 @@ class LibraryScreen extends StatefulWidget {
     this.section = LibrarySection.all,
     this.embedded = false,
     this.searchTo,
+    this.query,
+    this.top,
   });
+
+  /// The box's words, when they are shared with other boards (the Boards tab's one search); null: its own.
+  final TextEditingController? query;
+
+  /// Where a board puts its part of the Boards tab's header: the search's hint, what the words found, the filters,
+  /// the selection's actions. Null: the screen draws its own top.
+  final BoardTopSlot? top;
 
   /// Set to words to have this screen search for them, from outside (the search box on Home). Cleared once taken.
   final ValueNotifier<String?>? searchTo;
 
-  /// Drawn inside the Boards tab, whose header names the board: no bar of its own (a bar still appears while quotes are
-  /// selected), and Manage boards is a chip.
+  /// Drawn inside the Boards tab, whose header names the board and holds the search: no top of its own, and Manage
+  /// boards is a chip.
   final bool embedded;
 
   /// Which part is shown; the default is all of it.
@@ -125,7 +135,11 @@ class _LibraryScreenState extends State<LibraryScreen>
     };
   }
 
-  final _search = TextEditingController();
+  late final TextEditingController _search =
+      widget.query ?? TextEditingController();
+
+  /// The words this screen last saw in the box: the box also tells of a cursor moved, which is not a search.
+  late String _seen = _search.text;
   bool _favourites = false;
   String? _tag;
 
@@ -200,6 +214,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void initState() {
     super.initState();
+    _search.addListener(_queryChanged);
+    widget.top?.part = _boardPart;
     widget.searchTo?.addListener(_searchFromOutside);
     if (widget.searchTo?.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _searchFromOutside());
@@ -220,6 +236,20 @@ class _LibraryScreenState extends State<LibraryScreen>
     _typing?.cancel();
     _typing = null;
     return reload();
+  }
+
+  /// Whatever changed the box's words (a key, a suggestion, its clear button, another board), search for them.
+  void _queryChanged() {
+    if (_search.text == _seen) return;
+    _seen = _search.text;
+    _keyTyped();
+  }
+
+  /// The header of the Boards tab draws this screen's part from its state, so it is drawn again with every change.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.top?.changed();
   }
 
   /// A key in the search box: search once the reader pauses.
@@ -251,7 +281,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     _typing?.cancel();
     widget.auto?.removeListener(_onSync);
     widget.searchTo?.removeListener(_searchFromOutside);
-    _search.dispose();
+    _search.removeListener(_queryChanged);
+    widget.top?.part = null;
+    if (widget.query == null) _search.dispose();
     super.dispose();
   }
 
@@ -619,52 +651,71 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   @override
   Widget build(BuildContext context) {
-    final counts = _counts;
-    final PreferredSizeWidget? bar;
-    if (_selecting) {
-      final quoteMode = _mode == _Mode.quotes;
-      final chosenQuotes = [
-        for (final q in _quotes)
-          if (_picked.contains(q.id)) q,
-      ];
-      final chosenWorks = [
-        for (final w in _works)
-          if (_picked.contains(w.id)) w,
-      ];
-      bar = bulkAppBar(
-        context,
-        count: quoteMode ? chosenQuotes.length : chosenWorks.length,
-        // every quote that matches, not only the ones read so far
-        total: quoteMode ? _total : _works.length,
-        onClose: _endSelecting,
-        onAll: _selectAll,
-        actions: quoteMode
-            ? QuoteBulkActions(
-                store: widget.store,
-                anthologies: widget.anthologies,
-                quotes: chosenQuotes,
-                picker: widget.picker,
-                done: _bulkDone,
-              ).bar(context)
-            : WorkBulkActions(
-                store: widget.store,
-                editions: ListenScope.of(context)?.editions,
-                works: chosenWorks,
-                all: _works,
-                done: _bulkDone,
-              ).bar(context),
-      );
-    } else {
-      bar = widget.embedded ? null : _normalBar(context);
-    }
     return PopScope(
       canPop: !_selecting,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _endSelecting();
       },
-      child: _scaffold(context, bar, counts),
+      child: _scaffold(context),
     );
   }
+
+  /// While selecting: the selection's own bar (how many, select all, what to do with them), as a row of the top.
+  Widget? _selectionRow(BuildContext context) {
+    if (!_selecting) return null;
+    final quoteMode = _mode == _Mode.quotes;
+    final chosenQuotes = [
+      for (final q in _quotes)
+        if (_picked.contains(q.id)) q,
+    ];
+    final chosenWorks = [
+      for (final w in _works)
+        if (_picked.contains(w.id)) w,
+    ];
+    final bar = bulkAppBar(
+      context,
+      count: quoteMode ? chosenQuotes.length : chosenWorks.length,
+      // every quote that matches, not only the ones read so far
+      total: quoteMode ? _total : _works.length,
+      onClose: _endSelecting,
+      onAll: _selectAll,
+      actions: quoteMode
+          ? QuoteBulkActions(
+              store: widget.store,
+              anthologies: widget.anthologies,
+              quotes: chosenQuotes,
+              picker: widget.picker,
+              done: _bulkDone,
+            ).bar(context)
+          : WorkBulkActions(
+              store: widget.store,
+              editions: ListenScope.of(context)?.editions,
+              works: chosenWorks,
+              all: _works,
+              done: _bulkDone,
+            ).bar(context),
+    );
+    return ShellBarRow(
+      leading: bar.leading,
+      title: bar.title,
+      actions: bar.actions,
+    );
+  }
+
+  /// What this screen adds to the search of the Boards tab's header (or of its own top).
+  BoardTopPart _boardPart(BuildContext context) => BoardTopPart(
+    hint: _mode == _Mode.quotes
+        ? context.tr('app.library.search_words_people_works_and_tags')
+        : context.tr('app.metadata_tools.search_titles_and_creators'),
+    sources: _searchSources,
+    onSubmitted: (_) => _load(),
+    // on a board the share has no bar to sit in: it sits at the end of the box
+    trailing: widget.embedded ? _shareButton(context) : null,
+    under: [
+      if (widget.embedded) ?_selectionRow(context),
+      ..._pinned(context, _counts),
+    ],
+  );
 
   /// Selects everything the list holds: the quotes not read yet are read first, so "all" is all, not a page.
   Future<void> _selectAll() async {
@@ -714,8 +765,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
   }
 
-  PreferredSizeWidget _normalBar(BuildContext context) {
-    return ShellAppBar(
+  /// The bar of the screen shown on its own: its name and its actions, the top row of its top.
+  Widget _normalRow(BuildContext context) {
+    return ShellBarRow(
       title: Text(switch (widget.section) {
         LibrarySection.catalogue => context.tr('nav.tab.movies.label'),
         LibrarySection.quotes => context.tr('nav.tab.quotes.label'),
@@ -776,12 +828,11 @@ class _LibraryScreenState extends State<LibraryScreen>
     onPressed: _share,
   );
 
-  Widget _scaffold(BuildContext context, PreferredSizeWidget? bar, counts) {
+  Widget _scaffold(BuildContext context) {
     final scaffold = Scaffold(
-      // the page runs under its bar (ADR-0119): the bar's controls float, and so do the search and the rows of
-      // choices under it, over the list
+      // the page runs under its top (ADR-0119), which is one floating surface (ADR-0121): on a board the boards'
+      // header, which holds this screen's search; on its own, its bar with the search and the choices under it
       extendBodyBehindAppBar: true,
-      appBar: bar,
       floatingActionButton: _selecting
           ? null
           : FloatingButton(
@@ -802,201 +853,183 @@ class _LibraryScreenState extends State<LibraryScreen>
                       },
               ),
             ),
-      body: UnderTheBar(
-        builder: (context) => UnderTopBar(
-          bar: _pinned(context, counts),
-          child: Builder(builder: _list),
-        ),
-      ),
+      body: widget.embedded
+          ? UnderTheBar(builder: _list)
+          : UnderTopBar(
+              bar: TopBarUnit(
+                children: [
+                  _selectionRow(context) ?? _normalRow(context),
+                  TopBarSearch(controller: _search, part: _boardPart(context)),
+                  ..._pinned(context, _counts),
+                ],
+              ),
+              child: Builder(builder: _list),
+            ),
     );
     if (!widget.embedded) return scaffold;
     // on a board, the boards' header floats over the page
     return UnderAnotherBar(child: scaffold);
   }
 
-  /// What stays put over the shelf while it scrolls: the search, the people and tags it found, and the choices.
-  Widget _pinned(BuildContext context, counts) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+  /// What stays put over the shelf while it scrolls, under the search: the people and tags the words found, and the
+  /// choices. Rows of the top's one surface, which draw no surface of their own.
+  List<Widget> _pinned(BuildContext context, LibraryCounts? counts) {
+    return [
+      if (_people.isNotEmpty || _tagHits.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: TokenSearchField(
-            controller: _search,
-            onChanged: _keyTyped,
-            hintText: _mode == _Mode.quotes
-                ? context.tr('app.library.search_words_people_works_and_tags')
-                : context.tr('app.metadata_tools.search_titles_and_creators'),
-            sources: _searchSources,
-            onSubmitted: (_) => _load(),
-            trailing: widget.embedded ? _shareButton(context) : null,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+          child: EdgeFadeRow(
+            padding: Elevation.room,
+            children: [
+              for (final c in _people)
+                PersonChip(
+                  chip: c,
+                  dense: true,
+                  onTap: () => pressChip(context, c, (f) async {
+                    await _applyChip(f);
+                    await _load();
+                  }),
+                ),
+              for (final t in _tagHits)
+                ActionChip(
+                  label: Text('#$t'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    setState(() {
+                      _mode = _Mode.quotes;
+                      _search.clear();
+                      _tag = t;
+                    });
+                    _load();
+                  },
+                ),
+            ],
           ),
         ),
-        if (_people.isNotEmpty || _tagHits.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-            child: EdgeFadeRow(
-              padding: Elevation.room,
-              children: [
-                for (final c in _people)
-                  PersonChip(
-                    chip: c,
-                    dense: true,
-                    onTap: () => pressChip(context, c, (f) async {
-                      await _applyChip(f);
-                      await _load();
-                    }),
-                  ),
-                for (final t in _tagHits)
-                  ActionChip(
-                    label: Text('#$t'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() {
-                        _mode = _Mode.quotes;
-                        _search.clear();
-                        _tag = t;
-                      });
-                      _load();
-                    },
-                  ),
-              ],
-            ),
-          ),
+      if (widget.section == LibrarySection.all)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Row(
             children: [
-              if (widget.section == LibrarySection.all)
-                // it floats over the list, so its unchosen half has a ground of its own
-                FloatingControl(
-                  child: SegmentedButton<_Mode>(
-                    segments: [
-                      ButtonSegment(
-                        value: _Mode.quotes,
-                        label: Text(
-                          counts == null
-                              ? context.tr('nav.tab.quotes.label')
-                              : context.tr('app.library.quotes_n', {
-                                  'n': counts.quotes,
-                                }),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: _Mode.works,
-                        label: Text(
-                          counts == null
-                              ? context.tr('app.library.works')
-                              : context.tr('app.library.works_n', {
-                                  'n': counts.works,
-                                }),
-                        ),
-                      ),
-                    ],
-                    selected: {_mode},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (s) {
-                      setState(() => _mode = s.single);
-                      _load();
-                    },
+              SegmentedButton<_Mode>(
+                segments: [
+                  ButtonSegment(
+                    value: _Mode.quotes,
+                    label: Text(
+                      counts == null
+                          ? context.tr('nav.tab.quotes.label')
+                          : context.tr('app.library.quotes_n', {
+                              'n': counts.quotes,
+                            }),
+                    ),
                   ),
-                ),
+                  ButtonSegment(
+                    value: _Mode.works,
+                    label: Text(
+                      counts == null
+                          ? context.tr('app.library.works')
+                          : context.tr('app.library.works_n', {
+                              'n': counts.works,
+                            }),
+                    ),
+                  ),
+                ],
+                selected: {_mode},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) {
+                  setState(() => _mode = s.single);
+                  _load();
+                },
+              ),
             ],
           ),
         ),
-        if (_mode == _Mode.quotes)
-          EdgeFadeRow(
-            // a chip keeps a thumb's height round itself, which is room enough for its shadow
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              FilterChip(
-                label: Text(context.tr('stats.overview.favourites.label')),
-                selected: _favourites,
-                onSelected: (v) {
-                  setState(() => _favourites = v);
-                  _load();
-                },
-              ),
-              InputChip(
-                label: Text(
-                  _tag == null
-                      ? context.tr('common.field.tag.label')
-                      : '#$_tag',
-                ),
-                selected: _tag != null,
-                onPressed: _pickTag,
-                deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                onDeleted: _tag == null
-                    ? null
-                    : () {
-                        setState(() => _tag = null);
-                        _load();
-                      },
-              ),
-              InputChip(
-                label: Text(
-                  _boardFilter == null
-                      ? context.tr('common.field.board.label')
-                      : _boardFilter == _noBoard
-                      ? context.tr('app.bulk_bar.no_board')
-                      : _boards
-                                .where((b) => b.id == _boardFilter)
-                                .map((b) => b.name)
-                                .firstOrNull ??
-                            context.tr('common.field.board.label'),
-                ),
-                selected: _boardFilter != null,
-                onPressed: _pickBoard,
-                deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                onDeleted: _boardFilter == null
-                    ? null
-                    : () {
-                        setState(() => _boardFilter = null);
-                        _load();
-                      },
-              ),
-              FilterChip(
-                label: Text(context.tr('app.library.group_by_board')),
-                selected: _groupByBoard,
-                onSelected: (v) {
-                  // grouped, every quote is read: each board's heading counts its own
-                  setState(() => _groupByBoard = v);
-                  _load();
-                },
-              ),
-              if (widget.embedded)
-                ActionChip(
-                  avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
-                  label: Text(context.tr('app.library.manage_boards')),
-                  onPressed: _manageBoards,
-                ),
-            ],
-          ),
-        // a mended search says so over the list, and stays put with the search
-        if (_corrected.isNotEmpty &&
-            _loaded &&
-            (_mode == _Mode.quotes ? _quotes : _works).isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: FloatingControl(
-              radius: 16,
-              child: DidYouMean(
-                corrected: _corrected,
-                typed: _typed,
-                onUseCorrected: () {
-                  _search.text = _corrected;
-                  _load();
-                },
-                onKeepTyped: () {
-                  _exactFor = _search.text;
-                  _load();
-                },
-              ),
+      if (_mode == _Mode.quotes)
+        EdgeFadeRow(
+          // a chip keeps a thumb's height round itself, which is room enough for its shadow
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            FilterChip(
+              label: Text(context.tr('stats.overview.favourites.label')),
+              selected: _favourites,
+              onSelected: (v) {
+                setState(() => _favourites = v);
+                _load();
+              },
             ),
+            InputChip(
+              label: Text(
+                _tag == null ? context.tr('common.field.tag.label') : '#$_tag',
+              ),
+              selected: _tag != null,
+              onPressed: _pickTag,
+              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+              onDeleted: _tag == null
+                  ? null
+                  : () {
+                      setState(() => _tag = null);
+                      _load();
+                    },
+            ),
+            InputChip(
+              label: Text(
+                _boardFilter == null
+                    ? context.tr('common.field.board.label')
+                    : _boardFilter == _noBoard
+                    ? context.tr('app.bulk_bar.no_board')
+                    : _boards
+                              .where((b) => b.id == _boardFilter)
+                              .map((b) => b.name)
+                              .firstOrNull ??
+                          context.tr('common.field.board.label'),
+              ),
+              selected: _boardFilter != null,
+              onPressed: _pickBoard,
+              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+              onDeleted: _boardFilter == null
+                  ? null
+                  : () {
+                      setState(() => _boardFilter = null);
+                      _load();
+                    },
+            ),
+            FilterChip(
+              label: Text(context.tr('app.library.group_by_board')),
+              selected: _groupByBoard,
+              onSelected: (v) {
+                // grouped, every quote is read: each board's heading counts its own
+                setState(() => _groupByBoard = v);
+                _load();
+              },
+            ),
+            if (widget.embedded)
+              ActionChip(
+                avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
+                label: Text(context.tr('app.library.manage_boards')),
+                onPressed: _manageBoards,
+              ),
+          ],
+        ),
+      // a mended search says so over the list, and stays put with the search
+      if (_corrected.isNotEmpty &&
+          _loaded &&
+          (_mode == _Mode.quotes ? _quotes : _works).isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+          child: DidYouMean(
+            corrected: _corrected,
+            typed: _typed,
+            onUseCorrected: () {
+              _search.text = _corrected;
+              _load();
+            },
+            onKeepTyped: () {
+              _exactFor = _search.text;
+              _load();
+            },
           ),
-        const SizedBox(height: 4),
-      ],
-    );
+        ),
+    ];
   }
 
   Widget _quoteTile(Quote q) => QuoteTile(

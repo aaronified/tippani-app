@@ -546,11 +546,13 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48 + 56),
+          // the search, its room, and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                 child: SearchBar(
                   hintText: context.tr(
                     'app.metadata_tools.search_titles_and_creators',
@@ -559,32 +561,25 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
-              // the tabs float under the search, as a bar's tabs do (ADR-0119)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: FloatingControl(
-                  child: TabBar(
-                    controller: _tabs,
-                    tabs: [
-                      Tab(
-                        text: works == null
-                            ? context.tr('app.metadata_tools.gaps')
-                            : context.tr('app.metadata_tools.gaps_n', {
-                                'n': works
-                                    .where((w) => w.gaps.isNotEmpty)
-                                    .length,
-                              }),
-                      ),
-                      Tab(
-                        text: _dups == null
-                            ? context.tr('app.metadata_tools.saved_twice')
-                            : context.tr('app.metadata_tools.saved_twice_n', {
-                                'n': _dups!.length,
-                              }),
-                      ),
-                    ],
+              // the tabs under the search, on the bar's one surface (ADR-0121)
+              TabBar(
+                controller: _tabs,
+                tabs: [
+                  Tab(
+                    text: works == null
+                        ? context.tr('app.metadata_tools.gaps')
+                        : context.tr('app.metadata_tools.gaps_n', {
+                            'n': works.where((w) => w.gaps.isNotEmpty).length,
+                          }),
                   ),
-                ),
+                  Tab(
+                    text: _dups == null
+                        ? context.tr('app.metadata_tools.saved_twice')
+                        : context.tr('app.metadata_tools.saved_twice_n', {
+                            'n': _dups!.length,
+                          }),
+                  ),
+                ],
               ),
             ],
           ),

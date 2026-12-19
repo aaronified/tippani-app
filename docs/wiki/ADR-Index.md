@@ -151,3 +151,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more
 - [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md): The top bar floats over the page as Lexodle's does, and every add button stands on the floating shadow
 - [ADR-0120](ADR-0120-A-Shows-Episodes-Stack-As-A-Books-Parts-Do-And-A-Pile-Reads-As-A-Works-Card.md): A show's episodes stack as a book's parts do, and a pile reads as a work's card
+- [ADR-0121](ADR-0121-The-Top-Of-A-Page-Is-One-Floating-Surface-And-The-Boards-Share-One-Search.md): The top of a page is one floating surface, and the boards share one search

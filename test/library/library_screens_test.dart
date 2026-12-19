@@ -529,13 +529,15 @@ void main() {
 
   group('share', () {
     Future<void> openShare(WidgetTester tester) async {
-      // the bar's own button, not the Share on each card
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byTooltip('Share'),
-        ),
-      );
+      // the top's own button, not the Share on each card: the highest on the screen
+      final shares = find.byTooltip('Share').evaluate().toList()
+        ..sort(
+          (a, b) => tester
+              .getRect(find.byWidget(a.widget))
+              .top
+              .compareTo(tester.getRect(find.byWidget(b.widget)).top),
+        );
+      await tester.tap(find.byWidget(shares.first.widget));
       await tester.pumpAndSettle();
     }
 

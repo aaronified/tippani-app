@@ -100,6 +100,11 @@ abstract final class Elevation {
   /// from the top of the page, less the bar a page there would have.
   static const double topEdgeLeast = 72;
 
+  /// How far either side of a floating bar's edge the page fades out under it: whole this far clear of the bar, gone
+  /// this far under it. The tabs at the foot and the bar at the top fade the page by the same measure (ADR-0121), so
+  /// the two ends of a page fall off alike.
+  static const double edgeEase = 16;
+
   /// The room a row that scrolls sideways leaves above and below raised children, so their shadows are not cut off by
   /// its edge. A scroller clips to its own box; without this a chip's shadow ended in a hard line under it.
   static const EdgeInsets room = EdgeInsets.only(top: 1, bottom: 4);
