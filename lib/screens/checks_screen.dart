@@ -111,7 +111,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
     final kit = ListenScope.of(context)?.kit;
     final tabs = <(Widget, Widget)>[
       (
-        _tab(context.tr('checks.tab.imports.label'), _pending),
+        _tab(context.tr('staging.title'), _pending),
         ImportsTab(
           imports: widget.imports,
           library: widget.library,

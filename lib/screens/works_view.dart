@@ -275,9 +275,13 @@ class WorksView extends StatefulWidget {
     this.onAddToSeries,
     this.onMergeSeries,
     this.underButton = false,
+    this.noun = ShelfNoun.works,
   });
 
   final List<Work> works;
+
+  /// What the shelf calls its works where it counts them.
+  final ShelfNoun noun;
 
   /// Whether the page shows a floating add button over the foot of the list: the last row and the letter rail then
   /// stop above it ([PageFoot]).
@@ -614,6 +618,7 @@ class _WorksViewState extends State<WorksView> {
           filters: _filters,
           catalogue: _catalogue,
           onChanged: _setFilters,
+          noun: widget.noun,
         )
       : showWorkFilterDropdown(
           anchor,
@@ -623,6 +628,7 @@ class _WorksViewState extends State<WorksView> {
           catalogue: _catalogue,
           onChanged: _setFilters,
           facet: facet,
+          noun: widget.noun,
         );
 
   String _heading(String key) {
@@ -849,6 +855,7 @@ class _WorksViewState extends State<WorksView> {
             shown: shelf.kept,
             total: widget.works.length,
             onChanged: _setFilters,
+            noun: widget.noun,
           ),
         ],
       ),
@@ -876,7 +883,7 @@ class _WorksViewState extends State<WorksView> {
               spacing: 8,
               children: [
                 Text(
-                  context.tr('app.filters.nothing_matches'),
+                  widget.noun.nothingMatches,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium,
                 ),

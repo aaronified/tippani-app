@@ -190,7 +190,7 @@ void main() {
         ..count = const CheckCounts(strayMarks: 4, corrections: 3, locators: 7);
       await _open(tester, imports: imports, checks: checks);
 
-      expect(find.text('Imports'), findsOneWidget);
+      expect(find.text('Pending import'), findsOneWidget);
       expect(find.text('Stray marks'), findsOneWidget);
       expect(find.text('Corrections'), findsOneWidget);
       expect(find.text('Times and places'), findsOneWidget);

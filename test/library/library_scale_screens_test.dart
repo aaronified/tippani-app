@@ -240,6 +240,42 @@ void main() {
   );
 
   testWidgets(
+    'the Library counts its books and the Catalogue its titles, as Home does',
+    (tester) async {
+      _tall(tester);
+      final lib = MemoryLibrary();
+      await tester.runAsync(() async {
+        for (final t in ['Dune', 'Emma', 'Ulysses']) {
+          await lib.addWork(WorkDraft(title: t));
+        }
+        for (final t in ['Alien', 'Heat']) {
+          await lib.addWork(WorkDraft(title: t, kind: WorkKind.film));
+        }
+      });
+      Future<void> page(LibrarySection section) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LibraryScreen(
+              key: ValueKey(section),
+              store: lib,
+              picker: _Picker(),
+              section: section,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await page(LibrarySection.books);
+      expect(find.text('3 books'), findsOneWidget);
+      expect(find.textContaining('works'), findsNothing);
+      await page(LibrarySection.catalogue);
+      expect(find.text('2 titles'), findsOneWidget);
+      expect(find.textContaining('works'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'twenty changes arriving one after another are read at most twice',
     (tester) async {
       final lib = await _board(tester, n: 5);

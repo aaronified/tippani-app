@@ -100,7 +100,7 @@ void main() {
   ) async {
     await open(t);
     await openGroup(t, 'Audiobooks and voice');
-    expect(find.text('Open your library'), findsOneWidget);
+    expect(find.text('Browse audiobooks'), findsOneWidget);
     expect(find.text('Read aloud'), findsOneWidget);
     expect(find.text('Grimmory'), findsNothing);
     expect(find.text('Speech models'), findsNothing);

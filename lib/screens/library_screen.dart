@@ -33,6 +33,7 @@ import 'quote_screen.dart';
 import '../search/search_service.dart' show LocalSearch;
 import 'work_form_screen.dart';
 import 'work_screen.dart';
+import 'work_filter_ui.dart' show ShelfNoun;
 import 'works_view.dart';
 import '../l10n/l10n.dart';
 import '../theme/danger.dart';
@@ -1126,6 +1127,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         sectionKey: widget.section == LibrarySection.catalogue
             ? 'catalogue'
             : 'books',
+        noun: switch (widget.section) {
+          LibrarySection.books => ShelfNoun.books,
+          LibrarySection.catalogue => ShelfNoun.titles,
+          _ => ShelfNoun.works,
+        },
         underButton: !_selecting,
       );
     }

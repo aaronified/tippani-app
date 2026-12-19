@@ -171,7 +171,7 @@ void main() {
       expect(backend.calls.last.$2, {'uuid': 'u1'});
     });
 
-    testWidgets('are a tab of Import and checks, right after Imports', (
+    testWidgets('are a tab of Import and checks, right after Pending import', (
       t,
     ) async {
       await show(t, const ChecksScreen());
@@ -181,7 +181,7 @@ void main() {
           .map((w) => (w.child as Row).children.first)
           .map((w) => (w as Text).data)
           .toList();
-      expect(tabs.take(2), ['Imports', 'Bookmarks']);
+      expect(tabs.take(2), ['Pending import', 'Bookmarks']);
       await t.tap(find.text('Bookmarks'));
       await t.pumpAndSettle();
       expect(find.text('Sapiens'), findsOneWidget);
