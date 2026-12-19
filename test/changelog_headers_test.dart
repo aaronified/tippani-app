@@ -50,6 +50,26 @@ void main() {
       expect(changeHeader(text), isNot(contains(': and then')));
     });
 
+    test('a change written with Markdown marks reads as plain words', () {
+      expect(
+        changeHeader(
+          '**Markdown** in a bullet, `code`, and a [link](https://example.com).',
+        ),
+        'Markdown in a bullet, code, and a link.',
+      );
+      expect(
+        changeHeader(
+          '**A way to close the mini player.** A small × across the top.',
+        ),
+        'A way to close the mini player. A small × across the top.',
+      );
+      expect(
+        changeHeader('Keeps snake_case and 2 * 3 as written.'),
+        'Keeps snake_case and 2 * 3 as written.',
+      );
+      expect(changeHeader('An _italic_ word.'), 'An italic word.');
+    });
+
     test('the details are never in a header', () {
       expect(
         changeHeader(
