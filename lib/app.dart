@@ -507,15 +507,17 @@ class _ShellState extends State<Shell> {
           kit: widget.harness.listen,
           child: SafeArea(
             bottom: false,
-            child: IndexedStack(
-              index: _index.clamp(0, tabs.length - 1),
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  _builtTab(
-                    tabs[i].screen,
-                    i == _index.clamp(0, tabs.length - 1),
-                  ),
-              ],
+            child: _UnderTheTabs(
+              child: IndexedStack(
+                index: _index.clamp(0, tabs.length - 1),
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    _builtTab(
+                      tabs[i].screen,
+                      i == _index.clamp(0, tabs.length - 1),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -574,6 +576,44 @@ class _ShellState extends State<Shell> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fades the page out where it runs under the floating tabs, so no row shows in the margins beside the bar or in the
+/// strip between it and the foot of the screen; the bar is a card over the page, and a line of text peeking out
+/// around it reads as the page leaking. How far the bar reaches is the bottom padding the shell gives its body.
+class _UnderTheTabs extends StatelessWidget {
+  const _UnderTheTabs({required this.child});
+
+  final Widget child;
+
+  /// How far above the bar's top edge the page starts to fade, and how far under it the fade is complete.
+  static const double _ease = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    final foot = MediaQuery.paddingOf(context).bottom;
+    if (foot <= 0) return child;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final h = math.max(bounds.height, 1.0);
+        final top = h - foot;
+        double at(double y) => (y / h).clamp(0.0, 1.0);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [
+            Colors.black,
+            Colors.black,
+            Colors.transparent,
+            Colors.transparent,
+          ],
+          stops: [0, at(top - _ease), at(top + _ease), 1],
+        ).createShader(bounds);
+      },
+      child: child,
     );
   }
 }
