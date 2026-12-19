@@ -746,16 +746,25 @@ class WorkTile extends StatelessWidget {
 }
 
 /// A cover for a work that has no picture: its first letter in the serif, on one of the theme's container
-/// colours chosen from the title, so the same book is always the same colour.
+/// colours chosen from the title, so the same book is always the same colour. It is the one placeholder a work wears
+/// wherever its cover would be (a shelf, its own page, the full-screen picture, a person's list of works).
 class MonogramCover extends StatelessWidget {
-  const MonogramCover({
+  MonogramCover({
     super.key,
-    required this.work,
+    required Work work,
+    this.width = 56,
+    this.height = 80,
+  }) : title = work.title;
+
+  /// The placeholder for a work known only by its [title] (a credit on a person's page).
+  const MonogramCover.titled({
+    super.key,
+    required this.title,
     this.width = 56,
     this.height = 80,
   });
 
-  final Work work;
+  final String title;
   final double width, height;
 
   @override
@@ -767,13 +776,13 @@ class MonogramCover extends StatelessWidget {
       (scheme.tertiaryContainer, scheme.onTertiaryContainer),
     ];
     var h = 0;
-    for (final c in work.title.codeUnits) {
+    for (final c in title.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
     final (bg, fg) = pairs[h % pairs.length];
-    final letter = work.title.trim().isEmpty
+    final letter = title.trim().isEmpty
         ? '?'
-        : String.fromCharCode(work.title.trim().runes.first).toUpperCase();
+        : String.fromCharCode(title.trim().runes.first).toUpperCase();
     final look = materialLookOf(context);
     if (look.drawn('cover')) {
       // the cover slot: what the book is bound in

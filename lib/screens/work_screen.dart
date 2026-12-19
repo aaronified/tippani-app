@@ -1043,34 +1043,10 @@ class _WorkScreenState extends State<WorkScreen> {
     );
   }
 
-  /// The cover at the hero's left; a tile in the accent's own colours, carrying the title, where there is none.
+  /// The cover at the hero's left; the work's monogram, as a shelf draws it, where there is none.
   Widget _thumb(BuildContext context, Work w, [double squeeze = 0]) {
     final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
-    final scheme = Theme.of(context).colorScheme;
-    final tile = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.tertiary],
-        ),
-      ),
-      child: Align(
-        alignment: Alignment.bottomLeft,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Text(
-            w.title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
+    final tile = MonogramCover(work: w, width: width, height: height);
     final canChange =
         w.serverId != null &&
         (CoverScope.of(context) != null ||
@@ -1105,7 +1081,10 @@ class _WorkScreenState extends State<WorkScreen> {
                 title: w.title,
                 image: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: OriginalCover(work: w, fallback: tile),
+                  child: OriginalCover(
+                    work: w,
+                    fallback: MonogramCover(work: w, width: 240, height: 360),
+                  ),
                 ),
                 actions: [
                   if (canChange)

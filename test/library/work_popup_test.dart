@@ -72,6 +72,24 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a work with no cover wears its letter on its page, as its shelf draws it',
+    (tester) async {
+      await WorkPageRig.open(tester, record: book);
+      final cover = find.byKey(const ValueKey('work-cover'));
+      expect(
+        find.descendant(of: cover, matching: find.text('W')),
+        findsOneWidget,
+        reason: 'the monogram the shelf shows for Walden',
+      );
+      expect(
+        find.descendant(of: cover, matching: find.text('Walden')),
+        findsNothing,
+        reason: 'not a second design carrying the title',
+      );
+    },
+  );
+
   testWidgets('pressing the cover opens it full screen, with Change on it', (
     tester,
   ) async {
