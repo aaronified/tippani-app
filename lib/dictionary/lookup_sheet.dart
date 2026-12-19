@@ -339,12 +339,8 @@ class _DictionarySheetState extends State<DictionarySheet> {
                   onPressed: _back,
                 ),
               Expanded(
-                child: Text(
-                  _word,
-                  style: text.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                // the word looked up is the thing read here, so a long one wraps rather than losing its end
+                child: Text(_word, style: text.titleMedium),
               ),
               ActionChip(
                 key: const ValueKey('dictionary-language'),
@@ -430,7 +426,8 @@ class _DictionarySheetState extends State<DictionarySheet> {
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
                               context.tr(
-                                r.noPack
+                                // only point at a download when there is one to offer, never at an empty list
+                                r.noPack && r.offer != null
                                     ? 'app.dictionary.none_here_no_pack'
                                     : 'app.dictionary.none_here',
                               ),

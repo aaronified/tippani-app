@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -386,6 +387,72 @@ void main() {
       expect(asked, hasLength(1)); // the answer was kept, not asked again
     },
   );
+
+  testWidgets('a word in a language with no dictionary to download says no '
+      'entry, and does not send the reader to download one', (t) async {
+    final none = DictionaryService(
+      downloads: PackDownloads(
+        folder: () async => Directory('${tmp.path}/p'),
+        client: () => MockClient(
+          (_) async => http.Response(jsonEncode({'languages': {}}), 200),
+        ),
+      ),
+      bundledEnglish: DirectoryPackSource(tmp),
+      allowLive: false,
+    );
+    await t.runAsync(() async {
+      await t.pumpWidget(
+        app(
+          DictionarySheet(
+            word: 'zzyzx',
+            language: 'xx',
+            service: none,
+            saved: kept,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('No entry for this word.'), findsOneWidget);
+    expect(find.textContaining('Download this language'), findsNothing);
+  });
+
+  testWidgets('a long word is read whole at the top of its sheet', (t) async {
+    const word = 'antidisestablishmentarianisms';
+    t.view.physicalSize = const Size(360, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.runAsync(() async {
+      await t.pumpWidget(
+        app(
+          DictionarySheet(
+            word: word,
+            language: 'en',
+            service: svc,
+            saved: kept,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+    final p = t.renderObject<RenderParagraph>(find.text(word).first);
+    expect(p.didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('a saved word names its source in one line, however long the '
+      'title', (t) async {
+    const title =
+        'The Extraordinarily Long and Winding Chronicle of a Title That Never '
+        'Ends, Being a Complete and Unabridged Account';
+    await t.runAsync(() => kept.save('en', 'harbour', workTitle: title));
+    await t.pumpWidget(app(SavedWordsScreen(saved: kept)));
+    await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+    await t.pump(const Duration(seconds: 1));
+    final p = t.renderObject<RenderParagraph>(find.text(title));
+    expect(p.maxLines, 1);
+  });
 }
 
 // The English pack that ships with the app, read the way the app reads it: through the published format.
