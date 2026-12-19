@@ -72,4 +72,33 @@ void main() {
     expect(help, findsOneWidget);
     expect(t.renderObject<RenderParagraph>(help).didExceedMaxLines, isFalse);
   });
+
+  testWidgets(
+    'at 150% text a new work\'s kinds are whole words, none broken over two lines',
+    (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      t.view.physicalSize = const Size(412, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: WorkFormScreen(store: MemoryLibrary()),
+        ),
+      );
+      await t.pumpAndSettle();
+      for (final kind in ['Book', 'Film', 'Show', 'Game', 'Other']) {
+        final words = find.text(kind);
+        if (words.evaluate().isEmpty) continue;
+        final paragraph = t.renderObject<RenderParagraph>(words.first);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+          reason: '$kind broken over two lines',
+        );
+      }
+      expect(find.text('Show'), findsOneWidget);
+    },
+  );
 }

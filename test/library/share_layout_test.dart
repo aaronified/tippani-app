@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
@@ -87,7 +88,8 @@ void main() {
   testWidgets('Share, Copy and Save stay put while the options scroll', (
     tester,
   ) async {
-    await open(tester, const Size(390, 640));
+    // the test font's letters are wider than the app's, so a phone wide enough for three labelled buttons is wider here
+    await open(tester, const Size(440, 640));
     final before = tester.getTopLeft(find.text('Save'));
     await tester.drag(
       find.byType(SingleChildScrollView).first,
@@ -179,9 +181,29 @@ void main() {
   testWidgets('Save is a labelled button beside Share and Copy', (
     tester,
   ) async {
-    await open(tester, const Size(390, 780));
+    await open(tester, const Size(440, 780));
     expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Copy'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Share'), findsOneWidget);
   });
+
+  testWidgets(
+    'on a small phone Share is one whole word, and Copy and Save are their glyphs, named when held',
+    (tester) async {
+      await open(tester, const Size(360, 640));
+      final share = find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.text('Share'),
+      );
+      expect(share, findsOneWidget);
+      final words = tester.renderObject<RenderParagraph>(share);
+      expect(
+        words.size.width,
+        greaterThanOrEqualTo(words.getMaxIntrinsicWidth(double.infinity)),
+        reason: 'Share broken over two lines',
+      );
+      expect(find.byTooltip('Save'), findsOneWidget);
+      expect(find.byTooltip('Copy picture'), findsOneWidget);
+    },
+  );
 }
