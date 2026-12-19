@@ -11,6 +11,7 @@ import 'book_files_section.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
+import '../../text/text_direction.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
 String downloadProblemToken(DownloadProblem p) => switch (p) {
@@ -155,12 +156,16 @@ class DownloadTile extends StatelessWidget {
           null => null,
         },
       ),
-      title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: LibraryText(
+        item.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (downloadCredit(item).isNotEmpty)
-            Text(
+            LibraryText(
               downloadCredit(item),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

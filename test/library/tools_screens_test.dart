@@ -5,6 +5,7 @@ import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/tools/server_tools.dart';
 
 import '../support/fake_tools.dart';
+import '../support/text_ink.dart';
 
 void main() {
   test('stats read the server own shape, and count every kind of quote', () {
@@ -71,6 +72,24 @@ void main() {
         expect(find.text('Walden'), findsOneWidget);
         expect(find.textContaining('with 2 quotes'), findsOneWidget);
         expect(find.textContaining('Book quote'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a long Arabic quote in the bin is cut on its left, where it ends, and keeps to the right',
+      (tester) async {
+        const arabic =
+            'إنما الأمم الأخلاق ما بقيت، فإن هم ذهبت أخلاقهم ذهبوا. وهذا سطر ثان أطول قليلا ليرى المراجع كيف يلتف النص ويقطع في آخره.';
+        tools.put(2, arabic);
+        await open(tester);
+        final row = paragraphWith('إنما');
+        final lines = linesOf(tester, row);
+        expect(lines, hasLength(2), reason: 'two lines, then cut');
+        // the cut line ends with the ellipsis at its left, so its words still start against the right edge
+        expect(
+          lines.last.right,
+          moreOrLessEquals(lines.first.right, epsilon: 1),
+        );
       },
     );
 

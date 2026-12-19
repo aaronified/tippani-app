@@ -14,6 +14,7 @@ import 'package:tippani/widgets/edge_fade_row.dart';
 
 import '../support/fake_checks.dart';
 import '../support/memory_library.dart';
+import '../support/text_ink.dart';
 
 Future<void> _open(
   WidgetTester tester, {
@@ -566,6 +567,30 @@ void main() {
 
     const words =
         'The horses had stopped. Tavore said nothing. Then he turned.';
+
+    testWidgets(
+      'an Arabic quote waiting to be imported keeps to the right, full stop on its left',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const arabic = 'إنما الأمم ما بقيت.';
+        final imports = FakeImports()..staging = oneQuote(arabic);
+        await tester.pumpWidget(
+          MaterialApp(home: StagingScreen(service: imports)),
+        );
+        await tester.pumpAndSettle();
+        final row = paragraphWith('بقيت');
+        final text = said(tester, row);
+        expect(inkOf(tester, row).center.dx, greaterThan(206));
+        expect(
+          letterAt(tester, row, text.indexOf('.')).right,
+          lessThanOrEqualTo(
+            letterAt(tester, row, text.indexOf('بقيت')).left + 0.5,
+          ),
+        );
+      },
+    );
 
     testWidgets(
       'the words are changed on their own door, and the bulk door is not called',
