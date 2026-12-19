@@ -17,6 +17,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -251,7 +252,10 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         : all.isEmpty
         ? Center(child: Text(context.tr('app.anthologies.no_anthologies_yet')))
         : ListView(
-            padding: const EdgeInsets.only(top: 8, bottom: 88),
+            padding: EdgeInsets.only(
+              top: 8,
+              bottom: PageFoot.of(context, withButton: true),
+            ),
             children: [
               for (final a in all)
                 Padding(

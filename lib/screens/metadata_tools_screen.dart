@@ -9,6 +9,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -721,7 +722,9 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
         title: Text(context.tr('app.metadata_tools.what_the_web_says')),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: EdgeInsets.only(
+          bottom: PageFoot.of(context, withButton: true),
+        ),
         children: [
           if (widget.note.isNotEmpty)
             Padding(

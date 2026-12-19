@@ -5,6 +5,7 @@ import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -122,7 +123,12 @@ class _Users extends StatelessWidget {
         RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              PageFoot.of(context, withButton: true),
+            ),
             children: [
               for (final u in users)
                 Padding(
@@ -187,7 +193,8 @@ class _Users extends StatelessWidget {
         ),
         Positioned(
           right: 16,
-          bottom: 16,
+          // above the phone's gesture bar, as a Scaffold places its own button
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
           child: FloatingActionButton.extended(
             heroTag: 'add-user',
             onPressed: () => _add(context),

@@ -27,6 +27,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/page_foot.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -397,8 +398,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
+        // Home wears the add button (app.dart), so its last card scrolls clear of it
         padding: EdgeInsets.only(
-          bottom: 32 + MediaQuery.paddingOf(context).bottom,
+          bottom: PageFoot.of(context, withButton: true),
         ),
         children: [
           Padding(

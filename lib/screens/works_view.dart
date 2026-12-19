@@ -31,6 +31,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/alphabet_rail.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -273,9 +274,14 @@ class WorksView extends StatefulWidget {
     this.highlight = '',
     this.onAddToSeries,
     this.onMergeSeries,
+    this.underButton = false,
   });
 
   final List<Work> works;
+
+  /// Whether the page shows a floating add button over the foot of the list: the last row and the letter rail then
+  /// stop above it ([PageFoot]).
+  final bool underButton;
 
   /// What the reader searched for: marked in each title and maker, with a line under a work whose match is
   /// somewhere the tile does not show. Works are not stacked while it is set, so every match is seen on its own.
@@ -836,11 +842,12 @@ class _WorksViewState extends State<WorksView> {
     );
 
     final empty = shelf.kept == 0;
+    final foot = PageFoot.of(context, withButton: widget.underButton);
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
     final list = ListView.builder(
       controller: _scroll,
-      padding: EdgeInsets.only(bottom: 88, right: _railed ? 24 : 0),
+      padding: EdgeInsets.only(bottom: foot, right: _railed ? 24 : 0),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -937,7 +944,7 @@ class _WorksViewState extends State<WorksView> {
         Positioned(
           right: 0,
           top: 8,
-          bottom: 96,
+          bottom: foot,
           child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
         ),
       ],
