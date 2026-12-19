@@ -80,25 +80,44 @@ class AnthologyPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final wash = BoxDecoration(
+      gradient: LinearGradient(
+        colors: [scheme.primaryContainer, scheme.secondaryContainer],
+      ),
+    );
+    final words = Text(
+      title,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        color: scheme.onPrimaryContainer,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    if (!compact && name.isEmpty) {
+      // no picture: the poster is where the name is read, so it is the poster's shape at least and grows to hold the
+      // whole name rather than cutting it
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          AspectRatio(aspectRatio: aspect),
+          Positioned.fill(child: DecoratedBox(decoration: wash)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(width: double.infinity, child: words),
+          ),
+        ],
+      );
+    }
     final drawn = Container(
       alignment: Alignment.center,
       padding: EdgeInsets.all(compact ? 4 : 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primaryContainer, scheme.secondaryContainer],
-        ),
-      ),
+      decoration: wash,
       child: compact
           ? Icon(Ti.books, color: scheme.onPrimaryContainer)
-          : Text(
-              title,
-              textAlign: TextAlign.center,
+          : DefaultTextStyle.merge(
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
+              child: words,
             ),
     );
     return AspectRatio(

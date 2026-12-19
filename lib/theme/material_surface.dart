@@ -665,8 +665,11 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     final look = materialLookOf(context);
     final scheme = Theme.of(context).colorScheme;
     final flat = !look.drawn('shell');
+    final t = title;
     return AppBar(
-      title: title,
+      title: t is Text && t.data != null
+          ? BarTitle(t.data!, style: t.style)
+          : t,
       actions: [const ServerLinkIcon(), ...?actions],
       bottom: bottom,
       leading: leading,
@@ -683,6 +686,54 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: const SizedBox.expand(),
               ),
             ),
+    );
+  }
+}
+
+/// A bar's title that is a name rather than a word: drawn in the bar's own type while it fits on the line, and in a
+/// smaller type on two lines when it does not, so a long work or board keeps most of its name in the bar instead of
+/// fourteen letters and an ellipsis.
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        TextPainter laid(TextStyle s, int lines) => TextPainter(
+          text: TextSpan(text: text, style: s),
+          maxLines: lines,
+          textDirection: dir,
+          textScaler: scaler,
+        )..layout(maxWidth: box.maxWidth);
+
+        final one = laid(base, 1);
+        final fits = !one.didExceedMaxLines;
+        one.dispose();
+        if (fits) return Text(text, style: style);
+        final small = base
+            .merge(Theme.of(context).textTheme.titleMedium)
+            .copyWith(height: 1.2, fontWeight: base.fontWeight);
+        // two lines while the bar is tall enough for them at the reader's text size, else one
+        final two = laid(small, 2);
+        final lines = !box.maxHeight.isFinite || two.height <= box.maxHeight
+            ? 2
+            : 1;
+        two.dispose();
+        return Text(
+          text,
+          style: small,
+          maxLines: lines,
+          softWrap: true,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
     );
   }
 }

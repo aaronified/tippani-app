@@ -799,7 +799,7 @@ class _CategoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
+    appBar: AppBar(title: BarTitle(title)),
     body: ListenableBuilder(
       listenable: controller,
       builder: (context, _) => ListView(

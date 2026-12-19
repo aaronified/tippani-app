@@ -140,8 +140,11 @@ class _DetailFrameState extends State<DetailFrame> {
                 children: [
                   Text(
                     widget.title,
-                    maxLines: leading == null || t > 0.5 ? 1 : 3,
-                    overflow: TextOverflow.ellipsis,
+                    // open, a work's page says its whole name; squeezed to a bar, one line
+                    maxLines: leading == null || t > 0.5 ? 1 : null,
+                    overflow: leading == null || t > 0.5
+                        ? TextOverflow.ellipsis
+                        : null,
                     style: leading == null
                         ? theme.textTheme.titleMedium
                         : theme.textTheme.titleMedium?.copyWith(
