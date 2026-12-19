@@ -8,6 +8,7 @@ import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../theme/app_theme.dart' show flushTextButton;
 
 /// Runs one call on the server's speech model routes. The screen asks through this so a test can answer without a
 /// network.
@@ -222,6 +223,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
+            style: flushTextButton,
             onPressed: _load,
             child: Text(context.tr('app.speech_admin.try_again')),
           ),

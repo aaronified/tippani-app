@@ -9,6 +9,7 @@ import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import 'background_queue.dart';
+import '../theme/app_theme.dart' show flushTextButton;
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -336,6 +337,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
+            style: flushTextButton,
             onPressed: _load,
             child: Text(context.tr('app.abs_gateway.try_again')),
           ),

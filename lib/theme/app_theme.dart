@@ -18,6 +18,14 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
+/// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
+/// keeps the 48 height a finger needs.
+final ButtonStyle flushTextButton = TextButton.styleFrom(
+  padding: EdgeInsets.zero,
+  minimumSize: const Size(48, 48),
+);
+
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).

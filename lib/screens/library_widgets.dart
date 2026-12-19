@@ -672,9 +672,8 @@ class WorkTile extends StatelessWidget {
                             ringColor:
                                 theme.cardTheme.color ??
                                 scheme.surfaceContainerLow,
+                            gap: 6,
                           ),
-                          if (work.creator.isNotEmpty && makers.isNotEmpty)
-                            const SizedBox(width: 6),
                           Expanded(
                             child: matchText(
                               context,

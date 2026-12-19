@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../settings/address_parts.dart';
+import '../theme/app_theme.dart' show flushTextButton;
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
 /// has always sent ([address]), and takes one apart again ([fill]), so a saved connection shows in the new form and a whole
@@ -247,6 +248,7 @@ class _AddressFieldsState extends State<AddressFields> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 key: const Key('address-advanced'),
+                style: flushTextButton,
                 onPressed: () => setState(() => _advanced = true),
                 child: Text(context.tr('app.address.advanced')),
               ),

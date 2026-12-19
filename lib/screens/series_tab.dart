@@ -155,7 +155,7 @@ class _SeriesTabState extends State<SeriesTab> {
         for (final s in list)
           Card(
             key: ValueKey('series-${s.key}'),
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
