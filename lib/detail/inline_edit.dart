@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import 'limit_dot.dart';
+import '../text/text_direction.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -167,7 +168,12 @@ class InlineText extends StatefulWidget {
     this.caps = TextCapitalization.sentences,
     this.limitedWhy,
     this.shown,
+    this.language = '',
   });
+
+  /// The language the value is written in, where the library knows it (a quote's): it decides which way the words
+  /// read. Without one the first letter does ([textDirectionOf]); the app around them never turns.
+  final String language;
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
   final String? limitedWhy;
@@ -315,7 +321,9 @@ class _InlineTextState extends State<InlineText> {
         final measure =
             TextPainter(
               text: TextSpan(
-                text: widget.quoted ? '“${widget.value}”' : widget.value,
+                text: widget.quoted
+                    ? inQuoteMarks(widget.value, _direction(widget.value))
+                    : widget.value,
                 style: widget.style ?? theme.textTheme.bodyLarge,
               ),
               textDirection: Directionality.of(context),
@@ -334,11 +342,20 @@ class _InlineTextState extends State<InlineText> {
     );
   }
 
+  TextDirection? _direction(String words) =>
+      textDirectionOf(words, language: widget.language);
+
   Widget _layout(BuildContext context, bool stacked) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = widget.style ?? theme.textTheme.bodyLarge!;
     final empty = widget.value.trim().isEmpty;
+    final dir = empty ? null : _direction(widget.value);
+    final startAligned = stacked || !widget.showLabel;
+    // a value at the end of a labelled row keeps to the row's end whichever way its words read
+    final rowEnd = Directionality.of(context) == TextDirection.ltr
+        ? TextAlign.right
+        : TextAlign.left;
     final text = _editing
         ? Padding(
             padding: const EdgeInsets.only(bottom: 2),
@@ -357,28 +374,35 @@ class _InlineTextState extends State<InlineText> {
                   }
                   return KeyEventResult.ignored;
                 },
-                child: TextField(
+                child: TypedDirection(
                   controller: _c,
-                  focusNode: _focus,
-                  textCapitalization: widget.caps,
-                  keyboardType: widget.keyboard,
-                  style: style,
-                  strutStyle: StrutStyle.fromTextStyle(
-                    style,
-                    forceStrutHeight: true,
-                  ),
-                  maxLines: widget.multiline ? null : 1,
-                  minLines: 1,
-                  cursorColor: scheme.primary,
-                  textInputAction: widget.multiline
-                      ? TextInputAction.newline
-                      : TextInputAction.done,
-                  onSubmitted: widget.multiline ? null : (_) => _save(),
-                  decoration: InputDecoration.collapsed(
-                    hintText:
-                        widget.hint ??
-                        widget.placeholder ??
-                        context.tr('app.detail.not_said'),
+                  language: widget.language,
+                  builder: (context, typed) => TextField(
+                    controller: _c,
+                    focusNode: _focus,
+                    // the words turn as they are typed: the first Arabic letter sets an empty field right to left
+                    textDirection: typed,
+                    textAlign: TextAlign.start,
+                    textCapitalization: widget.caps,
+                    keyboardType: widget.keyboard,
+                    style: style,
+                    strutStyle: StrutStyle.fromTextStyle(
+                      style,
+                      forceStrutHeight: true,
+                    ),
+                    maxLines: widget.multiline ? null : 1,
+                    minLines: 1,
+                    cursorColor: scheme.primary,
+                    textInputAction: widget.multiline
+                        ? TextInputAction.newline
+                        : TextInputAction.done,
+                    onSubmitted: widget.multiline ? null : (_) => _save(),
+                    decoration: InputDecoration.collapsed(
+                      hintText:
+                          widget.hint ??
+                          widget.placeholder ??
+                          context.tr('app.detail.not_said'),
+                    ),
                   ),
                 ),
               ),
@@ -389,39 +413,52 @@ class _InlineTextState extends State<InlineText> {
             style,
             (maxLines) => Padding(
               padding: const EdgeInsets.only(bottom: 2),
-              child: widget.rich && !empty
-                  ? RichDescription(
-                      widget.value,
-                      style: style,
-                      maxLines: maxLines,
-                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
-                      textAlign: stacked || !widget.showLabel
-                          ? TextAlign.start
-                          : TextAlign.end,
-                    )
-                  : Text(
-                      maxLines: maxLines,
-                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
-                      textAlign: stacked || !widget.showLabel
-                          ? TextAlign.start
-                          : TextAlign.end,
-                      empty
-                          ? (widget.placeholder ??
-                                context.tr('app.detail.not_said'))
-                          : widget.quoted
-                          ? '“${widget.value}”'
-                          : widget.shown?.call(widget.value) ?? widget.value,
-                      strutStyle: StrutStyle.fromTextStyle(
-                        style,
-                        forceStrutHeight: true,
+              child: OwnDirection(
+                direction: startAligned ? dir : null,
+                child: widget.rich && !empty
+                    ? RichDescription(
+                        widget.value,
+                        style: style,
+                        maxLines: maxLines,
+                        overflow: maxLines == null
+                            ? null
+                            : TextOverflow.ellipsis,
+                        textDirection: dir,
+                        textAlign: startAligned
+                            ? TextAlign.start
+                            : dir == null
+                            ? TextAlign.end
+                            : rowEnd,
+                      )
+                    : Text(
+                        maxLines: maxLines,
+                        overflow: maxLines == null
+                            ? null
+                            : TextOverflow.ellipsis,
+                        textDirection: dir,
+                        textAlign: startAligned
+                            ? TextAlign.start
+                            : dir == null
+                            ? TextAlign.end
+                            : rowEnd,
+                        empty
+                            ? (widget.placeholder ??
+                                  context.tr('app.detail.not_said'))
+                            : widget.quoted
+                            ? inQuoteMarks(widget.value, dir)
+                            : widget.shown?.call(widget.value) ?? widget.value,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          style,
+                          forceStrutHeight: true,
+                        ),
+                        style: empty
+                            ? style.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
+                              )
+                            : style,
                       ),
-                      style: empty
-                          ? style.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontStyle: FontStyle.italic,
-                            )
-                          : style,
-                    ),
+              ),
             ),
           );
     final shown = _editing && widget.quoted

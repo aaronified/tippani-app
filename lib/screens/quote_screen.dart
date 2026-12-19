@@ -41,6 +41,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -429,6 +430,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     multiline: true,
                     showLabel: false,
                     quoted: true,
+                    language: q.language,
                     // lighter and smaller than a heading: a long quote has to fit more of itself on the first screen
                     style: quoteStyle(
                       context,
@@ -637,8 +639,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
           DetailCard(
             child: ListTile(
               leading: const Icon(Ti.book2),
-              title: Text(_work!.title),
-              subtitle: Text(_work!.creator),
+              title: LibraryText(_work!.title),
+              subtitle: LibraryText(_work!.creator),
               trailing: const Icon(Ti.chevronRight),
               onTap: _openWork,
             ),

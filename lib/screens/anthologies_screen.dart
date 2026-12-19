@@ -20,6 +20,7 @@ import '../theme/tabler.dart';
 import 'library_widgets.dart' show EmptyState;
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
+import '../text/text_direction.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -784,7 +785,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     final personLine = line('person', e.person);
     Widget quiet(String text, {bool italic = false}) => Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Text(
+      child: LibraryText(
         text,
         style: theme.textTheme.bodySmall?.copyWith(
           fontStyle: italic ? FontStyle.italic : null,
@@ -838,17 +839,19 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                       if (eff('context') && e.contextBefore.trim().isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
+                          child: LibraryText(
                             e.contextBefore.trim(),
+                            language: e.language,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontStyle: FontStyle.italic,
                             ),
                           ),
                         ),
-                      Text(
-                        context.tr('app.anthologies.trim', {
-                          'trim': e.quote.trim(),
-                        }),
+                      LibraryText(
+                        e.quote.trim(),
+                        language: e.language,
+                        marks: (t) =>
+                            context.tr('app.anthologies.trim', {'trim': t}),
                         // a passage is a quote, and reads in the face every quote in the app reads in
                         style: quoteStyle(context, language: e.language),
                       ),

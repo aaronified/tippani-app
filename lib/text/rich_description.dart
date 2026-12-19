@@ -14,9 +14,11 @@ class RichDescription extends StatefulWidget {
     this.maxLines,
     this.overflow,
     this.textAlign,
+    this.textDirection,
   });
 
   final String text;
+  final TextDirection? textDirection;
   final TextStyle? style;
   final int? maxLines;
   final TextOverflow? overflow;
@@ -67,6 +69,7 @@ class _RichDescriptionState extends State<RichDescription> {
       maxLines: widget.maxLines,
       overflow: widget.overflow ?? TextOverflow.clip,
       textAlign: widget.textAlign,
+      textDirection: widget.textDirection,
     );
   }
 }

@@ -157,6 +157,7 @@ class QuoteTile extends StatelessWidget {
             highlight,
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
+            language: quote.language,
             style: quoteStyle(context, size: 17, language: quote.language),
           ),
         ),
