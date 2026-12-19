@@ -512,7 +512,7 @@ const Map<String, String> englishTokens = {
   'app.admin_backup.this_replaces_every_reader_s_library': 'This replaces every reader\'s library on the server. A copy of what is there now is made first and kept on this phone.',
   'app.admin_folders.a_folder_on_the_server': 'A folder on the server',
   'app.admin_folders.cannot_read_folder': 'The server cannot read this folder.',
-  'app.admin_folders.every_attached_file_is_where_it': 'Every attached file is where it should be.',
+  'app.admin_folders.every_attached_file_is_where_it': 'No attached file is missing.',
   'app.admin_folders.missing_files.one': '1 attached file is missing from the disk.',
   'app.admin_folders.missing_files.other': '{n} attached files are missing from the disk.',
   'app.admin_folders.no_folder_is_shared_with_tippani': 'No folder is shared with Tippani yet. Add one that holds your books or films, and quotes can show the text around them.',

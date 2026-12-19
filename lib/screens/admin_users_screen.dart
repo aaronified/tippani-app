@@ -137,15 +137,18 @@ class _Users extends StatelessWidget {
                         child: Text(u.username.characters.first.toUpperCase()),
                       ),
                       title: Text(u.username),
-                      subtitle: Text(
-                        [
-                          if (u.isAdmin) context.tr('app.admin_users.admin'),
-                          if (u.username == myName)
-                            context.tr('app.admin_users.you'),
-                          if (humanStamp(u.createdAt) case final day?)
-                            context.tr('app.admin_users.joined', {'date': day}),
-                        ].join(' · '),
-                      ),
+                      // A user with nothing to say under the name has no second line, so the name sits in the
+                      // middle of the row rather than over an empty one (F-063).
+                      subtitle: switch ([
+                        if (u.isAdmin) context.tr('app.admin_users.admin'),
+                        if (u.username == myName)
+                          context.tr('app.admin_users.you'),
+                        if (humanStamp(u.createdAt) case final day?)
+                          context.tr('app.admin_users.joined', {'date': day}),
+                      ]) {
+                        [] => null,
+                        final facts => Text(facts.join(' · ')),
+                      },
                       // The server's own rules: only an admin can step themselves down, and an admin is removed only
                       // after they have. So another admin has nothing to offer here.
                       trailing: u.isAdmin && u.username != myName

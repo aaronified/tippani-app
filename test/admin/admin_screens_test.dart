@@ -34,6 +34,20 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 
 void main() {
   group('users', () {
+    testWidgets(
+      'a user with nothing to say under the name has no empty second line',
+      (tester) async {
+        await open(
+          tester,
+          AdminUsersScreen(service: FakeAdmin(), myName: 'alice'),
+        );
+        final bob = tester.widget<ListTile>(
+          find.ancestor(of: find.text('bob'), matching: find.byType(ListTile)),
+        );
+        expect(bob.subtitle, isNull);
+      },
+    );
+
     testWidgets('lists accounts, adds one, and changes who is an admin', (
       tester,
     ) async {
@@ -372,6 +386,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('permission denied'), findsOneWidget);
     });
+
+    testWidgets(
+      'unused saved files and no missing ones are said without contradicting each other',
+      (tester) async {
+        await open(
+          tester,
+          AdminFoldersScreen(service: FakeAdmin()..orphans = 3),
+        );
+        expect(find.textContaining('3 saved files are unused'), findsOneWidget);
+        expect(find.text('No attached file is missing.'), findsOneWidget);
+        expect(find.textContaining('where it should be'), findsNothing);
+      },
+    );
 
     testWidgets('tidies unused saved files and switches the backup option', (
       tester,

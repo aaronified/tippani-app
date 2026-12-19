@@ -104,7 +104,7 @@ app.admin_backup.this_replaces_every_reader_s_library = এটি সার্�
 
 # --- admin_folders ---
 app.admin_folders.a_folder_on_the_server = সার্ভারের একটি ফোল্ডার
-app.admin_folders.every_attached_file_is_where_it = যুক্ত করা প্রতিটি ফাইল যেখানে থাকার কথা সেখানেই আছে।
+app.admin_folders.every_attached_file_is_where_it = যুক্ত করা কোনো ফাইল হারায়নি।
 app.admin_folders.missing_files.one = যুক্ত ১টি ফাইল ডিস্ক থেকে হারিয়ে গেছে।
 app.admin_folders.missing_files.other = যুক্ত {n}টি ফাইল ডিস্ক থেকে হারিয়ে গেছে।
 app.admin_folders.no_folder_is_shared_with_tippani = টিপ্পনীর সঙ্গে এখনও কোনো ফোল্ডার ভাগ করা নেই। আপনার বই বা সিনেমার ফোল্ডার যোগ করুন, তাহলে উক্তির আশপাশের লেখা দেখানো যাবে।

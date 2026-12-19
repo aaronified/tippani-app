@@ -109,11 +109,15 @@ void main() {
     expect(server.koreaderMinted, 0);
   });
 
-  testWidgets('Check again ticks the steps the server has heard, and lists the '
-      'devices with when they were last seen', (t) async {
+  testWidgets('Check again ticks the steps the server has heard (the rest wait '
+      'on a clock, not an empty ring), and lists the devices with when they '
+      'were last seen', (t) async {
     final server = await open(t);
     await openSettingsEntry(t, 'KOReader and Readest');
     expect(ticked('Paired'), findsNothing);
+    // a step not heard yet waits; it is not an empty ring that reads as a choice
+    expect(find.byIcon(Ti.circle), findsNothing);
+    expect(find.byIcon(Ti.clock), findsNWidgets(4));
     expect(find.text('No KOReader has paired yet.'), findsOneWidget);
     server.koreaderSteps['paired'] = true;
     server.koreaderSteps['connected'] = true;

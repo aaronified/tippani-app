@@ -233,7 +233,8 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
   }
 }
 
-/// One step of the setup: ticked once the server has heard it, an empty ring before.
+/// One step of the setup: ticked once the server has heard it, a clock before. An empty ring read as a radio button,
+/// a choice to press, which a step the reader cannot choose is not (F-063).
 class _Step extends StatelessWidget {
   const _Step({required this.label, required this.done});
 
@@ -248,7 +249,7 @@ class _Step extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            done ? Ti.circleCheck : Ti.circle,
+            done ? Ti.circleCheck : Ti.clock,
             size: IconSizes.inline,
             color: done ? scheme.primary : scheme.onSurfaceVariant,
           ),
