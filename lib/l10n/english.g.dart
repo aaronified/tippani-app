@@ -2503,6 +2503,7 @@ const Map<String, String> englishTokens = {
   'app.work_details.show_all_n': 'Show all {n}',
   'app.work_form.add_a_work': 'Add a work',
   'app.work_form.edit_work': 'Edit work',
+  'app.work_form.into_series': 'Goes into {series} as number {n}.',
   'app.work_form.look_up_details': 'Look up details',
   'app.work_form.nothing_matched_that_title': 'Nothing matched that title.',
   'app.work_form.the_year_must_be_a_number': 'The year must be a number.',

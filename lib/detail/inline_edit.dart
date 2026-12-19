@@ -485,11 +485,15 @@ class InlineDraft<T> extends StatefulWidget {
     this.same,
     this.showLabel = true,
     this.limitedWhy,
+    this.lockedReason,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
   final String? limitedWhy;
   final String label;
+
+  /// When set the pencil is greyed and says this instead of opening, as [InlineText]'s does.
+  final String? lockedReason;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
   /// value starts at the edge.
@@ -615,7 +619,11 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
               onDiscard: _discard,
             )
           else
-            PencilKey(label: widget.label, onPressed: _begin),
+            PencilKey(
+              label: widget.label,
+              onPressed: _begin,
+              whyNot: widget.lockedReason,
+            ),
         ],
       ),
     );

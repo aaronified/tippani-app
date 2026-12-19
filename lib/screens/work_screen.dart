@@ -530,20 +530,13 @@ class _WorkScreenState extends State<WorkScreen> {
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
+        lockedReason: _canWrite
+            ? null
+            : context.tr('app.work.server_keeps_this'),
         view: (ctx, v, editing) => v.isEmpty
             ? const NotSaid(textAlign: TextAlign.end)
             : Text(v.join(', '), textAlign: TextAlign.end),
         open: (anchor, draft, set) async {
-          if (!_canWrite) {
-            ScaffoldMessenger.of(anchor)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.server_keeps_this')),
-                ),
-              );
-            return;
-          }
           await pickMany(
             anchor,
             title: context.tr('common.field.genres.label'),

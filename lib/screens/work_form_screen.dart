@@ -72,6 +72,22 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   late final _language = TextEditingController(text: widget.work?.language);
   late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
+  late final _typed = Listenable.merge([_title, _creator, _year, _language]);
+
+  /// A new work can be saved once it has a title; a work being edited, once something about it differs.
+  bool get _savable {
+    final w = widget.work;
+    final title = _title.text.trim();
+    if (title.isEmpty) return false;
+    if (w == null) return true;
+    return title != w.title.trim() ||
+        _creator.text.trim() != w.creator.trim() ||
+        _year.text.trim() != (w.year?.toString() ?? '') ||
+        _language.text.trim() != w.language.trim() ||
+        _kind != w.kind ||
+        _circa != w.yearCirca;
+  }
+
   String? _error;
   bool _saving = false;
   bool _looking = false;
@@ -147,6 +163,9 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     });
   }
 
+  static String _seriesNumber(double n) =>
+      n == n.truncateToDouble() ? '${n.toInt()}' : '$n';
+
   Future<void> _save() async {
     final yearText = _year.text.trim();
     final year = yearText.isEmpty ? null : int.tryParse(yearText);
@@ -205,9 +224,12 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: Text(context.tr('common.action.save.label')),
+          ListenableBuilder(
+            listenable: _typed,
+            builder: (context, _) => TextButton(
+              onPressed: _saving || !_savable ? null : _save,
+              child: Text(context.tr('common.action.save.label')),
+            ),
           ),
         ],
       ),
@@ -230,6 +252,18 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _kind = s.single),
           ),
+          if (widget.work == null && widget.seriesName != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              context.tr('app.work_form.into_series', {
+                'series': widget.seriesName!,
+                'n': _seriesNumber(widget.seriesNumber ?? 1),
+              }),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           TextField(
             controller: _title,

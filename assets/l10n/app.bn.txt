@@ -1338,6 +1338,7 @@ app.work_details.show_all_n = সব {n}টি দেখান
 # --- work_form ---
 app.work_form.add_a_work = একটি রচনা যোগ করুন
 app.work_form.edit_work = রচনা সম্পাদনা
+app.work_form.into_series = {series} সিরিজে {n} নম্বর হিসেবে যোগ হবে।
 app.work_form.look_up_details = বিবরণ খুঁজুন
 app.work_form.nothing_matched_that_title = ওই শিরোনামে কিছু মেলেনি।
 app.work_form.the_year_must_be_a_number = বছর একটি সংখ্যা হতে হবে।
