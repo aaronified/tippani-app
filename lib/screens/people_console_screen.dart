@@ -17,6 +17,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../text/text_direction.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -325,7 +326,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                   child: Icon(Ti.check, color: scheme.onPrimary),
                 )
               : _face(image, name),
-          title: Text(name),
+          title: LibraryText(name),
           subtitle: Text(
             [
               if (sub.isNotEmpty) sub,

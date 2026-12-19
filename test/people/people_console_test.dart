@@ -10,6 +10,7 @@ import 'package:tippani/screens/people_console_screen.dart';
 import 'package:tippani/screens/person_screen.dart';
 
 import '../support/fake_console.dart';
+import '../support/text_ink.dart';
 
 class _Service implements PeopleService {
   @override
@@ -130,6 +131,41 @@ void main() {
       // a spelling of the first one finds it, and the others fall away
       expect(find.text('Ursula Le Guin'), findsOneWidget);
       expect(find.text('Humphrey Bogart'), findsNothing);
+    });
+
+    testWidgets('an Arabic name in the list keeps to the right of its row', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final console = FakeConsole()
+        ..peopleRows = [
+          const PersonRecord(
+            id: 1,
+            name: 'Humphrey Bogart',
+            kinds: ['actor'],
+            works: 1,
+            quotes: 3,
+            noPhoto: true,
+          ),
+          const PersonRecord(
+            id: 2,
+            name: 'مؤلف مجهول',
+            kinds: ['author'],
+            works: 1,
+            quotes: 2,
+            noPhoto: true,
+          ),
+        ];
+      await tester.pumpWidget(
+        _app(console, PeopleConsoleScreen(console: console, onFilter: (_) {})),
+      );
+      await tester.pumpAndSettle();
+      final english = inkOf(tester, paragraphWith('Humphrey'));
+      final arabic = inkOf(tester, paragraphWith('مؤلف'));
+      // the English name starts at the left of the column; the Arabic one does not, it ends at the column's right
+      expect(arabic.left, greaterThan(english.left + 40));
     });
 
     testWidgets('filters to those with no photo and by kind', (tester) async {

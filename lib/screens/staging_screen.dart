@@ -17,6 +17,7 @@ import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -658,14 +659,14 @@ class _GroupCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        LibraryText(
                           standalone
                               ? context.tr('app.staging.quotes_of_their_own')
                               : work.title,
                           style: theme.textTheme.titleMedium,
                         ),
                         if (who.isNotEmpty)
-                          Text(
+                          LibraryText(
                             who,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -805,7 +806,7 @@ class _QuoteRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    LibraryText(
                       quote.text,
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
@@ -828,7 +829,7 @@ class _QuoteRow extends StatelessWidget {
                     if (quote.translation.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(
+                        child: LibraryText(
                           quote.translation,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

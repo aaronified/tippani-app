@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../text/text_direction.dart';
 
 export 'stats_screen.dart';
 
@@ -161,7 +162,7 @@ class _BinScreenState extends State<BinScreen> {
                           ),
                           child: SurfaceCard(
                             child: ListTile(
-                              title: Text(
+                              title: LibraryText(
                                 e.label.isEmpty ? _kindWords(e.kind) : e.label,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,

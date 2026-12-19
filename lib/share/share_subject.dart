@@ -3,6 +3,7 @@ import '../l10n/l10n.dart';
 import '../library/markdown_export.dart';
 import '../library/models.dart';
 import '../library/share_format.dart';
+import '../text/text_direction.dart';
 
 /// What the share screen is sending: one quote, several quotes (a selection, a whole work, the library), or an
 /// anthology. The screen is the same for all three (the same formats row, the same text, the same Share, Copy and
@@ -158,7 +159,10 @@ String anthologyShareText(AnthologyDetail d) {
     out.write('\n\n${d.anthology.intro.trim()}');
   }
   for (final e in d.entries) {
-    out.write('\n\n“${e.quote.trim()}”');
+    final words = e.quote.trim();
+    out.write(
+      '\n\n${inQuoteMarks(words, textDirectionOf(words, language: e.language))}',
+    );
     if (e.from.isNotEmpty) out.write('\n— ${e.from}');
     if (e.note.trim().isNotEmpty) out.write('\n${e.note.trim()}');
   }
