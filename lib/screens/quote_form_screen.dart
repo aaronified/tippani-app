@@ -20,6 +20,7 @@ import 'voice_screen.dart';
 import 'work_form_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
@@ -759,8 +760,33 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 if (c == _color || !PrefsEffects.current.colourHidden(c))
                   ChoiceChip(
                     key: ValueKey('colour-$c'),
-                    label: Text(quoteColourName(c)),
-                    avatar: CircleAvatar(backgroundColor: quoteColour(c)),
+                    // a long category name wraps (a chip's label is one unwrapped line by default) and, past three lines, ends in
+                    // an ellipsis rather than mid-letter
+                    label: Text(
+                      quoteColourName(c),
+                      softWrap: true,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    // the chip's own check would dim the swatch it sits on (yellow reads as olive), so the swatch
+                    // keeps its colour and carries the check itself
+                    showCheckmark: false,
+                    avatar: CircleAvatar(
+                      backgroundColor: quoteColour(c),
+                      child: _color == c
+                          ? Icon(
+                              Ti.check,
+                              size: IconSizes.inline,
+                              color:
+                                  ThemeData.estimateBrightnessForColor(
+                                        quoteColour(c),
+                                      ) ==
+                                      Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black,
+                            )
+                          : null,
+                    ),
                     selected: _color == c,
                     onSelected: (_) => setState(() => _color = c),
                   ),
