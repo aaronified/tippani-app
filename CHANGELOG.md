@@ -7,6 +7,46 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The player says what went wrong: when a book will not play or its progress will not sync, the player says why under the title, with Try again, instead of a red ring.
+- Start speaking shows its microphone: the button's icon is drawn again and its label is centred.
+- What's new reads plainly: a change's notes no longer show stray asterisks, backticks or link brackets.
+- Quiz answers stay in view: a long quote scrolls inside its card, and after you answer the right choice is green and a wrong one red.
+- A sent bookmark stays put: a clip already sent for transcription can no longer be moved, and one whose words could not be made says why.
+- Straighten and crop fits the screen: the photo and all four corners fit above the controls on any phone.
+- The player at large text: titles, the speed and the jump numbers are no longer cut off, and the status bar stays readable over the black player.
+- Downloads tidy: the total has its own line, a queued book says it is waiting, and failures show in red.
+- Statistics no longer breaks on a long title, and Library folders no longer contradicts itself.
+- A page that cannot load says so in plain words with Try again, and keeps the server's own words behind Details.
+- The Server row shows trouble: it turns red with a warning mark when the server cannot be reached or refuses your library.
+- Room at the end of every page: the last row scrolls clear of the add button and the tabs, and the page fades out under the floating tab bar.
+- Bottom tabs at large text: every tab keeps its name, and the quiz card, Home tiles, A-Z strip and form fields fit.
+- One left edge: author lines, buttons and titles line up with the text around them.
+- Whole words: Share, a work's kind, and the era names are never broken in the middle of a word.
+- Counting order: titles, series and tags with numbers sort 2 before 10.
+- Long titles and long text: a work page opens on its full title, long titles, authors and tags wrap in forms, and long descriptions and notes fold with Show more.
+- Empty fields say not said in one style, a work with no status shows Status as an outline, and a year of 0 counts as no year.
+- Right-to-left quotes: an Arabic or Hebrew quote reads right to left on its page, in the reader, in anthologies, on cards, in lists, on share pictures and while you edit it, with its quotation marks and full stop at the right ends.
+- Danger is red: deletes, unpairing and restores are a true red in the dark theme too, and waiting counts, downloads and hearts are no longer red.
+
+### Changed
+
+- The top bar floats: pages scroll under it, its buttons float on a shadow, and a soft shadow falls from the top of the screen, as in Lexodle.
+- Add buttons cast a shadow: Add a book, Add a quote and the other floating buttons stand off the page in dark as well as light, and the bookmark clip's cards, statistics tiles and quiz pills are raised too.
+- Add a work: Save waits for a title, a work added to a series says which series it joins, and a line from a book or film asks for its work.
+- Dates read naturally: dates show as 18 December 2026, and impossible ones are left out; languages, parts of speech and colours are named instead of shown as codes.
+- Numbers are easier to read: big counts have a comma every three digits, with the right singular or plural everywhere.
+- Bengali throughout: Home's date and greeting, the error messages and the last English labels are in Bengali, with one Bengali word for each thing.
+- Shelves say what they hold: the Library counts books and the Catalogue counts titles; the tour names Boards and its four pages; Speak a quote is one feature; and the import queue is Pending import.
+- Settings tidied: rows that open a page show a chevron, each icon means one place, and rows are named for the page they open.
+- Approve in front: Pending import shows an Approve all button when nothing is ticked, and the import tabs fade where there are more.
+- Edit quote's delete is at the foot of the form, away from Save.
+- Quote cards name their kind: a quote of its own is headed Proverb or Letter instead of Note, and a quote by several authors shows one chip each.
+- The quote page keeps your typeface for its words, and anthology passages use it too.
+- Tags and covers: a quote's tags spread across the card and fold after twelve, and a work with no cover wears the same letter on its page as on the shelf.
+- [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md): The top bar floats over the page as Lexodle's does, and every add button stands on the floating shadow
+
 ## [0.26.2] - 2026-12-18
 
 ### Fixed
