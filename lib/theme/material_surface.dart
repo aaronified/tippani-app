@@ -364,40 +364,15 @@ class MaterialPainter extends CustomPainter {
       );
       return;
     }
-    // Fitted to the card by its middle: the corners are drawn as composed, so the rounding meets the card's edge
-    // exactly, and only the rows between them are pressed together (by a few percent at most).
-    final scale = w / size.width;
-    final top = math.max(radius.topLeft.y, radius.topRight.y) * scale;
-    final bottom = math.max(radius.bottomLeft.y, radius.bottomRight.y) * scale;
-    final side = math.max(
-      math.max(radius.topLeft.x, radius.bottomLeft.x),
-      math.max(radius.topRight.x, radius.bottomRight.x),
-    );
-    final centre = Rect.fromLTRB(
-      math.min(side * scale + 1, w / 2 - 1).clamp(0, w / 2),
-      top.ceilToDouble() + 1,
-      math.max(w - side * scale - 1, w / 2 + 1).clamp(w / 2, w.toDouble()),
-      tall - bottom.ceilToDouble() - 1,
-    );
-    if (centre.height <= 0 || top + bottom + 2 >= h || centre.width <= 0) {
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, w.toDouble(), tall.toDouble()),
-        Offset.zero & size,
-        _imagePaint,
-      );
-      return;
-    }
-    canvas
-      ..save()
-      ..scale(1 / scale, size.height / h);
-    canvas.drawImageNine(
+    // Pressed to the card as a whole, by a few percent at most. It was once cut in nine so the corners stayed as
+    // composed; the cuts showed as lines across the card, and a smear at its sides, wherever the picture was also
+    // scaled up for a screen denser than the 3x it is composed at.
+    canvas.drawImageRect(
       image,
-      centre,
-      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Rect.fromLTWH(0, 0, w.toDouble(), tall.toDouble()),
+      Offset.zero & size,
       _imagePaint,
     );
-    canvas.restore();
   }
 
   /// The height, in device pixels, a surface [h] tall is composed at: [h] itself up to 96, and above that the next of a

@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Textured cards are smooth: the count tiles on Home no longer show lines across them and a smear at their sides.
 - The player says what went wrong: when a book will not play or its progress will not sync, the player says why under the title, with Try again, instead of a red ring.
 - Start speaking shows its microphone: the button's icon is drawn again and its label is centred.
 - What's new reads plainly: a change's notes no longer show stray asterisks, backticks or link brackets.
