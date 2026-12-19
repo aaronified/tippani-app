@@ -443,7 +443,12 @@ class _StagingScreenState extends State<StagingScreen> {
               hint: context.tr('app.staging.an_import_lands_here_first_and'),
             )
           : ListView(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, hasSelection ? 96 : 32),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                hasSelection || pending > 0 ? 96 : 32,
+              ),
               children: [
                 if (batches.length > 1)
                   SizedBox(
@@ -543,6 +548,26 @@ class _StagingScreenState extends State<StagingScreen> {
                   ),
               ],
             ),
+      // Approving is what the screen is for, so with nothing ticked the whole queue's (or the chosen file's) approve
+      // stands in front rather than only behind the menu; ticking rows swaps it for the selection's own bar (F-032).
+      floatingActionButton: !hasSelection && pending > 0
+          ? FloatingActionButton.extended(
+              key: const ValueKey('staging-approve-all'),
+              icon: const Icon(Ti.check),
+              label: Text(
+                _batch > 0
+                    ? context.tr('app.staging.approve_this_file')
+                    : tx('app.staging.approve_all_pending', {
+                        'pending': pending,
+                      }),
+              ),
+              onPressed: () => _approve(
+                _batch > 0
+                    ? StagedSelector.batch(_batch)
+                    : const StagedSelector.everything(),
+              ),
+            )
+          : null,
       bottomSheet: hasSelection
           ? _SelectionBar(
               count: _picked.length,

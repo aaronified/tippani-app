@@ -413,6 +413,16 @@ void main() {
       return (imports, pulled);
     }
 
+    testWidgets(
+      'with nothing ticked, approving the whole queue is a button in front, not only in the menu',
+      (tester) async {
+        final (imports, _) = await open(tester);
+        await tester.tap(find.text('Approve all 2'));
+        await tester.pumpAndSettle();
+        expect(imports.approved, hasLength(1));
+      },
+    );
+
     testWidgets('shows where each group will go and its quotes', (
       tester,
     ) async {
