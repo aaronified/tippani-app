@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+
 import 'account/account_service.dart';
 import 'account/preferences.dart';
 import 'app_controller.dart';
@@ -415,22 +417,27 @@ class _ShellState extends State<Shell> {
               icon: const Icon(Ti.plus),
               label: Text(context.tr('app.add.title')),
             ),
-            body: DashboardScreen(
-              store: library,
-              quiz: quiz,
-              controller: widget.controller,
-              picker: widget.harness.picker,
-              anthologies: widget.harness.anthologies,
-              auto: widget.harness.auto,
-              onOpenLibrary: () => _goTo(LibrarySection.books),
-              onSearch: (words) {
-                _goTo(LibrarySection.books);
-                _searchTo.value = words;
-              },
-              onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
-              imports: widget.harness.imports,
-              onOpenImports: () => _openImports(context),
-              listen: widget.harness.listen,
+            // no bar: the page runs up under the status bar, and the shadow at the top of the screen keeps its icons
+            // readable over what scrolls there (ADR-0119)
+            body: UnderTopBar(
+              bar: const SizedBox.shrink(),
+              child: DashboardScreen(
+                store: library,
+                quiz: quiz,
+                controller: widget.controller,
+                picker: widget.harness.picker,
+                anthologies: widget.harness.anthologies,
+                auto: widget.harness.auto,
+                onOpenLibrary: () => _goTo(LibrarySection.books),
+                onSearch: (words) {
+                  _goTo(LibrarySection.books);
+                  _searchTo.value = words;
+                },
+                onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
+                imports: widget.harness.imports,
+                onOpenImports: () => _openImports(context),
+                listen: widget.harness.listen,
+              ),
             ),
           ),
           destination: NavigationDestination(
@@ -505,8 +512,10 @@ class _ShellState extends State<Shell> {
         extendBody: true,
         body: FloatingPlayer(
           kit: widget.harness.listen,
-          child: SafeArea(
-            bottom: false,
+          // the pages run up to the top of the screen as they run down under the tabs: each draws its own top
+          // (ADR-0119), and the status bar's icons are the theme's
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: statusBarStyle(Theme.of(context).brightness),
             child: _UnderTheTabs(
               child: IndexedStack(
                 index: _index.clamp(0, tabs.length - 1),

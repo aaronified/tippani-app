@@ -785,29 +785,31 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
           ],
         ),
       ),
-      body: _problem != null && attached == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_problem!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _read,
-                      child: Text(context.tr('common.source.retry')),
-                    ),
-                  ],
+      body: UnderTheBar.padded(
+        child: _problem != null && attached == null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_problem!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _read,
+                        child: Text(context.tr('common.source.retry')),
+                      ),
+                    ],
+                  ),
                 ),
+              )
+            : attached == null || _mounts == null
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                controller: _tabs,
+                children: [_attachedTab(), _foundTab(), _addTab()],
               ),
-            )
-          : attached == null || _mounts == null
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabs,
-              children: [_attachedTab(), _foundTab(), _addTab()],
-            ),
+      ),
     );
   }
 }
@@ -878,6 +880,7 @@ class _BrowseScreenState extends State<_BrowseScreen> {
   Widget build(BuildContext context) {
     final l = _list;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(
           l == null || l.root ? context.tr('app.checks.choose_a_file') : l.path,
@@ -907,43 +910,48 @@ class _BrowseScreenState extends State<_BrowseScreen> {
             ),
         ],
       ),
-      body: _problem != null
-          ? Center(child: Text(_problem!))
-          : l == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
-                if (l.entries.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.all(40),
-                    child: Text(
-                      context.tr(
-                        'app.source_files.nothing_here_an_ebook_or_subtitle',
+      body: UnderTheBar(
+        builder: (context) => _problem != null
+            ? Center(child: Text(_problem!))
+            : l == null
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: PageHead.under(context),
+                children: [
+                  if (l.entries.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Text(
+                        context.tr(
+                          'app.source_files.nothing_here_an_ebook_or_subtitle',
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
-                  ),
-                for (final e in l.entries)
-                  ListTile(
-                    leading: Icon(e.dir ? Ti.folder : Ti.fileText),
-                    title: Text(e.name),
-                    subtitle: e.dir || e.size == 0 ? null : Text(_size(e.size)),
-                    onTap: () => e.dir
-                        ? _open(e.rel)
-                        : Navigator.pop(context, (mount: _mount, rel: e.rel)),
-                  ),
-                if (l.truncated)
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      context.tr(
-                        'app.source_files.only_the_first_part_of_this',
+                  for (final e in l.entries)
+                    ListTile(
+                      leading: Icon(e.dir ? Ti.folder : Ti.fileText),
+                      title: Text(e.name),
+                      subtitle: e.dir || e.size == 0
+                          ? null
+                          : Text(_size(e.size)),
+                      onTap: () => e.dir
+                          ? _open(e.rel)
+                          : Navigator.pop(context, (mount: _mount, rel: e.rel)),
+                    ),
+                  if (l.truncated)
+                    Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        context.tr(
+                          'app.source_files.only_the_first_part_of_this',
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

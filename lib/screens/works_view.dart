@@ -32,6 +32,7 @@ import '../widgets/alphabet_rail.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../theme/top_bar.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -381,8 +382,13 @@ class _WorksViewState extends State<WorksView> {
             .height ??
         0;
     const tail = 88.0;
-    final list = (pos.maxScrollExtent + pos.viewportDimension - head - tail)
-        .clamp(0.0, double.infinity);
+    final list =
+        (pos.maxScrollExtent +
+                pos.viewportDimension -
+                PageHead.of(context) -
+                head -
+                tail)
+            .clamp(0.0, double.infinity);
     final to = (head + at / rows.length * list).clamp(0.0, pos.maxScrollExtent);
     if (animate) {
       _scroll.animateTo(
@@ -856,11 +862,13 @@ class _WorksViewState extends State<WorksView> {
 
     final empty = shelf.kept == 0;
     final foot = PageFoot.of(context, withButton: widget.underButton);
+    // the page runs under the bar and whatever floats with it (ADR-0119): the toolbar starts under them
+    final head = PageHead.of(context);
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
     final list = ListView.builder(
       controller: _scroll,
-      padding: EdgeInsets.only(bottom: foot),
+      padding: EdgeInsets.only(top: head, bottom: foot),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -964,7 +972,7 @@ class _WorksViewState extends State<WorksView> {
         list,
         Positioned(
           right: 0,
-          top: _railTop,
+          top: head + _railTop,
           bottom: foot,
           child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
         ),

@@ -915,11 +915,13 @@ class EmptyState extends StatelessWidget {
             child: Center(child: body),
           );
         }
+        // and at the top the bar the page runs under (ADR-0119), so the state is centred in what can be seen
+        final head = PageHead.bar(context);
         return SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: foot),
+          padding: EdgeInsets.only(top: head, bottom: foot),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: math.max(0, box.maxHeight - foot),
+              minHeight: math.max(0, box.maxHeight - foot - head),
             ),
             child: Center(child: body),
           ),

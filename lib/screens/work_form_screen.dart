@@ -216,6 +216,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(
           context.tr(
@@ -234,105 +235,107 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_error != null) ...[
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            FittingSegments<WorkKind>(
+              values: WorkKind.values,
+              label: workKindLabel,
+              selected: _kind,
+              onChanged: (k) => setState(() => _kind = k),
             ),
-            const SizedBox(height: 12),
-          ],
-          FittingSegments<WorkKind>(
-            values: WorkKind.values,
-            label: workKindLabel,
-            selected: _kind,
-            onChanged: (k) => setState(() => _kind = k),
-          ),
-          if (widget.work == null && widget.seriesName != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              context.tr('app.work_form.into_series', {
-                'series': widget.seriesName!,
-                'n': _seriesNumber(widget.seriesNumber ?? 1),
-              }),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            if (widget.work == null && widget.seriesName != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.tr('app.work_form.into_series', {
+                  'series': widget.seriesName!,
+                  'n': _seriesNumber(widget.seriesNumber ?? 1),
+                }),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.words,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.tr('common.field.title.label'),
               ),
             ),
-          ],
-          const SizedBox(height: 16),
-          TextField(
-            controller: _title,
-            textCapitalization: TextCapitalization.words,
-            minLines: 1,
-            maxLines: null,
-            keyboardType: TextInputType.text,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.title.label'),
+            if (widget.lookup?.available == true) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _looking ? null : _lookUp,
+                  icon: _looking
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Ti.worldSearch),
+                  label: Text(context.tr('app.work_form.look_up_details')),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            // the people the server holds for this kind of work, and the credits already in the library
+            ComboField(
+              controller: _creator,
+              multi: true,
+              labelText: creatorLabel(_kind),
+              options: () => creditOptions(
+                _kind,
+                _all,
+                PeopleDirectoryScope.of(context)?.names ?? (_) => const [],
+              ),
             ),
-          ),
-          if (widget.lookup?.available == true) ...[
+            const SizedBox(height: 12),
+            TextField(
+              textCapitalization: TextCapitalization.none,
+              controller: _year,
+              keyboardType: TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                labelText: context.tr('common.field.year.label'),
+              ),
+            ),
             const SizedBox(height: 8),
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _looking ? null : _lookUp,
-                icon: _looking
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Ti.worldSearch),
-                label: Text(context.tr('app.work_form.look_up_details')),
+              alignment: AlignmentDirectional.centerStart,
+              child: FilterChip(
+                key: const ValueKey('form-year-circa'),
+                label: Text(context.tr('app.detail.circa')),
+                selected: _circa,
+                onSelected: (v) => setState(() => _circa = v),
               ),
             ),
+            const SizedBox(height: 12),
+            ComboField(
+              controller: _language,
+              textCapitalization: TextCapitalization.none,
+              labelText: context.tr('common.field.language.label'),
+              helperText: context.tr(
+                'app.work_form.what_it_is_written_or_spoken',
+              ),
+              options: () => languageOptions(_all),
+            ),
           ],
-          const SizedBox(height: 12),
-          // the people the server holds for this kind of work, and the credits already in the library
-          ComboField(
-            controller: _creator,
-            multi: true,
-            labelText: creatorLabel(_kind),
-            options: () => creditOptions(
-              _kind,
-              _all,
-              PeopleDirectoryScope.of(context)?.names ?? (_) => const [],
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            controller: _year,
-            keyboardType: TextInputType.numberWithOptions(signed: true),
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.year.label'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilterChip(
-              key: const ValueKey('form-year-circa'),
-              label: Text(context.tr('app.detail.circa')),
-              selected: _circa,
-              onSelected: (v) => setState(() => _circa = v),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ComboField(
-            controller: _language,
-            textCapitalization: TextCapitalization.none,
-            labelText: context.tr('common.field.language.label'),
-            helperText: context.tr(
-              'app.work_form.what_it_is_written_or_spoken',
-            ),
-            options: () => languageOptions(_all),
-          ),
-        ],
+        ),
       ),
     );
   }

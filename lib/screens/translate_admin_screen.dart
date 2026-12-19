@@ -63,34 +63,37 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
     final revision = widget.controller.check?.capabilities?.apiRevision ?? 0;
     final tooOld = revision < translateAdminRevision;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.translate_admin.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_loading)
-            const LinearProgressIndicator()
-          else if (tooOld)
-            Text(context.tr('app.translate_admin.too_old'))
-          else if (_failed)
-            Text(context.tr('app.translate_admin.failed'))
-          else ...[
-            SwitchListTile(
-              key: const ValueKey('translate-switch'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.tr('app.translate_admin.switch')),
-              value: _enabled,
-              onChanged: _installed && !_saving ? _set : null,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.tr(
-                _installed
-                    ? 'app.translate_admin.explain'
-                    : 'app.translate_admin.not_installed',
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_loading)
+              const LinearProgressIndicator()
+            else if (tooOld)
+              Text(context.tr('app.translate_admin.too_old'))
+            else if (_failed)
+              Text(context.tr('app.translate_admin.failed'))
+            else ...[
+              SwitchListTile(
+                key: const ValueKey('translate-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.tr('app.translate_admin.switch')),
+                value: _enabled,
+                onChanged: _installed && !_saving ? _set : null,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                context.tr(
+                  _installed
+                      ? 'app.translate_admin.explain'
+                      : 'app.translate_admin.not_installed',
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

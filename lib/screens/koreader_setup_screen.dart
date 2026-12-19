@@ -92,25 +92,29 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.koreader.setup_title'))),
-      body: !widget.service.setupAvailable
-          ? ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const ReaderChoice(),
-                Text(context.tr('app.koreader.too_old')),
-                if (widget.sync != null)
-                  KoreaderFolderSection(sync: widget.sync!),
-              ],
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                children: _body(context),
+      body: UnderTheBar(
+        builder: (context) => !widget.service.setupAvailable
+            ? ListView(
+                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                children: [
+                  const ReaderChoice(),
+                  Text(context.tr('app.koreader.too_old')),
+                  if (widget.sync != null)
+                    KoreaderFolderSection(sync: widget.sync!),
+                ],
+              )
+            : RefreshIndicator(
+                edgeOffset: PageHead.bar(context),
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: PageHead.under(context, const EdgeInsets.all(16)),
+                  children: _body(context),
+                ),
               ),
-            ),
+      ),
     );
   }
 

@@ -124,143 +124,148 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             return a.name.compareTo(b.name);
           }));
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('speech.play.aria'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            context.tr('app.read_aloud_settings.the_app_uses_android_s_own'),
-          ),
-          const SizedBox(height: 16),
-          _Heading(
-            context.tr('app.read_aloud_settings.speed'),
-            _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
-          ),
-          Slider(
-            value: _prefs.rate.clamp(0.1, 1.0),
-            min: 0.1,
-            max: 1.0,
-            divisions: 9,
-            label: _prefs.rate.toStringAsFixed(1),
-            onChanged: (v) => _save(_prefs.copyWith(rate: v)),
-          ),
-          _Heading(
-            context.tr('app.read_aloud_settings.pitch'),
-            _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
-          ),
-          Slider(
-            value: _prefs.pitch.clamp(0.5, 2.0),
-            min: 0.5,
-            max: 2.0,
-            divisions: 15,
-            label: _prefs.pitch.toStringAsFixed(1),
-            onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: _test,
-              icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
-              label: Text(
-                _testing
-                    ? context.tr('settings.jobs.current.stop.label')
-                    : context.tr('app.read_aloud_settings.try_this_voice'),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            Text(
+              context.tr('app.read_aloud_settings.the_app_uses_android_s_own'),
+            ),
+            const SizedBox(height: 16),
+            _Heading(
+              context.tr('app.read_aloud_settings.speed'),
+              _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
+            ),
+            Slider(
+              value: _prefs.rate.clamp(0.1, 1.0),
+              min: 0.1,
+              max: 1.0,
+              divisions: 9,
+              label: _prefs.rate.toStringAsFixed(1),
+              onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+            ),
+            _Heading(
+              context.tr('app.read_aloud_settings.pitch'),
+              _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
+            ),
+            Slider(
+              value: _prefs.pitch.clamp(0.5, 2.0),
+              min: 0.5,
+              max: 2.0,
+              divisions: 15,
+              label: _prefs.pitch.toStringAsFixed(1),
+              onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: _test,
+                icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
+                label: Text(
+                  _testing
+                      ? context.tr('settings.jobs.current.stop.label')
+                      : context.tr('app.read_aloud_settings.try_this_voice'),
+                ),
               ),
             ),
-          ),
-          if (_problem != null) ...[
-            const SizedBox(height: 8),
+            if (_problem != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _problem!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 16),
             Text(
-              _problem!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              context.tr('app.read_aloud_settings.voice'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            // one radio group, drawn as the app's radios everywhere else: Automatic, or one of the phone's voices
+            RadioGroup<String>(
+              groupValue: _prefs.voiceName == null
+                  ? ''
+                  : _key(_prefs.voiceLocale ?? '', _prefs.voiceName!),
+              onChanged: (k) {
+                if (k == null) return;
+                if (k.isEmpty) {
+                  _save(_prefs.copyWith(automatic: true));
+                  return;
+                }
+                for (final v in voices ?? const <SpeechVoice>[]) {
+                  if (_key(v.locale, v.name) == k) {
+                    _save(
+                      _prefs.copyWith(voiceName: v.name, voiceLocale: v.locale),
+                    );
+                  }
+                }
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RadioListTile<String>(
+                    value: '',
+                    title: Text(
+                      context.tr('app.read_aloud_settings.automatic'),
+                    ),
+                    subtitle: Text(
+                      context.tr(
+                        'app.read_aloud_settings.the_best_voice_installed_for_each',
+                      ),
+                    ),
+                  ),
+                  if (voices == null)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (voices.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        context.tr(
+                          _listFailed
+                              ? 'app.read_aloud_settings.the_phone_would_not_list_its'
+                              : 'app.read_aloud_settings.the_phone_lists_no_voices',
+                        ),
+                        style: _listFailed
+                            ? TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              )
+                            : null,
+                      ),
+                    )
+                  else ...[
+                    DropdownButtonFormField<String>(
+                      icon: const Icon(Ti.chevronDown),
+                      initialValue: _language,
+                      decoration: InputDecoration(
+                        labelText: context.tr('common.field.language.label'),
+                      ),
+                      items: [
+                        for (final l in languages)
+                          DropdownMenuItem(value: l, child: Text(l)),
+                      ],
+                      onChanged: (v) => setState(() => _language = v),
+                    ),
+                    for (final v in shown)
+                      RadioListTile<String>(
+                        value: _key(v.locale, v.name),
+                        title: Text(
+                          context.tr('app.read_aloud_settings.locale_name', {
+                            'locale': v.locale,
+                            'name': v.name,
+                          }),
+                        ),
+                        subtitle: Text(v.description),
+                      ),
+                  ],
+                ],
+              ),
             ),
           ],
-          const SizedBox(height: 16),
-          Text(
-            context.tr('app.read_aloud_settings.voice'),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          // one radio group, drawn as the app's radios everywhere else: Automatic, or one of the phone's voices
-          RadioGroup<String>(
-            groupValue: _prefs.voiceName == null
-                ? ''
-                : _key(_prefs.voiceLocale ?? '', _prefs.voiceName!),
-            onChanged: (k) {
-              if (k == null) return;
-              if (k.isEmpty) {
-                _save(_prefs.copyWith(automatic: true));
-                return;
-              }
-              for (final v in voices ?? const <SpeechVoice>[]) {
-                if (_key(v.locale, v.name) == k) {
-                  _save(
-                    _prefs.copyWith(voiceName: v.name, voiceLocale: v.locale),
-                  );
-                }
-              }
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                RadioListTile<String>(
-                  value: '',
-                  title: Text(context.tr('app.read_aloud_settings.automatic')),
-                  subtitle: Text(
-                    context.tr(
-                      'app.read_aloud_settings.the_best_voice_installed_for_each',
-                    ),
-                  ),
-                ),
-                if (voices == null)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (voices.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      context.tr(
-                        _listFailed
-                            ? 'app.read_aloud_settings.the_phone_would_not_list_its'
-                            : 'app.read_aloud_settings.the_phone_lists_no_voices',
-                      ),
-                      style: _listFailed
-                          ? TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            )
-                          : null,
-                    ),
-                  )
-                else ...[
-                  DropdownButtonFormField<String>(
-                    icon: const Icon(Ti.chevronDown),
-                    initialValue: _language,
-                    decoration: InputDecoration(
-                      labelText: context.tr('common.field.language.label'),
-                    ),
-                    items: [
-                      for (final l in languages)
-                        DropdownMenuItem(value: l, child: Text(l)),
-                    ],
-                    onChanged: (v) => setState(() => _language = v),
-                  ),
-                  for (final v in shown)
-                    RadioListTile<String>(
-                      value: _key(v.locale, v.name),
-                      title: Text(
-                        context.tr('app.read_aloud_settings.locale_name', {
-                          'locale': v.locale,
-                          'name': v.name,
-                        }),
-                      ),
-                      subtitle: Text(v.description),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

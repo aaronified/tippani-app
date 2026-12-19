@@ -195,51 +195,53 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
             ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? AbsProblem(error: _error!, onRetry: _load)
-          : c == null || lib == null
-          ? Center(child: Text(context.tr('app.listen.no_book_library')))
-          : DefaultTabController(
-              length: 3,
-              child: Column(
-                children: [
-                  TabBar(
-                    tabs: [
-                      Tab(text: context.tr('app.listen.tab_continue')),
-                      Tab(text: context.tr('app.listen.tab_library')),
-                      Tab(text: context.tr('app.listen.tab_series')),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        _InProgress(
-                          client: c,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
-                        _AllBooks(
-                          key: ValueKey(lib.id),
-                          client: c,
-                          library: lib,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
-                        _SeriesList(
-                          key: ValueKey('s${lib.id}'),
-                          client: c,
-                          library: lib,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
+      body: UnderTheBar.padded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? AbsProblem(error: _error!, onRetry: _load)
+            : c == null || lib == null
+            ? Center(child: Text(context.tr('app.listen.no_book_library')))
+            : DefaultTabController(
+                length: 3,
+                child: Column(
+                  children: [
+                    TabBar(
+                      tabs: [
+                        Tab(text: context.tr('app.listen.tab_continue')),
+                        Tab(text: context.tr('app.listen.tab_library')),
+                        Tab(text: context.tr('app.listen.tab_series')),
                       ],
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _InProgress(
+                            client: c,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                          _AllBooks(
+                            key: ValueKey(lib.id),
+                            client: c,
+                            library: lib,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                          _SeriesList(
+                            key: ValueKey('s${lib.id}'),
+                            client: c,
+                            library: lib,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -546,17 +548,21 @@ class _SeriesBooks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
     appBar: ShellAppBar(title: Text(series.name)),
-    body: ListView(
-      children: [
-        for (final b in series.books)
-          AbsBookTile(
-            book: b,
-            client: client,
-            progress: progress[b.id],
-            onTap: () => onOpen(b),
-          ),
-      ],
+    body: UnderTheBar(
+      builder: (context) => ListView(
+        padding: PageHead.under(context),
+        children: [
+          for (final b in series.books)
+            AbsBookTile(
+              book: b,
+              client: client,
+              progress: progress[b.id],
+              onTap: () => onOpen(b),
+            ),
+        ],
+      ),
     ),
   );
 }

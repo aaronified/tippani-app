@@ -143,97 +143,100 @@ class _CaptureScreenState extends State<CaptureScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.capture.scan_a_page'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          DropdownButtonFormField<String>(
-            icon: const Icon(Ti.chevronDown),
-            initialValue: _language,
-            decoration: InputDecoration(
-              labelText: context.tr('app.capture.language_of_the_page'),
-            ),
-            items: [
-              for (final e in captureLanguages.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
-            ],
-            onChanged: _busy
-                ? null
-                : (v) => setState(() => _language = v ?? 'eng'),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: _busy ? null : () => _get(_photos.take),
-                icon: const Icon(Ti.camera),
-                label: Text(context.tr('app.capture.take_a_photo')),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: _busy ? null : () => _get(_photos.choose),
-                icon: const Icon(Ti.photo),
-                label: Text(context.tr('anthologies.front.cover.choose')),
-              ),
-            ],
-          ),
-          if (_image != null && _page == null) ...[
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 160,
-                child: Image.file(
-                  File(_image!),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ],
-          if (_busy) ...[
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-            const SizedBox(height: 8),
-            Text(context.tr('app.capture.reading_the_page_on_this_phone')),
-          ],
-          if (_problem != null) ...[
-            const SizedBox(height: 16),
-            Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
-          ],
-          if (_page != null && !_busy) ...[
-            const SizedBox(height: 16),
-            PageSelector(
-              key: ValueKey(_image),
-              imagePath: _image!,
-              page: _page!,
-              onChanged: (t) => setState(() => _text.text = t),
-            ),
-          ],
-          if (_image != null && !_busy) ...[
-            const SizedBox(height: 16),
-            TextField(
-              textCapitalization: TextCapitalization.sentences,
-              controller: _text,
-              minLines: 5,
-              maxLines: 14,
-              onChanged: (_) => setState(() {}),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            DropdownButtonFormField<String>(
+              icon: const Icon(Ti.chevronDown),
+              initialValue: _language,
               decoration: InputDecoration(
-                labelText: context.tr('app.capture.the_text_as_read'),
-                helperText: context.tr(
-                  'app.capture.correct_anything_it_got_wrong_and',
-                ),
-                alignLabelWithHint: true,
+                labelText: context.tr('app.capture.language_of_the_page'),
               ),
+              items: [
+                for (final e in captureLanguages.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() => _language = v ?? 'eng'),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _text.text.trim().isEmpty ? null : _use,
-              child: Text(context.tr('app.capture.use_this_text')),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _get(_photos.take),
+                  icon: const Icon(Ti.camera),
+                  label: Text(context.tr('app.capture.take_a_photo')),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : () => _get(_photos.choose),
+                  icon: const Icon(Ti.photo),
+                  label: Text(context.tr('anthologies.front.cover.choose')),
+                ),
+              ],
             ),
+            if (_image != null && _page == null) ...[
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 160,
+                  child: Image.file(
+                    File(_image!),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ],
+            if (_busy) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              Text(context.tr('app.capture.reading_the_page_on_this_phone')),
+            ],
+            if (_problem != null) ...[
+              const SizedBox(height: 16),
+              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            if (_page != null && !_busy) ...[
+              const SizedBox(height: 16),
+              PageSelector(
+                key: ValueKey(_image),
+                imagePath: _image!,
+                page: _page!,
+                onChanged: (t) => setState(() => _text.text = t),
+              ),
+            ],
+            if (_image != null && !_busy) ...[
+              const SizedBox(height: 16),
+              TextField(
+                textCapitalization: TextCapitalization.sentences,
+                controller: _text,
+                minLines: 5,
+                maxLines: 14,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: context.tr('app.capture.the_text_as_read'),
+                  helperText: context.tr(
+                    'app.capture.correct_anything_it_got_wrong_and',
+                  ),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _text.text.trim().isEmpty ? null : _use,
+                child: Text(context.tr('app.capture.use_this_text')),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

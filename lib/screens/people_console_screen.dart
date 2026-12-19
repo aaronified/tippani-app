@@ -617,28 +617,33 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                     'app.people_console.search_names_and_spellings',
                   ),
                   leading: const Icon(Ti.search),
-                  elevation: const WidgetStatePropertyAll(0),
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
-              TabBar(
-                controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: people == null
-                        ? context.tr('common.field.people.label')
-                        : context.tr('app.people_console.people_n', {
-                            'n': people.length,
-                          }),
+              // the tabs float under the search, as a bar's tabs do (ADR-0119)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: FloatingControl(
+                  child: TabBar(
+                    controller: _tabs,
+                    tabs: [
+                      Tab(
+                        text: people == null
+                            ? context.tr('common.field.people.label')
+                            : context.tr('app.people_console.people_n', {
+                                'n': people.length,
+                              }),
+                      ),
+                      Tab(
+                        text: characters == null
+                            ? context.tr('stats.breakdown.characters.label')
+                            : context.tr('app.people_console.characters_n', {
+                                'n': characters.length,
+                              }),
+                      ),
+                    ],
                   ),
-                  Tab(
-                    text: characters == null
-                        ? context.tr('stats.breakdown.characters.label')
-                        : context.tr('app.people_console.characters_n', {
-                            'n': characters.length,
-                          }),
-                  ),
-                ],
+                ),
               ),
             ],
           ),

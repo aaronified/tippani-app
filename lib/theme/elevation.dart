@@ -10,8 +10,9 @@ import 'package:flutter/material.dart';
 ///   action button, a snack bar, a bar pinned to the bottom.
 /// - [overlay]: something opened over the page — a dialog, a sheet, a menu, a popup, the tour's card.
 ///
-/// A row inside a card, an outlined or text button, a divider and a bar that is the page's own top are flat: they are
-/// part of the surface they sit on, not a layer over it.
+/// A row inside a card, an outlined or text button and a divider are flat: they are part of the surface they sit on, not
+/// a layer over it. The top bar is not a surface at all (ADR-0119): the page runs under it, its controls float on the
+/// [floating] shadow, and [Elevation.topEdge] darkens what passes under them.
 enum Lift { raised, floating, overlay }
 
 /// The shadows, per [Lift] and per theme. Two models draw them and both are tuned here: a surface Material draws (a
@@ -73,6 +74,31 @@ abstract final class Elevation {
     BuildContext context, [
     Lift lift = Lift.raised,
   ]) => boxShadows(lift, Theme.of(context).brightness);
+
+  /// The shadow that falls from the top edge of the screen over whatever scrolls under the top bar (ADR-0119, after
+  /// Lexodle's): black at [topEdgeAlpha] at the edge, 45% of that a little under halfway, clear at the end. It runs
+  /// [topEdgeReach] past the foot of the bar, so a row fades into it instead of meeting a line.
+  ///
+  /// Lexodle's own numbers: 34% in light, and dark goes deeper (88%) for the reason the other shadows do. The status
+  /// bar's icons sit on it in both: dark on the light page's shadow, light on the dark one's.
+  static List<Color> topEdge(Brightness brightness) {
+    final edge = Colors.black.withValues(alpha: topEdgeAlpha(brightness));
+    return [edge, edge.withValues(alpha: edge.a * .45), Colors.transparent];
+  }
+
+  /// Where [topEdge]'s colours fall, from the edge of the screen to the end of the shadow.
+  static const List<double> topEdgeStops = [0, .45, 1];
+
+  /// How dark [topEdge] is at the very top of the screen.
+  static double topEdgeAlpha(Brightness brightness) =>
+      brightness == Brightness.dark ? .88 : .34;
+
+  /// How far [topEdge] runs past the foot of the bar.
+  static const double topEdgeReach = 36;
+
+  /// How far [topEdge] runs under the status bar at least, where a page has no bar of its own (Home): Lexodle's 110
+  /// from the top of the page, less the bar a page there would have.
+  static const double topEdgeLeast = 72;
 
   /// The room a row that scrolls sideways leaves above and below raised children, so their shadows are not cut off by
   /// its edge. A scroller clips to its own box; without this a chip's shadow ended in a hard line under it.

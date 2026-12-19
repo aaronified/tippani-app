@@ -233,10 +233,16 @@ class PrefPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
     appBar: ShellAppBar(title: Text(title)),
-    body: ListView(
-      padding: const EdgeInsets.only(top: 4, bottom: 32),
-      children: children,
+    body: UnderTheBar(
+      builder: (context) => ListView(
+        padding: PageHead.under(
+          context,
+          const EdgeInsets.only(top: 4, bottom: 32),
+        ),
+        children: children,
+      ),
     ),
   );
 }

@@ -82,60 +82,63 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.conflicts.sync_conflicts')),
       ),
-      body: ListenableBuilder(
-        listenable: widget.auto,
-        builder: (context, _) {
-          final conflicts = widget.auto.conflicts;
-          if (conflicts.isEmpty) {
-            return EmptyState(
-              icon: Ti.circleCheck,
-              title: context.tr('app.conflicts.nothing_to_settle'),
-              hint: context.tr('app.conflicts.if_the_same_quote_or_work'),
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: widget.auto,
+          builder: (context, _) {
+            final conflicts = widget.auto.conflicts;
+            if (conflicts.isEmpty) {
+              return EmptyState(
+                icon: Ti.circleCheck,
+                title: context.tr('app.conflicts.nothing_to_settle'),
+                hint: context.tr('app.conflicts.if_the_same_quote_or_work'),
+              );
+            }
+            return ListView(
+              padding: PageHead.under(context, const EdgeInsets.all(16)),
+              children: [
+                Text(
+                  context.tr('app.conflicts.changed_on_both_sides'),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('app.conflicts.no_hurry_nothing_has_been_changed'),
+                ),
+                const SizedBox(height: 8),
+                if (conflicts.length > 1)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => _chooseAll(ConflictSide.phone),
+                        child: Text(
+                          context.tr('app.conflicts.keep_the_phone_s_for_all'),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _chooseAll(ConflictSide.server),
+                        child: Text(
+                          context.tr('app.conflicts.keep_the_server_s_for_all'),
+                        ),
+                      ),
+                    ],
+                  ),
+                for (final c in conflicts)
+                  ConflictCard(
+                    conflict: c,
+                    busy: _busy.contains(c),
+                    problem: _problems[c],
+                    onChoose: (side) => _choose(c, side),
+                  ),
+              ],
             );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                context.tr('app.conflicts.changed_on_both_sides'),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.tr('app.conflicts.no_hurry_nothing_has_been_changed'),
-              ),
-              const SizedBox(height: 8),
-              if (conflicts.length > 1)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => _chooseAll(ConflictSide.phone),
-                      child: Text(
-                        context.tr('app.conflicts.keep_the_phone_s_for_all'),
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => _chooseAll(ConflictSide.server),
-                      child: Text(
-                        context.tr('app.conflicts.keep_the_server_s_for_all'),
-                      ),
-                    ),
-                  ],
-                ),
-              for (final c in conflicts)
-                ConflictCard(
-                  conflict: c,
-                  busy: _busy.contains(c),
-                  problem: _problems[c],
-                  onChoose: (side) => _choose(c, side),
-                ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }

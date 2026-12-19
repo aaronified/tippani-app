@@ -526,48 +526,57 @@ class _BoardsScreenState extends State<BoardsScreen> {
     final boards = _boards;
     final canOrder = _service != null && (boards?.length ?? 0) > 1;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('tour.step.boards.name'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(),
         icon: const Icon(Ti.plus),
         label: Text(context.tr('quotes.board.new.label')),
       ),
-      body: boards == null
-          ? const Center(child: CircularProgressIndicator())
-          : boards.isEmpty
-          ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  context.tr('app.boards.no_boards_yet_a_board_is'),
-                  textAlign: TextAlign.center,
+      body: UnderTheBar(
+        builder: (context) => boards == null
+            ? const Center(child: CircularProgressIndicator())
+            : boards.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    context.tr('app.boards.no_boards_yet_a_board_is'),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
+              )
+            : canOrder
+            ? ReorderableListView.builder(
+                padding: PageHead.under(
+                  context,
+                  EdgeInsets.only(
+                    top: 8,
+                    bottom: PageFoot.of(context, withButton: true),
+                  ),
+                ),
+                itemCount: boards.length,
+                onReorderItem: (from, to) {
+                  final all = [...boards];
+                  all.insert(to, all.removeAt(from));
+                  _place(all);
+                },
+                itemBuilder: (context, i) => _card(context, boards, i),
+              )
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  EdgeInsets.only(
+                    top: 8,
+                    bottom: PageFoot.of(context, withButton: true),
+                  ),
+                ),
+                children: [
+                  for (var i = 0; i < boards.length; i++)
+                    _card(context, boards, i),
+                ],
               ),
-            )
-          : canOrder
-          ? ReorderableListView.builder(
-              padding: EdgeInsets.only(
-                top: 8,
-                bottom: PageFoot.of(context, withButton: true),
-              ),
-              itemCount: boards.length,
-              onReorderItem: (from, to) {
-                final all = [...boards];
-                all.insert(to, all.removeAt(from));
-                _place(all);
-              },
-              itemBuilder: (context, i) => _card(context, boards, i),
-            )
-          : ListView(
-              padding: EdgeInsets.only(
-                top: 8,
-                bottom: PageFoot.of(context, withButton: true),
-              ),
-              children: [
-                for (var i = 0; i < boards.length; i++)
-                  _card(context, boards, i),
-              ],
-            ),
+      ),
     );
   }
 }

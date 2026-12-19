@@ -109,87 +109,91 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final url = controller.serverUrl;
-        return ListView(
-          padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(context).top + 12,
-            bottom: 24 + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            _Title(context.tr('nav.tab.settings.label')),
-            // what a reader needs first and most: is the phone connected to its server
-            const SizedBox(height: 8),
-            _Group(children: _connection(context, url)),
-            const SizedBox(height: 16),
-            _Group(
-              children: [
-                if (harness.library != null || harness.imports != null)
-                  _category(
-                    context,
-                    icon: Ti.books,
-                    title: context.tr('app.settings.cat_library'),
-                    note: context.tr('app.settings.cat_library_note'),
-                    page: (c) => _library(c, url),
-                  ),
-                if (url != null)
-                  _category(
-                    context,
-                    icon: Ti.cloud,
-                    title: context.tr('app.settings.cat_sync'),
-                    note: context.tr('app.settings.cat_sync_note'),
-                    page: (c) => _serversAndSync(c, url),
-                    plain: true,
-                  ),
-                if (harness.prefs != null)
-                  _category(
-                    context,
-                    icon: Ti.settings,
-                    title: context.tr('app.settings.cat_prefs'),
-                    note: context.tr('app.settings.cat_prefs_note'),
-                    page: (c) => [
-                      PrefsEntries(controller: controller, harness: harness),
-                    ],
-                    plain: true,
-                  ),
-                if (harness.listen != null)
-                  _category(
-                    context,
-                    icon: Ti.headphones,
-                    title: context.tr('app.settings.cat_audio'),
-                    note: context.tr('app.settings.cat_audio_note'),
-                    page: _audio,
-                    plain: true,
-                  ),
-                _category(
-                  context,
-                  icon: Ti.palette,
-                  title: context.tr('app.settings.cat_look'),
-                  note: context.tr('app.settings.cat_look_note'),
-                  page: _look,
-                ),
-                if (controller.isAdmin)
-                  _category(
-                    context,
-                    icon: Ti.shieldLock,
-                    title: context.tr('app.settings.cat_admin'),
-                    note: context.tr('app.settings.cat_admin_note'),
-                    page: _admin,
-                  ),
-                _category(
-                  context,
-                  icon: Ti.infoCircle,
-                  title: context.tr('app.settings.cat_about'),
-                  note: context.tr('app.settings.cat_about_note'),
-                  page: _about,
-                ),
-              ],
+    // a tab with no bar: the page runs up under the status bar, under the shadow at the top of the screen (ADR-0119)
+    return UnderTopBar(
+      bar: const SizedBox.shrink(),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final url = controller.serverUrl;
+          return ListView(
+            padding: EdgeInsets.only(
+              top: PageHead.of(context),
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-          ],
-        );
-      },
+            children: [
+              _Title(context.tr('nav.tab.settings.label')),
+              // what a reader needs first and most: is the phone connected to its server
+              const SizedBox(height: 8),
+              _Group(children: _connection(context, url)),
+              const SizedBox(height: 16),
+              _Group(
+                children: [
+                  if (harness.library != null || harness.imports != null)
+                    _category(
+                      context,
+                      icon: Ti.books,
+                      title: context.tr('app.settings.cat_library'),
+                      note: context.tr('app.settings.cat_library_note'),
+                      page: (c) => _library(c, url),
+                    ),
+                  if (url != null)
+                    _category(
+                      context,
+                      icon: Ti.cloud,
+                      title: context.tr('app.settings.cat_sync'),
+                      note: context.tr('app.settings.cat_sync_note'),
+                      page: (c) => _serversAndSync(c, url),
+                      plain: true,
+                    ),
+                  if (harness.prefs != null)
+                    _category(
+                      context,
+                      icon: Ti.settings,
+                      title: context.tr('app.settings.cat_prefs'),
+                      note: context.tr('app.settings.cat_prefs_note'),
+                      page: (c) => [
+                        PrefsEntries(controller: controller, harness: harness),
+                      ],
+                      plain: true,
+                    ),
+                  if (harness.listen != null)
+                    _category(
+                      context,
+                      icon: Ti.headphones,
+                      title: context.tr('app.settings.cat_audio'),
+                      note: context.tr('app.settings.cat_audio_note'),
+                      page: _audio,
+                      plain: true,
+                    ),
+                  _category(
+                    context,
+                    icon: Ti.palette,
+                    title: context.tr('app.settings.cat_look'),
+                    note: context.tr('app.settings.cat_look_note'),
+                    page: _look,
+                  ),
+                  if (controller.isAdmin)
+                    _category(
+                      context,
+                      icon: Ti.shieldLock,
+                      title: context.tr('app.settings.cat_admin'),
+                      note: context.tr('app.settings.cat_admin_note'),
+                      page: _admin,
+                    ),
+                  _category(
+                    context,
+                    icon: Ti.infoCircle,
+                    title: context.tr('app.settings.cat_about'),
+                    note: context.tr('app.settings.cat_about_note'),
+                    page: _about,
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -892,14 +896,20 @@ class _CategoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: BarTitle(title)),
-    body: ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
-        children: plain
-            ? children(context)
-            : [_Group(children: children(context))],
+    extendBodyBehindAppBar: true,
+    appBar: ShellAppBar(title: Text(title)),
+    body: UnderTheBar(
+      builder: (context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => ListView(
+          padding: PageHead.under(
+            context,
+            const EdgeInsets.only(top: 8, bottom: 24),
+          ),
+          children: plain
+              ? children(context)
+              : [_Group(children: children(context))],
+        ),
       ),
     ),
   );

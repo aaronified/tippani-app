@@ -21,14 +21,17 @@ class AdminUsersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.admin_users.users'))),
-      body: Loader<List<AdminUser>>(
-        load: service.users,
-        builder: (context, users, reload) => _Users(
-          service: service,
-          users: users,
-          reload: reload,
-          myName: myName,
+      body: UnderTheBar(
+        builder: (context) => Loader<List<AdminUser>>(
+          load: service.users,
+          builder: (context, users, reload) => _Users(
+            service: service,
+            users: users,
+            reload: reload,
+            myName: myName,
+          ),
         ),
       ),
     );
@@ -122,13 +125,17 @@ class _Users extends StatelessWidget {
     return Stack(
       children: [
         RefreshIndicator(
+          edgeOffset: PageHead.bar(context),
           onRefresh: reload,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
-              PageFoot.of(context, withButton: true),
+            padding: PageHead.under(
+              context,
+              EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                PageFoot.of(context, withButton: true),
+              ),
             ),
             children: [
               for (final u in users)

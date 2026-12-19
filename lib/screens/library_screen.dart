@@ -774,7 +774,10 @@ class _LibraryScreenState extends State<LibraryScreen>
   );
 
   Widget _scaffold(BuildContext context, PreferredSizeWidget? bar, counts) {
-    return Scaffold(
+    final scaffold = Scaffold(
+      // the page runs under its bar (ADR-0119): the bar's controls float, and so do the search and the rows of
+      // choices under it, over the list
+      extendBodyBehindAppBar: true,
       appBar: bar,
       floatingActionButton: _selecting
           ? null
@@ -796,58 +799,75 @@ class _LibraryScreenState extends State<LibraryScreen>
                       },
               ),
             ),
-      body: Column(
-        children: [
+      body: UnderTheBar(
+        builder: (context) => UnderTopBar(
+          bar: _pinned(context, counts),
+          child: Builder(builder: _list),
+        ),
+      ),
+    );
+    if (!widget.embedded) return scaffold;
+    // on a board, the boards' header floats over the page
+    return UnderAnotherBar(child: scaffold);
+  }
+
+  /// What stays put over the shelf while it scrolls: the search, the people and tags it found, and the choices.
+  Widget _pinned(BuildContext context, counts) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: TokenSearchField(
+            controller: _search,
+            onChanged: _keyTyped,
+            hintText: _mode == _Mode.quotes
+                ? context.tr('app.library.search_words_people_works_and_tags')
+                : context.tr('app.metadata_tools.search_titles_and_creators'),
+            sources: _searchSources,
+            onSubmitted: (_) => _load(),
+            trailing: widget.embedded ? _shareButton(context) : null,
+          ),
+        ),
+        if (_people.isNotEmpty || _tagHits.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: TokenSearchField(
-              controller: _search,
-              onChanged: _keyTyped,
-              hintText: _mode == _Mode.quotes
-                  ? context.tr('app.library.search_words_people_works_and_tags')
-                  : context.tr('app.metadata_tools.search_titles_and_creators'),
-              sources: _searchSources,
-              onSubmitted: (_) => _load(),
-              trailing: widget.embedded ? _shareButton(context) : null,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+            child: EdgeFadeRow(
+              padding: Elevation.room,
+              children: [
+                for (final c in _people)
+                  PersonChip(
+                    chip: c,
+                    dense: true,
+                    onTap: () => pressChip(context, c, (f) async {
+                      await _applyChip(f);
+                      await _load();
+                    }),
+                  ),
+                for (final t in _tagHits)
+                  ActionChip(
+                    label: Text('#$t'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      setState(() {
+                        _mode = _Mode.quotes;
+                        _search.clear();
+                        _tag = t;
+                      });
+                      _load();
+                    },
+                  ),
+              ],
             ),
           ),
-          if (_people.isNotEmpty || _tagHits.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-              child: EdgeFadeRow(
-                padding: Elevation.room,
-                children: [
-                  for (final c in _people)
-                    PersonChip(
-                      chip: c,
-                      dense: true,
-                      onTap: () => pressChip(context, c, (f) async {
-                        await _applyChip(f);
-                        await _load();
-                      }),
-                    ),
-                  for (final t in _tagHits)
-                    ActionChip(
-                      label: Text('#$t'),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        setState(() {
-                          _mode = _Mode.quotes;
-                          _search.clear();
-                          _tag = t;
-                        });
-                        _load();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                if (widget.section == LibrarySection.all)
-                  SegmentedButton<_Mode>(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              if (widget.section == LibrarySection.all)
+                // it floats over the list, so its unchosen half has a ground of its own
+                FloatingControl(
+                  child: SegmentedButton<_Mode>(
                     segments: [
                       ButtonSegment(
                         value: _Mode.quotes,
@@ -869,77 +889,98 @@ class _LibraryScreenState extends State<LibraryScreen>
                       _load();
                     },
                   ),
-              ],
+                ),
+            ],
+          ),
+        ),
+        if (_mode == _Mode.quotes)
+          EdgeFadeRow(
+            // a chip keeps a thumb's height round itself, which is room enough for its shadow
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              FilterChip(
+                label: Text(context.tr('stats.overview.favourites.label')),
+                selected: _favourites,
+                onSelected: (v) {
+                  setState(() => _favourites = v);
+                  _load();
+                },
+              ),
+              InputChip(
+                label: Text(_tag == null ? 'Tag' : '#$_tag'),
+                selected: _tag != null,
+                onPressed: _pickTag,
+                deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+                onDeleted: _tag == null
+                    ? null
+                    : () {
+                        setState(() => _tag = null);
+                        _load();
+                      },
+              ),
+              InputChip(
+                label: Text(
+                  _boardFilter == null
+                      ? context.tr('common.field.board.label')
+                      : _boardFilter == _noBoard
+                      ? context.tr('app.bulk_bar.no_board')
+                      : _boards
+                                .where((b) => b.id == _boardFilter)
+                                .map((b) => b.name)
+                                .firstOrNull ??
+                            context.tr('common.field.board.label'),
+                ),
+                selected: _boardFilter != null,
+                onPressed: _pickBoard,
+                deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
+                onDeleted: _boardFilter == null
+                    ? null
+                    : () {
+                        setState(() => _boardFilter = null);
+                        _load();
+                      },
+              ),
+              FilterChip(
+                label: Text(context.tr('app.library.group_by_board')),
+                selected: _groupByBoard,
+                onSelected: (v) {
+                  // grouped, every quote is read: each board's heading counts its own
+                  setState(() => _groupByBoard = v);
+                  _load();
+                },
+              ),
+              if (widget.embedded)
+                ActionChip(
+                  avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
+                  label: Text(context.tr('tour.step.boards.name')),
+                  onPressed: _manageBoards,
+                ),
+            ],
+          ),
+        // a mended search says so over the list, and stays put with the search
+        if (_corrected.isNotEmpty &&
+            _loaded &&
+            (_mode == _Mode.quotes ? _quotes : _works).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: FloatingControl(
+              radius: 16,
+              child: DidYouMean(
+                corrected: _corrected,
+                typed: _typed,
+                onUseCorrected: () {
+                  _search.text = _corrected;
+                  _load();
+                },
+                onKeepTyped: () {
+                  _exactFor = _search.text;
+                  _load();
+                },
+              ),
             ),
           ),
-          if (_mode == _Mode.quotes)
-            EdgeFadeRow(
-              // a chip keeps a thumb's height round itself, which is room enough for its shadow
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                FilterChip(
-                  label: Text(context.tr('stats.overview.favourites.label')),
-                  selected: _favourites,
-                  onSelected: (v) {
-                    setState(() => _favourites = v);
-                    _load();
-                  },
-                ),
-                InputChip(
-                  label: Text(_tag == null ? 'Tag' : '#$_tag'),
-                  selected: _tag != null,
-                  onPressed: _pickTag,
-                  deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                  onDeleted: _tag == null
-                      ? null
-                      : () {
-                          setState(() => _tag = null);
-                          _load();
-                        },
-                ),
-                InputChip(
-                  label: Text(
-                    _boardFilter == null
-                        ? context.tr('common.field.board.label')
-                        : _boardFilter == _noBoard
-                        ? context.tr('app.bulk_bar.no_board')
-                        : _boards
-                                  .where((b) => b.id == _boardFilter)
-                                  .map((b) => b.name)
-                                  .firstOrNull ??
-                              context.tr('common.field.board.label'),
-                  ),
-                  selected: _boardFilter != null,
-                  onPressed: _pickBoard,
-                  deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-                  onDeleted: _boardFilter == null
-                      ? null
-                      : () {
-                          setState(() => _boardFilter = null);
-                          _load();
-                        },
-                ),
-                FilterChip(
-                  label: Text(context.tr('app.library.group_by_board')),
-                  selected: _groupByBoard,
-                  onSelected: (v) {
-                    // grouped, every quote is read: each board's heading counts its own
-                    setState(() => _groupByBoard = v);
-                    _load();
-                  },
-                ),
-                if (widget.embedded)
-                  ActionChip(
-                    avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
-                    label: Text(context.tr('tour.step.boards.name')),
-                    onPressed: _manageBoards,
-                  ),
-              ],
-            ),
-          const SizedBox(height: 4),
-          Expanded(child: _list()),
-        ],
-      ),
+        const SizedBox(height: 4),
+      ],
     );
   }
 
@@ -974,7 +1015,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   /// The quotes under a heading per board (in name order), then the rest under "Not on a board". Every quote is read
   /// while grouped, so each heading's count is the board's whole count. Built lazily, as the list scrolls.
-  Widget _groupedQuotes() {
+  Widget _groupedQuotes(BuildContext context) {
     final rows = <Object>[];
     for (final b in _boards) {
       final here = [
@@ -1005,6 +1046,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
     return ListView.builder(
       padding: EdgeInsets.only(
+        top: PageHead.of(context),
         bottom: PageFoot.of(context, withButton: !_selecting),
       ),
       itemCount: rows.length,
@@ -1034,7 +1076,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
-  Widget _list() {
+  Widget _list(BuildContext context) {
     if (!_loaded) return const Center(child: CircularProgressIndicator());
     final searching =
         _search.text.trim().isNotEmpty ||
@@ -1075,28 +1117,10 @@ class _LibraryScreenState extends State<LibraryScreen>
             : context.tr('app.library.add_one_with_the_button_below'),
       );
     }
-    final list = _resultList();
-    if (_corrected.isEmpty) return list;
-    return Column(
-      children: [
-        DidYouMean(
-          corrected: _corrected,
-          typed: _typed,
-          onUseCorrected: () {
-            _search.text = _corrected;
-            _load();
-          },
-          onKeepTyped: () {
-            _exactFor = _search.text;
-            _load();
-          },
-        ),
-        Expanded(child: list),
-      ],
-    );
+    return _resultList(context);
   }
 
-  Widget _resultList() {
+  Widget _resultList(BuildContext context) {
     if (_mode == _Mode.works) {
       return WorksView(
         works: _works,
@@ -1117,12 +1141,13 @@ class _LibraryScreenState extends State<LibraryScreen>
         underButton: !_selecting,
       );
     }
-    if (_groupByBoard) return _groupedQuotes();
+    if (_groupByBoard) return _groupedQuotes(context);
     // Built as it scrolls, and read a page at a time: nearing the end of what is read asks for the next page, and a
     // last row says more is coming while it is read.
     final more = _quotes.length < _total;
     return ListView.builder(
       padding: EdgeInsets.only(
+        top: PageHead.of(context),
         bottom: PageFoot.of(context, withButton: !_selecting),
       ),
       itemCount: _quotes.length + (more ? 1 : 0),

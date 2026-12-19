@@ -302,6 +302,13 @@ popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowO
 `padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
 sideways scroller.
 
+**The top of a page floats** (ADR-0119, after Lexodle's). The bar has no background: `ShellAppBar` puts its back button, its title and its
+actions on `FloatingControl` pills in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`) from the top of the screen. A
+screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home, the
+boards, the shelf's search) floats it over its page with `UnderTopBar`. Either way the list starts at `PageHead.of(context)` (or
+`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every add button is a
+`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to.
+
 To see every screen without a phone, build the browser preview and open it in a phone-sized window (an iPhone user agent shows how the page
 transitions and scrolling feel on iOS):
 

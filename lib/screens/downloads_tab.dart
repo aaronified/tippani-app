@@ -72,74 +72,85 @@ class _DownloadsTabState extends State<DownloadsTab> {
                 state == SpeechModelState.downloading);
         final theme = Theme.of(context);
         return Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: ShellAppBar(title: Text(context.tr('app.nav.downloads'))),
-          body: books.isEmpty && !hasModel && files.isEmpty && flying.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      context.tr('app.listen.no_downloads'),
-                      textAlign: TextAlign.center,
+          body: UnderTheBar(
+            builder: (context) =>
+                books.isEmpty && !hasModel && files.isEmpty && flying.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        context.tr('app.listen.no_downloads'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
-                )
-              : ListView(
-                  padding: EdgeInsets.only(
-                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  children: [
-                    if (books.isNotEmpty) ...[
-                      _GroupHeader(
-                        title: context.tr('app.downloads.group_abs'),
+                  )
+                : ListView(
+                    padding: PageHead.under(
+                      context,
+                      EdgeInsets.only(
+                        bottom: 24 + MediaQuery.paddingOf(context).bottom,
                       ),
-                      DownloadsTotal(bytes: total),
-                      for (final d in books)
-                        DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
-                    ],
-                    ...bookFileRows(context, files, flying),
-                    if (hasModel) ...[
-                      _GroupHeader(
-                        title: context.tr('app.downloads.group_voice'),
-                      ),
-                      ListTile(
-                        key: const ValueKey('download-speech-model'),
-                        leading: const Icon(Ti.microphone),
-                        title: Text(context.tr('app.speech.title')),
-                        subtitle: state == SpeechModelState.downloading
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: LinearProgressIndicator(
-                                  value: models.progress == 0
-                                      ? null
-                                      : models.progress,
-                                ),
-                              )
-                            : Text(
-                                context.tr('app.speech.model_ready_words', {
-                                  'size': bytesLabel(models.sizeBytes),
-                                }),
-                                style: theme.textTheme.bodySmall,
-                              ),
-                        trailing: IconButton(
-                          tooltip: context.tr(
-                            state == SpeechModelState.downloading
-                                ? 'app.speech.btn_cancel_download'
-                                : 'app.speech.btn_remove_model',
-                          ),
-                          icon: Icon(
-                            state == SpeechModelState.downloading
-                                ? Ti.x
-                                : Ti.trash,
-                            color: dangerColor(context),
-                          ),
-                          onPressed: state == SpeechModelState.downloading
-                              ? models.cancel
-                              : models.remove,
+                    ),
+                    children: [
+                      if (books.isNotEmpty) ...[
+                        _GroupHeader(
+                          title: context.tr('app.downloads.group_abs'),
                         ),
-                      ),
+                        DownloadsTotal(bytes: total),
+                        for (final d in books)
+                          DownloadTile(
+                            kit: kit,
+                            item: d,
+                            onOpen: () => _open(d),
+                          ),
+                      ],
+                      ...bookFileRows(context, files, flying),
+                      if (hasModel) ...[
+                        _GroupHeader(
+                          title: context.tr('app.downloads.group_voice'),
+                        ),
+                        ListTile(
+                          key: const ValueKey('download-speech-model'),
+                          leading: const Icon(Ti.microphone),
+                          title: Text(context.tr('app.speech.title')),
+                          subtitle: state == SpeechModelState.downloading
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: LinearProgressIndicator(
+                                    value: models.progress == 0
+                                        ? null
+                                        : models.progress,
+                                  ),
+                                )
+                              : Text(
+                                  context.tr('app.speech.model_ready_words', {
+                                    'size': bytesLabel(models.sizeBytes),
+                                  }),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                          trailing: IconButton(
+                            tooltip: context.tr(
+                              state == SpeechModelState.downloading
+                                  ? 'app.speech.btn_cancel_download'
+                                  : 'app.speech.btn_remove_model',
+                            ),
+                            icon: Icon(
+                              state == SpeechModelState.downloading
+                                  ? Ti.x
+                                  : Ti.trash,
+                              color: dangerColor(context),
+                            ),
+                            onPressed: state == SpeechModelState.downloading
+                                ? models.cancel
+                                : models.remove,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+          ),
         );
       },
     );

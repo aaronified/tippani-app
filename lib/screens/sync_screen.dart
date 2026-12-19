@@ -108,45 +108,50 @@ class _SyncScreenState extends State<SyncScreen> {
     final p = _pending;
     final nothing = p != null && p.works == 0 && p.quotes == 0;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.settings.send_library_to_server')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(context.tr('app.sync.sends_the_works_and_quotes_that')),
-          const SizedBox(height: 16),
-          if (p == null)
-            const LinearProgressIndicator()
-          else
-            Text(
-              nothing
-                  ? context.tr('app.sync.nothing_is_waiting')
-                  : tx('app.sync.waiting_to_be_sent', {
-                      'works': countWords('work', p.works),
-                      'quotes': countWords('quote', p.quotes),
-                    }),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          const SizedBox(height: 16),
-          if (_running) ...[
-            LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
-            const SizedBox(height: 8),
-            Text(_total == 0 ? 'Starting…' : 'Sent $_done of $_total'),
-          ] else
-            FilledButton(
-              onPressed: p == null || nothing ? null : _send,
-              child: Text(context.tr('app.sync.send_to_server')),
-            ),
-          if (_result != null) ...[
-            const SizedBox(height: 24),
-            for (final line in describePush(_result!))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(line),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            Text(context.tr('app.sync.sends_the_works_and_quotes_that')),
+            const SizedBox(height: 16),
+            if (p == null)
+              const LinearProgressIndicator()
+            else
+              Text(
+                nothing
+                    ? context.tr('app.sync.nothing_is_waiting')
+                    : tx('app.sync.waiting_to_be_sent', {
+                        'works': countWords('work', p.works),
+                        'quotes': countWords('quote', p.quotes),
+                      }),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
+            const SizedBox(height: 16),
+            if (_running) ...[
+              LinearProgressIndicator(
+                value: _total == 0 ? null : _done / _total,
+              ),
+              const SizedBox(height: 8),
+              Text(_total == 0 ? 'Starting…' : 'Sent $_done of $_total'),
+            ] else
+              FilledButton(
+                onPressed: p == null || nothing ? null : _send,
+                child: Text(context.tr('app.sync.send_to_server')),
+              ),
+            if (_result != null) ...[
+              const SizedBox(height: 24),
+              for (final line in describePush(_result!))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(line),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

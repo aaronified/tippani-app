@@ -89,74 +89,79 @@ class _VoiceScreenState extends State<VoiceScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.voice.say_a_quote'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          DropdownButtonFormField<String>(
-            icon: const Icon(Ti.chevronDown),
-            initialValue: _locale,
-            decoration: InputDecoration(
-              labelText: context.tr('app.voice.language_you_will_speak'),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            DropdownButtonFormField<String>(
+              icon: const Icon(Ti.chevronDown),
+              initialValue: _locale,
+              decoration: InputDecoration(
+                labelText: context.tr('app.voice.language_you_will_speak'),
+              ),
+              items: [
+                for (final e in voiceLocales.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: _listening
+                  ? null
+                  : (v) => setState(() => _locale = v ?? 'en_IN'),
             ),
-            items: [
-              for (final e in voiceLocales.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
+            const SizedBox(height: 24),
+            Center(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(160, 64),
+                  backgroundColor: _listening ? theme.colorScheme.error : null,
+                ),
+                onPressed: _toggle,
+                icon: Icon(
+                  _listening ? Ti.playerStopFilled : Ti.microphoneFilled,
+                ),
+                label: Text(
+                  _listening
+                      ? context.tr('settings.jobs.current.stop.label')
+                      : context.tr('app.voice.start_speaking'),
+                ),
+              ),
+            ),
+            if (_listening) ...[
+              const SizedBox(height: 12),
+              Center(child: Text(context.tr('app.voice.listening'))),
             ],
-            onChanged: _listening
-                ? null
-                : (v) => setState(() => _locale = v ?? 'en_IN'),
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(160, 64),
-                backgroundColor: _listening ? theme.colorScheme.error : null,
-              ),
-              onPressed: _toggle,
-              icon: Icon(
-                _listening ? Ti.playerStopFilled : Ti.microphoneFilled,
-              ),
-              label: Text(
-                _listening
-                    ? context.tr('settings.jobs.current.stop.label')
-                    : context.tr('app.voice.start_speaking'),
-              ),
-            ),
-          ),
-          if (_listening) ...[
-            const SizedBox(height: 12),
-            Center(child: Text(context.tr('app.voice.listening'))),
-          ],
-          if (_problem != null) ...[
+            if (_problem != null) ...[
+              const SizedBox(height: 16),
+              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
             const SizedBox(height: 16),
-            Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
-          ],
-          const SizedBox(height: 16),
-          TextField(
-            textCapitalization: TextCapitalization.sentences,
-            controller: _text,
-            minLines: 4,
-            maxLines: 12,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: context.tr('app.voice.the_words_as_heard'),
-              helperText: context.tr('app.voice.correct_anything_it_got_wrong'),
-              alignLabelWithHint: true,
+            TextField(
+              textCapitalization: TextCapitalization.sentences,
+              controller: _text,
+              minLines: 4,
+              maxLines: 12,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.tr('app.voice.the_words_as_heard'),
+                helperText: context.tr(
+                  'app.voice.correct_anything_it_got_wrong',
+                ),
+                alignLabelWithHint: true,
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _text.text.trim().isEmpty ? null : _use,
-            child: Text(context.tr('app.capture.use_this_text')),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.tr('app.voice.tippani_keeps_no_recording_your_phone'),
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _text.text.trim().isEmpty ? null : _use,
+              child: Text(context.tr('app.capture.use_this_text')),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              context.tr('app.voice.tippani_keeps_no_recording_your_phone'),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }
