@@ -87,6 +87,9 @@ ThemeData buildTheme(
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleSpacing: 20,
+      // a word at the end of the bar (Save, Done) keeps the side margin the title keeps, at any text size; with none,
+      // large text pressed it against the edge of the screen
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
       titleTextStyle: TextStyle(
         fontFamily: uiFont,
         fontSize: 26,

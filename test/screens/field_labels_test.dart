@@ -101,4 +101,30 @@ void main() {
       expect(find.text('Show'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'at 150% text Save at the top of a new quote keeps a margin from the edge of the screen',
+    (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final lib = MemoryLibrary();
+      final work = await lib.addWork(const WorkDraft(title: 'Walden'));
+      t.view.physicalSize = const Size(412, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: QuoteFormScreen(store: lib, workId: work.id),
+        ),
+      );
+      await t.pumpAndSettle();
+      final save = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Save'),
+      );
+      expect(save, findsOneWidget);
+      expect(412 - t.getRect(save).right, greaterThanOrEqualTo(16));
+    },
+  );
 }
