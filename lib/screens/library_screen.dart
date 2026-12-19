@@ -1060,8 +1060,13 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
                 _ => context.tr('app.library.no_works_yet'),
               },
+        // a filter is offered as a way out only when one is on
         hint: searching
-            ? context.tr('app.library.try_fewer_words_or_clear_a')
+            ? context.tr(
+                _favourites || _tag != null || _boardFilter != null
+                    ? 'app.library.try_fewer_words_or_clear_a'
+                    : 'app.library.try_fewer_words',
+              )
             : _mode == _Mode.quotes
             ? context.tr('app.library.add_the_first_one_with_the')
             : context.tr('app.library.add_one_with_the_button_below'),

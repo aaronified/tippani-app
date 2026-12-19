@@ -316,12 +316,10 @@ class _BoardScreenState extends State<BoardScreen> {
                   child: Text(b.description, style: theme.textTheme.bodyMedium),
                 ),
               if (_quotes.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.board.no_quotes_on_this_board_yet'),
-                    textAlign: TextAlign.center,
-                  ),
+                EmptyState(
+                  icon: Ti.quote,
+                  title: context.tr('app.board.no_quotes_on_this_board_yet'),
+                  hint: context.tr('app.board.file_a_standalone_quote_on_it'),
                 ),
             ], _body(context)),
     );

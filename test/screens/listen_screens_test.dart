@@ -15,6 +15,7 @@ import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
+import '../support/empty_state.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
@@ -263,7 +264,7 @@ void main() {
       await loaded(t);
       await t.tap(find.byTooltip('Your bookmarks'));
       await t.pumpAndSettle();
-      expect(find.text('No bookmarks yet.'), findsOneWidget);
+      expectEmptyState(t, 'No bookmarks yet.');
       await t.tap(find.textContaining('Create bookmark at'));
       await t.pumpAndSettle();
       // the note field starts with the date and time
