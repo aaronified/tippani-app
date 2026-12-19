@@ -1614,6 +1614,7 @@ app.listen.downloads_count = Downloads ({n})
 app.listen.downloads_note = Books kept on this phone for listening offline
 app.listen.no_downloads = No books on this phone yet. Open a book and press Download.
 app.listen.dl_tracks_size = {n} files, {size}
+app.listen.dl_queued = Waiting to download
 app.listen.dl_progress = Downloading... {percent}%
 app.listen.dl_progress_cancel = Downloading... {percent}%. Press to stop
 app.listen.dl_cancel = Stop the download

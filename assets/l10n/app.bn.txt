@@ -1611,6 +1611,7 @@ app.listen.downloads_count = নামানো বই ({n})
 app.listen.downloads_note = অফলাইনে শোনার জন্য এই ফোনে রাখা বই
 app.listen.no_downloads = এই ফোনে এখনও কোনো বই নেই। একটি বই খুলে নামান চাপুন।
 app.listen.dl_tracks_size = {n}টি ফাইল, {size}
+app.listen.dl_queued = নামার অপেক্ষায়
 app.listen.dl_progress = নামছে... {percent}%
 app.listen.dl_progress_cancel = নামছে... {percent}%। থামাতে চাপুন
 app.listen.dl_cancel = নামানো থামান
