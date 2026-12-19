@@ -22,6 +22,7 @@ import '../detail/pickers.dart' show pickOne;
 import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
 import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -495,12 +496,14 @@ class _ShareScreenState extends State<ShareScreen> {
       final w = s.work;
       final from = w == null
           ? s.quote.speaker.trim()
-          : [w.title, w.creator.trim()].where((e) => e.isNotEmpty).join(', ');
+          : _joined([w.title, w.creator.trim()].where((e) => e.isNotEmpty));
       final head = context.tr('common.field.quote.label');
       return from.isEmpty ? head : '$head · $from';
     }
     return s.summary.isEmpty ? '' : '${s.title} · ${s.summary}';
   }
+
+  static String _joined(Iterable<String> names) => names.join(listComma(names));
 
   /// A chip of the share screen: outlined, and tonal with a tick once chosen (the share mockup).
   Widget _chip(

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../library/models.dart';
 import '../library/share_format.dart';
 import 'share_people.dart' show ShareFace;
+import '../text/text_direction.dart';
 import '../l10n/l10n.dart';
 
 // THE PICTURE OF A QUOTE, drawn the way the web app draws it (web/frontend/src/quoteImage.js): one fixed width of
@@ -120,6 +121,7 @@ class SharePictureModel {
     String? get(String id) => on.contains(id) ? f[id] : null;
 
     quote = get('quote') ?? '';
+    language = q.language;
     translation = get('translation') ?? '';
 
     // A quote from a work: the author and the work credit the line, and the speaker is the character, who goes in
@@ -163,6 +165,15 @@ class SharePictureModel {
   }
 
   late final String quote, translation, note;
+
+  /// The quote's language, which decides which way the words and their credit read.
+  late final String language;
+
+  /// Which way the quote reads, and so the side of the card its block keeps to: the quote's own language, or its
+  /// first letter. With no words on the card, the credit's first letter decides.
+  TextDirection? get direction => quote.isNotEmpty
+      ? textDirectionOf(quote, language: language)
+      : firstStrongDirection(attribution.map((a) => a.text).join(' '));
   late final List<ShareRun> attribution;
   late final List<String> meta;
   late final List<String> tags;
@@ -308,6 +319,10 @@ class _SharePictureState extends State<SharePicture> {
     final faint = backdrop ? p.ink : p.faint;
     final bar = widget.tint && m.colour != null && !backdrop;
     final inset = bar ? 8.0 : 0.0;
+    // the words, their credit and the line under it keep to the side their script starts from; the footer is the
+    // app's own and does not turn
+    final dir = m.direction;
+    final rtl = dir == TextDirection.rtl;
 
     List<Shadow>? halo(double size) {
       if (!backdrop) return null;
@@ -336,7 +351,11 @@ class _SharePictureState extends State<SharePicture> {
 
     if (m.quote.isNotEmpty) {
       final words = Text(
-        context.tr('app.share_picture.quote', {'quote': m.quote}),
+        inQuoteMarks(
+          m.quote,
+          dir,
+          wrapped: context.tr('app.share_picture.quote', {'quote': m.quote}),
+        ),
         style: _serif(
           27,
           38,
@@ -346,32 +365,41 @@ class _SharePictureState extends State<SharePicture> {
         ),
       );
       add(
-        bar
-            ? Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  words,
-                  Positioned(
-                    left: -10,
-                    top: 0,
-                    bottom: 0,
-                    width: 6,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: m.colour,
-                        borderRadius: BorderRadius.circular(3),
+        OwnDirection(
+          direction: dir,
+          child: bar
+              ? Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    words,
+                    PositionedDirectional(
+                      start: -10,
+                      top: 0,
+                      bottom: 0,
+                      width: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: m.colour,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              )
-            : words,
+                  ],
+                )
+              : words,
+        ),
         0,
       );
     }
     if (m.translation.isNotEmpty) {
       add(
-        Text(m.translation, style: _serif(21, 28, soft, shadows: halo(21))),
+        OwnDirection(
+          direction: firstStrongDirection(m.translation),
+          child: Text(
+            m.translation,
+            style: _serif(21, 28, soft, shadows: halo(21)),
+          ),
+        ),
         12,
       );
     }
@@ -393,11 +421,12 @@ class _SharePictureState extends State<SharePicture> {
         ),
         ShareStyle.plain => _serif(15, 23, soft, shadows: halo(15)),
       };
+      final comma = listComma(m.attribution.map((a) => a.text));
       final names = TextSpan(
         style: s(ShareStyle.plain),
         children: [
           for (var i = 0; i < m.attribution.length; i++) ...[
-            if (i > 0) const TextSpan(text: ', '),
+            if (i > 0) TextSpan(text: comma),
             TextSpan(
               text: m.attribution[i].text,
               style: s(m.attribution[i].style),
@@ -407,24 +436,27 @@ class _SharePictureState extends State<SharePicture> {
       );
       final dash = Text('— ', style: s(ShareStyle.plain));
       add(
-        chips != null && !widget.facesInMeta
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  dash,
-                  chips,
-                  const SizedBox(width: 10),
-                  Flexible(child: Text.rich(names)),
-                ],
-              )
-            : Text.rich(
-                TextSpan(
+        OwnDirection(
+          direction: dir,
+          child: chips != null && !widget.facesInMeta
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const TextSpan(text: '— '),
-                    names,
+                    dash,
+                    chips,
+                    const SizedBox(width: 10),
+                    Flexible(child: Text.rich(names)),
                   ],
+                )
+              : Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: '— '),
+                      names,
+                    ],
+                  ),
                 ),
-              ),
+        ),
         14,
       );
     }
@@ -435,37 +467,43 @@ class _SharePictureState extends State<SharePicture> {
         style: _mono(11.5, 19, soft, spacing: 1, shadows: halo(11.5)),
       );
       add(
-        chips != null && widget.facesInMeta
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  chips,
-                  const SizedBox(width: 10),
-                  Flexible(child: meta),
-                ],
-              )
-            : meta,
+        OwnDirection(
+          direction: dir,
+          child: chips != null && widget.facesInMeta
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    chips,
+                    const SizedBox(width: 10),
+                    Flexible(child: meta),
+                  ],
+                )
+              : meta,
+        ),
         6,
       );
     }
     if (m.note.isNotEmpty) {
       add(
-        Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Text(
-            m.note,
-            style: TextStyle(
-              fontFamily: context.tr('vocab.face.caveat.name'),
-              fontFamilyFallback: const [
-                'NotoSerifBengali',
-                'NotoSerifDevanagari',
-                'cursive',
-              ],
-              fontSize: 22,
-              height: 28 / 22,
-              leadingDistribution: TextLeadingDistribution.even,
-              color: p.ink,
-              shadows: halo(22),
+        OwnDirection(
+          direction: firstStrongDirection(m.note),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: Text(
+              m.note,
+              style: TextStyle(
+                fontFamily: context.tr('vocab.face.caveat.name'),
+                fontFamilyFallback: const [
+                  'NotoSerifBengali',
+                  'NotoSerifDevanagari',
+                  'cursive',
+                ],
+                fontSize: 22,
+                height: 28 / 22,
+                leadingDistribution: TextLeadingDistribution.even,
+                color: p.ink,
+                shadows: halo(22),
+              ),
             ),
           ),
         ),
@@ -547,9 +585,9 @@ class _SharePictureState extends State<SharePicture> {
                 ),
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  _cardPad + inset,
+                  _cardPad + (rtl ? 0 : inset),
                   _cardPad,
-                  _cardPad,
+                  _cardPad + (rtl ? inset : 0),
                   _cardPad,
                 ),
                 child: Column(

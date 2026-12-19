@@ -1,5 +1,6 @@
 import 'models.dart';
 import '../l10n/l10n.dart';
+import '../text/text_direction.dart';
 
 /// The ways something can be sent. The first five are the web app's share dialog; [epub] is an anthology's book.
 /// Which of them a share offers depends on what is shared (a picture only for one quote, an EPUB only for an
@@ -106,7 +107,10 @@ String buildShareText(Quote q, Work? w, Set<String> on, ShareFormat format) {
 
   final out = <String>[];
   if (on.contains('quote') && fields['quote'] != null) {
-    out.add(quoted('“${fields['quote']}”'));
+    final words = fields['quote']!;
+    out.add(
+      quoted(inQuoteMarks(words, textDirectionOf(words, language: q.language))),
+    );
   }
   if (on.contains('translation') && fields['translation'] != null) {
     out.add(quoted(_italic(fields['translation']!, format)));
@@ -127,7 +131,9 @@ String buildShareText(Quote q, Work? w, Set<String> on, ShareFormat format) {
           _ => fields[id]!,
         },
   ];
-  if (credit.isNotEmpty) out.add('— ${credit.join(', ')}');
+  if (credit.isNotEmpty) {
+    out.add('— ${credit.join(listComma(credit))}');
+  }
   if (on.contains('noted') && fields['noted'] != null) {
     out.add(tx('app.quote.noted_x', {'x': fields['noted']}));
   }
