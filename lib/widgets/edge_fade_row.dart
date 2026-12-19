@@ -120,6 +120,58 @@ class _EdgeFadeState extends State<EdgeFade> {
   }
 }
 
+/// The same for a scroller that runs up and down: the top fades while there is more above, the bottom while there is
+/// more below, and a list that fits wears no fade. For a part of a screen that scrolls on its own above a part that
+/// stays put, where a line cut by the edge would otherwise look like the end of the content.
+class VerticalEdgeFade extends StatefulWidget {
+  const VerticalEdgeFade({super.key, required this.child, this.share = 0.08});
+
+  /// A scroller along [Axis.vertical].
+  final Widget child;
+
+  /// How much of the height each fade takes.
+  final double share;
+
+  @override
+  State<VerticalEdgeFade> createState() => _VerticalEdgeFadeState();
+}
+
+class _VerticalEdgeFadeState extends State<VerticalEdgeFade> {
+  bool _top = false, _bottom = false;
+
+  bool _measure(ScrollMetrics m) {
+    if (m.axis != Axis.vertical) return false;
+    final top = m.extentBefore > 1, bottom = m.extentAfter > 1;
+    if (top != _top || bottom != _bottom) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _top = top;
+            _bottom = bottom;
+          });
+        }
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) => n.depth == 0 ? _measure(n.metrics) : false,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) => n.depth == 0 ? _measure(n.metrics) : false,
+          child: EdgeMask(
+            axis: Axis.vertical,
+            before: _top,
+            after: _bottom,
+            share: widget.share,
+            child: widget.child,
+          ),
+        ),
+      );
+}
+
 /// Fades the [before] (left or top) and [after] (right or bottom) edges of its child along [axis] over [fade] logical pixels, or over [share] of its
 /// length when that is given. A mask is a layer of its own, the size of the child, so where neither edge fades it
 /// draws the child as it is and makes no layer at all: a card's row of tags that fits, or a sheet that does not

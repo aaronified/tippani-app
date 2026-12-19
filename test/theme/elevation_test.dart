@@ -65,6 +65,33 @@ void main() {
       expect(shadows, isNotEmpty);
     });
 
+    testWidgets(
+      'a filled button is raised, and lies flat while it cannot be pressed, in $b',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  FilledButton(onPressed: () {}, child: const Text('Save')),
+                  const FilledButton(onPressed: null, child: Text('Use')),
+                ],
+              ),
+            ),
+          ),
+        );
+        Material of(String label) => tester.widget<Material>(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Material))
+              .first,
+        );
+        expect(of('Save').elevation, Elevation.level(Lift.raised, b));
+        expect(of('Save').elevation, greaterThan(0));
+        expect(of('Use').elevation, 0);
+      },
+    );
+
     test('chips, dialogs, menus and sheets take the shared levels in $b', () {
       expect(theme.chipTheme.elevation, Elevation.level(Lift.raised, b));
       expect(theme.chipTheme.shadowColor, Elevation.shadow(b));
