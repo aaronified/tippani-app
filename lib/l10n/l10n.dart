@@ -210,6 +210,14 @@ String andList(List<String> items) {
   });
 }
 
+/// A multiplier as the words beside it write one: `1.0×`, `1.05×`, `1.1×`. One decimal unless the second one says
+/// something, so a slider in steps of 0.05 and a note that says "1.0× turns this off" print the same number.
+String timesLabel(double x) {
+  var s = x.toStringAsFixed(2);
+  if (s.endsWith('0')) s = s.substring(0, s.length - 1);
+  return '$s×';
+}
+
 /// A count as a person reads it, the same on every screen: `11,034`, `1,234`, `7`. The digits stay Western in
 /// Bengali too (the web's rule for its Bengali, which this app shares: one number system on a line), grouped in
 /// threes with a comma, which both languages write.

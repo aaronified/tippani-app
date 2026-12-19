@@ -77,7 +77,7 @@ void main() {
       expect(find.byTooltip('Jump forward'), findsOneWidget);
       expect(find.byTooltip('Next chapter'), findsOneWidget);
       expect(find.text('10s'), findsNWidgets(2));
-      expect(find.text('DIRECT'), findsOneWidget);
+      expect(find.text('STREAMED'), findsOneWidget);
       expect(find.text('1x'), findsOneWidget);
     });
 

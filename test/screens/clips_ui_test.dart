@@ -222,6 +222,25 @@ void main() {
     });
   });
 
+  group('playback settings', () {
+    testWidgets(
+      'say what they do when on: going back a few seconds and fading out are on to start with',
+      (t) async {
+        await show(t, ListenSettingsScreen(kit: kit));
+        SwitchListTile row(String words) => t.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, words),
+        );
+        const rewind = 'Go back a few seconds when playing again';
+        expect(row(rewind).value, isTrue);
+        expect(row('Fade out before the sleep timer stops').value, isTrue);
+        await t.tap(find.text(rewind));
+        await t.pumpAndSettle();
+        expect(row(rewind).value, isFalse);
+        expect(kit.prefs.disableAutoRewind, isTrue);
+      },
+    );
+  });
+
   group('bookmark settings', () {
     testWidgets(
       'start at 90 s before, 30 s after, online speech off, and are sent',

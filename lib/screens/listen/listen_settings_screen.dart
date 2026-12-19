@@ -36,14 +36,15 @@ class ListenSettingsScreen extends StatelessWidget {
               onChanged: p.setJumpForward,
             ),
             SwitchListTile(
-              title: Text(context.tr('app.listen.disable_auto_rewind')),
-              value: p.disableAutoRewind,
-              onChanged: p.setDisableAutoRewind,
+              title: Text(context.tr('app.listen.auto_rewind')),
+              // kept as "turned off" so a stored choice reads the same; shown as what it does when on
+              value: !p.disableAutoRewind,
+              onChanged: (on) => p.setDisableAutoRewind(!on),
             ),
             SwitchListTile(
-              title: Text(context.tr('app.listen.disable_fade')),
-              value: p.disableFade,
-              onChanged: p.setDisableFade,
+              title: Text(context.tr('app.listen.fade_before_sleep')),
+              value: !p.disableFade,
+              onChanged: (on) => p.setDisableFade(!on),
             ),
             _Heading(context.tr('app.listen.car_heading')),
             _Choice(

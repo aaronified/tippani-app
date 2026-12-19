@@ -654,7 +654,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${p.srSeen.toStringAsFixed(2)}×',
+                        timesLabel(p.srSeen),
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ],
@@ -664,7 +664,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                     min: 1.0,
                     max: 1.5,
                     divisions: 10,
-                    label: '${p.srSeen.toStringAsFixed(2)}×',
+                    label: timesLabel(p.srSeen),
                     onChanged: (v) => savePrefs(context, {
                       'srSeen': double.parse(v.toStringAsFixed(2)),
                     }),

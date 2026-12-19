@@ -145,6 +145,11 @@ void main() {
       findsNothing,
       reason: 'the last stop ends the tour',
     );
+    expect(
+      find.widgetWithText(TextButton, 'Skip'),
+      findsNothing,
+      reason: 'Done already ends it',
+    );
     await press(tester, 'Done');
     expect(find.text('7 of 7'), findsNothing);
     await open(tester, fresh: false);
