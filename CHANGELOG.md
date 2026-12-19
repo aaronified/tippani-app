@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Shows stack like books: a show's episodes are one card in the Catalogue that opens them all, a book read in parts counts parts instead of episodes, and a stack shows its quotes, its kind and an arrow like every other card.
+
 ## [0.26.3] - 2026-12-19
 
 ### Fixed
