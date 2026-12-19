@@ -231,6 +231,33 @@ void main() {
       expect(backend.calls.last.$2!['speed'], 2.0);
     });
 
+    testWidgets('the speed and sleep timer sheets are equally wide, as wide '
+        'as a sheet goes', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      final widths = <double>[];
+      for (final tip in ['Playback speed', 'Sleep timer']) {
+        await t.tap(find.byTooltip(tip));
+        await t.pumpAndSettle();
+        widths.add(
+          t
+              .getSize(
+                find
+                    .descendant(
+                      of: find.byType(BottomSheet),
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .width,
+        );
+        await t.tapAt(const Offset(400, 40));
+        await t.pumpAndSettle();
+      }
+      // 640 is the widest a Material sheet is drawn, on this 800-wide screen
+      expect(widths, [640, 640]);
+    });
+
     testWidgets('the sleep timer sheet starts a timer', (t) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
