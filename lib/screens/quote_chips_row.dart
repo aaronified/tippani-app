@@ -179,28 +179,35 @@ class PersonChip extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: dense ? 160 : 220),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          chip.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        if (chip.actor.isNotEmpty)
+                  Flexible(
+                    child: ConstrainedBox(
+                      // the room grows with the reader's text size, so a name that fits at one size is not cut at a
+                      // larger one; past it the chip still ends in an honest ellipsis rather than overflowing the row
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.textScalerOf(context)
+                            .scale(dense ? 160 : 220),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            chip.actor,
+                            chip.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            style: theme.textTheme.labelLarge,
                           ),
-                      ],
+                          if (chip.actor.isNotEmpty)
+                            Text(
+                              chip.actor,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

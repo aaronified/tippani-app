@@ -510,17 +510,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   label: context.tr('app.detail.author'),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    // one chip per person credited, as the work's own page draws them
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        PersonChip(
-                          chip: QuoteChip(ChipKind.author, _work!.creator),
-                          onTap: () => pressChip(
-                            context,
-                            QuoteChip(ChipKind.author, _work!.creator),
-                            (f) => Navigator.of(context).pop(f),
+                        for (final name in creditNames(_work!.creator))
+                          PersonChip(
+                            chip: QuoteChip(ChipKind.author, name),
+                            onTap: () => pressChip(
+                              context,
+                              QuoteChip(ChipKind.author, name),
+                              (f) => Navigator.of(context).pop(f),
+                            ),
                           ),
-                        ),
                         PencilKey(
                           label: context.tr('app.detail.author'),
                           onPressed: () {},
