@@ -2373,3 +2373,10 @@ app.problem.hide_details = Hide details
 app.problem.what_the_server_said = What the server said
 app.person.could_not_load = Could not load this page from the server.
 app.admin_folders.cannot_read_folder = The server cannot read this folder.
+
+# --- date: a moment read for a person (lib/text/human_date.dart) ---
+app.date.day_at_time = {date}, {time}
+app.admin_users.admin = Admin
+app.admin_users.you = You
+app.admin_users.joined = Joined {date}
+app.devices.not_used_yet = Not used yet.

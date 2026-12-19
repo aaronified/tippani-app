@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -138,9 +139,11 @@ class _Users extends StatelessWidget {
                       title: Text(u.username),
                       subtitle: Text(
                         [
-                          if (u.isAdmin) 'Admin',
-                          if (u.username == myName) 'You',
-                          if (u.createdAt.isNotEmpty) 'Joined ${u.createdAt}',
+                          if (u.isAdmin) context.tr('app.admin_users.admin'),
+                          if (u.username == myName)
+                            context.tr('app.admin_users.you'),
+                          if (humanStamp(u.createdAt) case final day?)
+                            context.tr('app.admin_users.joined', {'date': day}),
                         ].join(' · '),
                       ),
                       // The server's own rules: only an admin can step themselves down, and an admin is removed only

@@ -2370,3 +2370,10 @@ app.problem.hide_details = বিস্তারিত লুকান
 app.problem.what_the_server_said = সার্ভার যা বলেছে
 app.person.could_not_load = সার্ভার থেকে এই পাতাটি আনা যায়নি।
 app.admin_folders.cannot_read_folder = সার্ভার এই ফোল্ডারটি পড়তে পারছে না।
+
+# --- date: a moment read for a person (lib/text/human_date.dart) ---
+app.date.day_at_time = {date}, {time}
+app.admin_users.admin = অ্যাডমিন
+app.admin_users.you = আপনি
+app.admin_users.joined = যোগ দিয়েছেন {date}
+app.devices.not_used_yet = এখনও ব্যবহার হয়নি।

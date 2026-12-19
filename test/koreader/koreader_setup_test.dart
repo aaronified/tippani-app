@@ -74,7 +74,7 @@ void main() {
     await t.tap(find.text('Make a pairing code'));
     await t.pumpAndSettle();
     expect(find.text('KO-4821'), findsOneWidget);
-    expect(find.text('Works until 2026-12-12 10:15:00'), findsOneWidget);
+    expect(find.text('Works until 12 December 2026, 10:15'), findsOneWidget);
     expect(server.koreaderMinted, 1);
   });
 
@@ -131,7 +131,7 @@ void main() {
     expect(ticked('Reading progress sent'), findsNothing);
     expect(find.text('Kobo Libra'), findsOneWidget);
     expect(
-      find.text('Last seen 2026-12-12 09:30:00 · 2 books on its shelf'),
+      find.text('Last seen 12 December 2026, 09:30 · 2 books on its shelf'),
       findsOneWidget,
     );
   });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/offline_cache.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 
@@ -19,8 +20,7 @@ class OfflineScope extends InheritedWidget {
   bool updateShouldNotify(OfflineScope old) => offline != old.offline;
 }
 
-String _date(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String _date(DateTime d) => humanDay(d.toLocal());
 
 /// The words for the state of the link, or null while the server is answering: the phone's copy and its date, and
 /// whether the server could not be reached or turned the refresh down (ADR-0033).

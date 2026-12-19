@@ -160,7 +160,7 @@ void main() {
       expect(find.text('my margin'), findsOneWidget);
       expect(find.text('#life'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Walden'), findsOneWidget);
-      expect(find.text('Noted 2026-11-06'), findsOneWidget);
+      expect(find.text('Noted 6 November 2026'), findsOneWidget);
     });
 
     testWidgets(

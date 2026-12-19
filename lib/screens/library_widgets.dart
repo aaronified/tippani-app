@@ -27,6 +27,7 @@ import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -82,9 +83,6 @@ class QuoteTile extends StatelessWidget {
   static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
       onTap == null ? child : InkWell(onTap: onTap, child: child);
 
-  static String _day(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -109,7 +107,9 @@ class QuoteTile extends StatelessWidget {
       if (quote.chapter.isNotEmpty) quote.chapter,
       if (quote.location.isNotEmpty) quote.location,
       if (work == null && chipWork == null)
-        context.tr('app.quote_card.noted_on', {'date': _day(quote.notedAt)}),
+        context.tr('app.quote_card.noted_on', {
+          'date': humanDay(quote.notedAt.toLocal()),
+        }),
     ].join(' · ');
 
     final star = IconButton(

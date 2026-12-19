@@ -9,6 +9,7 @@ import 'reader_choice.dart';
 import 'readest_access_section.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 
@@ -168,7 +169,9 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
           style: text.headlineMedium?.copyWith(letterSpacing: 4),
         ),
         Text(
-          context.tr('app.koreader.code_expires', {'when': _expires}),
+          context.tr('app.koreader.code_expires', {
+            'when': humanStamp(_expires, withTime: true) ?? _expires,
+          }),
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],
@@ -215,9 +218,10 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
           title: Text(d.name),
           subtitle: Text(
             [
-              d.lastSeenAt.isEmpty
-                  ? context.tr('app.koreader.never_seen')
-                  : context.tr('app.koreader.seen', {'when': d.lastSeenAt}),
+              switch (humanStamp(d.lastSeenAt, withTime: true)) {
+                null => context.tr('app.koreader.never_seen'),
+                final seen => context.tr('app.koreader.seen', {'when': seen}),
+              },
               trn('app.koreader.shelf_n', d.shelfCount),
             ].join(' · '),
           ),

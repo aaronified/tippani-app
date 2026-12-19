@@ -259,7 +259,7 @@ void main() {
       await linkSays(
         tester,
         'The server did not accept the refresh: out of sorts',
-        also: '2026-11-13',
+        also: '13 November 2026',
         not: 'cannot be reached',
       );
 
