@@ -18,6 +18,32 @@ class KeepOpen implements Exception {
 /// Tall enough for the tick and cross, so the pencil they replace takes the same room and nothing below moves.
 const double _keyHeight = 40;
 
+const int _foldedLines = 8;
+
+/// What every empty field on a page says: one muted, italic phrase ("not said" unless [text] names the absence), in
+/// the size of the text it stands in for, so a missing value never looks like a value and never looks like two
+/// different things on one card.
+class NotSaid extends StatelessWidget {
+  const NotSaid({super.key, this.text, this.style, this.textAlign});
+
+  final String? text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text ?? context.tr('app.detail.not_said'),
+      textAlign: textAlign,
+      style: (style ?? DefaultTextStyle.of(context).style).copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontStyle: FontStyle.italic,
+      ),
+    );
+  }
+}
+
 /// The pair that ends an edit: a tick that confirms and a cross that discards.
 ///
 /// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
@@ -133,6 +159,7 @@ class InlineText extends StatefulWidget {
     this.showLabel = true,
     this.style,
     this.placeholder,
+    this.hint,
     this.quoted = false,
     this.rich = false,
     this.lockedReason,
@@ -173,6 +200,10 @@ class InlineText extends StatefulWidget {
   /// What an empty field says; defaults to "not said".
   final String? placeholder;
 
+  /// What the open editor shows before anything is typed (the shape a value takes); defaults to [placeholder]. It
+  /// is never shown as the field's value.
+  final String? hint;
+
   @override
   State<InlineText> createState() => _InlineTextState();
 }
@@ -182,6 +213,7 @@ class _InlineTextState extends State<InlineText> {
   final _focus = FocusNode();
   bool _editing = false;
   bool _busy = false;
+  bool _unfolded = false;
 
   @override
   void didUpdateWidget(InlineText old) {
@@ -227,8 +259,82 @@ class _InlineTextState extends State<InlineText> {
     }
   }
 
+  /// A long note, description or About is read a few lines at a time on a page that has more below it: past
+  /// [_foldedLines] lines it folds, with Show more, so what follows the field is not pushed out of reach.
+  Widget _fold(
+    BuildContext context,
+    TextStyle style,
+    Widget Function(int? maxLines) view,
+  ) {
+    if (!widget.multiline || !widget.stacked || widget.value.trim().isEmpty) {
+      return view(null);
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final words = widget.rich ? plainText(widget.value) : widget.value;
+        final measure = TextPainter(
+          text: TextSpan(text: words, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: _foldedLines,
+        )..layout(maxWidth: box.maxWidth);
+        final long = measure.didExceedMaxLines;
+        measure.dispose();
+        if (!long) return view(null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            view(_unfolded ? null : _foldedLines),
+            TextButton(
+              onPressed: () => setState(() => _unfolded = !_unfolded),
+              child: Text(
+                _unfolded
+                    ? context.tr('common.action.show-less.label')
+                    : context.tr('context.more'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // a labelled value too long for one line beside its label goes under it, across the card, rather than wrapping
+    // a word at a time in the narrow column at the end of the row
+    if (widget.stacked ||
+        !widget.showLabel ||
+        widget.rich ||
+        widget.value.trim().isEmpty) {
+      return _layout(context, widget.stacked);
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final theme = Theme.of(context);
+        final measure =
+            TextPainter(
+              text: TextSpan(
+                text: widget.quoted ? '“${widget.value}”' : widget.value,
+                style: widget.style ?? theme.textTheme.bodyLarge,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout(
+              maxWidth: (box.maxWidth - 32 - 112 - _keyHeight).clamp(
+                0,
+                double.infinity,
+              ),
+            );
+        final wraps = measure.didExceedMaxLines;
+        measure.dispose();
+        return _layout(context, wraps);
+      },
+    );
+  }
+
+  Widget _layout(BuildContext context, bool stacked) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = widget.style ?? theme.textTheme.bodyLarge!;
@@ -270,43 +376,53 @@ class _InlineTextState extends State<InlineText> {
                   onSubmitted: widget.multiline ? null : (_) => _save(),
                   decoration: InputDecoration.collapsed(
                     hintText:
-                        widget.placeholder ?? context.tr('app.detail.not_said'),
+                        widget.hint ??
+                        widget.placeholder ??
+                        context.tr('app.detail.not_said'),
                   ),
                 ),
               ),
             ),
           )
-        : Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: widget.rich && !empty
-                ? RichDescription(
-                    widget.value,
-                    style: style,
-                    textAlign: widget.stacked || !widget.showLabel
-                        ? TextAlign.start
-                        : TextAlign.end,
-                  )
-                : Text(
-                    textAlign: widget.stacked || !widget.showLabel
-                        ? TextAlign.start
-                        : TextAlign.end,
-                    empty
-                        ? (widget.placeholder ??
-                              context.tr('app.detail.not_said'))
-                        : widget.quoted
-                        ? '“${widget.value}”'
-                        : widget.shown?.call(widget.value) ?? widget.value,
-                    strutStyle: StrutStyle.fromTextStyle(
-                      style,
-                      forceStrutHeight: true,
+        : _fold(
+            context,
+            style,
+            (maxLines) => Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: widget.rich && !empty
+                  ? RichDescription(
+                      widget.value,
+                      style: style,
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                      textAlign: stacked || !widget.showLabel
+                          ? TextAlign.start
+                          : TextAlign.end,
+                    )
+                  : Text(
+                      maxLines: maxLines,
+                      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                      textAlign: stacked || !widget.showLabel
+                          ? TextAlign.start
+                          : TextAlign.end,
+                      empty
+                          ? (widget.placeholder ??
+                                context.tr('app.detail.not_said'))
+                          : widget.quoted
+                          ? '“${widget.value}”'
+                          : widget.shown?.call(widget.value) ?? widget.value,
+                      strutStyle: StrutStyle.fromTextStyle(
+                        style,
+                        forceStrutHeight: true,
+                      ),
+                      style: empty
+                          ? style.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontStyle: FontStyle.italic,
+                            )
+                          : style,
                     ),
-                    style: empty
-                        ? style.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          )
-                        : style,
-                  ),
+            ),
           );
     final shown = _editing && widget.quoted
         ? Row(
@@ -342,7 +458,7 @@ class _InlineTextState extends State<InlineText> {
             ),
           )
         : null;
-    if (widget.stacked || widget.showLabel == false) {
+    if (stacked || widget.showLabel == false) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(
@@ -408,11 +524,20 @@ class InlineDraft<T> extends StatefulWidget {
     this.same,
     this.showLabel = true,
     this.limitedWhy,
+    this.lockedReason,
+    this.stacked = false,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
   final String? limitedWhy;
   final String label;
+
+  /// When set the pencil is greyed and says this instead of opening, as [InlineText]'s does.
+  final String? lockedReason;
+
+  /// The label and its pencil sit on a line of their own and the value takes the card's whole width under them, for a
+  /// value that runs to several lines (a set of chips), as [InlineText.stacked] does for long text.
+  final bool stacked;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
   /// value starts at the edge.
@@ -482,57 +607,81 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final view = widget.view(context, _value, _editing);
+    final label = LimitedLabel(
+      label: widget.label,
+      why: widget.limitedWhy,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final keys = _editing
+        ? EditKeys(
+            label: widget.label,
+            armed: !_same(_value, widget.saved),
+            onSave: _save,
+            onDiscard: _discard,
+          )
+        : PencilKey(
+            label: widget.label,
+            onPressed: _begin,
+            whyNot: widget.lockedReason,
+          );
+    final stacked = widget.stacked && widget.showLabel;
+    final value = KeyedSubtree(
+      key: _anchor,
+      child: _editing
+          ? InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _open,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: DefaultTextStyle.merge(
+                  style: theme.textTheme.bodyLarge!.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                  child: view,
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              // the same size as a typed field's value, so a card of both reads as one list
+              child: DefaultTextStyle.merge(
+                style: theme.textTheme.bodyLarge,
+                child: widget.showLabel && !stacked
+                    ? Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: view,
+                      )
+                    : view,
+              ),
+            ),
+    );
+    if (stacked) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: label),
+                keys,
+              ],
+            ),
+            value,
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
-          if (widget.showLabel)
-            SizedBox(
-              width: 112,
-              child: LimitedLabel(
-                label: widget.label,
-                why: widget.limitedWhy,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          if (widget.showLabel) SizedBox(width: 112, child: label),
           // a chip stands by itself, so its pencil follows it; a labelled row's value takes the room and ends at the edge
-          (widget.showLabel ? Expanded.new : Flexible.new)(
-            child: KeyedSubtree(
-              key: _anchor,
-              child: _editing
-                  ? InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: _open,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: DefaultTextStyle.merge(
-                          style: TextStyle(color: theme.colorScheme.primary),
-                          child: view,
-                        ),
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: widget.showLabel
-                          ? Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: view,
-                            )
-                          : view,
-                    ),
-            ),
-          ),
-          if (_editing)
-            EditKeys(
-              label: widget.label,
-              armed: !_same(_value, widget.saved),
-              onSave: _save,
-              onDiscard: _discard,
-            )
-          else
-            PencilKey(label: widget.label, onPressed: _begin),
+          (widget.showLabel ? Expanded.new : Flexible.new)(child: value),
+          keys,
         ],
       ),
     );

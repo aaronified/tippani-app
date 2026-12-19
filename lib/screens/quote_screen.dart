@@ -235,7 +235,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
   /// which are drawn, so a kind changed by mistake and changed back has lost nothing.
   List<Widget> _kindRows(BuildContext context, Quote q) {
     final f = q.kindFields;
-    final scheme = Theme.of(context).colorScheme;
     Widget text(
       String key,
       String label,
@@ -254,15 +253,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
         key: const ValueKey('quote-kind'),
         label: context.tr('app.detail.kind'),
         saved: f.kind,
-        view: (ctx, v, editing) => Text(
-          ctx.tr(quoteKindToken(v)),
-          style: v.isEmpty
-              ? TextStyle(
-                  color: scheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                )
-              : null,
-        ),
+        view: (ctx, v, editing) => v.isEmpty
+            ? const NotSaid(textAlign: TextAlign.end)
+            : Text(ctx.tr(quoteKindToken(v))),
         open: (anchor, draft, set) async {
           final labels = {
             for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
@@ -468,11 +461,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     saved: names,
                     same: listEquals,
                     view: (ctx, v, editing) => v.isEmpty
-                        ? Text(
-                            editing
+                        ? NotSaid(
+                            text: editing
                                 ? ctx.tr('app.detail.who')
                                 : ctx.tr('app.detail.no_one'),
-                            style: TextStyle(color: scheme.onSurfaceVariant),
                           )
                         : Wrap(
                             spacing: 8,
@@ -519,17 +511,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   label: context.tr('app.detail.author'),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    // one chip per person credited, as the work's own page draws them
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        PersonChip(
-                          chip: QuoteChip(ChipKind.author, _work!.creator),
-                          onTap: () => pressChip(
-                            context,
-                            QuoteChip(ChipKind.author, _work!.creator),
-                            (f) => Navigator.of(context).pop(f),
+                        for (final name in creditNames(_work!.creator))
+                          PersonChip(
+                            chip: QuoteChip(ChipKind.author, name),
+                            onTap: () => pressChip(
+                              context,
+                              QuoteChip(ChipKind.author, name),
+                              (f) => Navigator.of(context).pop(f),
+                            ),
                           ),
-                        ),
                         PencilKey(
                           label: context.tr('app.detail.author'),
                           onPressed: () {},
@@ -676,15 +672,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   same: listEquals,
                   view: (ctx, v, editing) {
                     final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
-                    return Text(
-                      t.isEmpty ? ctx.tr('app.detail.not_said') : t,
-                      style: t.isEmpty
-                          ? TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontStyle: FontStyle.italic,
-                            )
-                          : null,
-                    );
+                    return t.isEmpty ? const NotSaid() : Text(t);
                   },
                   open: (anchor, draft, set) => editParts(
                     anchor,
@@ -709,21 +697,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
               InlineDraft<List<String>>(
                 key: const ValueKey('quote-tags'),
                 label: context.tr('common.field.tags.label'),
+                stacked: true,
                 saved: q.tags,
                 same: listEquals,
-                view: (ctx, v, editing) => v.isEmpty
-                    ? Text(
-                        ctx.tr('app.detail.not_said'),
-                        style: TextStyle(
-                          color: scheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      )
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [for (final t in v) Chip(label: Text('#$t'))],
-                      ),
+                view: (ctx, v, editing) =>
+                    v.isEmpty ? const NotSaid() : _TagChips(v),
                 open: (anchor, draft, set) async {
                   final title = context.tr('common.field.tags.label');
                   final options = await widget.store.tags();
@@ -818,7 +796,7 @@ class _WhenRow extends StatelessWidget {
           label: context.tr('app.detail.date'),
           value: date,
           shown: humanPartialDate,
-          placeholder: context.tr('app.detail.date_hint'),
+          hint: context.tr('app.detail.date_hint'),
           caps: TextCapitalization.none,
           keyboard: TextInputType.datetime,
           onSave: (v) async {
@@ -991,6 +969,47 @@ class _TranslateButtonState extends State<_TranslateButton> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A quote's tags across the card's width; past [_shown] of them the rest fold behind Show more, so forty tags do not
+/// push the colour and the rest of the card out of reach.
+class _TagChips extends StatefulWidget {
+  const _TagChips(this.tags);
+
+  final List<String> tags;
+
+  @override
+  State<_TagChips> createState() => _TagChipsState();
+}
+
+class _TagChipsState extends State<_TagChips> {
+  static const _shown = 12;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final folds = widget.tags.length > _shown;
+    final tags = folds && !_all ? widget.tags.take(_shown) : widget.tags;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [for (final t in tags) Chip(label: Text('#$t'))],
+        ),
+        if (folds)
+          TextButton(
+            onPressed: () => setState(() => _all = !_all),
+            child: Text(
+              _all
+                  ? context.tr('common.action.show-less.label')
+                  : context.tr('context.more'),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -425,18 +425,12 @@ class _WorkScreenState extends State<WorkScreen> {
         limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
         saved: (year: w.year, circa: w.yearCirca),
-        view: (ctx, v, editing) => Text(
-          v.year == null
-              ? ctx.tr('app.detail.not_said')
-              : workYearText(ctx, v.year!, circa: v.circa),
-          textAlign: TextAlign.end,
-          style: v.year == null
-              ? TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                )
-              : null,
-        ),
+        view: (ctx, v, editing) => v.year == null
+            ? const NotSaid(textAlign: TextAlign.end)
+            : Text(
+                workYearText(ctx, v.year!, circa: v.circa),
+                textAlign: TextAlign.end,
+              ),
         // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
         open: (anchor, draft, set) async {
           final got = await askYear(anchor, draft.year, circa: draft.circa);
@@ -538,26 +532,13 @@ class _WorkScreenState extends State<WorkScreen> {
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
+        lockedReason: _canWrite
+            ? null
+            : context.tr('app.work.server_keeps_this'),
         view: (ctx, v, editing) => v.isEmpty
-            ? Text(
-                ctx.tr('app.detail.not_said'),
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              )
+            ? const NotSaid(textAlign: TextAlign.end)
             : Text(v.join(', '), textAlign: TextAlign.end),
         open: (anchor, draft, set) async {
-          if (!_canWrite) {
-            ScaffoldMessenger.of(anchor)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.server_keeps_this')),
-                ),
-              );
-            return;
-          }
           await pickMany(
             anchor,
             title: context.tr('common.field.genres.label'),
@@ -1045,34 +1026,10 @@ class _WorkScreenState extends State<WorkScreen> {
     );
   }
 
-  /// The cover at the hero's left; a tile in the accent's own colours, carrying the title, where there is none.
+  /// The cover at the hero's left; the work's monogram, as a shelf draws it, where there is none.
   Widget _thumb(BuildContext context, Work w, [double squeeze = 0]) {
     final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
-    final scheme = Theme.of(context).colorScheme;
-    final tile = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.tertiary],
-        ),
-      ),
-      child: Align(
-        alignment: Alignment.bottomLeft,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Text(
-            w.title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
+    final tile = MonogramCover(work: w, width: width, height: height);
     final canChange =
         w.serverId != null &&
         (CoverScope.of(context) != null ||
@@ -1107,7 +1064,10 @@ class _WorkScreenState extends State<WorkScreen> {
                 title: w.title,
                 image: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: OriginalCover(work: w, fallback: tile),
+                  child: OriginalCover(
+                    work: w,
+                    fallback: MonogramCover(work: w, width: 240, height: 360),
+                  ),
                 ),
                 actions: [
                   if (canChange)
@@ -1385,7 +1345,8 @@ class _WorkScreenState extends State<WorkScreen> {
             ],
           ),
         ),
-        if (n > 0)
+        // a filter that would show nothing is not offered until there is a favourite to show
+        if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
             // a text button keeps 12 inside its edge, so its star lines up with the page's 16
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
@@ -1506,16 +1467,11 @@ class _WorkScreenState extends State<WorkScreen> {
                 child: InlineDraft<String>(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),
-                  showLabel: false,
+                  // with no one named the row says what is missing, as every other empty row on the page does
+                  showLabel: w.creator.trim().isEmpty,
                   saved: w.creator,
                   view: (ctx, v, editing) => v.trim().isEmpty
-                      ? Text(
-                          ctx.tr('app.detail.not_said'),
-                          style: TextStyle(
-                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        )
+                      ? const NotSaid()
                       : CreatorPills(
                           names: creditNames(v),
                           onTap: (f) => Navigator.of(context).pop(f),
@@ -1584,7 +1540,8 @@ class _WorkScreenState extends State<WorkScreen> {
                         [
                           countWords('quote', _quotes.length),
                           if (chapters > 0) countWords('chapter', chapters),
-                          countWords('favourite', favourites),
+                          if (favourites > 0)
+                            countWords('favourite', favourites),
                         ].join(' · '),
                         style: text.titleSmall,
                       ),

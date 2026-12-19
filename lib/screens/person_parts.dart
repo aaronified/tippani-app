@@ -10,6 +10,7 @@ import '../theme/danger.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart';
+import 'library_widgets.dart' show MonogramCover;
 import '../theme/elevation.dart';
 
 /// The same name always gets the same colour, so a face with no picture is still recognisable from one visit to the next.
@@ -267,20 +268,8 @@ class WorksRail extends StatelessWidget {
       width: w,
       height: h,
       radius: 5,
-      fallback: Container(
-        width: w,
-        height: h,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          t.title.isEmpty ? '?' : t.title.characters.first.toUpperCase(),
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ),
+      // the work's own monogram, the same one its shelf and its page draw
+      fallback: MonogramCover.titled(title: t.title, width: w, height: h),
     );
   }
 }
@@ -385,7 +374,6 @@ class _LinksSectionState extends State<LinksSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final label = context.tr('app.person.links');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,13 +415,7 @@ class _LinksSectionState extends State<LinksSection> {
         else if (widget.value.trim().isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              context.tr('app.detail.not_said'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
+            child: NotSaid(style: theme.textTheme.bodyMedium),
           )
         else
           LinkChips(widget.value),

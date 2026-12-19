@@ -262,6 +262,7 @@ app.offline.refused_label = Server refused the refresh
 app.settings.sync_needs_pairing = Pair this phone to keep it in step with your server, and to reach Audiobookshelf, Grimmory and KOReader through it.
 app.settings.your_settings_on_the_server = Your settings on the server
 app.settings.app_section = App
+app.anthologies.untitled = Untitled anthology
 app.anthologies.waiting_one = 1 change is kept on this phone and goes to the server when it answers.
 app.anthologies.waiting_many = {n} changes are kept on this phone and go to the server when it answers.
 app.anthologies.not_taken = The server did not take one: {reason}
@@ -1346,6 +1347,7 @@ app.work_details.show_all_n = Show all {n}
 # --- work_form ---
 app.work_form.add_a_work = Add a work
 app.work_form.edit_work = Edit work
+app.work_form.into_series = Goes into {series} as number {n}.
 app.work_form.look_up_details = Look up details
 app.work_form.nothing_matched_that_title = Nothing matched that title.
 app.work_form.the_year_must_be_a_number = The year must be a number.

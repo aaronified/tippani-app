@@ -105,12 +105,25 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
                 ListTile(
                   key: ValueKey('saved-${w.key}'),
                   title: Text(w.word),
-                  subtitle: Text(
-                    [
-                      if (w.firstMeaning.isNotEmpty) w.firstMeaning,
-                      if (w.note.isNotEmpty) w.note,
-                      if (w.workTitle.isNotEmpty) w.workTitle,
-                    ].join('\n'),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (w.firstMeaning.isNotEmpty || w.note.isNotEmpty)
+                        Text(
+                          [
+                            if (w.firstMeaning.isNotEmpty) w.firstMeaning,
+                            if (w.note.isNotEmpty) w.note,
+                          ].join('\n'),
+                        ),
+                      // where the word was met is a reference, not what this list is read for: one line of it
+                      if (w.workTitle.isNotEmpty)
+                        Text(
+                          w.workTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
                   isThreeLine: w.note.isNotEmpty || w.workTitle.isNotEmpty,
                   onTap: widget.onOpen == null ? null : () => widget.onOpen!(w),

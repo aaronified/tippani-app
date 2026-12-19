@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
+import '../detail/year_dialog.dart' show livedYear;
 import '../detail/inline_edit.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
@@ -632,8 +633,9 @@ class _PersonScreenState extends State<PersonScreen> {
     final lived = p == null
         ? ''
         : p.died.isNotEmpty
-        ? '${p.born.isEmpty ? '?' : p.born} – ${p.died}'
-        : p.born;
+        ? '${p.born.isEmpty ? '?' : livedYear(context, p.born)} – '
+              '${livedYear(context, p.died)}'
+        : livedYear(context, p.born);
     final pills = <Widget>[
       if (canEdit) ...[
         ToolPill(
@@ -725,27 +727,29 @@ class _PersonScreenState extends State<PersonScreen> {
                   if (lived.isNotEmpty) lived,
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      widget.onFilter(ChipFilter(widget.name));
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Ti.quote),
-                    label: Text(
-                      p == null
-                          ? context.tr('app.person.show_their_quotes')
-                          : trn(
-                              'app.person.show_n_quotes',
-                              p.quotes + p.sharedLines,
-                            ),
+              // nothing to show is not offered: a button that opens an empty list is a dead end
+              if (p == null || p.quotes + p.sharedLines > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        widget.onFilter(ChipFilter(widget.name));
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Ti.quote),
+                      label: Text(
+                        p == null
+                            ? context.tr('app.person.show_their_quotes')
+                            : trn(
+                                'app.person.show_n_quotes',
+                                p.quotes + p.sharedLines,
+                              ),
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (credits.isNotEmpty) ...[
                 WorksRail(
                   selected: scope + 1,
@@ -1368,27 +1372,29 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     context.tr('app.person.kind_character'),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      widget.onFilter(ChipFilter(widget.name));
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Ti.quote),
-                    label: Text(
-                      c == null
-                          ? context.tr('app.person.show_their_quotes')
-                          : trn(
-                              'app.person.show_n_quotes',
-                              c.quotes + c.sharedLines,
-                            ),
+              // nothing to show is not offered: a button that opens an empty list is a dead end
+              if (c == null || c.quotes + c.sharedLines > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        widget.onFilter(ChipFilter(widget.name));
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Ti.quote),
+                      label: Text(
+                        c == null
+                            ? context.tr('app.person.show_their_quotes')
+                            : trn(
+                                'app.person.show_n_quotes',
+                                c.quotes + c.sharedLines,
+                              ),
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (apps.isNotEmpty) ...[
                 WorksRail(
                   selected: scope + 1,

@@ -8,6 +8,13 @@ import '../theme/tabler.dart';
 String yearText(BuildContext context, int year) =>
     year < 0 ? context.tr('app.year.bce', {'n': -year}) : '$year';
 
+/// A birth or death as a person's page reads it: the server keeps a year before the common era as a negative number,
+/// so "-375" reads "375 BCE"; a date or anything else is shown as kept.
+String livedYear(BuildContext context, String kept) {
+  final bce = RegExp(r'^-(\d+)$').firstMatch(kept.trim());
+  return bce == null ? kept : yearText(context, -int.parse(bce.group(1)!));
+}
+
 /// A work's year as drawn anywhere it appears: [yearText], and "c. " before it when the reader said it is a guess. The
 /// one place that decides how a circa year reads, so the header, a shelf row and the Year row cannot differ.
 String workYearText(BuildContext context, int year, {bool circa = false}) {

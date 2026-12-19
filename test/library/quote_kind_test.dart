@@ -53,7 +53,13 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('(not set)'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('quote-kind')),
+        matching: find.text('not said'),
+      ),
+      findsOneWidget,
+    );
     for (final f in ['Region', 'To', 'Source title', 'Page', 'Source author']) {
       expect(find.byTooltip('Edit $f'), findsOneWidget, reason: f);
     }

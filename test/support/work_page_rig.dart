@@ -44,6 +44,7 @@ class WorkPageRig {
     Widget Function(Widget page)? around,
     List<String> features = const [],
     bool koreader = false,
+    String title = 'Walden',
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -68,10 +69,10 @@ class WorkPageRig {
       if (paired && features.isNotEmpty) await c.refresh();
       return c;
     }))!;
-    server.seed(route, {'title': 'Walden', ...record}, id: serverId);
+    server.seed(route, {'title': title, ...record}, id: serverId);
     final lib = MemoryLibrary();
     final w = await lib.addWork(
-      WorkDraft(title: 'Walden', kind: kind, creator: creator),
+      WorkDraft(title: title, kind: kind, creator: creator),
     );
     if (synced) await lib.setWorkServerId(w.id, serverId);
     if (cover.isNotEmpty) await lib.setWorkCover(w.id, cover);

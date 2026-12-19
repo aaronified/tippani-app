@@ -140,8 +140,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final b = _book;
     final c = _client;
     return Scaffold(
+      // the title is the page's own heading under the cover, in full; the bar does not say it a second time, cut short
       appBar: ShellAppBar(
-        title: Text(b?.title ?? ''),
         actions: [
           if (b != null &&
               c != null &&
