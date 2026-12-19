@@ -216,7 +216,7 @@ class PairedMetadataService implements MetadataService {
   @override
   bool get available => _controller.paired;
 
-  static final _gapNames = <String, String>{
+  static Map<String, String> get _gapNames => <String, String>{
     'has_cover': tx('common.field.cover.label'),
     'has_poster': tx('common.field.poster.label'),
     'has_author': tx('common.field.author.label'),
@@ -224,9 +224,9 @@ class PairedMetadataService implements MetadataService {
     'has_series': tx('common.field.series.label'),
     'has_year': tx('common.field.year.label'),
     'has_genre': tx('movies.group.genre.label'),
-    'has_description': 'Synopsis',
-    'has_ids': 'Source',
-    'has_source': 'Source',
+    'has_description': tx('common.field.description.label'),
+    'has_ids': tx('app.metadata.source'),
+    'has_source': tx('app.metadata.source'),
     'has_cast': tx('common.field.cast.label'),
   };
 

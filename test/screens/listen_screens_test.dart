@@ -77,7 +77,7 @@ void main() {
       expect(find.byTooltip('Jump forward'), findsOneWidget);
       expect(find.byTooltip('Next chapter'), findsOneWidget);
       expect(find.text('10s'), findsNWidgets(2));
-      expect(find.text('DIRECT'), findsOneWidget);
+      expect(find.text('STREAMED'), findsOneWidget);
       expect(find.text('1x'), findsOneWidget);
     });
 
@@ -780,7 +780,7 @@ void main() {
       await t.pumpAndSettle();
       // the Continue tab shows what is in progress
       expect(find.text('Sapiens'), findsOneWidget);
-      await t.tap(find.text('Library'));
+      await t.tap(find.text('All books'));
       await t.pumpAndSettle();
       expect(find.text('Sapiens'), findsOneWidget);
       expect(find.text('Yuval Noah Harari'), findsOneWidget);
@@ -823,7 +823,7 @@ void main() {
     testWidgets('search finds a title and says when there is none', (t) async {
       await show(t, AbsBrowseScreen(kit: kit));
       await t.pumpAndSettle();
-      await t.tap(find.text('Library'));
+      await t.tap(find.text('All books'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'sapi');
       await t.pump(const Duration(milliseconds: 500));

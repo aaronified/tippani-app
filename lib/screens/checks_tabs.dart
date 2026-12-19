@@ -916,7 +916,17 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                               tx('app.checks_tabs.accept_all_n', {
                                 'n': rows.length,
                               }),
-                              '${correctionBuckets[b]?.$2 ?? ''}\n\nEach quote takes the file’s words.${edited > 0 ? ' $edited you edited yourself are left alone.' : ''}',
+                              [
+                                correctionBuckets[b]?.$2 ?? '',
+                                edited > 0
+                                    ? context.tr(
+                                        'app.checks_tabs.takes_file_words_edited',
+                                        {'n': edited},
+                                      )
+                                    : context.tr(
+                                        'app.checks_tabs.takes_file_words',
+                                      ),
+                              ].join('\n\n'),
                               context.tr('app.checks_tabs.accept_all'),
                             )) {
                               await _answer(
@@ -1086,7 +1096,13 @@ class _LocatorsTabState extends State<LocatorsTab>
       if (chapter.isNotEmpty) chapter,
       if (v.isNotEmpty) end.isNotEmpty ? '$v – $end' : v,
     ].join(' · ');
-    return text.isEmpty ? (p.isBook ? 'no location' : 'no time') : text;
+    return text.isEmpty
+        ? tx(
+            p.isBook
+                ? 'app.checks_tabs.no_location'
+                : 'app.checks_tabs.no_time',
+          )
+        : text;
   }
 
   @override

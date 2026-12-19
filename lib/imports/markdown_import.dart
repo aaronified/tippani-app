@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 
@@ -51,17 +52,13 @@ Future<MarkdownImportResult> importMarkdown(
     first++;
   }
   if (first == lines.length) {
-    throw const MarkdownImportException('That file is empty.');
+    throw MarkdownImportException(tx('app.markdown_import.empty'));
   }
   if (lines[first].startsWith('# ')) {
-    throw const MarkdownImportException(
-      "That looks like a Readest export. Import it with your server's importer (Settings → Import and checks).",
-    );
+    throw MarkdownImportException(tx('app.markdown_import.readest_export'));
   }
   if (lines[first].trim() != '---') {
-    throw const MarkdownImportException(
-      'That is not Tippani Markdown: it should start with a "---" block naming the book or film.',
-    );
+    throw MarkdownImportException(tx('app.markdown_import.not_tippani'));
   }
 
   // each block opens with "---", its frontmatter closes with "---", and its body has no bare "---"

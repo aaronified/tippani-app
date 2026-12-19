@@ -131,7 +131,7 @@ void main() {
     for (final title in [
       'Add anything',
       'Home',
-      'Your shelves',
+      'Boards',
       'Anthologies',
       'Your server',
     ]) {
@@ -144,6 +144,11 @@ void main() {
       find.widgetWithText(FilledButton, 'Next'),
       findsNothing,
       reason: 'the last stop ends the tour',
+    );
+    expect(
+      find.widgetWithText(TextButton, 'Skip'),
+      findsNothing,
+      reason: 'Done already ends it',
     );
     await press(tester, 'Done');
     expect(find.text('7 of 7'), findsNothing);
@@ -184,7 +189,7 @@ void main() {
     expect(find.text('1 of 4'), findsOneWidget);
     await press(tester, 'Next');
     expect(find.text('Add anything'), findsNothing);
-    expect(find.text('Your shelves'), findsOneWidget);
+    expect(inCard('Boards'), findsOneWidget);
     expect(find.text('2 of 4'), findsOneWidget);
     await press(tester, 'Next');
     expect(find.text('Your server'), findsOneWidget);
@@ -258,7 +263,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       // still there with nothing animated, and the Next button can be pressed
-      expect(find.text('Your shelves'), findsOneWidget);
+      expect(inCard('Boards'), findsOneWidget);
       expect(
         find.widgetWithText(FilledButton, 'Next').hitTestable(),
         findsOneWidget,

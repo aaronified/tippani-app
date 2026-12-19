@@ -6,6 +6,7 @@ import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
+import 'listen/listen_format.dart' show bytesLabel;
 import '../text/human_date.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
@@ -420,7 +421,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                     ? context.tr(
                                         'app.admin_backup.the_server_has_no_backup_yet',
                                       )
-                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${_size(info.size)} · ${switch (info.key) {
+                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${bytesLabel(info.size)} · ${switch (info.key) {
                                         'password' => info.account.isEmpty ? context.tr('app.admin_backup.kind_password_unknown') : context.tr('app.admin_backup.kind_password', {'account': info.account}),
                                         'passphrase' => context.tr('app.admin_backup.kind_passphrase'),
                                         'none' => context.tr('app.admin_backup.kind_none'),
@@ -436,9 +437,11 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                     onPressed: _working == null ? _make : null,
                                     icon: const Icon(Ti.databaseExport),
                                     label: Text(
-                                      info == null
-                                          ? 'Back up now'
-                                          : 'Back up again',
+                                      context.tr(
+                                        info == null
+                                            ? 'app.admin_backup.back_up_now'
+                                            : 'app.admin_backup.back_up_again',
+                                      ),
                                     ),
                                   ),
                                   if (info != null)
@@ -520,12 +523,5 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
         ],
       ),
     );
-  }
-
-  String _size(int bytes) {
-    if (bytes >= 1 << 30) return '${(bytes / (1 << 30)).toStringAsFixed(1)} GB';
-    if (bytes >= 1 << 20) return '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
-    if (bytes >= 1 << 10) return '${(bytes / (1 << 10)).toStringAsFixed(0)} KB';
-    return '$bytes bytes';
   }
 }

@@ -13,6 +13,45 @@ import 'work_form_screen.dart' show workKindLabel;
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
 
+/// What a shelf calls its works where it counts them: books on the Library, titles on the Catalogue, and works only
+/// where the two are mixed. Home's two tiles say the same two words, so a count reads the same on both screens.
+enum ShelfNoun {
+  works,
+  books,
+  titles;
+
+  /// "12 books".
+  String count(int n) => switch (this) {
+    works => countWords('work', n),
+    books => countWords('book', n),
+    titles => countWords('title', n),
+  };
+
+  /// "3 of 12 books", while a filter hides some.
+  String ofTotal(int n, int total) => tx(
+    switch (this) {
+      works => 'app.works_view.n_of_total_works',
+      books => 'app.works_view.n_of_total_books',
+      titles => 'app.works_view.n_of_total_titles',
+    },
+    {'n': n, 'total': total},
+  );
+
+  /// The sheet's button: "Show 3 books".
+  String show(int n) => trn(switch (this) {
+    works => 'app.filters.show',
+    books => 'app.filters.show_books',
+    titles => 'app.filters.show_titles',
+  }, n);
+
+  /// The line over an empty shelf.
+  String get nothingMatches => tx(switch (this) {
+    works => 'app.filters.nothing_matches',
+    books => 'app.filters.nothing_matches_books',
+    titles => 'app.filters.nothing_matches_titles',
+  });
+}
+
 /// The words and parts of the filters on the Library and Catalogue screens (ADR-0074): a row of ready-made lenses, a
 /// dock of buttons that each open one filter, the chips of what is set, and one sheet with every filter in it.
 
@@ -412,9 +451,11 @@ class WorkFilterStrip extends StatelessWidget {
     required this.shown,
     required this.total,
     required this.onChanged,
+    this.noun = ShelfNoun.works,
   });
 
   final bool catalogue;
+  final ShelfNoun noun;
   final WorkFilters filters;
   final int shown, total;
   final ValueChanged<WorkFilters> onChanged;
@@ -431,11 +472,8 @@ class WorkFilterStrip extends StatelessWidget {
         children: [
           Text(
             filters.isEmpty && shown == total
-                ? context.tr('identity.crumb.works.other', {'n': shown})
-                : context.tr('app.works_view.n_of_total_works', {
-                    'n': shown,
-                    'total': total,
-                  }),
+                ? noun.count(shown)
+                : noun.ofTotal(shown, total),
             key: const ValueKey('works-count'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -464,6 +502,7 @@ Future<void> showWorkFilterSheet(
   required bool catalogue,
   required ValueChanged<WorkFilters> onChanged,
   WorkFacet? focus,
+  ShelfNoun noun = ShelfNoun.works,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -476,6 +515,7 @@ Future<void> showWorkFilterSheet(
     catalogue: catalogue,
     onChanged: onChanged,
     focus: focus,
+    noun: noun,
   ),
 );
 
@@ -489,6 +529,7 @@ Future<void> showWorkFilterDropdown(
   required bool catalogue,
   required ValueChanged<WorkFilters> onChanged,
   required WorkFacet facet,
+  ShelfNoun noun = ShelfNoun.works,
 }) => showAnchoredPopup<void>(
   anchor,
   width: 340,
@@ -504,6 +545,7 @@ Future<void> showWorkFilterDropdown(
       catalogue: catalogue,
       onChanged: onChanged,
       only: facet,
+      noun: noun,
     ),
   ),
 );
@@ -519,12 +561,14 @@ class WorkFilterSheet extends StatefulWidget {
     required this.onChanged,
     this.focus,
     this.only,
+    this.noun = ShelfNoun.works,
   });
 
   final List<Work> works;
   final WorkFormSets sets;
   final WorkFilters initial;
   final bool catalogue;
+  final ShelfNoun noun;
   final ValueChanged<WorkFilters> onChanged;
   final WorkFacet? focus;
 
@@ -608,7 +652,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
                 key: const ValueKey('filter-show'),
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(
-                  trn('app.filters.show', counts.kept),
+                  widget.noun.show(counts.kept),
                   key: const ValueKey('filter-show-text'),
                 ),
               ),

@@ -115,7 +115,7 @@ class _StatsScreenState extends State<StatsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.tr('app.prefs.value', {'value': value}),
+              value is int ? countText(value) : '$value',
               style: theme.textTheme.headlineMedium?.copyWith(
                 color: scheme.onSecondaryContainer,
               ),
@@ -399,10 +399,11 @@ class _ActivityState extends State<_Activity> {
     _Stream.practice => widget.stats.practice,
   };
 
-  String get _noun => switch (_stream) {
-    _Stream.saves => 'saved',
-    _Stream.quiz => 'answered in the quiz',
-    _Stream.practice => 'practised',
+  /// The token for the line over the chart: `<base>.all` for the whole run, `<base>.day` for one day.
+  String get _line => switch (_stream) {
+    _Stream.saves => 'app.stats.saved',
+    _Stream.quiz => 'app.stats.answered',
+    _Stream.practice => 'app.stats.practised',
   };
 
   @override
@@ -444,8 +445,8 @@ class _ActivityState extends State<_Activity> {
         children: [
           Text(
             day == null
-                ? '$total $_noun in all'
-                : '${day.count} $_noun on ${day.date}',
+                ? context.tr('$_line.all', {'n': total})
+                : context.tr('$_line.day', {'n': day.count, 'day': day.date}),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
@@ -558,8 +559,10 @@ class _Calendar extends StatelessWidget {
 // ---- memory ----------------------------------------------------------------------------------------------
 
 String _halfLife(double days) => days < 1
-    ? '${(days * 24).round()} hours'
-    : '${days.toStringAsFixed(days < 10 ? 1 : 0)} days';
+    ? tx('app.stats.half_life_hours', {'x': (days * 24).round()})
+    : tx('app.stats.half_life_days', {
+        'x': days.toStringAsFixed(days < 10 ? 1 : 0),
+      });
 
 class _Memory extends StatelessWidget {
   const _Memory({required this.recall});
@@ -585,7 +588,7 @@ class _Memory extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr('app.prefs.value', {'value': value}),
+            value is int ? countText(value) : '$value',
             style: theme.textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
@@ -640,7 +643,11 @@ class _Memory extends StatelessWidget {
             recall.probablyForgotten,
             _red,
           ),
-          tile('Unseen', recall.unseen, scheme.outline),
+          tile(
+            context.tr('common.status.unseen.label'),
+            recall.unseen,
+            scheme.outline,
+          ),
           if (recall.reviewed > 0)
             tile(
               context.tr('app.stats.average_half_life'),
@@ -650,9 +657,9 @@ class _Memory extends StatelessWidget {
           if (recall.longestStreak > 0)
             tile(
               context.tr('app.stats.longest_streak'),
-              '${recall.longestStreak} days',
+              trn('app.stats.n_days', recall.longestStreak),
               scheme.primary,
-              '${recall.streak} days now',
+              trn('app.stats.n_days_now', recall.streak),
             ),
         ],
       ),
@@ -911,7 +918,7 @@ class _Timeline extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Text(
-                            '${buckets[k]!.$2}',
+                            countText(buckets[k]!.$2),
                             style: theme.textTheme.labelSmall,
                           ),
                           const SizedBox(height: 2),
@@ -944,18 +951,18 @@ class _Timeline extends StatelessWidget {
 
 // ---- breakdown -------------------------------------------------------------------------------------------
 
-final _kinds = <(String, String, bool, bool)>[
-  // key, label, spans several works, a work (cover) rather than a person
-  ('authors', 'Authors', true, false),
-  ('books', 'Books', false, true),
-  ('series', 'Series', true, false),
-  ('films', 'Films', false, true),
-  ('shows', 'Shows', false, true),
-  ('directors', 'Directors', true, false),
-  ('actors', 'Actors', true, false),
-  ('characters', 'Characters', true, false),
-  ('speakers', 'Speakers', true, false),
-  ('people', 'Everyone', true, false),
+final _kinds = <(String, bool, bool)>[
+  // key (its label is stats.breakdown.<key>.label), spans several works, a work (cover) rather than a person
+  ('authors', true, false),
+  ('books', false, true),
+  ('series', true, false),
+  ('films', false, true),
+  ('shows', false, true),
+  ('directors', true, false),
+  ('actors', true, false),
+  ('characters', true, false),
+  ('speakers', true, false),
+  ('people', true, false),
 ];
 
 class _BreakdownCard extends StatefulWidget {
@@ -990,7 +997,9 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       trailing: Text(
         context.tr('app.stats.count_to_lower_case', {
           'count': b.count,
-          'to_lower_case': current.$2.toLowerCase(),
+          'to_lower_case': context
+              .tr('stats.breakdown.${current.$1}.label')
+              .toLowerCase(),
         }),
         style: theme.textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -1008,7 +1017,9 @@ class _BreakdownCardState extends State<_BreakdownCard> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(k.$2),
+                        label: Text(
+                          context.tr('stats.breakdown.${k.$1}.label'),
+                        ),
                         selected: k == current,
                         onSelected: (_) => setState(() => _kind = k.$1),
                       ),
@@ -1023,8 +1034,8 @@ class _BreakdownCardState extends State<_BreakdownCard> {
               rank: i + 1,
               tally: b.top[i],
               peak: peak,
-              spansWorks: current.$3,
-              isWork: current.$4,
+              spansWorks: current.$2,
+              isWork: current.$3,
               onOpen: widget.onOpen,
             ),
         ],

@@ -70,7 +70,7 @@ class _Users extends StatelessWidget {
         context.mounted) {
       say(
         context,
-        '${name.trim()} is added. They choose their own password when they first sign in.',
+        context.tr('app.admin_users.is_added', {'name': name.trim()}),
       );
       await reload();
     }
@@ -89,7 +89,9 @@ class _Users extends StatelessWidget {
             }),
       body: make
           ? context.tr('app.admin_users.an_admin_can_see_every_job')
-          : '${u.username} will no longer be able to change the server.',
+          : context.tr('app.admin_users.no_longer_admin', {
+              'username': u.username,
+            }),
       yes: make
           ? context.tr('account.users.make-admin')
           : context.tr('account.users.step-down'),

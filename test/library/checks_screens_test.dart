@@ -190,7 +190,7 @@ void main() {
         ..count = const CheckCounts(strayMarks: 4, corrections: 3, locators: 7);
       await _open(tester, imports: imports, checks: checks);
 
-      expect(find.text('Imports'), findsOneWidget);
+      expect(find.text('Pending import'), findsOneWidget);
       expect(find.text('Stray marks'), findsOneWidget);
       expect(find.text('Corrections'), findsOneWidget);
       expect(find.text('Times and places'), findsOneWidget);
@@ -246,9 +246,7 @@ void main() {
               .ancestor(of: find.text(words), matching: find.byType(Card))
               .first,
         );
-        final banner = card(
-          '2 imported quotes are waiting for you to okay them',
-        );
+        final banner = card('2 imported quotes wait for your approval');
 
         final import = card('Import a file');
         final help = card('How to get a file from…');

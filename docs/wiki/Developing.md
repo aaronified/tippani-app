@@ -287,6 +287,32 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   token with no Bengali shows its English, never blank.
 - `test/l10n/tokens_test.dart` keeps this true: every token the code asks for has English and Bengali, the two app files agree, a `{place}` in English is in
   the Bengali, and no widget is handed English words directly.
+- A count is written once: `countText(n)` puts a comma every three digits, and `{n}`, `{count}`, `{total}` and the other count places get it
+  from `fill()` by themselves. A year or a port is not a count and is left alone.
+
+### The Bengali words
+
+`app.bn.txt` follows the server's Bengali style sheet (`docs/wiki/Bengali-style.md` in the server repo) and its owner's rulings. The
+ones a reader meets most, one word each, and `test/l10n/bengali_words_test.dart` turns the retired word away:
+
+| Thing | Bengali | Not |
+| --- | --- | --- |
+| a number | Western digits, `12`, `3.12` | ০-৯ |
+| a count | `12টা`, people `3 জন` | `12টি` |
+| work (what a quote came from) | উৎস | রচনা, কাজ |
+| quote (all kinds) / book line | উদ্ধৃতি | হাইলাইট, টীকা |
+| standalone quote, the Quotes tab | উক্তি | |
+| film, show or game line | সংলাপ | |
+| show / game / cover | শো / গেম / কভার | ধারাবাহিক / খেলা / প্রচ্ছদ |
+| Library (the tab) / the whole collection | গ্রন্থাগার / লাইব্রেরি | |
+| import / export | ইমপোর্ট / এক্সপোর্ট | আমদানি / রপ্তানি |
+| Pending imports | যাচাই বাকি ইমপোর্ট | অপেক্ষমাণ আমদানি |
+| waiting (a thing, not a person) | বাকি | অপেক্ষা |
+| Daily quiz / review / Practice | দৈনিক অনুশীলনী / অনুশীলন / ঝালাই | কুইজ, পর্যালোচনা |
+| save / update / user / key | সেভ / আপডেট / ইউজার / চাবি | সংরক্ষণ / হালনাগাদ / ব্যবহারকারী / কী |
+| bin | ডাস্টবিন | বিন, ঝুড়ি |
+| a, any, each | একটা, কোনও, প্রতিটা | একটি, কোনো, প্রতিটি |
+| the app's name | টিপ্পনী (Latin only where KOReader's plugin shows it) | Tippani |
 
 ## The look
 

@@ -33,6 +33,7 @@ import 'quote_screen.dart';
 import '../search/search_service.dart' show LocalSearch;
 import 'work_form_screen.dart';
 import 'work_screen.dart';
+import 'work_filter_ui.dart' show ShelfNoun;
 import 'works_view.dart';
 import '../l10n/l10n.dart';
 import '../theme/danger.dart';
@@ -734,11 +735,11 @@ class _LibraryScreenState extends State<LibraryScreen>
               final n = auto.conflicts.length;
               if (n > 0) {
                 return IconButton(
-                  tooltip: n == 1 ? '1 sync conflict' : '$n sync conflicts',
+                  tooltip: trn('app.count.sync_conflicts', n),
                   icon: Badge(
                     backgroundColor: dangerColor(context),
                     textColor: Theme.of(context).colorScheme.onError,
-                    label: Text('$n'),
+                    label: Text(countText(n)),
                     child: const Icon(Ti.refreshAlert),
                   ),
                   onPressed: () => Navigator.of(context).push(
@@ -852,13 +853,21 @@ class _LibraryScreenState extends State<LibraryScreen>
                       ButtonSegment(
                         value: _Mode.quotes,
                         label: Text(
-                          counts == null ? 'Quotes' : 'Quotes ${counts.quotes}',
+                          counts == null
+                              ? context.tr('nav.tab.quotes.label')
+                              : context.tr('app.library.quotes_n', {
+                                  'n': counts.quotes,
+                                }),
                         ),
                       ),
                       ButtonSegment(
                         value: _Mode.works,
                         label: Text(
-                          counts == null ? 'Works' : 'Works ${counts.works}',
+                          counts == null
+                              ? context.tr('app.library.works')
+                              : context.tr('app.library.works_n', {
+                                  'n': counts.works,
+                                }),
                         ),
                       ),
                     ],
@@ -886,7 +895,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                   },
                 ),
                 InputChip(
-                  label: Text(_tag == null ? 'Tag' : '#$_tag'),
+                  label: Text(
+                    _tag == null
+                        ? context.tr('common.field.tag.label')
+                        : '#$_tag',
+                  ),
                   selected: _tag != null,
                   onPressed: _pickTag,
                   deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
@@ -931,7 +944,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 if (widget.embedded)
                   ActionChip(
                     avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
-                    label: Text(context.tr('tour.step.boards.name')),
+                    label: Text(context.tr('app.library.manage_boards')),
                     onPressed: _manageBoards,
                   ),
               ],
@@ -1025,7 +1038,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text('$n'),
+                Text(countText(n)),
               ],
             ),
           ),
@@ -1114,6 +1127,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         sectionKey: widget.section == LibrarySection.catalogue
             ? 'catalogue'
             : 'books',
+        noun: switch (widget.section) {
+          LibrarySection.books => ShelfNoun.books,
+          LibrarySection.catalogue => ShelfNoun.titles,
+          _ => ShelfNoun.works,
+        },
         underButton: !_selecting,
       );
     }

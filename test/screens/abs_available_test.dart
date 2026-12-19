@@ -147,7 +147,7 @@ void main() {
         find.text('Connected through your Tippani server'),
         findsOneWidget,
       );
-      expect(find.text('Open your library'), findsOneWidget);
+      expect(find.text('Browse audiobooks'), findsOneWidget);
       expect(find.text('Listening history'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('abs-open-server-settings')));
       expect(opened, 1);
@@ -162,7 +162,7 @@ void main() {
           find.byKey(const ValueKey('abs-connect-prompt')),
           findsOneWidget,
         );
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         expect(find.text('Listening history'), findsNothing);
         expect(find.text('Check the server'), findsNothing);
         await t.tap(find.byKey(const ValueKey('abs-open-server-settings')));
@@ -175,17 +175,17 @@ void main() {
       (t) async {
         final kit = await makeKit(gateway: false);
         await show(t, kit, tab(kit));
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         // the settings screen connects the server, then says so
         serverConnected = true;
         await kit.abs.gatewayChanged();
         await t.pumpAndSettle();
-        expect(find.text('Open your library'), findsOneWidget);
+        expect(find.text('Browse audiobooks'), findsOneWidget);
         expect(find.byKey(const ValueKey('abs-connect-prompt')), findsNothing);
         serverConnected = false;
         await kit.abs.gatewayChanged();
         await t.pumpAndSettle();
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         expect(
           find.byKey(const ValueKey('abs-connect-prompt')),
           findsOneWidget,

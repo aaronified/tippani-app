@@ -105,7 +105,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
     setState(() => _speaking = true);
     try {
       final ok = await _speaker.speak(q.text, language);
-      if (!ok && mounted) _say('This phone has no voice for "$language".');
+      if (!ok && mounted) {
+        _say(context.tr('app.quote.no_voice_for', {'language': language}));
+      }
     } on Object {
       if (mounted) _say(context.tr('app.quote.the_quote_could_not_be_read'));
     } finally {

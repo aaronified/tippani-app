@@ -104,7 +104,9 @@ class QuoteBulkActions {
             _done(
               context,
               r,
-              allFav ? '{n} taken off favourites.' : '{n} added to favourites.',
+              allFav
+                  ? 'app.bulk_bar.taken_off_favourites'
+                  : 'app.bulk_bar.added_to_favourites',
             ),
           );
           done();
@@ -241,7 +243,11 @@ class QuoteBulkActions {
     if (!context.mounted) return;
     _say(
       context,
-      _done(context, r, add ? '{n} tagged.' : '{n} had the tag taken off.'),
+      _done(
+        context,
+        r,
+        add ? 'app.bulk_bar.tagged' : 'app.bulk_bar.tag_taken_off',
+      ),
     );
     done();
   }
@@ -267,7 +273,7 @@ class QuoteBulkActions {
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
-      action: 'Set',
+      action: context.tr('app.bulk_bar.set'),
       allowEmpty: true,
     );
     if (value == null || !context.mounted) return;
@@ -498,7 +504,7 @@ class WorkBulkActions {
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
-      action: 'Set',
+      action: context.tr('app.bulk_bar.set'),
       allowEmpty: field != WorkField.year,
     );
     if (value == null || !context.mounted) return;
@@ -524,7 +530,7 @@ class WorkBulkActions {
         byName ? 'common.field.series.label' : 'app.series.number_from',
       ),
       offer: byName ? names : const [],
-      action: 'Set',
+      action: context.tr('app.bulk_bar.set'),
       allowEmpty: byName,
     );
     if (value == null || !context.mounted) return;

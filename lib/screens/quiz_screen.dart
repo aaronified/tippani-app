@@ -958,7 +958,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   localCorrect: right,
                 );
               },
-        child: Text(_picked == null ? 'Choose an answer' : 'Submit'),
+        child: Text(
+          context.tr(
+            _picked == null ? 'app.quiz.choose_an_answer' : 'app.quiz.submit',
+          ),
+        ),
       );
     }
     return Padding(

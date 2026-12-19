@@ -153,7 +153,7 @@ void main() {
         await tester.tap(find.text('Walden'));
         await tester.pumpAndSettle();
         expect(find.text('What the web says'), findsOneWidget);
-        expect(find.text('Synopsis'), findsOneWidget);
+        expect(find.text('Description'), findsOneWidget);
         expect(find.textContaining('A cabin in the woods.'), findsOneWidget);
         // the synopsis and the genres were empty: ticked; the year would replace 1850: not
         expect(find.text('Apply 2'), findsOneWidget);
@@ -215,7 +215,7 @@ void main() {
       valueText([
         {'a': 1},
       ]),
-      '1 entries',
+      '1 entry',
     );
     expect(fieldName('published_year'), 'Year');
     expect(fieldName('series_index'), 'Place in the series');

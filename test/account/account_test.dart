@@ -686,6 +686,24 @@ void main() {
     );
 
     testWidgets(
+      'the seeing multiplier reads 1.0× at rest, the number the note under it names',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 5000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final (r, widget) = await app(tester, const ReviewPrefsScreen());
+        await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
+        await tester.pumpWidget(widget);
+        await tester.pumpAndSettle();
+        expect(find.text('1.0×'), findsOneWidget);
+        expect(find.textContaining('1.0× turns this off'), findsOneWidget);
+        await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+        await tester.pumpAndSettle();
+        expect(find.text('1.05×'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'switching a question off sends the whole srQuestions document and leaves the other deck alone',
       (tester) async {
         tester.view.physicalSize = const Size(800, 5000);

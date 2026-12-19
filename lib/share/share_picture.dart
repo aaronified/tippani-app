@@ -84,21 +84,21 @@ class ShareTile {
 
 /// The material sets of the web's picture, each by the grain it puts on the card (its third tile).
 enum ShareMaterial {
-  manuscript('Manuscript', ShareTile('assets/share/paper.webp', 220, 71, 0.10)),
-  filmAssembly(
-    'Film assembly',
-    ShareTile('assets/share/matte.png', 200, 65, 0.07),
-  ),
-  office('Office', ShareTile('assets/share/satin.png', 210, 68, 0.07)),
-  school('School', ShareTile('assets/share/paper.webp', 220, 71, 0.10)),
-  atelier('Atelier', ShareTile('assets/share/cotton.png', 300, 97, 0.12)),
-  bindery('Bindery', ShareTile('assets/share/paper-photo.png', 300, 97, 0.07)),
-  quarry('Quarry', ShareTile('assets/share/satin.png', 210, 68, 0.07)),
-  atrium('Atrium', ShareTile(null, 0, 0, 0));
+  manuscript(ShareTile('assets/share/paper.webp', 220, 71, 0.10)),
+  filmAssembly(ShareTile('assets/share/matte.png', 200, 65, 0.07)),
+  office(ShareTile('assets/share/satin.png', 210, 68, 0.07)),
+  school(ShareTile('assets/share/paper.webp', 220, 71, 0.10)),
+  atelier(ShareTile('assets/share/cotton.png', 300, 97, 0.12)),
+  bindery(ShareTile('assets/share/paper-photo.png', 300, 97, 0.07)),
+  quarry(ShareTile('assets/share/satin.png', 210, 68, 0.07)),
+  atrium(ShareTile(null, 0, 0, 0));
 
-  const ShareMaterial(this.label, this.tile);
-  final String label;
+  const ShareMaterial(this.tile);
   final ShareTile tile;
+
+  /// The token for the material's name, the one Settings > Materials uses.
+  String get label =>
+      'settings.material.${this == filmAssembly ? 'film-assembly' : name}.label';
 
   static ShareMaterial named(String? id) => values.firstWhere(
     (m) => m.name == id,

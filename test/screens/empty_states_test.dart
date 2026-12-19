@@ -43,7 +43,7 @@ void main() {
     expectEmptyState(
       t,
       'Nothing in this anthology yet.',
-      hint: 'Open a quote and choose Add to anthology, or use Fill from.',
+      hint: 'Open a quote and choose Add to anthology, or choose Fill from… in this anthology\'s menu.',
     );
   });
 

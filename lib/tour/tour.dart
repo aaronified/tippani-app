@@ -399,10 +399,14 @@ class _Card extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               runSpacing: 4,
               children: [
-                TextButton(
-                  onPressed: onSkip,
-                  child: Text(context.tr('app.tour.skip')),
-                ),
+                // on the last stop Done ends it, so a Skip beside it would be a second way to say the same thing
+                if (last)
+                  const SizedBox.shrink()
+                else
+                  TextButton(
+                    onPressed: onSkip,
+                    child: Text(context.tr('app.tour.skip')),
+                  ),
                 Wrap(
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,

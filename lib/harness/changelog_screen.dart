@@ -52,7 +52,11 @@ class ChangelogScreen extends StatelessWidget {
                 ExpansionTile(
                   trailing: const Icon(Ti.chevronDown),
                   initiallyExpanded: e.version == appVersion,
-                  title: Text(e.isUnreleased ? 'Unreleased' : e.version),
+                  title: Text(
+                    e.isUnreleased
+                        ? context.tr('app.changelog.unreleased')
+                        : e.version,
+                  ),
                   subtitle: e.date == null ? null : Text(e.date!),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,

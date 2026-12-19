@@ -171,7 +171,7 @@ void main() {
       expect(backend.calls.last.$2, {'uuid': 'u1'});
     });
 
-    testWidgets('are a tab of Import and checks, right after Imports', (
+    testWidgets('are a tab of Import and checks, right after Pending import', (
       t,
     ) async {
       await show(t, const ChecksScreen());
@@ -181,7 +181,7 @@ void main() {
           .map((w) => (w.child as Row).children.first)
           .map((w) => (w as Text).data)
           .toList();
-      expect(tabs.take(2), ['Imports', 'Bookmarks']);
+      expect(tabs.take(2), ['Pending import', 'Bookmarks']);
       await t.tap(find.text('Bookmarks'));
       await t.pumpAndSettle();
       expect(find.text('Sapiens'), findsOneWidget);
@@ -220,6 +220,25 @@ void main() {
       final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
       expect(sent['widgetMonochrome'], isTrue);
     });
+  });
+
+  group('playback settings', () {
+    testWidgets(
+      'say what they do when on: going back a few seconds and fading out are on to start with',
+      (t) async {
+        await show(t, ListenSettingsScreen(kit: kit));
+        SwitchListTile row(String words) => t.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, words),
+        );
+        const rewind = 'Go back a few seconds when playing again';
+        expect(row(rewind).value, isTrue);
+        expect(row('Fade out before the sleep timer stops').value, isTrue);
+        await t.tap(find.text(rewind));
+        await t.pumpAndSettle();
+        expect(row(rewind).value, isFalse);
+        expect(kit.prefs.disableAutoRewind, isTrue);
+      },
+    );
   });
 
   group('bookmark settings', () {
