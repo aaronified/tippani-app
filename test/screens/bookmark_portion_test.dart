@@ -431,17 +431,30 @@ void main() {
   });
 
   group('the bookmarks list', () {
-    testWidgets('a clip that knows its place opens the portion screen', (
-      t,
-    ) async {
-      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
-        row(),
-      ]);
-      expect(find.text('Choose the portion, then add it'), findsOneWidget);
-      await t.tap(find.text('Sapiens'));
-      await t.pumpAndSettle();
-      expect(find.byType(BookmarkPortionScreen), findsOneWidget);
-    });
+    testWidgets(
+      'a clip that knows its place says, in the accent, to choose its portion, and that line opens the portion screen',
+      (t) async {
+        await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+          row(),
+        ]);
+        final line = find.text('Choose the portion, then add it');
+        expect(line, findsOneWidget);
+        // drawn as the press it is, in the accent, not as one more grey line of status
+        expect(
+          t
+              .widget<RichText>(
+                find.descendant(of: line, matching: find.byType(RichText)),
+              )
+              .text
+              .style
+              ?.color,
+          Theme.of(t.element(line)).colorScheme.primary,
+        );
+        await t.tap(line);
+        await t.pumpAndSettle();
+        expect(find.byType(BookmarkPortionScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('an old row has no portion line and opens to be added whole', (
       t,
