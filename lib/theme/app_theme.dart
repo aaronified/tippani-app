@@ -125,6 +125,9 @@ ThemeData buildTheme(
       // and dark on any card.
       fillColor: scheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      // a field's help and its error are sentences: they wrap, where one line would cut them to "if you want to…"
+      helperMaxLines: 4,
+      errorMaxLines: 4,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,

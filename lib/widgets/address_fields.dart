@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import '../settings/address_parts.dart';
 import '../theme/app_theme.dart' show flushTextButton;
+import 'field_pair.dart';
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
 /// has always sent ([address]), and takes one apart again ([fill]), so a saved connection shows in the new form and a whole
@@ -162,55 +163,45 @@ class _AddressFieldsState extends State<AddressFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('address-host'),
-                controller: _c.host,
-                focusNode: _hostFocus,
-                enabled: widget.enabled,
-                keyboardType: TextInputType.url,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                enableSuggestions: false,
-                textInputAction: TextInputAction.next,
-                onChanged: _hostTyped,
-                onSubmitted: (_) => _tidy(),
-                decoration: InputDecoration(
-                  labelText: context.tr('app.address.host'),
-                  hintText: context.tr('app.address.host_hint'),
-                  errorText: hostBad
-                      ? context.tr('app.address.bad_host')
-                      : null,
-                  errorMaxLines: 3,
-                ),
-              ),
+        FieldPair(
+          endWidth: 128,
+          startLabel: context.tr('app.address.host'),
+          endLabel: context.tr('app.address.port'),
+          start: TextField(
+            key: const Key('address-host'),
+            controller: _c.host,
+            focusNode: _hostFocus,
+            enabled: widget.enabled,
+            keyboardType: TextInputType.url,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.next,
+            onChanged: _hostTyped,
+            onSubmitted: (_) => _tidy(),
+            decoration: InputDecoration(
+              labelText: context.tr('app.address.host'),
+              hintText: context.tr('app.address.host_hint'),
+              errorText: hostBad ? context.tr('app.address.bad_host') : null,
+              errorMaxLines: 3,
             ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 128,
-              child: TextField(
-                key: const Key('address-port'),
-                controller: _c.port,
-                enabled: widget.enabled,
-                keyboardType: TextInputType.number,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                enableSuggestions: false,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.address.port'),
-                  errorText: portBad
-                      ? context.tr('app.address.bad_port')
-                      : null,
-                  errorMaxLines: 3,
-                ),
-              ),
+          ),
+          end: TextField(
+            key: const Key('address-port'),
+            controller: _c.port,
+            enabled: widget.enabled,
+            keyboardType: TextInputType.number,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            enableSuggestions: false,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: context.tr('app.address.port'),
+              errorText: portBad ? context.tr('app.address.bad_port') : null,
+              errorMaxLines: 3,
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 4),
         Text(

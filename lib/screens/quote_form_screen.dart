@@ -21,6 +21,7 @@ import 'work_form_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/field_pair.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -436,27 +437,22 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       options: () => _speakerHints,
     ),
     const SizedBox(height: 12),
-    Row(
-      children: [
-        Expanded(
-          child: ComboField(
-            controller: _chapter,
-            labelText: context.tr('app.quote_form.chapter'),
-            textCapitalization: TextCapitalization.sentences,
-            options: () => _chapterHints,
-          ),
+    FieldPair(
+      startLabel: context.tr('app.quote_form.chapter'),
+      endLabel: context.tr('app.quote_form.page_or_position'),
+      start: ComboField(
+        controller: _chapter,
+        labelText: context.tr('app.quote_form.chapter'),
+        textCapitalization: TextCapitalization.sentences,
+        options: () => _chapterHints,
+      ),
+      end: TextField(
+        controller: _location,
+        textCapitalization: TextCapitalization.none,
+        decoration: InputDecoration(
+          labelText: context.tr('app.quote_form.page_or_position'),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-            controller: _location,
-            textCapitalization: TextCapitalization.none,
-            decoration: InputDecoration(
-              labelText: context.tr('app.quote_form.page_or_position'),
-            ),
-          ),
-        ),
-      ],
+      ),
     ),
     const SizedBox(height: 12),
   ];
