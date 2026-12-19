@@ -46,9 +46,9 @@ class CaptureScreen extends StatefulWidget {
 
 /// The languages whose data is bundled with the app, as Tesseract names them.
 final captureLanguages = {
-  'eng': 'English',
-  'hin': 'Hindi',
-  'eng+hin': tx('app.capture.english_and_hindi'),
+  'eng': 'app.capture.english',
+  'hin': 'app.capture.hindi',
+  'eng+hin': 'app.capture.english_and_hindi',
 };
 
 class _CaptureScreenState extends State<CaptureScreen> {
@@ -157,7 +157,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
               items: [
                 for (final e in captureLanguages.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(context.tr(e.value)),
+                  ),
               ],
               onChanged: _busy
                   ? null

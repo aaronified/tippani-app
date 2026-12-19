@@ -36,7 +36,7 @@ import '../theme/top_bar.dart';
 
 /// How the works are ordered.
 enum WorkSort {
-  title('Title'),
+  title('common.field.title.label'),
   creator('app.works_view.author_or_maker'),
   yearNewest('app.works_view.year_newest_first'),
   yearOldest('app.works_view.year_oldest_first'),
@@ -51,12 +51,12 @@ enum WorkSort {
 enum WorkGroup {
   none('app.works_view.no_grouping'),
   creator('app.works_view.author_or_maker'),
-  decade('Decade'),
-  era('Era'),
-  series('Series'),
+  decade('library.group.decade.label'),
+  era('app.filters.facet_era'),
+  series('common.field.series.label'),
   status('app.works_view.where_i_am_with_it'),
-  genre('Genre'),
-  language('Language');
+  genre('library.group.genre.label'),
+  language('common.field.language.label');
 
   const WorkGroup(this.label);
   final String label;
@@ -64,12 +64,12 @@ enum WorkGroup {
 
 /// Which works to keep, by where the reader is with them.
 enum WorkShelfFilter {
-  all('All'),
+  all('search.scope.all.label'),
   inProgress('app.works_view.in_progress'),
   notStarted('app.shelf.not_started'),
-  paused('Paused'),
-  finished('Finished'),
-  abandoned('Abandoned');
+  paused('common.shelf.paused.book.label'),
+  finished('common.field.finished.label'),
+  abandoned('common.shelf.abandoned.book.label');
 
   const WorkShelfFilter(this.label);
   final String label;
@@ -276,9 +276,13 @@ class WorksView extends StatefulWidget {
     this.onAddToSeries,
     this.onMergeSeries,
     this.underButton = false,
+    this.noun = ShelfNoun.works,
   });
 
   final List<Work> works;
+
+  /// What the shelf calls its works where it counts them.
+  final ShelfNoun noun;
 
   /// Whether the page shows a floating add button over the foot of the list: the last row and the letter rail then
   /// stop above it ([PageFoot]).
@@ -620,6 +624,7 @@ class _WorksViewState extends State<WorksView> {
           filters: _filters,
           catalogue: _catalogue,
           onChanged: _setFilters,
+          noun: widget.noun,
         )
       : showWorkFilterDropdown(
           anchor,
@@ -629,6 +634,7 @@ class _WorksViewState extends State<WorksView> {
           catalogue: _catalogue,
           onChanged: _setFilters,
           facet: facet,
+          noun: widget.noun,
         );
 
   String _heading(String key) {
@@ -855,6 +861,7 @@ class _WorksViewState extends State<WorksView> {
             shown: shelf.kept,
             total: widget.works.length,
             onChanged: _setFilters,
+            noun: widget.noun,
           ),
         ],
       ),
@@ -884,7 +891,7 @@ class _WorksViewState extends State<WorksView> {
               spacing: 8,
               children: [
                 Text(
-                  context.tr('app.filters.nothing_matches'),
+                  widget.noun.nothingMatches,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium,
                 ),

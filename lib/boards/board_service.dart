@@ -26,12 +26,12 @@ class StarterOffer {
 }
 
 /// The kinds of board the server knows, with the words for each.
-final boardKinds = <(String, String)>[
+List<(String, String)> get boardKinds => <(String, String)>[
   ('plain', tx('share.format.plaintext.name')),
   ('proverb', tx('quotes.board.kind.proverb.label')),
   ('speech', tx('quotes.starter.speeches.name')),
-  ('letter', 'Letters'),
-  ('essay', 'Essays'),
+  ('letter', tx('app.board_service.letters')),
+  ('essay', tx('app.board_service.essays')),
 ];
 
 String boardKindLabel(String kind) =>
@@ -75,7 +75,7 @@ class ServerBoards implements BoardService {
 
   Future<T> _call<T>(Future<T> Function(ApiClient c) run) async {
     if (!available) {
-      throw const BoardException('This phone is not paired with a server.');
+      throw BoardException(tx('app.anthologies.not_paired'));
     }
     try {
       return await _controller.withClient(run) as T;
@@ -97,7 +97,9 @@ class ServerBoards implements BoardService {
           'app.board_service.the_server_asks_you_to_wait',
         ),
         ApiFailure.server || ApiFailure.badResponse =>
-          e.detail.isNotEmpty ? e.detail : 'The server could not do that.',
+          e.detail.isNotEmpty
+              ? e.detail
+              : tx('app.admin_service.could_not_do_that'),
       });
     }
   }
@@ -122,9 +124,7 @@ class ServerBoards implements BoardService {
   ) async {
     final id = board.serverId;
     if (id == null) {
-      throw const BoardException(
-        'This board is not on the server yet. Sync, then try again.',
-      );
+      throw BoardException(tx('app.board_service.not_on_server_yet'));
     }
     final row = await _call((c) async {
       final got = await c.getJson('/boards');
@@ -135,7 +135,7 @@ class ServerBoards implements BoardService {
             if (x is Map && x['id'] == id) Map<String, Object?>.from(x),
       ];
       if (mine.isEmpty) {
-        throw const BoardException('The server does not have this board.');
+        throw BoardException(tx('app.board_service.no_such_board'));
       }
       final next = {...mine.first, ...change(mine.first)};
       await c.putJson('/boards/$id', {
@@ -158,16 +158,14 @@ class ServerBoards implements BoardService {
   Future<void> setImage(Board board, Uint8List bytes, String fileName) async {
     final id = board.serverId;
     if (id == null) {
-      throw const BoardException(
-        'This board is not on the server yet. Sync, then try again.',
-      );
+      throw BoardException(tx('app.board_service.not_on_server_yet'));
     }
     final r = await _call(
       (c) => c.postFile('/boards/$id/cover', 'file', bytes, fileName),
     );
     final name = r is Map ? (r['image_path'] ?? r['path']) : null;
     if (name is! String || name.isEmpty) {
-      throw const BoardException('The server did not keep the picture.');
+      throw BoardException(tx('app.board_service.picture_not_kept'));
     }
     final hash =
         board.syncedHash ?? fingerprint(boardFields(board.name, board.color));
@@ -200,9 +198,7 @@ class ServerBoards implements BoardService {
   Future<int> addStarters(Board board, String language) async {
     final id = board.serverId;
     if (id == null) {
-      throw const BoardException(
-        'This board is not on the server yet. Sync, then try again.',
-      );
+      throw BoardException(tx('app.board_service.not_on_server_yet'));
     }
     final r = await _call(
       (c) => c.postJson('/quotes/starters', {

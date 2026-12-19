@@ -146,8 +146,9 @@ final _cases = <_Case>[
         r.server.extra = (req, path) async =>
             path == '/stats' ? r.server.json(_statsBody(words)) : null,
     (r) => StatsScreen(tools: PairedServerTools(r.controller)),
-    '4111',
-    '4222',
+    // under a thousand, so the screen writes them as they are sent (a count of thousands takes a comma)
+    '411',
+    '422',
     '/quotes/touch',
   ),
   _Case(
@@ -696,20 +697,20 @@ void main() {
         if (path != '/stats') return null;
         final mine = ++asks;
         if (mine == 1) await first.future; // the screen's own read, slow
-        return r.server.json(_statsBody(mine == 1 ? '4333' : '4222'));
+        return r.server.json(_statsBody(mine == 1 ? '433' : '422'));
       };
       await tester.pumpWidget(_framed(r, c.open(r)));
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining('4111'), findsWidgets);
+      expect(find.textContaining('411'), findsWidgets);
       // the reader pulls down: a second, quick read starts and lands
       await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
       await _answered(tester);
-      expect(find.textContaining('4222'), findsWidgets);
+      expect(find.textContaining('422'), findsWidgets);
       // and now the first, slow one lands
       await _release(tester, first);
-      expect(find.textContaining('4333'), findsNothing);
-      expect(find.textContaining('4222'), findsWidgets);
+      expect(find.textContaining('433'), findsNothing);
+      expect(find.textContaining('422'), findsWidgets);
     });
 
     testWidgets(

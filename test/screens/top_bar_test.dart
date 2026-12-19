@@ -83,7 +83,7 @@ void main() {
 
   /// The foot of the shelf's floating top: its search field.
   double barFoot(WidgetTester t) =>
-      t.getRect(find.text('Search titles and creators')).bottom;
+      t.getRect(find.text('Title or creator')).bottom;
 
   testWidgets(
     'the shelf at rest: the first book starts below the search, not under it',

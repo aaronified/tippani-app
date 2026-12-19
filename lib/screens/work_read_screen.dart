@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../text/text_direction.dart';
 import '../theme/app_theme.dart';
 import '../share/share_subject.dart';
 import 'share_screen.dart' show openShare;
@@ -62,7 +63,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
             ? q.language
             : widget.work.language;
         if (!await _speaker.speak(q.text, language)) {
-          problem = 'This phone has no voice for "$language".';
+          problem = tx('app.quote.no_voice_for', {'language': language});
           break;
         }
       }
@@ -178,7 +179,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                         if (g.name.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 16, bottom: 8),
-                            child: Text(
+                            child: LibraryText(
                               g.name,
                               style: theme.textTheme.titleLarge,
                             ),
@@ -189,8 +190,11 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SelectableText(
-                                  '“${q.text.trim()}”',
+                                LibraryText(
+                                  q.text.trim(),
+                                  language: q.language,
+                                  quoted: true,
+                                  selectable: true,
                                   style: quoteStyle(
                                     context,
                                     size: _size,
@@ -211,8 +215,9 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                                   ),
                                 if (_translations &&
                                     q.translation.trim().isNotEmpty)
-                                  SelectableText(
+                                  LibraryText(
                                     q.translation.trim(),
+                                    selectable: true,
                                     style: quoteStyle(
                                       context,
                                       size: _size * 0.9,
@@ -222,8 +227,9 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                                     ),
                                   ),
                                 if (_notes && q.note.trim().isNotEmpty)
-                                  SelectableText(
+                                  LibraryText(
                                     q.note.trim(),
+                                    selectable: true,
                                     style: TextStyle(
                                       fontSize: _size * 0.85,
                                       color: scheme.primary,

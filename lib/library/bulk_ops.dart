@@ -293,9 +293,7 @@ class BulkOps {
     return BulkResult(
       merged,
       skipped: left,
-      note: left > 0
-          ? 'Only works of the same kind are merged (books with books, films and shows together).'
-          : '',
+      note: left > 0 ? tx('app.bulk_ops.same_kind_only') : '',
     );
   });
 }

@@ -7,6 +7,7 @@ import 'package:tippani/api/api_client.dart';
 import 'package:tippani/app.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/tabler.dart';
 
@@ -77,6 +78,34 @@ void main() {
       expect(asked.toString(), 'https://192.168.1.20:8124/api/capabilities');
       expect(c.serverUrl, 'https://192.168.1.20:8124');
       expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'in Bengali, the line under the server says connected, and its version, in Bengali',
+    (tester) async {
+      final c = await controllerAnswering((r) async => caps());
+      final l = L10n(deviceLanguage: 'en');
+      Tr.current = l;
+      addTearDown(() => Tr.current = null);
+      await tester.pumpWidget(
+        TippaniApp(
+          controller: c,
+          harness: Harness.fake(_store, controller: c, l10n: l),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openConnect(tester);
+      await enterAndCheck(tester, '192.168.1.20:8124');
+      expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+      // the bundled Bengali is read from the assets, which is real input and output
+      await tester.runAsync(() async {
+        l.use('bn');
+        await l.loaded;
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('যুক্ত (সংস্করণ 3.6.2)।'), findsOneWidget);
+      expect(find.textContaining('Connected'), findsNothing);
     },
   );
 

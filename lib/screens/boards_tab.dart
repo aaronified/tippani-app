@@ -162,11 +162,11 @@ class _BoardsTabState extends State<BoardsTab> {
       if (n > 0) {
         return IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: n == 1 ? '1 sync conflict' : '$n sync conflicts',
+          tooltip: trn('app.count.sync_conflicts', n),
           icon: Badge(
             backgroundColor: dangerColor(context),
             textColor: Theme.of(context).colorScheme.onError,
-            label: Text('$n'),
+            label: Text(countText(n)),
             child: const Icon(Ti.refreshAlert),
           ),
           onPressed: () => Navigator.of(context).push(

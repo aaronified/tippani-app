@@ -287,7 +287,13 @@ class SettingsScreen extends StatelessWidget {
       leading: problem
           ? Icon(Ti.alertTriangle, color: red)
           : const Icon(Ti.server),
-      title: Text(url == null ? 'Connect to your server' : 'Server'),
+      title: Text(
+        context.tr(
+          url == null
+              ? 'app.home.connect_to_your_server'
+              : 'app.settings.server',
+        ),
+      ),
       subtitle: url == null
           ? Text(context.tr('app.home.not_connected_to_a_server_yet'))
           : Text.rich(
@@ -428,7 +434,7 @@ class SettingsScreen extends StatelessWidget {
                             ? context.tr('app.settings.automatic_up_to_date')
                             : context.tr('app.settings.automatic_sync_is_off'))
                       : (auto.enabled
-                            ? 'Automatic'
+                            ? context.tr('app.settings.automatic')
                             : context.tr('app.settings.automatic_sync_is_off')),
                 ),
                 trailing: const Icon(Ti.chevronRight),
@@ -444,9 +450,7 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: Text(
                   n == 0
                       ? context.tr('app.settings.nothing_to_settle')
-                      : n == 1
-                      ? '1 waiting for you'
-                      : '$n waiting for you',
+                      : trn('app.settings.waiting_for_you', n),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -455,7 +459,7 @@ class SettingsScreen extends StatelessWidget {
                       Badge(
                         backgroundColor: dangerColor(context),
                         textColor: Theme.of(context).colorScheme.onError,
-                        label: Text('$n'),
+                        label: Text(countText(n)),
                       ),
                     const SizedBox(width: 8),
                     const Icon(Ti.chevronRight),

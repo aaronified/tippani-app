@@ -61,7 +61,7 @@ class AdminScreen extends StatelessWidget {
           children: [
             row(
               Ti.users,
-              'Users',
+              context.tr('app.admin.users'),
               context.tr('app.admin.add_a_reader_make_an_admin'),
               () => AdminUsersScreen(service: service, myName: myName),
             ),

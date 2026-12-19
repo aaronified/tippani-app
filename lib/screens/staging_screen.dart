@@ -19,6 +19,7 @@ import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -42,8 +43,9 @@ String sourceName(String source) {
     'kindle_clippings' => tx('import.source.kindle-clippings.title'),
     'readest_json' => 'Readest',
     'kindle_notebook' => tx('import.source.kindle-notebook.title'),
-    'imdb' => 'IMDb quotes',
-    _ => source.isEmpty ? 'Import' : source.replaceAll('_', ' '),
+    'imdb' => tx('app.staging.imdb_quotes'),
+    _ =>
+      source.isEmpty ? tx('app.staging.import') : source.replaceAll('_', ' '),
   };
 }
 
@@ -239,13 +241,12 @@ class _StagingScreenState extends State<StagingScreen> {
         return;
       }
       final parts = [
-        if (out.added > 0) '${out.added} added',
-        if (out.enriched > 0) '${out.enriched} enriched',
-        if (out.relinked > 0)
-          '${out.relinked} matched to a quote you already have',
-        if (out.skipped > 0) '${out.skipped} skipped',
+        if (out.added > 0) tx('app.staging.n_added', {'n': out.added}),
+        if (out.enriched > 0) tx('app.staging.n_enriched', {'n': out.enriched}),
+        if (out.relinked > 0) tx('app.staging.n_matched', {'n': out.relinked}),
+        if (out.skipped > 0) tx('app.staging.n_skipped', {'n': out.skipped}),
       ];
-      _say(parts.isEmpty ? 'Approved.' : parts.join(' · '));
+      _say(parts.isEmpty ? tx('app.staging.approved') : parts.join(' · '));
       await widget.onApproved?.call();
     });
   }
@@ -271,7 +272,7 @@ class _StagingScreenState extends State<StagingScreen> {
     String said,
   ) async => _enqueue(() async {
     final n = await widget.service.edit(sel, change);
-    if (mounted) _say('$said ($n)');
+    if (mounted) _say(tx('app.staging.said_n', {'said': said, 'n': n}));
   });
 
   Future<void> _move(StagedSelector sel) async {
@@ -296,7 +297,7 @@ class _StagingScreenState extends State<StagingScreen> {
       } else if (choice is StagedWork) {
         await widget.service.move(sel, mergeInto: choice.id);
       }
-      if (mounted) _say('Moved');
+      if (mounted) _say(tx('app.staging.moved'));
     });
   }
 
@@ -321,9 +322,9 @@ class _StagingScreenState extends State<StagingScreen> {
           StagedSelector.quotes([q.id]),
           r.edit,
         );
-        if (mounted) _say('Saved ($n)');
+        if (mounted) _say(tx('app.staging.saved_n', {'n': n}));
       } else if (mounted) {
-        _say('Saved');
+        _say(tx('app.staging.saved'));
       }
     });
   }
@@ -335,7 +336,7 @@ class _StagingScreenState extends State<StagingScreen> {
       showDragHandle: true,
       builder: (context) => _FieldsSheet(count: n),
     );
-    if (r != null) await _edit(sel, r, 'Edited');
+    if (r != null) await _edit(sel, r, tx('app.staging.edited'));
   }
 
   Future<void> _shift(StagedSelector sel, int n) async {
@@ -345,7 +346,7 @@ class _StagingScreenState extends State<StagingScreen> {
       showDragHandle: true,
       builder: (context) => _ShiftSheet(count: n),
     );
-    if (r != null) await _edit(sel, r, 'Shifted');
+    if (r != null) await _edit(sel, r, tx('app.staging.shifted'));
   }
 
   @override
@@ -507,9 +508,7 @@ class _StagingScreenState extends State<StagingScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      pending == 1
-                          ? '1 quote waiting'
-                          : '$pending quotes waiting',
+                      trn('app.staging.quotes_waiting', pending),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -592,7 +591,7 @@ class _StagingScreenState extends State<StagingScreen> {
                 StagedEdit(favorite: on),
                 on
                     ? context.tr('quiz.card.favourite.on.label')
-                    : 'Un-favourited',
+                    : context.tr('app.staging.unfavourited'),
               ),
               onFields: () => _bulkFields(_selection, _picked.length),
               onShift: () => _shift(_selection, _picked.length),
@@ -666,14 +665,14 @@ class _GroupCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        LibraryText(
                           standalone
                               ? context.tr('app.staging.quotes_of_their_own')
                               : work.title,
                           style: theme.textTheme.titleMedium,
                         ),
                         if (who.isNotEmpty)
-                          Text(
+                          LibraryText(
                             who,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -813,7 +812,7 @@ class _QuoteRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    LibraryText(
                       quote.text,
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
@@ -836,7 +835,7 @@ class _QuoteRow extends StatelessWidget {
                     if (quote.translation.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(
+                        child: LibraryText(
                           quote.translation,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

@@ -15,20 +15,20 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
 String workKindLabel(WorkKind k) => switch (k) {
-  WorkKind.book => 'Book',
-  WorkKind.film => 'Film',
-  WorkKind.show => 'Show',
-  WorkKind.game => 'Game',
-  WorkKind.other => 'Other',
+  WorkKind.book => tx('vocab.kind.book.label'),
+  WorkKind.film => tx('vocab.kind.movie.label'),
+  WorkKind.show => tx('vocab.kind.show.label'),
+  WorkKind.game => tx('vocab.kind.game.label'),
+  WorkKind.other => tx('vocab.quote-kind.other.label'),
 };
 
 /// What the creator of a kind of work is called: whoever the reader would name.
 String creatorLabel(WorkKind k) => switch (k) {
-  WorkKind.book => 'Author',
-  WorkKind.film => 'Director',
-  WorkKind.show => 'Creator',
-  WorkKind.game => 'Studio',
-  WorkKind.other => 'Creator',
+  WorkKind.book => tx('common.field.author.label'),
+  WorkKind.film => tx('common.field.director.label'),
+  WorkKind.show => tx('common.field.creator.label'),
+  WorkKind.game => tx('common.field.studio.label'),
+  WorkKind.other => tx('common.field.creator.label'),
 };
 
 /// Adds a work, or changes one. Pops the saved [Work].

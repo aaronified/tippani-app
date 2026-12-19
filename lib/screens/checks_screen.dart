@@ -111,7 +111,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
     final kit = ListenScope.of(context)?.kit;
     final tabs = <(Widget, Widget)>[
       (
-        _tab(context.tr('checks.tab.imports.label'), _pending),
+        _tab(context.tr('staging.title'), _pending),
         ImportsTab(
           imports: widget.imports,
           library: widget.library,
@@ -138,7 +138,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
           StrayMarksTab(service: checks, onChanged: _pull),
         ),
         (
-          _tab('Corrections', _counts.corrections),
+          _tab(context.tr('app.checks.corrections'), _counts.corrections),
           CorrectionsTab(service: checks, onChanged: _pull),
         ),
         (
@@ -308,9 +308,7 @@ class _ImportsTabState extends State<ImportsTab> {
             child: ListTile(
               leading: Icon(Ti.inbox, color: scheme.onPrimaryContainer),
               title: Text(
-                pending == 1
-                    ? '1 imported quote is waiting for you to okay it'
-                    : '$pending imported quotes are waiting for you to okay them',
+                trn('app.dashboard.imports_waiting', pending),
                 style: TextStyle(color: scheme.onPrimaryContainer),
               ),
               trailing: FilledButton(
@@ -356,7 +354,7 @@ class _ImportsTabState extends State<ImportsTab> {
           _Panel(
             icon: Ti.fileText,
             title: context.tr('app.checks.import_markdown_into_this_phone'),
-            body: 'A file in the form the app exports (a "---" block naming each book or film, then its quotes). It goes straight into the library on this phone, and a book or quote you already have is left as it is.',
+            body: context.tr('app.checks.markdown_panel_body'),
             action: OutlinedButton.icon(
               onPressed: _busy == null ? _chooseLocalFile : null,
               icon: const Icon(Ti.fileImport),

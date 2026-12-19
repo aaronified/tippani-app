@@ -22,42 +22,43 @@ void _say(BuildContext context, String text) {
 /// What a field of a work is called in words.
 String fieldName(String f) =>
     {
-      'title': 'Title',
-      'author': 'Author',
-      'director': 'Director',
-      'translator': 'Translator',
-      'editor': 'Editor',
+      'title': tx('common.field.title.label'),
+      'author': tx('common.field.author.label'),
+      'director': tx('common.field.director.label'),
+      'translator': tx('common.field.translator.label'),
+      'editor': tx('common.field.editor.label'),
       'isbn': 'ISBN',
-      'description': 'Synopsis',
-      'published_year': 'Year',
-      'release_year': 'Year',
-      'genres': 'Genres',
-      'series': 'Series',
+      'description': tx('common.field.description.label'),
+      'published_year': tx('common.field.year.label'),
+      'release_year': tx('common.field.year.label'),
+      'genres': tx('common.field.genres.label'),
+      'series': tx('common.field.series.label'),
       'series_index': tx('app.metadata_tools.place_in_the_series'),
-      'cover': 'Cover',
-      'poster': 'Poster',
-      'cast': 'Cast',
-      'links': 'Links',
-      'portrait': 'Portrait',
-      'bio': 'About',
-      'born': 'Born',
-      'died': 'Died',
+      'cover': tx('common.field.cover.label'),
+      'poster': tx('common.field.poster.label'),
+      'cast': tx('app.metadata_tools.field_cast'),
+      'links': tx('common.field.links.label'),
+      'portrait': tx('app.metadata_tools.field_portrait'),
+      'bio': tx('app.metadata_tools.field_about'),
+      'born': tx('app.metadata_tools.field_born'),
+      'died': tx('app.metadata_tools.field_died'),
       'identity': tx('app.metadata_tools.source_link'),
-      'language': 'Language',
-      'publisher': 'Publisher',
-      'pages': 'Pages',
+      'language': tx('common.field.language.label'),
+      'publisher': tx('common.field.publisher.label'),
+      'pages': tx('common.field.pages.label'),
     }[f] ??
     f.replaceAll('_', ' ');
 
 /// A field's value in words: a list joined, nothing as "(empty)", a list of records as a count.
 String valueText(Object? v) {
-  if (v == null) return '(empty)';
-  if (v is String) return v.trim().isEmpty ? '(empty)' : v.trim();
-  if (v is num) return v == 0 ? '(empty)' : '$v';
+  final empty = tx('app.metadata_tools.empty');
+  if (v == null) return empty;
+  if (v is String) return v.trim().isEmpty ? empty : v.trim();
+  if (v is num) return v == 0 ? empty : '$v';
   if (v is List) {
-    if (v.isEmpty) return '(empty)';
+    if (v.isEmpty) return empty;
     if (v.every((x) => x is String || x is num)) return v.join(', ');
-    return '${v.length} entries';
+    return trn('app.metadata_tools.entries', v.length);
   }
   return '$v';
 }
@@ -516,7 +517,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 if (v == 'fill') {
                   _job(
                     widget.service.fillAll,
-                    'The server is filling in what it can. You can follow it in Jobs (admins).',
+                    tx('app.metadata_tools.filling_in'),
                   );
                 } else if (v == 'covers') {
                   _job(
@@ -567,7 +568,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     tabs: [
                       Tab(
                         text: works == null
-                            ? 'Gaps'
+                            ? context.tr('app.metadata_tools.gaps')
                             : context.tr('app.metadata_tools.gaps_n', {
                                 'n': works
                                     .where((w) => w.gaps.isNotEmpty)
@@ -576,7 +577,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                       ),
                       Tab(
                         text: _dups == null
-                            ? 'Twice'
+                            ? context.tr('app.metadata_tools.saved_twice')
                             : context.tr('app.metadata_tools.saved_twice_n', {
                                 'n': _dups!.length,
                               }),
@@ -708,8 +709,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
       _say(
         context,
         [
-          '$ok ${ok == 1 ? 'work' : 'works'} updated.',
-          if (bad.isNotEmpty) '${bad.length} could not be: ${bad.first.error}',
+          trn('app.metadata_tools.works_updated', ok),
+          if (bad.isNotEmpty)
+            context.tr('app.metadata_tools.n_could_not_be', {
+              'n': bad.length,
+              'why': bad.first.error,
+            }),
           if (notes.isNotEmpty) notes.first.note,
         ].join(' '),
       );
@@ -822,7 +827,11 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             : const Icon(Ti.check),
-        label: Text(_count == 0 ? 'Nothing ticked' : 'Apply $_count'),
+        label: Text(
+          _count == 0
+              ? context.tr('app.metadata_tools.nothing_ticked')
+              : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+        ),
       ),
     );
   }

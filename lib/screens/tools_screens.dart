@@ -9,16 +9,20 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../text/text_direction.dart';
 
 export 'stats_screen.dart';
 
 String _kindWords(String kind) => switch (kind) {
   'annotation' => tx('app.checks_tabs.book_quote'),
   'dialogue' => tx('app.checks_tabs.film_or_show_quote'),
-  'quote' || 'utterance' => 'Quote',
-  'book' => 'Book',
+  'quote' || 'utterance' => tx('common.field.quote.label'),
+  'book' => tx('vocab.kind.book.label'),
   'movie' => tx('bin.kind.movie.label'),
-  _ => kind.isEmpty ? 'Item' : '${kind[0].toUpperCase()}${kind.substring(1)}',
+  _ =>
+    kind.isEmpty
+        ? tx('app.tools.item')
+        : '${kind[0].toUpperCase()}${kind.substring(1)}',
 };
 
 /// The server's bin: what was deleted lately and can still be brought back. Needs a paired server.
@@ -161,7 +165,7 @@ class _BinScreenState extends State<BinScreen> {
                           ),
                           child: SurfaceCard(
                             child: ListTile(
-                              title: Text(
+                              title: LibraryText(
                                 e.label.isEmpty ? _kindWords(e.kind) : e.label,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,

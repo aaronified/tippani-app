@@ -1,4 +1,5 @@
 import 'models.dart';
+import '../text/text_direction.dart';
 
 /// Who and what a quote is from, on one line: "Thoreau, Walden (Henry David Thoreau), Economy, p. 8". Parts
 /// that are empty are left out, and nothing is invented for them.
@@ -19,10 +20,16 @@ String quoteAttribution(Quote q, Work? w) {
 String quoteShareText(Quote q, Work? w) {
   final from = quoteAttribution(q, w);
   return [
-    '“${q.text.trim()}”',
+    _quoted(q),
     if (q.translation.trim().isNotEmpty) q.translation.trim(),
     if (from.isNotEmpty) '— $from',
   ].join('\n');
+}
+
+/// A quote's words between quotation marks that face the way the words read.
+String _quoted(Quote q) {
+  final words = q.text.trim();
+  return inQuoteMarks(words, textDirectionOf(words, language: q.language));
 }
 
 /// A whole work as plain text to read or send: its title line, then each chapter's quotes in reading order.
@@ -44,7 +51,7 @@ String workShareText(
       chapter = c;
       if (chapters && c.isNotEmpty) out.write('\n\n$c');
     }
-    out.write('\n\n“${q.text.trim()}”');
+    out.write('\n\n${_quoted(q)}');
     if (locations && q.location.trim().isNotEmpty) {
       out.write(' (${q.location.trim()})');
     }

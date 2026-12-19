@@ -10,6 +10,7 @@ import '../theme/tabler.dart';
 import 'library_widgets.dart' show EmptyState;
 import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
+import '../text/text_direction.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -902,10 +903,10 @@ class _RemovedScreenState extends State<RemovedScreen> {
                     for (final p in all)
                       SurfaceCard(
                         child: ListTile(
-                          title: Text(
-                            context.tr('app.anthologies.trim', {
-                              'trim': p.quote.trim(),
-                            }),
+                          title: LibraryText(
+                            p.quote.trim(),
+                            marks: (t) =>
+                                context.tr('app.anthologies.trim', {'trim': t}),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1158,10 +1159,10 @@ class _FillScreenState extends State<FillScreen> {
                 for (final e in _preview!.items.take(5))
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      context.tr('app.anthologies.trim', {
-                        'trim': e.quote.trim(),
-                      }),
+                    child: LibraryText(
+                      e.quote.trim(),
+                      marks: (t) =>
+                          context.tr('app.anthologies.trim', {'trim': t}),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

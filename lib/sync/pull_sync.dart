@@ -1628,8 +1628,8 @@ class PullSync {
     return true;
   }
 
-  static final _labels = {
-    'text': 'Words',
+  static Map<String, String> get _labels => {
+    'text': tx('app.pull_sync.words'),
     'translation': tx('common.field.translation.label'),
     'language': tx('common.field.language.label'),
     'speaker': tx('common.field.speaker.label'),
@@ -1666,7 +1666,7 @@ class PullSync {
     try {
       if (c.isWork) {
         final w = await _store.work(c.localId);
-        if (w == null) return 'That work is no longer on this phone.';
+        if (w == null) return tx('app.pull_sync.work_gone');
         if (side == ConflictSide.server) {
           await _applyWork(w, c.serverFields, fingerprint(c.serverFields));
           return null;
@@ -1677,7 +1677,7 @@ class PullSync {
         return null;
       }
       final q = await _store.quote(c.localId);
-      if (q == null) return 'That quote is no longer on this phone.';
+      if (q == null) return tx('app.pull_sync.quote_gone');
       if (side == ConflictSide.server) {
         await _applyQuote(
           q,
@@ -1699,7 +1699,9 @@ class PullSync {
 
   static String _why(_Put p) {
     if (p.gone) return tx('app.pull_sync.the_server_no_longer_has_it');
-    if (p.reason != null) return 'The server refused it: ${p.reason}.';
+    if (p.reason != null) {
+      return tx('app.pull_sync.refused_it', {'reason': p.reason});
+    }
     return switch (p.stopped) {
       ApiFailure.network || ApiFailure.timeout => tx(
         'app.admin_service.the_server_could_not_be_reached',

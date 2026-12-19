@@ -119,7 +119,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('share-material')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(ShareMaterial.office.label));
+    await tester.tap(find.text('Office'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<SharePicture>(find.byType(SharePicture)).material,

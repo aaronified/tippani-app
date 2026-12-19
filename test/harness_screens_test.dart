@@ -156,7 +156,7 @@ void main() {
       (tester) async {
         await open(tester, await rig());
         await goSettings(tester, "What's new");
-        expect(find.text('Unreleased'), findsOneWidget);
+        expect(find.text('Not released yet'), findsOneWidget);
         expect(find.text(appVersion), findsOneWidget);
         expect(find.text('0.0.1'), findsOneWidget);
         expect(

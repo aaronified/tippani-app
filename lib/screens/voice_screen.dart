@@ -19,11 +19,11 @@ class VoiceScreen extends StatefulWidget {
 
 /// Languages offered, as the phone's recogniser names them.
 final voiceLocales = {
-  'en_IN': 'English (India)',
-  'en_US': 'English (US)',
-  'en_GB': 'English (UK)',
-  'hi_IN': 'Hindi',
-  'bn_IN': 'Bengali',
+  'en_IN': 'app.voice.lang_en_in',
+  'en_US': 'app.voice.lang_en_us',
+  'en_GB': 'app.voice.lang_en_gb',
+  'hi_IN': 'app.voice.lang_hi_in',
+  'bn_IN': 'app.voice.lang_bn_in',
 };
 
 class _VoiceScreenState extends State<VoiceScreen> {
@@ -103,7 +103,10 @@ class _VoiceScreenState extends State<VoiceScreen> {
               ),
               items: [
                 for (final e in voiceLocales.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(context.tr(e.value)),
+                  ),
               ],
               onChanged: _listening
                   ? null

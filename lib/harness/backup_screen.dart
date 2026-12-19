@@ -13,8 +13,7 @@ import '../theme/material_surface.dart';
 /// One plain sentence for each reason a file could not be restored. Pure, so the words are tested.
 String backupProblemText(BackupProblem p) => switch (p) {
   BackupProblem.tooBig => tx('app.backup.that_file_is_too_big_to'),
-  BackupProblem.notJson =>
-    'That file is not a Tippani backup (it is not readable as one).',
+  BackupProblem.notJson => tx('app.backup.not_readable'),
   BackupProblem.notOurs => tx('app.backup.that_file_is_not_a_tippani'),
   BackupProblem.tooNew => tx('app.backup.that_backup_was_made_by_a'),
   BackupProblem.noSections => tx(

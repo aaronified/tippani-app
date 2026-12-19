@@ -23,6 +23,7 @@ import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../widgets/field_pair.dart';
+import '../text/text_direction.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -617,14 +618,19 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            TextField(
+            TypedDirection(
               controller: _text,
-              minLines: 3,
-              maxLines: 10,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: context.tr('app.quote_form.the_words'),
-                alignLabelWithHint: true,
+              languageField: _language,
+              builder: (context, direction) => TextField(
+                controller: _text,
+                textDirection: direction,
+                minLines: 3,
+                maxLines: 10,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('app.quote_form.the_words'),
+                  alignLabelWithHint: true,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -717,13 +723,17 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ..._kindFieldWidgets(context)
             else
               ..._workFieldWidgets(context),
-            TextField(
+            TypedDirection(
               controller: _translation,
-              minLines: 1,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.translation.label'),
+              builder: (context, direction) => TextField(
+                controller: _translation,
+                textDirection: direction,
+                minLines: 1,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('common.field.translation.label'),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -734,13 +744,17 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               options: () => _languageHints,
             ),
             const SizedBox(height: 12),
-            TextField(
+            TypedDirection(
               controller: _note,
-              minLines: 1,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: context.tr('identity.field.note'),
+              builder: (context, direction) => TextField(
+                controller: _note,
+                textDirection: direction,
+                minLines: 1,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('identity.field.note'),
+                ),
               ),
             ),
             const SizedBox(height: 12),

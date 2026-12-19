@@ -41,6 +41,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -104,7 +105,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
     setState(() => _speaking = true);
     try {
       final ok = await _speaker.speak(q.text, language);
-      if (!ok && mounted) _say('This phone has no voice for "$language".');
+      if (!ok && mounted) {
+        _say(context.tr('app.quote.no_voice_for', {'language': language}));
+      }
     } on Object {
       if (mounted) _say(context.tr('app.quote.the_quote_could_not_be_read'));
     } finally {
@@ -429,6 +432,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     multiline: true,
                     showLabel: false,
                     quoted: true,
+                    language: q.language,
                     // lighter and smaller than a heading: a long quote has to fit more of itself on the first screen
                     style: quoteStyle(
                       context,
@@ -637,8 +641,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
           DetailCard(
             child: ListTile(
               leading: const Icon(Ti.book2),
-              title: Text(_work!.title),
-              subtitle: Text(_work!.creator),
+              title: LibraryText(_work!.title),
+              subtitle: LibraryText(_work!.creator),
               trailing: const Icon(Ti.chevronRight),
               onTap: _openWork,
             ),

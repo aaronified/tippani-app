@@ -50,51 +50,19 @@ String greetingFor(DateTime now, String? name) {
   return name == null || name.isEmpty ? hello : '$hello, $name';
 }
 
-final _epigraphs = [
-  'A margin is a promise: that there is always room to answer back.',
-  tx('greeting.epigraph.2'),
-  tx('greeting.epigraph.3'),
-  'A quote you cannot find again is a quote you did not keep.',
-  tx('greeting.epigraph.5'),
-  tx('greeting.epigraph.6'),
-  tx('greeting.epigraph.7'),
-  tx('greeting.epigraph.8'),
-  'A commonplace book is a memory you are allowed to lend.',
-  tx('greeting.epigraph.10'),
-];
-
-/// The line for the day: the same all day, a different one tomorrow.
+/// The line for the day: the same all day, a different one tomorrow, in the language the app is in when it is shown.
 String epigraphFor(DateTime now) {
+  const lines = 10; // greeting.epigraph.1 to .10
   final day = now.difference(DateTime(now.year)).inDays;
-  return _epigraphs[day % _epigraphs.length];
+  return tx('greeting.epigraph.${day % lines + 1}');
 }
 
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-final _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-String dateLine(DateTime now) =>
-    '${_weekdays[now.weekday - 1]} ${now.day} ${_months[now.month - 1]}';
+/// The date above the greeting, in the app's language: "Friday 18 December", "শুক্রবার, 18 ডিসেম্বর".
+String dateLine(DateTime now) => tx('app.dashboard.date_line', {
+  'weekday': tx('app.date.weekday.${now.weekday}'),
+  'day': now.day,
+  'month': tx('vocab.month.${now.month}.label'),
+});
 
 /// The quotes saved on this day of the year in an earlier year (by the date the reader noted them).
 List<Quote> onThisDay(List<Quote> all, DateTime now) => [
@@ -464,7 +432,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             _heading(
               context,
               context.tr('app.dashboard.on_this_day'),
-              '$_todayCount',
+              countText(_todayCount),
             ),
             for (final q in today.take(_todayShown)) _quoteTile(q),
           ],
@@ -563,10 +531,12 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: _tile(
                 context,
                 icon: Ti.notebook,
-                big: '$books',
-                label: books == 1
-                    ? context.tr('app.count.book_word.one')
-                    : context.tr('app.count.book_word.other'),
+                big: countText(books),
+                label: context.tr(
+                  books == 1
+                      ? 'app.count.book_word.one'
+                      : 'app.count.book_word.other',
+                ),
                 small: countWords('quote', bookQuotes),
                 onTap: widget.onOpenLibrary,
               ),
@@ -576,9 +546,13 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: _tile(
                 context,
                 icon: Ti.movie,
-                big: '$titles',
-                label: titles == 1 ? 'title' : 'titles',
-                small: '$screenQuotes ${screenQuotes == 1 ? 'line' : 'lines'}',
+                big: countText(titles),
+                label: context.tr(
+                  titles == 1
+                      ? 'app.count.title_word.one'
+                      : 'app.count.title_word.other',
+                ),
+                small: countWords('line', screenQuotes),
                 onTap: widget.onOpenCatalogue,
               ),
             ),
@@ -859,7 +833,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 8),
         Text(
           s != null && s.practiceAnswered > 0
-              ? '${s.practiceGot} of ${s.practiceAnswered} recalled'
+              ? context.tr('app.dashboard.practice_recalled', {
+                  'got': s.practiceGot,
+                  'answered': s.practiceAnswered,
+                })
               : context.tr('app.dashboard.go_through_your_library_as_long'),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -904,10 +881,26 @@ class _DashboardScreenState extends State<DashboardScreen>
     final scheme = theme.colorScheme;
     final st = s.states;
     final parts = <(String, int, Color)>[
-      ('remembered', st.remembered, scheme.primary),
-      ('forgetting', st.forgetting, scheme.tertiary),
-      ('probably forgotten', st.probablyForgotten, scheme.error),
-      ('unseen', st.unseen, scheme.outlineVariant),
+      (
+        context.tr('home.states.help.remembered.label'),
+        st.remembered,
+        scheme.primary,
+      ),
+      (
+        context.tr('home.states.help.forgetting.label'),
+        st.forgetting,
+        scheme.tertiary,
+      ),
+      (
+        context.tr('home.states.help.forgotten.label'),
+        st.probablyForgotten,
+        scheme.error,
+      ),
+      (
+        context.tr('app.dashboard.state_unseen'),
+        st.unseen,
+        scheme.outlineVariant,
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -954,7 +947,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         CircleAvatar(radius: 5, backgroundColor: p.$3),
                         const SizedBox(width: 6),
                         Text(
-                          '${p.$2} ${p.$1}',
+                          '${countText(p.$2)} ${p.$1}',
                           style: theme.textTheme.labelMedium,
                         ),
                       ],
@@ -991,7 +984,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             child: OutlinedButton.icon(
               onPressed: _total == 0 ? null : _shuffle,
               icon: const Icon(Ti.arrowsShuffle),
-              label: Text(shuffled == null ? 'Shuffle' : 'Another one'),
+              label: Text(
+                context.tr(
+                  shuffled == null
+                      ? 'home.shuffle.label'
+                      : 'app.dashboard.another_one',
+                ),
+              ),
             ),
           ),
         ),

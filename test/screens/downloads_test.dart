@@ -25,6 +25,7 @@ import 'package:tippani/settings/preference_scope.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
+import '../support/text_ink.dart';
 
 Map<String, Object?> dl({
   String id = 'li-1',
@@ -158,6 +159,20 @@ void main() {
       expect(sent['itemId'], 'li-1');
       expect(sent['paused'], true);
       expect(sent['coverUrl'], 'file:///data/li-1/cover.jpg');
+    });
+
+    testWidgets('an Arabic book is listed against the right edge', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [
+        {...dl(), 'title': 'ألف ليلة وليلة', 'author': 'مؤلف مجهول'},
+        {...dl(id: 'li-2'), 'title': 'Sapiens'},
+      ]);
+      final english = inkOf(t, paragraphWith('Sapiens'));
+      final arabic = inkOf(t, paragraphWith('ألف ليلة'));
+      final credit = inkOf(t, paragraphWith('مؤلف مجهول'));
+      // both start their own way: the English title on the left of the column, the Arabic one on its right
+      expect(arabic.left, greaterThan(english.right));
+      expect(credit.right, moreOrLessEquals(arabic.right, epsilon: 1));
     });
 
     testWidgets('a book still coming does not open', (t) async {

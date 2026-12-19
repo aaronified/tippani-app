@@ -135,8 +135,10 @@ String serverStatusLine(AppController c) {
   if (check == null) return tx('app.connect.not_checked_yet');
   final caps = check.capabilities;
   if (caps == null) return describeCheck(check);
-  final detail = caps.version.isEmpty ? '' : ' (version ${caps.version})';
-  return check.usable ? 'Connected$detail.' : describeCheck(check);
+  if (!check.usable) return describeCheck(check);
+  return caps.version.isEmpty
+      ? tx('app.connect.connected')
+      : tx('app.connect.connected_version', {'version': caps.version});
 }
 
 String describeCheck(ServerCheck check) {
@@ -154,7 +156,7 @@ String describeCheck(ServerCheck check) {
     case ApiFailure.timeout:
       return tx('app.connect.the_server_did_not_answer_in');
     case ApiFailure.network:
-      return 'Could not reach that address. Check it, and that your phone can see the server (the same Wi-Fi, or your VPN).';
+      return tx('app.connect.could_not_reach_that_address');
     case ApiFailure.badResponse:
       return tx('app.connect.something_answered_but_it_is_not');
     case ApiFailure.rateLimited:
