@@ -134,6 +134,53 @@ void main() {
   );
 
   testWidgets(
+    'at 150% text on a phone the quiz card keeps inside the screen: the streak and Reset score move down a line',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = await _controller();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 2400),
+            textScaler: TextScaler.linear(1.5),
+          ),
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(
+                store: MemoryLibrary(),
+                quiz: FakeQuiz(
+                  scoresValue: const QuizScores(
+                    streak: 9999,
+                    remaining: 5,
+                    quota: 8,
+                    practiceAnswered: 123456,
+                    practiceGot: 1,
+                  ),
+                ),
+                controller: controller,
+                picker: _Picker(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final screen = tester.getRect(find.byType(DashboardScreen));
+      for (final words in [
+        '9999-day streak',
+        'Reset score',
+        'Start practice',
+      ]) {
+        final r = tester.getRect(find.text(words));
+        expect(r.right, lessThanOrEqualTo(screen.right), reason: words);
+      }
+    },
+  );
+
+  testWidgets(
     'a quiz that is not available says to connect, and Start practice is off',
     (tester) async {
       _tall(tester);

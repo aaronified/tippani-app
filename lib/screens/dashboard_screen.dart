@@ -766,33 +766,62 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Ti.bolt, color: scheme.primary, size: IconSizes.dense),
-            const SizedBox(width: 6),
-            Text(
-              context.tr('app.dashboard.daily_quiz'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-            const Spacer(),
-            if (s != null && s.streak > 0)
-              Chip(
-                visualDensity: VisualDensity.compact,
-                avatar: const Icon(Ti.flame, size: IconSizes.inline),
-                label: Text(
-                  context.tr('app.dashboard.streak_day_streak', {
-                    'streak': s.streak,
-                  }),
-                ),
-              ),
-          ],
+        _partHeading(
+          context,
+          icon: Ti.bolt,
+          title: context.tr('app.dashboard.daily_quiz'),
+          trailing: s != null && s.streak > 0
+              ? Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Ti.flame, size: IconSizes.inline),
+                  label: Text(
+                    context.tr('app.dashboard.streak_day_streak', {
+                      'streak': s.streak,
+                    }),
+                  ),
+                )
+              : null,
         ),
         const SizedBox(height: 10),
         body,
+      ],
+    );
+  }
+
+  /// The heading of one part of the quiz card: its glyph and name, and [trailing] at the far end. When the two do not
+  /// fit on one line (large text, a narrow phone) [trailing] goes to the next line rather than over the card's edge.
+  Widget _partHeading(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: scheme.primary, size: IconSizes.dense),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                title,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ],
+        ),
+        ?trailing,
       ],
     );
   }
@@ -806,26 +835,16 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Ti.barbell, color: scheme.primary, size: IconSizes.dense),
-            const SizedBox(width: 6),
-            Text(
-              context.tr('app.dashboard.practice'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
+        _partHeading(
+          context,
+          icon: Ti.barbell,
+          title: context.tr('app.dashboard.practice'),
+          trailing: Text(
+            context.tr('home.practice.unlimited.label'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
-            const Spacer(),
-            Text(
-              context.tr('home.practice.unlimited.label'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -837,7 +856,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
         ),
         const SizedBox(height: 12),
-        Row(
+        // the reset goes under the start when the two do not fit side by side (large text, a narrow phone)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             FilledButton.tonalIcon(
               onPressed: available ? () => _play(QuizMode.practice) : null,
@@ -845,7 +867,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               label: Text(context.tr('home.practice.start.label')),
             ),
             if (s != null && s.practiceAnswered > 0) ...[
-              const SizedBox(width: 8),
               TextButton(
                 onPressed: _resetPractice,
                 child: Text(context.tr('app.dashboard.reset_score')),
