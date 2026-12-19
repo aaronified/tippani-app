@@ -473,7 +473,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       child: TextField(
         controller: c,
         textCapitalization: caps,
-        keyboardType: keyboard,
+        minLines: 1,
+        maxLines: null,
+        keyboardType: keyboard ?? TextInputType.text,
+        textInputAction: TextInputAction.next,
         decoration: InputDecoration(labelText: label),
       ),
     );

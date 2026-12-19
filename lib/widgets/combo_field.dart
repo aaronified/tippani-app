@@ -132,7 +132,12 @@ class _ComboFieldState extends State<ComboField> {
         controller: controller,
         focusNode: focus,
         textCapitalization: widget.textCapitalization,
-        keyboardType: widget.keyboardType,
+        // A long name or a run of tags wraps onto more lines rather than
+        // sliding out of sight past the field's edge.
+        minLines: 1,
+        maxLines: null,
+        keyboardType: widget.keyboardType ?? TextInputType.text,
+        textInputAction: TextInputAction.next,
         onChanged: widget.onChanged,
         decoration: InputDecoration(
           labelText: widget.labelText,

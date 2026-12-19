@@ -234,6 +234,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           TextField(
             controller: _title,
             textCapitalization: TextCapitalization.words,
+            minLines: 1,
+            maxLines: null,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: context.tr('common.field.title.label'),
             ),
