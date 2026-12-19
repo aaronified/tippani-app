@@ -128,6 +128,14 @@ void main() {
       expect(find.text('Sapiens'), findsOneWidget);
       expect(find.text('Homo Deus'), findsOneWidget);
       expect(find.textContaining('Total on this phone'), findsOneWidget);
+      // the total has a line of its own, under the group's name and not beside it
+      final header = t.getRect(find.text('AUDIOBOOKS · AUDIOBOOKSHELF'));
+      final total = t.getRect(find.textContaining('Total on this phone'));
+      expect(total.top, greaterThanOrEqualTo(header.bottom));
+      expect(
+        total.bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Sapiens')).top),
+      );
     },
   );
 

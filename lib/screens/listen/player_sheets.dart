@@ -15,7 +15,9 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: builder,
+      // every sheet spans the screen: one sized to its content stood inset while the next spanned it
+      builder: (context) =>
+          SizedBox(width: double.infinity, child: builder(context)),
     );
 
 /// Playback speed: presets and a stepper in tenths, from 0.5 to 2.

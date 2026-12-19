@@ -44,6 +44,26 @@ def fix_bearings(font: TTFont) -> int:
     return changed
 
 
+# Code points a text shaper treats as invisible whatever the font holds there: the variation selectors. Tabler put
+# microphone-filled at U+FE0F, the emoji selector, so the glyph was in the font and the phone drew nothing. Such an
+# icon is moved into the private use area (U+E000 up, which neither Tabler font uses).
+IGNORED = range(0xFE00, 0xFE10)
+
+
+def moved(cp: int) -> int:
+    return 0xE000 + (cp - IGNORED.start) if cp in IGNORED else cp
+
+
+def move_ignored(font: TTFont) -> int:
+    """Re-keys every cmap entry at an [IGNORED] code point to [moved]; returns how many moved."""
+    n = 0
+    for table in font['cmap'].tables:
+        for cp in [c for c in table.cmap if c in IGNORED]:
+            table.cmap[moved(cp)] = table.cmap.pop(cp)
+            n += 1
+    return n
+
+
 def main() -> None:
     pkg = Path(sys.argv[1])
     fonts = pkg / 'dist' / 'fonts'
@@ -79,6 +99,7 @@ def main() -> None:
         s.populate(unicodes=cps)
         s.subset(font)
         fix_bearings(font)
+        move_ignored(font)
         buf = io.BytesIO()
         font.save(buf)
         dest.write_bytes(buf.getvalue())
@@ -102,7 +123,7 @@ def main() -> None:
         lines += [
             '',
             f'  /// ti-{name}',
-            f"  static const IconData {camel(name)} = IconData(0x{cp:x}, fontFamily: {'_f' if f else '_o'});",
+            f"  static const IconData {camel(name)} = IconData(0x{moved(cp):x}, fontFamily: {'_f' if f else '_o'});",
         ]
     lines.append('}')
     (ROOT / 'lib' / 'theme' / 'tabler.dart').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
