@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-12-19
+
 ### Fixed
 
 - The player says what went wrong: when a book will not play or its progress will not sync, the player says why under the title, with Try again, instead of a red ring.
