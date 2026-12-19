@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../api/server_call.dart';
@@ -557,7 +559,7 @@ class _StagingScreenState extends State<StagingScreen> {
       // Approving is what the screen is for, so with nothing ticked the whole queue's (or the chosen file's) approve
       // stands in front rather than only behind the menu; ticking rows swaps it for the selection's own bar (F-032).
       floatingActionButton: !hasSelection && pending > 0
-          ? FloatingActionButton.extended(
+          ? FloatingButton(
               key: const ValueKey('staging-approve-all'),
               icon: const Icon(Ti.check),
               label: Text(

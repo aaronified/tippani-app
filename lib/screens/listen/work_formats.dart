@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/floating_button.dart';
+
 import '../../l10n/l10n.dart';
 import '../../library/book_files.dart';
 import '../../library/work_rating.dart' show FileFormat;
@@ -480,7 +482,7 @@ class WorkPlayButton extends StatelessWidget {
       if (kit == null || !kit.abs.available) return const SizedBox.shrink();
       for (final e in editions) {
         if (e.type == EditionType.audio && e.state != EditionState.missing) {
-          return FloatingActionButton.extended(
+          return FloatingButton(
             key: const ValueKey('work-play'),
             heroTag: 'work-play',
             onPressed: () => playItem(context, kit, e.remoteId),

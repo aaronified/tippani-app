@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -810,7 +812,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         heroTag: 'apply-checks',
         onPressed: _count == 0 || _saving ? null : _apply,
         icon: _saving

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -218,7 +220,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       appBar: widget.embedded
           ? null
           : ShellAppBar(title: Text(context.tr('nav.tab.anthologies.label'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         heroTag: 'add-anthology',
         onPressed: _create,
         icon: const Icon(Ti.plus),

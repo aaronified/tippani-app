@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../detail/detail_frame.dart';
 
 import '../theme/danger.dart';
@@ -650,7 +652,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
         ),
       ),
       floatingActionButton: _onCharacters && !selecting
-          ? FloatingActionButton.extended(
+          ? FloatingButton(
               heroTag: 'add-character',
               onPressed: _addCharacter,
               icon: const Icon(Ti.plus),

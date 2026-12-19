@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -528,7 +530,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('tour.step.boards.name'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         onPressed: () => _edit(),
         icon: const Icon(Ti.plus),
         label: Text(context.tr('quotes.board.new.label')),

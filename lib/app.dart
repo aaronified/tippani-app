@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 
+import 'widgets/floating_button.dart';
+
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'account/account_service.dart';
@@ -406,7 +408,7 @@ class _ShellState extends State<Shell> {
         (
           screen: Scaffold(
             backgroundColor: Colors.transparent,
-            floatingActionButton: FloatingActionButton.extended(
+            floatingActionButton: FloatingButton(
               key: _tourKeys.add,
               heroTag: 'add-anything',
               onPressed: () => showAddQuoteSheet(

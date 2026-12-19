@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../detail/detail_frame.dart' show showDetailSheet;
 
 import '../harness/harness.dart' show BackupPicker;
@@ -781,7 +783,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       appBar: bar,
       floatingActionButton: _selecting
           ? null
-          : FloatingActionButton.extended(
+          : FloatingButton(
               heroTag: 'add-${widget.section.name}',
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),

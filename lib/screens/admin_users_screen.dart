@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
@@ -208,7 +210,7 @@ class _Users extends StatelessWidget {
           right: 16,
           // above the phone's gesture bar, as a Scaffold places its own button
           bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingActionButton.extended(
+          child: FloatingButton(
             heroTag: 'add-user',
             onPressed: () => _add(context),
             icon: const Icon(Ti.userPlus),

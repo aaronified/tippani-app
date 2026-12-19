@@ -7,6 +7,7 @@ import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/elevation.dart';
 
 import '../support/fake_quiz.dart';
 import '../support/memory_library.dart';
@@ -14,9 +15,10 @@ import '../support/memory_library.dart';
 // THE TOP OF A PAGE FLOATS (ADR-0119, after Lexodle's): the bar has no background, the page runs under its controls,
 // the first row starts clear of them, and nothing scrolls up behind the clock.
 //
-// This knows the screen (what is drawn, where, the words on it) and, beyond it, two things nothing on the screen
-// can show a test: which `Scrollable` is the page's own list (to measure where the page begins), and what a press at
-// a point lands on (`hitTestInView`, to ask what is behind the clock).
+// This knows the screen (what is drawn, where, the words on it) and, beyond it, three things nothing on the screen
+// can show a test: which `Scrollable` is the page's own list (to measure where the page begins), what a press at a
+// point lands on (`hitTestInView`, to ask what is behind the clock), and the `Elevation` table (a shadow is a few
+// per cent of black, which no widget test can see in a picture).
 
 void main() {
   late MemoryLibrary lib;
@@ -141,6 +143,31 @@ void main() {
         .whereType<RenderParagraph>()
         .map((p) => p.text.toPlainText());
     expect(words.where((w) => w.startsWith('Book ')), isEmpty);
+  });
+
+  testWidgets('Add a book stands on the floating shadow', (t) async {
+    await open(t);
+    final shadows = find
+        .ancestor(
+          of: find.text('Add a book'),
+          matching: find.byType(DecoratedBox),
+        )
+        .evaluate()
+        .map((e) => (e.widget as DecoratedBox).decoration)
+        .map(
+          (d) => d is ShapeDecoration
+              ? d.shadows
+              : d is BoxDecoration
+              ? d.boxShadow
+              : null,
+        )
+        .whereType<List<BoxShadow>>();
+    expect(
+      shadows,
+      anyElement(
+        orderedEquals(Elevation.boxShadows(Lift.floating, Brightness.light)),
+      ),
+    );
   });
 
   testWidgets(

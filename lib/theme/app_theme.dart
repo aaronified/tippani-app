@@ -209,7 +209,11 @@ ThemeData buildTheme(
       highlightElevation: overlay,
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      // the floating tabs' hairline: a shadow alone cannot be seen on a dark page (FloatingButton casts the shadow)
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
       extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(

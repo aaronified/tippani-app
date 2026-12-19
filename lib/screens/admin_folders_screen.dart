@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../widgets/problem_note.dart';
 
 import '../admin/admin_service.dart';
@@ -257,7 +259,7 @@ class _Folders extends StatelessWidget {
           right: 16,
           // above the phone's gesture bar, as a Scaffold places its own button
           bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingActionButton.extended(
+          child: FloatingButton(
             heroTag: 'add-folder',
             onPressed: () => _add(context),
             icon: const Icon(Ti.folderPlus),
