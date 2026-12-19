@@ -255,6 +255,7 @@ app.offline.not_reachable = সার্ভারে পৌঁছানো য�
 app.offline.refused_label = সার্ভার নতুন করে পড়া মেনে নেয়নি
 app.settings.your_settings_on_the_server = সার্ভারে রাখা আপনার সেটিংস
 app.settings.app_section = অ্যাপ
+app.anthologies.untitled = নামহীন সংকলন
 app.anthologies.waiting_one = ১টি পরিবর্তন এই ফোনে রাখা আছে, সার্ভার সাড়া দিলে সেখানে যাবে।
 app.anthologies.waiting_many = {n}টি পরিবর্তন এই ফোনে রাখা আছে, সার্ভার সাড়া দিলে সেখানে যাবে।
 app.anthologies.not_taken = সার্ভার একটি পরিবর্তন নেয়নি: {reason}

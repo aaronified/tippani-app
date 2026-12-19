@@ -60,6 +60,11 @@ class AnthologyCover extends StatelessWidget {
   }
 }
 
+/// What an anthology is called on the screen: its title, or "Untitled anthology" when it has none, so a row, a bar
+/// and a poster never stand blank.
+String anthologyName(BuildContext context, String title) =>
+    title.trim().isEmpty ? context.tr('app.anthologies.untitled') : title;
+
 /// An anthology's landscape poster: the picture the reader gave it, or one drawn from its title while there is
 /// none, so every anthology looks like a book on a shelf. [aspect] is width over height.
 class AnthologyPoster extends StatelessWidget {
@@ -86,7 +91,7 @@ class AnthologyPoster extends StatelessWidget {
       ),
     );
     final words = Text(
-      title,
+      anthologyName(context, title),
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
         color: scheme.onPrimaryContainer,

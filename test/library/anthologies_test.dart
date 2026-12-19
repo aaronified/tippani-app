@@ -152,6 +152,24 @@ void main() {
       },
     );
 
+    testWidgets(
+      'an anthology with no title is called Untitled anthology, in the list and on its page',
+      (tester) async {
+        service.seed('');
+        await openList(tester);
+        expect(find.text('Untitled anthology'), findsOneWidget);
+        await tester.tap(find.text('Untitled anthology'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Untitled anthology'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('opening one shows its passages; sharing sends the text', (
       tester,
     ) async {

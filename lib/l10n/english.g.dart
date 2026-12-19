@@ -659,6 +659,7 @@ const Map<String, String> englishTokens = {
   'app.anthologies.the_colour_edge': 'The colour edge',
   'app.anthologies.the_date': 'The date',
   'app.anthologies.trim': '“{trim}”',
+  'app.anthologies.untitled': 'Untitled anthology',
   'app.anthologies.waiting_many': '{n} changes are kept on this phone and go to the server when it answers.',
   'app.anthologies.waiting_one': '1 change is kept on this phone and goes to the server when it answers.',
   'app.anthologies.what_it_shows': 'What it shows…',

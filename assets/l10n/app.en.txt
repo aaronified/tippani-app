@@ -258,6 +258,7 @@ app.offline.not_reachable = Server not reachable
 app.offline.refused_label = Server refused the refresh
 app.settings.your_settings_on_the_server = Your settings on the server
 app.settings.app_section = App
+app.anthologies.untitled = Untitled anthology
 app.anthologies.waiting_one = 1 change is kept on this phone and goes to the server when it answers.
 app.anthologies.waiting_many = {n} changes are kept on this phone and go to the server when it answers.
 app.anthologies.not_taken = The server did not take one: {reason}

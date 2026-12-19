@@ -276,7 +276,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
                           ),
                         ),
                       ),
-                      title: Text(a.title),
+                      title: Text(anthologyName(context, a.title)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -466,7 +466,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
       builder: (context) => AlertDialog(
         title: Text(
           context.tr('quotes.board.delete.confirm.title', {
-            'name': _detail!.anthology.title,
+            'name': anthologyName(context, _detail!.anthology.title),
           }),
         ),
         content: Text(
@@ -957,7 +957,9 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     return Scaffold(
       appBar: ShellAppBar(
         title: Text(
-          d?.anthology.title ?? context.tr('common.field.anthology.label'),
+          d == null
+              ? context.tr('common.field.anthology.label')
+              : anthologyName(context, d.anthology.title),
         ),
         actions: [
           if (d != null) ...[
@@ -1096,7 +1098,7 @@ Future<Object?> chooseAnthology(
                         onPressed: () => Navigator.of(context).pop(a),
                         child: SizedBox(
                           width: double.infinity,
-                          child: Text(a.title),
+                          child: Text(anthologyName(context, a.title)),
                         ),
                       ),
                   ],
@@ -1161,8 +1163,16 @@ Future<void> addToAnthologyDialog(
       SnackBar(
         content: Text(
           added
-              ? tr('app.anthologies.added_to_title', {'title': target.title})
-              : tr('app.anthologies.already_in_title', {'title': target.title}),
+              ? tr('app.anthologies.added_to_title', {
+                  'title': target.title.trim().isEmpty
+                      ? tr('app.anthologies.untitled')
+                      : target.title,
+                })
+              : tr('app.anthologies.already_in_title', {
+                  'title': target.title.trim().isEmpty
+                      ? tr('app.anthologies.untitled')
+                      : target.title,
+                }),
         ),
       ),
     );
