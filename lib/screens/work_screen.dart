@@ -424,18 +424,12 @@ class _WorkScreenState extends State<WorkScreen> {
         limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
         saved: (year: w.year, circa: w.yearCirca),
-        view: (ctx, v, editing) => Text(
-          v.year == null
-              ? ctx.tr('app.detail.not_said')
-              : workYearText(ctx, v.year!, circa: v.circa),
-          textAlign: TextAlign.end,
-          style: v.year == null
-              ? TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                )
-              : null,
-        ),
+        view: (ctx, v, editing) => v.year == null
+            ? const NotSaid(textAlign: TextAlign.end)
+            : Text(
+                workYearText(ctx, v.year!, circa: v.circa),
+                textAlign: TextAlign.end,
+              ),
         // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
         open: (anchor, draft, set) async {
           final got = await askYear(anchor, draft.year, circa: draft.circa);
@@ -537,13 +531,7 @@ class _WorkScreenState extends State<WorkScreen> {
         saved: d.genres,
         same: listEquals,
         view: (ctx, v, editing) => v.isEmpty
-            ? Text(
-                ctx.tr('app.detail.not_said'),
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              )
+            ? const NotSaid(textAlign: TextAlign.end)
             : Text(v.join(', '), textAlign: TextAlign.end),
         open: (anchor, draft, set) async {
           if (!_canWrite) {
@@ -1480,16 +1468,11 @@ class _WorkScreenState extends State<WorkScreen> {
                 child: InlineDraft<String>(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),
-                  showLabel: false,
+                  // with no one named the row says what is missing, as every other empty row on the page does
+                  showLabel: w.creator.trim().isEmpty,
                   saved: w.creator,
                   view: (ctx, v, editing) => v.trim().isEmpty
-                      ? Text(
-                          ctx.tr('app.detail.not_said'),
-                          style: TextStyle(
-                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        )
+                      ? const NotSaid()
                       : CreatorPills(
                           names: creditNames(v),
                           onTap: (f) => Navigator.of(context).pop(f),

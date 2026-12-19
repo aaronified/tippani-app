@@ -234,7 +234,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
   /// which are drawn, so a kind changed by mistake and changed back has lost nothing.
   List<Widget> _kindRows(BuildContext context, Quote q) {
     final f = q.kindFields;
-    final scheme = Theme.of(context).colorScheme;
     Widget text(
       String key,
       String label,
@@ -253,15 +252,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
         key: const ValueKey('quote-kind'),
         label: context.tr('app.detail.kind'),
         saved: f.kind,
-        view: (ctx, v, editing) => Text(
-          ctx.tr(quoteKindToken(v)),
-          style: v.isEmpty
-              ? TextStyle(
-                  color: scheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                )
-              : null,
-        ),
+        view: (ctx, v, editing) => v.isEmpty
+            ? const NotSaid(textAlign: TextAlign.end)
+            : Text(ctx.tr(quoteKindToken(v))),
         open: (anchor, draft, set) async {
           final labels = {
             for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
@@ -467,11 +460,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     saved: names,
                     same: listEquals,
                     view: (ctx, v, editing) => v.isEmpty
-                        ? Text(
-                            editing
+                        ? NotSaid(
+                            text: editing
                                 ? ctx.tr('app.detail.who')
                                 : ctx.tr('app.detail.no_one'),
-                            style: TextStyle(color: scheme.onSurfaceVariant),
                           )
                         : Wrap(
                             spacing: 8,
@@ -675,15 +667,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   same: listEquals,
                   view: (ctx, v, editing) {
                     final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
-                    return Text(
-                      t.isEmpty ? ctx.tr('app.detail.not_said') : t,
-                      style: t.isEmpty
-                          ? TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontStyle: FontStyle.italic,
-                            )
-                          : null,
-                    );
+                    return t.isEmpty ? const NotSaid() : Text(t);
                   },
                   open: (anchor, draft, set) => editParts(
                     anchor,
@@ -711,13 +695,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 saved: q.tags,
                 same: listEquals,
                 view: (ctx, v, editing) => v.isEmpty
-                    ? Text(
-                        ctx.tr('app.detail.not_said'),
-                        style: TextStyle(
-                          color: scheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      )
+                    ? const NotSaid()
                     : Wrap(
                         spacing: 8,
                         runSpacing: 4,
@@ -818,7 +796,7 @@ class _WhenRow extends StatelessWidget {
           key: const ValueKey('quote-when'),
           label: context.tr('app.detail.date'),
           value: date,
-          placeholder: context.tr('app.detail.date_hint'),
+          hint: context.tr('app.detail.date_hint'),
           caps: TextCapitalization.none,
           keyboard: TextInputType.datetime,
           onSave: (v) async {

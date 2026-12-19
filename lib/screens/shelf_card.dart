@@ -9,6 +9,8 @@ import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../library/work_filters.dart' show workStateOf;
+import 'status_bar.dart' show workStateColor;
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import '../theme/tabler.dart';
@@ -344,12 +346,27 @@ class ShelfButton extends StatelessWidget {
       ),
     );
     if (pill) {
+      // No status is an outline with muted words, so it reads as a place to choose one rather than as a value; a
+      // status wears its own colour, the one its strip under a cover wears, so Finished and Paused are not alike.
+      final state = workStateOf(status);
+      final tone = status.isEmpty ? null : workStateColor(context, state);
+      final ink = status.isEmpty
+          ? scheme.onSurfaceVariant
+          : tone ?? scheme.onSecondaryContainer;
       return Material(
-        elevation: Elevation.of(context),
+        elevation: status.isEmpty ? 0 : Elevation.of(context),
         shadowColor: Elevation.shadowOf(context),
         key: const ValueKey('shelf-button'),
-        color: scheme.tertiaryContainer,
-        shape: const StadiumBorder(),
+        color: status.isEmpty
+            ? Colors.transparent
+            : tone == null
+            ? scheme.secondaryContainer
+            : Color.alphaBlend(tone.withValues(alpha: 0.16), scheme.surface),
+        shape: StadiumBorder(
+          side: status.isEmpty
+              ? BorderSide(color: scheme.outline)
+              : BorderSide.none,
+        ),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: open,
@@ -359,10 +376,8 @@ class ShelfButton extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: scheme.onTertiaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: ink, fontWeight: FontWeight.w600),
             ),
           ),
         ),

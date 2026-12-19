@@ -20,6 +20,30 @@ const double _keyHeight = 40;
 
 const int _foldedLines = 8;
 
+/// What every empty field on a page says: one muted, italic phrase ("not said" unless [text] names the absence), in
+/// the size of the text it stands in for, so a missing value never looks like a value and never looks like two
+/// different things on one card.
+class NotSaid extends StatelessWidget {
+  const NotSaid({super.key, this.text, this.style, this.textAlign});
+
+  final String? text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text ?? context.tr('app.detail.not_said'),
+      textAlign: textAlign,
+      style: (style ?? DefaultTextStyle.of(context).style).copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontStyle: FontStyle.italic,
+      ),
+    );
+  }
+}
+
 /// The pair that ends an edit: a tick that confirms and a cross that discards.
 ///
 /// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
@@ -135,6 +159,7 @@ class InlineText extends StatefulWidget {
     this.showLabel = true,
     this.style,
     this.placeholder,
+    this.hint,
     this.quoted = false,
     this.rich = false,
     this.lockedReason,
@@ -169,6 +194,10 @@ class InlineText extends StatefulWidget {
 
   /// What an empty field says; defaults to "not said".
   final String? placeholder;
+
+  /// What the open editor shows before anything is typed (the shape a value takes); defaults to [placeholder]. It
+  /// is never shown as the field's value.
+  final String? hint;
 
   @override
   State<InlineText> createState() => _InlineTextState();
@@ -308,7 +337,9 @@ class _InlineTextState extends State<InlineText> {
                   onSubmitted: widget.multiline ? null : (_) => _save(),
                   decoration: InputDecoration.collapsed(
                     hintText:
-                        widget.placeholder ?? context.tr('app.detail.not_said'),
+                        widget.hint ??
+                        widget.placeholder ??
+                        context.tr('app.detail.not_said'),
                   ),
                 ),
               ),
@@ -554,19 +585,25 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: DefaultTextStyle.merge(
-                          style: TextStyle(color: theme.colorScheme.primary),
+                          style: theme.textTheme.bodyLarge!.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
                           child: view,
                         ),
                       ),
                     )
                   : Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: widget.showLabel
-                          ? Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: view,
-                            )
-                          : view,
+                      // the same size as a typed field's value, so a card of both reads as one list
+                      child: DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyLarge,
+                        child: widget.showLabel
+                            ? Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: view,
+                              )
+                            : view,
+                      ),
                     ),
             ),
           ),

@@ -103,7 +103,8 @@ void main() {
   testWidgets('Details lists the title first, with genres joined in one row', (
     tester,
   ) async {
-    await WorkPageRig.open(tester, record: book);
+    // the author is named under the title, so Details does not list it again
+    await WorkPageRig.open(tester, record: book, creator: 'J. K. Rowling');
     expect(find.text('DETAILS'), findsOneWidget);
     expect(find.text('ABOUT'), findsOneWidget);
     expect(

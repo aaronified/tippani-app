@@ -374,7 +374,6 @@ class _LinksSectionState extends State<LinksSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final label = context.tr('app.person.links');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,13 +415,7 @@ class _LinksSectionState extends State<LinksSection> {
         else if (widget.value.trim().isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              context.tr('app.detail.not_said'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
+            child: NotSaid(style: theme.textTheme.bodyMedium),
           )
         else
           LinkChips(widget.value),
