@@ -407,6 +407,26 @@ void main() {
       },
     );
 
+    testWidgets(
+      'the Filed under panel and the time steppers stand raised off the page',
+      (t) async {
+        await show(t, portionScreen(), [row()]);
+        // a card that lies flat reads as a hole in the page (ADR-0118): both cast the card's shadow
+        for (final words in [
+          'Filed under An Animal of No Significance',
+          'Starts',
+        ]) {
+          final card = find
+              .ancestor(of: find.text(words), matching: find.byType(Card))
+              .first;
+          final sheet = t.widget<Material>(
+            find.descendant(of: card, matching: find.byType(Material)).first,
+          );
+          expect(sheet.elevation, greaterThan(0), reason: words);
+        }
+      },
+    );
+
     testWidgets('a book with no chapters shows the time and no warning', (
       t,
     ) async {

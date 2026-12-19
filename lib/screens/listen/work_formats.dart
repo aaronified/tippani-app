@@ -12,6 +12,7 @@ import '../../listen/listen_kit.dart';
 import '../../listen/listen_scope.dart';
 import '../../listen/mirror/edition_store.dart';
 import '../../listen/player/download_state.dart';
+import '../../theme/elevation.dart';
 import '../../theme/tabler.dart';
 import 'abs_book_screen.dart';
 import 'play_item.dart';
@@ -407,6 +408,7 @@ class _Tile extends StatelessWidget {
                   color: scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(11),
                   border: Border.all(color: scheme.outlineVariant),
+                  boxShadow: Elevation.boxShadowsOf(context),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

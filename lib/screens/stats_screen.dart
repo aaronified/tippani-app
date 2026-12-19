@@ -580,6 +580,7 @@ class _Memory extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
