@@ -692,15 +692,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
               InlineDraft<List<String>>(
                 key: const ValueKey('quote-tags'),
                 label: context.tr('common.field.tags.label'),
+                stacked: true,
                 saved: q.tags,
                 same: listEquals,
-                view: (ctx, v, editing) => v.isEmpty
-                    ? const NotSaid()
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [for (final t in v) Chip(label: Text('#$t'))],
-                      ),
+                view: (ctx, v, editing) =>
+                    v.isEmpty ? const NotSaid() : _TagChips(v),
                 open: (anchor, draft, set) async {
                   final title = context.tr('common.field.tags.label');
                   final options = await widget.store.tags();
@@ -969,6 +965,47 @@ class _TranslateButtonState extends State<_TranslateButton> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A quote's tags across the card's width; past [_shown] of them the rest fold behind Show more, so forty tags do not
+/// push the colour and the rest of the card out of reach.
+class _TagChips extends StatefulWidget {
+  const _TagChips(this.tags);
+
+  final List<String> tags;
+
+  @override
+  State<_TagChips> createState() => _TagChipsState();
+}
+
+class _TagChipsState extends State<_TagChips> {
+  static const _shown = 12;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final folds = widget.tags.length > _shown;
+    final tags = folds && !_all ? widget.tags.take(_shown) : widget.tags;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [for (final t in tags) Chip(label: Text('#$t'))],
+        ),
+        if (folds)
+          TextButton(
+            onPressed: () => setState(() => _all = !_all),
+            child: Text(
+              _all
+                  ? context.tr('common.action.show-less.label')
+                  : context.tr('context.more'),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -486,6 +486,7 @@ class InlineDraft<T> extends StatefulWidget {
     this.showLabel = true,
     this.limitedWhy,
     this.lockedReason,
+    this.stacked = false,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
@@ -494,6 +495,10 @@ class InlineDraft<T> extends StatefulWidget {
 
   /// When set the pencil is greyed and says this instead of opening, as [InlineText]'s does.
   final String? lockedReason;
+
+  /// The label and its pencil sit on a line of their own and the value takes the card's whole width under them, for a
+  /// value that runs to several lines (a set of chips), as [InlineText.stacked] does for long text.
+  final bool stacked;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
   /// value starts at the edge.
@@ -563,67 +568,81 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final view = widget.view(context, _value, _editing);
+    final label = LimitedLabel(
+      label: widget.label,
+      why: widget.limitedWhy,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final keys = _editing
+        ? EditKeys(
+            label: widget.label,
+            armed: !_same(_value, widget.saved),
+            onSave: _save,
+            onDiscard: _discard,
+          )
+        : PencilKey(
+            label: widget.label,
+            onPressed: _begin,
+            whyNot: widget.lockedReason,
+          );
+    final stacked = widget.stacked && widget.showLabel;
+    final value = KeyedSubtree(
+      key: _anchor,
+      child: _editing
+          ? InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _open,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: DefaultTextStyle.merge(
+                  style: theme.textTheme.bodyLarge!.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                  child: view,
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              // the same size as a typed field's value, so a card of both reads as one list
+              child: DefaultTextStyle.merge(
+                style: theme.textTheme.bodyLarge,
+                child: widget.showLabel && !stacked
+                    ? Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: view,
+                      )
+                    : view,
+              ),
+            ),
+    );
+    if (stacked) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: label),
+                keys,
+              ],
+            ),
+            value,
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
-          if (widget.showLabel)
-            SizedBox(
-              width: 112,
-              child: LimitedLabel(
-                label: widget.label,
-                why: widget.limitedWhy,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          if (widget.showLabel) SizedBox(width: 112, child: label),
           // a chip stands by itself, so its pencil follows it; a labelled row's value takes the room and ends at the edge
-          (widget.showLabel ? Expanded.new : Flexible.new)(
-            child: KeyedSubtree(
-              key: _anchor,
-              child: _editing
-                  ? InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: _open,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: DefaultTextStyle.merge(
-                          style: theme.textTheme.bodyLarge!.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
-                          child: view,
-                        ),
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      // the same size as a typed field's value, so a card of both reads as one list
-                      child: DefaultTextStyle.merge(
-                        style: theme.textTheme.bodyLarge,
-                        child: widget.showLabel
-                            ? Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: view,
-                              )
-                            : view,
-                      ),
-                    ),
-            ),
-          ),
-          if (_editing)
-            EditKeys(
-              label: widget.label,
-              armed: !_same(_value, widget.saved),
-              onSave: _save,
-              onDiscard: _discard,
-            )
-          else
-            PencilKey(
-              label: widget.label,
-              onPressed: _begin,
-              whyNot: widget.lockedReason,
-            ),
+          (widget.showLabel ? Expanded.new : Flexible.new)(child: value),
+          keys,
         ],
       ),
     );
