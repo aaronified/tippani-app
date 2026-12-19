@@ -665,14 +665,17 @@ class WorkDraft {
     required this.title,
     this.kind = WorkKind.book,
     this.creator = '',
-    this.year,
+    int? year,
     this.yearCirca = false,
     this.language = '',
-  });
+  }) : year = year == 0 ? null : year;
 
   final String title;
   final WorkKind kind;
   final String creator;
+
+  /// There is no year 0 (1 BCE is followed by 1 CE), and the server sends 0 for a work with no year, so 0 is kept as
+  /// no year rather than drawn as "0".
   final int? year;
   final bool yearCirca;
   final String language;

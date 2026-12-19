@@ -1343,7 +1343,8 @@ class _WorkScreenState extends State<WorkScreen> {
             ],
           ),
         ),
-        if (n > 0)
+        // a filter that would show nothing is not offered until there is a favourite to show
+        if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
             child: TextButton.icon(
@@ -1534,7 +1535,8 @@ class _WorkScreenState extends State<WorkScreen> {
                         [
                           countWords('quote', _quotes.length),
                           if (chapters > 0) countWords('chapter', chapters),
-                          countWords('favourite', favourites),
+                          if (favourites > 0)
+                            countWords('favourite', favourites),
                         ].join(' · '),
                         style: text.titleSmall,
                       ),

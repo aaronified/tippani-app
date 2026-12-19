@@ -296,6 +296,40 @@ class _InlineTextState extends State<InlineText> {
 
   @override
   Widget build(BuildContext context) {
+    // a labelled value too long for one line beside its label goes under it, across the card, rather than wrapping
+    // a word at a time in the narrow column at the end of the row
+    if (widget.stacked ||
+        !widget.showLabel ||
+        widget.rich ||
+        widget.value.trim().isEmpty) {
+      return _layout(context, widget.stacked);
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final theme = Theme.of(context);
+        final measure =
+            TextPainter(
+              text: TextSpan(
+                text: widget.quoted ? '“${widget.value}”' : widget.value,
+                style: widget.style ?? theme.textTheme.bodyLarge,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout(
+              maxWidth: (box.maxWidth - 32 - 112 - _keyHeight).clamp(
+                0,
+                double.infinity,
+              ),
+            );
+        final wraps = measure.didExceedMaxLines;
+        measure.dispose();
+        return _layout(context, wraps);
+      },
+    );
+  }
+
+  Widget _layout(BuildContext context, bool stacked) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = widget.style ?? theme.textTheme.bodyLarge!;
@@ -356,14 +390,14 @@ class _InlineTextState extends State<InlineText> {
                       style: style,
                       maxLines: maxLines,
                       overflow: maxLines == null ? null : TextOverflow.ellipsis,
-                      textAlign: widget.stacked || !widget.showLabel
+                      textAlign: stacked || !widget.showLabel
                           ? TextAlign.start
                           : TextAlign.end,
                     )
                   : Text(
                       maxLines: maxLines,
                       overflow: maxLines == null ? null : TextOverflow.ellipsis,
-                      textAlign: widget.stacked || !widget.showLabel
+                      textAlign: stacked || !widget.showLabel
                           ? TextAlign.start
                           : TextAlign.end,
                       empty
@@ -419,7 +453,7 @@ class _InlineTextState extends State<InlineText> {
             ),
           )
         : null;
-    if (widget.stacked || widget.showLabel == false) {
+    if (stacked || widget.showLabel == false) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(

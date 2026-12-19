@@ -33,7 +33,9 @@ String shelfStatusLabel(BuildContext context, String status) =>
       'paused' => context.tr('common.shelf.paused.book.label'),
       'abandoned' => context.tr('common.shelf.abandoned.book.label'),
       'completed' => context.tr('common.field.finished.label'),
-      _ => context.tr('app.shelf.not_started'),
+      '' => context.tr('app.shelf.not_started'),
+      // a status this app has no word for is the server's own word, never a claim that the work is not started
+      _ => status,
     };
 
 /// Where the reader is with a work: not started, in progress, paused, abandoned or finished, how far along, and
