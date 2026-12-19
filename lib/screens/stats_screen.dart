@@ -90,12 +90,21 @@ class _StatsScreenState extends State<StatsScreen> {
     final s = _stats;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // The value is held to part of the row: a work's whole title can be the value, and an unbounded trailing takes
+    // the tile's whole width, which ListTile refuses by throwing (F-063). It wraps rather than clips; the title is
+    // what the row is there to show.
     Widget row(String label, Object value) => ListTile(
       dense: true,
       title: Text(label),
-      trailing: Text(
-        context.tr('app.prefs.value', {'value': value}),
-        style: theme.textTheme.titleMedium,
+      trailing: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.55,
+        ),
+        child: Text(
+          context.tr('app.prefs.value', {'value': value}),
+          textAlign: TextAlign.end,
+          style: theme.textTheme.titleMedium,
+        ),
       ),
     );
     Widget big(String label, Object value) => SurfaceCard(

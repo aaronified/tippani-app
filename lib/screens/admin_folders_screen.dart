@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
@@ -154,12 +156,23 @@ class _Folders extends StatelessWidget {
                         color: m.ok ? scheme.primary : scheme.error,
                       ),
                       title: Text(m.label),
-                      subtitle: Text(
-                        m.ok || m.error.isEmpty
-                            ? m.path
-                            : '${m.path}\n${m.error}',
-                      ),
-                      isThreeLine: !m.ok && m.error.isNotEmpty,
+                      // a folder the server cannot read says so in a sentence; the system's own words ("permission
+                      // denied") wait behind Details for whoever fixes the mount
+                      subtitle: m.ok
+                          ? Text(m.path)
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.path),
+                                const SizedBox(height: 4),
+                                ProblemNote(
+                                  message: context.tr(
+                                    'app.admin_folders.cannot_read_folder',
+                                  ),
+                                  detail: m.error,
+                                ),
+                              ],
+                            ),
                       trailing: IconButton(
                         tooltip: context.tr('common.action.remove.label'),
                         icon: const Icon(Ti.x),

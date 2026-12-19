@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../api/abs_gateway.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
@@ -85,6 +87,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// The server's words when the connection could not be read.
   String? _loadProblem;
 
+  /// The server's own words behind [_loadProblem], shown only on asking.
+  String _loadDetail = '';
+
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
 
@@ -136,9 +141,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadProblem = e is ApiException && e.detail.trim().isNotEmpty
-            ? e.detail.trim()
-            : context.tr('app.abs_gateway.cannot_read');
+        // a plain sentence; the server's raw words wait behind Details
+        _loadProblem = context.tr('app.abs_gateway.cannot_read');
+        _loadDetail = serverWordsOf(e);
       });
     }
   }
@@ -328,17 +333,11 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
     if (_loading) return const [LinearProgressIndicator()];
     if (_loadProblem != null || s == null) {
       return [
-        Text(
-          _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _load,
-            child: Text(context.tr('app.abs_gateway.try_again')),
-          ),
+        ProblemNote(
+          message: _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
+          detail: _loadDetail,
+          onRetry: _load,
+          retryLabel: context.tr('app.abs_gateway.try_again'),
         ),
       ];
     }

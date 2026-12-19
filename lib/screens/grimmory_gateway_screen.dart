@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../settings/address_parts.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
@@ -98,6 +100,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// The server's words when the connection could not be read.
   String? _loadProblem;
 
+  /// The server's own words behind [_loadProblem], shown only on asking.
+  String _loadDetail = '';
+
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
 
@@ -155,9 +160,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadProblem = e is ApiException && e.detail.trim().isNotEmpty
-            ? e.detail.trim()
-            : context.tr('app.grimmory_gateway.cannot_read');
+        // a plain sentence; the server's raw words wait behind Details
+        _loadProblem = context.tr('app.grimmory_gateway.cannot_read');
+        _loadDetail = serverWordsOf(e);
       });
     }
   }
@@ -470,17 +475,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     if (_loading) return const [LinearProgressIndicator()];
     if (_loadProblem != null || s == null) {
       return [
-        Text(
-          _loadProblem ?? context.tr('app.grimmory_gateway.cannot_read'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _load,
-            child: Text(context.tr('app.grimmory_gateway.try_again')),
-          ),
+        ProblemNote(
+          message:
+              _loadProblem ?? context.tr('app.grimmory_gateway.cannot_read'),
+          detail: _loadDetail,
+          onRetry: _load,
+          retryLabel: context.tr('app.grimmory_gateway.try_again'),
         ),
       ];
     }

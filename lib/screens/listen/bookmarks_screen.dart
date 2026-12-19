@@ -122,6 +122,14 @@ class BookmarksList extends StatelessWidget {
                                       ),
                                     })
                                   : context.tr('app.listen.portion_choose'),
+                              // The row opens the portion screen; the line saying so is drawn as the press it is,
+                              // not as one more line of status (F-032).
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
                             ),
                           if (b.hasWords)
                             Text(

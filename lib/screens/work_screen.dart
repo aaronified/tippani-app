@@ -24,6 +24,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -454,6 +455,7 @@ class _WorkScreenState extends State<WorkScreen> {
         key: const ValueKey('work-language'),
         label: context.tr('app.detail.language'),
         value: w.language,
+        shown: languageName,
         onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
       ),
       InlineText(
@@ -1451,7 +1453,7 @@ class _WorkScreenState extends State<WorkScreen> {
               workKindLabel(w.kind),
               if (w.year != null)
                 workYearText(context, w.year!, circa: w.yearCirca),
-              if (w.language.isNotEmpty) w.language,
+              if (w.language.isNotEmpty) languageName(w.language),
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null

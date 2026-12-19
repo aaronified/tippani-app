@@ -78,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Colour'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('blue'));
+    await tester.tap(find.text('Fact'));
     await tester.pumpAndSettle();
     final by = {for (final q in await lib.quotes()) q.text: q.color};
     expect(by, {'One': 'blue', 'Two': 'blue', 'Three': 'yellow'});
@@ -186,7 +186,7 @@ void main() {
     expect(find.text('2 selected'), findsOneWidget);
     await tester.tap(find.byTooltip('Colour'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('pink'));
+    await tester.tap(find.text('Disagreed'));
     await tester.pumpAndSettle();
     expect((await lib.quotes()).every((q) => q.color == 'pink'), isTrue);
     expect(find.text('2 selected'), findsNothing);

@@ -340,7 +340,7 @@ void main() {
       await library(tester);
       await _openMenu(tester);
       await _press(tester, 'Colour');
-      await _press(tester, 'green');
+      await _press(tester, 'Funny');
       expect((await lib.quote(quote.id))!.color, 'green');
     });
 

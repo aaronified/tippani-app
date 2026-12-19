@@ -6,6 +6,8 @@ import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
+import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -418,7 +420,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                     ? context.tr(
                                         'app.admin_backup.the_server_has_no_backup_yet',
                                       )
-                                    : '${info.created.isEmpty ? info.name : info.created} · ${_size(info.size)} · ${switch (info.key) {
+                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${_size(info.size)} · ${switch (info.key) {
                                         'password' => info.account.isEmpty ? context.tr('app.admin_backup.kind_password_unknown') : context.tr('app.admin_backup.kind_password', {'account': info.account}),
                                         'passphrase' => context.tr('app.admin_backup.kind_passphrase'),
                                         'none' => context.tr('app.admin_backup.kind_none'),
@@ -485,6 +487,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                 children: [
                                   if (info != null)
                                     OutlinedButton(
+                                      style: dangerOutlinedStyle(context),
                                       onPressed: _working == null
                                           ? () => _restore(fromPhone: false)
                                           : null,
@@ -495,6 +498,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                       ),
                                     ),
                                   OutlinedButton(
+                                    style: dangerOutlinedStyle(context),
                                     onPressed: _working == null
                                         ? () => _restore(fromPhone: true)
                                         : null,

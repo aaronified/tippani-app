@@ -206,7 +206,8 @@ class DownloadTile extends StatelessWidget {
       trailing: item.isActive
           ? IconButton(
               tooltip: context.tr('app.listen.dl_cancel'),
-              icon: Icon(Ti.x, color: dangerColor(context)),
+              // stopping a download loses nothing kept: a plain cross; deleting one that finished is the red trash
+              icon: const Icon(Ti.x),
               onPressed: () => stopDownloadAsking(context, kit, item),
             )
           : IconButton(

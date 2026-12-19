@@ -492,4 +492,54 @@ void main() {
       );
     });
   });
+
+  group('a page the server cannot give', () {
+    Future<_Rig> openWith(
+      WidgetTester tester,
+      int id,
+      String name, {
+      int? refuse,
+    }) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = (await tester.runAsync(_rig))!;
+      r.server.refuseReadsWith = refuse;
+      await tester.pumpWidget(
+        _app(r, PersonScreen(id: id, name: name, onFilter: (_) {})),
+      );
+      await _settle(tester);
+      return r;
+    }
+
+    testWidgets('a failing server is said in a plain sentence with Try again, '
+        'and its own word is kept behind Details', (tester) async {
+      final r = await openWith(tester, 3, 'Herman Melville', refuse: 500);
+      expect(
+        find.text('Could not load this page from the server.'),
+        findsOneWidget,
+      );
+      expect(find.text('broken'), findsNothing);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('broken'), findsOneWidget);
+      r.server.refuseReadsWith = null;
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(
+        find.text('Could not load this page from the server.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a person the server does not know is said in words, not as '
+        '"not found"', (tester) async {
+      await openWith(tester, 99, 'Nobody Known');
+      expect(find.text('not found'), findsNothing);
+      expect(
+        find.textContaining('has no page for Nobody Known'),
+        findsOneWidget,
+      );
+    });
+  });
 }

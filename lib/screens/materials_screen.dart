@@ -10,7 +10,11 @@ import 'prefs_widgets.dart';
 /// What the app's surfaces are made of, the same as on the web: a material set, a different material for any one of the
 /// four surfaces, and how each material catches the light. Saved to the account, so the web wears the same look.
 class MaterialsScreen extends StatelessWidget {
-  const MaterialsScreen({super.key});
+  const MaterialsScreen({super.key, this.paired = false});
+
+  /// Whether this phone is paired: a paired phone whose account has sent no materials is told why, not told to pair
+  /// (F-020).
+  final bool paired;
 
   static String _slotKey(String slot) =>
       'tile${slot[0].toUpperCase()}${slot.substring(1)}';
@@ -31,7 +35,9 @@ class MaterialsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 16, 24, 16),
             child: Text(
-              context.tr('app.materials.not_yet'),
+              context.tr(
+                paired ? 'app.materials.not_sent' : 'app.materials.not_yet',
+              ),
               key: const ValueKey('materials-not-yet'),
             ),
           ),

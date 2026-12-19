@@ -4,8 +4,15 @@ import '../l10n/l10n.dart';
 
 /// Anything that went wrong asking the server for something, in words for the reader.
 class ServerException implements Exception {
-  const ServerException(this.message);
+  const ServerException(this.message, {this.detail = '', this.status});
   final String message;
+
+  /// The server's own words, where it sent any: kept apart from [message] so a screen can say a plain sentence and
+  /// keep these behind it (the details of a ProblemNote) rather than print a server's raw string as the whole answer.
+  final String detail;
+
+  /// The HTTP status the server answered, where there was one (a 404 is "there is no such thing", not a failure).
+  final int? status;
   @override
   String toString() => message;
 }
@@ -23,25 +30,31 @@ Future<T> serverCall<T>(
   try {
     return await controller.withClient(run) as T;
   } on ApiException catch (e) {
-    throw ServerException(switch (e.failure) {
-      ApiFailure.network => tx(
-        'app.admin_service.the_server_could_not_be_reached',
-      ),
-      ApiFailure.timeout => tx('app.admin_service.the_server_took_too_long_to'),
-      ApiFailure.unauthorised => tx(
-        'app.board_service.the_server_no_longer_accepts_this',
-      ),
-      ApiFailure.forbidden => tx(
-        'app.account_service.the_server_does_not_allow_that',
-      ),
-      ApiFailure.rateLimited => tx(
-        'app.board_service.the_server_asks_you_to_wait',
-      ),
-      ApiFailure.server || ApiFailure.badResponse =>
-        e.detail.isNotEmpty
-            ? e.detail
-            : tx('app.admin_service.the_server_could_not_do_that'),
-    });
+    throw ServerException(
+      switch (e.failure) {
+        ApiFailure.network => tx(
+          'app.admin_service.the_server_could_not_be_reached',
+        ),
+        ApiFailure.timeout => tx(
+          'app.admin_service.the_server_took_too_long_to',
+        ),
+        ApiFailure.unauthorised => tx(
+          'app.board_service.the_server_no_longer_accepts_this',
+        ),
+        ApiFailure.forbidden => tx(
+          'app.account_service.the_server_does_not_allow_that',
+        ),
+        ApiFailure.rateLimited => tx(
+          'app.board_service.the_server_asks_you_to_wait',
+        ),
+        ApiFailure.server || ApiFailure.badResponse =>
+          e.detail.isNotEmpty
+              ? e.detail
+              : tx('app.admin_service.the_server_could_not_do_that'),
+      },
+      detail: e.detail.trim(),
+      status: e.status,
+    );
   }
 }
 

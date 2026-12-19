@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../text/language_names.dart';
+
 /// The three ways a bookmark clip can be given words, as the Speech check screen lists them.
 enum SpeechRoute { own, phone, online }
 
@@ -154,26 +156,6 @@ SpeechRoute? speechWillUse({
   return null;
 }
 
-/// The name of the language a tag is for, in English, for the screen's words; the tag itself when it is not known.
-String speechLanguageName(String tag) {
-  const names = {
-    'en': 'English',
-    'bn': 'Bengali',
-    'hi': 'Hindi',
-    'de': 'German',
-    'fr': 'French',
-    'es': 'Spanish',
-    'it': 'Italian',
-    'pt': 'Portuguese',
-    'nl': 'Dutch',
-    'ru': 'Russian',
-    'ja': 'Japanese',
-    'zh': 'Chinese',
-    'ko': 'Korean',
-    'ar': 'Arabic',
-    'tr': 'Turkish',
-    'pl': 'Polish',
-    'sv': 'Swedish',
-  };
-  return names[tag.split('-').first.toLowerCase()] ?? tag;
-}
+/// The name of the language a tag is for, for the screen's words; the tag itself when it is not known. The one list
+/// of language names is [languageName]'s, so a work's page and this screen name a language alike.
+String speechLanguageName(String tag) => languageName(tag);
