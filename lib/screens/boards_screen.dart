@@ -378,7 +378,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
       _say(
         n == 0
             ? context.tr('app.boards.those_proverbs_are_already_there')
-            : 'Added $n ${n == 1 ? 'proverb' : 'proverbs'} on the server. Syncing now.',
+            : trn('app.boards.proverbs_added', n),
       );
       await widget.auto?.syncNow();
       await _load();

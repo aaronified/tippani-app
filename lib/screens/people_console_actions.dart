@@ -42,10 +42,9 @@ class PickRow {
 }
 
 String countsHint(int works, int quotes) {
-  String n(int c, String one, String many) => '$c ${c == 1 ? one : many}';
   return [
-    if (works > 0) n(works, 'work', 'works'),
-    if (quotes > 0) n(quotes, 'quote', 'quotes'),
+    if (works > 0) countWords('work', works),
+    if (quotes > 0) countWords('quote', quotes),
   ].join(' · ');
 }
 

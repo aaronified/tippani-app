@@ -135,11 +135,7 @@ class PullScreen extends StatelessWidget {
                       builder: (_) => ConflictsScreen(auto: auto),
                     ),
                   ),
-                  child: Text(
-                    n == 1
-                        ? '1 conflict waiting: settle it'
-                        : '$n conflicts waiting: settle them',
-                  ),
+                  child: Text(trn('app.pull.conflicts_waiting', n)),
                 ),
               ],
               if (r != null) ...[

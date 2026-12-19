@@ -362,7 +362,7 @@ class _TagsScreenState extends State<TagsScreen> {
         content: Text(
           n == 0
               ? context.tr('app.tags.no_quote_wears_it')
-              : 'It comes off $n ${n == 1 ? 'quote' : 'quotes'}. The quotes stay.',
+              : trn('app.tags.comes_off', n),
         ),
         actions: [
           TextButton(
@@ -475,7 +475,7 @@ class _TagsScreenState extends State<TagsScreen> {
     await _load(live: true);
   }
 
-  String _count(int n) => n == 1 ? '1 quote' : '$n quotes';
+  String _count(int n) => countWords('quote', n);
 
   void _open(_Row r) => Navigator.of(context).push<void>(
     MaterialPageRoute(

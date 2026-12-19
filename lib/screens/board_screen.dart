@@ -292,7 +292,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '${_quotes.length} ${_quotes.length == 1 ? 'quote' : 'quotes'}',
+                      countWords('quote', _quotes.length),
                       style: theme.textTheme.labelLarge,
                     ),
                     if (b.kind != 'plain')

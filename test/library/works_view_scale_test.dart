@@ -92,7 +92,7 @@ void main() {
     final prefs = await _phone(tester);
     await tester.pumpWidget(_app(shelf, prefs));
     await tester.pumpAndSettle();
-    expect(find.text('10000 works'), findsOneWidget);
+    expect(find.text('10,000 works'), findsOneWidget);
     final rows = _built(find.byType(WorkTile, skipOffstage: false));
     expect(rows, greaterThan(3));
     expect(rows, lessThan(40), reason: 'a screen holds about a dozen rows');

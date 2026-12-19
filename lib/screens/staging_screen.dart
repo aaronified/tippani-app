@@ -501,9 +501,7 @@ class _StagingScreenState extends State<StagingScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                    pending == 1
-                        ? '1 quote waiting'
-                        : '$pending quotes waiting',
+                    trn('app.staging.quotes_waiting', pending),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

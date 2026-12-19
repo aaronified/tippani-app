@@ -10,6 +10,7 @@ import '../library/models.dart';
 import '../sources/source_picker.dart';
 import '../sources/sources_service.dart';
 import '../l10n/l10n.dart';
+import 'listen/listen_format.dart' show bytesLabel;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -19,12 +20,6 @@ String? sourceSubjectOf(Work w) => switch (w.kind) {
   WorkKind.film || WorkKind.show => 'screen',
   WorkKind.game => null,
 };
-
-String _size(int bytes) {
-  if (bytes >= 1 << 20) return '${(bytes / (1 << 20)).toStringAsFixed(1)} MB';
-  if (bytes >= 1 << 10) return '${(bytes / (1 << 10)).toStringAsFixed(0)} KB';
-  return '$bytes bytes';
-}
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -237,8 +232,8 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         title: Text(context.tr('app.source_files.free_the_space_of_this_file')),
         content: Text(
           context.tr('app.source_files.the_file_x_is_deleted_from', {
-            'x': _size(p.bytes),
-            'x2': _size(p.keptBytes),
+            'x': bytesLabel(p.bytes),
+            'x2': bytesLabel(p.keptBytes),
             'keeps': trn('app.source_files.keeps', p.withContext),
             'none': p.withoutContext > 0
                 ? ' ${trn('app.source_files.none_to_keep', p.withoutContext)}'
@@ -478,7 +473,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                       s.name,
                       [
                         s.format.toUpperCase(),
-                        if (s.bytes > 0) _size(s.bytes),
+                        if (s.bytes > 0) bytesLabel(s.bytes),
                         if (s.mounted)
                           context.tr('app.source_files.from_a_server_folder')
                         else
@@ -927,7 +922,9 @@ class _BrowseScreenState extends State<_BrowseScreen> {
                   ListTile(
                     leading: Icon(e.dir ? Ti.folder : Ti.fileText),
                     title: Text(e.name),
-                    subtitle: e.dir || e.size == 0 ? null : Text(_size(e.size)),
+                    subtitle: e.dir || e.size == 0
+                        ? null
+                        : Text(bytesLabel(e.size)),
                     onTap: () => e.dir
                         ? _open(e.rel)
                         : Navigator.pop(context, (mount: _mount, rel: e.rel)),

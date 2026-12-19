@@ -165,7 +165,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('5000 quotes · 5 chapters'), findsOneWidget);
+      expect(find.text('5,000 quotes · 5 chapters'), findsOneWidget);
       // in reading order the first letter is first; its volume folds away and the next begins
       await _scrollTo(tester, 'letter 0');
       await tester.tap(find.text('Volume 1'));
@@ -185,7 +185,7 @@ void main() {
       expect(find.text('1 selected'), findsOneWidget);
       await tester.tap(find.byTooltip('Select all'));
       await tester.pumpAndSettle();
-      expect(find.text('5000 selected'), findsOneWidget);
+      expect(find.text('5,000 selected'), findsOneWidget);
     },
   );
 

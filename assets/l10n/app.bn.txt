@@ -363,6 +363,8 @@ app.boards.separate_with_commas_bengali_hindi = কমা দিয়ে আল
 app.boards.the_board_is_removed = বোর্ডটি সরানো হবে।
 app.boards.the_server_has_no_starter_proverbs = সার্ভারে কোনো শুরুর প্রবাদ নেই।
 app.boards.those_proverbs_are_already_there = ওই প্রবাদগুলো আগে থেকেই আছে।
+app.boards.proverbs_added.one = সার্ভারে 1টা প্রবাদ যোগ হলো। এখন সিঙ্ক হচ্ছে।
+app.boards.proverbs_added.other = সার্ভারে {n}টা প্রবাদ যোগ হলো। এখন সিঙ্ক হচ্ছে।
 
 # --- bulk_bar ---
 app.bulk_bar.add_a_tag = একটি ট্যাগ যোগ করুন
@@ -575,6 +577,12 @@ app.count.quote.one = ১টি উক্তি
 app.count.quote.other = {n}টি উক্তি
 app.count.work.one = ১টি রচনা
 app.count.work.other = {n}টি রচনা
+app.count.title_word.one = টাইটেল
+app.count.title_word.other = টাইটেল
+app.count.line.one = 1টা সংলাপ
+app.count.line.other = {n}টা সংলাপ
+app.count.sync_conflicts.one = 1টা সিঙ্ক দ্বন্দ্ব
+app.count.sync_conflicts.other = {n}টা সিঙ্ক দ্বন্দ্ব
 
 # --- cover_search ---
 app.cover_search.find_a_cover_online = অনলাইনে প্রচ্ছদ খুঁজুন
@@ -621,6 +629,10 @@ app.dashboard.view_more_favourites_shown = আরও দেখুন ({favourite
 app.dashboard.where_you_stand = আপনি কোথায় আছেন
 app.dashboard.winding_down = দিন শেষের পথে
 app.dashboard.your_library_is_bigger_than_the = আপনার লাইব্রেরি সূচির সামলানোর চেয়ে বড়: প্রায় {capacity}টি উক্তি হালনাগাদ থাকে, আর আপনার আছে {total}টি।
+app.dashboard.date_line = {weekday}, {day} {month}
+app.dashboard.practice_recalled = {answered}টার মধ্যে {got}টা মনে পড়েছে
+app.dashboard.state_unseen = এখনও দেখা হয়নি
+app.dashboard.another_one = আরেকটা
 
 # --- devices ---
 app.devices.could_not_load_the_devices_check = ডিভাইসগুলো আনা যায়নি। সংযোগ দেখে নিয়ে আবার চেষ্টা করুন।
@@ -738,6 +750,9 @@ app.metadata_tools.the_server_is_fetching_the_missing = সার্ভার �
 app.metadata_tools.the_web_had_nothing_new = ওয়েবে নতুন কিছু ছিল না।
 app.metadata_tools.web_x = ওয়েব: {x}
 app.metadata_tools.what_the_web_says = ওয়েব কী বলে
+app.metadata_tools.works_updated.one = 1টা উৎস হালনাগাদ হয়েছে।
+app.metadata_tools.works_updated.other = {n}টা উৎস হালনাগাদ হয়েছে।
+app.metadata_tools.n_could_not_be = {n}টা করা গেল না: {why}
 
 # --- page_selector ---
 app.page_selector.tap_a_word_to_take_it = একটি শব্দে ট্যাপ করে নিন বা বাদ দিন। কয়েকটি শব্দের ওপর দিয়ে বাক্স টেনে সেগুলো নিন।
@@ -923,6 +938,8 @@ app.pull.the_server_does_not_accept_this = সার্ভার এই ফো�
 app.pull.this_account_is_not_allowed_to = এই অ্যাকাউন্টের এটি করার অনুমতি নেই।
 app.pull.unreachable = সার্ভারে পৌঁছানো যায়নি। আর কিছু বদলানো হয়নি; সার্ভার সাড়া দিলে আবার চেষ্টা করুন।
 app.pull.your_phone_and_your_server_already = আপনার ফোন ও সার্ভার আগে থেকেই একমত।
+app.pull.conflicts_waiting.one = 1টা দ্বন্দ্ব বাকি: মিটিয়ে নিন
+app.pull.conflicts_waiting.other = {n}টা দ্বন্দ্ব বাকি: মিটিয়ে নিন
 
 # --- pull_sync ---
 app.pull_sync.the_server_answered_with_an_error = সার্ভার একটি ত্রুটি জানিয়েছে।
@@ -1168,7 +1185,7 @@ app.source_files.unreadable_n = {n}টি পড়া যায়নি
 app.source_files.uploaded = আপলোড করা
 app.source_files.waiting_for_the_server_to_start = সার্ভারের শুরু করার অপেক্ষায়…
 app.source_files.which_work_is_it_for = এটি কোন রচনার জন্য?
-app.source_files.with_surroundings = আশপাশসহ {quotes}
+app.source_files.with_surroundings = {quotes}-র প্রসঙ্গ আছে
 
 # --- source_picker ---
 app.source_picker.choose_an_ebook_or_a_subtitle = একটি ই-বই বা সাবটাইটেল ফাইল বেছে নিন
@@ -1228,6 +1245,8 @@ app.staging.will_be_saved_as_quotes_of = কোনো বই বা সিনে
 app.staging.words_need_a_newer_server = এই সার্ভার অপেক্ষমাণ উক্তির কথা বদলাতে পারে না। অনুমোদন করুন, তারপর সংরক্ষিত উক্তিটি সম্পাদনা করুন।
 app.staging.you_chose_this_destination = আপনি এই গন্তব্য বেছেছেন
 app.staging.you_have_more_than_one_title = এই নামে আপনার একাধিক রচনা আছে। ঠিকটিতে যুক্ত হয়েছে কি না দেখে নিন।
+app.staging.quotes_waiting.one = 1টা উদ্ধৃতি বাকি
+app.staging.quotes_waiting.other = {n}টা উদ্ধৃতি বাকি
 
 # --- stats ---
 app.stats.activity = কার্যকলাপ
@@ -1244,6 +1263,18 @@ app.stats.reviewed_of_total_in_rotation = পালায় থাকা {total
 app.stats.total_marked = {total}টি চিহ্নিত
 app.stats.x_x2_quotes_from_x3_works = {x}: {x3}টি রচনা থেকে {x2}টি উক্তি
 app.stats.year_the_works_came_out = রচনাগুলো যে বছর বেরিয়েছে
+app.stats.saved.all = সব মিলিয়ে {n}টা রাখা
+app.stats.saved.day = {day}-এ {n}টা রাখা
+app.stats.answered.all = অনুশীলনীতে সব মিলিয়ে {n}টার উত্তর
+app.stats.answered.day = {day}-এ অনুশীলনীতে {n}টার উত্তর
+app.stats.practised.all = সব মিলিয়ে {n}টা ঝালাই
+app.stats.practised.day = {day}-এ {n}টা ঝালাই
+app.stats.n_days.one = 1 দিন
+app.stats.n_days.other = {n} দিন
+app.stats.n_days_now.one = এখন 1 দিন
+app.stats.n_days_now.other = এখন {n} দিন
+app.stats.half_life_hours = {x} ঘণ্টা
+app.stats.half_life_days = {x} দিন
 
 # --- sync ---
 app.sync.already_there.one = ১টি উক্তি আগে থেকেই সার্ভারে ছিল এবং এখন জোড়া লাগানো হয়েছে, কপি করা হয়নি।
@@ -1260,6 +1291,8 @@ app.sync.unreachable = সার্ভারে পৌঁছানো যায�
 app.sync.waiting.one = ১টি উক্তি এখনও পাঠানোর অপেক্ষায়।
 app.sync.waiting.other = {n}টি উক্তি এখনও পাঠানোর অপেক্ষায়।
 app.sync.waiting_to_be_sent = পাঠানোর অপেক্ষায়: {works} ও {quotes}।
+app.sync.starting = শুরু হচ্ছে…
+app.sync.sent_of = {total}টার মধ্যে {done}টা পাঠানো হয়েছে
 
 # --- tags ---
 app.tags.by_name = নাম অনুযায়ী
@@ -1275,6 +1308,8 @@ app.tags.select_to_merge = এক করতে বাছাই করুন
 app.tags.tag_a_quote_and_it_appears = একটি উক্তিতে ট্যাগ দিন, তাহলে তা এখানে দেখা যাবে।
 app.tags.tag_actions = ট্যাগের কাজ
 app.tags.tag_name = ট্যাগের নাম
+app.tags.comes_off.one = 1টা উদ্ধৃতি থেকে এটা উঠে যাবে। উদ্ধৃতিটা থেকে যাবে।
+app.tags.comes_off.other = {n}টা উদ্ধৃতি থেকে এটা উঠে যাবে। উদ্ধৃতিগুলো থেকে যাবে।
 
 # --- tools ---
 app.tools.delete_for_good = চিরতরে মুছুন
@@ -1685,6 +1720,10 @@ app.library.form_quotes_n = উদ্ধৃতি {n}
 app.library.form_no_quotes = এখনও কোনো উদ্ধৃতি নেই
 app.library.form_quotes_only = শুধু উদ্ধৃতি
 app.library.form_quotes_only_n = শুধু উদ্ধৃতি · {n}
+app.library.works = উৎস
+app.library.works_n = উৎস {n}
+app.library.quotes_n = উক্তি {n}
+app.library.manage_boards = বোর্ড সামলান
 app.work.fmt_offline = অফলাইনে আছে
 app.work.fmt_stream = শুধু স্ট্রিম
 app.work.fmt_downloading = নামছে {n}%
@@ -2376,6 +2415,8 @@ app.koreader.import_needs_server = হাইলাইট একটি যুক�
 app.koreader.import_nothing = নতুন কিছু নেই।
 app.settings.keep_all_offline = প্রতিটি প্রচ্ছদ ও বিবরণ এই ফোনে রাখুন
 app.settings.keep_all_offline_note = পরের সিঙ্কেই পূর্ণ আকারের প্রচ্ছদ ও প্রতিটি রচনার বিবরণ সংরক্ষিত হয়, ফলে সার্ভার ছাড়াই শেলফ ও রচনার পাতা পড়া যায়। বন্ধ থাকলে শেলফ-মাপের প্রচ্ছদ কয়েক ডজন করে সংরক্ষিত হয়।
+app.settings.waiting_for_you.one = 1টা আপনার জন্য বাকি
+app.settings.waiting_for_you.other = {n}টা আপনার জন্য বাকি
 
 # --- problem: how a screen says something could not be done, with the server's own words behind it ---
 app.problem.details = বিস্তারিত
@@ -2386,6 +2427,13 @@ app.admin_folders.cannot_read_folder = সার্ভার এই ফোল্
 
 # --- date: a moment read for a person (lib/text/human_date.dart) ---
 app.date.day_at_time = {date}, {time}
+app.date.weekday.1 = সোমবার
+app.date.weekday.2 = মঙ্গলবার
+app.date.weekday.3 = বুধবার
+app.date.weekday.4 = বৃহস্পতিবার
+app.date.weekday.5 = শুক্রবার
+app.date.weekday.6 = শনিবার
+app.date.weekday.7 = রবিবার
 app.admin_users.admin = অ্যাডমিন
 app.admin_users.you = আপনি
 app.admin_users.joined = যোগ দিয়েছেন {date}

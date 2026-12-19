@@ -308,9 +308,7 @@ class _ImportsTabState extends State<ImportsTab> {
             child: ListTile(
               leading: Icon(Ti.inbox, color: scheme.onPrimaryContainer),
               title: Text(
-                pending == 1
-                    ? '1 imported quote is waiting for you to okay it'
-                    : '$pending imported quotes are waiting for you to okay them',
+                trn('app.dashboard.imports_waiting', pending),
                 style: TextStyle(color: scheme.onPrimaryContainer),
               ),
               trailing: FilledButton(

@@ -246,9 +246,7 @@ void main() {
               .ancestor(of: find.text(words), matching: find.byType(Card))
               .first,
         );
-        final banner = card(
-          '2 imported quotes are waiting for you to okay them',
-        );
+        final banner = card('2 imported quotes wait for your approval');
 
         final import = card('Import a file');
         final help = card('How to get a file from…');

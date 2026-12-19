@@ -440,9 +440,7 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: Text(
                   n == 0
                       ? context.tr('app.settings.nothing_to_settle')
-                      : n == 1
-                      ? '1 waiting for you'
-                      : '$n waiting for you',
+                      : trn('app.settings.waiting_for_you', n),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -451,7 +449,7 @@ class SettingsScreen extends StatelessWidget {
                       Badge(
                         backgroundColor: dangerColor(context),
                         textColor: Theme.of(context).colorScheme.onError,
-                        label: Text('$n'),
+                        label: Text(countText(n)),
                       ),
                     const SizedBox(width: 8),
                     const Icon(Ti.chevronRight),

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/imports/import_service.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/dashboard_screen.dart';
@@ -170,7 +171,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final screen = tester.getRect(find.byType(DashboardScreen));
       for (final words in [
-        '9999-day streak',
+        '9,999-day streak',
         'Reset score',
         'Start practice',
       ]) {
@@ -362,6 +363,87 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('imported quote'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Home writes a big count with a thousands comma, the same way on every line',
+    (tester) async {
+      _tall(tester);
+      final controller = await _controller();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DashboardScreen(
+              store: MemoryLibrary(),
+              quiz: FakeQuiz(
+                scoresValue: const QuizScores(
+                  streak: 9999,
+                  remaining: 1234,
+                  quota: 8,
+                  practiceAnswered: 123456,
+                  practiceGot: 1,
+                ),
+              ),
+              controller: controller,
+              picker: _Picker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('9,999-day streak'), findsOneWidget);
+      expect(find.text('1,234 cards due today'), findsOneWidget);
+      expect(find.text('1 of 123,456 recalled'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'in Bengali, Home\'s date, greeting, line of the day and tiles are Bengali',
+    (tester) async {
+      _tall(tester);
+      // the bundled Bengali is read from the assets, which is real input and output
+      final bn = (await tester.runAsync(() async {
+        final l = L10n(deviceLanguage: 'bn')..use('bn');
+        await l.loaded;
+        return l;
+      }))!;
+      Tr.current = bn;
+      addTearDown(() => Tr.current = null);
+      final lib = MemoryLibrary(clock: () => DateTime(2026, 12, 18, 14));
+      final film = await lib.addWork(
+        const WorkDraft(title: 'Casablanca', kind: WorkKind.film),
+      );
+      await lib.addQuote(
+        QuoteDraft(text: 'Here is looking at you', workId: film.id),
+      );
+      final controller = await _controller();
+      await tester.pumpWidget(
+        L10nScope(
+          l10n: bn,
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(
+                store: lib,
+                quiz: FakeQuiz(),
+                controller: controller,
+                picker: _Picker(),
+                clock: () => DateTime(2026, 12, 18, 14),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('শুক্রবার, 18 ডিসেম্বর'), findsOneWidget);
+      expect(find.text('শুভ অপরাহ্ন'), findsOneWidget);
+      expect(find.textContaining('Friday'), findsNothing);
+      expect(find.textContaining('Good afternoon'), findsNothing);
+      // the line of the day is one of the Bengali ones, whichever day it is
+      final epigraph = epigraphFor(DateTime(2026, 12, 18));
+      expect(epigraph, isNot(matches(RegExp('[A-Za-z]'))));
+      expect(find.text(epigraph), findsOneWidget);
+      expect(find.text('টাইটেল · 1টা সংলাপ'), findsOneWidget);
     },
   );
 }

@@ -699,8 +699,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
       _say(
         context,
         [
-          '$ok ${ok == 1 ? 'work' : 'works'} updated.',
-          if (bad.isNotEmpty) '${bad.length} could not be: ${bad.first.error}',
+          trn('app.metadata_tools.works_updated', ok),
+          if (bad.isNotEmpty)
+            context.tr('app.metadata_tools.n_could_not_be', {
+              'n': bad.length,
+              'why': bad.first.error,
+            }),
           if (notes.isNotEmpty) notes.first.note,
         ].join(' '),
       );

@@ -183,7 +183,7 @@ void main() {
     await go(tester, 'Quotes');
     expect(find.text('A stitch in time.'), findsOneWidget);
     expect(find.text('Add a quote'), findsOneWidget);
-    expect(find.widgetWithText(ActionChip, 'Boards'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Manage boards'), findsOneWidget);
     expect(find.text('Group by board'), findsOneWidget);
   });
 

@@ -431,7 +431,7 @@ class WorkFilterStrip extends StatelessWidget {
         children: [
           Text(
             filters.isEmpty && shown == total
-                ? context.tr('identity.crumb.works.other', {'n': shown})
+                ? countWords('work', shown)
                 : context.tr('app.works_view.n_of_total_works', {
                     'n': shown,
                     'total': total,

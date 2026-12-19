@@ -132,7 +132,14 @@ class _SyncScreenState extends State<SyncScreen> {
           if (_running) ...[
             LinearProgressIndicator(value: _total == 0 ? null : _done / _total),
             const SizedBox(height: 8),
-            Text(_total == 0 ? 'Starting…' : 'Sent $_done of $_total'),
+            Text(
+              _total == 0
+                  ? context.tr('app.sync.starting')
+                  : context.tr('app.sync.sent_of', {
+                      'done': _done,
+                      'total': _total,
+                    }),
+            ),
           ] else
             FilledButton(
               onPressed: p == null || nothing ? null : _send,

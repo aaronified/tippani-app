@@ -366,6 +366,8 @@ app.boards.separate_with_commas_bengali_hindi = Separate with commas: Bengali, H
 app.boards.the_board_is_removed = The board is removed.
 app.boards.the_server_has_no_starter_proverbs = The server has no starter proverbs.
 app.boards.those_proverbs_are_already_there = Those proverbs are already there.
+app.boards.proverbs_added.one = Added 1 proverb on the server. Syncing now.
+app.boards.proverbs_added.other = Added {n} proverbs on the server. Syncing now.
 
 # --- bulk_bar ---
 app.bulk_bar.add_a_tag = Add a tag
@@ -578,6 +580,12 @@ app.count.quote.one = 1 quote
 app.count.quote.other = {n} quotes
 app.count.work.one = 1 work
 app.count.work.other = {n} works
+app.count.title_word.one = title
+app.count.title_word.other = titles
+app.count.line.one = 1 line
+app.count.line.other = {n} lines
+app.count.sync_conflicts.one = 1 sync conflict
+app.count.sync_conflicts.other = {n} sync conflicts
 
 # --- cover_search ---
 app.cover_search.find_a_cover_online = Find a cover online
@@ -624,6 +632,10 @@ app.dashboard.view_more_favourites_shown = View more ({favourites_shown})
 app.dashboard.where_you_stand = WHERE YOU STAND
 app.dashboard.winding_down = Winding down
 app.dashboard.your_library_is_bigger_than_the = Your library is bigger than the schedule can keep up with: about {capacity} quotes stay current, and you have {total}. The quiz still leads with the stalest.
+app.dashboard.date_line = {weekday} {day} {month}
+app.dashboard.practice_recalled = {got} of {answered} recalled
+app.dashboard.state_unseen = not seen yet
+app.dashboard.another_one = Another one
 
 # --- devices ---
 app.devices.could_not_load_the_devices_check = Could not load the devices. Check your connection and try again.
@@ -741,6 +753,9 @@ app.metadata_tools.the_server_is_fetching_the_missing = The server is fetching t
 app.metadata_tools.the_web_had_nothing_new = The web had nothing new.
 app.metadata_tools.web_x = Web: {x}
 app.metadata_tools.what_the_web_says = What the web says
+app.metadata_tools.works_updated.one = 1 work updated.
+app.metadata_tools.works_updated.other = {n} works updated.
+app.metadata_tools.n_could_not_be = {n} could not be: {why}
 
 # --- page_selector ---
 app.page_selector.tap_a_word_to_take_it = Tap a word to take it or leave it out. Drag a box across words to take them.
@@ -926,6 +941,8 @@ app.pull.the_server_does_not_accept_this = The server does not accept this phone
 app.pull.this_account_is_not_allowed_to = This account is not allowed to do that.
 app.pull.unreachable = The server could not be reached. Nothing more was changed; try again when it answers.
 app.pull.your_phone_and_your_server_already = Your phone and your server already agree.
+app.pull.conflicts_waiting.one = 1 conflict waiting: settle it
+app.pull.conflicts_waiting.other = {n} conflicts waiting: settle them
 
 # --- pull_sync ---
 app.pull_sync.the_server_answered_with_an_error = The server answered with an error.
@@ -1171,7 +1188,7 @@ app.source_files.unreadable_n = {n} could not be read
 app.source_files.uploaded = uploaded
 app.source_files.waiting_for_the_server_to_start = Waiting for the server to start…
 app.source_files.which_work_is_it_for = Which work is it for?
-app.source_files.with_surroundings = {quotes} with surroundings
+app.source_files.with_surroundings = Context for {quotes}
 
 # --- source_picker ---
 app.source_picker.choose_an_ebook_or_a_subtitle = Choose an ebook or a subtitle file
@@ -1231,6 +1248,8 @@ app.staging.will_be_saved_as_quotes_of = Will be saved as quotes of their own, f
 app.staging.words_need_a_newer_server = This server cannot change the words of a waiting quote. Approve it, then edit the saved quote.
 app.staging.you_chose_this_destination = You chose this destination
 app.staging.you_have_more_than_one_title = You have more than one title with this name. Check it joined the right one.
+app.staging.quotes_waiting.one = 1 quote waiting
+app.staging.quotes_waiting.other = {n} quotes waiting
 
 # --- stats ---
 app.stats.activity = Activity
@@ -1247,6 +1266,18 @@ app.stats.reviewed_of_total_in_rotation = {reviewed} of {total} in rotation
 app.stats.total_marked = {total} marked
 app.stats.x_x2_quotes_from_x3_works = {x}: {x2} quotes from {x3} works
 app.stats.year_the_works_came_out = Year the works came out
+app.stats.saved.all = {n} saved in all
+app.stats.saved.day = {n} saved on {day}
+app.stats.answered.all = {n} answered in the quiz in all
+app.stats.answered.day = {n} answered in the quiz on {day}
+app.stats.practised.all = {n} practised in all
+app.stats.practised.day = {n} practised on {day}
+app.stats.n_days.one = 1 day
+app.stats.n_days.other = {n} days
+app.stats.n_days_now.one = 1 day now
+app.stats.n_days_now.other = {n} days now
+app.stats.half_life_hours = {x} hours
+app.stats.half_life_days = {x} days
 
 # --- sync ---
 app.sync.already_there.one = 1 quote was already on the server and is now linked, not copied.
@@ -1263,6 +1294,8 @@ app.sync.unreachable = The server could not be reached, so the rest was not sent
 app.sync.waiting.one = 1 quote is still waiting to be sent.
 app.sync.waiting.other = {n} quotes are still waiting to be sent.
 app.sync.waiting_to_be_sent = Waiting to be sent: {works} and {quotes}.
+app.sync.starting = Starting…
+app.sync.sent_of = Sent {done} of {total}
 
 # --- tags ---
 app.tags.by_name = By name
@@ -1278,6 +1311,8 @@ app.tags.select_to_merge = Select to merge
 app.tags.tag_a_quote_and_it_appears = Tag a quote and it appears here.
 app.tags.tag_actions = Tag actions
 app.tags.tag_name = Tag name
+app.tags.comes_off.one = It comes off 1 quote. The quote stays.
+app.tags.comes_off.other = It comes off {n} quotes. The quotes stay.
 
 # --- tools ---
 app.tools.delete_for_good = Delete for good
@@ -1688,6 +1723,10 @@ app.library.form_quotes_n = Quotes {n}
 app.library.form_no_quotes = No quotes yet
 app.library.form_quotes_only = Quotes only
 app.library.form_quotes_only_n = Quotes only · {n}
+app.library.works = Works
+app.library.works_n = Works {n}
+app.library.quotes_n = Quotes {n}
+app.library.manage_boards = Manage boards
 app.work.fmt_offline = Offline
 app.work.fmt_stream = Stream only
 app.work.fmt_downloading = Downloading {n}%
@@ -2379,6 +2418,8 @@ app.koreader.import_needs_server = Highlights wait for a paired server. Pair thi
 app.koreader.import_nothing = Nothing new.
 app.settings.keep_all_offline = Keep every cover and detail on this phone
 app.settings.keep_all_offline_note = Full-size covers and each work's details are saved at the next sync, so the shelf and work pages read with no server. Off saves shelf-sized covers a few dozen at a time.
+app.settings.waiting_for_you.one = 1 waiting for you
+app.settings.waiting_for_you.other = {n} waiting for you
 
 # --- problem: how a screen says something could not be done, with the server's own words behind it ---
 app.problem.details = Details
@@ -2389,6 +2430,13 @@ app.admin_folders.cannot_read_folder = The server cannot read this folder.
 
 # --- date: a moment read for a person (lib/text/human_date.dart) ---
 app.date.day_at_time = {date}, {time}
+app.date.weekday.1 = Monday
+app.date.weekday.2 = Tuesday
+app.date.weekday.3 = Wednesday
+app.date.weekday.4 = Thursday
+app.date.weekday.5 = Friday
+app.date.weekday.6 = Saturday
+app.date.weekday.7 = Sunday
 app.admin_users.admin = Admin
 app.admin_users.you = You
 app.admin_users.joined = Joined {date}

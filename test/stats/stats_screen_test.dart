@@ -225,7 +225,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('3 quotes'), findsWidgets);
-    await tester.tap(find.text('Everyone'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(find.text('Thoreau'), findsWidgets);
   });

@@ -86,7 +86,7 @@ void main() {
       expect(find.text('Attached (2)'), findsOneWidget);
       expect(find.text('Walden'), findsOneWidget);
       expect(find.textContaining('3.0 MB · uploaded'), findsOneWidget);
-      expect(find.textContaining('4 quotes with surroundings'), findsOneWidget);
+      expect(find.textContaining('Context for 4 quotes'), findsOneWidget);
       expect(find.text('Casablanca'), findsOneWidget);
       expect(find.textContaining('missing on the server'), findsOneWidget);
     });
