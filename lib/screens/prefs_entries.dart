@@ -112,7 +112,8 @@ class PrefsEntries extends StatelessWidget {
               title: Text(context.tr('app.materials.title')),
               subtitle: Text(context.tr('app.materials.sub')),
               trailing: const Icon(Ti.chevronRight),
-              onTap: () => _open(context, const MaterialsScreen()),
+              onTap: () =>
+                  _open(context, MaterialsScreen(paired: controller.paired)),
             ),
             ListTile(
               leading: const Icon(Ti.carouselHorizontal),
