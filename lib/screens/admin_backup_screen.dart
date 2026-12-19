@@ -7,6 +7,7 @@ import '../api/server_call.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
+import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -486,6 +487,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                 children: [
                                   if (info != null)
                                     OutlinedButton(
+                                      style: dangerOutlinedStyle(context),
                                       onPressed: _working == null
                                           ? () => _restore(fromPhone: false)
                                           : null,
@@ -496,6 +498,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                       ),
                                     ),
                                   OutlinedButton(
+                                    style: dangerOutlinedStyle(context),
                                     onPressed: _working == null
                                         ? () => _restore(fromPhone: true)
                                         : null,

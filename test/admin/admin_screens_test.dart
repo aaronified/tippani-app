@@ -230,6 +230,39 @@ void main() {
     });
 
     testWidgets(
+      'the two restores, which replace every reader\'s library, are drawn in the danger red',
+      (tester) async {
+        final admin = FakeAdmin()
+          ..kept = const BackupInfo(
+            name: 'b.tippani',
+            created: '2026-11-01',
+            size: 10,
+            key: 'password',
+            account: 'alice',
+          );
+        await open(
+          tester,
+          AdminBackupScreen(service: admin, files: FakeServerFiles()),
+        );
+        final red = Theme.of(tester.element(find.byType(AdminBackupScreen)))
+            .colorScheme
+            .error;
+        for (final words in [
+          'Restore the kept backup',
+          'Restore from a file',
+        ]) {
+          final label = tester.widget<RichText>(
+            find.descendant(
+              of: find.text(words),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(label.text.style?.color, red, reason: words);
+        }
+      },
+    );
+
+    testWidgets(
       'a restore keeps a safety copy first, then replaces the library',
       (tester) async {
         final admin = FakeAdmin()
