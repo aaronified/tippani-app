@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,6 +101,16 @@ void main() {
         expect(t.getCenter(find.text('10s').first).dy, greaterThan(line + 10));
       },
     );
+
+    testWidgets('the phone\'s clock and battery are drawn light over the '
+        'black player, in the light theme too', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.pump();
+      final style = SystemChrome.latestStyle;
+      expect(style?.statusBarIconBrightness, Brightness.light);
+      expect(style?.statusBarBrightness, Brightness.dark);
+    });
 
     testWidgets('the top row is one row: collapse, the method and the menu', (
       t,

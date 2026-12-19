@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import 'abs_cover.dart';
@@ -135,14 +136,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
         _readColour(s.coverUrl);
         _findWork(s.itemId, ListenScope.of(context)?.editions);
-        return Scaffold(
-          backgroundColor: absBlack,
-          body: GestureDetector(
-            // a swipe down of more than 100 px closes it to the mini player
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
-            },
-            child: SafeArea(child: _screen(context, s)),
+        // the player is black in either theme, so the phone's clock and battery are drawn light over it
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+            systemNavigationBarColor: absBlack,
+            systemNavigationBarIconBrightness: Brightness.light,
+          ),
+          child: Scaffold(
+            backgroundColor: absBlack,
+            body: GestureDetector(
+              // a swipe down of more than 100 px closes it to the mini player
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
+              },
+              child: SafeArea(child: _screen(context, s)),
+            ),
           ),
         );
       },
