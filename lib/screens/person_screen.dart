@@ -23,6 +23,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/problem_note.dart';
 
 /// Opens the page of whoever a pill names: a person's, or (for a character in a film, show or game) the character's.
 /// A name the server holds no record of still gets a page (their picture, the quotes), with a note saying so.
@@ -251,7 +252,7 @@ class _PersonScreenState extends State<PersonScreen> {
   /// The work chosen on the strip, an index into the credits; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
-  String? _error;
+  ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -282,7 +283,7 @@ class _PersonScreenState extends State<PersonScreen> {
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = e;
         _loaded = true;
       });
     }
@@ -777,20 +778,7 @@ class _PersonScreenState extends State<PersonScreen> {
               if (p == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Text(
-                    _error ??
-                        (_id == 0
-                            ? context.tr(
-                                'app.person.your_server_has_no_page_for',
-                                {'name': name},
-                              )
-                            : context.tr(
-                                'app.person.the_server_could_not_be_reached',
-                              )),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+                  child: _missing(context, _error, _id, name, _load),
                 ),
               if (p == null && _id == 0 && (_service?.available ?? false))
                 Padding(
@@ -905,7 +893,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
   /// The work chosen on the strip, an index into the appearances; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
-  String? _error;
+  ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -935,7 +923,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = e;
         _loaded = true;
       });
     }
@@ -1443,20 +1431,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (c == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Text(
-                    _error ??
-                        (_id == 0
-                            ? context.tr(
-                                'app.person.your_server_has_no_page_for',
-                                {'name': name},
-                              )
-                            : context.tr(
-                                'app.person.the_server_could_not_be_reached',
-                              )),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+                  child: _missing(context, _error, _id, name, _load),
                 ),
               if (c == null && _id == 0 && _console != null)
                 Padding(
@@ -1566,4 +1541,41 @@ class _CharacterScreenState extends State<CharacterScreen> {
             ],
     );
   }
+}
+
+/// What a person's or a character's page says when it has no record to draw. No record on the server (no id, or a 404)
+/// is a fact, said quietly; a failure is a problem, said in a plain sentence with the server's words behind it and a
+/// way to try again, never as the server's raw string ("broken", "not found") on its own.
+Widget _missing(
+  BuildContext context,
+  ServerException? error,
+  int id,
+  String name,
+  VoidCallback retry,
+) {
+  final theme = Theme.of(context);
+  if (id == 0 || error?.status == 404) {
+    return Text(
+      context.tr('app.person.your_server_has_no_page_for', {'name': name}),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+  if (error == null) {
+    return Text(
+      context.tr('app.person.the_server_could_not_be_reached'),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+  return ProblemNote(
+    // the server's own words are a detail: the sentence is the page's
+    message: error.detail.isEmpty
+        ? error.message
+        : context.tr('app.person.could_not_load'),
+    detail: error.detail,
+    onRetry: retry,
+  );
 }

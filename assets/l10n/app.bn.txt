@@ -2363,3 +2363,10 @@ app.koreader.import_needs_server = হাইলাইট একটি যুক�
 app.koreader.import_nothing = নতুন কিছু নেই।
 app.settings.keep_all_offline = প্রতিটি প্রচ্ছদ ও বিবরণ এই ফোনে রাখুন
 app.settings.keep_all_offline_note = পরের সিঙ্কেই পূর্ণ আকারের প্রচ্ছদ ও প্রতিটি রচনার বিবরণ সংরক্ষিত হয়, ফলে সার্ভার ছাড়াই শেলফ ও রচনার পাতা পড়া যায়। বন্ধ থাকলে শেলফ-মাপের প্রচ্ছদ কয়েক ডজন করে সংরক্ষিত হয়।
+
+# --- problem: how a screen says something could not be done, with the server's own words behind it ---
+app.problem.details = বিস্তারিত
+app.problem.hide_details = বিস্তারিত লুকান
+app.problem.what_the_server_said = সার্ভার যা বলেছে
+app.person.could_not_load = সার্ভার থেকে এই পাতাটি আনা যায়নি।
+app.admin_folders.cannot_read_folder = সার্ভার এই ফোল্ডারটি পড়তে পারছে না।

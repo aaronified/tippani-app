@@ -353,6 +353,26 @@ void main() {
       expect(admin.mounts, isEmpty);
     });
 
+    testWidgets('a folder the server cannot read says so in a sentence, with '
+        'the system\'s own words behind Details', (tester) async {
+      final admin = FakeAdmin()
+        ..mounts = [
+          const MountInfo(
+            id: 'films',
+            label: 'Films',
+            path: '/mnt/films',
+            ok: false,
+            error: 'permission denied',
+          ),
+        ];
+      await open(tester, AdminFoldersScreen(service: admin));
+      expect(find.text('The server cannot read this folder.'), findsOneWidget);
+      expect(find.text('permission denied'), findsNothing);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('permission denied'), findsOneWidget);
+    });
+
     testWidgets('tidies unused saved files and switches the backup option', (
       tester,
     ) async {

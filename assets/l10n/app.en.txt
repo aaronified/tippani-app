@@ -2366,3 +2366,10 @@ app.koreader.import_needs_server = Highlights wait for a paired server. Pair thi
 app.koreader.import_nothing = Nothing new.
 app.settings.keep_all_offline = Keep every cover and detail on this phone
 app.settings.keep_all_offline_note = Full-size covers and each work's details are saved at the next sync, so the shelf and work pages read with no server. Off saves shelf-sized covers a few dozen at a time.
+
+# --- problem: how a screen says something could not be done, with the server's own words behind it ---
+app.problem.details = Details
+app.problem.hide_details = Hide details
+app.problem.what_the_server_said = What the server said
+app.person.could_not_load = Could not load this page from the server.
+app.admin_folders.cannot_read_folder = The server cannot read this folder.
