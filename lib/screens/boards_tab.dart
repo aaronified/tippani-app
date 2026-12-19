@@ -13,6 +13,7 @@ import '../theme/top_bar.dart';
 import '../tools/work_lookup.dart';
 import '../widgets/swipe_pager.dart';
 import 'anthologies_screen.dart';
+import 'board_top.dart';
 import 'conflicts_screen.dart';
 import 'library_screen.dart';
 
@@ -39,6 +40,10 @@ enum BoardKind {
 /// The Boards tab: Library, Catalogue, Quotes and Anthologies as pages side by side. The header names the board you are
 /// on, with an arrow each way and a dot for each board; a sideways swipe or drag (or an arrow, or a dot) moves to the next.
 /// The swipe is for these pages only: the other tabs of the bar do not swipe.
+///
+/// The header is one surface (ADR-0121): the board's name, then the search every board shares, then what the board on
+/// screen adds under it (a Quotes board's filters). The search is not swiped with the pages: the words stay in the box
+/// and search whichever board is showing.
 class BoardsTab extends StatefulWidget {
   const BoardsTab({
     super.key,
@@ -78,6 +83,12 @@ class BoardsTab extends StatefulWidget {
 class _BoardsTabState extends State<BoardsTab> {
   late final ValueNotifier<int> _page = ValueNotifier(0);
 
+  /// The words every board is searched by.
+  final _query = TextEditingController();
+
+  /// Where each board puts what it adds to the header.
+  final _slots = {for (final k in BoardKind.values) k: BoardTopSlot()};
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +102,10 @@ class _BoardsTabState extends State<BoardsTab> {
   void dispose() {
     widget.goTo.removeListener(_goTo);
     _page.dispose();
+    _query.dispose();
+    for (final s in _slots.values) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -110,6 +125,8 @@ class _BoardsTabState extends State<BoardsTab> {
       quiz: widget.quiz,
       controller: widget.controller,
       embedded: true,
+      query: _query,
+      top: _slots[k],
     ),
     _ => LibraryScreen(
       key: ValueKey(k),
@@ -121,6 +138,8 @@ class _BoardsTabState extends State<BoardsTab> {
       section: k.section!,
       embedded: true,
       searchTo: k == BoardKind.library ? widget.searchTo : null,
+      query: _query,
+      top: _slots[k],
     ),
   };
 
@@ -128,24 +147,30 @@ class _BoardsTabState extends State<BoardsTab> {
   Widget build(BuildContext context) {
     final boards = widget.boards;
     if (boards.isEmpty) return const SizedBox.shrink();
-    // the boards run under their header as every page runs under its bar: the header floats, the shadow at the top
-    // of the screen darkens what passes under it (ADR-0119)
+    // the boards run under their header as every page runs under its bar: the header floats as one surface, the page
+    // fades out under it and the shadow at the top of the screen falls over it (ADR-0119, ADR-0121)
     return UnderTopBar(
-      bar: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            _header(context),
-            if (widget.auto != null)
-              PositionedDirectional(
-                end: 0,
-                child: FloatingControl(
-                  child: _syncState(context, widget.auto!),
-                ),
-              ),
-          ],
-        ),
+      bar: ValueListenableBuilder<int>(
+        valueListenable: _page,
+        builder: (context, i, _) {
+          final at = i.clamp(0, boards.length - 1);
+          final slot = _slots[boards[at]]!;
+          return ListenableBuilder(
+            listenable: slot,
+            builder: (context, _) {
+              final part = slot.partIn(context);
+              // the name, then the search, always in these places: the box keeps its words and its cursor as the
+              // boards go by under it
+              return TopBarUnit(
+                children: [
+                  _header(context, at),
+                  TopBarSearch(controller: _query, part: part),
+                  ...?part?.under,
+                ],
+              );
+            },
+          );
+        },
       ),
       child: SwipePager(
         tab: _page,
@@ -190,91 +215,79 @@ class _BoardsTabState extends State<BoardsTab> {
     },
   );
 
-  /// The name of the board you are on, an arrow each way and a dot for each board.
-  Widget _header(BuildContext context) {
+  /// The name of the board you are on, an arrow each way and a dot for each board; a sync running or the conflicts
+  /// waiting at its end.
+  Widget _header(BuildContext context, int at) {
     final boards = widget.boards;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: _page,
-      builder: (context, i, _) {
-        final at = i.clamp(0, boards.length - 1);
-        // one pill, as Lexodle's: the arrows either side of the board's name, the dots under it
-        return FloatingControl(
-          child: Row(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconButton(
+          key: const ValueKey('board-previous'),
+          tooltip: context.tr('app.boards_tab.previous'),
+          onPressed: at == 0 ? null : () => _page.value = at - 1,
+          icon: const Icon(Ti.chevronLeft),
+        ),
+        Expanded(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton(
-                key: const ValueKey('board-previous'),
-                tooltip: context.tr('app.boards_tab.previous'),
-                onPressed: at == 0 ? null : () => _page.value = at - 1,
-                icon: const Icon(Ti.chevronLeft),
-              ),
+              // at least as tall as the arrow buttons, so the arrows sit on the title's line and not on the title
+              // with the dots under it
               ConstrainedBox(
-                // wide enough for the longest board's name, so the pill does not jump as the boards are swiped
-                constraints: const BoxConstraints(minWidth: 140),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // As tall as the arrow buttons, so the arrows sit on the title's line and not on the
-                    // title with the dots under it.
-                    SizedBox(
-                      height: 48,
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          context.tr(boards[at].label),
-                          style: theme.textTheme.titleLarge,
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    context.tr(boards[at].label),
+                    style: theme.textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var d = 0; d < boards.length; d++)
+                    GestureDetector(
+                      onTap: () => _page.value = d,
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 4,
+                        ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: d == at ? 18 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: d == at
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
                       ),
                     ),
-                    // the dots keep the pill's rounding clear under them
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var d = 0; d < boards.length; d++)
-                            GestureDetector(
-                              onTap: () => _page.value = d,
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                  vertical: 4,
-                                ),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  width: d == at ? 18 : 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: d == at
-                                        ? scheme.primary
-                                        : scheme.outlineVariant,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
-              IconButton(
-                key: const ValueKey('board-next'),
-                tooltip: context.tr('app.boards_tab.next'),
-                onPressed: at == boards.length - 1
-                    ? null
-                    : () => _page.value = at + 1,
-                icon: const Icon(Ti.chevronRight),
-              ),
+              const SizedBox(height: 4),
             ],
           ),
-        );
-      },
+        ),
+        if (widget.auto != null) _syncState(context, widget.auto!),
+        IconButton(
+          key: const ValueKey('board-next'),
+          tooltip: context.tr('app.boards_tab.next'),
+          onPressed: at == boards.length - 1
+              ? null
+              : () => _page.value = at + 1,
+          icon: const Icon(Ti.chevronRight),
+        ),
+      ],
     );
   }
 }

@@ -22,7 +22,7 @@ import '../theme/material_surface.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
-PreferredSizeWidget bulkAppBar(
+ShellAppBar bulkAppBar(
   BuildContext context, {
   required int count,
   required int total,

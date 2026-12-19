@@ -599,8 +599,9 @@ class _UnderTheTabs extends StatelessWidget {
 
   final Widget child;
 
-  /// How far above the bar's top edge the page starts to fade, and how far under it the fade is complete.
-  static const double _ease = 16;
+  /// How far above the bar's top edge the page starts to fade, and how far under it the fade is complete: the same
+  /// measure the top of a page fades by under its bar.
+  static const double _ease = Elevation.edgeEase;
 
   @override
   Widget build(BuildContext context) {

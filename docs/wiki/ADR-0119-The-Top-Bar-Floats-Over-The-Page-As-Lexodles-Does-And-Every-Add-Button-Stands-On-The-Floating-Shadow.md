@@ -1,6 +1,7 @@
 # ADR-0119: The top bar floats over the page as Lexodle's does, and every add button stands on the floating shadow
 
-- **Status:** Accepted and built. Supersedes the last clause of ADR-0118's "Flat" list, *"and a bar that is the page's own top"*; the rest of
+- **Status:** Accepted and built; decision 1's separate pills, and the shelf's search floating on a top of its own, superseded by
+  [ADR-0121](ADR-0121-The-Top-Of-A-Page-Is-One-Floating-Surface-And-The-Boards-Share-One-Search.md). Supersedes the last clause of ADR-0118's "Flat" list, *"and a bar that is the page's own top"*; the rest of
   ADR-0118 stands. The owner, December 2026: *"not all raised surfaces have shadows (like the add book button). And the top bar is behaving
   how the bottom bar was behaving before being fixed. Check how Lexodle's top bar works (in terms of shadows and transparency). That's what we
   need."* Lexodle is aaronified/lexodle, read and not changed: `TopBar`, `UnderTopBar`, `topBarInset` and `topBarShadow` in `app/lib`.

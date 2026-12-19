@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'elevation.dart';
 import 'material_surface.dart';
 
-/// The top of a page (ADR-0119, after Lexodle's): the bar has no background of its own. The page runs under it, its
-/// controls float on the [Lift.floating] shadow in the tab bar's own dress (the "shell" material, a hairline of light),
-/// and a shadow falls from the very top of the screen over whatever scrolls under them. The tabs at the foot float the
-/// same way, so the top and the foot of every page are one pair.
+/// The top of a page (ADR-0119, after Lexodle's; ADR-0121): the bar has no background of its own. The page runs under
+/// it, and everything the top holds floats as ONE surface ([TopBarUnit]) in the tab bar's own dress (the "shell"
+/// material, a hairline of light, the [Lift.floating] shadow). The page fades out under that surface's foot as it fades
+/// out under the tabs ([FadeUnderTheBar]), and a shadow falls from the very top of the screen. The tabs at the foot
+/// float the same way, so the top and the foot of every page are one pair.
 ///
 /// Two ways in, one look:
 /// - a screen with a [ShellAppBar] sets `extendBodyBehindAppBar: true` on its [Scaffold] and builds its body in an
@@ -73,6 +74,9 @@ class UnderTheBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final status = MediaQuery.viewPaddingOf(context).top;
+    // under a top that already fades the page (a board under the boards' header), a second fade would take the same
+    // rows away twice
+    final fades = !PageHead.shaded(context);
     final inner = _PageHeadScope(
       top: top,
       child: MediaQuery.removePadding(
@@ -81,12 +85,16 @@ class UnderTheBar extends StatelessWidget {
         child: Builder(builder: builder),
       ),
     );
-    return padded
-        ? Padding(
-            padding: EdgeInsets.only(top: top),
-            child: inner,
-          )
-        : UnderTheStatusBar(status: status, child: inner);
+    if (padded) {
+      return Padding(
+        padding: EdgeInsets.only(top: top),
+        child: inner,
+      );
+    }
+    return UnderTheStatusBar(
+      status: status,
+      child: fades ? FadeUnderTheBar(foot: top, child: inner) : inner,
+    );
   }
 }
 
@@ -116,7 +124,8 @@ class UnderAnotherBar extends StatelessWidget {
 /// so a list under it can start under it ([PageHead]) at any text size, with no frame drawn in between.
 ///
 /// The bar is placed under the status bar, or under the bar this one sits under; the page runs up to the top. Only the
-/// outermost casts the shadow, from the top of the screen: a second one would darken the same rows twice.
+/// outermost casts the shadow, from the top of the screen, and fades the page out under its foot: a second one would
+/// darken the same rows twice.
 class UnderTopBar extends StatelessWidget {
   const UnderTopBar({super.key, required this.bar, required this.child});
 
@@ -136,14 +145,19 @@ class UnderTopBar extends StatelessWidget {
           child: UnderTheStatusBar(
             status: nested ? 0 : above,
             child: LayoutBuilder(
-              builder: (context, box) => _PageHeadScope(
-                top: box.minHeight,
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: SizedBox(height: box.maxHeight, child: child),
-                ),
-              ),
+              builder: (context, box) {
+                final page = _PageHeadScope(
+                  top: box.minHeight,
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: SizedBox(height: box.maxHeight, child: child),
+                  ),
+                );
+                return nested
+                    ? page
+                    : FadeUnderTheBar(foot: box.minHeight, child: page);
+              },
             ),
           ),
         ),
@@ -159,6 +173,84 @@ class UnderTopBar extends StatelessWidget {
       ],
     );
   }
+}
+
+/// [child] fading out where it runs up under the top of the page, as a page fades out under the floating tabs at its
+/// foot (ADR-0121): whole [Elevation.edgeEase] below [foot], half there, and gone [Elevation.edgeEase] above it. The
+/// same measure at both ends, so the top falls off as hard as the foot does: a line of text is not read through the
+/// margins beside the bar, or between it and the clock.
+///
+/// Always a mask, an opaque one where nothing is over the page ([foot] 0), so the page's tree keeps its shape (and a
+/// search box in it its cursor) when the bar comes and goes.
+class FadeUnderTheBar extends StatelessWidget {
+  const FadeUnderTheBar({super.key, required this.foot, required this.child});
+
+  /// Where the bar over the page ends, from the top of [child].
+  final double foot;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    key: const ValueKey('fade-under-the-bar'),
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (bounds) {
+      if (foot <= 0) {
+        return const LinearGradient(colors: [Colors.black, Colors.black])
+            .createShader(bounds);
+      }
+      final h = math.max(bounds.height, 1.0);
+      double at(double y) => (y / h).clamp(0.0, 1.0);
+      return LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [
+          Colors.transparent,
+          Colors.transparent,
+          Colors.black,
+          Colors.black,
+        ],
+        stops: [
+          0,
+          at(foot - Elevation.edgeEase),
+          at(foot + Elevation.edgeEase),
+          1,
+        ],
+      ).createShader(bounds);
+    },
+    child: child,
+  );
+}
+
+/// Everything the top of a page holds, on ONE floating surface (ADR-0121): a bar's back button, title and actions and
+/// the tabs under them; the boards' name, the search and a board's filters. One [FloatingControl] in the tab bar's own
+/// dress, as wide as the page less [margin], its [children] stacked in it.
+///
+/// One widget for every top, so two tops that look the same are the same: the parts are rows inside it and never
+/// float on surfaces of their own.
+class TopBarUnit extends StatelessWidget {
+  const TopBarUnit({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// The room round the surface: the page shows a little at its sides, as it does round the tabs.
+  static const EdgeInsets margin = EdgeInsets.fromLTRB(8, 4, 8, 4);
+
+  /// The surface's corners: a bar of one row reads as a pill, a taller one as a card with round ends.
+  static const double radius = 28;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: margin,
+    child: FloatingControl(
+      key: const ValueKey('top-bar-unit'),
+      radius: radius,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
 }
 
 /// [child] cut off at the foot of the status bar, as Lexodle's pages are by their SafeArea: a page runs under the

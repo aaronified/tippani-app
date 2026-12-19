@@ -617,10 +617,11 @@ MaterialLook materialLookOf(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<LookScope>()?.look ??
     MaterialLook.fromPrefs(PrefsScope.of(context));
 
-/// The top bar: the app's own [AppBar], floating over the page (ADR-0119). It has no background: the way back, the
-/// title, the actions and a tab row under them each float on a [FloatingControl], and a [TopEdgeShadow] falls from the
-/// top of the screen over what the page scrolls under them. The page runs under it when its [Scaffold] sets
-/// `extendBodyBehindAppBar` and builds its body in an [UnderTheBar]. Takes the few arguments the app's bars use.
+/// The top bar: the app's own [AppBar], floating over the page (ADR-0119) as ONE surface (ADR-0121). It has no
+/// background: the way back, the title, the actions and a tab row under them are rows of one [TopBarUnit], and a
+/// [TopEdgeShadow] falls from the top of the screen over what the page scrolls under it. The page runs under it when
+/// its [Scaffold] sets `extendBodyBehindAppBar` and builds its body in an [UnderTheBar]. Takes the few arguments the
+/// app's bars use.
 class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ShellAppBar({
     super.key,
@@ -634,95 +635,51 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? title;
   final List<Widget>? actions;
 
-  /// Under the title: a [TabBar] floats on a pill of its own; anything else is drawn as it is, and floats its own parts.
+  /// Under the title, inside the same surface: a [TabBar], or a search and tabs. It draws no surface of its own.
   final PreferredSizeWidget? bottom;
   final Widget? leading;
   final double? titleSpacing;
 
-  /// The room round a tab row's pill under the title.
-  static const EdgeInsets bottomRoom = EdgeInsets.fromLTRB(12, 2, 12, 6);
-
   @override
   Size get preferredSize =>
-      Size.fromHeight(kToolbarHeight + (_bottom?.preferredSize.height ?? 0));
-
-  PreferredSizeWidget? get _bottom {
-    final b = bottom;
-    if (b is! TabBar) return b;
-    return PreferredSize(
-      preferredSize: Size.fromHeight(
-        b.preferredSize.height + bottomRoom.vertical,
-      ),
-      child: Padding(
-        padding: bottomRoom,
-        child: FloatingControl(child: b),
-      ),
-    );
-  }
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
-    final route = ModalRoute.of(context);
-    final back = route?.impliesAppBarDismissal ?? false;
-    final lead =
-        leading ??
-        (!back
-            ? null
-            : route is PageRoute && route.fullscreenDialog
-            ? const CloseButton()
-            : const BackButton());
-    final t = title;
+    final b = bottom;
     final bar = AppBar(
       automaticallyImplyLeading: false,
-      leading: lead == null
-          ? null
-          : Center(child: FloatingControl(child: lead)),
-      titleSpacing: titleSpacing ?? (lead == null ? 12 : 4),
-      title: t == null
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FloatingControl(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  // as tall as a round button at least, and short enough to leave the bar's edges clear
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: 48,
-                      maxHeight: kToolbarHeight - 4,
-                    ),
-                    child: Align(
-                      widthFactor: 1,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: t is Text && t.data != null
-                          ? BarTitle(t.data!, style: t.style)
-                          : t,
-                    ),
-                  ),
-                ),
+      // the whole top is the title's slot: one surface, the page's width less its margin
+      titleSpacing: 0,
+      toolbarHeight: preferredSize.height,
+      title: SizedBox(
+        width: double.infinity,
+        height: preferredSize.height,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: TopBarUnit(
+            children: [
+              ShellBarRow(
+                leading: leading,
+                title: title,
+                actions: actions,
+                titleSpacing: titleSpacing,
               ),
-            ),
-      // one pill for all of them; an action that is not there now draws none
-      actions: [
-        Center(
-          child: FloatingControl(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [const ServerLinkIcon(), ...?actions],
-            ),
+              // as tall as it says it is, as an AppBar holds its bottom
+              if (b != null) SizedBox(height: b.preferredSize.height, child: b),
+            ],
           ),
         ),
-      ],
-      bottom: _bottom,
+      ),
       backgroundColor: Colors.transparent,
-      // the controls' shadows fall past the foot of the bar; a bar clips its contents to itself by default
+      // the surface's shadow falls past the foot of the bar; a bar clips its contents to itself by default
       clipBehavior: Clip.none,
     );
     final reach =
         MediaQuery.paddingOf(context).top +
         preferredSize.height +
         Elevation.topEdgeReach;
-    // under a bar that already shades the top of the screen (a list's selection bar inside the boards) it casts none
+    // under a bar that already shades the top of the screen it casts none
     if (PageHead.shaded(context)) return bar;
     return Stack(
       clipBehavior: Clip.none,
@@ -736,6 +693,85 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         bar,
       ],
+    );
+  }
+}
+
+/// A bar's own row: the way back (or [leading]), the title, and the actions with the server's link among them. The top
+/// row of a [ShellAppBar], and of any top that is a bar with more under it (a shelf on its own, with its search), so a
+/// bar looks and behaves the same wherever it is drawn.
+class ShellBarRow extends StatelessWidget {
+  const ShellBarRow({
+    super.key,
+    this.leading,
+    this.title,
+    this.actions,
+    this.titleSpacing,
+  });
+
+  final Widget? leading;
+  final Widget? title;
+  final List<Widget>? actions;
+  final double? titleSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    final back = route?.impliesAppBarDismissal ?? false;
+    final lead =
+        leading ??
+        (!back
+            ? null
+            : route is PageRoute && route.fullscreenDialog
+            ? const CloseButton()
+            : const BackButton());
+    final t = title;
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      // as tall as a round button at least; the bar's own type, wherever the row is drawn
+      constraints: const BoxConstraints(minHeight: 48),
+      child: DefaultTextStyle.merge(
+        style:
+            theme.appBarTheme.titleTextStyle ??
+            theme.textTheme.titleLarge?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+        child: Row(
+          children: [
+            ?lead,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: titleSpacing ?? (lead == null ? 20 : 4),
+                  end: 4,
+                ),
+                child: t == null
+                    ? const SizedBox.shrink()
+                    : Semantics(
+                        header: true,
+                        child: ConstrainedBox(
+                          // short enough to leave the surface's edges clear; a long name goes to two smaller lines
+                          constraints: const BoxConstraints(
+                            maxHeight: kToolbarHeight - 8,
+                          ),
+                          child: Align(
+                            widthFactor: 1,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: t is Text && t.data != null
+                                ? BarTitle(t.data!, style: t.style)
+                                : t,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const ServerLinkIcon(),
+            ...?actions,
+            // a word at the end (Save, Done) clear of the surface's round end
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
     );
   }
 }

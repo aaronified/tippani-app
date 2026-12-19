@@ -280,6 +280,7 @@ app.settings.sync_needs_pairing = Pair this phone to keep it in step with your s
 app.settings.your_settings_on_the_server = Your settings on the server
 app.settings.app_section = App
 app.anthologies.untitled = Untitled anthology
+app.anthologies.search_by_name = Search anthologies by name
 app.anthologies.waiting_one = 1 change is kept on this phone and goes to the server when it answers.
 app.anthologies.waiting_many = {n} changes are kept on this phone and go to the server when it answers.
 app.anthologies.not_taken = The server did not take one: {reason}

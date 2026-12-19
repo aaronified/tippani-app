@@ -684,6 +684,7 @@ const Map<String, String> englishTokens = {
   'app.anthologies.open_a_quote_and_choose_add': 'Open a quote and choose Add to anthology, or choose Fill from… in this anthology\'s menu.',
   'app.anthologies.press_new_anthology_to_start': 'Press New anthology to start one.',
   'app.anthologies.remove_from_anthology': 'Remove from anthology',
+  'app.anthologies.search_by_name': 'Search anthologies by name',
   'app.anthologies.taken_out': 'Taken out…',
   'app.anthologies.the_anthology_is_removed_from_the': 'The anthology is removed from the server. The quotes in it stay in your library.',
   'app.anthologies.the_book_or_film': 'The book or film',

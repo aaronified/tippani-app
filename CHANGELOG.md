@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- One top bar: the top of every page is a single floating bar instead of separate pills; on Boards it holds the board's name, the search and, on Quotes, the filters, and the page fades out under it as it does under the tabs.
+- One search for every board: the search stays put while you swipe between boards and searches whichever board is showing, and Anthologies has it too, finding anthologies by name.
 - Shows stack like books: a show's episodes are one card in the Catalogue that opens them all, a book read in parts counts parts instead of episodes, and a stack shows its quotes, its kind and an arrow like every other card.
 
 ### Fixed

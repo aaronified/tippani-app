@@ -637,14 +637,9 @@ class _FadingTabs extends StatelessWidget implements PreferredSizeWidget {
       TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs);
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    _bar.preferredSize.height + ShellAppBar.bottomRoom.vertical,
-  );
+  Size get preferredSize => _bar.preferredSize;
 
-  // they float under the title on a pill of their own, as a bar's tabs do (ADR-0119)
+  // under the title, on the bar's one surface, as a bar's tabs are (ADR-0121)
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: ShellAppBar.bottomRoom,
-    child: FloatingControl(child: EdgeFade(child: _bar)),
-  );
+  Widget build(BuildContext context) => EdgeFade(child: _bar);
 }
