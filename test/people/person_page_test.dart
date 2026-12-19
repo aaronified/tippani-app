@@ -240,6 +240,48 @@ void main() {
       expect(creditNames('A, B and A'), ['A', 'B']);
     });
 
+    Future<void> openMelville(
+      WidgetTester tester,
+      void Function(Map<String, Object?> d) change,
+    ) async {
+      _tall(tester);
+      final r = (await tester.runAsync(_rig))!;
+      change(r.server.personDetails[3]!);
+      await tester.pumpWidget(
+        _scoped(
+          r,
+          QuoteChipsRow(
+            quote: _quote(),
+            work: _work(WorkKind.book, creator: 'Herman Melville'),
+            onTap: (_) {},
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('Herman Melville'));
+      await tester.pumpAndSettle();
+      await _settle(tester);
+    }
+
+    testWidgets('a person with no quotes is not offered a button that shows '
+        'none', (tester) async {
+      await openMelville(tester, (d) {
+        d['quotes'] = 0;
+        d['shared_lines'] = 0;
+      });
+      expect(find.text('Wrote Moby-Dick.'), findsOneWidget);
+      expect(find.textContaining('Show 0'), findsNothing);
+    });
+
+    testWidgets('a person born before the common era is dated BCE, not with '
+        'a minus sign', (tester) async {
+      await openMelville(tester, (d) {
+        d['born'] = '-428';
+        d['died'] = '-348';
+      });
+      expect(find.text('428 BCE – 348 BCE'), findsOneWidget);
+    });
+
     testWidgets(
       'a pill opens the person\'s page, and its button filters the library',
       (tester) async {
