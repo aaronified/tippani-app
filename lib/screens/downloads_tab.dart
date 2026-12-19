@@ -163,9 +163,13 @@ class _GroupHeader extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Row(
+      // the total moves under the name where the two do not fit on one line, so the name is never broken mid-word
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 2,
         children: [
-          Expanded(child: Text(title.toUpperCase(), style: style)),
+          Text(title.toUpperCase(), style: style),
           if (trailing != null) Text(trailing!, style: style),
         ],
       ),

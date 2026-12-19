@@ -167,6 +167,27 @@ void main() {
     },
   );
 
+  testWidgets(
+    'at 150% text the source\'s name is whole: the total moves down rather than break it',
+    (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      // the test font is wider than the app's: at this width the name fits a line of its own, not beside the total
+      await open(t, size: const Size(512, 1100));
+      backend.pushDownloads([book('a', 'Sapiens'), book('b', 'Homo Deus')]);
+      await t.pump();
+      await goDownloads(t);
+      final words = t.renderObject<RenderParagraph>(
+        find.text('AUDIOBOOKS · AUDIOBOOKSHELF'),
+      );
+      expect(
+        words.size.width,
+        greaterThanOrEqualTo(words.getMaxIntrinsicWidth(double.infinity)),
+        reason: 'the source name was broken over two lines',
+      );
+    },
+  );
+
   testWidgets('deleting a book from the tab asks first and then removes it', (
     t,
   ) async {
