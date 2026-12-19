@@ -95,14 +95,17 @@ class _AdjustScreenState extends State<AdjustScreen> {
     }
   }
 
+  /// A corner's touch box; the stage keeps half of it free round the picture, so a corner is never cut by the edge.
+  static const double _handleBox = 44;
+
   Widget _handle(
     Key key,
     Offset at,
     void Function(Offset delta, Size stage) move,
     Size stage,
   ) => Positioned(
-    left: at.dx - 22,
-    top: at.dy - 22,
+    left: at.dx - _handleBox / 2,
+    top: at.dy - _handleBox / 2,
     // A drag recogniser that wins the moment a finger lands: inside a scrolling page an ordinary pan loses to the
     // page's own scroll on any drag that goes mostly up or down, and the corner would never move.
     child: RawGestureDetector(
@@ -118,8 +121,8 @@ class _AdjustScreenState extends State<AdjustScreen> {
             ),
       },
       child: SizedBox(
-        width: 44,
-        height: 44,
+        width: _handleBox,
+        height: _handleBox,
         child: Center(
           child: Container(
             width: 18,
@@ -145,175 +148,228 @@ class _AdjustScreenState extends State<AdjustScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('app.adjust.straighten_and_crop')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_ready)
-            AspectRatio(
-              aspectRatio: _aspect,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final stage = Size(box.maxWidth, box.maxHeight);
-                  Offset px(double fx, double fy) =>
-                      Offset(fx * stage.width, fy * stage.height);
-                  void drag(
-                    Offset d,
-                    Size s, {
-                    bool l = false,
-                    bool t = false,
-                    bool r = false,
-                    bool b = false,
-                  }) {
-                    final dx = d.dx / s.width, dy = d.dy / s.height;
-                    setState(
-                      () => _crop = clampCrop(
-                        Rect.fromLTRB(
-                          _crop.left + (l ? dx : 0),
-                          _crop.top + (t ? dy : 0),
-                          _crop.right + (r ? dx : 0),
-                          _crop.bottom + (b ? dy : 0),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: !_ready
+                  ? const SizedBox.shrink()
+                  : LayoutBuilder(
+                      builder: (context, room) {
+                        // The picture is fitted into the room above the controls, inset by half a handle on every side,
+                        // so the whole picture and all four corners are on the screen whatever its shape.
+                        const inset = _handleBox / 2;
+                        final w = math.max(1.0, room.maxWidth - inset * 2);
+                        final h = math.max(1.0, room.maxHeight - inset * 2);
+                        final stage = w / h > _aspect
+                            ? Size(h * _aspect, h)
+                            : Size(w, w / _aspect);
+                        return Center(
+                          child: SizedBox(
+                            key: const Key('adjust-stage'),
+                            width: stage.width + inset * 2,
+                            height: stage.height + inset * 2,
+                            child: _stage(context, stage),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            // the controls keep their place under the picture; on a short screen at a large text size they scroll
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_busy) ...[
+                      const SizedBox(height: 12),
+                      const LinearProgressIndicator(),
+                    ],
+                    if (_problem != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _problem!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
+                    if (_ready) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: context.tr(
+                              'app.adjust.turn_anticlockwise',
+                            ),
+                            icon: const Icon(Ti.rotate),
+                            onPressed: _busy ? null : () => _turn(-0.5),
+                          ),
+                          Expanded(
+                            child: Slider(
+                              value: _angle,
+                              min: -15,
+                              max: 15,
+                              divisions: 60,
+                              label: '${_angle.toStringAsFixed(1)}°',
+                              onChanged: _busy
+                                  ? null
+                                  : (v) => setState(() => _angle = v),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('app.adjust.turn_clockwise'),
+                            icon: const Icon(Ti.rotateClockwise),
+                            onPressed: _busy ? null : () => _turn(0.5),
+                          ),
+                        ],
+                      ),
+                      Center(
+                        child: Text(
+                          context.tr('app.adjust.turned_angle', {
+                            'angle': _angle.toStringAsFixed(1),
+                          }),
                         ),
                       ),
-                    );
-                  }
-
-                  return ClipRect(
-                    child: Stack(
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _auto,
+                            icon: const Icon(Ti.wand),
+                            label: Text(context.tr('board.columns.auto.label')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _reset,
+                            icon: const Icon(Ti.reload),
+                            label: Text(
+                              context.tr('staging.formula.example.reset'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
                       children: [
-                        Positioned.fill(
-                          child: ColoredBox(
-                            color: Colors.white,
-                            child: Transform.rotate(
-                              angle: _angle * math.pi / 180,
-                              child: Image.file(
-                                File(widget.imagePath),
-                                fit: BoxFit.fill,
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
+                        FilledButton(
+                          onPressed: _busy || !_ready ? null : _use,
+                          child: Text(context.tr('app.adjust.use_this')),
                         ),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: _FramePainter(
-                                _crop,
-                                theme.colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        _handle(
-                          const Key('crop-tl'),
-                          px(_crop.left, _crop.top),
-                          (d, s) => drag(d, s, l: true, t: true),
-                          stage,
-                        ),
-                        _handle(
-                          const Key('crop-tr'),
-                          px(_crop.right, _crop.top),
-                          (d, s) => drag(d, s, r: true, t: true),
-                          stage,
-                        ),
-                        _handle(
-                          const Key('crop-bl'),
-                          px(_crop.left, _crop.bottom),
-                          (d, s) => drag(d, s, l: true, b: true),
-                          stage,
-                        ),
-                        _handle(
-                          const Key('crop-br'),
-                          px(_crop.right, _crop.bottom),
-                          (d, s) => drag(d, s, r: true, b: true),
-                          stage,
+                        OutlinedButton(
+                          onPressed: _busy && _problem == null
+                              ? null
+                              : () =>
+                                    Navigator.of(context).pop(widget.imagePath),
+                          child: Text(context.tr('app.adjust.use_as_is')),
                         ),
                       ],
                     ),
-                  );
-                },
+                  ],
+                ),
               ),
-            ),
-          if (_busy) ...[
-            const SizedBox(height: 12),
-            const LinearProgressIndicator(),
-          ],
-          if (_problem != null) ...[
-            const SizedBox(height: 12),
-            Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
-          ],
-          if (_ready) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: context.tr('app.adjust.turn_anticlockwise'),
-                  icon: const Icon(Ti.rotate),
-                  onPressed: _busy ? null : () => _turn(-0.5),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: _angle,
-                    min: -15,
-                    max: 15,
-                    divisions: 60,
-                    label: '${_angle.toStringAsFixed(1)}°',
-                    onChanged: _busy ? null : (v) => setState(() => _angle = v),
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.tr('app.adjust.turn_clockwise'),
-                  icon: const Icon(Ti.rotateClockwise),
-                  onPressed: _busy ? null : () => _turn(0.5),
-                ),
-              ],
-            ),
-            Center(
-              child: Text(
-                context.tr('app.adjust.turned_angle', {
-                  'angle': _angle.toStringAsFixed(1),
-                }),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _auto,
-                  icon: const Icon(Ti.wand),
-                  label: Text(context.tr('board.columns.auto.label')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _reset,
-                  icon: const Icon(Ti.reload),
-                  label: Text(context.tr('staging.formula.example.reset')),
-                ),
-              ],
             ),
           ],
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              FilledButton(
-                onPressed: _busy || !_ready ? null : _use,
-                child: Text(context.tr('app.adjust.use_this')),
-              ),
-              OutlinedButton(
-                onPressed: _busy && _problem == null
-                    ? null
-                    : () => Navigator.of(context).pop(widget.imagePath),
-                child: Text(context.tr('app.adjust.use_as_is')),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  /// The picture, the frame and its four corners, on a stage of [stage] set [_handleBox] / 2 in from every edge of the
+  /// box it is drawn in, so a corner at the picture's edge is whole and can be pressed.
+  Widget _stage(BuildContext context, Size stage) {
+    final theme = Theme.of(context);
+    const inset = _handleBox / 2;
+    Offset px(double fx, double fy) =>
+        Offset(inset + fx * stage.width, inset + fy * stage.height);
+    void drag(
+      Offset d,
+      Size s, {
+      bool l = false,
+      bool t = false,
+      bool r = false,
+      bool b = false,
+    }) {
+      final dx = d.dx / s.width, dy = d.dy / s.height;
+      setState(
+        () => _crop = clampCrop(
+          Rect.fromLTRB(
+            _crop.left + (l ? dx : 0),
+            _crop.top + (t ? dy : 0),
+            _crop.right + (r ? dx : 0),
+            _crop.bottom + (b ? dy : 0),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        Positioned(
+          left: inset,
+          top: inset,
+          width: stage.width,
+          height: stage.height,
+          child: ClipRect(
+            child: ColoredBox(
+              color: Colors.white,
+              child: Transform.rotate(
+                angle: _angle * math.pi / 180,
+                child: Image.file(
+                  File(widget.imagePath),
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: inset,
+          top: inset,
+          width: stage.width,
+          height: stage.height,
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _FramePainter(_crop, theme.colorScheme.primary),
+            ),
+          ),
+        ),
+        _handle(
+          const Key('crop-tl'),
+          px(_crop.left, _crop.top),
+          (d, s) => drag(d, s, l: true, t: true),
+          stage,
+        ),
+        _handle(
+          const Key('crop-tr'),
+          px(_crop.right, _crop.top),
+          (d, s) => drag(d, s, r: true, t: true),
+          stage,
+        ),
+        _handle(
+          const Key('crop-bl'),
+          px(_crop.left, _crop.bottom),
+          (d, s) => drag(d, s, l: true, b: true),
+          stage,
+        ),
+        _handle(
+          const Key('crop-br'),
+          px(_crop.right, _crop.bottom),
+          (d, s) => drag(d, s, r: true, b: true),
+          stage,
+        ),
+      ],
     );
   }
 }

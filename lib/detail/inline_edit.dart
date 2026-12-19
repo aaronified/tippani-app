@@ -166,10 +166,15 @@ class InlineText extends StatefulWidget {
     this.keyboard,
     this.caps = TextCapitalization.sentences,
     this.limitedWhy,
+    this.shown,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
   final String? limitedWhy;
+
+  /// How the value reads at rest, where that differs from what is typed (a date kept as "1913-11" reads "November
+  /// 1913"); the field still opens on the value itself.
+  final String Function(String value)? shown;
   final String label;
   final String value;
   final Future<void> Function(String value) onSave;
@@ -405,7 +410,7 @@ class _InlineTextState extends State<InlineText> {
                                 context.tr('app.detail.not_said'))
                           : widget.quoted
                           ? '“${widget.value}”'
-                          : widget.value,
+                          : widget.shown?.call(widget.value) ?? widget.value,
                       strutStyle: StrutStyle.fromTextStyle(
                         style,
                         forceStrutHeight: true,

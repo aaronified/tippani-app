@@ -24,6 +24,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -448,6 +449,7 @@ class _WorkScreenState extends State<WorkScreen> {
         key: const ValueKey('work-language'),
         label: context.tr('app.detail.language'),
         value: w.language,
+        shown: languageName,
         onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
       ),
       InlineText(
@@ -1346,7 +1348,8 @@ class _WorkScreenState extends State<WorkScreen> {
         // a filter that would show nothing is not offered until there is a favourite to show
         if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
+            // a text button keeps 12 inside its edge, so its star lines up with the page's 16
+            padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
             child: TextButton.icon(
               key: const ValueKey('work-favourites'),
               onPressed: () =>
@@ -1412,7 +1415,7 @@ class _WorkScreenState extends State<WorkScreen> {
               workKindLabel(w.kind),
               if (w.year != null)
                 workYearText(context, w.year!, circa: w.yearCirca),
-              if (w.language.isNotEmpty) w.language,
+              if (w.language.isNotEmpty) languageName(w.language),
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
@@ -1457,8 +1460,10 @@ class _WorkScreenState extends State<WorkScreen> {
             ]
           : [
               _hero(context, w!),
+              // the row keeps its own 16 each side, as every inline field does: no more here, or the chips start
+              // further in than the stars and buttons above and below them
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.only(top: 12),
                 child: InlineDraft<String>(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),

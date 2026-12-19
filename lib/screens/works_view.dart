@@ -12,6 +12,8 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/work_order.dart'
+    show naturalKey, compareNaturalKeys, naturalCompare, NaturalKey;
 import '../library/era_bands.dart';
 import '../library/work_filters.dart';
 import '../library/work_stacks.dart';
@@ -29,6 +31,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/alphabet_rail.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -104,29 +107,32 @@ class WorkGroupRows {
   final List<Work> works;
 }
 
-int _compareText(String a, String b) =>
-    a.toLowerCase().compareTo(b.toLowerCase());
+/// Headings and titles are in the order a reader counts: "Part 2" before "Part 10", case ignored.
+int _compareText(String a, String b) => naturalCompare(a, b);
 
 /// [works] in the order asked for. Never changes the list it is given.
 ///
-/// Each work's lower-cased title (and maker, where that is the order) is worked out once before the sort, not twice in
-/// every comparison: ten thousand works are some 130,000 comparisons, and a lower-casing in each was most of the cost.
+/// Each work's title (and maker, where that is the order) is cut into its words and numbers once before the sort, not
+/// twice in every comparison: ten thousand works are some 130,000 comparisons, and the cutting in each was most of the
+/// cost. A number in a title counts as a number, so "Episode 9" comes before "Episode 10".
 List<Work> sortWorks(List<Work> works, WorkSort sort) {
   final keyed = [
     for (final w in works)
       (
         work: w,
-        title: w.title.toLowerCase(),
-        creator: sort == WorkSort.creator ? w.creator.toLowerCase() : '',
+        title: naturalKey(w.title),
+        creator: sort == WorkSort.creator
+            ? naturalKey(w.creator)
+            : const <(String, int?)>[],
       ),
   ];
-  int title(_Keyed a, _Keyed b) => a.title.compareTo(b.title);
+  int title(_Keyed a, _Keyed b) => compareNaturalKeys(a.title, b.title);
   switch (sort) {
     case WorkSort.title:
       keyed.sort(title);
     case WorkSort.creator:
       keyed.sort((a, b) {
-        final c = a.creator.compareTo(b.creator);
+        final c = compareNaturalKeys(a.creator, b.creator);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.yearNewest:
@@ -151,7 +157,7 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
         final bn = seriesNameOf(b.work).toLowerCase();
         // books in no series come after every series
         if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
-        var c = an.compareTo(bn);
+        var c = naturalCompare(an, bn);
         if (c != 0) return c;
         c = (seriesNumberOf(a.work) ?? double.infinity).compareTo(
           seriesNumberOf(b.work) ?? double.infinity,
@@ -170,7 +176,7 @@ List<String> authorsOf(String credit) {
   return n.isEmpty ? [''] : n;
 }
 
-typedef _Keyed = ({Work work, String title, String creator});
+typedef _Keyed = ({Work work, NaturalKey title, NaturalKey creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.
@@ -268,9 +274,14 @@ class WorksView extends StatefulWidget {
     this.highlight = '',
     this.onAddToSeries,
     this.onMergeSeries,
+    this.underButton = false,
   });
 
   final List<Work> works;
+
+  /// Whether the page shows a floating add button over the foot of the list: the last row and the letter rail then
+  /// stop above it ([PageFoot]).
+  final bool underButton;
 
   /// What the reader searched for: marked in each title and maker, with a line under a work whose match is
   /// somewhere the tile does not show. Works are not stacked while it is set, so every match is seen on its own.
@@ -336,6 +347,19 @@ class _WorksViewState extends State<WorksView> {
   /// The rail's stops that have works, and where each starts among the rows; made with the rows.
   Map<String, int> _stops = const {};
   bool _railed = false;
+
+  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters.
+  double _railTop = 8;
+  static const double _railWidth = 24;
+
+  void _measureToolbar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _toolbarBox.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      final top = box.size.height + 8;
+      if ((top - _railTop).abs() > 0.5) setState(() => _railTop = top);
+    });
+  }
 
   @override
   void dispose() {
@@ -831,11 +855,12 @@ class _WorksViewState extends State<WorksView> {
     );
 
     final empty = shelf.kept == 0;
+    final foot = PageFoot.of(context, withButton: widget.underButton);
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
     final list = ListView.builder(
       controller: _scroll,
-      padding: EdgeInsets.only(bottom: 88, right: _railed ? 24 : 0),
+      padding: EdgeInsets.only(bottom: foot),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -865,7 +890,8 @@ class _WorksViewState extends State<WorksView> {
             ),
           );
         }
-        return switch (rows[i - lead]) {
+        // the rows keep clear of the rail; the toolbar above them has the whole width, so its buttons are not cut
+        final row = switch (rows[i - lead]) {
           _HeadingRow(:final key, :final count) => () {
             final title = _heading(key);
             return GroupHeader(
@@ -923,16 +949,23 @@ class _WorksViewState extends State<WorksView> {
             },
           ),
         };
+        return _railed
+            ? Padding(
+                padding: const EdgeInsets.only(right: _railWidth),
+                child: row,
+              )
+            : row;
       },
     );
     if (!_railed || empty) return list;
+    _measureToolbar();
     return Stack(
       children: [
         list,
         Positioned(
           right: 0,
-          top: 8,
-          bottom: 96,
+          top: _railTop,
+          bottom: foot,
           child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
         ),
       ],

@@ -10,7 +10,8 @@ import '../library/models.dart';
 import 'boards_screen.dart' show BoardPicture;
 import 'quote_menu.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
+import '../text/language_names.dart';
 import 'quote_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/check_item.dart';
@@ -177,9 +178,11 @@ class _BoardScreenState extends State<BoardScreen> {
         _ => context.tr('vocab.quote-kind.other.label'),
       };
     }
-    return _group == BoardGroup.colour
-        ? '${key[0].toUpperCase()}${key.substring(1)}'
-        : key;
+    return switch (_group) {
+      BoardGroup.colour => quoteColourName(key),
+      BoardGroup.language => languageName(key),
+      _ => key,
+    };
   }
 
   /// The board's rows, each made only when the list scrolls to it: a board can hold thousands of quotes.
@@ -316,12 +319,10 @@ class _BoardScreenState extends State<BoardScreen> {
                   child: Text(b.description, style: theme.textTheme.bodyMedium),
                 ),
               if (_quotes.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.board.no_quotes_on_this_board_yet'),
-                    textAlign: TextAlign.center,
-                  ),
+                EmptyState(
+                  icon: Ti.quote,
+                  title: context.tr('app.board.no_quotes_on_this_board_yet'),
+                  hint: context.tr('app.board.file_a_standalone_quote_on_it'),
                 ),
             ], _body(context)),
     );

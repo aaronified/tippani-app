@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import 'abs_cover.dart';
@@ -135,14 +136,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
         _readColour(s.coverUrl);
         _findWork(s.itemId, ListenScope.of(context)?.editions);
-        return Scaffold(
-          backgroundColor: absBlack,
-          body: GestureDetector(
-            // a swipe down of more than 100 px closes it to the mini player
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
-            },
-            child: SafeArea(child: _screen(context, s)),
+        // the player is black in either theme, so the phone's clock and battery are drawn light over it
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+            systemNavigationBarColor: absBlack,
+            systemNavigationBarIconBrightness: Brightness.light,
+          ),
+          child: Scaffold(
+            backgroundColor: absBlack,
+            body: GestureDetector(
+              // a swipe down of more than 100 px closes it to the mini player
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
+              },
+              child: SafeArea(child: _screen(context, s)),
+            ),
           ),
         );
       },
@@ -282,38 +290,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 height: coverH,
                 child: _CoverBox(url: s.coverUrl, radius: 16),
               ),
-            if (s.syncFailed)
-              Positioned(
-                left: landscape ? 25 : (w - coverW) / 2,
-                top: landscape ? 50 : h / 2 - 120 - coverH / 2,
-                width: landscape ? w / 2 - 25 : coverW,
-                height: landscape ? h - 85 : coverH,
-                child: Tooltip(
-                  message: context.tr('app.listen.sync_failed_title'),
-                  child: GestureDetector(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: Text(context.tr('app.listen.sync_failed_title')),
-                        content: Text(context.tr('app.listen.sync_failed')),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: Text(context.tr('app.common.ok')),
-                          ),
-                        ],
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        Ti.alertCircle,
-                        size: IconSizes.feature,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             // title and author, under the cover; the title scrolls when it is too long
             Positioned(
               left: landscape ? x0 : w * 0.1,
@@ -323,7 +299,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: titleSize * 1.5,
+                    // as tall as the line at the reader's text size, so a larger size is not cut at the top
+                    height:
+                        MediaQuery.textScalerOf(context).scale(titleSize) * 1.5,
                     child: AbsMarquee(
                       text: ch?.title.isNotEmpty == true ? ch!.title : s.title,
                       style: TextStyle(
@@ -333,7 +311,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
-                  if (s.author.isNotEmpty)
+                  if (_problem(context, s) case final problem?)
+                    problem
+                  else if (s.author.isNotEmpty)
                     Text(
                       s.author,
                       textAlign: TextAlign.center,
@@ -410,6 +390,72 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ],
         );
       },
+    );
+  }
+
+  /// What went wrong, said in words in the author's place under the title, where the eye already is: the player's
+  /// own error with a way to try again, or progress the server has not taken with its reason a tap away. A red mark on
+  /// the cover said neither, and on a yellow cover it could hardly be seen.
+  Widget? _problem(BuildContext context, PlayerState s) {
+    final error = s.error;
+    if (error == null && !s.syncFailed) return null;
+    final words = switch (error) {
+      PlayerError.unauthorised => context.tr('app.listen.error_unauthorised'),
+      PlayerError.network => context.tr('app.listen.error_network'),
+      PlayerError.server => context.tr('app.listen.error_server'),
+      PlayerError.other => context.tr('app.listen.error_other'),
+      null => context.tr('app.listen.sync_failed_title'),
+    };
+    // signing in again is done in Settings; trying again cannot mend it
+    final retry = error != null && error != PlayerError.unauthorised;
+    final line = Row(
+      key: const ValueKey('player-problem'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Ti.alertCircle, size: IconSizes.inline, color: absError),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            words,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: absFg, fontSize: 14, height: 1.2),
+          ),
+        ),
+        if (retry) ...[
+          const SizedBox(width: 4),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: absFg,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: widget.kit.player.resume,
+            child: Text(context.tr('app.listen.try_again')),
+          ),
+        ],
+      ],
+    );
+    if (error != null) return line;
+    return Tooltip(
+      message: context.tr('app.listen.sync_failed_title'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(context.tr('app.listen.sync_failed_title')),
+            content: Text(context.tr('app.listen.sync_failed')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.tr('app.common.ok')),
+              ),
+            ],
+          ),
+        ),
+        child: SizedBox(height: 40, child: line),
+      ),
     );
   }
 
@@ -630,7 +676,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(height: 32, child: Center(child: child)),
+        // at least 32 high, and taller when the reader's text size makes the speed taller
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Center(heightFactor: 1, child: child),
+        ),
       ),
     );
     return Center(

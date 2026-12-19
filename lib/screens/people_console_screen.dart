@@ -16,6 +16,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -515,7 +516,9 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.only(bottom: 96),
+                    padding: EdgeInsets.only(
+                      bottom: PageFoot.of(context, withButton: _picked.isEmpty),
+                    ),
                     children: [
                       for (final c in shown)
                         _row(

@@ -29,6 +29,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
   bool _testing = false;
   String? _problem;
 
+  /// The phone would not say which voices it has: said once, where the voices would be, and not again as "no voices".
+  bool _listFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,13 +53,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
           if (v.installed) v,
       ];
     } on Object {
-      if (mounted) {
-        setState(
-          () => _problem = context.tr(
-            'app.read_aloud_settings.the_phone_would_not_list_its',
-          ),
-        );
-      }
+      _listFailed = true;
     }
     if (!mounted) return;
     final languages = {for (final v in voices) v.language}.toList()..sort();
@@ -135,9 +132,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             context.tr('app.read_aloud_settings.the_app_uses_android_s_own'),
           ),
           const SizedBox(height: 16),
-          Text(
+          _Heading(
             context.tr('app.read_aloud_settings.speed'),
-            style: Theme.of(context).textTheme.titleSmall,
+            _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
           ),
           Slider(
             value: _prefs.rate.clamp(0.1, 1.0),
@@ -147,9 +144,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             label: _prefs.rate.toStringAsFixed(1),
             onChanged: (v) => _save(_prefs.copyWith(rate: v)),
           ),
-          Text(
+          _Heading(
             context.tr('app.read_aloud_settings.pitch'),
-            style: Theme.of(context).textTheme.titleSmall,
+            _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
           ),
           Slider(
             value: _prefs.pitch.clamp(0.5, 2.0),
@@ -183,62 +180,113 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             context.tr('app.read_aloud_settings.voice'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          ListTile(
-            leading: Icon(_prefs.voiceName == null ? Ti.circleDot : Ti.circle),
-            title: Text(context.tr('app.read_aloud_settings.automatic')),
-            subtitle: Text(
-              context.tr(
-                'app.read_aloud_settings.the_best_voice_installed_for_each',
-              ),
-            ),
-            onTap: () => _save(_prefs.copyWith(automatic: true)),
-          ),
-          if (voices == null)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (voices.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(8),
-              child: Text(
-                context.tr('app.read_aloud_settings.the_phone_lists_no_voices'),
-              ),
-            )
-          else ...[
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _language,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.language.label'),
-              ),
-              items: [
-                for (final l in languages)
-                  DropdownMenuItem(value: l, child: Text(l)),
+          // one radio group, drawn as the app's radios everywhere else: Automatic, or one of the phone's voices
+          RadioGroup<String>(
+            groupValue: _prefs.voiceName == null
+                ? ''
+                : _key(_prefs.voiceLocale ?? '', _prefs.voiceName!),
+            onChanged: (k) {
+              if (k == null) return;
+              if (k.isEmpty) {
+                _save(_prefs.copyWith(automatic: true));
+                return;
+              }
+              for (final v in voices ?? const <SpeechVoice>[]) {
+                if (_key(v.locale, v.name) == k) {
+                  _save(
+                    _prefs.copyWith(voiceName: v.name, voiceLocale: v.locale),
+                  );
+                }
+              }
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RadioListTile<String>(
+                  value: '',
+                  title: Text(context.tr('app.read_aloud_settings.automatic')),
+                  subtitle: Text(
+                    context.tr(
+                      'app.read_aloud_settings.the_best_voice_installed_for_each',
+                    ),
+                  ),
+                ),
+                if (voices == null)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (voices.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      context.tr(
+                        _listFailed
+                            ? 'app.read_aloud_settings.the_phone_would_not_list_its'
+                            : 'app.read_aloud_settings.the_phone_lists_no_voices',
+                      ),
+                      style: _listFailed
+                          ? TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            )
+                          : null,
+                    ),
+                  )
+                else ...[
+                  DropdownButtonFormField<String>(
+                    icon: const Icon(Ti.chevronDown),
+                    initialValue: _language,
+                    decoration: InputDecoration(
+                      labelText: context.tr('common.field.language.label'),
+                    ),
+                    items: [
+                      for (final l in languages)
+                        DropdownMenuItem(value: l, child: Text(l)),
+                    ],
+                    onChanged: (v) => setState(() => _language = v),
+                  ),
+                  for (final v in shown)
+                    RadioListTile<String>(
+                      value: _key(v.locale, v.name),
+                      title: Text(
+                        context.tr('app.read_aloud_settings.locale_name', {
+                          'locale': v.locale,
+                          'name': v.name,
+                        }),
+                      ),
+                      subtitle: Text(v.description),
+                    ),
+                ],
               ],
-              onChanged: (v) => setState(() => _language = v),
             ),
-            for (final v in shown)
-              ListTile(
-                leading: Icon(
-                  _prefs.voiceName == v.name && _prefs.voiceLocale == v.locale
-                      ? Ti.circleDot
-                      : Ti.circle,
-                ),
-                title: Text(
-                  context.tr('app.read_aloud_settings.locale_name', {
-                    'locale': v.locale,
-                    'name': v.name,
-                  }),
-                ),
-                subtitle: Text(v.description),
-                onTap: () => _save(
-                  _prefs.copyWith(voiceName: v.name, voiceLocale: v.locale),
-                ),
-              ),
-          ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+String _key(String locale, String name) => '$locale|$name';
+
+/// A setting's name with its value at the other end of the line, so a slider says where it stands without being moved.
+class _Heading extends StatelessWidget {
+  const _Heading(this.label, this.value);
+
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall;
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: style)),
+        Text(
+          value,
+          style: style?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

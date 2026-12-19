@@ -17,7 +17,9 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/app_theme.dart' show quoteStyle;
 import '../theme/tabler.dart';
+import 'library_widgets.dart' show EmptyState;
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -250,9 +252,17 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         : all == null
         ? const Center(child: CircularProgressIndicator())
         : all.isEmpty
-        ? Center(child: Text(context.tr('app.anthologies.no_anthologies_yet')))
+        ? EmptyState(
+            icon: Ti.books,
+            title: context.tr('app.anthologies.no_anthologies_yet'),
+            hint: context.tr('app.anthologies.press_new_anthology_to_start'),
+            foot: PageFoot.of(context, withButton: true),
+          )
         : ListView(
-            padding: const EdgeInsets.only(top: 8, bottom: 88),
+            padding: EdgeInsets.only(
+              top: 8,
+              bottom: PageFoot.of(context, withButton: true),
+            ),
             children: [
               for (final a in all)
                 Padding(
@@ -942,11 +952,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
             child: Text(a.intro, style: theme.textTheme.bodyLarge),
           ),
         if (d.entries.isEmpty && d.sections.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              context.tr('app.anthologies.nothing_in_this_anthology_yet_open'),
-            ),
+          EmptyState(
+            icon: Ti.books,
+            title: context.tr('app.anthologies.nothing_in_this_anthology_yet'),
+            hint: context.tr('app.anthologies.open_a_quote_and_choose_add'),
           ),
       ],
     );

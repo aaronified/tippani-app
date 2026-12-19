@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
@@ -423,6 +424,55 @@ void main() {
       expect(find.textContaining('Already in Pending imports'), findsOneWidget);
     });
 
+    testWidgets('a clip already sent cannot be moved: its handles, steppers, '
+        'start-at-chapter and sentences are off', (t) async {
+      await show(t, portionScreen(), [row(state: 'queued')]);
+      backend.calls.clear();
+      await t.tap(find.byTooltip('Forward 1 second').first);
+      await t.tap(find.byKey(const Key('snap-start')));
+      await t.tap(find.text('Fiction has enabled us.'));
+      await t.drag(
+        find.byKey(const Key('portion-handles')),
+        const Offset(200, 0),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('1:07:32–1:09:32'), findsOneWidget);
+      expect(backend.methods, isNot(contains('setPortion')));
+      final snap = t.widget<FilledButton>(find.byKey(const Key('snap-start')));
+      expect(snap.onPressed, isNull);
+    });
+
+    testWidgets('a clip whose words could not be made says why', (t) async {
+      await show(t, portionScreen(), [
+        {
+          ...row(state: 'clipped', sentences: false),
+          'transcript': '',
+          'transcribeError': 'no_speech',
+        },
+      ]);
+      expect(find.text('No speech was heard in the clip.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'on a phone the upper part, cut short, fades where it goes on',
+      (t) async {
+        await show(t, portionScreen(), [row()]);
+        await t.binding.setSurfaceSize(const Size(412, 700));
+        await t.pumpAndSettle();
+        expect(t.layers.whereType<ShaderMaskLayer>(), isNotEmpty);
+        // and it scrolls to its end, where the chapter button is whole
+        await t.dragFrom(
+          t.getTopLeft(find.text('Sapiens')) + const Offset(4, 4),
+          const Offset(0, -600),
+        );
+        await t.pumpAndSettle();
+
+        final button = t.getRect(find.byKey(const Key('snap-start')));
+        final divider = t.getRect(find.byType(Divider).first);
+        expect(button.bottom, lessThanOrEqualTo(divider.top));
+      },
+    );
+
     testWidgets('Add is never greyed', (t) async {
       await show(t, portionScreen(), [row()]);
       final b = t.widget<FilledButton>(find.byKey(const Key('add-portion')));
@@ -431,17 +481,30 @@ void main() {
   });
 
   group('the bookmarks list', () {
-    testWidgets('a clip that knows its place opens the portion screen', (
-      t,
-    ) async {
-      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
-        row(),
-      ]);
-      expect(find.text('Choose the portion, then add it'), findsOneWidget);
-      await t.tap(find.text('Sapiens'));
-      await t.pumpAndSettle();
-      expect(find.byType(BookmarkPortionScreen), findsOneWidget);
-    });
+    testWidgets(
+      'a clip that knows its place says, in the accent, to choose its portion, and that line opens the portion screen',
+      (t) async {
+        await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+          row(),
+        ]);
+        final line = find.text('Choose the portion, then add it');
+        expect(line, findsOneWidget);
+        // drawn as the press it is, in the accent, not as one more grey line of status
+        expect(
+          t
+              .widget<RichText>(
+                find.descendant(of: line, matching: find.byType(RichText)),
+              )
+              .text
+              .style
+              ?.color,
+          Theme.of(t.element(line)).colorScheme.primary,
+        );
+        await t.tap(line);
+        await t.pumpAndSettle();
+        expect(find.byType(BookmarkPortionScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('an old row has no portion line and opens to be added whole', (
       t,

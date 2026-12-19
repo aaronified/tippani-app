@@ -282,7 +282,7 @@ abstract final class Ti {
   static const IconData microphone = IconData(0xeaf0, fontFamily: _o);
 
   /// ti-microphone-filled
-  static const IconData microphoneFilled = IconData(0xfe0f, fontFamily: _f);
+  static const IconData microphoneFilled = IconData(0xe00f, fontFamily: _f);
 
   /// ti-minus
   static const IconData minus = IconData(0xeaf2, fontFamily: _o);

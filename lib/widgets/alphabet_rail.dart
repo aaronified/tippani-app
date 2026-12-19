@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -106,15 +108,29 @@ class _AlphabetRailState extends State<AlphabetRail> {
   String? _held;
   double _h = 0;
 
-  /// Every stop when there is room for one of 15 logical pixels each, otherwise every other, so a phone held sideways
-  /// still has a rail the thumb can hit.
+  /// Every stop when there is room for one of [_least] logical pixels each. On a short screen, the stops that have
+  /// something under them, so no letter with titles is left off the rail; and every second (or third) of those when
+  /// even they do not fit, so a phone held sideways still has a rail the thumb can hit.
   List<String> get _shown {
-    if (_h <= 0 || _h / railStops.length >= 15) return railStops;
-    return [
-      for (var i = 0; i < railStops.length; i++)
-        if (i.isEven || railStops[i] == '#') railStops[i],
+    if (_h <= 0 || _h / railStops.length >= _least) return railStops;
+    final used = [
+      for (final s in railStops)
+        if (widget.present.contains(s)) s,
     ];
+    if (used.isEmpty) return railStops;
+    final step = math.max(1, (used.length * _least / _h).ceil());
+    return [for (var i = 0; i < used.length; i += step) used[i]];
   }
+
+  /// The least height of a stop, in logical pixels.
+  static const double _least = 15;
+
+  /// A letter's size against its stop's; the reader's large text grows it only until it nearly fills the stop
+  /// ([_most]), since letters that run into each other cannot be read or aimed at.
+  static const double _letter = 0.72;
+
+  /// The most of its stop a letter may fill at large text, leaving a sliver between one letter and the next.
+  static const double _most = 0.85;
 
   String _at(double dy) {
     final s = _shown;
@@ -154,6 +170,8 @@ class _AlphabetRailState extends State<AlphabetRail> {
     return LayoutBuilder(
       builder: (context, box) {
         _h = box.maxHeight;
+        // too short a strip for two letters is no rail at all
+        if (_h < 2 * _least) return const SizedBox.shrink();
         final stops = _shown;
         final size = (_h / stops.length).clamp(10.0, 18.0);
         return Stack(
@@ -214,8 +232,10 @@ class _AlphabetRailState extends State<AlphabetRail> {
                         child: Text(
                           s,
                           key: ValueKey('rail-$s'),
+                          textScaler: MediaQuery.textScalerOf(context)
+                              .clamp(maxScaleFactor: _most / _letter),
                           style: TextStyle(
-                            fontSize: size * 0.72,
+                            fontSize: size * _letter,
                             height: 1,
                             fontWeight: FontWeight.w600,
                             color: widget.present.contains(s)

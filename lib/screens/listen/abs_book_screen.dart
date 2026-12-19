@@ -364,8 +364,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       );
     }
     if (d.isDone) {
+      // a finished download is a state, not a warning: the button is plain, and the delete it offers asks in red first
       return OutlinedButton.icon(
-        style: dangerOutlinedStyle(context),
         onPressed: () => deleteDownloadAsking(context, widget.kit, d),
         icon: const Icon(Ti.circleCheck),
         label: Text(
@@ -376,7 +376,6 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       );
     }
     return OutlinedButton.icon(
-      style: dangerOutlinedStyle(context),
       onPressed: () => stopDownloadAsking(context, widget.kit, d),
       icon: const Icon(Ti.x),
       label: Text(

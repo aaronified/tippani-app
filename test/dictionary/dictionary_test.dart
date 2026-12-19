@@ -77,6 +77,16 @@ final _english = [
     ],
   },
   {
+    'h': 'Arbour',
+    'p': 'propn',
+    'ety':
+        '* As an English surname, from the noun arbour. * As a French '
+        'surname, variant of Harbour.',
+    's': [
+      {'g': 'A surname.'},
+    ],
+  },
+  {
     'h': 'boat',
     'p': 'noun',
     's': [
@@ -174,6 +184,34 @@ void main() {
     });
     await t.pump(const Duration(seconds: 1));
     expect(find.text('/ˈhɑːbə/'), findsOneWidget);
+  });
+
+  testWidgets('a part of speech is said in words and a note\'s list marks '
+      'are bullets, not the dictionary\'s tags and asterisks', (t) async {
+    await t.runAsync(() async {
+      await t.pumpWidget(
+        app(
+          DictionarySheet(
+            word: 'Arbour',
+            language: 'en',
+            service: svc,
+            saved: kept,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('proper noun'), findsOneWidget);
+    expect(find.text('propn'), findsNothing);
+    expect(
+      find.text(
+        '• As an English surname, from the noun arbour.\n'
+        '• As a French surname, variant of Harbour.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('*'), findsNothing);
   });
 
   testWidgets(

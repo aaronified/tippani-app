@@ -144,6 +144,18 @@ void main() {
     expect(find.text('1 quote · sticker'), findsOneWidget);
   });
 
+  testWidgets('numbered tags are listed in counting order: 2 before 10', (
+    tester,
+  ) async {
+    svc.rows.addAll([_tag(3, 'part-10'), _tag(4, 'part-2'), _tag(5, 'part-1')]);
+    await open(tester);
+    final tops = [
+      for (final t in ['#part-1', '#part-2', '#part-10'])
+        tester.getTopLeft(find.text(t)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+  });
+
   testWidgets('a tag only the server holds is listed too', (tester) async {
     svc.rows.add(_tag(3, 'lonely'));
     await open(tester);

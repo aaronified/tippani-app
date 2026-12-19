@@ -88,4 +88,53 @@ void main() {
       expect(find.byType(BackButton), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'a paired phone whose server sent no materials is told why, not told to pair',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 3600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'server_url': 'https://q.example.org',
+      });
+      final server = FakeServer();
+      final store = SettingsStore(
+        await SharedPreferences.getInstance(),
+        MemoryTokenVault(),
+      );
+      final c = AppController(store, clientFactory: server.factory);
+      await c.load();
+      await c.pair('ABCD2345', 'My phone');
+      await tester.pumpWidget(
+        TippaniApp(
+          controller: c,
+          harness: Harness.fake(
+            store,
+            controller: c,
+            library: MemoryLibrary(),
+            prefs: PairedPreferences(c, store),
+            account: PairedAccount(c),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preferences'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Materials'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pair this phone'), findsNothing);
+      expect(
+        find.textContaining('Your server has not sent any materials yet'),
+        findsOneWidget,
+      );
+    },
+  );
 }

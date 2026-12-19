@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 String _slug(String s) {
   final out = s
@@ -132,7 +135,12 @@ class _Folders extends StatelessWidget {
         RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              PageFoot.of(context, withButton: true),
+            ),
             children: [
               if (folders.mounts.isEmpty)
                 Padding(
@@ -154,12 +162,23 @@ class _Folders extends StatelessWidget {
                         color: m.ok ? scheme.primary : scheme.error,
                       ),
                       title: Text(m.label),
-                      subtitle: Text(
-                        m.ok || m.error.isEmpty
-                            ? m.path
-                            : '${m.path}\n${m.error}',
-                      ),
-                      isThreeLine: !m.ok && m.error.isNotEmpty,
+                      // a folder the server cannot read says so in a sentence; the system's own words ("permission
+                      // denied") wait behind Details for whoever fixes the mount
+                      subtitle: m.ok
+                          ? Text(m.path)
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.path),
+                                const SizedBox(height: 4),
+                                ProblemNote(
+                                  message: context.tr(
+                                    'app.admin_folders.cannot_read_folder',
+                                  ),
+                                  detail: m.error,
+                                ),
+                              ],
+                            ),
                       trailing: IconButton(
                         tooltip: context.tr('common.action.remove.label'),
                         icon: const Icon(Ti.x),
@@ -229,7 +248,8 @@ class _Folders extends StatelessWidget {
         ),
         Positioned(
           right: 16,
-          bottom: 16,
+          // above the phone's gesture bar, as a Scaffold places its own button
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
           child: FloatingActionButton.extended(
             heroTag: 'add-folder',
             onPressed: () => _add(context),

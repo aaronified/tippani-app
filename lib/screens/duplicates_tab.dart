@@ -143,7 +143,7 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
       children: [
         for (final g in list)
           Card(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(

@@ -205,6 +205,47 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    for (final (what, w, h) in [
+      ('a cover photo', 300, 400),
+      ('a very tall picture', 200, 1600),
+      ('a very wide picture', 1600, 200),
+    ]) {
+      testWidgets('on a phone, $what fits above the controls, every corner '
+          'and button on the screen', (tester) async {
+        tester.view.physicalSize = const Size(412, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        adjuster = _Adjuster(width: w, height: h);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdjustScreen(imagePath: '/no/page.jpg', adjuster: adjuster),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // the guessed frame is moved out to the picture's edges, where its corners are hardest to keep on screen
+        await tester.tap(find.text('Reset'));
+        await tester.pump();
+        final screen = const Rect.fromLTWH(0, 0, 412, 860).inflate(0.5);
+        for (final k in ['crop-tl', 'crop-tr', 'crop-bl', 'crop-br']) {
+          final r = tester.getRect(find.byKey(Key(k)));
+          expect(screen.contains(r.topLeft), isTrue, reason: k);
+          expect(screen.contains(r.bottomRight), isTrue, reason: k);
+        }
+        for (final b in ['Auto', 'Reset', 'Use this', 'Use as is']) {
+          expect(
+            tester.getRect(find.text(b)).bottom,
+            lessThanOrEqualTo(860),
+            reason: b,
+          );
+        }
+        // the picture stays above the controls
+        expect(
+          tester.getRect(find.byKey(const Key('crop-bl'))).center.dy,
+          lessThan(tester.getRect(find.byType(Slider)).top),
+        );
+      });
+    }
+
     testWidgets('starts from what the app worked out', (tester) async {
       await open(tester);
       expect(find.text('Turned -2.5°'), findsOneWidget);
@@ -406,6 +447,9 @@ void main() {
 }
 
 class _Adjuster implements PageAdjuster {
+  _Adjuster({this.width = 300, this.height = 400});
+
+  final int width, height;
   final analysed = <String>[];
   final rendered = <(String, double, Rect)>[];
   bool failAnalyse = false;
@@ -415,11 +459,11 @@ class _Adjuster implements PageAdjuster {
   Future<PageGuess> analyse(String path) async {
     analysed.add(path);
     if (failAnalyse) throw Exception('no pixels');
-    return const PageGuess(
-      width: 300,
-      height: 400,
+    return PageGuess(
+      width: width,
+      height: height,
       angle: -2.5,
-      crop: Rect.fromLTRB(0.1, 0.1, 0.95, 0.9),
+      crop: const Rect.fromLTRB(0.1, 0.1, 0.95, 0.9),
     );
   }
 

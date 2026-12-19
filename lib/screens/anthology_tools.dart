@@ -7,6 +7,7 @@ import '../capture/photo_source.dart';
 import '../library/cover_cache.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import 'library_widgets.dart' show EmptyState;
 import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
 
@@ -875,11 +876,10 @@ class _RemovedScreenState extends State<RemovedScreen> {
             : all == null
             ? const Center(child: CircularProgressIndicator())
             : all.isEmpty
-            ? Center(
-                child: Text(
-                  context.tr(
-                    'app.anthology_tools.nothing_was_taken_out_of_this',
-                  ),
+            ? EmptyState(
+                icon: Ti.books,
+                title: context.tr(
+                  'app.anthology_tools.nothing_was_taken_out_of_this',
                 ),
               )
             : ListView(

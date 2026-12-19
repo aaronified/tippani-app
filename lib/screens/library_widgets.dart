@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../detail/year_dialog.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
@@ -28,6 +30,7 @@ import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -83,9 +86,6 @@ class QuoteTile extends StatelessWidget {
   static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
       onTap == null ? child : InkWell(onTap: onTap, child: child);
 
-  static String _day(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -114,7 +114,9 @@ class QuoteTile extends StatelessWidget {
       if (quote.chapter.isNotEmpty) quote.chapter,
       if (quote.location.isNotEmpty) quote.location,
       if (work == null && chipWork == null)
-        context.tr('app.quote_card.noted_on', {'date': _day(quote.notedAt)}),
+        context.tr('app.quote_card.noted_on', {
+          'date': humanDay(quote.notedAt.toLocal()),
+        }),
     ].join(' · ');
 
     final star = IconButton(
@@ -679,9 +681,8 @@ class WorkTile extends StatelessWidget {
                               ringColor:
                                   theme.cardTheme.color ??
                                   scheme.surfaceContainerLow,
+                              gap: 6,
                             ),
-                            if (work.creator.isNotEmpty && makers.isNotEmpty)
-                              const SizedBox(width: 6),
                             Expanded(
                               child: matchText(
                                 context,
@@ -844,61 +845,86 @@ class MonogramCover extends StatelessWidget {
   }
 }
 
-/// What a list says when it is empty: a quiet icon, a line, and what to do about it.
+/// What a list says when it is empty: a quiet icon, a line, and what to do about it. The one empty state of the app:
+/// centred in the room the page has, and scrolling rather than spilling where that room is short (a small phone, large
+/// text).
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
     required this.title,
     this.hint,
+    this.foot = 0,
   });
 
   final IconData icon;
   final String title;
   final String? hint;
 
+  /// The room at the foot of the page that something floats over (the tabs, an add button: [PageFoot]), so the state
+  /// is centred in what can be seen and never sits under the button.
+  final double foot;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: IconSizes.empty,
-                color: scheme.onSecondaryContainer,
-              ),
+    final body = Padding(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 24),
+            child: Icon(
+              icon,
+              size: IconSizes.empty,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge,
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 8),
             Text(
-              title,
+              hint!,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-            if (hint != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                hint!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // inside a list there is no height to centre in: the state is one more row
+        if (!box.hasBoundedHeight) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: foot),
+            child: Center(child: body),
+          );
+        }
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: foot),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - foot),
+            ),
+            child: Center(child: body),
+          ),
+        );
+      },
     );
   }
 }

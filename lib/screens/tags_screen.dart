@@ -8,6 +8,7 @@ import '../api/server_call.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart' show quoteColors;
+import '../library/work_order.dart' show naturalCompare;
 import '../tags/tag_ops.dart';
 import '../tags/tag_service.dart';
 import 'filtered_quotes_screen.dart';
@@ -18,6 +19,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/elevation.dart';
+import '../widgets/page_foot.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -139,7 +141,7 @@ class _TagsScreenState extends State<TagsScreen> {
     rows.sort(
       (a, b) => _sort == _Sort.used && a.count != b.count
           ? b.count.compareTo(a.count)
-          : foldTag(a.name).compareTo(foldTag(b.name)),
+          : naturalCompare(foldTag(a.name), foldTag(b.name)),
     );
     return rows;
   }
@@ -554,6 +556,7 @@ class _TagsScreenState extends State<TagsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : rows.isEmpty
           ? EmptyState(
+              foot: PageFoot.of(context, withButton: _svc != null),
               icon: Ti.tag,
               title: context.tr('app.library.no_tags_yet'),
               hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
@@ -594,7 +597,12 @@ class _TagsScreenState extends State<TagsScreen> {
                   ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.only(bottom: 96),
+                    padding: EdgeInsets.only(
+                      bottom: PageFoot.of(
+                        context,
+                        withButton: _svc != null && !selecting,
+                      ),
+                    ),
                     children: [
                       for (final r in _shown) _tile(context, r, selecting),
                     ],

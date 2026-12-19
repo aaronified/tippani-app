@@ -7,6 +7,7 @@ import '../api/cached_read.dart';
 import '../app_controller.dart';
 import '../pairing/devices.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -101,10 +102,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             child: Text(context.tr('common.action.cancel.label')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
+            style: dangerFilledStyle(context),
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.tr('app.devices.unpair_every_device')),
           ),
@@ -122,6 +120,24 @@ class _DevicesScreenState extends State<DevicesScreen> {
             _problem = context.tr('app.devices.could_not_unpair_every_device'),
       );
     }
+  }
+
+  /// When a device was paired and last used, as days a person reads; a time the server could not have meant (the
+  /// epoch's zero, a year far ahead) is left unsaid rather than printed as a date.
+  String _seen(BuildContext context, DeviceInfo d) {
+    if (d.current) return context.tr('app.devices.this_phone');
+    final last = humanStamp(d.lastSeenAt, withTime: true);
+    if (last != null) {
+      return context.tr('app.devices.last_used_last_seen_at', {
+        'last_seen_at': last,
+      });
+    }
+    final paired = humanStamp(d.createdAt);
+    return paired == null
+        ? context.tr('app.devices.not_used_yet')
+        : context.tr('app.devices.paired_created_at_not_used_yet', {
+            'created_at': paired,
+          });
   }
 
   @override
@@ -157,10 +173,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: scheme.error,
-                      side: BorderSide(color: scheme.error),
-                    ),
+                    style: dangerOutlinedStyle(context),
                     onPressed: _revokeAll,
                     child: Text(context.tr('app.devices.unpair_every_device')),
                   ),
@@ -176,21 +189,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           ? context.tr('app.devices.unnamed_device')
                           : d.name,
                     ),
-                    subtitle: Text(
-                      d.current
-                          ? context.tr('app.devices.this_phone')
-                          : d.lastSeenAt.isEmpty
-                          ? context.tr(
-                              'app.devices.paired_created_at_not_used_yet',
-                              {'created_at': d.createdAt},
-                            )
-                          : context.tr('app.devices.last_used_last_seen_at', {
-                              'last_seen_at': d.lastSeenAt,
-                            }),
-                    ),
+                    subtitle: Text(_seen(context, d)),
                     trailing: d.current
                         ? const Icon(Ti.deviceMobile)
                         : TextButton(
+                            style: dangerTextStyle(context),
                             onPressed: () => _revoke(d),
                             child: Text(context.tr('app.devices.unpair')),
                           ),

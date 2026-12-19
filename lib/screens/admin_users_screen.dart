@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -122,7 +124,12 @@ class _Users extends StatelessWidget {
         RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              PageFoot.of(context, withButton: true),
+            ),
             children: [
               for (final u in users)
                 Padding(
@@ -136,13 +143,18 @@ class _Users extends StatelessWidget {
                         child: Text(u.username.characters.first.toUpperCase()),
                       ),
                       title: Text(u.username),
-                      subtitle: Text(
-                        [
-                          if (u.isAdmin) 'Admin',
-                          if (u.username == myName) 'You',
-                          if (u.createdAt.isNotEmpty) 'Joined ${u.createdAt}',
-                        ].join(' · '),
-                      ),
+                      // A user with nothing to say under the name has no second line, so the name sits in the
+                      // middle of the row rather than over an empty one (F-063).
+                      subtitle: switch ([
+                        if (u.isAdmin) context.tr('app.admin_users.admin'),
+                        if (u.username == myName)
+                          context.tr('app.admin_users.you'),
+                        if (humanStamp(u.createdAt) case final day?)
+                          context.tr('app.admin_users.joined', {'date': day}),
+                      ]) {
+                        [] => null,
+                        final facts => Text(facts.join(' · ')),
+                      },
                       // The server's own rules: only an admin can step themselves down, and an admin is removed only
                       // after they have. So another admin has nothing to offer here.
                       trailing: u.isAdmin && u.username != myName
@@ -187,7 +199,8 @@ class _Users extends StatelessWidget {
         ),
         Positioned(
           right: 16,
-          bottom: 16,
+          // above the phone's gesture bar, as a Scaffold places its own button
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
           child: FloatingActionButton.extended(
             heroTag: 'add-user',
             onPressed: () => _add(context),

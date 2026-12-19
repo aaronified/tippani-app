@@ -16,6 +16,7 @@ import 'duplicates_tab.dart';
 import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/edge_fade_row.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -166,11 +167,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),
           bottom: tabs.length > 1
-              ? TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [for (final t in tabs) t.$1],
-                )
+              ? _FadingTabs([for (final t in tabs) t.$1])
               : null,
         ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
@@ -300,9 +297,11 @@ class _ImportsTabState extends State<ImportsTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final pending = widget.pending;
+    // One gap between every card on the tab, rather than a gap typed in before some of them: the banner sat flush on
+    // the card under it while the cards below it stood apart (F-053).
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
+      children: _spaced([
         if (_server && pending > 0)
           SurfaceCard(
             color: scheme.primaryContainer,
@@ -397,7 +396,6 @@ class _ImportsTabState extends State<ImportsTab> {
                   )
                 : null,
           ),
-        const SizedBox(height: 8),
         SurfaceCard(
           child: ExpansionTile(
             trailing: const Icon(Ti.chevronDown),
@@ -436,7 +434,7 @@ class _ImportsTabState extends State<ImportsTab> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 }
@@ -620,4 +618,29 @@ class _ResultCardState extends State<_ResultCard> {
       ),
     );
   }
+}
+
+/// [children] with the same gap between each, so no card on a tab sits flush on the next.
+List<Widget> _spaced(List<Widget> children) => [
+  for (var i = 0; i < children.length; i++) ...[
+    if (i > 0) const SizedBox(height: 8),
+    children[i],
+  ],
+];
+
+/// The tabs scroll sideways when they do not fit, so the edge they can still scroll toward fades, as every other
+/// sideways row does (ADR-0118); a tab and its count cut off hard at the screen's edge read as broken (F-053).
+class _FadingTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _FadingTabs(this.tabs);
+
+  final List<Widget> tabs;
+
+  TabBar get _bar =>
+      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs);
+
+  @override
+  Size get preferredSize => _bar.preferredSize;
+
+  @override
+  Widget build(BuildContext context) => EdgeFade(child: _bar);
 }

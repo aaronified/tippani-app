@@ -8,6 +8,7 @@ import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
 import '../widgets/combo_field.dart';
+import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
@@ -243,14 +244,11 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          SegmentedButton<WorkKind>(
-            segments: [
-              for (final k in WorkKind.values)
-                ButtonSegment(value: k, label: Text(workKindLabel(k))),
-            ],
-            selected: {_kind},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _kind = s.single),
+          FittingSegments<WorkKind>(
+            values: WorkKind.values,
+            label: workKindLabel,
+            selected: _kind,
+            onChanged: (k) => setState(() => _kind = k),
           ),
           if (widget.work == null && widget.seriesName != null) ...[
             const SizedBox(height: 12),

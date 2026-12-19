@@ -26,6 +26,7 @@ import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/icon_sizes.dart';
 import '../translate/translate_service.dart';
 import '../detail/detail_frame.dart';
@@ -580,7 +581,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               if (_hasMore) ...[
                 const SizedBox(width: 8),
                 _ActionTile(
-                  icon: Ti.plus,
+                  icon: _more ? Ti.chevronUp : Ti.chevronDown,
                   label: context.tr('app.quote.more'),
                   on: _more,
                   onTap: () => setState(() => _more = !_more),
@@ -764,9 +765,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   static String _date(DateTime t) {
-    final d = t.toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.year}-${two(d.month)}-${two(d.day)}';
+    return humanDay(t.toLocal());
   }
 }
 
@@ -796,6 +795,7 @@ class _WhenRow extends StatelessWidget {
           key: const ValueKey('quote-when'),
           label: context.tr('app.detail.date'),
           value: date,
+          shown: humanPartialDate,
           hint: context.tr('app.detail.date_hint'),
           caps: TextCapitalization.none,
           keyboard: TextInputType.datetime,

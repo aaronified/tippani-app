@@ -212,6 +212,25 @@ void main() {
       expect(first.work.title, 'aeneid');
     });
 
+    testWidgets('titles with numbers are listed in counting order', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        works: [
+          _w('Episode 10'),
+          _w('Episode 9'),
+          _w('Episode 100'),
+          _w('Episode 1'),
+        ],
+      );
+      final shown = [
+        for (final e in find.byType(WorkTile).evaluate())
+          (e.widget as WorkTile).work.title,
+      ];
+      expect(shown, ['Episode 1', 'Episode 9', 'Episode 10', 'Episode 100']);
+    });
+
     testWidgets(
       'a filter keeps some, says how many of the whole, and can be undone',
       (tester) async {

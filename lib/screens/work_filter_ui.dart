@@ -969,10 +969,8 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            _WholeWords(
                               eraLabel(context, e),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontSize: 10,
                                 height: 1.1,
@@ -1020,6 +1018,47 @@ class _Dot extends StatelessWidget {
         color: color,
         border: color == null ? Border.all(color: ring, width: 2) : null,
       ),
+    );
+  }
+}
+
+/// A short label under a narrow bar, centred, drawn a little smaller where its longest word is wider than the bar:
+/// seven bars across a phone at large text leave less room than "Medieval", and a word broken into "Medi / eval"
+/// cannot be read.
+class _WholeWords extends StatelessWidget {
+  const _WholeWords(this.text, {required this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        var widest = 0.0;
+        for (final word in text.split(RegExp(r'\s+'))) {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > widest) widest = painter.width;
+          painter.dispose();
+        }
+        final size = style?.fontSize ?? 10;
+        final fit = widest > box.maxWidth && widest > 0
+            ? size * box.maxWidth / widest * 0.98
+            : size;
+        return Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          style: style?.copyWith(fontSize: fit) ?? TextStyle(fontSize: fit),
+        );
+      },
     );
   }
 }

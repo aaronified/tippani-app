@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
+import 'danger.dart';
 import 'elevation.dart';
 import 'icon_sizes.dart';
 import 'tabler.dart';
@@ -18,13 +19,23 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
+/// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
+/// keeps the 48 height a finger needs.
+final ButtonStyle flushTextButton = TextButton.styleFrom(
+  padding: EdgeInsets.zero,
+  minimumSize: const Size(48, 48),
+);
+
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).
 ThemeData buildTheme(
-  ColorScheme scheme, {
+  ColorScheme phone, {
   MaterialLook look = MaterialLook.none,
 }) {
+  // The one place the danger red is settled (see [withDanger]): a dark theme's pale error is the accent's twin.
+  final scheme = withDanger(phone);
   // A textured ground is painted by the page transition under every page, so the page's own scaffold lets it show.
   final ground = look.drawn('ground');
   final base = ThemeData(
@@ -79,6 +90,9 @@ ThemeData buildTheme(
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleSpacing: 20,
+      // a word at the end of the bar (Save, Done) keeps the side margin the title keeps, at any text size; with none,
+      // large text pressed it against the edge of the screen
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
       titleTextStyle: TextStyle(
         fontFamily: uiFont,
         fontSize: 26,
@@ -105,6 +119,12 @@ ThemeData buildTheme(
         color: scheme.onSurfaceVariant,
       ),
     ),
+    // A count is of things waiting (imports, checks), not a problem, so it wears the accent; a count that IS a problem
+    // (sync conflicts) asks for the danger red itself.
+    badgeTheme: BadgeThemeData(
+      backgroundColor: scheme.primary,
+      textColor: scheme.onPrimary,
+    ),
     dividerTheme: DividerThemeData(
       color: scheme.outlineVariant.withValues(alpha: 0.5),
       space: 1,
@@ -117,6 +137,9 @@ ThemeData buildTheme(
       // and dark on any card.
       fillColor: scheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      // a field's help and its error are sentences: they wrap, where one line would cut them to "if you want to…"
+      helperMaxLines: 4,
+      errorMaxLines: 4,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -184,14 +207,20 @@ ThemeData buildTheme(
       extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        elevation: raised,
-        shadowColor: shadow,
-        iconSize: IconSizes.dense,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      ),
+      style:
+          FilledButton.styleFrom(
+            shadowColor: shadow,
+            iconSize: IconSizes.dense,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ).copyWith(
+            // A button that cannot be pressed lies flat: its fill is a see-through tint, so a shadow under it
+            // shows through as a cold grey slab with a blurred rim (Say a quote's Use this text, in light).
+            elevation: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? 0 : raised,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(

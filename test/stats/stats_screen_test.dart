@@ -189,6 +189,31 @@ void main() {
     expect(find.text('2 answered in the quiz in all'), findsOneWidget);
   });
 
+  testWidgets(
+    'a most quoted work with a very long title is shown whole on a phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final title = 'The Extraordinarily Long and Winding Chronicle ' * 4;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatsScreen(
+            tools: _Tools(
+              LibraryStats.fromJson({
+                ..._payload(),
+                'most_quoted': {'id': 1, 'title': title, 'count': 999},
+              }),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('$title (999)'), findsOneWidget);
+    },
+  );
+
   testWidgets('switching the breakdown kind shows its rows', (tester) async {
     tester.view.physicalSize = const Size(800, 6000);
     tester.view.devicePixelRatio = 1;

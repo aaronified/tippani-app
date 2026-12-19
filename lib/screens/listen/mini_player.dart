@@ -187,7 +187,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       SizedBox(
-                                        height: 13.6 * 1.5,
+                                        height:
+                                            MediaQuery.textScalerOf(context)
+                                                .scale(13.6) *
+                                            1.5,
                                         child: AbsMarquee(
                                           text: title,
                                           center: false,
@@ -389,8 +392,10 @@ class JumpIcon extends StatelessWidget {
             Padding(
               // the arrowhead takes the top of the ring, so the number sits a little low
               padding: EdgeInsets.only(top: size * 0.08),
+              // the number is part of the drawing: it keeps to the ring whatever the reader's text size
               child: Text(
                 '$seconds',
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: color,
                   fontSize: size * 0.34,

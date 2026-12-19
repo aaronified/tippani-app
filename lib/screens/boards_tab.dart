@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../quiz/quiz.dart';
 import '../sync/auto_sync.dart';
+import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../tools/work_lookup.dart';
 import '../widgets/swipe_pager.dart';
@@ -161,7 +162,12 @@ class _BoardsTabState extends State<BoardsTab> {
         return IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: n == 1 ? '1 sync conflict' : '$n sync conflicts',
-          icon: Badge(label: Text('$n'), child: const Icon(Ti.refreshAlert)),
+          icon: Badge(
+            backgroundColor: dangerColor(context),
+            textColor: Theme.of(context).colorScheme.onError,
+            label: Text('$n'),
+            child: const Icon(Ti.refreshAlert),
+          ),
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => ConflictsScreen(auto: auto),

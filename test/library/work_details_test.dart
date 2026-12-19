@@ -380,6 +380,37 @@ void main() {
       expect(source.asked, 0);
     });
   });
+
+  testWidgets('a work\'s language is named, not printed as its code, and its '
+      'field still opens on what was kept', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = MemoryLibrary();
+    final w = await lib.addWork(
+      const WorkDraft(title: 'Pather Panchali', language: 'bn'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkScreen(store: lib, workId: w.id, picker: _NoPicker()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· bn'), findsNothing);
+    expect(find.textContaining('Bengali'), findsWidgets);
+    final row = find.byKey(const ValueKey('work-language'));
+    await tester.ensureVisible(row);
+    expect(
+      find.descendant(of: row, matching: find.text('Bengali')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Edit Language'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'bn',
+    );
+  });
 }
 
 class _Source implements WorkDetailsSource {
