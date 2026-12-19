@@ -179,6 +179,8 @@ class _AbsMarqueeState extends State<AbsMarquee> {
           text: TextSpan(text: widget.text, style: widget.style),
           maxLines: 1,
           textDirection: Directionality.of(context),
+          // measured at the size it is drawn, or a title that fits at 100% is cut, unscrolled, at 150%
+          textScaler: MediaQuery.textScalerOf(context),
         )..layout();
         final fits = painter.width <= box.maxWidth;
         if (fits) {

@@ -299,7 +299,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: titleSize * 1.5,
+                    // as tall as the line at the reader's text size, so a larger size is not cut at the top
+                    height:
+                        MediaQuery.textScalerOf(context).scale(titleSize) * 1.5,
                     child: AbsMarquee(
                       text: ch?.title.isNotEmpty == true ? ch!.title : s.title,
                       style: TextStyle(
@@ -674,7 +676,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(height: 32, child: Center(child: child)),
+        // at least 32 high, and taller when the reader's text size makes the speed taller
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Center(heightFactor: 1, child: child),
+        ),
       ),
     );
     return Center(

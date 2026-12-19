@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/theme/tabler.dart';
@@ -459,6 +460,77 @@ void main() {
         expect(block.height - MiniPlayer.closeRise, lessThan(120));
       },
     );
+  });
+
+  group('at 150% text', () {
+    Widget big(Widget child) => Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: const TextScaler.linear(1.5)),
+        child: child,
+      ),
+    );
+
+    // a line of text is shown whole when its box is as tall as the text it holds; a box sized for 100% cuts it
+    void shownWhole(WidgetTester t, String text) {
+      final p = t.renderObject<RenderParagraph>(find.text(text).first);
+      expect(
+        p.size.height,
+        greaterThanOrEqualTo(p.getMinIntrinsicHeight(p.size.width) - 0.5),
+        reason: '"$text" is cut',
+      );
+    }
+
+    testWidgets('the player\'s chapter title and speed are shown whole, and '
+        'the title stays clear of the author', (t) async {
+      await show(t, big(PlayerScreen(kit: kit)));
+      await loaded(t);
+      shownWhole(t, 'One');
+      shownWhole(t, '1x');
+      expect(
+        t.getRect(find.text('One')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+    });
+
+    testWidgets('the mini player\'s title is shown whole, clear of the '
+        'author, and the jump numbers stay inside their rings', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(t);
+      shownWhole(t, 'Sapiens | One');
+      expect(
+        t.getRect(find.text('Sapiens | One')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+      for (final tip in ['Jump back', 'Jump forward']) {
+        final ring = t.getRect(
+          find.descendant(
+            of: find.byTooltip(tip),
+            matching: find.byType(JumpIcon),
+          ),
+        );
+        final number = t.getRect(
+          find.descendant(of: find.byTooltip(tip), matching: find.text('10')),
+        );
+        expect(ring.contains(number.topLeft), isTrue, reason: tip);
+        expect(ring.contains(number.bottomRight), isTrue, reason: tip);
+      }
+    });
+    testWidgets('a mini player title that fits at 100% but not at 150% '
+        'scrolls instead of being cut', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(), 'title': 'Sapiens: A Brief History'},
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Sapiens: A Brief History | One'),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   group('closing the mini player', () {
