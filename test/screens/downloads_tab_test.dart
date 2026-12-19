@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app.dart';
@@ -41,8 +42,8 @@ void main() {
     kit = ListenKit(abs: abs, player: player, prefs: prefs);
   });
 
-  Future<void> open(WidgetTester t) async {
-    t.view.physicalSize = const Size(800, 2400);
+  Future<void> open(WidgetTester t, {Size size = const Size(800, 2400)}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final store = SettingsStore(
@@ -107,6 +108,41 @@ void main() {
       expect(page.bottom, greaterThan(bar.top));
     },
   );
+
+  testWidgets('at 150% text every bottom tab still shows its name, whole', (
+    t,
+  ) async {
+    t.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(t, size: const Size(440, 1100));
+    final bar = find.byType(NavigationBar);
+    final names = [
+      for (final d in t.widget<NavigationBar>(bar).destinations)
+        (d as NavigationDestination).label,
+    ];
+    expect(names, containsAll(['Boards', 'Downloads', 'Settings']));
+    for (final name in names) {
+      final label = find.descendant(of: bar, matching: find.text(name));
+      expect(label, findsOneWidget, reason: name);
+      // a tab whose name is hidden keeps the words in the bar but draws them clear
+      final fade = t.widget<FadeTransition>(
+        find.ancestor(of: label, matching: find.byType(FadeTransition)).first,
+      );
+      expect(fade.opacity.value, 1, reason: '$name is shown');
+      final tab = t.getRect(
+        find
+            .ancestor(of: label, matching: find.byType(NavigationDestination))
+            .first,
+      );
+      final words = t.getRect(label);
+      expect(words.width, lessThanOrEqualTo(tab.width), reason: name);
+      expect(
+        t.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+        reason: name,
+      );
+    }
+  });
 
   testWidgets(
     'the bottom bar has a Downloads tab, and it says when nothing is downloaded',
