@@ -422,7 +422,8 @@ class _ShellState extends State<Shell> {
             // no bar: the page runs up under the status bar, and the shadow at the top of the screen keeps its icons
             // readable over what scrolls there (ADR-0119)
             body: UnderTopBar(
-              bar: const SizedBox.shrink(),
+              // nothing floats at Home's top but the note that the server is gone (ADR-0122)
+              bar: const OfflineStrip.alone(),
               child: DashboardScreen(
                 store: library,
                 quiz: quiz,

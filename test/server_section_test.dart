@@ -544,12 +544,14 @@ void main() {
       server.unreachable = true;
       await tester.tap(find.text('Check again'));
       await tester.pumpAndSettle();
-      final red = Theme.of(tester.element(find.text('Check again')))
+      final red = Theme.of(tester.element(find.text('Try again')))
           .colorScheme
           .error;
       expect(find.byIcon(Ti.server), findsNothing);
       expect(tester.widget<Icon>(find.byIcon(Ti.alertTriangle)).color, red);
       expect(colourOf(tester, 'Could not reach that address'), red);
+      // the card carries its own Try again, so the row that says the same is gone
+      expect(find.text('Check again'), findsNothing);
     });
 
     testWidgets('a server that answers but turns the reads down does not say '
@@ -558,7 +560,7 @@ void main() {
       c.offline.markRefused(DateTime.utc(2026, 11, 13), 'broken');
       await tester.pump();
       await tester.pump();
-      final red = Theme.of(tester.element(find.text('Check again')))
+      final red = Theme.of(tester.element(find.text('Try again')))
           .colorScheme
           .error;
       expect(colourOf(tester, 'did not accept the refresh: broken'), red);

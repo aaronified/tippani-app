@@ -15,6 +15,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- The app says when the server is gone: Home and the boards show a note at the top while the phone cannot reach the server or the server answers with errors, saying that what you see is what is on the phone; you can hide it, and a message says when the server is back.
+- Settings no longer says Connected when it is not: the server card says what went wrong in red, with Try again, when the server cannot be reached or its reads fail.
+- A person who is not in your library says so plainly.
 - Textured cards are smooth: the count tiles on Home no longer show lines across them and a smear at their sides.
 
 ## [0.26.3] - 2026-12-19

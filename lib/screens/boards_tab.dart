@@ -16,6 +16,7 @@ import 'anthologies_screen.dart';
 import 'board_top.dart';
 import 'conflicts_screen.dart';
 import 'library_screen.dart';
+import 'server_link.dart' show OfflineStrip;
 
 /// The four boards of the Boards tab: the pages of the reader's collection.
 enum BoardKind {
@@ -166,6 +167,7 @@ class _BoardsTabState extends State<BoardsTab> {
                   _header(context, at),
                   TopBarSearch(controller: _query, part: part),
                   ...?part?.under,
+                  const OfflineStrip(),
                 ],
               );
             },

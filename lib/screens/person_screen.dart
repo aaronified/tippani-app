@@ -782,7 +782,14 @@ class _PersonScreenState extends State<PersonScreen> {
               if (p == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(context, _error, _id, name, _load),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
                 ),
               if (p == null && _id == 0 && (_service?.available ?? false))
                 Padding(
@@ -1437,7 +1444,14 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (c == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(context, _error, _id, name, _load),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
                 ),
               if (c == null && _id == 0 && _console != null)
                 Padding(
@@ -1557,12 +1571,18 @@ Widget _missing(
   ServerException? error,
   int id,
   String name,
-  VoidCallback retry,
-) {
+  VoidCallback retry, {
+  required bool paired,
+}) {
   final theme = Theme.of(context);
   if (id == 0 || error?.status == 404) {
+    // paired, the server was asked and has no record: the person is not in the library, said plainly
     return Text(
-      context.tr('app.person.your_server_has_no_page_for', {'name': name}),
+      paired
+          ? context.tr('app.person.not_in_library', {'name': name})
+          : context.tr('app.person.your_server_has_no_page_for', {
+              'name': name,
+            }),
       style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),

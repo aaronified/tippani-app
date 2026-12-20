@@ -537,7 +537,7 @@ void main() {
       await openWith(tester, 99, 'Nobody Known');
       expect(find.text('not found'), findsNothing);
       expect(
-        find.textContaining('has no page for Nobody Known'),
+        find.text('Nobody Known is not in your library yet.'),
         findsOneWidget,
       );
     });
