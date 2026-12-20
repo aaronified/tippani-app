@@ -160,8 +160,11 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
+                    // greyed while the voices load and where the phone has none to try: "this voice" names nothing
                     child: FilledButton.tonalIcon(
-                      onPressed: _test,
+                      onPressed: voices == null || voices.isEmpty
+                          ? null
+                          : _test,
                       icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
                       label: Text(
                         _testing

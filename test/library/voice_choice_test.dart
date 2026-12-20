@@ -193,6 +193,29 @@ void main() {
       expect(find.text('The phone lists no voices.'), findsNothing);
     });
 
+    testWidgets('with no voice to try, Try this voice cannot be pressed', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final none = _Speaker(const []);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReadAloudSettingsScreen(
+            speaker: none,
+            settings: SpeechSettings(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('The phone lists no voices.'), findsOneWidget);
+      await tester.tap(find.text('Try this voice'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(none.said, isEmpty);
+    });
+
     testWidgets('speed and pitch say their values without being moved', (
       tester,
     ) async {

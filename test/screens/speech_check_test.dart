@@ -357,7 +357,7 @@ void main() {
   });
 
   group("Tippani's own model", () {
-    testWidgets('says coming soon, honestly, with no Download button', (
+    testWidgets('says coming soon, honestly, with no Download and no Test', (
       t,
     ) async {
       await show(t);
@@ -367,9 +367,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Download'), findsNothing);
-      await t.tap(testIn('speech-own'));
+      // a model that is not in this version cannot be tested: its Test is greyed, and pressing it does nothing
+      expect(t.widget<FilledButton>(testIn('speech-own')).enabled, isFalse);
+      await t.tap(testIn('speech-own'), warnIfMissed: false);
       await t.pumpAndSettle();
-      expect(text('Not available yet'), findsOneWidget);
+      expect(text('Not available yet'), findsNothing);
       expect(kit.prefs.speechResults, isEmpty);
     });
 
