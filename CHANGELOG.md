@@ -12,6 +12,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Materials are under Look: Settings → Look holds the app's colours and its materials together, and how long deleted things are kept is chosen on the Bin itself.
 - Settings pages look alike: Listening settings and Read aloud are drawn in cards with the same headings as every other settings page, a choice says its value under its name, and the name above a slider reads like every other setting.
 - One kind of field on a new quote: Kind is chosen in the same field as From and Board, and the voice button on the form is called Speak a quote, as it is everywhere else.
+- The player names the book: the book's title is under the cover and the chapter playing sits between its two times; a cross beside the menu closes the player, and the arrow says it shrinks to the mini player.
+- Times read one way: a book's length, the jump buttons and the sleep timer write an amount of time as 45 s, 5 min or 2 h 5 min, never 0 h or 0 min.
 
 ### Fixed
 

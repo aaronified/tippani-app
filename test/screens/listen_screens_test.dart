@@ -76,9 +76,25 @@ void main() {
       expect(find.byTooltip('Pause'), findsOneWidget);
       expect(find.byTooltip('Jump forward'), findsOneWidget);
       expect(find.byTooltip('Next chapter'), findsOneWidget);
-      expect(find.text('10s'), findsNWidgets(2));
+      expect(find.text('10 s'), findsNWidgets(2));
       expect(find.text('STREAMED'), findsOneWidget);
       expect(find.text('1x'), findsOneWidget);
+    });
+
+    testWidgets('the book is named under the cover and the chapter over its '
+        'bar', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      expect(find.text('Sapiens'), findsOneWidget);
+      expect(find.text('One'), findsOneWidget);
+      // the book's name is above the chapter's, which sits on the line of the chapter's times
+      final book = t.getCenter(find.text('Sapiens')).dy;
+      final chapter = t.getCenter(find.text('One')).dy;
+      expect(chapter, greaterThan(book));
+      // and it sits just over the chapter's bar
+      final bar = t.getRect(find.byKey(const ValueKey('player-bar')));
+      expect(chapter, lessThan(bar.center.dy));
+      expect(chapter, greaterThan(bar.top - 40));
     });
 
     testWidgets(
@@ -97,10 +113,10 @@ void main() {
           expect(mid(tip), closeTo(line, 0.5), reason: tip);
         }
         // the amount is written below the glyph's centre, and does not move it
-        for (final label in t.widgetList<Text>(find.text('10s'))) {
-          expect(label.data, '10s');
+        for (final label in t.widgetList<Text>(find.text('10 s'))) {
+          expect(label.data, '10 s');
         }
-        expect(t.getCenter(find.text('10s').first).dy, greaterThan(line + 10));
+        expect(t.getCenter(find.text('10 s').first).dy, greaterThan(line + 10));
       },
     );
 
@@ -276,7 +292,7 @@ void main() {
         t,
         snapshot: {...snapshotOf(), 'sleepRemainingSeconds': 600},
       );
-      expect(find.text('10m'), findsOneWidget);
+      expect(find.text('10 min'), findsOneWidget);
       await t.tap(find.byTooltip('Sleep timer'));
       await t.pumpAndSettle();
       await t.tap(find.text('Cancel the timer'));
@@ -349,7 +365,7 @@ void main() {
       expect(find.text('Progress sync failed'), findsOneWidget);
       expect(
         t.getRect(find.text('Progress sync failed')).top,
-        greaterThan(t.getRect(find.text('One')).bottom - 1),
+        greaterThan(t.getRect(find.text('Sapiens')).bottom - 1),
       );
       await t.tap(find.text('Progress sync failed'));
       await t.pumpAndSettle();
@@ -409,12 +425,14 @@ void main() {
       );
     });
 
-    testWidgets('closing the player stops it', (t) async {
+    testWidgets('closing the player stops it, from the player itself', (
+      t,
+    ) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
-      await t.tap(find.byTooltip('Player settings'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Close the player'));
+      // the chevron only shrinks it to the mini player, and says so; the cross beside the menu closes it
+      expect(find.byTooltip('Shrink to the mini player'), findsOneWidget);
+      await t.tap(find.byTooltip('Close the player'));
       await t.pumpAndSettle();
       // unloaded, not only paused: the book does not stay behind on the native side (ADR-0081)
       expect(backend.methods.last, 'close');
@@ -509,14 +527,15 @@ void main() {
       );
     }
 
-    testWidgets('the player\'s chapter title and speed are shown whole, and '
+    testWidgets('the player\'s titles and speed are shown whole, and '
         'the title stays clear of the author', (t) async {
       await show(t, big(PlayerScreen(kit: kit)));
       await loaded(t);
+      shownWhole(t, 'Sapiens');
       shownWhole(t, 'One');
       shownWhole(t, '1x');
       expect(
-        t.getRect(find.text('One')).bottom,
+        t.getRect(find.text('Sapiens')).bottom,
         lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
       );
     });

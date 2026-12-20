@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/api/capabilities.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
 import 'package:tippani/listen/portion/portion.dart';
@@ -297,10 +298,12 @@ void main() {
   });
 
   group('how a gap reads', () {
-    test('seconds under a minute, a clock after', () {
-      expect(gapLabel(42), '42 s');
-      expect(gapLabel(0), '0 s');
-      expect(gapLabel(125), '2:05');
+    test('seconds under two minutes, a clock after', () {
+      final en = L10n(deviceLanguage: 'en');
+      expect(gapLabel(en.tr, 42), '42 s');
+      expect(gapLabel(en.tr, 0), '0 s');
+      expect(gapLabel(en.tr, 90), '90 s');
+      expect(gapLabel(en.tr, 125), '2:05');
     });
   });
 

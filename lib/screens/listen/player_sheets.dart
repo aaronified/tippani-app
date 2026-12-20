@@ -602,14 +602,6 @@ class _SettingsSheet extends StatelessWidget {
               value: !p.disableFade,
               onChanged: (on) => p.setDisableFade(!on),
             ),
-            ListTile(
-              leading: const Icon(Ti.x),
-              title: Text(context.tr('app.listen.close_player')),
-              onTap: () async {
-                Navigator.pop(context);
-                await kit.player.close();
-              },
-            ),
           ],
         ),
       ),
@@ -636,7 +628,7 @@ class _JumpTile extends StatelessWidget {
       underline: const SizedBox.shrink(),
       items: [
         for (final s in ListenPrefs.jumpChoices)
-          DropdownMenuItem(value: s, child: Text(jumpLabel(s))),
+          DropdownMenuItem(value: s, child: Text(jumpLabel(context.tr, s))),
       ],
       onChanged: (v) {
         if (v != null) onChanged(v);

@@ -154,3 +154,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0121](ADR-0121-The-Top-Of-A-Page-Is-One-Floating-Surface-And-The-Boards-Share-One-Search.md): The top of a page is one floating surface, and the boards share one search
 - [ADR-0122](ADR-0122-A-Lost-Server-Is-A-Strip-At-The-Top-And-Its-Return-Is-One-Toast.md): A lost server is a strip at the top, and its return is one toast
 - [ADR-0123](ADR-0123-Where-The-Phone-Stands-With-Its-Server-Is-Answered-In-One-Place.md): Where the phone stands with its server is answered in one place
+- [ADR-0124](ADR-0124-The-Player-Names-The-Book-And-Closes-From-Its-Own-Row-And-An-Amount-Of-Time-Is-Written-One-Way.md): The player names the book and closes from its own row, and an amount of time is written one way

@@ -264,20 +264,13 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
   }
 
   Widget _facts(BuildContext context, AbsBook b) {
-    final len = hoursMinutes(b.duration);
     final rows = <(String, String)>[
       if (b.narrator.isNotEmpty)
         (context.tr('app.listen.narrated_by'), b.narrator),
       if (b.series.isNotEmpty) (context.tr('app.listen.series'), b.series),
       if (b.year.isNotEmpty) (context.tr('app.listen.published'), b.year),
       if (b.duration > 0)
-        (
-          context.tr('app.listen.duration'),
-          context.tr('app.listen.length', {
-            'hours': len.hours,
-            'minutes': len.minutes,
-          }),
-        ),
+        (context.tr('app.listen.duration'), spanWords(context.tr, b.duration)),
     ];
     return Column(
       children: [

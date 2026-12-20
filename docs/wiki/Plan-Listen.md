@@ -262,6 +262,8 @@ The owner's ruling: "copy what Audiobookshelf already does, including the play s
 
 **Full-screen player, top to bottom** (`components/app/AudioPlayer.vue`):
 
+This app departs from it in the title line, where Close lives and how the jump amounts are written: [ADR-0124](ADR-0124-The-Player-Names-The-Book-And-Closes-From-Its-Own-Row-And-An-Amount-Of-Time-Is-Written-One-Way.md).
+
 | Element | Behaviour |
 |---|---|
 | Collapse chevron (top left) | Closes to the mini player. A swipe down of more than 100 px does the same; a swipe up from the mini bar opens it |
