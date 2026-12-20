@@ -126,7 +126,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Preferences'));
+      await tester.tap(find.text('Look'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Materials'));
       await tester.pumpAndSettle();

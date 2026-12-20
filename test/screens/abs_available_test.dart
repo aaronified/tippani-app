@@ -154,6 +154,39 @@ void main() {
     });
 
     testWidgets(
+      'on a Settings page, Audiobookshelf settings is a row of the card, lined up with the rows under it',
+      (t) async {
+        final kit = await makeKit(gateway: true);
+        await show(
+          t,
+          kit,
+          Scaffold(
+            body: AbsEntries(
+              kit: kit,
+              more: const [ListTile(title: Text('Read aloud'))],
+            ),
+          ),
+        );
+        final settings = find.text('Audiobookshelf settings');
+        expect(settings, findsOneWidget);
+        expect(
+          t.getTopLeft(settings).dx,
+          t.getTopLeft(find.text('Browse audiobooks')).dx,
+        );
+        expect(
+          t.getTopLeft(settings).dy,
+          lessThan(t.getTopLeft(find.text('Browse audiobooks')).dy),
+        );
+        expect(
+          find.textContaining('Connected through your Tippani server'),
+          findsOneWidget,
+        );
+        await t.tap(settings);
+        expect(opened, 1);
+      },
+    );
+
+    testWidgets(
       'not connected: asks to connect, pointing to the server settings',
       (t) async {
         final kit = await makeKit(gateway: false);

@@ -48,7 +48,25 @@ class AbsEntries extends StatelessWidget {
     return ListenableBuilder(
       listenable: kit.abs,
       builder: (context, _) {
+        final open = ListenScope.of(context)?.openAbsSettings;
+        // On a Settings page the connection is the card's first row, drawn as every row that opens a page is, rather
+        // than a line of text and a wide button above the card (F-048). Its name is the page it opens (F-050).
+        final settingsRow = carded && kit.abs.available && open != null;
         final rows = <Widget>[
+          if (settingsRow)
+            ListTile(
+              key: const ValueKey('abs-open-server-settings'),
+              leading: const Icon(Ti.server),
+              title: Text(context.tr('app.listen.open_server_settings')),
+              subtitle: Text(
+                [
+                  context.tr('app.listen.via_server'),
+                  ?kit.abs.gateway.address,
+                ].join('\n'),
+              ),
+              trailing: const Icon(Ti.chevronRight),
+              onTap: () => open(context),
+            ),
           if (kit.abs.available)
             ListTile(
               contentPadding: pad,
@@ -112,8 +130,12 @@ class AbsEntries extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ..._serverRoute(context),
-            const SizedBox(height: 8),
+            if (settingsRow) ...[
+              if (kit.mirror != null) MirrorSection(kit: kit),
+            ] else ...[
+              ..._serverRoute(context),
+              const SizedBox(height: 8),
+            ],
             if (carded)
               SurfaceCard(
                 child: Column(mainAxisSize: MainAxisSize.min, children: rows),

@@ -574,12 +574,7 @@ void main() {
       expect(kit.prefs.carBack, 'back');
       expect(kit.prefs.carForward, 'bookmark');
       // Left button: Bookmark. The right one had it, so the two trade places.
-      await t.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('car-back')),
-          matching: find.byType(DropdownButton<String>),
-        ),
-      );
+      await t.tap(find.text('Left button'));
       await t.pumpAndSettle();
       await t.tap(find.text('Bookmark').last);
       await t.pumpAndSettle();
@@ -595,12 +590,7 @@ void main() {
     ) async {
       await show(t, ListenSettingsScreen(kit: kit));
       expect(kit.prefs.carSeek, 'chapter');
-      await t.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('car-seek')),
-          matching: find.byType(DropdownButton<String>),
-        ),
-      );
+      await t.tap(find.text('Seek bar'));
       await t.pumpAndSettle();
       await t.tap(find.text('Whole book').last);
       await t.pumpAndSettle();

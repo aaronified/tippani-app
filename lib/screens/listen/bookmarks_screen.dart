@@ -148,13 +148,13 @@ class BookmarksList extends StatelessWidget {
                         ],
                       ),
                       isThreeLine: true,
-                      trailing: b.hasClip || b.hasWords
-                          ? IconButton(
-                              tooltip: context.tr('app.listen.bm_delete'),
-                              icon: Icon(Ti.trash, color: dangerColor(context)),
-                              onPressed: () => _delete(context, b),
-                            )
-                          : null,
+                      // Every row can be deleted, the one still recording too: the phone stops the recording and
+                      // drops the row, so a bookmark that will never be wanted is not left waiting (F-032).
+                      trailing: IconButton(
+                        tooltip: context.tr('app.listen.bm_delete'),
+                        icon: Icon(Ti.trash, color: dangerColor(context)),
+                        onPressed: () => _delete(context, b),
+                      ),
                     ),
                 ],
               );

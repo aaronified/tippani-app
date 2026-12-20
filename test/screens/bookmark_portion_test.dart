@@ -441,7 +441,7 @@ void main() {
     ) async {
       await show(t, portionScreen(), [row(state: 'queued')]);
       expect(find.byKey(const Key('add-portion')), findsNothing);
-      expect(find.textContaining('Already in Pending imports'), findsOneWidget);
+      expect(find.textContaining('Already in Pending import'), findsOneWidget);
     });
 
     testWidgets('a clip already sent cannot be moved: its handles, steppers, '
@@ -507,7 +507,7 @@ void main() {
         await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
           row(),
         ]);
-        final line = find.text('Choose the portion, then add it');
+        final line = find.text('Choose the words to keep, then add them');
         expect(line, findsOneWidget);
         // drawn as the press it is, in the accent, not as one more grey line of status
         expect(
@@ -532,7 +532,10 @@ void main() {
       await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
         row(bounds: false),
       ]);
-      expect(find.text('Choose the portion, then add it'), findsNothing);
+      expect(
+        find.text('Choose the words to keep, then add them'),
+        findsNothing,
+      );
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
       await t.tap(find.text('Add to annotations'));

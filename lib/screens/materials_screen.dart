@@ -234,7 +234,7 @@ class _DialsState extends State<_Dials> {
           Row(
             children: [
               Expanded(
-                child: Text(widget.label, style: theme.textTheme.titleSmall),
+                child: Text(widget.label, style: settingTitleStyle(context)),
               ),
               if (widget.dirty)
                 TextButton(
