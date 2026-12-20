@@ -160,6 +160,36 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  testWidgets('at 150% text the header keeps both its lines whole, inside '
+      'the bar', (tester) async {
+    tester.view.physicalSize = const Size(412, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FakeSharer().around(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: ShareScreen(
+            subject: QuoteShare(quote, work),
+            picker: _Picker(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // nothing in the bar ran out of its room, and the second line ends above the format chips under the bar
+    expect(tester.takeException(), isNull);
+    final sub = tester.getRect(find.text('Quote · Walden, Thoreau'));
+    expect(
+      sub.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('Picture')).top),
+    );
+  });
+
   testWidgets('a very long quote shows the top of its picture, says why '
       'text may suit it better, and unfolds on Show more', (tester) async {
     final long = Quote(

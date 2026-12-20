@@ -23,6 +23,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
 - Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
 - A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read; the saved file is still the whole picture.
+- Large text fits: at 150% text a work's chips wrap inside its card, a page title with a line under it fits the top bar, an audiobook's labels are not broken in two, and the answers on a suggested series or a pair of duplicates wrap instead of running off the card.
 
 ## [0.27.0] - 2026-12-20
 

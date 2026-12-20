@@ -562,11 +562,15 @@ Widget _chipWrap(
                     ),
                     const SizedBox(width: 4),
                   ],
-                  Text(
-                    c.label,
-                    style: c.dashed
-                        ? style?.copyWith(color: scheme.onSurfaceVariant)
-                        : style,
+                  // a chip wider than the card at large text wraps its words inside the chip instead of running
+                  // past the card's edge
+                  Flexible(
+                    child: Text(
+                      c.label,
+                      style: c.dashed
+                          ? style?.copyWith(color: scheme.onSurfaceVariant)
+                          : style,
+                    ),
                   ),
                 ],
               ),

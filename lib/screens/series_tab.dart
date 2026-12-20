@@ -210,9 +210,11 @@ class _SeriesTabState extends State<SeriesTab> {
                       }),
                       style: theme.textTheme.bodySmall,
                     ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // the three answers wrap to a second line rather than run past the card at large text
+                  Wrap(
+                    alignment: WrapAlignment.end,
                     spacing: 8,
+                    runSpacing: 4,
                     children: [
                       TextButton(
                         key: ValueKey('series-no-${s.key}'),

@@ -280,7 +280,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 110,
+                  // the labels' column grows with the reader's text size, so "Narrated by" is not broken in two
+                  width: MediaQuery.textScalerOf(context).scale(110),
                   child: Text(
                     r.$1,
                     style: TextStyle(

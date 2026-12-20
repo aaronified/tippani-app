@@ -540,6 +540,17 @@ void main() {
       );
     });
 
+    testWidgets('an audiobook\'s labels grow with the text, so a word is not '
+        'broken in two', (t) async {
+      await show(t, big(AbsBookScreen(kit: kit, itemId: 'li-1')));
+      await t.pumpAndSettle();
+      // one line, at the size the reader chose: a box sized for 100% text broke "Length" after its fifth letter
+      final label = t.getSize(find.text('Length'));
+      expect(label.height, lessThan(14 * 1.5 * 1.5));
+      // and the length itself is an amount of time, written as the app writes every amount
+      expect(find.text('19 min'), findsOneWidget);
+    });
+
     testWidgets('the mini player\'s title is shown whole, clear of the '
         'author, and the jump numbers stay inside their rings', (t) async {
       await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));

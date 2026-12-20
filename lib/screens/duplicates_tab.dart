@@ -170,8 +170,12 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                       ],
                     ),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // the two answers wrap to a second line rather than run past the card on a small phone or at
+                  // large text
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       TextButton(
                         onPressed: () => _notDuplicates(g),
@@ -179,7 +183,6 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                           context.tr('app.duplicates.not_duplicates'),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       OutlinedButton(
                         style: dangerOutlinedStyle(context),
                         onPressed: () => _merge(g),
