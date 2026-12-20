@@ -7,13 +7,13 @@ import '../l10n/l10n.dart';
 import 'account_screen.dart';
 import 'dictionaries_screen.dart';
 import 'saved_words_screen.dart';
-import 'materials_screen.dart';
 import 'prefs_screens.dart';
 import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 
 /// The Settings entries for the account's own preferences: who you are, the language, how text and quotes are
-/// set, colours, sections, the daily review and the context around a quote.
+/// set, the quote colours, sections, the daily review and the context around a quote. Materials are under Look, with the
+/// app's colours: they are how the app looks, not how it reads (F-050).
 class PrefsEntries extends StatelessWidget {
   const PrefsEntries({
     super.key,
@@ -105,15 +105,6 @@ class PrefsEntries extends StatelessWidget {
               ),
               trailing: const Icon(Ti.chevronRight),
               onTap: () => _open(context, const ColoursScreen()),
-            ),
-            ListTile(
-              key: const ValueKey('open-materials'),
-              leading: const Icon(Ti.layoutBoard),
-              title: Text(context.tr('app.materials.title')),
-              subtitle: Text(context.tr('app.materials.sub')),
-              trailing: const Icon(Ti.chevronRight),
-              onTap: () =>
-                  _open(context, MaterialsScreen(paired: controller.paired)),
             ),
             ListTile(
               leading: const Icon(Ti.carouselHorizontal),

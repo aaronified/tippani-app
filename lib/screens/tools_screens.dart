@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/danger.dart';
 
+import '../account/preferences.dart';
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../tools/server_tools.dart';
@@ -10,6 +11,7 @@ import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
+import 'prefs_widgets.dart';
 
 export 'stats_screen.dart';
 
@@ -123,6 +125,36 @@ class _BinScreenState extends State<BinScreen> {
       ),
       body: Column(
         children: [
+          // How long the bin keeps things is asked where the reader meets the bin, not filed under Sections (F-050).
+          // The account keeps it, so it is offered only where the account's preferences are.
+          if (PrefsScope.sourceOf(context) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: PrefGroup(
+                children: [
+                  ChoiceTile<int>(
+                    title: context.tr('app.prefs.keep_deleted_things_for'),
+                    icon: Ti.clock,
+                    value: PrefsScope.of(context).trashDays,
+                    choices: [
+                      for (final d in const [7, 30, 90])
+                        Choice(
+                          d,
+                          context.tr('common.slider.days.format.other', {
+                            'n': d,
+                          }),
+                        ),
+                      Choice(-1, context.tr('app.prefs.for_ever')),
+                    ],
+                    onChanged: (v) async {
+                      await savePrefs(context, {'trashDays': v});
+                      // the line under it says how long, in the server's words
+                      if (mounted) await _load(live: true);
+                    },
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: _problem != null
                 ? Center(
@@ -148,15 +180,17 @@ class _BinScreenState extends State<BinScreen> {
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                        child: Text(
-                          context.tr(
-                            'app.tools.things_you_delete_are_kept_here',
-                            {'kept_days': bin.keptDays},
+                      // the choice above says how long, so the sentence is only for a bin with no choice to show
+                      if (PrefsScope.sourceOf(context) == null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                          child: Text(
+                            context.tr(
+                              'app.tools.things_you_delete_are_kept_here',
+                              {'kept_days': bin.keptDays},
+                            ),
                           ),
                         ),
-                      ),
                       for (final e in bin.entries)
                         Padding(
                           padding: const EdgeInsets.symmetric(

@@ -4,7 +4,7 @@ import '../speech/speaker.dart';
 import '../speech/speech_settings.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
-import '../theme/material_surface.dart';
+import 'prefs_widgets.dart';
 
 /// Chooses how the app reads aloud: which voice, how fast, how high. The voices are the ones Android's speech
 /// service offers, so the natural-sounding ones appear after installing them in Android's own settings.
@@ -123,65 +123,75 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             }
             return a.name.compareTo(b.name);
           }));
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('speech.play.aria'))),
-      body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
+    // drawn as every settings page is: groups on cards under the one heading style (F-048)
+    return PrefPage(
+      title: context.tr('speech.play.aria'),
+      children: [
+        PrefGroup(
           children: [
-            Text(
-              context.tr('app.read_aloud_settings.the_app_uses_android_s_own'),
-            ),
-            const SizedBox(height: 16),
-            _Heading(
-              context.tr('app.read_aloud_settings.speed'),
-              _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
-            ),
-            Slider(
-              value: _prefs.rate.clamp(0.1, 1.0),
-              min: 0.1,
-              max: 1.0,
-              divisions: 9,
-              label: _prefs.rate.toStringAsFixed(1),
-              onChanged: (v) => _save(_prefs.copyWith(rate: v)),
-            ),
-            _Heading(
-              context.tr('app.read_aloud_settings.pitch'),
-              _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
-            ),
-            Slider(
-              value: _prefs.pitch.clamp(0.5, 2.0),
-              min: 0.5,
-              max: 2.0,
-              divisions: 15,
-              label: _prefs.pitch.toStringAsFixed(1),
-              onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                onPressed: _test,
-                icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
-                label: Text(
-                  _testing
-                      ? context.tr('settings.jobs.current.stop.label')
-                      : context.tr('app.read_aloud_settings.try_this_voice'),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Heading(
+                    context.tr('app.read_aloud_settings.speed'),
+                    _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
+                  ),
+                  Slider(
+                    value: _prefs.rate.clamp(0.1, 1.0),
+                    min: 0.1,
+                    max: 1.0,
+                    divisions: 9,
+                    label: _prefs.rate.toStringAsFixed(1),
+                    onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+                  ),
+                  _Heading(
+                    context.tr('app.read_aloud_settings.pitch'),
+                    _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
+                  ),
+                  Slider(
+                    value: _prefs.pitch.clamp(0.5, 2.0),
+                    min: 0.5,
+                    max: 2.0,
+                    divisions: 15,
+                    label: _prefs.pitch.toStringAsFixed(1),
+                    onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _test,
+                      icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
+                      label: Text(
+                        _testing
+                            ? context.tr('settings.jobs.current.stop.label')
+                            : context.tr(
+                                'app.read_aloud_settings.try_this_voice',
+                              ),
+                      ),
+                    ),
+                  ),
+                  if (_problem != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _problem!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (_problem != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _problem!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              context.tr('app.read_aloud_settings.voice'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          ],
+        ),
+        PrefGroup(
+          title: context.tr('app.read_aloud_settings.voice'),
+          footer: context.tr(
+            'app.read_aloud_settings.the_app_uses_android_s_own',
+          ),
+          children: [
             // one radio group, drawn as the app's radios everywhere else: Automatic, or one of the phone's voices
             RadioGroup<String>(
               groupValue: _prefs.voiceName == null
@@ -266,7 +276,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -281,7 +291,8 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.titleSmall;
+    // the name of a setting reads as every row's title does, and its value as a value beside it (F-048)
+    final style = settingTitleStyle(context);
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),

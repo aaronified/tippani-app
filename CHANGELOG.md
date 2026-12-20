@@ -7,6 +7,19 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Materials are under Look: Settings → Look holds the app's colours and its materials together, and how long deleted things are kept is chosen on the Bin itself.
+- Settings pages look alike: Listening settings and Read aloud are drawn in cards with the same headings as every other settings page, a choice says its value under its name, and the name above a slider reads like every other setting.
+- One kind of field on a new quote: Kind is chosen in the same field as From and Board, and the voice button on the form is called Speak a quote, as it is everywhere else.
+
+### Fixed
+
+- Bookmarks say plainly where each one is: the lines under an audiobook bookmark say what the phone is doing with it, and one still being recorded can be deleted too.
+- One name for Pending import: messages that said Pending imports now say Pending import, and a file in Pending import shows its count the way All files does.
+- Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
+- The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
+
 ## [0.27.0] - 2026-12-20
 
 ### Changed

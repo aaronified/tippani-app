@@ -435,32 +435,6 @@ class SectionsScreen extends StatelessWidget {
             ),
           ],
         ),
-        PrefGroup(
-          title: context.tr('bin.title'),
-          children: [
-            ChoiceTile<int>(
-              title: context.tr('app.prefs.keep_deleted_things_for'),
-              icon: Ti.trash,
-              value: p.trashDays,
-              choices: [
-                Choice(
-                  7,
-                  context.tr('common.slider.days.format.other', {'n': 7}),
-                ),
-                Choice(
-                  30,
-                  context.tr('common.slider.days.format.other', {'n': 30}),
-                ),
-                Choice(
-                  90,
-                  context.tr('common.slider.days.format.other', {'n': 90}),
-                ),
-                Choice(-1, context.tr('app.prefs.for_ever')),
-              ],
-              onChanged: (v) => savePrefs(context, {'trashDays': v}),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -514,7 +488,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           context.tr('app.prefs.cards_a_day'),
-                          style: Theme.of(context).textTheme.bodyLarge,
+                          style: settingTitleStyle(context),
                         ),
                       ),
                       Text(
@@ -546,7 +520,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                 children: [
                   Text(
                     context.tr('settings.review-scope.title'),
-                    style: Theme.of(context).textTheme.bodyLarge,
+                    style: settingTitleStyle(context),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -650,7 +624,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           context.tr('settings.quiz.seen.label'),
-                          style: Theme.of(context).textTheme.bodyLarge,
+                          style: settingTitleStyle(context),
                         ),
                       ),
                       Text(
