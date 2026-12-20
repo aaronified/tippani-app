@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-20
+
 ### Changed
 
 - One top bar: the top of every page is a single floating bar instead of separate pills; on Boards it holds the board's name, the search and, on Quotes, the filters, and the page fades out under it as it does under the tabs.
