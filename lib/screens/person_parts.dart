@@ -33,6 +33,10 @@ String initialsOf(String name) {
   return out.take(2).join().toUpperCase();
 }
 
+/// The largest text scale a person's or character's name is drawn at in [PersonHero], however large the reader's
+/// text is.
+const headingMostScale = 1.3;
+
 /// The popup's head: a large round picture (initials on the name's own colour when there is none) and, beside it, the
 /// name and what follows it, both centred on the picture's height.
 class PersonHero extends StatelessWidget {
@@ -55,7 +59,13 @@ class PersonHero extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final size = MediaQuery.textScalerOf(context).scale(88);
+    // THE HEADING STOPS GROWING AT 1.3 TIMES, as Material holds its large titles and Android's own scaling grows big
+    // type less than small (F-036). At 150% the picture took a third of the row and a long name ran nine lines down
+    // the screen beside it; the name is already the largest text on the page, so growing it further bought no
+    // reading and cost the page. The lines under it keep the reader's full size.
+    final heading = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: headingMostScale);
+    final size = heading.scale(88);
     final fallback = Container(
       width: size,
       height: size,
@@ -66,6 +76,7 @@ class PersonHero extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initialsOf(name),
+        textScaler: heading,
         style: theme.textTheme.headlineSmall?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w700,
@@ -113,6 +124,7 @@ class PersonHero extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  textScaler: heading,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

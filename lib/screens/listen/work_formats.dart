@@ -201,18 +201,16 @@ List<_Format> _formatsOf(
       ),
     );
   }
-  // the quotes are kept on this phone, so they are there offline
+  // the quotes are kept on this phone, so they are there offline. None yet is no tile: a quote mark with a tick and no
+  // number said "on this phone" about nothing, beside the page's own Add a quote (F-055).
+  if (quotes == 0) return out;
   final quotesOnly = work.kind != WorkKind.book && video == null;
   out.add(
     _Format(
       Ti.quote,
       quotesOnly
-          ? (quotes > 0
-                ? context.tr('app.library.form_quotes_only_n', {'n': quotes})
-                : context.tr('app.library.form_quotes_only'))
-          : (quotes > 0
-                ? context.tr('app.library.form_quotes_n', {'n': quotes})
-                : context.tr('app.library.form_no_quotes')),
+          ? context.tr('app.library.form_quotes_only_n', {'n': quotes})
+          : context.tr('app.library.form_quotes_n', {'n': quotes}),
       context.tr('app.work.fmt_offline'),
       true,
       count: quotes,
@@ -269,8 +267,8 @@ class _WithEditions extends StatelessWidget {
 
 /// On a work's page, beside the shelf button: every form of the work the reader has, one small tile each, icon
 /// only. The corner says where it is: a tick when it is on this phone, a cloud when it needs the server. Pressing
-/// and holding a tile says its name and state in words. Quotes are always on the phone. An audiobook tile opens
-/// the book.
+/// and holding a tile says its name and state in words. Quotes are always on the phone, and drawn once there is one.
+/// An audiobook tile opens the book.
 class WorkFormats extends StatefulWidget {
   const WorkFormats({super.key, required this.work, required this.quotes});
 

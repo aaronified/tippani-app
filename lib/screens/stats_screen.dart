@@ -348,6 +348,8 @@ class _Titled extends StatelessWidget {
 // ---- activity calendar ------------------------------------------------------------------------------------
 
 /// [children] two to a row with 10 dp between, the two of a row the same height, each row as tall as the taller needs.
+/// An odd one out takes the whole last row: half a row left empty beside it read as a tile that had failed to load
+/// (F-063).
 class _Pairs extends StatelessWidget {
   const _Pairs({required this.children});
 
@@ -364,12 +366,10 @@ class _Pairs extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: children[i]),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < children.length
-                      ? children[i + 1]
-                      : const SizedBox.shrink(),
-                ),
+                if (i + 1 < children.length) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: children[i + 1]),
+                ],
               ],
             ),
           ),
@@ -455,6 +455,8 @@ class _ActivityState extends State<_Activity> {
             selected: day?.date,
             onDay: (d) => setState(() => _day = d),
           ),
+          const SizedBox(height: 8),
+          const _CalendarKey(),
         ],
       ),
     );
@@ -472,6 +474,11 @@ class _Calendar extends StatelessWidget {
   static const cell = 14.0;
   static const gap = 3.0;
 
+  /// The square's colour at [level], 0 for a day with nothing and 1 to 4 for a quarter of the busiest day each.
+  static Color shade(ColorScheme scheme, int level) => level == 0
+      ? scheme.surfaceContainerHighest
+      : scheme.primary.withValues(alpha: 0.2 + level * 0.2);
+
   static String _key(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -485,11 +492,8 @@ class _Calendar extends StatelessWidget {
     // columns are weeks starting on Monday; the last column holds today
     final thisMonday = today.subtract(Duration(days: today.weekday - 1));
     final first = thisMonday.subtract(const Duration(days: 7 * (weeks - 1)));
-    Color fill(int n) {
-      if (n <= 0) return scheme.surfaceContainerHighest;
-      final level = (4 * n / peak).ceil().clamp(1, 4);
-      return scheme.primary.withValues(alpha: 0.2 + level * 0.2);
-    }
+    Color fill(int n) =>
+        shade(scheme, n <= 0 ? 0 : (4 * n / peak).ceil().clamp(1, 4));
 
     return EdgeFade(
       child: SingleChildScrollView(
@@ -552,6 +556,42 @@ class _Calendar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What the squares' shades mean, under them: "Less", the five shades, "More". The shades are relative to the
+/// busiest day in view, so the key names no numbers (F-063: a heatmap with no legend).
+class _CalendarKey extends StatelessWidget {
+  const _CalendarKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final square = MediaQuery.textScalerOf(context).scale(10);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text(context.tr('app.stats.key_less'), style: style),
+        const SizedBox(width: 6),
+        for (var level = 0; level <= 4; level++)
+          Padding(
+            padding: const EdgeInsets.only(right: _Calendar.gap),
+            child: Container(
+              width: square,
+              height: square,
+              decoration: BoxDecoration(
+                color: _Calendar.shade(theme.colorScheme, level),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        const SizedBox(width: 3),
+        Text(context.tr('app.stats.key_more'), style: style),
+      ],
     );
   }
 }

@@ -24,6 +24,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
 - A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read; the saved file is still the whole picture.
 - Large text fits: at 150% text a work's chips wrap inside its card, a page title with a line under it fits the top bar, an audiobook's labels are not broken in two, and the answers on a suggested series or a pair of duplicates wrap instead of running off the card.
+- Dates before the common era read the same everywhere: a person's Born and Died rows say "375 BCE" as the top of their page does, and the works offered when you put a character on a work, and the duplicate works in Details and duplicates, print "375 BCE" and "c. 1558" as the work's own page does.
+- Long names fit on a person's page at large text: the name at the top stops growing past 130%, so it no longer runs down the screen beside a huge picture.
+- A quote shows whole names: a long author or character name on a quote's page wraps inside its chip instead of ending in "…".
+- Chips sit their icon by their word: the gap between a chip's icon and its label is no longer wider than the chip's own edge.
+- Statistics has no gaps: an odd number of totals no longer leaves a hole beside the last one, and the activity calendar has a Less to More key under it.
+- A work with no quotes is tidier: no empty quote tile beside the shelf, and "No quotes saved" heads where the quotes go instead of reading as a note on Delete.
+- A person's About card says what it means: "the same in every work" in place of "reaches every work".
 
 ## [0.27.0] - 2026-12-20
 

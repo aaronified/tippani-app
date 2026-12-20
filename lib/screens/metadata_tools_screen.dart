@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../detail/year_dialog.dart' show yearText;
 import '../widgets/floating_button.dart';
 
 import '../api/cached_read.dart';
@@ -229,7 +230,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                         subtitle: Text(
                           [
                             if (w.creator.isNotEmpty) w.creator,
-                            if (w.year > 0) '${w.year}',
+                            if (w.year != 0) yearText(context, w.year),
                             countWords('quote', w.quotes),
                             if (w.hasCover)
                               tx('app.metadata_tools.has_a_cover'),
@@ -449,7 +450,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             [
                               w.title,
                               if (w.creator.isNotEmpty) w.creator,
-                              if (w.year > 0) '${w.year}',
+                              if (w.year != 0) yearText(context, w.year),
                               countWords('quote', w.quotes),
                             ].join(' · '),
                           ),

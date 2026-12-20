@@ -476,6 +476,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                             children: [
                               for (final n in v)
                                 PersonChip(
+                                  whole: true,
                                   chip: QuoteChip(
                                     inWork
                                         ? ChipKind.character
@@ -523,6 +524,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                       children: [
                         for (final name in creditNames(_work!.creator))
                           PersonChip(
+                            whole: true,
                             chip: QuoteChip(ChipKind.author, name),
                             onTap: () => pressChip(
                               context,

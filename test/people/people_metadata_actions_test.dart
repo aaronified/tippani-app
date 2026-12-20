@@ -315,6 +315,22 @@ void main() {
 
   group('a character and the works it is on', () {
     testWidgets(
+      'the works offered print their year as the work page does: BCE, and c. for a guess',
+      (tester) async {
+        final r = await _openCharacter(tester);
+        r.server.seed('/books', {
+          'title': 'The Republic',
+          'published_year': -375,
+          'published_circa': true,
+        });
+        r.server.seed('/movies', {'title': 'Metropolis', 'release_year': 1927});
+        await _openMenu(tester, 'Add to a work');
+        expect(_inSheet('Book · c. 375 BCE'), findsOneWidget);
+        expect(_inSheet('Film · 1927'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'a work from the library is chosen, and the character is on it',
       (tester) async {
         final r = await _openCharacter(tester);

@@ -1396,6 +1396,8 @@ app.stats.n_days_now.one = 1 day now
 app.stats.n_days_now.other = {n} days now
 app.stats.half_life_hours = {x} hours
 app.stats.half_life_days = {x} days
+app.stats.key_less = Less
+app.stats.key_more = More
 
 # --- sync ---
 app.sync.already_there.one = 1 quote was already on the server and is now linked, not copied.
@@ -2243,7 +2245,7 @@ app.work_page.delete_this = Delete this work
 app.person.kind_person = Person
 app.person.kind_character = Character
 app.person.sort_name = Sort name
-app.person.reaches_every_work = reaches every work
+app.person.reaches_every_work = the same in every work
 app.person.the_character = The character
 app.person.links = Links
 app.person.all_works = All works

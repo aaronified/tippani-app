@@ -1393,6 +1393,8 @@ app.stats.n_days_now.one = এখন 1 দিন
 app.stats.n_days_now.other = এখন {n} দিন
 app.stats.half_life_hours = {x} ঘণ্টা
 app.stats.half_life_days = {x} দিন
+app.stats.key_less = কম
+app.stats.key_more = বেশি
 
 # --- sync ---
 app.sync.already_there.one = 1টা উক্তি আগে থেকেই সার্ভারে ছিল এবং এখন জোড়া লাগানো হয়েছে, কপি করা হয়নি।
@@ -2240,7 +2242,7 @@ app.work_page.delete_this = এই উৎসটা মুছুন
 app.person.kind_person = মানুষ
 app.person.kind_character = চরিত্র
 app.person.sort_name = সাজানোর নাম
-app.person.reaches_every_work = প্রতিটা উৎসে পৌঁছায়
+app.person.reaches_every_work = সব উৎসে একই
 app.person.the_character = চরিত্রটা
 app.person.links = লিংক
 app.person.all_works = সব উৎস
