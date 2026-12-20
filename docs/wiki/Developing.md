@@ -90,7 +90,7 @@ repository path.
 
 `tools/` is Python with only the standard library (apart from `tools/readme_media`, a Node script for the README GIFs), tested by `python3 -m unittest discover -s tools -p 'test_*.py'` (also in CI):
 `check_release_version.py` (tag against `pubspec.yaml` and `appVersion`), `prepare_release.py` (the version bump and the dated
-changelog) and `check_wiki.py`.
+changelog), `check_wiki.py`, and `sync_server_words.py` (the server's changed wording, below).
 
 ## The local library
 
@@ -278,8 +278,11 @@ Devanagari, IBM Plex Mono, Caveat) in `assets/fonts/share` with their licences.
 
 Nothing a reader sees is written in the code. Every string is a **token**, and the words for it are in two languages.
 
-- The tokens are the server's own. `assets/l10n/en.txt` and `bn.txt` are copies of the files the server embeds (copy them again from
-  `internal/i18n/` when the server's text changes). What the web has no line for is an `app.<screen>.<name>` token in
+- The tokens are the server's own. `assets/l10n/en.txt` and `bn.txt` began as copies of the files the server embeds, and are no
+  longer copied whole: the server's web strip took out some two thousand tokens only its web pages used, and the app still asks for
+  many of them. When the server's text changes, `python3 tools/sync_server_words.py <server>/internal/i18n` carries over the changed
+  words of every token both files carry and lists the ones the server dropped, which stay until `tokens_test.dart` shows the app no
+  longer asks for them (then remove them by hand); `dart run tool/gen_l10n.dart` after either. What the web has no line for is an `app.<screen>.<name>` token in
   `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none).
   Prefer a web token whenever one says the same thing.
 - In a widget: `context.tr('token')`, with values for `{place}`s: `context.tr('token', {'n': 3})`. It follows a change of language while

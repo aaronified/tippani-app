@@ -159,4 +159,48 @@ void main() {
     expect(r.skippedBlocks, 1);
     expect(r.quotes, 0);
   });
+
+  test('a guessed year comes back a guess, a film\'s too, and an exact one '
+      'exact', () async {
+    final from = MemoryLibrary();
+    for (final d in const [
+      WorkDraft(title: 'Republic', year: -375, yearCirca: true),
+      WorkDraft(
+        title: 'Nosferatu',
+        kind: WorkKind.film,
+        year: 1922,
+        yearCirca: true,
+      ),
+      WorkDraft(title: 'Walden', year: 1854),
+    ]) {
+      final w = await from.addWork(d);
+      await from.addQuote(QuoteDraft(text: 'In ${d.title}.', workId: w.id));
+    }
+    final to = MemoryLibrary();
+    await importMarkdown(
+      libraryMarkdown(await from.works(), await from.quotes()),
+      to,
+    );
+    final by = {for (final w in await to.works()) w.title: w};
+    expect((by['Republic']!.year, by['Republic']!.yearCirca), (-375, true));
+    expect((by['Nosferatu']!.year, by['Nosferatu']!.yearCirca), (1922, true));
+    expect((by['Walden']!.year, by['Walden']!.yearCirca), (1854, false));
+  });
+
+  test('the spellings the server reads are read, and a circa with no year is '
+      'dropped', () async {
+    final to = MemoryLibrary();
+    await importMarkdown(
+      '---\ntitle: One\nyear: 300\nyear circa: yes\ntype: book\n---\n\n> a\n'
+      '---\ntitle: Two\nyear: 400\ncirca: 1\ntype: book\n---\n\n> b\n'
+      '---\ntitle: Three\nyear_circa: true\ntype: book\n---\n\n> c\n'
+      '---\ntitle: Four\nyear: 500\nyear_circa: false\ntype: book\n---\n\n> d\n',
+      to,
+    );
+    final by = {for (final w in await to.works()) w.title: w};
+    expect(by['One']!.yearCirca, isTrue);
+    expect(by['Two']!.yearCirca, isTrue);
+    expect((by['Three']!.year, by['Three']!.yearCirca), (null, false));
+    expect((by['Four']!.year, by['Four']!.yearCirca), (500, false));
+  });
 }

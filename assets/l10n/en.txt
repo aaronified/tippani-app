@@ -2769,7 +2769,7 @@ anthologies.fill.movie.label = A film or show
 anthologies.fill.tag.label = A tag
 anthologies.fill.author.label = An author
 anthologies.fill.colour.label = A colour
-anthologies.fill.shelf.label = A shelf
+anthologies.fill.shelf.label = A shelf state
 anthologies.fill.favourite.label = My favourites
 anthologies.fill.dates.label = Saved between
 anthologies.fill.from.label = From
@@ -2848,7 +2848,7 @@ anthologies.display.inherit.shown = As the anthology: shown
 anthologies.display.inherit.hidden = As the anthology: hidden
 anthologies.display.show.label = Show
 anthologies.display.hide.label = Hide
-anthologies.display.put-back.label = Put the quote's own back
+anthologies.display.put-back.label = Put back the quote's own words
 anthologies.display.text.quote = The quote
 anthologies.display.text.note = Your note on the quote
 anthologies.display.text.translation = Translation
@@ -5329,8 +5329,6 @@ staging.form.timestamp.placeholder = 01:02:03
 # is lower case where staging.title is not — the two are different roles, not two
 # spellings of one.
 staging.card.label = pending import
-staging.card.body.one = {n} imported quote is waiting for you to okay it.
-staging.card.body.other = {n} imported quotes are waiting for you to okay them.
 staging.card.review.label = Review {n}
 
 # ---------------------------------------------------------------------------

@@ -125,12 +125,15 @@ Future<MarkdownImportResult> importMarkdown(
       if (existing.isNotEmpty) {
         workId = existing.first.id;
       } else {
+        final year = int.tryParse(b.fields['year'] ?? '');
         final w = await library.addWork(
           WorkDraft(
             title: title,
             kind: kind,
             creator: creator,
-            year: int.tryParse(b.fields['year'] ?? ''),
+            year: year,
+            // the guess goes with the year it qualifies: with no year it is dropped
+            yearCirca: year != null && _circa(b.fields),
             language: (b.fields['language'] ?? '').trim(),
           ),
         );
@@ -172,6 +175,13 @@ Future<MarkdownImportResult> importMarkdown(
     duplicates: duplicates,
     skippedBlocks: skipped,
   );
+}
+
+/// `year_circa:` (the server's spelling, its ADR-0980), or `year circa:` or `circa:`; true, yes or 1, as the server
+/// reads it.
+bool _circa(Map<String, String> fields) {
+  final v = fields['year_circa'] ?? fields['year circa'] ?? fields['circa'];
+  return const {'true', 'yes', '1'}.contains(v?.trim().toLowerCase());
 }
 
 String _fold(String s) =>
