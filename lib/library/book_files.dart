@@ -16,9 +16,6 @@ import 'package:share_plus/share_plus.dart';
 import '../harness/transfers.dart';
 import 'models.dart' show Work;
 
-/// The feature that says the server can hand out a book's file.
-const String grimmoryFilesFeature = 'grimmory-files';
-
 /// What `GET /books/{id}/grimmory-file?format=` answers.
 class GrimmoryFileTicket {
   const GrimmoryFileTicket({

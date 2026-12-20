@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
+import '../api/server_standing.dart';
 import '../app_controller.dart';
 import '../settings/server_url.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
+import 'server_link.dart' show serverLinkWords;
 
 /// Where the reader says which Tippani server is theirs. It asks the server what it is before it keeps
 /// anything, so a typo, a sleeping NAS, a web page that is not Tippani and a server too old or too new
@@ -127,26 +129,67 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 }
 
-/// One plain sentence for each way asking a server can go wrong. Pure, so the words are tested.
-/// One line on how the server is: being asked, not asked yet, connected (and its version), or why it is not.
-String serverStatusLine(AppController c) {
-  if (c.checking) return tx('app.connect.asking_the_server');
-  final check = c.check;
-  if (check == null) return tx('app.connect.not_checked_yet');
-  final caps = check.capabilities;
-  if (caps == null) return describeCheck(check);
-  if (!check.usable) return describeCheck(check);
-  return caps.version.isEmpty
-      ? tx('app.connect.connected')
-      : tx('app.connect.connected_version', {'version': caps.version});
+/// One line on how the server is, from the one answer every screen asks ([AppController.status], ADR-0123): being
+/// asked, not asked yet, why it did not answer, the link lost, the app or the server too old, not paired, a version
+/// to update to, or connected with its version. "Connected" is said only when nothing is wrong and nothing is missing.
+String serverStatusLine(BuildContext context, AppController c) {
+  final status = c.status;
+  final version = status.version;
+  final needs = status.needs;
+  switch (status.standing) {
+    case ServerStanding.noServer:
+      return context.tr('app.home.not_connected_to_a_server_yet');
+    case ServerStanding.checking:
+      return context.tr('app.connect.asking_the_server');
+    case ServerStanding.notChecked:
+      return context.tr('app.connect.not_checked_yet');
+    case ServerStanding.unanswered:
+      return describeCheck(c.check!);
+    case ServerStanding.unreachable:
+      return context.tr('app.offline.strip_unreachable');
+    case ServerStanding.failing:
+      return context.tr('app.offline.strip_failing');
+    case ServerStanding.showingCopy:
+      return serverLinkWords(context, c.offline) ?? '';
+    case ServerStanding.appTooOld:
+      return needs == null
+          ? context.tr('app.connect.this_tippani_server_is_newer_than')
+          : context.tr('app.server_status.app_too_old', {'needs': needs});
+    case ServerStanding.serverTooOld:
+      return context.tr('app.connect.this_tippani_server_is_older_than');
+    case ServerStanding.notPaired:
+      return version.isEmpty
+          ? context.tr('app.server_status.not_paired')
+          : context.tr('app.server_status.not_paired_version', {
+              'version': version,
+            });
+    case ServerStanding.outdated:
+      return context.tr('app.server_status.outdated', {
+        'version': version.isEmpty ? '?' : version,
+        'needs': needs ?? '',
+      });
+    case ServerStanding.connected:
+      return version.isEmpty
+          ? context.tr('app.connect.connected')
+          : context.tr('app.connect.connected_version', {'version': version});
+  }
 }
 
+/// The one sentence for a row or a screen whose server feature this server lacks, naming the release that brings it
+/// ([ServerFeature.since], the app's one table).
+String serverNeedsWords(ServerFeature feature) =>
+    tx('app.server_status.needs_server', {'version': feature.since});
+
+/// One plain sentence for each way asking a server can go wrong. Pure, so the words are tested.
 String describeCheck(ServerCheck check) {
   switch (check.verdict) {
     case Compatibility.serverTooOld:
       return tx('app.connect.this_tippani_server_is_older_than');
     case Compatibility.appTooOld:
-      return tx('app.connect.this_tippani_server_is_newer_than');
+      final caps = check.capabilities!;
+      return appIsBelowMinimum(caps)
+          ? tx('app.server_status.app_too_old', {'needs': caps.minAppVersion})
+          : tx('app.connect.this_tippani_server_is_newer_than');
     case Compatibility.ok:
       return '';
     case null:

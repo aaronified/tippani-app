@@ -16,6 +16,9 @@ const String grimmoryFeature = 'grimmory-sync';
 bool serverHasGrimmory(Capabilities? capabilities) =>
     capabilities?.has(grimmoryFeature) ?? false;
 
+/// The server feature that says it can hand out a book's file from Grimmory (Tippani ADR-0968).
+const String grimmoryFilesFeature = 'grimmory-files';
+
 /// The server feature that says it can make a read-only login on Grimmory's database and read from it (Tippani ADR-0964).
 const String grimmoryDatabaseFeature = 'grimmory-database';
 

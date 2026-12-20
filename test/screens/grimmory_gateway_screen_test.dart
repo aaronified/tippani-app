@@ -602,7 +602,10 @@ void main() {
   testWidgets('a server too old shows the message and no form, and asks '
       'nothing', (t) async {
     await show(t, features: const {});
-    expect(find.text('Update your Tippani server.'), findsOneWidget);
+    expect(
+      find.text('Update your Tippani server to 3.16 or newer.'),
+      findsOneWidget,
+    );
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(server.seen, isEmpty);

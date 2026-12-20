@@ -46,7 +46,7 @@ class HomeScreen extends StatelessWidget {
               ] else ...[
                 Text(url, style: text.titleMedium),
                 const SizedBox(height: 4),
-                Text(serverStatusLine(controller)),
+                Text(serverStatusLine(context, controller)),
                 const SizedBox(height: 16),
                 if (controller.revoked) ...[
                   const SizedBox(height: 8),

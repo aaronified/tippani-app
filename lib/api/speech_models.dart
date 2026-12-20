@@ -13,10 +13,6 @@ import 'capabilities.dart';
 /// The server feature that says the speech model routes exist.
 const String speechModelsFeature = 'speech-models';
 
-/// The first Tippani server version that has the speech model routes, for the words shown to a reader whose server is
-/// older.
-const String speechModelsServerVersion = '3.13';
-
 /// The default model, and the optional bigger one.
 const String whisperTinyId = 'whisper-tiny.en-int8';
 const String whisperBaseId = 'whisper-base.en-int8';

@@ -11,6 +11,8 @@ import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import 'background_queue.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -326,9 +328,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(context.tr('app.abs_gateway.too_old')),
-    const SizedBox(height: 8),
-    Text(context.tr('app.abs_gateway.too_old_phone')),
+    Text(serverNeedsWords(ServerFeature.audiobookshelf)),
   ];
 
   List<Widget> _body(BuildContext context) {

@@ -12,6 +12,8 @@ import '../theme/icon_sizes.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Settings > Servers and sync > KOReader: walks a reader through pairing a KOReader e-reader to the server (ADR-0098).
 ///
@@ -100,7 +102,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
                 padding: PageHead.under(context, const EdgeInsets.all(16)),
                 children: [
                   const ReaderChoice(),
-                  Text(context.tr('app.koreader.too_old')),
+                  Text(serverNeedsWords(ServerFeature.koreader)),
                   if (widget.sync != null)
                     KoreaderFolderSection(sync: widget.sync!),
                 ],

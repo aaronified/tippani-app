@@ -19,6 +19,7 @@ import 'play_item.dart';
 import '../../theme/icon_sizes.dart';
 import '../../koreader/open_in_koreader.dart';
 import '../../tools/koreader_service.dart';
+import '../../api/server_standing.dart';
 
 /// A downloaded file opens in KOReader when it reads the format and the phone has it (ADR-0100), and in whatever else is on
 /// the phone when not.
@@ -303,7 +304,9 @@ class _WorkFormatsState extends State<WorkFormats> {
       return;
     }
     final why = e.error == null || e.error!.isEmpty
-        ? context.tr('app.work.dl_no_ticket')
+        ? context.tr('app.work.dl_no_ticket', {
+            'version': ServerFeature.grimmoryFiles.since,
+          })
         : context.tr('app.work.dl_failed_why', {'why': _plain(e.error!)});
     m.showSnackBar(
       SnackBar(

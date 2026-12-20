@@ -449,23 +449,26 @@ void main() {
       expect(models.chosenId, whisperBaseId);
     });
 
-    testWidgets('a server too old says to update it to 3.13', (t) async {
-      final models = _Models(
-        state: SpeechModelState.unavailable,
-        issue: SpeechModelIssue.serverTooOld,
-      );
-      await show(t, engine: models);
-      expect(pillText(t, "Tippani's own model"), 'Not on the server');
-      expect(
-        text(
-          'Your Tippani server does not have speech models yet. '
-          'Update it to 3.13 or newer.',
-        ),
-        findsOneWidget,
-      );
-      await t.tap(find.text('Check again'));
-      expect(models.asked, contains('refresh'));
-    });
+    testWidgets(
+      'a server too old says to update it to 3.12, the release that brought the models',
+      (t) async {
+        final models = _Models(
+          state: SpeechModelState.unavailable,
+          issue: SpeechModelIssue.serverTooOld,
+        );
+        await show(t, engine: models);
+        expect(pillText(t, "Tippani's own model"), 'Not on the server');
+        expect(
+          text(
+            'Your Tippani server does not have speech models yet. '
+            'Update it to 3.12 or newer.',
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.text('Check again'));
+        expect(models.asked, contains('refresh'));
+      },
+    );
 
     testWidgets('a model the server has not fetched says an admin must', (
       t,

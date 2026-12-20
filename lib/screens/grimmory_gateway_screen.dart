@@ -11,6 +11,8 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import 'background_queue.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -472,7 +474,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(context.tr('app.grimmory_gateway.too_old')),
+    Text(serverNeedsWords(ServerFeature.grimmory)),
   ];
 
   List<Widget> _body(BuildContext context) {

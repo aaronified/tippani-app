@@ -65,7 +65,7 @@ void main() {
   });
 
   testWidgets(
-    'a usable server is kept, and Home says connected with its version',
+    'a usable server is kept, and Home says it answers, with its version, and that this phone is not paired yet',
     (tester) async {
       late Uri asked;
       final c = await controllerAnswering((r) async {
@@ -77,12 +77,19 @@ void main() {
       await enterAndCheck(tester, '192.168.1.20:8124');
       expect(asked.toString(), 'https://192.168.1.20:8124/api/capabilities');
       expect(c.serverUrl, 'https://192.168.1.20:8124');
-      expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+      // not "Connected" beside "Pair this phone": the phone cannot use the server until it is paired (issue #253)
+      expect(
+        find.text(
+          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Connected'), findsNothing);
     },
   );
 
   testWidgets(
-    'in Bengali, the line under the server says connected, and its version, in Bengali',
+    'in Bengali, the line under the server says it answers, and its version, in Bengali',
     (tester) async {
       final c = await controllerAnswering((r) async => caps());
       final l = L10n(deviceLanguage: 'en');
@@ -97,15 +104,25 @@ void main() {
       await tester.pumpAndSettle();
       await openConnect(tester);
       await enterAndCheck(tester, '192.168.1.20:8124');
-      expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+      expect(
+        find.text(
+          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
+        ),
+        findsOneWidget,
+      );
       // the bundled Bengali is read from the assets, which is real input and output
       await tester.runAsync(() async {
         l.use('bn');
         await l.loaded;
       });
       await tester.pumpAndSettle();
-      expect(find.text('যুক্ত (সংস্করণ 3.6.2)।'), findsOneWidget);
-      expect(find.textContaining('Connected'), findsNothing);
+      expect(
+        find.text(
+          'এখানে টিপ্পনী 3.6.2 সাড়া দিচ্ছে। এই ফোন এখনও তার সঙ্গে যুক্ত হয়নি।',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('answers here'), findsNothing);
     },
   );
 
@@ -124,7 +141,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final icon = tester.getCenter(find.byIcon(Ti.server)).dy;
-    final text = tester.getRect(find.textContaining('Connected (version'));
+    final text = tester.getRect(find.textContaining('Tippani 3.6.2 answers'));
     final title = tester.getRect(find.text('Server'));
     final middle = (title.top + text.bottom) / 2;
     expect((icon - middle).abs(), lessThan(8));

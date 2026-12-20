@@ -441,7 +441,8 @@ void main() {
       find.text('Update your Tippani server to 3.12 or newer.'),
       findsOneWidget,
     );
-    expect(find.textContaining('the phone signs in directly'), findsOneWidget);
+    // the phone has had no sign-in of its own since ADR-0059, so the screen no longer promises one
+    expect(find.textContaining('the phone signs in directly'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(server.seen, isEmpty);

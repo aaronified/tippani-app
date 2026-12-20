@@ -62,7 +62,7 @@ class UnavailableSpeechModelEngine implements SpeechModelEngine {
 
 /// Why the model is not on the phone, in the cases the Speech check screen says in words.
 enum SpeechModelIssue {
-  /// The server does not have the speech model routes (it is older than `speechModelsServerVersion`).
+  /// The server does not have the speech model routes (it is older than `ServerFeature.speechModels.since`).
   serverTooOld,
 
   /// The server did not answer.

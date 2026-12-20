@@ -38,7 +38,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'server_url': 'https://q.example.org',
     });
-    final server = FakeServer();
+    // a server with every feature a row opens, so no row is greyed out over what this file tests (ADR-0123)
+    final server = FakeServer()..upToDate();
     final store = SettingsStore(
       await SharedPreferences.getInstance(),
       MemoryTokenVault(),

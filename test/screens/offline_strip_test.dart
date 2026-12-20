@@ -48,6 +48,8 @@ void main() {
       await SharedPreferences.getInstance(),
       MemoryTokenVault(),
     );
+    // a server as new as the app knows of, so "Connected" is what the card says once nothing is wrong (ADR-0123)
+    server.upToDate();
     await AppController(
       store,
       clientFactory: server.factory,
@@ -126,7 +128,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsNothing);
 
@@ -184,7 +186,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
     expect(find.text(_failing), findsNothing);
   });
 }
