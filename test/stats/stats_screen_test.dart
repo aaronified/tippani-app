@@ -189,6 +189,48 @@ void main() {
     expect(find.text('2 answered in the quiz in all'), findsOneWidget);
   });
 
+  testWidgets('the calendar says what its shades mean, from less to more', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(_payload()))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final less = tester.getRect(find.text('Less'));
+    final more = tester.getRect(find.text('More'));
+    final today = tester.getRect(find.bySemanticsLabel('3 on ${_day(0)}'));
+    expect(less.right, lessThan(more.left), reason: 'less, then more');
+    expect(less.top, greaterThan(today.bottom), reason: 'under the squares');
+  });
+
+  testWidgets('an odd number of totals leaves no hole: the last one takes the '
+      'whole row', (tester) async {
+    tester.view.physicalSize = const Size(412, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // seven totals with no games: quotes, favourites, books, films, shows, tags, anthologies
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(_payload()))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // knows that a total is drawn on a card: its edges are what the eye reads as the hole
+    Rect card(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(Card)).first,
+    );
+    final quotes = card('Quotes');
+    final favourites = card('Favourites');
+    final last = card('Anthologies');
+    expect(last.left, quotes.left);
+    expect(last.right, favourites.right);
+  });
+
   testWidgets(
     'a most quoted work with a very long title is shown whole on a phone',
     (tester) async {

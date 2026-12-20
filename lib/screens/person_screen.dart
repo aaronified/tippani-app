@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
-import '../detail/year_dialog.dart' show livedYear;
+import '../detail/year_dialog.dart' show livedYear, yearText;
 import '../detail/inline_edit.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
@@ -524,6 +524,8 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('common.field.born.label'),
         value: p.born,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(PersonEdit(born: v)),
       ),
@@ -532,6 +534,8 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('common.field.died.label'),
         value: p.died,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(PersonEdit(died: v)),
       ),
@@ -628,7 +632,7 @@ class _PersonScreenState extends State<PersonScreen> {
     final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
     String creditLine(PersonCredit c) => [
       if (c.role.isNotEmpty) _Parts.cap(c.role),
-      if (c.year > 0) '${c.year}',
+      if (c.year != 0) yearText(context, c.year),
     ].join(' · ');
     final lived = p == null
         ? ''
@@ -1006,6 +1010,8 @@ class _CharacterScreenState extends State<CharacterScreen> {
         label: context.tr('common.field.born.label'),
         value: ch.born,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(CharacterEdit(born: v)),
       ),

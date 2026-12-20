@@ -262,6 +262,13 @@ ThemeData buildTheme(
       labelStyle: text.labelLarge,
       iconTheme: const IconThemeData(size: IconSizes.inline),
       padding: const EdgeInsets.symmetric(horizontal: 4),
+      // the leading glyph's slot is as wide as the glyph: Material's is as wide as the label is tall, so a 16 dp glyph
+      // stood in a box wider than itself and the word sat further from it than it sat from the chip's edge (F-057)
+      // square, so a swatch or a face in the slot stays a circle
+      avatarBoxConstraints: const BoxConstraints.tightFor(
+        width: IconSizes.inline + 6,
+        height: IconSizes.inline + 6,
+      ),
     ),
     // a row of tabs floats on a pill under a bar's title (ADR-0119): a line under the row would cut across the pill
     tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),

@@ -100,11 +100,16 @@ class PersonChip extends StatelessWidget {
     required this.chip,
     required this.onTap,
     this.dense = false,
+    this.whole = false,
   });
 
   final QuoteChip chip;
   final VoidCallback onTap;
   final bool dense;
+
+  /// The name is printed whole, wrapping inside the chip, for a page where the reader is there to read it (a quote's
+  /// own page, F-056). A row of chips that scrolls sideways under a card keeps one line and an honest ellipsis.
+  final bool whole;
 
   String get _initial {
     final t = chip.name.trim();
@@ -182,10 +187,13 @@ class PersonChip extends StatelessWidget {
                   Flexible(
                     child: ConstrainedBox(
                       // the room grows with the reader's text size, so a name that fits at one size is not cut at a
-                      // larger one; past it the chip still ends in an honest ellipsis rather than overflowing the row
+                      // larger one; past it the chip still ends in an honest ellipsis rather than overflowing the row.
+                      // A whole name has the row's width, and wraps inside it.
                       constraints: BoxConstraints(
-                        maxWidth: MediaQuery.textScalerOf(context)
-                            .scale(dense ? 160 : 220),
+                        maxWidth: whole
+                            ? double.infinity
+                            : MediaQuery.textScalerOf(context)
+                                  .scale(dense ? 160 : 220),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -193,15 +201,15 @@ class PersonChip extends StatelessWidget {
                         children: [
                           Text(
                             chip.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: whole ? null : 1,
+                            overflow: whole ? null : TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge,
                           ),
                           if (chip.actor.isNotEmpty)
                             Text(
                               chip.actor,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: whole ? null : 1,
+                              overflow: whole ? null : TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),

@@ -31,9 +31,15 @@ class LibraryWork {
     required this.title,
     this.creator = '',
     this.year = 0,
+    this.circa = false,
   });
   final String kind, title, creator;
+
+  /// The year it came out, negative before the common era; 0 for none.
   final int id, year;
+
+  /// That [year] is a guess: the server's `published_circa` / `release_circa` (ADR-0116).
+  final bool circa;
 }
 
 /// Leaving a work while quotes on it still name the character: the server refuses (409) and says how many, and
@@ -369,36 +375,40 @@ class PairedPeopleConsole implements PeopleConsole {
       });
 
   @override
-  Future<List<LibraryWork>> libraryWorks() =>
-      serverCall(_controller, (c) async {
-        Future<List<LibraryWork>> list(
-          String route,
-          String key,
-          String kind,
-        ) async {
-          final r = await c.getJson(route);
-          final rows = r is Map ? r[key] : null;
-          return [
-            if (rows is List)
-              for (final x in rows)
-                if (x is Map && _s(x['title']).isNotEmpty && _int(x['id']) > 0)
-                  LibraryWork(
-                    kind: kind,
-                    id: _int(x['id']),
-                    title: _s(x['title']),
-                    creator: _s(x[kind == 'book' ? 'author' : 'director']),
-                    year: _int(
-                      x[kind == 'book' ? 'published_year' : 'release_year'],
-                    ),
-                  ),
-          ];
-        }
+  Future<List<LibraryWork>> libraryWorks() => serverCall(_controller, (
+    c,
+  ) async {
+    Future<List<LibraryWork>> list(
+      String route,
+      String key,
+      String kind,
+    ) async {
+      final r = await c.getJson(route);
+      final rows = r is Map ? r[key] : null;
+      return [
+        if (rows is List)
+          for (final x in rows)
+            if (x is Map && _s(x['title']).isNotEmpty && _int(x['id']) > 0)
+              LibraryWork(
+                kind: kind,
+                id: _int(x['id']),
+                title: _s(x['title']),
+                creator: _s(x[kind == 'book' ? 'author' : 'director']),
+                year: _int(
+                  x[kind == 'book' ? 'published_year' : 'release_year'],
+                ),
+                circa:
+                    x[kind == 'book' ? 'published_circa' : 'release_circa'] ==
+                    true,
+              ),
+      ];
+    }
 
-        return [
-          ...await list('/books', 'books', 'book'),
-          ...await list('/movies', 'movies', 'movie'),
-        ];
-      });
+    return [
+      ...await list('/books', 'books', 'book'),
+      ...await list('/movies', 'movies', 'movie'),
+    ];
+  });
 
   @override
   Future<void> addToWork(int id, LibraryWork work, {String actor = ''}) =>
