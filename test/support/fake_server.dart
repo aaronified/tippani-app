@@ -19,6 +19,29 @@ class FakeServer {
   /// What `/capabilities` names, so a test can have a server that has a feature and one that has not.
   final features = <String>[];
 
+  /// The server's own version, as `/capabilities` says it. 3.6.2 has none of the features the Settings rows open.
+  String version = '3.6.2';
+
+  /// What `/capabilities` says as `min_app_version` (Tippani ADR-0979), or nothing when null, as an older server. Any
+  /// value, so a test can send one that is not a version.
+  Object? minAppVersion;
+
+  /// A server as new as the app knows of: 3.22's version and revision, and every feature a Settings row opens (the
+  /// Audiobookshelf gateway, the speech models, Grimmory, its files and KOReader's setup), so nothing is greyed out.
+  void upToDate() {
+    version = '3.22.0';
+    revision = 32;
+    for (final f in const [
+      'abs-gateway',
+      'speech-models',
+      'grimmory-sync',
+      'grimmory-files',
+      'koreader-setup',
+    ]) {
+      if (!features.contains(f)) features.add(f);
+    }
+  }
+
   /// The words of the waiting quotes, by id: what `PATCH /import/staged/quotes/{id}` changes. The route answers as the
   /// real server does (the Tippani server's ADR-0937): 404 for an unknown id, 400 for nothing to change or no words
   /// left, 409 when the new words equal another waiting quote's.
@@ -1031,11 +1054,12 @@ class FakeServer {
     if (hooked != null) return hooked;
     if (r.method == 'GET' && path == '/capabilities') {
       return _json({
-        'version': '3.6.2',
+        'version': version,
         'api_revision': revision,
         'min_client_revision': 1,
         'features': features,
         'incremental_sync': ?syncProtocol,
+        'min_app_version': ?minAppVersion,
       });
     }
     if (r.method == 'POST' && path == '/auth/devices/claim') {

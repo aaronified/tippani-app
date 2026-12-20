@@ -12,6 +12,8 @@ import 'listen/abs_browse_screen.dart';
 import 'listen/downloads_screen.dart';
 import 'listen/history_screen.dart';
 import 'listen/listen_settings_screen.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// The Audiobookshelf tab of the Server screen: the address and the sign-in (or who is signed in, and the mirror),
 /// and under it what the app does with the library: browse it, the downloads, the bookmarks and the listening
@@ -148,13 +150,20 @@ class AbsEntries extends StatelessWidget {
         if (kit.mirror != null) MirrorSection(kit: kit),
       ];
     }
+    // a server that answered without the gateway cannot connect Audiobookshelf at all: say which release can, in the
+    // one sentence the Servers row says too, rather than send the reader to a form that only repeats it (ADR-0123)
+    final lacks = ServerFeature.audiobookshelf.lackedBy(
+      kit.abs.gateway.capabilities(),
+    );
     return [
       Text(
-        context.tr('app.listen.connect_via_server'),
+        lacks
+            ? serverNeedsWords(ServerFeature.audiobookshelf)
+            : context.tr('app.listen.connect_via_server'),
         key: const ValueKey('abs-connect-prompt'),
         style: Theme.of(context).textTheme.bodyLarge,
       ),
-      if (button != null) ...[const SizedBox(height: 12), button],
+      if (button != null && !lacks) ...[const SizedBox(height: 12), button],
     ];
   }
 }

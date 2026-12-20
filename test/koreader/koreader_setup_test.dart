@@ -164,7 +164,10 @@ void main() {
   ) async {
     final server = await open(t, features: const []);
     await openSettingsEntry(t, 'KOReader and Readest');
-    expect(find.text('Update your Tippani server.'), findsWidgets);
+    expect(
+      find.text('Update your Tippani server to 3.19 or newer.'),
+      findsWidgets,
+    );
     expect(server.paths.where((p) => p.contains('/koreader/')), isEmpty);
   });
 

@@ -10,6 +10,8 @@ import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Runs one call on the server's speech model routes. The screen asks through this so a test can answer without a
 /// network.
@@ -221,7 +223,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(context.tr('app.speech_admin.too_old')),
+    Text(serverNeedsWords(ServerFeature.speechModels)),
   ];
 
   List<Widget> _body(BuildContext context) {

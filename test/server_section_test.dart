@@ -275,7 +275,8 @@ void main() {
       final (_, server) = await open(tester, url: 'https://q.example.org');
       expect(find.text('Server'), findsWidgets);
       expect(find.textContaining('https://q.example.org'), findsOneWidget);
-      expect(find.textContaining('Connected'), findsOneWidget);
+      // an unpaired phone is told the server answers, and that it is not paired yet, not "Connected" (issue #253)
+      expect(find.textContaining('3.6.2 answers here'), findsOneWidget);
       final before = server.paths.where((p) => p == 'GET /capabilities').length;
       await tester.tap(find.text('Check again'));
       await tester.pumpAndSettle();

@@ -244,6 +244,10 @@ in Copy or in Share, and the server's lines are redacted on the way out like the
 - **The app refuses a server outside its range.** `builtForRevision` and `minServerRevision` in `lib/api/capabilities.dart` are the
   contract with [Tippani](https://github.com/aaronified/tippani): raise `minServerRevision` when a screen starts to need something a
   later server revision added, and the app will say "update the server" instead of calling a route that is not there.
+  A server's `min_app_version` above `appVersion` is the app too old. A screen that needs one server feature asks `ServerFeature` in
+  `lib/api/server_standing.dart` (whether the server's `features` name it, and which release brought it, for "Update your Tippani server to
+  {version} or newer."): a new server-backed row adds its feature there, and `AppController.status` is the one answer to "how is the server"
+  ([ADR-0123](ADR-0123-Where-The-Phone-Stands-With-Its-Server-Is-Answered-In-One-Place.md)).
 - **The log is written a moment after each line**, not on every line, and a test turns that timer off (a pending timer fails a widget
   test); the Share button writes it first.
 - **`dynamic_color` is pinned to 1.8.x.** From 2.x it builds on the separate `material_ui` package, whose `ColorScheme` is not the one

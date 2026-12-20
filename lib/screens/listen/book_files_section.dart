@@ -10,6 +10,7 @@ import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
 import '../admin_widgets.dart' show confirmDialog;
 import 'listen_format.dart';
+import '../../api/server_standing.dart';
 
 typedef InFlightBookFile = (int workId, String format, BookFileState state);
 
@@ -112,7 +113,9 @@ List<Widget> bookFileRows(
         subtitle: Text(
           st.stage == BookFileStage.failed
               ? (st.error == null || st.error!.isEmpty
-                    ? context.tr('app.work.dl_no_ticket')
+                    ? context.tr('app.work.dl_no_ticket', {
+                        'version': ServerFeature.grimmoryFiles.since,
+                      })
                     : context.tr('app.work.dl_failed_why', {'why': st.error!}))
               : context.tr('app.listen.dl_progress', {
                   'percent': (st.fraction * 100).round(),

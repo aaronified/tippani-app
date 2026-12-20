@@ -20,13 +20,10 @@ import '../harness/changelog_screen.dart';
 import '../harness/harness.dart';
 import '../harness/log_screen.dart';
 import '../harness/server_log_screen.dart';
-import '../api/abs_gateway.dart';
-import '../api/grimmory_gateway.dart';
-import '../api/speech_models.dart';
+import '../api/server_standing.dart';
 import 'abs_gateway_screen.dart';
 import 'grimmory_gateway_screen.dart';
 import 'koreader_setup_screen.dart';
-import '../api/koreader_gateway.dart';
 import 'speech_models_admin_screen.dart';
 import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
@@ -40,7 +37,6 @@ import '../harness/update_controller.dart';
 import '../harness/update_ui.dart';
 import '../harness/version.dart';
 import 'connect_screen.dart';
-import 'server_link.dart' show serverLinkWords, serverTroubleWords;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -258,7 +254,7 @@ class SettingsScreen extends StatelessWidget {
     if (url != null)
       ListenableBuilder(
         listenable: _readsState,
-        builder: (context, _) => _serverTrouble(context, url)
+        builder: (context, _) => _serverTrouble(context)
             ? const SizedBox.shrink()
             : ListTile(
                 leading: const Icon(Ti.refresh),
@@ -281,19 +277,13 @@ class SettingsScreen extends StatelessWidget {
       ),
   ];
 
-  /// What is wrong with the server, in a sentence, or null while it answers: the question "what are you" failed (it
-  /// cannot be reached, is too old or too new, refused), the last request could not reach it or was answered with a
-  /// failure (ADR-0122), or a screen is showing the phone's copy. Never "Connected" while the reads fail.
-  String? _troubleLine(BuildContext context, String? url) {
-    if (url == null || controller.checking) return null;
-    final check = controller.check;
-    if (check != null && !check.usable) return serverStatusLine(controller);
-    return serverTroubleWords(context, controller.offline.link.value) ??
-        serverLinkWords(context, controller.offline);
-  }
+  /// What is wrong with the server, in a sentence, or null while nothing is: the one answer ([AppController.status],
+  /// ADR-0123) says whether the question failed, the link is lost or failing (ADR-0122), a screen shows the phone's
+  /// copy, or the app or the server is too old to talk. Never "Connected" while any of these holds.
+  String? _troubleLine(BuildContext context) =>
+      controller.status.trouble ? serverStatusLine(context, controller) : null;
 
-  bool _serverTrouble(BuildContext context, String? url) =>
-      _troubleLine(context, url) != null;
+  bool _serverTrouble(BuildContext context) => _troubleLine(context) != null;
 
   /// Asks again, as far as the reads: the server, the account, and the library's sync, whose requests are the ones
   /// that failed.
@@ -307,11 +297,13 @@ class SettingsScreen extends StatelessWidget {
   /// Try again, in place of the healthy line, so it cannot be read as "Connected".
   Widget _serverRow(BuildContext context, String? url) {
     final red = dangerColor(context);
-    final trouble = _troubleLine(context, url);
+    final trouble = _troubleLine(context);
+    // a server that works and lacks something the app offers wears the warning mark without the red: nothing failed
+    final outdated = controller.status.standing == ServerStanding.outdated;
     return ListTile(
       leading: trouble != null
           ? Icon(Ti.alertTriangle, color: red)
-          : const Icon(Ti.server),
+          : Icon(outdated ? Ti.alertTriangle : Ti.server),
       title: Text(
         context.tr(
           url == null
@@ -327,7 +319,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Text(url),
                 Text(
-                  trouble ?? serverStatusLine(controller),
+                  trouble ?? serverStatusLine(context, controller),
                   style: trouble == null ? null : TextStyle(color: red),
                 ),
                 if (trouble != null)
@@ -371,41 +363,54 @@ class SettingsScreen extends StatelessWidget {
     _Group(children: _sync(context, url)),
   ];
 
+  /// A row that opens a screen for a server feature. Where the server answered without the feature the row is greyed
+  /// out and does nothing, and says the one sentence naming the release that brings it (ADR-0123); unknown (not asked
+  /// yet) is not "lacks", and the screen itself says what it can.
+  Widget _featureRow(
+    BuildContext context, {
+    required ServerFeature feature,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final lacks = feature.lackedBy(controller.check?.capabilities);
+    return ListTile(
+      enabled: !lacks,
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(lacks ? serverNeedsWords(feature) : subtitle),
+      trailing: lacks ? null : const Icon(Ti.chevronRight),
+      onTap: lacks ? null : onTap,
+    );
+  }
+
   /// The rows for the servers the Tippani server connects to for this reader. Each opens its own form.
   List<Widget> _serverRows(BuildContext context) => [
-    ListTile(
-      leading: const Icon(Ti.headphones),
-      title: Text(context.tr('app.abs_gateway.title')),
-      subtitle: Text(
-        serverHasAbsGateway(controller.check?.capabilities)
-            ? context.tr('app.abs_gateway.row_subtitle')
-            : context.tr('app.abs_gateway.too_old'),
-      ),
-      trailing: const Icon(Ti.chevronRight),
+    _featureRow(
+      context,
+      feature: ServerFeature.audiobookshelf,
+      icon: Ti.headphones,
+      title: context.tr('app.abs_gateway.title'),
+      subtitle: context.tr('app.abs_gateway.row_subtitle'),
       onTap: () =>
           openAbsServerSettings(context, controller, harness.listen?.abs),
     ),
-    ListTile(
-      leading: const Icon(Ti.stack2),
-      title: Text(context.tr('app.grimmory_gateway.title')),
-      subtitle: Text(
-        serverHasGrimmory(controller.check?.capabilities)
-            ? context.tr('app.grimmory_gateway.row_subtitle')
-            : context.tr('app.grimmory_gateway.too_old'),
-      ),
-      trailing: const Icon(Ti.chevronRight),
+    _featureRow(
+      context,
+      feature: ServerFeature.grimmory,
+      icon: Ti.stack2,
+      title: context.tr('app.grimmory_gateway.title'),
+      subtitle: context.tr('app.grimmory_gateway.row_subtitle'),
       onTap: () => openGrimmorySettings(context, controller),
     ),
     if (harness.koreader != null)
-      ListTile(
-        leading: const Icon(Ti.notebook),
-        title: Text(context.tr('app.koreader.title')),
-        subtitle: Text(
-          serverHasKoreaderSetup(controller.check?.capabilities)
-              ? context.tr('app.koreader.row_subtitle')
-              : context.tr('app.koreader.too_old'),
-        ),
-        trailing: const Icon(Ti.chevronRight),
+      _featureRow(
+        context,
+        feature: ServerFeature.koreader,
+        icon: Ti.notebook,
+        title: context.tr('app.koreader.title'),
+        subtitle: context.tr('app.koreader.row_subtitle'),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => KoreaderSetupScreen(
@@ -415,15 +420,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
-    ListTile(
-      leading: const Icon(Ti.microphone),
-      title: Text(context.tr('app.speech_admin.title')),
-      subtitle: Text(
-        serverHasSpeechModels(controller.check?.capabilities)
-            ? context.tr('app.speech_admin.intro')
-            : context.tr('app.speech_admin.too_old'),
-      ),
-      trailing: const Icon(Ti.chevronRight),
+    _featureRow(
+      context,
+      feature: ServerFeature.speechModels,
+      icon: Ti.microphone,
+      title: context.tr('app.speech_admin.title'),
+      subtitle: context.tr('app.speech_admin.intro'),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SpeechModelsAdminScreen(
@@ -745,11 +747,12 @@ class SettingsScreen extends StatelessWidget {
   /// Only an administrator sees these.
   List<Widget> _admin(BuildContext context) => [
     if (controller.paired && controller.isAdmin)
-      ListTile(
-        leading: const Icon(Ti.language),
-        title: Text(context.tr('app.translate_admin.title')),
-        subtitle: Text(context.tr('app.translate_admin.row_subtitle')),
-        trailing: const Icon(Ti.chevronRight),
+      _featureRow(
+        context,
+        feature: ServerFeature.translation,
+        icon: Ti.language,
+        title: context.tr('app.translate_admin.title'),
+        subtitle: context.tr('app.translate_admin.row_subtitle'),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => TranslateAdminScreen(controller: controller),

@@ -128,4 +128,48 @@ void main() {
       expect(serverHasCoverThumbnails(null), isFalse);
     });
   });
+
+  group('min_app_version (Tippani ADR-0979)', () {
+    Capabilities read(Object? min) =>
+        Capabilities.fromJson({'api_revision': 33, 'min_app_version': ?min})!;
+
+    test('a version is kept, without a leading v', () {
+      expect(read('0.30.1').minAppVersion, '0.30.1');
+      expect(read(' v0.30.1 ').minAppVersion, '0.30.1');
+    });
+
+    test('absent, or anything that is not a version, is no minimum', () {
+      for (final bad in <Object?>[
+        null,
+        '',
+        'soon',
+        '1.2.3.4',
+        42,
+        ['0.3'],
+      ]) {
+        expect(read(bad).minAppVersion, isNull, reason: '$bad');
+        expect(compatibilityOf(read(bad)), Compatibility.ok, reason: '$bad');
+      }
+    });
+
+    test(
+      'a minimum above this build is the app too old; at or below it, ok',
+      () {
+        expect(
+          compatibilityOf(read('0.27.0'), app: '0.26.3'),
+          Compatibility.appTooOld,
+        );
+        expect(
+          compatibilityOf(read('0.26.3'), app: '0.26.3'),
+          Compatibility.ok,
+        );
+        expect(compatibilityOf(read('0.9'), app: '0.26.3'), Compatibility.ok);
+        // numbers, not text: 0.100 is newer than 0.26
+        expect(
+          compatibilityOf(read('0.100.0'), app: '0.26.3'),
+          Compatibility.appTooOld,
+        );
+      },
+    );
+  });
 }

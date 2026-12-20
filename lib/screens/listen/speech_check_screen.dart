@@ -8,6 +8,7 @@ import '../../listen/speech/speech_model_engine.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import 'listen_format.dart';
+import '../../api/server_standing.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -529,7 +530,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     return switch (m.issue) {
       null => null,
       SpeechModelIssue.serverTooOld => context.tr('app.speech.issue_too_old', {
-        'version': speechModelsServerVersion,
+        'version': ServerFeature.speechModels.since,
       }),
       SpeechModelIssue.unreachable => context.tr(
         'app.speech.issue_unreachable',
