@@ -16,15 +16,26 @@ String clock(double seconds) {
 double atSpeed(double seconds, double speed, {bool scale = true}) =>
     scale && speed > 0 ? seconds / speed : seconds;
 
-/// `5h 20m left`-style length: hours and minutes, or minutes alone. The words come from the caller.
-({int hours, int minutes}) hoursMinutes(double seconds) {
-  final total = seconds.isFinite && seconds > 0 ? (seconds / 60).round() : 0;
-  return (hours: total ~/ 60, minutes: total % 60);
+/// How the app's words are looked up: `context.tr`, or a test's own table.
+typedef Words = String Function(String token, [Map<String, Object?>? args]);
+
+/// An amount of time, written one way wherever the app writes one: `45 s` below two minutes, `5 min` below an hour,
+/// then `2 h 5 min`, or `12 h` on the hour. A book's length, a jump, the sleep timer's countdown. A place in the book
+/// is a [clock] reading instead: the two answer different questions, and each is written one way.
+String spanWords(Words tr, double seconds) {
+  final total = seconds.isFinite && seconds > 0 ? seconds.round() : 0;
+  if (total < 120) return tr('app.listen.seconds_short', {'n': total});
+  final minutes = (total / 60).round();
+  if (minutes < 60) return tr('app.listen.minutes_short', {'n': minutes});
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  return m == 0
+      ? tr('app.listen.hours_short', {'n': h})
+      : tr('app.listen.length', {'hours': h, 'minutes': m});
 }
 
-/// The label on a jump button: `30s` below two minutes and `5m` from there, as the official app writes it.
-String jumpLabel(int seconds) =>
-    seconds < 120 ? '${seconds}s' : '${(seconds / 60).round()}m';
+/// The label on a jump button: a jump is an amount of time, so it is written as [spanWords] writes one.
+String jumpLabel(Words tr, int seconds) => spanWords(tr, seconds.toDouble());
 
 /// A speed as the player writes it: `1.2x`, `1x`.
 String speedLabel(double speed) {

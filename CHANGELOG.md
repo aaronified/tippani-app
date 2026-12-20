@@ -12,6 +12,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Materials are under Look: Settings → Look holds the app's colours and its materials together, and how long deleted things are kept is chosen on the Bin itself.
 - Settings pages look alike: Listening settings and Read aloud are drawn in cards with the same headings as every other settings page, a choice says its value under its name, and the name above a slider reads like every other setting.
 - One kind of field on a new quote: Kind is chosen in the same field as From and Board, and the voice button on the form is called Speak a quote, as it is everywhere else.
+- The player names the book: the book's title is under the cover and the chapter playing sits between its two times; a cross beside the menu closes the player, and the arrow says it shrinks to the mini player.
+- Times read one way: a book's length, the jump buttons and the sleep timer write an amount of time as 45 s, 5 min or 2 h 5 min, never 0 h or 0 min.
 
 ### Fixed
 
@@ -19,6 +21,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - One name for Pending import: messages that said Pending imports now say Pending import, and a file in Pending import shows its count the way All files does.
 - Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
 - The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
+- Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
+- A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read; the saved file is still the whole picture.
+- Large text fits: at 150% text a work's chips wrap inside its card, a page title with a line under it fits the top bar, an audiobook's labels are not broken in two, and the answers on a suggested series or a pair of duplicates wrap instead of running off the card.
 - Dates before the common era read the same everywhere: a person's Born and Died rows say "375 BCE" as the top of their page does, and the works offered when you put a character on a work, and the duplicate works in Details and duplicates, print "375 BCE" and "c. 1558" as the work's own page does.
 - Long names fit on a person's page at large text: the name at the top stops growing past 130%, so it no longer runs down the screen beside a huge picture.
 - A quote shows whole names: a long author or character name on a quote's page wraps inside its chip instead of ending in "…".

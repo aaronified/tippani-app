@@ -35,7 +35,6 @@ class AbsBookTile extends StatelessWidget {
     final fraction = p == null || p.duration <= 0
         ? 0.0
         : (p.currentTime / p.duration).clamp(0.0, 1.0);
-    final len = hoursMinutes(book.duration);
     return ListTile(
       onTap: onTap,
       leading: AbsCover(
@@ -47,13 +46,7 @@ class AbsBookTile extends StatelessWidget {
         children: [
           if (book.author.isNotEmpty)
             Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (book.duration > 0)
-            Text(
-              context.tr('app.listen.length', {
-                'hours': len.hours,
-                'minutes': len.minutes,
-              }),
-            ),
+          if (book.duration > 0) Text(spanWords(context.tr, book.duration)),
           if (fraction > 0 && !(p?.finished ?? false)) ...[
             const SizedBox(height: 4),
             LinearProgressIndicator(value: fraction),

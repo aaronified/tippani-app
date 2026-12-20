@@ -16,10 +16,11 @@ import '../../widgets/edge_fade_row.dart' show VerticalEdgeFade;
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
 
-/// A short stretch of time as people read it: `42 s` under a minute, a clock reading from there.
-String gapLabel(double seconds) {
+/// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
+/// reading from there, because a portion is tuned to the second and "3 min" would hide that.
+String gapLabel(Words tr, double seconds) {
   final s = seconds.isFinite && seconds > 0 ? seconds.round() : 0;
-  return s < 60 ? '$s s' : clock(seconds);
+  return s < 120 ? spanWords(tr, seconds) : clock(seconds);
 }
 
 /// The clip screen of one bookmark: where the clip lies in the book, the two handles that choose the portion, the
@@ -498,12 +499,18 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                               ),
                             ),
                             if (startLabel == null)
-                              Text(gapLabel(p.length), style: text.bodySmall)
+                              Text(
+                                gapLabel(context.tr, p.length),
+                                style: text.bodySmall,
+                              )
                             else
                               Text(
                                 context.tr('app.listen.portion_into', {
-                                  'gap': gapLabel(filing.intoStartChapter),
-                                  'len': gapLabel(p.length),
+                                  'gap': gapLabel(
+                                    context.tr,
+                                    filing.intoStartChapter,
+                                  ),
+                                  'len': gapLabel(context.tr, p.length),
                                 }),
                                 style: text.bodySmall,
                               ),
@@ -518,7 +525,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                               const SizedBox(height: 6),
                               Text(
                                 context.tr('app.listen.portion_cross', {
-                                  'gap': gapLabel(snap.start - p.start),
+                                  'gap': gapLabel(
+                                    context.tr,
+                                    snap.start - p.start,
+                                  ),
                                   'chapter': snap.chapter.label,
                                   'time': clock(snap.start),
                                 }),

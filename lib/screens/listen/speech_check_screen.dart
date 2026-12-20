@@ -370,7 +370,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       testLabel: context.tr(
         shown == null ? 'app.speech.btn_test' : 'app.speech.btn_test_again',
       ),
-      onTest: () => _test(SpeechRoute.own),
+      onTest: unavailable ? null : () => _test(SpeechRoute.own),
     );
   }
 
@@ -696,7 +696,7 @@ class _RouteCard extends StatelessWidget {
     required this.lines,
     required this.result,
     required this.testLabel,
-    required this.onTest,
+    this.onTest,
     this.fixLabel,
     this.onFix,
     this.body,
@@ -709,7 +709,10 @@ class _RouteCard extends StatelessWidget {
   final List<String> lines;
   final Widget? result;
   final String testLabel;
-  final VoidCallback onTest;
+
+  /// Null where the test cannot run at all (a version with no model of its own): the button is drawn greyed, so a
+  /// row that says it is not here yet does not offer to try it.
+  final VoidCallback? onTest;
   final String? fixLabel;
   final VoidCallback? onFix;
 

@@ -186,7 +186,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final authorSize = landscape
             ? 16.0
             : (coverH / 260 * 16).clamp(9.6, 16.0);
-        final ch = s.chapter;
         final pos = widget.kit.player.position;
 
         return Stack(
@@ -251,6 +250,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ),
                     ),
+                  // closing the player is a thing a reader does after every listen, so it sits on the player, not
+                  // in its settings; it stops and unloads the book, as the mini player's cross does
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.kit.player.close,
+                    child: Tooltip(
+                      message: context.tr('app.listen.close_player'),
+                      child: const SizedBox(
+                        key: ValueKey('player-close'),
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(
+                            Ti.x,
+                            size: IconSizes.feature,
+                            color: absFg,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => showPlayerSettingsSheet(context, widget.kit),
@@ -290,7 +310,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 height: coverH,
                 child: _CoverBox(url: s.coverUrl, radius: 16),
               ),
-            // title and author, under the cover; the title scrolls when it is too long
+            // the book's title and author, under the cover; the title scrolls when it is too long
             Positioned(
               left: landscape ? x0 : w * 0.1,
               width: landscape ? colW : w * 0.8,
@@ -303,7 +323,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     height:
                         MediaQuery.textScalerOf(context).scale(titleSize) * 1.5,
                     child: AbsMarquee(
-                      text: ch?.title.isNotEmpty == true ? ch!.title : s.title,
+                      key: const ValueKey('player-title'),
+                      // the book is what the reader came to; the chapter is named over its own bar
+                      text: s.title,
                       style: TextStyle(
                         color: absFg,
                         fontSize: titleSize,
@@ -487,8 +509,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 12,
                 children: [
                   Text(clock(elapsed), style: absTime),
+                  // the chapter playing, between its two times; it scrolls when it is too long for the room
+                  if (ch != null && ch.title.isNotEmpty)
+                    Expanded(
+                      child: AbsMarquee(
+                        key: const ValueKey('player-chapter'),
+                        text: ch.title,
+                        style: TextStyle(
+                          color: absFg.withValues(alpha: 0.75),
+                          fontSize: absTime.fontSize,
+                        ),
+                      ),
+                    ),
                   Text('-${clock(remaining)}', style: absTime),
                 ],
               ),
@@ -570,7 +605,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Positioned(
                       top: rowHeight / 2 + IconSizes.feature / 2,
                       child: Text(
-                        jumpLabel(seconds),
+                        jumpLabel(context.tr, seconds),
                         style: const TextStyle(
                           color: absFg,
                           fontSize: 10,
@@ -724,9 +759,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           child: Text(
                             s.sleepEndOfChapter && sleep == null
                                 ? context.tr('app.listen.sleep_chapter_short')
-                                : sleep! > 91
-                                ? '${(sleep / 60).ceil()}m'
-                                : '${sleep}s',
+                                : spanWords(context.tr, sleep!.toDouble()),
                             style: const TextStyle(
                               fontFamily: absMono,
                               fontSize: 20,

@@ -37,7 +37,7 @@ class ListenSettingsScreen extends StatelessWidget {
                 value: p.jumpBack,
                 values: ListenPrefs.jumpChoices,
                 fallback: 10,
-                label: jumpLabel,
+                label: (s) => jumpLabel(context.tr, s),
                 onChanged: p.setJumpBack,
               ),
               _choice(
@@ -46,7 +46,7 @@ class ListenSettingsScreen extends StatelessWidget {
                 value: p.jumpForward,
                 values: ListenPrefs.jumpChoices,
                 fallback: 10,
-                label: jumpLabel,
+                label: (s) => jumpLabel(context.tr, s),
                 onChanged: p.setJumpForward,
               ),
               SwitchListTile(

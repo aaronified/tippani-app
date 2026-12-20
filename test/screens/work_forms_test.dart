@@ -70,6 +70,39 @@ void main() {
       await show(t, WorkKind.show, const WorkForms());
       expect(find.text('Quotes only'), findsOneWidget);
     });
+
+    testWidgets('at 150% text in a narrow card a chip wraps its words and '
+        'stays inside the card', (t) async {
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 140,
+                    child: WorkFormsRow(
+                      work: work(WorkKind.film),
+                      forms: const WorkForms(quotes: 3, video: true),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // nothing ran past the card's edge, and the chip is all there
+      expect(t.takeException(), isNull);
+      expect(find.text('Video on Jellyfin'), findsOneWidget);
+      expect(
+        t.getRect(find.text('Video on Jellyfin')).right,
+        lessThanOrEqualTo(140),
+      );
+    });
   });
 
   test(

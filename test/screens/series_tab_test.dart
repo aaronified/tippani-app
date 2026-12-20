@@ -71,6 +71,32 @@ void main() {
     },
   );
 
+  testWidgets('at 150% text on a small phone the three answers stay on the '
+      'card and can still be pressed', (t) async {
+    t.view.physicalSize = const Size(360, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: WorkEditScope(
+          service: edit,
+          child: Scaffold(body: SeriesTab(library: lib)),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    for (final label in ['Not a series', 'Accept']) {
+      final r = t.getRect(find.textContaining(label).first);
+      expect(r.right, lessThanOrEqualTo(360), reason: label);
+    }
+  });
+
   testWidgets('Not a series removes it and it does not come back', (t) async {
     await show(t);
     await t.tap(find.text('Not a series'));

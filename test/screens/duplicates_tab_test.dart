@@ -35,6 +35,41 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('at 150% text on a small phone both answers stay on the card', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await library.addWork(const WorkDraft(title: 'Walden'));
+    await library.addWork(const WorkDraft(title: 'Walden'));
+    await t.pumpWidget(
+      L10nScope(
+        l10n: L10n(deviceLanguage: 'en'),
+        child: ListenScope(
+          kit: null,
+          editions: editions,
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: ChecksScreen(library: library),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.textContaining('Duplicates'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Duplicates'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final merge = t.getRect(find.text('Merge into the chosen one'));
+    expect(merge.right, lessThanOrEqualTo(360));
+  });
+
   testWidgets('says so when no two works are alike', (t) async {
     await library.addWork(const WorkDraft(title: 'Walden', creator: 'Thoreau'));
     await open(t);

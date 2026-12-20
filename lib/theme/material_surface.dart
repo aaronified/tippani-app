@@ -759,7 +759,7 @@ class ShellBarRow extends StatelessWidget {
                             alignment: AlignmentDirectional.centerStart,
                             child: t is Text && t.data != null
                                 ? BarTitle(t.data!, style: t.style)
-                                : t,
+                                : _FitTheBar(child: t),
                           ),
                         ),
                       ),
@@ -774,6 +774,27 @@ class ShellBarRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A title built of more than one line (a name over its subline) as tall as it needs at the reader's text size, and
+/// drawn a little smaller only where that is taller than the bar: at 150% text the second line was cut through the
+/// middle. The width stays the bar's, so each line still wraps or ends where it would; only the height is fitted, as
+/// [BarTitle] fits a long name.
+class _FitTheBar extends StatelessWidget {
+  const _FitTheBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => !box.hasBoundedWidth
+        ? child
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(width: box.maxWidth, child: child),
+          ),
+  );
 }
 
 /// A bar's title that is a name rather than a word: drawn in the bar's own type while it fits on the line, and in a
