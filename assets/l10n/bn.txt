@@ -2744,7 +2744,7 @@ anthologies.fill.movie.label = একটি ছবি বা শো
 anthologies.fill.tag.label = একটি ট্যাগ
 anthologies.fill.author.label = একজন লেখক
 anthologies.fill.colour.label = একটি রং
-anthologies.fill.shelf.label = একটি তাক
+anthologies.fill.shelf.label = একটি তাকের অবস্থা
 anthologies.fill.favourite.label = আমার পছন্দের
 anthologies.fill.dates.label = যে সময়ের মধ্যে রাখা
 anthologies.fill.from.label = থেকে
@@ -2808,7 +2808,7 @@ anthologies.display.inherit.shown = সংকলনের মতো: দেখ�
 anthologies.display.inherit.hidden = সংকলনের মতো: লুকানো
 anthologies.display.show.label = দেখান
 anthologies.display.hide.label = লুকান
-anthologies.display.put-back.label = উক্তির নিজেরটি ফিরিয়ে দিন
+anthologies.display.put-back.label = উক্তির নিজের কথা ফিরিয়ে দিন
 anthologies.display.text.quote = উক্তি
 anthologies.display.text.note = উক্তিতে আপনার টীকা
 anthologies.display.text.translation = অনুবাদ
@@ -5212,9 +5212,6 @@ staging.form.timestamp.placeholder = 01:02:03
 # is lower case where staging.title is not — the two are different roles, not two
 # spellings of one.
 staging.card.label = যাচাই বাকি ইমপোর্ট
-# bn: আপনার stays here: it is your approval the queue is waiting on, and that is the whole sentence (§1.3).
-staging.card.body.one = ইমপোর্ট করা {n}টা উদ্ধৃতি আপনার মেনে নেওয়া বাকি।
-staging.card.body.other = ইমপোর্ট করা {n}টা উদ্ধৃতি আপনার মেনে নেওয়া বাকি।
 staging.card.review.label = {n}টা দেখে নিন
 
 # ---------------------------------------------------------------------------

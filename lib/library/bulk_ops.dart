@@ -207,13 +207,19 @@ class BulkOps {
       final same = switch (field) {
         WorkField.creator => w.creator == v,
         WorkField.language => w.language == v,
-        WorkField.year => w.year == year,
+        // A year typed here is the whole statement of it, so it is exact: a work that had the same number as a
+        // guess changes too (ADR-0116, where the year and its circa are one edit). The sheet has no Circa switch.
+        WorkField.year => w.year == year && !w.yearCirca,
       };
       if (same) continue;
       await store.updateWork(w.id, switch (field) {
         WorkField.creator => w.toDraft(creator: v),
         WorkField.language => w.toDraft(language: v),
-        WorkField.year => w.toDraft(year: year, clearYear: year == null),
+        WorkField.year => w.toDraft(
+          year: year,
+          yearCirca: false,
+          clearYear: year == null,
+        ),
       });
       n++;
     }

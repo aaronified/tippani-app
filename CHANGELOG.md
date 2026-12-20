@@ -14,9 +14,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - One kind of field on a new quote: Kind is chosen in the same field as From and Board, and the voice button on the form is called Speak a quote, as it is everywhere else.
 - The player names the book: the book's title is under the cover and the chapter playing sits between its two times; a cross beside the menu closes the player, and the arrow says it shrinks to the mini player.
 - Times read one way: a book's length, the jump buttons and the sleep timer write an amount of time as 45 s, 5 min or 2 h 5 min, never 0 h or 0 min.
+- A year set on many is exact: Set one field → Year gives every selected work that year as a known one, so a guess (shown as c.) is not left on a year the reader just typed.
+- Anthology wording follows the server: the Fill chooser offers A shelf state, and Put back the quote's own words.
 
 ### Fixed
 
+- A guessed year survives the Markdown export: a year marked as a guess is written with its own line in the exported file and read back as a guess, by the app and by the server.
 - Bookmarks say plainly where each one is: the lines under an audiobook bookmark say what the phone is doing with it, and one still being recorded can be deleted too.
 - One name for Pending import: messages that said Pending imports now say Pending import, and a file in Pending import shows its count the way All files does.
 - Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
