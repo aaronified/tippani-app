@@ -2226,6 +2226,7 @@ app.quote.no_voice_for = This phone has no voice for "{language}".
 app.share.portrait_backdrop = Portrait backdrop
 app.share.swap_sides = Swap sides
 app.share.png_size = PNG · {w} × {h}
+app.share.tall_picture = A picture this tall is shrunk by most apps until its words are too small to read. Plain text keeps them readable.
 app.share.what_plain = Plain text for X, SMS and anywhere without formatting: the quote in quotation marks, then a — line with the credit.
 app.share.marks_plain = no markup · “…” · — Author, Title · #tags
 app.share.what_markdown = Rich Markdown. Renders on GitHub, Obsidian, Notion and most editors.

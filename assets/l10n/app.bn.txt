@@ -2223,6 +2223,7 @@ app.quote.no_voice_for = এই ফোনে "{language}"-এর কোনও �
 app.share.portrait_backdrop = প্রতিকৃতির পটভূমি
 app.share.swap_sides = দিক বদল
 app.share.png_size = PNG · {w} × {h}
+app.share.tall_picture = এত লম্বা ছবি বেশিরভাগ অ্যাপ এমন ছোট করে দেয় যে লেখা আর পড়া যায় না। সাধারণ লেখায় শেয়ার করলে পড়া যায়।
 app.share.what_plain = X, SMS এবং বিন্যাসহীন যে কোনও জায়গার জন্য সাধারণ লেখা: উদ্ধৃতি উদ্ধৃতিচিহ্নে, তারপর কৃতিত্বসহ একটা — লাইন।
 app.share.marks_plain = কোনও মার্কআপ নেই · “…” · — লেখক, শিরোনাম · #ট্যাগ
 app.share.what_markdown = সমৃদ্ধ মার্কডাউন। GitHub, Obsidian, Notion ও অধিকাংশ সম্পাদকে দেখা যায়।

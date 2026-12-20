@@ -22,6 +22,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
 - The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
 - Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
+- A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read; the saved file is still the whole picture.
 
 ## [0.27.0] - 2026-12-20
 

@@ -50,7 +50,7 @@ void main() {
     updatedAt: DateTime.utc(2026),
   );
 
-  Future<void> open(WidgetTester tester, Size size) async {
+  Future<void> open(WidgetTester tester, Size size, {Quote? the}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -58,7 +58,7 @@ void main() {
       FakeSharer().around(
         MaterialApp(
           home: ShareScreen(
-            subject: QuoteShare(quote, work),
+            subject: QuoteShare(the ?? quote, work),
             picker: _Picker(),
           ),
         ),
@@ -158,6 +158,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Quote · Walden, Thoreau'), findsNothing);
     expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('a very long quote shows the top of its picture, says why '
+      'text may suit it better, and unfolds on Show more', (tester) async {
+    final long = Quote(
+      id: 8,
+      workId: 1,
+      text: List.filled(
+        250,
+        'It was a bright cold day in April, and the clocks were striking.',
+      ).join(' '),
+      translation: '',
+      language: '',
+      speaker: '',
+      chapter: '',
+      location: '',
+      note: '',
+      color: '',
+      favorite: false,
+      notedAt: DateTime.utc(2026, 11, 6),
+      source: 'manual',
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+      tags: const [],
+    );
+    await open(tester, const Size(390, 780), the: long);
+    expect(find.textContaining('too small to read'), findsOneWidget);
+    // the picture's options are a short scroll away, not screens of words away
+    final fold = tester.getTopLeft(find.text('Show more')).dy;
+    expect(fold, lessThan(780));
+    expect(tester.getTopLeft(find.text('Look')).dy, lessThan(fold + 400));
+    await tester.tap(find.text('Show more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show less'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Look')).dy, greaterThan(fold + 2000));
+    // the file is the whole picture, folded or not
+    expect(find.textContaining('PNG · 1280 × '), findsOneWidget);
+  });
+
+  testWidgets('a short quote is shown whole, with no fold', (tester) async {
+    await open(tester, const Size(390, 780));
+    expect(find.text('Show more'), findsNothing);
+    expect(find.textContaining('too small to read'), findsNothing);
   });
 
   testWidgets('the caption says how big the file is, in pixels', (

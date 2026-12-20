@@ -2241,6 +2241,7 @@ const Map<String, String> englishTokens = {
   'app.share.save_picture': 'Save picture',
   'app.share.saved': 'Saved.',
   'app.share.swap_sides': 'Swap sides',
+  'app.share.tall_picture': 'A picture this tall is shrunk by most apps until its words are too small to read. Plain text keeps them readable.',
   'app.share.the_file_could_not_be_made': 'The file could not be made.',
   'app.share.the_file_could_not_be_saved': 'The file could not be saved.',
   'app.share.the_file_could_not_be_shared': 'The file could not be shared.',

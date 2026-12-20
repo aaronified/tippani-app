@@ -129,6 +129,10 @@ class _ShareScreenState extends State<ShareScreen> {
   // the picture's height in the file, known once it has been laid out (its width is fixed)
   int? _pngHeight;
 
+  /// A picture far taller than it is wide is shown folded, so its options are not pushed screens away; Show more
+  /// unfolds it. The file is the whole picture either way.
+  bool _wholePicture = false;
+
   // What the reader picked last time for the picture, kept on the phone (the web keeps the same three).
   String _pref(String bare) => PreferenceScope.instance.key(bare);
 
@@ -701,6 +705,79 @@ class _ShareScreenState extends State<ShareScreen> {
       final h = (box.size.height * shareScale).round();
       if (h != _pngHeight) setState(() => _pngHeight = h);
     });
+    final w = (shareWidth * shareScale).round();
+    final h = _pngHeight;
+    // past two of its widths a picture is mostly words most apps will shrink out of reading; one under the other, it
+    // would also push the picture's options screens down
+    final tall = !fill && h != null && h > w * 2;
+    final folded = tall && !_wholePicture;
+    Widget picture = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: RepaintBoundary(
+          key: _cardKey,
+          child: SharePicture(
+            quote: _quote!,
+            work: _work,
+            on: _on,
+            dark: look == Brightness.dark,
+            material: _material,
+            tint: _tint,
+            faces: _faces,
+            facesInMeta: _screenWork,
+            backdrop: _backdrop,
+            swap: _swap,
+            signature: _signature ? _signatureFace : null,
+          ),
+        ),
+      ),
+    );
+    if (folded) {
+      final whole = picture;
+      // the top of the picture, about as tall as it is wide, fading into the stage; laid out whole underneath, so
+      // its height and the file stay the whole picture's
+      picture = LayoutBuilder(
+        builder: (context, box) {
+          final shown = (box.maxWidth < 560 ? box.maxWidth : 560.0) * 1.3;
+          return SizedBox(
+            height: shown,
+            child: Stack(
+              children: [
+                ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    maxHeight: double.infinity,
+                    child: whole,
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: shown * 0.25,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scheme.surfaceContainerHighest.withValues(alpha: 0),
+                            scheme.surfaceContainerHighest,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
     final stage = Container(
       width: double.infinity,
       constraints: fill ? const BoxConstraints(minHeight: 220) : null,
@@ -709,49 +786,48 @@ class _ShareScreenState extends State<ShareScreen> {
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          // Drawn at its own width and scaled to fit; the file is made from the unscaled picture.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: RepaintBoundary(
-              key: _cardKey,
-              child: SharePicture(
-                quote: _quote!,
-                work: _work,
-                on: _on,
-                dark: look == Brightness.dark,
-                material: _material,
-                tint: _tint,
-                faces: _faces,
-                facesInMeta: _screenWork,
-                backdrop: _backdrop,
-                swap: _swap,
-                signature: _signature ? _signatureFace : null,
+      child: Center(child: picture),
+    );
+    final quiet = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    return Column(
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (fill) Expanded(child: stage) else stage,
+        if (tall)
+          Align(
+            child: TextButton(
+              onPressed: () => setState(() => _wholePicture = !_wholePicture),
+              child: Text(
+                context.tr(
+                  _wholePicture
+                      ? 'common.action.show-less.label'
+                      : 'context.more',
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
-    final w = (shareWidth * shareScale).round();
-    final h = _pngHeight;
-    return Column(
-      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        if (fill) Expanded(child: stage) else stage,
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
             h == null
                 ? context.tr('app.share.png_wide', {'n': w})
                 : context.tr('app.share.png_size', {'w': w, 'h': h}),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            textAlign: TextAlign.center,
+            style: quiet,
           ),
         ),
+        if (tall)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              context.tr('app.share.tall_picture'),
+              textAlign: TextAlign.center,
+              style: quiet,
+            ),
+          ),
       ],
     );
   }
