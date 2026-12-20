@@ -280,6 +280,38 @@ void main() {
         d['died'] = '-348';
       });
       expect(find.text('428 BCE – 348 BCE'), findsOneWidget);
+      // and the Born and Died rows under About say it the same way, not "-428"
+      expect(find.text('428 BCE'), findsOneWidget);
+      expect(find.text('348 BCE'), findsOneWidget);
+      expect(find.text('-428'), findsNothing);
+    });
+
+    testWidgets('at the largest text the name at the top grows no further '
+        'than at 130%, while the line under it still grows', (tester) async {
+      // the name at the top is the one printed straight over its years
+      Size nameOverYears() {
+        final years = tester.getRect(find.text('1819 – 1891'));
+        final above = find
+            .text('Herman Melville')
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)))
+            .where((r) => r.bottom <= years.top + 1)
+            .reduce((a, b) => a.bottom > b.bottom ? a : b);
+        return above.size;
+      }
+
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      await openMelville(tester, (d) {});
+      final name130 = nameOverYears();
+      final years130 = tester.getSize(find.text('1819 – 1891'));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      await tester.pumpAndSettle();
+      expect(nameOverYears().height, name130.height);
+      expect(
+        tester.getSize(find.text('1819 – 1891')).height,
+        greaterThan(years130.height),
+      );
     });
 
     testWidgets(

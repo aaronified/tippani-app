@@ -50,4 +50,25 @@ void main() {
     );
     expect(p.didExceedMaxLines, isFalse);
   });
+
+  testWidgets('a long name is printed whole on the quote\'s own page, at '
+      'large text too', (tester) async {
+    const name =
+        'Maria-Ximena Esperanza Guadalupe de los Ángeles Fernández-Villaseñor';
+    for (final scale in [1.0, 1.5]) {
+      await open(tester, name, textScale: scale);
+      // the author's chip, and the From card under it: neither cut short
+      final shown = tester.allRenderObjects
+          .whereType<RenderParagraph>()
+          .where((p) => p.text.toPlainText() == name)
+          .toSet();
+      expect(shown, hasLength(2));
+      expect(
+        shown.any((p) => p.didExceedMaxLines),
+        isFalse,
+        reason: 'not cut short at ${scale}x',
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

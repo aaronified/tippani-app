@@ -7,6 +7,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Dates before the common era read the same everywhere: a person's Born and Died rows say "375 BCE" as the top of their page does, and the works offered when you put a character on a work, and the duplicate works in Details and duplicates, print "375 BCE" and "c. 1558" as the work's own page does.
+- Long names fit on a person's page at large text: the name at the top stops growing past 130%, so it no longer runs down the screen beside a huge picture.
+- A quote shows whole names: a long author or character name on a quote's page wraps inside its chip instead of ending in "…".
+- Chips sit their icon by their word: the gap between a chip's icon and its label is no longer wider than the chip's own edge.
+- Statistics has no gaps: an odd number of totals no longer leaves a hole beside the last one, and the activity calendar has a Less to More key under it.
+- A work with no quotes is tidier: no empty quote tile beside the shelf, and "No quotes saved" heads where the quotes go instead of reading as a note on Delete.
+- A person's About card says what it means: "the same in every work" in place of "reaches every work".
+
 ## [0.27.0] - 2026-12-20
 
 ### Changed

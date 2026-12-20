@@ -16,4 +16,9 @@ A year before the common era is nearly always an estimate, and dropping the esti
 
 ## Not done
 
-The people console, search results and exports still print the plain year; the bulk "Set one field" Year leaves each work's flag as it was.
+- **The Markdown export** (ADR-0014) still writes the plain year: the server's importer reads `year:` as a number and has no
+  key for circa, so writing "c. 300" would lose the year on import. It needs the server's importer to learn one first.
+- The bulk "Set one field" Year leaves each work's flag as it was.
+
+The people console's list of works to put a character on reads the server's `published_circa` / `release_circa` and prints
+the year through `workYearText` (review F-063). Search draws a work through the shelf's own row, which already did.

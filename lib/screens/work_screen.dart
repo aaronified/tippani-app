@@ -1578,12 +1578,14 @@ class _WorkScreenState extends State<WorkScreen> {
                     ),
                   ),
                 ),
+              // where the count of quotes heads the list, and in its type: in body text straight under the page's
+              // actions it read as a note on the red Delete beside them (F-055)
               if (_quotes.isEmpty)
                 Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
                   child: Text(
                     context.tr('app.work.no_quotes_saved'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: text.titleSmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
