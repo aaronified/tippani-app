@@ -7,7 +7,6 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
-import '../detail/pickers.dart' show pickOne;
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -484,31 +483,23 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       ),
     );
     return [
+      // the same field as From and Board above it: one kind of control, drawn one way (F-047)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Builder(
-          builder: (anchor) => OutlinedButton(
-            key: const ValueKey('form-kind'),
-            onPressed: () async {
-              final labels = {
-                for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
-              };
-              final c = await pickOne(
-                anchor,
-                title: context.tr('app.detail.kind'),
-                options: labels.keys.toList(),
-                current: context.tr(quoteKindToken(_kind)),
-              );
-              if (c != null && mounted) setState(() => _kind = labels[c] ?? '');
-            },
-            child: Row(
-              children: [
-                Text('${context.tr('app.detail.kind')}: '),
-                Expanded(child: Text(context.tr(quoteKindToken(_kind)))),
-                const Icon(Ti.chevronDown, size: 16),
-              ],
-            ),
-          ),
+        child: DropdownButtonFormField<String>(
+          key: const ValueKey('form-kind'),
+          icon: const Icon(Ti.chevronDown),
+          initialValue: quoteKinds.contains(_kind) ? _kind : '',
+          isExpanded: true,
+          decoration: InputDecoration(labelText: context.tr('app.detail.kind')),
+          items: [
+            for (final k in quoteKinds)
+              DropdownMenuItem<String>(
+                value: k,
+                child: Text(context.tr(quoteKindToken(k))),
+              ),
+          ],
+          onChanged: (k) => setState(() => _kind = k ?? ''),
         ),
       ),
       for (final f in fieldsOfKind(_kind))

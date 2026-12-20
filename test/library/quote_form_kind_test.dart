@@ -24,7 +24,8 @@ void main() {
   }
 
   Future<void> kind(WidgetTester tester, String name) async {
-    await tester.tap(find.byKey(const ValueKey('form-kind')));
+    // the Kind field, by the name it wears like From and Board beside it
+    await tester.tap(find.text('Kind'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();

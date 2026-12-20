@@ -139,11 +139,8 @@ void main() {
       ]);
       expect(find.text('Bookmarks'), findsOneWidget); // the tab
       expect(find.text('2'), findsOneWidget); // its count
-      expect(find.text('Clip saved. Waiting for its words.'), findsOneWidget);
-      expect(
-        find.text('Added to annotations, or sent to Pending imports.'),
-        findsOneWidget,
-      );
+      expect(find.text('Clip saved. Writing out its words.'), findsOneWidget);
+      expect(find.text('Added as a quote.'), findsOneWidget);
       expect(find.text('A line from the book'), findsOneWidget);
     });
 
@@ -165,6 +162,20 @@ void main() {
       await t.tap(find.byTooltip('Delete clip and words'));
       await t.pumpAndSettle();
       expect(find.textContaining('The bookmark itself stays'), findsOneWidget);
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'deleteClip');
+      expect(backend.calls.last.$2, {'uuid': 'u1'});
+    });
+
+    testWidgets('one whose clip is still being recorded can be deleted too', (
+      t,
+    ) async {
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
+      await push(t, [bm(state: 'pending', hasClip: false)]);
+      expect(find.text('Saved. Recording its clip.'), findsOneWidget);
+      await t.tap(find.byTooltip('Delete clip and words'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
       expect(backend.calls.last.$1, 'deleteClip');

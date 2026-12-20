@@ -185,7 +185,7 @@ void main() {
     await press(t, 'Import from KOReader');
     expect(find.text('Read 1 book.'), findsOneWidget);
     expect(
-      find.text('2 highlights are waiting in Pending imports.'),
+      find.text('2 highlights are waiting in Pending import.'),
       findsOneWidget,
     );
     final up = server.importUploads.single;
@@ -231,7 +231,7 @@ void main() {
     await press(t, 'Choose folder');
     await press(t, 'Import from KOReader');
     expect(
-      find.text('1 highlight is waiting in Pending imports.'),
+      find.text('1 highlight is waiting in Pending import.'),
       findsOneWidget,
     );
     final up = server.importUploads.single;

@@ -29,6 +29,7 @@ import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
 import 'libraries_screen.dart' show AbsEntries;
 import 'prefs_entries.dart';
+import 'materials_screen.dart';
 import 'tags_screen.dart';
 import 'pair_screen.dart';
 import 'pull_screen.dart';
@@ -742,6 +743,21 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     ),
+    // what the app is made of is how it looks, so it sits beside the app's colours rather than under Preferences
+    // (F-050); the account keeps it, so it needs the account's preferences
+    if (harness.prefs != null)
+      ListTile(
+        key: const ValueKey('open-materials'),
+        leading: const Icon(Ti.layoutBoard),
+        title: Text(context.tr('app.materials.title')),
+        subtitle: Text(context.tr('app.materials.sub')),
+        trailing: const Icon(Ti.chevronRight),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MaterialsScreen(paired: controller.paired),
+          ),
+        ),
+      ),
   ];
 
   /// Only an administrator sees these.

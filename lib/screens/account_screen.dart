@@ -234,8 +234,10 @@ class _AccountScreenState extends State<AccountScreen> {
                       icon: const Icon(Ti.camera),
                       label: Text(context.tr('app.account.change_picture')),
                     ),
+                    // the screen's buttons are of two weights only: the filled one saves, every other press is
+                    // outlined (F-047)
                     if (me.avatar.isNotEmpty)
-                      TextButton(
+                      OutlinedButton(
                         onPressed: _busy
                             ? null
                             : () => _run(
@@ -364,7 +366,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 trailing: Wrap(
                   spacing: 4,
                   children: [
-                    FilledButton.tonal(
+                    OutlinedButton(
                       onPressed: _busy ? null : _makeKey,
                       child: Text(
                         _hasWidgetKey

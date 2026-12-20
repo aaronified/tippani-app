@@ -140,6 +140,13 @@ void main() {
           reason: '$entry in Preferences',
         );
       }
+      // what the app is made of is how it looks: it is beside the app's colours, not among the preferences
+      expect(find.text('Materials'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await openGroup(tester, 'Look');
+      expect(find.text('App colours'), findsOneWidget);
+      expect(find.text('Materials'), findsOneWidget);
     },
   );
 

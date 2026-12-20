@@ -249,7 +249,7 @@ void main() {
     testWidgets('the buttons are on the form itself', (tester) async {
       await open(tester);
       expect(find.text('Scan a page'), findsOneWidget);
-      expect(find.text('Speak'), findsOneWidget);
+      expect(find.text('Speak a quote'), findsOneWidget);
     });
 
     testWidgets(
