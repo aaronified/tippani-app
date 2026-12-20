@@ -87,6 +87,8 @@ Widget _framed(_Rig r, Widget home) => OfflineScope(
 );
 
 /// Lets the fake server's answers (microtasks and real timers) land, then draws.
+const _backOnline = 'Back online. The server is answering again.';
+
 Future<void> _answered(WidgetTester tester) async {
   await tester.runAsync(
     () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -495,21 +497,27 @@ void _toastTests() {
     },
   );
 
-  testWidgets('coming back to a server that answers says nothing', (
-    tester,
-  ) async {
-    final key = GlobalKey<ScaffoldMessengerState>();
-    final r = await _rigWithCopies(tester, key, screens);
-    await _openSilent(tester, r, key, screens[0]);
-    key.currentState!.clearSnackBars();
-    await _openAnswering(tester, r, key, screens[0]);
-    expect(brokenLink, findsNothing);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    expect(find.byType(SnackBar), findsNothing);
-    await tester.pump(const Duration(minutes: 2));
-  });
+  // The owner, December 2026, on the offline strip: "upon connection again, add a toast" (ADR-0122). The way back
+  // is said once, and coming back to the app afterwards says nothing more.
+  testWidgets(
+    'coming back to a server that answers says so once, and then nothing',
+    (tester) async {
+      final key = GlobalKey<ScaffoldMessengerState>();
+      final r = await _rigWithCopies(tester, key, screens);
+      await _openSilent(tester, r, key, screens[0]);
+      key.currentState!.clearSnackBars();
+      await _openAnswering(tester, r, key, screens[0]);
+      expect(brokenLink, findsNothing);
+      expect(find.text(_backOnline), findsOneWidget);
+      key.currentState!.removeCurrentSnackBar();
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.pump(const Duration(minutes: 2));
+    },
+  );
 
   testWidgets(
     'a server that recovers and then fails again without the app having been away gets no second toast, only the mark',
@@ -522,6 +530,10 @@ void _toastTests() {
       await tester.pump();
       await _openAnswering(tester, r, key, screens[1]);
       expect(brokenLink, findsNothing);
+      // the way back is said (ADR-0122); the loss after it is not said a second time
+      expect(find.text(_backOnline), findsOneWidget);
+      key.currentState!.removeCurrentSnackBar();
+      await tester.pump();
       await _openSilent(tester, r, key, screens[2]);
       expect(find.byType(SnackBar), findsNothing);
       expect(brokenLink, findsOneWidget);

@@ -377,7 +377,7 @@ void main() {
       await tester.tap(find.text('Nobody Known'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('has no page for Nobody Known'),
+        find.text('Nobody Known is not in your library yet.'),
         findsOneWidget,
       );
       expect(find.text('Show their quotes'), findsOneWidget);
@@ -403,7 +403,10 @@ void main() {
       expect(find.text('Choose a portrait'), findsNothing);
       await tester.tap(find.text('Add Nobody Known to your library'));
       await _until(tester, find.text('Choose a portrait'));
-      expect(find.textContaining('has no page for Nobody Known'), findsNothing);
+      expect(
+        find.text('Nobody Known is not in your library yet.'),
+        findsNothing,
+      );
       expect(find.text('Choose a portrait'), findsOneWidget);
       final sent = r.server.personWrites.map((w) => w.$1).toList();
       expect(sent, contains('POST /people/ensure'));

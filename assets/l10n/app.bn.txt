@@ -273,6 +273,10 @@ app.offline.refused = এই ফোন যা শেষবার দেখেছ
 app.offline.refused_with = এই ফোন যা শেষবার দেখেছে তা দেখানো হচ্ছে ({date})। সার্ভার নতুন করে পড়া মেনে নেয়নি: {reason}
 app.offline.not_reachable = সার্ভারে পৌঁছানো যাচ্ছে না
 app.offline.refused_label = সার্ভার নতুন করে পড়া মেনে নেয়নি
+app.offline.strip_unreachable = এই ফোন সার্ভারে পৌঁছাতে পারছে না। যা দেখছেন, তা এই ফোনে রাখা আছে।
+app.offline.strip_failing = সার্ভার ত্রুটি জানাচ্ছে। যা দেখছেন, তা এই ফোনে রাখা আছে।
+app.offline.strip_hide = এই নোট লুকান
+app.offline.back_online = আবার অনলাইন। সার্ভার আবার সাড়া দিচ্ছে।
 app.settings.sync_needs_pairing = সার্ভারের সঙ্গে মিলিয়ে রাখতে, আর তার মাধ্যমে Audiobookshelf, Grimmory ও KOReader-এ পৌঁছাতে এই ফোন যুক্ত করুন।
 app.settings.your_settings_on_the_server = সার্ভারে রাখা আপনার সেটিংস
 app.settings.app_section = অ্যাপ
@@ -921,6 +925,7 @@ app.person.showing_n_of_total_show_their = {total}-এর মধ্যে {n}ট
 app.person.the_server_could_not_be_reached = সার্ভারে পৌঁছানো যায়নি, তাই শুধু ফোনে যা আছে তা দেখানো হচ্ছে।
 app.person.use_a_picture_from_a_work = কোনও উৎসের ছবি ব্যবহার করুন
 app.person.your_server_has_no_page_for = আপনার সার্ভারে {name}-এর জন্য এখনও কোনও পাতা নেই, বা এই ফোন তার সঙ্গে যুক্ত নয়।
+app.person.not_in_library = {name} এখনও আপনার লাইব্রেরিতে নেই।
 
 # --- prefs ---
 app.prefs.a_credit_such_as_pratchett_gaiman = "Pratchett & Gaiman"-এর মতো একসঙ্গে লেখা নাম, আপনার চালু করা চিহ্ন ধরে দুজন আলাদা মানুষ হয়ে যায়।

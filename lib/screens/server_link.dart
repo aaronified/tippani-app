@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/top_bar.dart';
 
 /// Hands the phone's kept answers to every screen below it, so the broken-link mark can say whether the phone is
 /// showing a copy without any screen being given the controller (ADR-0032).
@@ -129,6 +130,74 @@ void showServerLinkNote(BuildContext context, OfflineCache cache) {
 /// Whether a press of the mark has a note up (or queued) on this messenger.
 final _noteUp = Expando<bool>('server link note');
 
+/// The sentence for a link in trouble, or null while the server answers (ADR-0122): it could not be reached, or it
+/// answered with failures of its own. Either way what the screens show is what the phone holds.
+String? serverTroubleWords(BuildContext context, ServerLink link) =>
+    switch (link) {
+      ServerLink.answering => null,
+      ServerLink.unreachable => context.tr('app.offline.strip_unreachable'),
+      ServerLink.failing => context.tr('app.offline.strip_failing'),
+    };
+
+/// The quiet note at the top of Home and the shelves while the server cannot be reached or answers with failures
+/// (ADR-0122): the phone cannot reach the server, and what is shown is what is on this phone. A row of the top's one
+/// surface ([TopBarUnit], ADR-0121), or with [OfflineStrip.alone] a unit of its own where the page has no top (Home).
+/// The reader can put it away; it comes back the next time the server is lost after answering. Draws nothing while
+/// the server answers.
+class OfflineStrip extends StatelessWidget {
+  const OfflineStrip({super.key}) : alone = false;
+
+  /// The strip as a top of its own, for a page whose top holds nothing else.
+  const OfflineStrip.alone({super.key}) : alone = true;
+
+  final bool alone;
+
+  @override
+  Widget build(BuildContext context) {
+    final cache = OfflineScope.of(context);
+    if (cache == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([cache.link, cache.stripHidden]),
+      builder: (context, _) {
+        final words = serverTroubleWords(context, cache.link.value);
+        if (words == null || cache.stripHidden.value) {
+          return const SizedBox.shrink();
+        }
+        final theme = Theme.of(context);
+        final row = Padding(
+          key: const ValueKey('offline-strip'),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+          child: Row(
+            children: [
+              Icon(
+                Ti.unlink,
+                size: IconSizes.dense,
+                color: theme.colorScheme.error,
+              ),
+              const SizedBox(width: 12),
+              // wraps rather than clips: at a large text size or in Bengali the top grows and the page starts under it
+              Expanded(
+                child: Text(
+                  words,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.tr('app.offline.strip_hide'),
+                icon: const Icon(Ti.x),
+                onPressed: cache.hideStrip,
+              ),
+            ],
+          ),
+        );
+        return alone ? TopBarUnit(children: [row]) : row;
+      },
+    );
+  }
+}
+
 /// Shows the toast once for each time the app is brought to the front: the first time the link is found broken
 /// while the app is awake, and not again until the phone has gone to the background and come back. It sits above
 /// the navigator but BELOW the language scope, so its words are in the reader's language, and one toast serves every
@@ -155,11 +224,16 @@ class _ServerLinkToastState extends State<ServerLinkToast>
   var _toasted = false;
   var _wentAway = false;
 
+  /// The link as it was at the last change, so the way back to answering is seen (ADR-0122).
+  late ServerLink _link;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.offline.servedFrom.addListener(_changed);
+    _link = widget.offline.link.value;
+    widget.offline.link.addListener(_linkChanged);
     // a copy already on screen when this mounts counts as the first sight of it
     if (widget.offline.servedFrom.value != null) _changed();
   }
@@ -167,6 +241,7 @@ class _ServerLinkToastState extends State<ServerLinkToast>
   @override
   void dispose() {
     widget.offline.servedFrom.removeListener(_changed);
+    widget.offline.link.removeListener(_linkChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -180,6 +255,27 @@ class _ServerLinkToastState extends State<ServerLinkToast>
       // still broken on coming back: say so again
       if (widget.offline.servedFrom.value != null) _changed();
     }
+  }
+
+  /// The server answering again after it was lost or failing: one toast to say so. A server that never went away
+  /// says nothing; a request that fails again in between makes the next recovery a new one.
+  void _linkChanged() {
+    final was = _link;
+    final now = _link = widget.offline.link.value;
+    if (was == ServerLink.answering || now != ServerLink.answering) return;
+    WidgetsBinding.instance.ensureVisualUpdate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = widget.messenger.currentState;
+      if (state == null || !mounted) return;
+      state.showSnackBar(
+        SnackBar(
+          // from the bar's own context, below the language scope
+          content: Builder(
+            builder: (context) => Text(context.tr('app.offline.back_online')),
+          ),
+        ),
+      );
+    });
   }
 
   void _changed() {

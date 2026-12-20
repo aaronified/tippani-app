@@ -38,6 +38,7 @@ import 'work_form_screen.dart';
 import 'work_screen.dart';
 import 'work_filter_ui.dart' show ShelfNoun;
 import 'works_view.dart';
+import 'server_link.dart' show OfflineStrip;
 import '../l10n/l10n.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
@@ -861,6 +862,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   _selectionRow(context) ?? _normalRow(context),
                   TopBarSearch(controller: _search, part: _boardPart(context)),
                   ..._pinned(context, _counts),
+                  const OfflineStrip(),
                 ],
               ),
               child: Builder(builder: _list),

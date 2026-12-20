@@ -276,6 +276,10 @@ app.offline.refused = Showing what this phone last saw ({date}). The server did 
 app.offline.refused_with = Showing what this phone last saw ({date}). The server did not accept the refresh: {reason}
 app.offline.not_reachable = Server not reachable
 app.offline.refused_label = Server refused the refresh
+app.offline.strip_unreachable = This phone cannot reach the server. What you see is what is on this phone.
+app.offline.strip_failing = The server is answering with errors. What you see is what is on this phone.
+app.offline.strip_hide = Hide this note
+app.offline.back_online = Back online. The server is answering again.
 app.settings.sync_needs_pairing = Pair this phone to keep it in step with your server, and to reach Audiobookshelf, Grimmory and KOReader through it.
 app.settings.your_settings_on_the_server = Your settings on the server
 app.settings.app_section = App
@@ -924,6 +928,7 @@ app.person.showing_n_of_total_show_their = Showing {n} of {total}. "Show their q
 app.person.the_server_could_not_be_reached = The server could not be reached, so only what the phone holds is shown.
 app.person.use_a_picture_from_a_work = Use a picture from a work
 app.person.your_server_has_no_page_for = Your server has no page for {name} yet, or this phone is not paired with it.
+app.person.not_in_library = {name} is not in your library yet.
 
 # --- prefs ---
 app.prefs.a_credit_such_as_pratchett_gaiman = A credit such as "Pratchett & Gaiman" becomes two people where it is split on a separator you turn on.

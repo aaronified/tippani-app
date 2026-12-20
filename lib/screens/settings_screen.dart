@@ -40,7 +40,7 @@ import '../harness/update_controller.dart';
 import '../harness/update_ui.dart';
 import '../harness/version.dart';
 import 'connect_screen.dart';
-import 'server_link.dart' show serverLinkWords;
+import 'server_link.dart' show serverLinkWords, serverTroubleWords;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -222,15 +222,19 @@ class SettingsScreen extends StatelessWidget {
     ),
   );
 
+  /// What the reads came to: the phone's copy on screen, a refusal, and how the last request was answered.
+  Listenable get _readsState => Listenable.merge([
+    controller.offline.servedFrom,
+    controller.offline.refusal,
+    controller.offline.link,
+  ]);
+
   /// The connection, which stays on the first screen: the server, whether it answers, and pairing.
   List<Widget> _connection(BuildContext context, String? url) => [
     ListenableBuilder(
       // the reads' own state too: a server that answers "what are you" but refuses every read is not "connected" to
       // the reader, and the card says so rather than only the mark in a bar
-      listenable: Listenable.merge([
-        controller.offline.servedFrom,
-        controller.offline.refusal,
-      ]),
+      listenable: _readsState,
       builder: (context, _) => _serverRow(context, url),
     ),
     if (controller.revoked)
@@ -250,12 +254,18 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
+    // while the card says what failed it carries its own Try again, so the row would say the same thing twice
     if (url != null)
-      ListTile(
-        leading: const Icon(Ti.refresh),
-        title: Text(context.tr('app.admin_update.check_again')),
-        enabled: !controller.checking,
-        onTap: controller.refresh,
+      ListenableBuilder(
+        listenable: _readsState,
+        builder: (context, _) => _serverTrouble(context, url)
+            ? const SizedBox.shrink()
+            : ListTile(
+                leading: const Icon(Ti.refresh),
+                title: Text(context.tr('app.admin_update.check_again')),
+                enabled: !controller.checking,
+                onTap: controller.refresh,
+              ),
       ),
     if (url != null && !controller.paired)
       ListTile(
@@ -271,20 +281,35 @@ class SettingsScreen extends StatelessWidget {
       ),
   ];
 
-  /// The Server row: the address and how the server is. A failure (the server does not answer, is too old or too new,
-  /// refused the question, or turns the reads down while the phone shows its copy) wears the danger colour and the
-  /// warning mark, so it cannot be read as the healthy line it replaces.
-  Widget _serverRow(BuildContext context, String? url) {
-    final red = Theme.of(context).colorScheme.error;
+  /// What is wrong with the server, in a sentence, or null while it answers: the question "what are you" failed (it
+  /// cannot be reached, is too old or too new, refused), the last request could not reach it or was answered with a
+  /// failure (ADR-0122), or a screen is showing the phone's copy. Never "Connected" while the reads fail.
+  String? _troubleLine(BuildContext context, String? url) {
+    if (url == null || controller.checking) return null;
     final check = controller.check;
-    final failed =
-        url != null && !controller.checking && check != null && !check.usable;
-    final reads = url == null || failed
-        ? null
-        : serverLinkWords(context, controller.offline);
-    final problem = failed || reads != null;
+    if (check != null && !check.usable) return serverStatusLine(controller);
+    return serverTroubleWords(context, controller.offline.link.value) ??
+        serverLinkWords(context, controller.offline);
+  }
+
+  bool _serverTrouble(BuildContext context, String? url) =>
+      _troubleLine(context, url) != null;
+
+  /// Asks again, as far as the reads: the server, the account, and the library's sync, whose requests are the ones
+  /// that failed.
+  Future<void> _tryAgain() async {
+    await controller.retry();
+    if (controller.paired) await harness.auto?.syncNow();
+  }
+
+  /// The Server row: the address and how the server is. A failure (the server does not answer, is too old or too new,
+  /// refused the question, or fails the reads) is said in a sentence in the danger colour with the warning mark and a
+  /// Try again, in place of the healthy line, so it cannot be read as "Connected".
+  Widget _serverRow(BuildContext context, String? url) {
+    final red = dangerColor(context);
+    final trouble = _troubleLine(context, url);
     return ListTile(
-      leading: problem
+      leading: trouble != null
           ? Icon(Ti.alertTriangle, color: red)
           : const Icon(Ti.server),
       title: Text(
@@ -296,21 +321,25 @@ class SettingsScreen extends StatelessWidget {
       ),
       subtitle: url == null
           ? Text(context.tr('app.home.not_connected_to_a_server_yet'))
-          : Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: '$url\n'),
-                  TextSpan(
-                    text: serverStatusLine(controller),
-                    style: failed ? TextStyle(color: red) : null,
-                  ),
-                  if (reads != null)
-                    TextSpan(
-                      text: '\n$reads',
-                      style: TextStyle(color: red),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(url),
+                Text(
+                  trouble ?? serverStatusLine(controller),
+                  style: trouble == null ? null : TextStyle(color: red),
+                ),
+                if (trouble != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: OutlinedButton.icon(
+                      onPressed: controller.checking ? null : _tryAgain,
+                      icon: const Icon(Ti.refresh),
+                      label: Text(context.tr('app.listen.try_again')),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
       // not isThreeLine: that pins the icon to the first line, off the centre of the three it sits beside
       trailing: const Icon(Ti.chevronRight),
