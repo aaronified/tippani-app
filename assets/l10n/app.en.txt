@@ -1222,6 +1222,7 @@ app.share_format.note_x = Note: {x}
 app.share_format.plain_text = Plain text
 
 # --- share_picture ---
+app.share_picture.continues = Continues beyond this picture
 app.share_picture.quote = “{quote}”
 
 # --- shelf ---

@@ -2261,6 +2261,7 @@ const Map<String, String> englishTokens = {
   'app.share_format.my_note': 'My note',
   'app.share_format.note_x': 'Note: {x}',
   'app.share_format.plain_text': 'Plain text',
+  'app.share_picture.continues': 'Continues beyond this picture',
   'app.share_picture.quote': '“{quote}”',
   'app.shelf.add_listen': 'Add a listen',
   'app.shelf.add_read': 'Add a read',

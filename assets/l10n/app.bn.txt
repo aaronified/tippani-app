@@ -1219,6 +1219,7 @@ app.share_format.note_x = নোট: {x}
 app.share_format.plain_text = সাধারণ লেখা
 
 # --- share_picture ---
+app.share_picture.continues = লেখাটি এই ছবির বাইরেও চলেছে
 app.share_picture.quote = “{quote}”
 
 # --- shelf ---

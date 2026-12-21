@@ -10,6 +10,7 @@ import 'package:tippani/screens/tags_screen.dart';
 import 'package:tippani/tags/tag_service.dart';
 
 import '../support/memory_library.dart';
+import '../support/text_ink.dart';
 
 class _Picker implements BackupPicker {
   @override
@@ -154,6 +155,34 @@ void main() {
         tester.getTopLeft(find.text(t)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
+  });
+
+  testWidgets('a long one-word tag breaks where a person would split it, '
+      'not inside a word', (tester) async {
+    const name = 'reading.list_for_winter@home.shelf_of.unread_books';
+    svc.rows.add(_tag(3, name));
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TagsScreen(store: lib, picker: _Picker(), service: svc),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lines = drawnLines(tester, find.text('#$name'));
+    expect(lines.length, greaterThan(1));
+    // read together, the lines are the tag, letter for letter
+    expect(lines.join(), '#$name');
+    for (var i = 0; i < lines.length - 1; i++) {
+      final ends = lines[i].characters.last;
+      final next = lines[i + 1].characters.first;
+      expect(
+        '/._-'.contains(ends) || '@#'.contains(next),
+        isTrue,
+        reason: 'line ${i + 1} of $lines breaks inside a word',
+      );
+    }
   });
 
   testWidgets('a tag only the server holds is listed too', (tester) async {

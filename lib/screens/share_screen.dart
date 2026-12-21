@@ -534,7 +534,9 @@ class _ShareScreenState extends State<ShareScreen> {
     );
     final text = Text(label, style: style);
     final tick = selected ? Icon(Ti.check, size: 16, color: fg) : null;
-    final box = BoxConstraints.tightFor(width: 16, height: 16);
+    // the tick grows with the text, as every glyph does (ADR-0127), and its slot with it
+    final slot = MediaQuery.textScalerOf(context).scale(16);
+    final box = BoxConstraints.tightFor(width: slot, height: slot);
     Widget chip = choice
         ? ChoiceChip(
             label: text,

@@ -19,13 +19,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A very long quote's picture has an end: the share picture prints about the first 1,200 letters of the quote, its translation and its note, ends with "…" and says it continues beyond the picture; the text shared and copied is still the whole quote.
+- Long tags, names and addresses break where you would split them: a one-word tag, a username or a server address that runs past the edge breaks after a dot, slash, hyphen or underscore, or before an @ or #, instead of in the middle of a word.
+- Icons grow with large text: at 150% text every icon is half as big again, so buttons and rows keep their glyphs in step with their words.
 - A guessed year survives the Markdown export: a year marked as a guess is written with its own line in the exported file and read back as a guess, by the app and by the server.
 - Bookmarks say plainly where each one is: the lines under an audiobook bookmark say what the phone is doing with it, and one still being recorded can be deleted too.
 - One name for Pending import: messages that said Pending imports now say Pending import, and a file in Pending import shows its count the way All files does.
 - Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
 - The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
 - Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
-- A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read; the saved file is still the whole picture.
+- A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read.
 - Large text fits: at 150% text a work's chips wrap inside its card, a page title with a line under it fits the top bar, an audiobook's labels are not broken in two, and the answers on a suggested series or a pair of duplicates wrap instead of running off the card.
 - Dates before the common era read the same everywhere: a person's Born and Died rows say "375 BCE" as the top of their page does, and the works offered when you put a character on a work, and the duplicate works in Details and duplicates, print "375 BCE" and "c. 1558" as the work's own page does.
 - Long names fit on a person's page at large text: the name at the top stops growing past 130%, so it no longer runs down the screen beside a huge picture.

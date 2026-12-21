@@ -100,3 +100,23 @@ Rect boxOf(WidgetTester t, Finder field) {
       .renderEditable;
   return e.localToGlobal(Offset.zero) & e.size;
 }
+
+/// The lines the words of [f] are drawn on, top to bottom, as a reader would copy them out: each line's letters, with
+/// nothing that draws nothing (the zero-width space a break is offered with, which the test font gives a width).
+List<String> drawnLines(WidgetTester t, Finder f) {
+  final p = t.renderObject<RenderParagraph>(
+    find.descendant(of: f, matching: find.byType(RichText)).first,
+  );
+  final text = p.text.toPlainText();
+  final lines = <double, StringBuffer>{};
+  for (var i = 0; i < text.length; i++) {
+    final boxes = p.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + 1),
+    );
+    if (text[i] == '\u200B' || boxes.isEmpty) continue;
+    final top = boxes.first.top.roundToDouble();
+    (lines[top] ??= StringBuffer()).write(text[i]);
+  }
+  final tops = lines.keys.toList()..sort();
+  return [for (final top in tops) lines[top].toString()];
+}

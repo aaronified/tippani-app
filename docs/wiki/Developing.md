@@ -272,7 +272,13 @@ and the harness leaves it unstarted in tests (`Harness.runAutoSync`).
 `FittedBox` and makes the file from the unscaled `RepaintBoundary` at `shareScale` (2), so the file is 1280 wide and as tall as the content. The
 constants (paddings, type sizes and line heights, gaps, palettes, grain sizes and strengths) are the web's from `web/frontend/src/quoteImage.js`
 and `theme.js`, under the same names where there is one. The grain tiles are in `assets/share`, the fonts (Newsreader, Noto Serif Bengali and
-Devanagari, IBM Plex Mono, Caveat) in `assets/fonts/share` with their licences.
+Devanagari, IBM Plex Mono, Caveat) in `assets/fonts/share` with their licences. Each passage on it is bounded by `cutForPicture`
+(`lib/share/picture_cut.dart`: 1,200 letters or 30 lines, then "…" and a line saying it continues); the text shared with it is whole
+([ADR-0125](ADR-0125-A-Share-Picture-Prints-About-1200-Letters-Of-A-Passage-And-Says-It-Continues.md)).
+
+A one-word token drawn on screen (a long tag, a username, an address) is a `BreakableText` (`lib/text/soft_breaks.dart`), which offers
+line breaks at its separators in what is drawn only
+([ADR-0126](ADR-0126-A-Long-Unbroken-Word-Breaks-At-Its-Separators-On-Screen-Only.md)).
 
 ## The words: tokens, in English and Bengali
 

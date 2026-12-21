@@ -222,9 +222,126 @@ void main() {
     await tester.tap(find.text('Show more'));
     await tester.pumpAndSettle();
     expect(find.text('Show less'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Look')).dy, greaterThan(fold + 2000));
+    // the picture is cut at about 1,200 letters now (ADR-0125), so unfolded it is a few screens, not dozens
+    expect(tester.getTopLeft(find.text('Look')).dy, greaterThan(fold + 1000));
     // the file is the whole picture, folded or not
     expect(find.textContaining('PNG · 1280 × '), findsOneWidget);
+  });
+
+  testWidgets('a very long quote\'s picture stops at about 1,200 letters and '
+      'says it continues; the words copied are whole', (tester) async {
+    final whole = List.filled(
+      250,
+      'It was a bright cold day in April, and the clocks were striking.',
+    ).join(' ');
+    final copied = <String>[];
+    // wide enough for the three labelled buttons in the test font
+    tester.view.physicalSize = const Size(440, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FakeSharer().around(
+        MaterialApp(
+          home: ShareScreen(
+            subject: QuoteShare(
+              Quote(
+                id: 9,
+                workId: 1,
+                text: whole,
+                translation: '',
+                language: '',
+                speaker: '',
+                chapter: '',
+                location: '',
+                note: '',
+                color: '',
+                favorite: false,
+                notedAt: DateTime.utc(2026, 11, 6),
+                source: 'manual',
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+                tags: const [],
+              ),
+              work,
+            ),
+            picker: _Picker(),
+            copy: (t) async => copied.add(t),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // the picture says it goes on, and its words end in an ellipsis well short of the whole
+    expect(find.text('CONTINUES BEYOND THIS PICTURE'), findsOneWidget);
+    final printed = find.descendant(
+      of: find.byType(SharePicture),
+      matching: find.textContaining('bright cold day'),
+    );
+    final words = tester.widget<Text>(printed).data!;
+    expect(words.length, lessThan(1300));
+    expect(words, contains('…'));
+    // the file is bounded: uncut, these 16,000 letters are some 60,000 pixels tall. (The test font's letters are
+    // square, so a 1,200-letter passage draws here about twice as tall as in the app's own type.)
+    final caption = tester
+        .widget<Text>(find.textContaining('PNG · 1280 × '))
+        .data!;
+    final tall = int.parse(RegExp(r'× (\d+)').firstMatch(caption)!.group(1)!);
+    expect(tall, lessThan(1280 * 6));
+    // the words sent as text are every one of them
+    await tester.tap(find.text('Plain text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied.single, contains(whole));
+  });
+
+  testWidgets('a long one-word tag is copied as it is written, with nothing '
+      'added where its line may break', (tester) async {
+    const tag = 'reading.list_for_winter@home.shelf';
+    final copied = <String>[];
+    tester.view.physicalSize = const Size(440, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FakeSharer().around(
+        MaterialApp(
+          home: ShareScreen(
+            subject: QuoteShare(
+              Quote(
+                id: 10,
+                workId: 1,
+                text: 'Simplify, simplify.',
+                translation: '',
+                language: '',
+                speaker: '',
+                chapter: '',
+                location: '',
+                note: '',
+                color: '',
+                favorite: false,
+                notedAt: DateTime.utc(2026, 11, 6),
+                source: 'manual',
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+                tags: const [tag],
+              ),
+              work,
+            ),
+            picker: _Picker(),
+            copy: (t) async => copied.add(t),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plain text'));
+    await tester.pumpAndSettle();
+    // the words copied are the ones the reader can edit before sending: a break offered on screen (ADR-0126) is
+    // never among them
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied.single, contains('#$tag'));
+    expect(copied.single.runes.where((r) => r == 0x200B), isEmpty);
   });
 
   testWidgets('a short quote is shown whole, with no fold', (tester) async {

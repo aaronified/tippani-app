@@ -34,6 +34,7 @@ import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../text/soft_breaks.dart';
 
 /// One quote in a list, as a card: the work it is from in a header (cover, title, who made it and where in it), the
 /// words in the serif beside a bar in the quote's colour, the people on it as chips, and a footer with its tags and
@@ -346,7 +347,7 @@ class QuoteTile extends StatelessWidget {
                                       color: scheme.primaryContainer,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(
+                                    child: BreakableText(
                                       '#$t',
                                       style: text.labelMedium?.copyWith(
                                         color: scheme.onPrimaryContainer,

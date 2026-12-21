@@ -57,7 +57,9 @@ RichText? _glyph(Element e) {
   return found;
 }
 
-/// What is wrong with the icons on screen now: one line per icon drawn off the scale or in another font.
+/// What is wrong with the icons on screen now: one line per icon drawn off the scale or in another font. A step of
+/// the scale grows with the text it is drawn among (ADR-0127): at 150% text it is half as big again, and in the tab
+/// bar, whose words Material holds to 130%, it is 130% as its words are.
 List<String> _wrong() {
   final bad = <String>[];
   var seen = 0;
@@ -73,8 +75,10 @@ List<String> _wrong() {
         // the cover placeholder of a book with no picture is art that scales with the cover, not a UI icon
         final art = e.findAncestorWidgetOfExactType<AbsCover>() != null;
         final name = _names[w.icon!.codePoint] ?? 'U+${w.icon!.codePoint}';
-        if (!art && !IconSizes.all.contains(size)) {
-          bad.add('$name drawn at $size dp, not on the scale');
+        final by = MediaQuery.maybeTextScalerOf(e)?.scale(1) ?? 1;
+        final steps = [for (final s in IconSizes.all) s * by];
+        if (!art && !steps.any((s) => (s - (size ?? 0)).abs() < 0.01)) {
+          bad.add('$name drawn at $size dp, not on the scale times $by');
         }
         if (!_fonts.contains(family)) {
           bad.add('$name drawn in $family, not Tabler');
@@ -160,6 +164,59 @@ void main() {
       await tester.pumpAndSettle();
       _onScale('the settings');
     });
+  });
+
+  testWidgets('at 150% text every icon grows with the words, by the same '
+      'factor', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({});
+    final store = SettingsStore(
+      await SharedPreferences.getInstance(),
+      MemoryTokenVault(),
+    );
+    final c = AppController(store);
+    final lib = MemoryLibrary();
+    final walden = await lib.addWork(
+      const WorkDraft(title: 'Walden', creator: 'Thoreau', language: 'en'),
+    );
+    await lib.addQuote(
+      QuoteDraft(
+        text: 'Simplify, simplify.',
+        workId: walden.id,
+        tags: ['life'],
+      ),
+    );
+    await tester.pumpWidget(
+      TippaniApp(
+        controller: c,
+        harness: Harness.fake(store, controller: c, library: lib),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // the screen is at 150% text, so the scale it is checked against is too
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.text('Walden').first))
+          .scale(1),
+      1.5,
+    );
+    _onScale('the library at 150% text');
+    await tester.tap(find.text('Walden'));
+    await tester.pumpAndSettle();
+    _onScale('a work page at 150% text');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _onScale('the settings at 150% text');
   });
 
   group('the player', () {

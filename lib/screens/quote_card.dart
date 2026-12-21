@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../text/text_direction.dart';
+import '../text/soft_breaks.dart';
 
 /// A quote drawn as a card: the words large, the translation under them, who and what it is from, and an
 /// edge in the quote's own colour. The same widget is what the reader sees and what becomes the picture
@@ -111,7 +112,7 @@ class QuoteCard extends StatelessWidget {
                       ],
                       if (tags.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        Text(
+                        BreakableText(
                           tags,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,

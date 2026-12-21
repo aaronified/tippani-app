@@ -46,6 +46,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
+import '../text/soft_breaks.dart';
 
 enum _Mode { quotes, works }
 
@@ -608,7 +609,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             else
               for (final t in tags)
                 ListTile(
-                  title: Text('#$t'),
+                  title: BreakableText('#$t'),
                   selected: t == _tag,
                   onTap: () => Navigator.of(context).pop(t),
                 ),
@@ -894,7 +895,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
               for (final t in _tagHits)
                 ActionChip(
-                  label: Text('#$t'),
+                  label: BreakableText('#$t'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     setState(() {

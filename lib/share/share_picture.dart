@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../library/models.dart';
 import '../library/share_format.dart';
+import 'picture_cut.dart';
 import 'share_people.dart' show ShareFace;
 import '../text/text_direction.dart';
 import '../l10n/l10n.dart';
@@ -120,9 +121,14 @@ class SharePictureModel {
     final f = {for (final x in shareFieldsOf(q, w)) x.id: x.value};
     String? get(String id) => on.contains(id) ? f[id] : null;
 
-    quote = get('quote') ?? '';
+    // each passage is bounded on the picture (ADR-0125); the text shared beside it is whole
+    final words = cutForPicture(get('quote') ?? '');
+    quote = words.text;
+    quoteCut = words.cut;
     language = q.language;
-    translation = get('translation') ?? '';
+    final turned = cutForPicture(get('translation') ?? '');
+    translation = turned.text;
+    translationCut = turned.cut;
 
     // A quote from a work: the author and the work credit the line, and the speaker is the character, who goes in
     // the small line below. A quote of no work: the speaker credits it, and the chapter is its occasion (italic).
@@ -153,7 +159,9 @@ class SharePictureModel {
     }
     this.attribution = attribution;
     this.meta = meta;
-    note = get('note') ?? '';
+    final noted = cutForPicture(get('note') ?? '');
+    note = noted.text;
+    noteCut = noted.cut;
     tags = on.contains('tags')
         ? [
             for (final t in q.tags)
@@ -165,6 +173,9 @@ class SharePictureModel {
   }
 
   late final String quote, translation, note;
+
+  /// Whether the passage was cut to fit the picture, which then says it continues.
+  late final bool quoteCut, translationCut, noteCut;
 
   /// The quote's language, which decides which way the words and their credit read.
   late final String language;
@@ -349,6 +360,18 @@ class _SharePictureState extends State<SharePicture> {
       blocks.add(w);
     }
 
+    // where a passage was cut to bound the picture, a line under it says the words go on
+    void continues(TextDirection? d) => add(
+      OwnDirection(
+        direction: d,
+        child: Text(
+          context.tr('app.share_picture.continues').toUpperCase(),
+          style: _mono(11.5, 19, faint, spacing: 1, shadows: halo(11.5)),
+        ),
+      ),
+      8,
+    );
+
     if (m.quote.isNotEmpty) {
       final words = Text(
         inQuoteMarks(
@@ -390,6 +413,7 @@ class _SharePictureState extends State<SharePicture> {
         ),
         0,
       );
+      if (m.quoteCut) continues(dir);
     }
     if (m.translation.isNotEmpty) {
       add(
@@ -402,6 +426,7 @@ class _SharePictureState extends State<SharePicture> {
         ),
         12,
       );
+      if (m.translationCut) continues(firstStrongDirection(m.translation));
     }
     if (m.attribution.isNotEmpty) {
       TextStyle s(ShareStyle x) => switch (x) {
@@ -509,6 +534,7 @@ class _SharePictureState extends State<SharePicture> {
         ),
         20,
       );
+      if (m.noteCut) continues(firstStrongDirection(m.note));
     }
     if (m.tags.isNotEmpty) {
       add(

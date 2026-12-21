@@ -126,101 +126,107 @@ class _TippaniAppState extends State<TippaniApp> {
                         // the reader's text size scales every word the app draws
                         final media = MediaQuery.of(context);
                         final factor = PrefsScope.of(context).sizeUi / 100;
+                        final scaler = TextScaler.linear(
+                          media.textScaler.scale(1) * factor,
+                        );
                         // the surfaces and the quotes are told by value (ADR-0028): only a change to what they draw with
                         return DerivedPrefsScopes(
                           child: MediaQuery(
-                            data: media.copyWith(
-                              textScaler: TextScaler.linear(
-                                media.textScaler.scale(1) * factor,
-                              ),
-                            ),
-                            child: ContextRulesScope(
-                              rules: harness.contextRules,
-                              child: CoverScope(
-                                source: harness.covers,
-                                child: DetailsScope(
-                                  source: harness.details,
-                                  child: ContextScope(
-                                    source: harness.contexts,
-                                    child: PeopleScope(
-                                      source: harness.people,
-                                      child: PeopleDirectoryScope(
-                                        directory: harness.directory,
-                                        child: BoardScope(
-                                          service: harness.boards,
-                                          child: PeopleServiceScope(
-                                            service: harness.peopleService,
-                                            child: TagServiceScope(
-                                              service: harness.tags,
-                                              child: PeopleConsoleScope(
-                                                console: harness.peopleConsole,
-                                                child: CoverSearchScope(
-                                                  search: harness.coverSearch,
-                                                  child: MetadataScope(
-                                                    service: harness.metadata,
-                                                    child: AutoSyncScope(
-                                                      auto: harness.auto,
-                                                      child: ImportsScope(
-                                                        service:
-                                                            harness.imports,
-                                                        open: (c) =>
-                                                            openImports(
-                                                              c,
-                                                              harness,
-                                                            ),
-                                                        child: WorkEditScope(
+                            data: media.copyWith(textScaler: scaler),
+                            // a chip's glyph slot grows with the glyph (ADR-0127)
+                            child: Theme(
+                              data: forTextScale(Theme.of(context), scaler),
+                              child: ContextRulesScope(
+                                rules: harness.contextRules,
+                                child: CoverScope(
+                                  source: harness.covers,
+                                  child: DetailsScope(
+                                    source: harness.details,
+                                    child: ContextScope(
+                                      source: harness.contexts,
+                                      child: PeopleScope(
+                                        source: harness.people,
+                                        child: PeopleDirectoryScope(
+                                          directory: harness.directory,
+                                          child: BoardScope(
+                                            service: harness.boards,
+                                            child: PeopleServiceScope(
+                                              service: harness.peopleService,
+                                              child: TagServiceScope(
+                                                service: harness.tags,
+                                                child: PeopleConsoleScope(
+                                                  console:
+                                                      harness.peopleConsole,
+                                                  child: CoverSearchScope(
+                                                    search: harness.coverSearch,
+                                                    child: MetadataScope(
+                                                      service: harness.metadata,
+                                                      child: AutoSyncScope(
+                                                        auto: harness.auto,
+                                                        child: ImportsScope(
                                                           service:
-                                                              harness.workEdit,
-                                                          child: ListenScope(
-                                                            kit: harness.listen,
-                                                            editions: harness
-                                                                .editions,
-                                                            bookFiles: harness
-                                                                .bookFiles,
-                                                            openAbsSettings: (c) =>
-                                                                openAbsServerSettings(
-                                                                  c,
-                                                                  controller,
-                                                                  harness
-                                                                      .listen
-                                                                      ?.abs,
-                                                                ),
-                                                            openBookmarks: (c) =>
-                                                                openImports(
-                                                                  c,
-                                                                  harness,
-                                                                  tab: ChecksTab
-                                                                      .bookmarks,
-                                                                ),
-                                                            openWork:
-                                                                harness.library ==
-                                                                    null
-                                                                ? null
-                                                                : (
+                                                              harness.imports,
+                                                          open: (c) =>
+                                                              openImports(
+                                                                c,
+                                                                harness,
+                                                              ),
+                                                          child: WorkEditScope(
+                                                            service: harness
+                                                                .workEdit,
+                                                            child: ListenScope(
+                                                              kit: harness
+                                                                  .listen,
+                                                              editions: harness
+                                                                  .editions,
+                                                              bookFiles: harness
+                                                                  .bookFiles,
+                                                              openAbsSettings: (c) =>
+                                                                  openAbsServerSettings(
                                                                     c,
-                                                                    id,
-                                                                  ) => showWorkSheet<void>(
-                                                                    c,
-                                                                    store: harness
-                                                                        .library!,
-                                                                    workId: id,
-                                                                    picker: harness
-                                                                        .picker,
-                                                                    anthologies:
-                                                                        harness
-                                                                            .anthologies,
-                                                                    lookup: harness
-                                                                        .lookup,
+                                                                    controller,
+                                                                    harness
+                                                                        .listen
+                                                                        ?.abs,
                                                                   ),
-                                                            child: TranslateScope(
-                                                              service:
-                                                                  _translate,
-                                                              child: KoreaderScope(
-                                                                service: harness
-                                                                    .koreader,
-                                                                opener: harness
-                                                                    .koreaderOpener,
-                                                                child: child!,
+                                                              openBookmarks: (c) =>
+                                                                  openImports(
+                                                                    c,
+                                                                    harness,
+                                                                    tab: ChecksTab
+                                                                        .bookmarks,
+                                                                  ),
+                                                              openWork:
+                                                                  harness.library ==
+                                                                      null
+                                                                  ? null
+                                                                  : (
+                                                                      c,
+                                                                      id,
+                                                                    ) => showWorkSheet<void>(
+                                                                      c,
+                                                                      store: harness
+                                                                          .library!,
+                                                                      workId:
+                                                                          id,
+                                                                      picker: harness
+                                                                          .picker,
+                                                                      anthologies:
+                                                                          harness
+                                                                              .anthologies,
+                                                                      lookup: harness
+                                                                          .lookup,
+                                                                    ),
+                                                              child: TranslateScope(
+                                                                service:
+                                                                    _translate,
+                                                                child: KoreaderScope(
+                                                                  service: harness
+                                                                      .koreader,
+                                                                  opener: harness
+                                                                      .koreaderOpener,
+                                                                  child: child!,
+                                                                ),
                                                               ),
                                                             ),
                                                           ),
