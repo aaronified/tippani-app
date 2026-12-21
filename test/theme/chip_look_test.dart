@@ -58,12 +58,19 @@ void main() {
           theme: buildTheme(scheme),
           home: MediaQuery(
             data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: Material(
-              child: Center(
-                child: ActionChip(
-                  avatar: const Icon(Ti.externalLink, size: 16),
-                  label: const Text('Wikipedia'),
-                  onPressed: () {},
+            // as the app draws at the reader's text scale: the glyph grows with the words and its slot with it
+            // (ADR-0127)
+            child: Builder(
+              builder: (c) => Theme(
+                data: forTextScale(Theme.of(c), MediaQuery.textScalerOf(c)),
+                child: Material(
+                  child: Center(
+                    child: ActionChip(
+                      avatar: const Icon(Ti.externalLink, size: 16),
+                      label: const Text('Wikipedia'),
+                      onPressed: () {},
+                    ),
+                  ),
                 ),
               ),
             ),

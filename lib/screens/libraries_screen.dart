@@ -14,6 +14,7 @@ import 'listen/history_screen.dart';
 import 'listen/listen_settings_screen.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../text/soft_breaks.dart';
 
 /// The Audiobookshelf tab of the Server screen: the address and the sign-in (or who is signed in, and the mirror),
 /// and under it what the app does with the library: browse it, the downloads, the bookmarks and the listening
@@ -166,7 +167,7 @@ class AbsEntries extends StatelessWidget {
           key: const ValueKey('abs-via-server'),
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr('app.listen.via_server')),
-          subtitle: Text(kit.abs.gateway.address ?? ''),
+          subtitle: BreakableText(kit.abs.gateway.address ?? ''),
         ),
         if (button != null) ...[const SizedBox(height: 8), button],
         if (kit.mirror != null) MirrorSection(kit: kit),

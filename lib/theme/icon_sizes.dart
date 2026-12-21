@@ -1,6 +1,10 @@
 /// The one scale every icon in the app is drawn at. Nothing else is used, so neighbouring icons never look like
 /// different sizes (test/theme/icon_scale_test.dart checks what is drawn).
 ///
+/// These are the sizes at the reader's normal text. Every icon grows with the text it is drawn among, by the same
+/// factor as the words (the theme's `applyTextScaling`, ADR-0127): at 150% text each step is half as big again, so
+/// the steps stay one set of sizes beside each other and a glyph keeps its weight beside its label.
+///
 /// - [inline] 16: inside chips and beside small text (12 to 13 sp).
 /// - [dense] 20: icons in buttons, and in dense list or card action rows.
 /// - [standard] 24: the default. App bar, list leading and trailing, navigation, the bottom row of the player.

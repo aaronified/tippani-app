@@ -62,9 +62,12 @@ ThemeData buildTheme(
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
     // a colour is named: without one a bare Icon falls back to black, which is invisible on a dark surface
+    // every icon grows with the reader's text by the same factor, so a step of the scale stays one size beside its
+    // neighbours and in step with the words it sits by (ADR-0127)
     iconTheme: IconThemeData(
       size: IconSizes.standard,
       color: scheme.onSurfaceVariant,
+      applyTextScaling: true,
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
@@ -264,10 +267,10 @@ ThemeData buildTheme(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       // the leading glyph's slot is as wide as the glyph: Material's is as wide as the label is tall, so a 16 dp glyph
       // stood in a box wider than itself and the word sat further from it than it sat from the chip's edge (F-057)
-      // square, so a swatch or a face in the slot stays a circle
+      // square, so a swatch or a face in the slot stays a circle; at larger text [forTextScale] grows it with the glyph
       avatarBoxConstraints: const BoxConstraints.tightFor(
-        width: IconSizes.inline + 6,
-        height: IconSizes.inline + 6,
+        width: _chipSlot,
+        height: _chipSlot,
       ),
     ),
     // a row of tabs floats on a pill under a bar's title (ADR-0119): a line under the row would cut across the pill
@@ -554,6 +557,28 @@ class GroundTransitions extends PageTransitionsBuilder {
         ),
         child,
       ],
+    ),
+  );
+}
+
+/// A chip's leading slot at normal text: the inline glyph and a little air each side.
+const _chipSlot = IconSizes.inline + 6;
+
+/// [theme] as drawn at the reader's text scale [scaler]. Icons grow with the words (ADR-0127), so a chip's leading slot
+/// grows with them, keeping the same air each side of the glyph: a slot of fixed size let a grown glyph spill onto the
+/// chip's edge. Only its width is held; its height may be as short as at normal text, so the slot is never taller than
+/// a compact chip's row (Material asserts that it is not).
+ThemeData forTextScale(ThemeData theme, TextScaler scaler) {
+  final slot = scaler.scale(IconSizes.inline) + (_chipSlot - IconSizes.inline);
+  if (slot <= _chipSlot) return theme;
+  return theme.copyWith(
+    chipTheme: theme.chipTheme.copyWith(
+      avatarBoxConstraints: BoxConstraints(
+        minWidth: slot,
+        maxWidth: slot,
+        minHeight: _chipSlot,
+        maxHeight: slot,
+      ),
     ),
   );
 }

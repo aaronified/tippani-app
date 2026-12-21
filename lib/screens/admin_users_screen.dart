@@ -9,6 +9,7 @@ import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
+import '../text/soft_breaks.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -153,7 +154,7 @@ class _Users extends StatelessWidget {
                             : scheme.secondaryContainer,
                         child: Text(u.username.characters.first.toUpperCase()),
                       ),
-                      title: Text(u.username),
+                      title: BreakableText(u.username),
                       // A user with nothing to say under the name has no second line, so the name sits in the
                       // middle of the row rather than over an empty one (F-063).
                       subtitle: switch ([

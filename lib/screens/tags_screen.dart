@@ -22,6 +22,7 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
+import '../text/soft_breaks.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -271,7 +272,7 @@ class _TagsScreenState extends State<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                BreakableText(
                   context.tr('app.search.name', {'name': r.name}),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
@@ -413,7 +414,7 @@ class _TagsScreenState extends State<TagsScreen> {
                 for (final r in rows)
                   RadioListTile<_Row>(
                     value: r,
-                    title: Text(
+                    title: BreakableText(
                       context.tr('app.search.name', {'name': r.name}),
                     ),
                     subtitle: Text(_count(r.count)),
@@ -638,7 +639,7 @@ class _TagsScreenState extends State<TagsScreen> {
                     shape: BoxShape.circle,
                   ),
                 ),
-          title: Text(context.tr('app.search.name', {'name': r.name})),
+          title: BreakableText(context.tr('app.search.name', {'name': r.name})),
           subtitle: Text(
             [
               _count(r.count),
