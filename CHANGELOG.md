@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-21
+
 ### Changed
 
 - Materials are under Look: Settings → Look holds the app's colours and its materials together, and how long deleted things are kept is chosen on the Bin itself.
