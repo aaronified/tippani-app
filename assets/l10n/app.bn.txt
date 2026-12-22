@@ -549,7 +549,6 @@ app.checks_tabs.the_file_s = ফাইলের
 app.checks_tabs.this_needs_your_server = এর জন্য আপনার সার্ভার লাগবে।
 app.checks_tabs.to_look_at_open = দেখার জন্য ({open})
 app.checks_tabs.use_the_file_s = ফাইলেরটা ব্যবহার করুন
-app.checks_tabs.use_this_place = এই জায়গাটা ব্যবহার করুন
 app.checks_tabs.where_a_quote_differs_from_the = উৎসে যুক্ত ফাইলের সঙ্গে কোনও উক্তি আলাদা হলে ফাইলের সংস্করণ এখানে প্রস্তাব করা হয়।
 app.checks_tabs.work_title_differing_of_total_quotes = {work_title}: {total}টা উক্তির মধ্যে {differing}টা আলাদা
 app.checks_tabs.worth_a_look_n = দেখার মতো ({n})

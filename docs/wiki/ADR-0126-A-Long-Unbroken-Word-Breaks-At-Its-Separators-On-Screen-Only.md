@@ -14,8 +14,8 @@
    copied, shared, saved, searched or compared ever carries the extra character. None of the sites is selectable text, which would copy
    what is drawn; a selectable address (the KOReader setup, Readest's values) keeps plain text for that reason.
 3. **Where it is used:** a tag's name on the Tags screen, its dialogs and the tag picker, tag chips on the library and its cards, the tag
-   line on a words card, the username on Account and in the admin's list of users, the Audiobookshelf address on Libraries, and a link's
-   chip on a work page.
+   line on a words card, the username on Account and in the admin's list of users, the Audiobookshelf address on Libraries, a link's
+   chip on a work page, and a tag's row under Top tags on Statistics. A single long word with no separator still breaks between letters.
 
 ## Rejected
 
