@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/work_screen.dart';
+import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/theme/tabler.dart';
 
 import '../support/memory_library.dart';
 import '../support/work_page_rig.dart' show NoPicker;
@@ -20,6 +22,7 @@ void main() {
     }
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildTheme(const ColorScheme.light()),
         home: WorkScreen(store: lib, workId: w.id, picker: NoPicker()),
       ),
     );
@@ -32,6 +35,25 @@ void main() {
     expect(find.byTooltip('No quotes yet · Offline'), findsNothing);
     expect(find.text('Add a quote'), findsOneWidget);
     expect(find.text('No quotes saved'), findsOneWidget);
+  });
+
+  testWidgets('at 150% text the tile\'s corner badge holds its tick, and a '
+      'tap says what it means', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, quotes: 2);
+    final tile = find.byTooltip('Quotes 2 · Offline');
+    final tick = find.descendant(of: tile, matching: find.byIcon(Ti.check));
+    final badge = find.ancestor(of: tick, matching: find.byType(Container));
+    final ring = tester.getSize(badge.first);
+    final glyph = tester.getSize(
+      find.descendant(of: tick, matching: find.byType(RichText)),
+    );
+    expect(ring.width, greaterThanOrEqualTo(glyph.width + 4));
+    expect(ring.width, ring.height);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('Quotes 2 · Offline'), findsOneWidget);
   });
 
   testWidgets('a work with quotes counts them on its tile', (tester) async {

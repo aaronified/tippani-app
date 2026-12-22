@@ -362,18 +362,24 @@ class _WorkFormatsState extends State<WorkFormats> {
         kit,
         ListenScope.of(context)?.bookFiles,
       );
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < formats.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _Tile(formats[i]),
-          ],
-        ],
+      // the badge stands centred on its tile's corner, so half of it is clear of the tile: the gap between tiles,
+      // and after the last one, holds that half
+      final half = _badgeSize(context) / 2;
+      return Padding(
+        padding: EdgeInsetsDirectional.only(end: formats.isEmpty ? 0 : half),
+        child: Wrap(
+          spacing: half + 2,
+          runSpacing: half + 2,
+          children: [for (final f in formats) _Tile(f)],
+        ),
       );
     },
   );
 }
+
+/// The corner badge's width: its glyph, which grows with the reader's text (ADR-0127), and the ring round it.
+double _badgeSize(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(IconSizes.inline) + 6;
 
 class _Tile extends StatelessWidget {
   const _Tile(this.f);
@@ -390,8 +396,11 @@ class _Tile extends StatelessWidget {
         : f.offline
         ? Ti.check
         : Ti.cloud;
+    final side = _badgeSize(context);
     return Tooltip(
       message: '${f.name} · ${f.status}',
+      // a tile with nothing to do says what it and its corner mean on a tap; one that acts keeps that to a long press
+      triggerMode: f.onTap == null ? TooltipTriggerMode.tap : null,
       child: Semantics(
         button: f.onTap != null,
         label: '${f.name}, ${f.status}',
@@ -402,9 +411,9 @@ class _Tile extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                constraints: const BoxConstraints(minWidth: 36),
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                // as tall as its words or glyph at the reader's text size
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(11),
@@ -437,11 +446,11 @@ class _Tile extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: -8,
-                bottom: -8,
+                right: -side / 2,
+                bottom: -side / 2,
                 child: Container(
-                  width: 22,
-                  height: 22,
+                  width: side,
+                  height: side,
                   decoration: BoxDecoration(
                     color: f.failed
                         ? scheme.error

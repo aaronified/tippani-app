@@ -28,21 +28,56 @@ class ImportsWaitingCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: SurfaceCard(
         color: scheme.secondaryContainer,
-        child: ListTile(
-          leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
-          title: Text(
-            trn(
-              forWork
-                  ? 'app.work.imports_waiting'
-                  : 'app.dashboard.imports_waiting',
-              count,
-            ),
-            style: TextStyle(color: scheme.onSecondaryContainer),
-          ),
-          trailing: TextButton(
-            onPressed: onReview,
-            child: Text(context.tr('app.dashboard.review')),
-          ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final review = TextButton(
+              onPressed: onReview,
+              child: Text(context.tr('app.dashboard.review')),
+            );
+            final words = Text(
+              trn(
+                forWork
+                    ? 'app.work.imports_waiting'
+                    : 'app.dashboard.imports_waiting',
+                count,
+              ),
+              style: TextStyle(color: scheme.onSecondaryContainer),
+            );
+            // Review sits beside the words only while they keep room to be read: large text squeezed them into a
+            // narrow column, so there it goes under them and the glyph stays by their first line
+            final scaler = MediaQuery.textScalerOf(context);
+            final label = TextPainter(
+              text: TextSpan(
+                text: context.tr('app.dashboard.review'),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              textDirection: Directionality.of(context),
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            // the tile's padding and gaps, the glyph, and the button's own padding
+            final room =
+                box.maxWidth - 72 - scaler.scale(24) - label.width - 24;
+            label.dispose();
+            final below = room < scaler.scale(150);
+            return ListTile(
+              titleAlignment: below ? ListTileTitleAlignment.top : null,
+              leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
+              title: below
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        words,
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: review,
+                        ),
+                      ],
+                    )
+                  : words,
+              trailing: below ? null : review,
+            );
+          },
         ),
       ),
     );

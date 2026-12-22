@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -405,70 +406,58 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Nudge(
-                            label: context.tr('app.listen.portion_starts'),
-                            time: clock(p.start),
-                            back: queued
-                                ? null
-                                : () {
-                                    final n = nudge(
-                                      p,
-                                      span,
-                                      start: true,
-                                      delta: -1,
-                                    );
-                                    _set(b, span, n);
-                                    _reveal(_followed(sentences, p, n));
-                                  },
-                            forward: queued
-                                ? null
-                                : () {
-                                    final n = nudge(
-                                      p,
-                                      span,
-                                      start: true,
-                                      delta: 1,
-                                    );
-                                    _set(b, span, n);
-                                    _reveal(_followed(sentences, p, n));
-                                  },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Nudge(
-                            label: context.tr('app.listen.portion_ends'),
-                            time: clock(p.end),
-                            back: queued
-                                ? null
-                                : () {
-                                    final n = nudge(
-                                      p,
-                                      span,
-                                      start: false,
-                                      delta: -1,
-                                    );
-                                    _set(b, span, n);
-                                    _reveal(_followed(sentences, p, n));
-                                  },
-                            forward: queued
-                                ? null
-                                : () {
-                                    final n = nudge(
-                                      p,
-                                      span,
-                                      start: false,
-                                      delta: 1,
-                                    );
-                                    _set(b, span, n);
-                                    _reveal(_followed(sentences, p, n));
-                                  },
-                          ),
-                        ),
-                      ],
+                    _Nudges(
+                      starts: _Nudge(
+                        label: context.tr('app.listen.portion_starts'),
+                        time: clock(p.start),
+                        back: queued
+                            ? null
+                            : () {
+                                final n = nudge(
+                                  p,
+                                  span,
+                                  start: true,
+                                  delta: -1,
+                                );
+                                _set(b, span, n);
+                                _reveal(_followed(sentences, p, n));
+                              },
+                        forward: queued
+                            ? null
+                            : () {
+                                final n = nudge(p, span, start: true, delta: 1);
+                                _set(b, span, n);
+                                _reveal(_followed(sentences, p, n));
+                              },
+                      ),
+                      ends: _Nudge(
+                        label: context.tr('app.listen.portion_ends'),
+                        time: clock(p.end),
+                        back: queued
+                            ? null
+                            : () {
+                                final n = nudge(
+                                  p,
+                                  span,
+                                  start: false,
+                                  delta: -1,
+                                );
+                                _set(b, span, n);
+                                _reveal(_followed(sentences, p, n));
+                              },
+                        forward: queued
+                            ? null
+                            : () {
+                                final n = nudge(
+                                  p,
+                                  span,
+                                  start: false,
+                                  delta: 1,
+                                );
+                                _set(b, span, n);
+                                _reveal(_followed(sentences, p, n));
+                              },
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Card(
@@ -843,6 +832,55 @@ class _Key extends StatelessWidget {
   );
 }
 
+/// Starts and Ends beside each other while each keeps its time whole on one line; where large text leaves too little
+/// room, one above the other, so both stay the same size and a time is never broken ("1:08:0 / 2").
+class _Nudges extends StatelessWidget {
+  const _Nudges({required this.starts, required this.ends});
+
+  final _Nudge starts, ends;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    var words = 0.0;
+    for (final (s, style) in [
+      (starts.label, text.labelSmall),
+      (ends.label, text.labelSmall),
+      (starts.time, text.titleSmall),
+      (ends.time, text.titleSmall),
+    ]) {
+      final painter = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      words = math.max(words, painter.width);
+      painter.dispose();
+    }
+    // a stepper is its two buttons (the glyph, a finger's 40 at least), the words and the card's padding
+    final button = math.max(40.0, scaler.scale(IconSizes.standard));
+    final each = button * 2 + words + 4;
+    return LayoutBuilder(
+      builder: (context, box) => each * 2 + 4 <= box.maxWidth
+          ? Row(
+              spacing: 4,
+              children: [
+                Expanded(child: starts),
+                Expanded(child: ends),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [starts, ends],
+            ),
+    );
+  }
+}
+
 class _Nudge extends StatelessWidget {
   const _Nudge({
     required this.label,
@@ -863,7 +901,7 @@ class _Nudge extends StatelessWidget {
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Row(
           children: [
             _HoldButton(
@@ -876,7 +914,12 @@ class _Nudge extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(label, style: text.labelSmall),
-                  Text(time, style: text.titleSmall),
+                  Text(
+                    time,
+                    style: text.titleSmall,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 ],
               ),
             ),
@@ -1183,6 +1226,8 @@ class _HoldButtonState extends State<_HoldButton> {
       triggerMode: TooltipTriggerMode.manual,
       child: IconButton(
         visualDensity: VisualDensity.compact,
+        // no padding of its own: the finger's 40 round it is room enough, and large text needs the width for the time
+        padding: EdgeInsets.zero,
         icon: Icon(widget.icon),
         onPressed: widget.onStep,
       ),

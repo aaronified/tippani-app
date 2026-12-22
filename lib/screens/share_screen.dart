@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ import '../detail/pickers.dart' show pickOne;
 import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
 import '../theme/elevation.dart';
+import '../theme/icon_sizes.dart';
 import '../text/text_direction.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
@@ -1212,7 +1214,7 @@ class _ShareScreenState extends State<ShareScreen> {
       final size = ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 20),
+          EdgeInsets.symmetric(horizontal: 16),
         ),
         textStyle: WidgetStatePropertyAll(labelStyle),
       );
@@ -1235,17 +1237,20 @@ class _ShareScreenState extends State<ShareScreen> {
                   final copyLabel = context.tr('common.action.copy.label');
                   final saveLabel = context.tr('common.action.save.label');
                   // Copy and Save keep their words while all three buttons fit with theirs whole; past that they
-                  // are their glyphs, named by a tooltip, so Share is never broken into "Shar / e"
+                  // are their glyphs, named by a tooltip, and where even that leaves Share too little room it takes a
+                  // row of its own, so it is never broken into "Shar / e"
+                  final scaler = MediaQuery.textScalerOf(context);
                   double needs(String label) {
                     final painter = TextPainter(
                       text: TextSpan(text: label, style: labelStyle),
                       textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
+                      textScaler: scaler,
                       maxLines: 1,
                     )..layout();
                     final w = painter.width;
                     painter.dispose();
-                    return w + 40 + 8 + 18;
+                    // the padding, the gap and the glyph, which grows with the text (ADR-0127)
+                    return w + 32 + 8 + scaler.scale(IconSizes.dense);
                   }
 
                   final all = [
@@ -1275,30 +1280,54 @@ class _ShareScreenState extends State<ShareScreen> {
                           onPressed: onPressed,
                           icon: Icon(icon),
                         );
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: size,
-                          onPressed: ready ? share : null,
-                          icon: const Icon(Ti.share2),
-                          label: Text(shareLabel),
+                  final primary = FilledButton.icon(
+                    style: size,
+                    onPressed: ready ? share : null,
+                    icon: const Icon(Ti.share2),
+                    label: Text(shareLabel),
+                  );
+                  final others = [
+                    if (copy != null)
+                      Tooltip(
+                        message: copyTip,
+                        child: side(
+                          Ti.copy,
+                          copyLabel,
+                          ready ? copy : null,
+                          named: false,
                         ),
                       ),
-                      if (copy != null) ...[
-                        const SizedBox(width: 8),
-                        Tooltip(
-                          message: copyTip,
-                          child: side(
-                            Ti.copy,
-                            copyLabel,
-                            ready ? copy : null,
-                            named: false,
-                          ),
+                    side(Ti.deviceFloppy, saveLabel, ready ? save : null),
+                  ];
+                  // a glyph button: its glyph and padding, never under a finger's 48
+                  final glyph = math.max(
+                    48.0,
+                    scaler.scale(IconSizes.standard) + 16,
+                  );
+                  final oneRow =
+                      worded ||
+                      needs(shareLabel) + others.length * (glyph + 8) <=
+                          box.maxWidth;
+                  if (!oneRow) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        primary,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 8,
+                          children: others,
                         ),
                       ],
-                      const SizedBox(width: 8),
-                      side(Ti.deviceFloppy, saveLabel, ready ? save : null),
+                    );
+                  }
+                  return Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(child: primary),
+                      ...others,
                     ],
                   );
                 },

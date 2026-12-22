@@ -11,6 +11,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Checks says location like the web app: the button on a book's proposed place reads Use this location.
 - Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
+- The mini player holds its buttons at large text: the jump and play buttons grow with their glyphs and never overlap, and move to a line of their own where the title would be squeezed.
+- Share stays one word: the Share button on the share screen is never broken in two; Copy and Save show their glyphs alone, or move under it, when the words do not fit.
+- A bookmark's times stay whole: while tuning a bookmark a time never wraps, and Starts and Ends are drawn alike, one under the other on a narrow screen with large text.
+- Stars and badges keep their place at large text: a work's rating stars no longer overlap, and the tick on a tile's corner stays inside its badge; tapping the quotes tile says what the tick means.
+- Home reads well at large text: Continue listening tiles widen so a title breaks between words, and the Pending import card gives its words the whole width with Review under them.
+- The tick beside a cross stays round: on Frame a picture and on details edited in place it no longer stretches into a pill at large text.
 
 ## [0.27.1] - 2026-12-21
 

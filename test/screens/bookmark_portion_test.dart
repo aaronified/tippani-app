@@ -241,6 +241,39 @@ void main() {
       expect(set.$2, {'uuid': 'u1', 'speaker': 'S1', 'name': 'Ishmael'});
     });
 
+    // issue #318: at large text a time was broken over two lines and its stepper grew taller than the other
+    // (the test font's glyphs are squares, far wider than the app's, so the widths here are the wider phones)
+    for (final (scale, width) in [(1.5, 412.0), (2.0, 520.0)]) {
+      testWidgets('a start and end time never wrap, and the two steppers are '
+          'alike, at ${(scale * 100).round()}% on ${width.round()}', (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await show(t, portionScreen(), [row()]);
+        await t.binding.setSurfaceSize(Size(width, 2600));
+        await t.pumpAndSettle();
+        final sizes = <Size>[];
+        for (final (label, time) in [
+          ('Starts', '1:07:32'),
+          ('Ends', '1:09:32'),
+        ]) {
+          final card = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(Card),
+          );
+          sizes.add(t.getSize(card.first));
+          final words = t.renderObject<RenderParagraph>(
+            find.descendant(of: card.first, matching: find.text(time)),
+          );
+          expect(
+            words.size.height,
+            words.getMinIntrinsicHeight(double.infinity),
+            reason: label,
+          );
+        }
+        expect(sizes[0], sizes[1]);
+      });
+    }
+
     testWidgets('one tap moves the start to the chapter line', (t) async {
       await show(t, portionScreen(), [row()]);
       await t.ensureVisible(find.byKey(const Key('snap-start')));

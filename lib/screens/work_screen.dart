@@ -798,47 +798,66 @@ class _WorkScreenState extends State<WorkScreen> {
     final label = context.tr(
       audio ? 'app.work.rating_audio_label' : 'app.work.rating_book_label',
     );
-    return Row(
-      spacing: 8,
-      children: [
-        if (audio)
-          Icon(
-            Ti.headphones,
-            size: IconSizes.dense,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        RatingStars(
-          halves: shown?.halves ?? 0,
-          inherited: shown != null && !shown.own,
-          semanticLabel: shown == null
-              ? null
-              : '$label: ${ratingTip(context, shown, audio: audio)}',
-          onChanged: onChanged,
-          size: IconSizes.dense,
-        ),
-        if (shown != null && !shown.own)
-          Flexible(
-            child: Text(
-              context.tr('app.work.rating_inherited', {
-                'source': ratingSourceName(context, shown.source),
-                'stars': starsText(shown.halves),
-              }),
-              key: ValueKey('rating-inherited-${audio ? 'audio' : 'book'}'),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-        else if (audio)
-          Text(
-            label,
+    final inherited = shown != null && !shown.own;
+    final note = !inherited && !audio
+        ? null
+        : Text(
+            inherited
+                ? context.tr('app.work.rating_inherited', {
+                    'source': ratingSourceName(context, shown.source),
+                    'stars': starsText(shown.halves),
+                  })
+                : label,
+            key: inherited
+                ? ValueKey('rating-inherited-${audio ? 'audio' : 'book'}')
+                : null,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-          ),
-      ],
+          );
+    final scaler = MediaQuery.textScalerOf(context);
+    final lead = audio ? scaler.scale(IconSizes.dense) + 8 : 0.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // the words sit beside the stars while there is room to read them there, and under them where large text
+        // has left a sliver
+        final room =
+            box.maxWidth - lead - scaler.scale(IconSizes.dense) * 5 - 8;
+        final below = note != null && room < scaler.scale(130);
+        final row = Row(
+          spacing: 8,
+          children: [
+            if (audio)
+              Icon(
+                Ti.headphones,
+                size: IconSizes.dense,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            // five stars wider than the row are drawn smaller, whole, never over its edge
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - lead),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: RatingStars(
+                  halves: shown?.halves ?? 0,
+                  inherited: inherited,
+                  semanticLabel: shown == null
+                      ? null
+                      : '$label: ${ratingTip(context, shown, audio: audio)}',
+                  onChanged: onChanged,
+                  size: IconSizes.dense,
+                ),
+              ),
+            ),
+            if (note != null && !below) Flexible(child: note),
+          ],
+        );
+        if (!below) return row;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [row, note],
+        );
+      },
     );
   }
 

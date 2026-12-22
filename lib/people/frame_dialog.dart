@@ -147,6 +147,7 @@ class _FrameDialogState extends State<FrameDialog> {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   // the app's one tick-and-cross pair: the tick lights when the framing differs from what is kept
                   EditKeys(
                     label: context.tr('app.frame.what'),

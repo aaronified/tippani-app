@@ -68,6 +68,10 @@ class EditKeys extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // both keys are discs that grow with their glyph. A compact button takes its padding off the top and foot only, so
+    // a grown glyph made the armed tick a wide pill off the cross's line: a square side and no padding keep it round
+    final side = (MediaQuery.textScalerOf(context).scale(IconSizes.inline) + 12)
+        .clamp(32.0, _keyHeight);
     return SizedBox(
       height: _keyHeight,
       child: Row(
@@ -77,13 +81,13 @@ class EditKeys extends StatelessWidget {
             key: const ValueKey('edit-tick'),
             tooltip: context.tr('app.detail.save_x', {'x': label}),
             visualDensity: VisualDensity.compact,
-            style: armed
-                ? IconButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                    side: BorderSide.none,
-                  )
-                : null,
+            style: IconButton.styleFrom(
+              padding: EdgeInsets.zero,
+              fixedSize: Size.square(side),
+              backgroundColor: armed ? scheme.primary : null,
+              foregroundColor: armed ? scheme.onPrimary : null,
+              side: armed ? BorderSide.none : null,
+            ),
             icon: const Icon(Ti.check, size: IconSizes.inline),
             onPressed: onSave,
           ),
@@ -91,6 +95,10 @@ class EditKeys extends StatelessWidget {
             key: const ValueKey('edit-cross'),
             tooltip: context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(
+              padding: EdgeInsets.zero,
+              fixedSize: Size.square(side),
+            ),
             icon: Icon(
               Ti.x,
               size: IconSizes.inline,

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -113,13 +114,133 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final title = ch == null || ch.title.isEmpty
             ? s.title
             : '${s.title} | ${ch.title}';
+        // the transport grows with the reader's text (ADR-0127): the rings, the disc and their slots by one measure
+        final scaler = MediaQuery.textScalerOf(context);
+        final ring = scaler.scale(IconSizes.feature);
+        final disc = ring + 12;
+        final slot = Size(ring + 10, math.max(48, ring));
+        // the close button's circle, round the glyph it holds
+        final closeDisc = scaler.scale(IconSizes.inline) + 10;
         Widget jump(Widget icon, String tip, VoidCallback onTap) => Tooltip(
           message: tip,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
-            child: SizedBox(width: 42, height: 48, child: Center(child: icon)),
+            child: SizedBox.fromSize(
+              size: slot,
+              child: Center(child: icon),
+            ),
           ),
+        );
+        final transport = [
+          jump(
+            JumpIcon(color: ink, seconds: prefs.jumpBack, forward: false),
+            context.tr('app.listen.jump_back'),
+            () => kit.player.jump(-prefs.jumpBack.toDouble()),
+          ),
+          Tooltip(
+            message: s.playing
+                ? context.tr('app.listen.pause')
+                : context.tr('app.listen.play'),
+            child: GestureDetector(
+              key: const ValueKey('mini-play'),
+              onTap: kit.player.toggle,
+              child: PlayDisc(
+                colour: _cover,
+                size: disc,
+                icon: s.playing ? Ti.playerPauseFilled : Ti.playerPlayFilled,
+                iconSize: IconSizes.standard,
+                loading: s.buffering,
+                margin: 1,
+              ),
+            ),
+          ),
+          jump(
+            JumpIcon(color: ink, seconds: prefs.jumpForward, forward: true),
+            context.tr('app.listen.jump_forward'),
+            () => kit.player.jump(prefs.jumpForward.toDouble()),
+          ),
+        ];
+        final cover = SizedBox(
+          key: const ValueKey('mini-cover'),
+          width: 46,
+          height: 46,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: s.coverUrl.isEmpty
+                ? const ColoredBox(color: Color(0xFF1A1A1A))
+                : coverImage(
+                    s.coverUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const ColoredBox(color: Color(0xFF1A1A1A)),
+                  ),
+          ),
+        );
+        final names = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: scaler.scale(13.6) * 1.5,
+              child: AbsMarquee(
+                text: title,
+                center: false,
+                style: TextStyle(color: ink, fontSize: 13.6, height: 1.5),
+              ),
+            ),
+            Text(
+              s.author,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: ink.withValues(alpha: light ? 0.7 : 0.75),
+                fontSize: 12,
+                height: 1.2,
+              ),
+            ),
+          ],
+        );
+        // cover, title and buttons on one line while the title keeps room to be read beside them; where large text has
+        // grown the buttons past that, they take a line of their own under it
+        final top = LayoutBuilder(
+          builder: (context, box) {
+            final room = box.maxWidth - 46 - 12 - 8 - slot.width * 2 - disc - 2;
+            final below =
+                ring > IconSizes.feature * 1.15 && room < scaler.scale(150);
+            if (!below) {
+              return Row(
+                children: [
+                  cover,
+                  const SizedBox(width: 12),
+                  Expanded(child: names),
+                  const SizedBox(width: 8),
+                  ...transport,
+                ],
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  // the title stops short of the close button, which hangs over the card's corner
+                  padding: EdgeInsetsDirectional.only(end: closeDisc - 6),
+                  child: Row(
+                    children: [
+                      cover,
+                      const SizedBox(width: 12),
+                      Expanded(child: names),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(spacing: 16, children: transport),
+                ),
+              ],
+            );
+          },
         );
         final card = GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -157,109 +278,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              children: [
-                                SizedBox(
-                                  key: const ValueKey('mini-cover'),
-                                  width: 46,
-                                  height: 46,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
-                                    child: s.coverUrl.isEmpty
-                                        ? const ColoredBox(
-                                            color: Color(0xFF1A1A1A),
-                                          )
-                                        : coverImage(
-                                            s.coverUrl,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, _, _) =>
-                                                const ColoredBox(
-                                                  color: Color(0xFF1A1A1A),
-                                                ),
-                                          ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        height:
-                                            MediaQuery.textScalerOf(context)
-                                                .scale(13.6) *
-                                            1.5,
-                                        child: AbsMarquee(
-                                          text: title,
-                                          center: false,
-                                          style: TextStyle(
-                                            color: ink,
-                                            fontSize: 13.6,
-                                            height: 1.5,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        s.author,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: ink.withValues(
-                                            alpha: light ? 0.7 : 0.75,
-                                          ),
-                                          fontSize: 12,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                jump(
-                                  JumpIcon(
-                                    color: ink,
-                                    seconds: prefs.jumpBack,
-                                    forward: false,
-                                  ),
-                                  context.tr('app.listen.jump_back'),
-                                  () => kit.player.jump(
-                                    -prefs.jumpBack.toDouble(),
-                                  ),
-                                ),
-                                Tooltip(
-                                  message: s.playing
-                                      ? context.tr('app.listen.pause')
-                                      : context.tr('app.listen.play'),
-                                  child: GestureDetector(
-                                    key: const ValueKey('mini-play'),
-                                    onTap: kit.player.toggle,
-                                    child: PlayDisc(
-                                      colour: _cover,
-                                      size: 44,
-                                      icon: s.playing
-                                          ? Ti.playerPauseFilled
-                                          : Ti.playerPlayFilled,
-                                      iconSize: IconSizes.standard,
-                                      loading: s.buffering,
-                                      margin: 1,
-                                    ),
-                                  ),
-                                ),
-                                jump(
-                                  JumpIcon(
-                                    color: ink,
-                                    seconds: prefs.jumpForward,
-                                    forward: true,
-                                  ),
-                                  context.tr('app.listen.jump_forward'),
-                                  () => kit.player.jump(
-                                    prefs.jumpForward.toDouble(),
-                                  ),
-                                ),
-                              ],
-                            ),
+                            top,
                             const SizedBox(height: 8),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -302,8 +321,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
             Positioned(
               top: 0,
               right: 6,
-              width: 44,
-              height: 40,
+              width: math.max(44, closeDisc),
+              height: math.max(40, closeDisc),
               child: Semantics(
                 button: true,
                 label: context.tr('app.listen.close_player'),
@@ -318,8 +337,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     child: Align(
                       alignment: const Alignment(0, -0.8),
                       child: Container(
-                        width: 26,
-                        height: 26,
+                        width: closeDisc,
+                        height: closeDisc,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: surface,
@@ -377,28 +396,30 @@ class JumpIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // one drawing, grown with the reader's text as every glyph is: the ring and the number in it by the same measure
+    final side = MediaQuery.textScalerOf(context).scale(size);
     return Semantics(
       excludeSemantics: true,
       child: SizedBox.square(
-        dimension: size,
+        dimension: side,
         child: Stack(
           alignment: Alignment.center,
           children: [
             Icon(
               forward ? Ti.rotateClockwise : Ti.rotate,
-              size: size,
+              size: side,
+              applyTextScaling: false,
               color: color,
             ),
             Padding(
               // the arrowhead takes the top of the ring, so the number sits a little low
-              padding: EdgeInsets.only(top: size * 0.08),
-              // the number is part of the drawing: it keeps to the ring whatever the reader's text size
+              padding: EdgeInsets.only(top: side * 0.08),
               child: Text(
                 '$seconds',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: color,
-                  fontSize: size * 0.34,
+                  fontSize: side * 0.34,
                   fontWeight: FontWeight.w700,
                   height: 1,
                 ),

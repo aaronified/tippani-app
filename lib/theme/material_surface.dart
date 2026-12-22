@@ -728,8 +728,10 @@ class ShellBarRow extends StatelessWidget {
     final t = title;
     final theme = Theme.of(context);
     return ConstrainedBox(
-      // as tall as a round button at least; the bar's own type, wherever the row is drawn
-      constraints: const BoxConstraints(minHeight: 48),
+      // as tall as a round button, and no taller: the bar it floats in holds exactly that (an AppBar caps its text at
+      // 1.34 times, where the back button's glyph and padding come to a fraction over 48). The bar's own type, wherever
+      // the row is drawn
+      constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
       child: DefaultTextStyle.merge(
         style:
             theme.appBarTheme.titleTextStyle ??
