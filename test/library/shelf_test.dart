@@ -75,6 +75,9 @@ class _Edit implements WorkEditService {
   final calls = <String>[];
 
   @override
+  Future<void> setSeries(Work work, String name, double index) async {}
+
+  @override
   bool get available => true;
 
   @override

@@ -10,6 +10,7 @@ import '../sync/fingerprint.dart';
 import 'bulk_ops.dart' show QuoteAsDraft;
 import 'models.dart';
 import 'search_match.dart' show workMatches;
+import 'work_order.dart' show naturalCompare;
 import 'works_index.dart';
 import '../search/typo_correct.dart';
 
@@ -185,9 +186,13 @@ abstract interface class LibraryStore {
   /// Keeps what the server knows about a work (see [WorkDetails]). Changes nothing else, not even `updated_at`.
   Future<void> setWorkDetails(int id, WorkDetails details);
 
-  /// Sets the rating of a work in half stars (0 to 10; 0 clears it). The phone's own: a fetch of the work's record
-  /// from the server leaves it as it is.
+  /// Sets the rating of a work's BOOK in half stars (0 to 10; 0 clears it). The reader's own. A server with the
+  /// `ratings` feature is told ([WorkEditService.setRatings]); for one without, a fetch of the work's record leaves
+  /// it as it is.
   Future<void> setWorkRating(int id, int halves);
+
+  /// Sets the rating of a work's AUDIOBOOK in half stars, the same way.
+  Future<void> setWorkAudioRating(int id, int halves);
 
   /// The boards, by name, each with how many quotes are on it.
   Future<List<Board>> boards();
@@ -323,7 +328,7 @@ class SqliteLibraryStore implements LibraryStore {
   final bool _indexed;
   final DateTime Function() _clock;
 
-  static const schemaVersion = 12;
+  static const schemaVersion = 14;
 
   /// The longest a quote's text or a title may be. A pasted book is not a quote.
   static const maxText = 20000;
@@ -410,6 +415,24 @@ class SqliteLibraryStore implements LibraryStore {
           await db.execute(
             'ALTER TABLE quotes ADD COLUMN audio_on_server INTEGER NOT NULL DEFAULT 0',
           );
+        }
+        if (from < 13) {
+          // The series and ISBN of a book now come with every sync (ADR-0085), but the change feed sends only what changed
+          // after its place: forget the place, so the first sync after this reads the whole library once and every work
+          // takes its series.
+          await db.execute('DELETE FROM sync_cursor');
+        }
+        if (from < 14) {
+          // Whether a work's year is a guess ("c. 300 BCE"): no for every work already here
+          // (read first: a step that runs twice, as when a version is set back by hand, must not stop the library opening)
+          final cols = await db.rawQuery('PRAGMA table_info(works)');
+          if (!cols.any((c) => c['name'] == 'year_circa')) {
+            await db.execute(
+              'ALTER TABLE works ADD COLUMN year_circa INTEGER NOT NULL DEFAULT 0',
+            );
+          }
+          // and the server holds the flag too, which the first sync after this should read off every work
+          await db.execute('DELETE FROM sync_cursor');
         }
       },
     );
@@ -780,6 +803,7 @@ class SqliteLibraryStore implements LibraryStore {
         title TEXT NOT NULL,
         creator TEXT NOT NULL DEFAULT '',
         year INTEGER,
+        year_circa INTEGER NOT NULL DEFAULT 0,
         language TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -841,6 +865,7 @@ class SqliteLibraryStore implements LibraryStore {
     title: r['title']! as String,
     creator: r['creator']! as String,
     year: r['year'] as int?,
+    yearCirca: r['year_circa'] == 1,
     language: r['language']! as String,
     createdAt: DateTime.parse(r['created_at']! as String),
     updatedAt: DateTime.parse(r['updated_at']! as String),
@@ -876,6 +901,7 @@ class SqliteLibraryStore implements LibraryStore {
       'title': _title(d.title),
       'creator': d.creator.trim(),
       'year': d.year,
+      'year_circa': d.year != null && d.yearCirca ? 1 : 0,
       'language': d.language.trim(),
       'created_at': now,
       'updated_at': now,
@@ -899,6 +925,7 @@ class SqliteLibraryStore implements LibraryStore {
         'title': _title(d.title),
         'creator': d.creator.trim(),
         'year': d.year,
+        'year_circa': d.year != null && d.yearCirca ? 1 : 0,
         'language': d.language.trim(),
         'updated_at': _now(),
       },
@@ -1091,8 +1118,7 @@ class SqliteLibraryStore implements LibraryStore {
     final tagList = r['tag_list']! as String;
     final tags = tagList.isEmpty
         ? <String>[]
-        : (tagList.split('\x1f')
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())));
+        : (tagList.split('\x1f')..sort(naturalCompare));
     return Quote(
       id: r['id']! as int,
       workId: r['work_id'] as int?,
@@ -1574,10 +1600,9 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<List<String>> tags() async {
-    final rows = await _ex.rawQuery(
-      'SELECT name FROM tags ORDER BY name COLLATE NOCASE',
-    );
-    return [for (final r in rows) r['name']! as String];
+    final rows = await _ex.rawQuery('SELECT name FROM tags');
+    // in the order a reader counts, "tag 2" before "tag 10": SQLite's own order is letter by letter
+    return [for (final r in rows) r['name']! as String]..sort(naturalCompare);
   }
 
   @override
@@ -1601,7 +1626,7 @@ class SqliteLibraryStore implements LibraryStore {
     for (final r in rows) {
       final raw = r['details'];
       final cover = (r['cover'] as String? ?? '').isEmpty;
-      final details = raw is String && _details(raw).isEmpty;
+      final details = raw is String && _details(raw).hasNoRecord;
       if (cover || details) {
         out[r['id']! as int] = (cover: cover, details: details);
       }
@@ -1890,9 +1915,8 @@ class SqliteLibraryStore implements LibraryStore {
 
   @override
   Future<void> setWorkDetails(int id, WorkDetails details) async {
-    // what the server says never carries the phone's rating, so the one kept stays
-    final kept = await _ratingOf(id);
-    final next = details.copyWith(rating: kept);
+    // a server without ratings never carries the phone's own, so the ones kept stay (see WorkDetails.mergedOver)
+    final next = details.mergedOver(await _storedDetails(id));
     await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
@@ -1902,18 +1926,25 @@ class SqliteLibraryStore implements LibraryStore {
     _quiet(works: true);
   }
 
-  Future<int> _ratingOf(int id) async {
+  Future<WorkDetails> _storedDetails(int id) async {
     final rows = await _ex.query(
       'works',
       columns: ['details'],
       where: 'id = ?',
       whereArgs: [id],
     );
-    return rows.isEmpty ? 0 : _details(rows.first['details']).rating;
+    return rows.isEmpty ? const WorkDetails() : _details(rows.first['details']);
   }
 
   @override
-  Future<void> setWorkRating(int id, int halves) async {
+  Future<void> setWorkRating(int id, int halves) =>
+      _setRating(id, book: halves.clamp(0, 10));
+
+  @override
+  Future<void> setWorkAudioRating(int id, int halves) =>
+      _setRating(id, audio: halves.clamp(0, 10));
+
+  Future<void> _setRating(int id, {int? book, int? audio}) async {
     final rows = await _ex.query(
       'works',
       columns: ['details'],
@@ -1922,7 +1953,7 @@ class SqliteLibraryStore implements LibraryStore {
     );
     if (rows.isEmpty) return;
     final next = _details(rows.first['details'])
-        .copyWith(rating: halves.clamp(0, 10));
+        .copyWith(rating: book, audioRating: audio);
     await _ex.update(
       'works',
       {'details': next.isEmpty ? '' : jsonEncode(next.toJson())},
@@ -2001,6 +2032,7 @@ class SqliteLibraryStore implements LibraryStore {
       'title': _title(d.title),
       'creator': d.creator.trim(),
       'year': d.year,
+      'year_circa': d.year != null && d.yearCirca ? 1 : 0,
       'language': d.language.trim(),
       'created_at': now,
       'updated_at': now,
@@ -2124,6 +2156,7 @@ class SqliteLibraryStore implements LibraryStore {
           'title': (m['title'] as String).trim(),
           'creator': _str(m['creator']),
           'year': m['year'] is int ? m['year'] : null,
+          'year_circa': m['year'] is int && m['year_circa'] == true ? 1 : 0,
           'language': _str(m['language']),
           'created_at': _time(m['created_at']),
           'updated_at': _time(m['updated_at']),

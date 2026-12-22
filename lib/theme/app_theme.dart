@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 
+import 'danger.dart';
+import 'elevation.dart';
 import 'icon_sizes.dart';
 import 'tabler.dart';
 import 'theme_choice.dart';
@@ -17,13 +20,23 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
+/// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
+/// keeps the 48 height a finger needs.
+final ButtonStyle flushTextButton = TextButton.styleFrom(
+  padding: EdgeInsets.zero,
+  minimumSize: const Size(48, 48),
+);
+
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).
 ThemeData buildTheme(
-  ColorScheme scheme, {
+  ColorScheme phone, {
   MaterialLook look = MaterialLook.none,
 }) {
+  // The one place the danger red is settled (see [withDanger]): a dark theme's pale error is the accent's twin.
+  final scheme = withDanger(phone);
   // A textured ground is painted by the page transition under every page, so the page's own scaffold lets it show.
   final ground = look.drawn('ground');
   final base = ThemeData(
@@ -32,6 +45,12 @@ ThemeData buildTheme(
     fontFamily: uiFont,
   );
   final text = _text(base.textTheme, scheme);
+  // ADR-0118: every raised surface takes its elevation and shadow colour from one place.
+  final b = scheme.brightness;
+  final shadow = Elevation.shadow(b);
+  final raised = Elevation.level(Lift.raised, b);
+  final floating = Elevation.level(Lift.floating, b);
+  final overlay = Elevation.level(Lift.overlay, b);
   const radius = 20.0;
   final shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
@@ -39,12 +58,16 @@ ThemeData buildTheme(
   return base.copyWith(
     textTheme: text,
     scaffoldBackgroundColor: ground ? Colors.transparent : scheme.surface,
+    shadowColor: shadow,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
     // a colour is named: without one a bare Icon falls back to black, which is invisible on a dark surface
+    // every icon grows with the reader's text by the same factor, so a step of the scale stays one size beside its
+    // neighbours and in step with the words it sits by (ADR-0127)
     iconTheme: IconThemeData(
       size: IconSizes.standard,
       color: scheme.onSurfaceVariant,
+      applyTextScaling: true,
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
@@ -65,12 +88,20 @@ ThemeData buildTheme(
         TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
       },
     ),
+    // ADR-0119: the bar has no background of its own; the page runs under it and its controls float (ShellAppBar).
+    // Its status bar icons are the theme's, named here: a clear bar would otherwise be read as a dark one, and light
+    // icons put on a light page.
     appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: statusBarStyle(b),
       centerTitle: false,
       titleSpacing: 20,
+      // a word at the end of the bar (Save, Done) keeps the side margin the title keeps, at any text size; with none,
+      // large text pressed it against the edge of the screen
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
       titleTextStyle: TextStyle(
         fontFamily: uiFont,
         fontSize: 26,
@@ -81,7 +112,8 @@ ThemeData buildTheme(
       ),
     ),
     cardTheme: CardThemeData(
-      elevation: 0,
+      elevation: raised,
+      shadowColor: shadow,
       margin: EdgeInsets.zero,
       color: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
@@ -96,6 +128,12 @@ ThemeData buildTheme(
         color: scheme.onSurfaceVariant,
       ),
     ),
+    // A count is of things waiting (imports, checks), not a problem, so it wears the accent; a count that IS a problem
+    // (sync conflicts) asks for the danger red itself.
+    badgeTheme: BadgeThemeData(
+      backgroundColor: scheme.primary,
+      textColor: scheme.onPrimary,
+    ),
     dividerTheme: DividerThemeData(
       color: scheme.outlineVariant.withValues(alpha: 0.5),
       space: 1,
@@ -108,6 +146,9 @@ ThemeData buildTheme(
       // and dark on any card.
       fillColor: scheme.surfaceContainerHighest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      // a field's help and its error are sentences: they wrap, where one line would cut them to "if you want to…"
+      helperMaxLines: 4,
+      errorMaxLines: 4,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
@@ -131,7 +172,8 @@ ThemeData buildTheme(
       hintStyle: TextStyle(color: scheme.onSurfaceVariant),
     ),
     searchBarTheme: SearchBarThemeData(
-      elevation: const WidgetStatePropertyAll(0),
+      elevation: WidgetStatePropertyAll(raised),
+      shadowColor: WidgetStatePropertyAll(shadow),
       backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
     ),
@@ -164,20 +206,34 @@ ThemeData buildTheme(
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      elevation: 2,
-      highlightElevation: 3,
+      elevation: floating,
+      focusElevation: floating,
+      hoverElevation: floating,
+      highlightElevation: overlay,
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      // the floating tabs' hairline: a shadow alone cannot be seen on a dark page (FloatingButton casts the shadow)
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
       extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        iconSize: IconSizes.dense,
-        minimumSize: const Size(0, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      ),
+      style:
+          FilledButton.styleFrom(
+            shadowColor: shadow,
+            iconSize: IconSizes.dense,
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ).copyWith(
+            // A button that cannot be pressed lies flat: its fill is a see-through tint, so a shadow under it
+            // shows through as a cold grey slab with a blurred rim (Say a quote's Use this text, in light).
+            elevation: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? 0 : raised,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -196,13 +252,29 @@ ThemeData buildTheme(
     ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
-      side: BorderSide.none,
+      // THE APP'S OWN BUTTON LOOK: an outline, as the outlined buttons and the segmented control wear. A chip on a sheet
+      // is the sheet's own colour nearly, so with no outline an unchosen choice read as a plain word (the Shelf sheet).
+      side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.secondaryContainer,
+      // a chip is a raised pill: it casts the same shadow as a card, chosen or not
+      elevation: raised,
+      pressElevation: raised,
+      shadowColor: shadow,
+      selectedShadowColor: shadow,
       labelStyle: text.labelLarge,
       iconTheme: const IconThemeData(size: IconSizes.inline),
       padding: const EdgeInsets.symmetric(horizontal: 4),
+      // the leading glyph's slot is as wide as the glyph: Material's is as wide as the label is tall, so a 16 dp glyph
+      // stood in a box wider than itself and the word sat further from it than it sat from the chip's edge (F-057)
+      // square, so a swatch or a face in the slot stays a circle; at larger text [forTextScale] grows it with the glyph
+      avatarBoxConstraints: const BoxConstraints.tightFor(
+        width: _chipSlot,
+        height: _chipSlot,
+      ),
     ),
+    // a row of tabs floats on a pill under a bar's title (ADR-0119): a line under the row would cut across the pill
+    tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         side: BorderSide(color: scheme.outlineVariant),
@@ -210,12 +282,17 @@ ThemeData buildTheme(
       ),
     ),
     dialogTheme: DialogThemeData(
+      elevation: overlay,
+      shadowColor: shadow,
       backgroundColor: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       titleTextStyle: text.headlineSmall?.copyWith(color: scheme.onSurface),
     ),
     bottomSheetTheme: BottomSheetThemeData(
+      elevation: overlay,
+      modalElevation: overlay,
+      shadowColor: shadow,
       backgroundColor: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
@@ -224,6 +301,7 @@ ThemeData buildTheme(
       ),
     ),
     snackBarTheme: SnackBarThemeData(
+      elevation: floating,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: scheme.inverseSurface,
@@ -232,9 +310,23 @@ ThemeData buildTheme(
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      elevation: overlay,
+      shadowColor: shadow,
       color: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        elevation: WidgetStatePropertyAll(overlay),
+        shadowColor: WidgetStatePropertyAll(shadow),
+      ),
+    ),
+    sliderTheme: SliderThemeData(
+      thumbShape: RoundSliderThumbShape(
+        elevation: raised,
+        pressedElevation: floating,
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       circularTrackColor: Colors.transparent,
@@ -242,6 +334,14 @@ ThemeData buildTheme(
     ),
   );
 }
+
+/// The status bar over a page in a theme of [brightness]: clear, with icons that read on the page and on the shadow at
+/// its top edge (dark icons on a light page, light on a dark one).
+SystemUiOverlayStyle statusBarStyle(Brightness brightness) =>
+    (brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
 
 TextTheme _text(TextTheme t, ColorScheme scheme) {
   TextStyle? w(TextStyle? s, FontWeight weight, [double spacing = 0]) =>
@@ -457,6 +557,28 @@ class GroundTransitions extends PageTransitionsBuilder {
         ),
         child,
       ],
+    ),
+  );
+}
+
+/// A chip's leading slot at normal text: the inline glyph and a little air each side.
+const _chipSlot = IconSizes.inline + 6;
+
+/// [theme] as drawn at the reader's text scale [scaler]. Icons grow with the words (ADR-0127), so a chip's leading slot
+/// grows with them, keeping the same air each side of the glyph: a slot of fixed size let a grown glyph spill onto the
+/// chip's edge. Only its width is held; its height may be as short as at normal text, so the slot is never taller than
+/// a compact chip's row (Material asserts that it is not).
+ThemeData forTextScale(ThemeData theme, TextScaler scaler) {
+  final slot = scaler.scale(IconSizes.inline) + (_chipSlot - IconSizes.inline);
+  if (slot <= _chipSlot) return theme;
+  return theme.copyWith(
+    chipTheme: theme.chipTheme.copyWith(
+      avatarBoxConstraints: BoxConstraints(
+        minWidth: slot,
+        maxWidth: slot,
+        minHeight: _chipSlot,
+        maxHeight: slot,
+      ),
     ),
   );
 }

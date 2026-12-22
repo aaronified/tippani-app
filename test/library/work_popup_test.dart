@@ -72,6 +72,24 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a work with no cover wears its letter on its page, as its shelf draws it',
+    (tester) async {
+      await WorkPageRig.open(tester, record: book);
+      final cover = find.byKey(const ValueKey('work-cover'));
+      expect(
+        find.descendant(of: cover, matching: find.text('W')),
+        findsOneWidget,
+        reason: 'the monogram the shelf shows for Walden',
+      );
+      expect(
+        find.descendant(of: cover, matching: find.text('Walden')),
+        findsNothing,
+        reason: 'not a second design carrying the title',
+      );
+    },
+  );
+
   testWidgets('pressing the cover opens it full screen, with Change on it', (
     tester,
   ) async {
@@ -85,7 +103,8 @@ void main() {
   testWidgets('Details lists the title first, with genres joined in one row', (
     tester,
   ) async {
-    await WorkPageRig.open(tester, record: book);
+    // the author is named under the title, so Details does not list it again
+    await WorkPageRig.open(tester, record: book, creator: 'J. K. Rowling');
     expect(find.text('DETAILS'), findsOneWidget);
     expect(find.text('ABOUT'), findsOneWidget);
     expect(
@@ -136,14 +155,13 @@ void main() {
     expect((await rig.library.work(rig.workId))!.creator, 'H. D. Thoreau');
   });
 
-  testWidgets('the year is picked from a date picker', (tester) async {
+  testWidgets('the year is typed in a box that takes any era', (tester) async {
     final rig = await WorkPageRig.open(tester, record: book);
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await tester.tap(find.text('2024'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
+    expect(find.byType(DatePickerDialog), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('year-digits')), '2024');
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save Year'));
     await tester.pumpAndSettle();

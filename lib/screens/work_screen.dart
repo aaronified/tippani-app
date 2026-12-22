@@ -1,3 +1,4 @@
+import 'imports_waiting_card.dart';
 import 'listen/work_formats.dart';
 
 import 'dart:async';
@@ -23,6 +24,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -39,9 +41,14 @@ import 'work_details_section.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../anthologies/anthologies.dart';
+import '../detail/year_dialog.dart';
 import '../library/models.dart';
+import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
 import '../library/quote_chips.dart';
 import '../tools/work_lookup.dart';
+import '../tools/koreader_service.dart';
+import '../koreader/open_in_koreader.dart';
+import 'koreader_shelf.dart';
 import '../library/work_order.dart';
 import 'bulk_bar.dart';
 import 'library_widgets.dart';
@@ -53,13 +60,42 @@ import 'cover_search_screen.dart';
 import 'quote_screen.dart';
 import 'metadata_tools_screen.dart' show ReverifyReviewScreen;
 import '../tools/cover_search.dart';
+import 'rating_marks.dart';
 import 'rating_stars.dart';
+import '../library/work_rating.dart' show FileFormat, ShownRating, providerLine;
+import '../listen/listen_scope.dart';
+import 'listen/work_bookmarks.dart';
 import 'shelf_card.dart';
 import 'work_form_screen.dart';
 import 'work_read_screen.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart';
+
+/// The name a work page's route carries, so the player can tell that the page under it is already this work.
+String workRouteName(int workId) => 'work/$workId';
+
+/// Opens [workId]'s page as a popup, on a route named for it ([workRouteName]).
+Future<T?> showWorkSheet<T>(
+  BuildContext context, {
+  required LibraryStore store,
+  required int workId,
+  required BackupPicker picker,
+  AnthologyService? anthologies,
+  WorkLookup? lookup,
+}) => showDetailSheet<T>(
+  context,
+  (_) => WorkScreen(
+    store: store,
+    workId: workId,
+    picker: picker,
+    anthologies: anthologies,
+    lookup: lookup,
+  ),
+  routeName: workRouteName(workId),
+);
 
 /// One work: its details, the quotes taken from it, and what can be done with it (edit, export, delete).
 class WorkScreen extends StatefulWidget {
@@ -270,6 +306,12 @@ class _WorkScreenState extends State<WorkScreen> {
     }
   }
 
+  static String _numberText(double? n) => n == null
+      ? ''
+      : n == n.truncateToDouble()
+      ? '${n.toInt()}'
+      : '$n';
+
   /// Saves what the phone itself holds about the work (title, creator, kind, year, language), one field at a time.
   Future<void> _saveLocal(WorkDraft Function(Work w) change) async {
     final w = _work;
@@ -283,6 +325,7 @@ class _WorkScreenState extends State<WorkScreen> {
     String? description,
     List<String>? genres,
     String? series,
+    double? seriesNo,
     String? links,
     String? publisher,
     String? subtitle,
@@ -293,41 +336,62 @@ class _WorkScreenState extends State<WorkScreen> {
     final service = WorkEditScope.of(context);
     if (w == null || service == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final r = _record ?? await service.record(w);
-      String text(String k) => r[k] is String ? (r[k] as String).trim() : '';
-      final g = r['genres'];
-      final no = r['series_index'];
-      final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-      final edit = WorkDetailsEdit(
-        description: description ?? text('description'),
-        genres:
-            genres ?? (g is List ? g.whereType<String>().toList() : const []),
-        series: series ?? text('series'),
-        seriesIndex: no is num ? no.toDouble() : 0,
-        links: links ?? text('links'),
-        publisher: (isBook || w.kind == WorkKind.game)
-            ? (publisher ?? text('publisher'))
-            : null,
-        subtitle: isBook ? (subtitle ?? text('subtitle')) : null,
-        pages: isBook
-            ? (pages ?? (r['pages'] is int ? r['pages'] as int : 0))
-            : null,
-        isbn: isBook ? (isbn ?? text('isbn')) : null,
-      );
-      await service.saveDetails(w, edit);
-      _record = await service.record(w);
-    } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
-      throw const KeepOpen();
-    }
-    if (!mounted) return;
-    await _refetchDetails();
-    if (!mounted) return;
-    await AutoSyncScope.of(context)?.syncNow();
+    final auto = AutoSyncScope.of(context);
+    // The phone's copy changes first and the page redraws from it, so the reader sees what they saved at once. The
+    // server is told afterwards, in the background, and a refusal puts the server's value back.
+    await widget.store.setWorkDetails(
+      w.id,
+      w.details.copyWith(
+        description: description,
+        genres: genres,
+        series: series == null && seriesNo == null
+            ? null
+            : joinSeries(
+                series ?? seriesNameOf(w),
+                seriesNo ?? seriesNumberOf(w),
+              ),
+        publisher: publisher,
+        subtitle: subtitle,
+        pages: pages,
+        isbn: isbn,
+      ),
+    );
     if (mounted) await _load();
+    unawaited(() async {
+      try {
+        final r = _record ?? await service.record(w);
+        String text(String k) => r[k] is String ? (r[k] as String).trim() : '';
+        final g = r['genres'];
+        final no = r['series_index'];
+        final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+        final edit = WorkDetailsEdit(
+          description: description ?? text('description'),
+          genres:
+              genres ?? (g is List ? g.whereType<String>().toList() : const []),
+          series: series ?? text('series'),
+          seriesIndex: seriesNo ?? (no is num ? no.toDouble() : 0),
+          links: links ?? text('links'),
+          publisher: (isBook || w.kind == WorkKind.game)
+              ? (publisher ?? text('publisher'))
+              : null,
+          subtitle: isBook ? (subtitle ?? text('subtitle')) : null,
+          pages: isBook
+              ? (pages ?? (r['pages'] is int ? r['pages'] as int : 0))
+              : null,
+          isbn: isBook ? (isbn ?? text('isbn')) : null,
+        );
+        await service.saveDetails(w, edit);
+        _record = await service.record(w);
+        await _refetchDetails();
+        await auto?.syncNow();
+        if (mounted) await _load();
+      } on ServerException catch (e) {
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+        if (mounted) await _refetchDetails();
+      }
+    }());
   }
 
   /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
@@ -341,6 +405,7 @@ class _WorkScreenState extends State<WorkScreen> {
     final rows = <Widget>[
       InlineText(
         key: const ValueKey('work-title'),
+        limitedWhy: w.details.limitedWhy('title'),
         label: context.tr('common.field.title.label'),
         value: w.title,
         onSave: (v) =>
@@ -349,56 +414,79 @@ class _WorkScreenState extends State<WorkScreen> {
       if (isBook)
         InlineText(
           key: const ValueKey('work-subtitle'),
+          limitedWhy: w.details.limitedWhy('subtitle'),
           label: context.tr('common.field.subtitle.label'),
           value: d.subtitle,
           lockedReason: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
-      InlineDraft<int?>(
+      InlineDraft<({int? year, bool circa})>(
         key: const ValueKey('work-year'),
+        limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
-        saved: w.year,
-        view: (ctx, v, editing) => Text(
-          v == null ? ctx.tr('app.detail.not_said') : '$v',
-          textAlign: TextAlign.end,
-          style: v == null
-              ? TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                )
-              : null,
-        ),
-        // a date picker, since a year is what a reader reads off a date; only the year is kept
+        saved: (year: w.year, circa: w.yearCirca),
+        view: (ctx, v, editing) => v.year == null
+            ? const NotSaid(textAlign: TextAlign.end)
+            : Text(
+                workYearText(ctx, v.year!, circa: v.circa),
+                textAlign: TextAlign.end,
+              ),
+        // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
         open: (anchor, draft, set) async {
-          final now = DateTime.now();
-          final got = await showDatePicker(
-            context: anchor,
-            initialDate: DateTime(draft ?? now.year, 1, 1),
-            firstDate: DateTime(1000),
-            lastDate: DateTime(now.year + 5, 12, 31),
-            initialDatePickerMode: DatePickerMode.year,
-          );
-          if (got != null) set(got.year);
+          final got = await askYear(anchor, draft.year, circa: draft.circa);
+          if (got != null) set((year: got.year, circa: got.circa));
         },
-        onSave: (y) =>
-            _saveLocal((w) => w.toDraft(year: y, clearYear: y == null)),
+        // the year and its flag are one edit: one tick, one write
+        onSave: (y) => _saveLocal(
+          (w) => w.toDraft(
+            year: y.year,
+            yearCirca: y.circa,
+            clearYear: y.year == null,
+          ),
+        ),
       ),
       InlineText(
         key: const ValueKey('work-language'),
         label: context.tr('app.detail.language'),
         value: w.language,
+        shown: languageName,
         onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
       ),
       InlineText(
         key: const ValueKey('work-series'),
+        limitedWhy: w.details.limitedWhy('series'),
         label: context.tr('common.field.series.label'),
-        value: d.series,
+        value: seriesNameOf(w),
         lockedReason: lock,
         onSave: (v) => _saveDetail(series: v),
+      ),
+      InlineText(
+        key: const ValueKey('work-series-no'),
+        limitedWhy: w.details.limitedWhy('series_index'),
+        label: context.tr('app.series.number'),
+        value: _numberText(seriesNumberOf(w)),
+        keyboard: TextInputType.number,
+        caps: TextCapitalization.none,
+        lockedReason: lock,
+        onSave: (v) async {
+          final n = v.isEmpty ? 0.0 : double.tryParse(v);
+          if (n == null) {
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.details_number_needed')),
+                ),
+              );
+            throw const KeepOpen();
+          }
+          await _saveDetail(seriesNo: n);
+        },
       ),
       if (isBook || w.kind == WorkKind.game)
         InlineText(
           key: const ValueKey('work-publisher'),
+          limitedWhy: w.details.limitedWhy('publisher'),
           label: context.tr('common.field.publisher.label'),
           value: d.publisher,
           lockedReason: lock,
@@ -407,6 +495,7 @@ class _WorkScreenState extends State<WorkScreen> {
       if (isBook) ...[
         InlineText(
           key: const ValueKey('work-pages'),
+          limitedWhy: w.details.limitedWhy('pages'),
           label: context.tr('common.field.pages.label'),
           value: d.pages > 0 ? '${d.pages}' : '',
           keyboard: TextInputType.number,
@@ -429,6 +518,7 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
         InlineText(
           key: const ValueKey('work-isbn'),
+          limitedWhy: w.details.limitedWhy('isbn'),
           label: context.tr('common.field.isbn.label'),
           value: d.isbn,
           caps: TextCapitalization.none,
@@ -438,29 +528,17 @@ class _WorkScreenState extends State<WorkScreen> {
       ],
       InlineDraft<List<String>>(
         key: const ValueKey('work-genres'),
+        limitedWhy: w.details.limitedWhy('genres'),
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
+        lockedReason: _canWrite
+            ? null
+            : context.tr('app.work.server_keeps_this'),
         view: (ctx, v, editing) => v.isEmpty
-            ? Text(
-                ctx.tr('app.detail.not_said'),
-                style: TextStyle(
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              )
+            ? const NotSaid(textAlign: TextAlign.end)
             : Text(v.join(', '), textAlign: TextAlign.end),
         open: (anchor, draft, set) async {
-          if (!_canWrite) {
-            ScaffoldMessenger.of(anchor)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.server_keeps_this')),
-                ),
-              );
-            return;
-          }
           await pickMany(
             anchor,
             title: context.tr('common.field.genres.label'),
@@ -668,11 +746,100 @@ class _WorkScreenState extends State<WorkScreen> {
     }
   }
 
+  /// Rates the book. The stars change at once on the phone; the server, which keeps the rating and tells Grimmory, is told
+  /// without holding the screen: a refusal comes back in its words, a server that cannot be reached is waited for.
   Future<void> _rate(int halves) async {
     final w = _work;
     if (w == null) return;
     await widget.store.setWorkRating(w.id, halves);
     await _load();
+    await _sendRating(w, book: halves);
+  }
+
+  /// Rates the audiobook, the same way (Audiobookshelf is told).
+  Future<void> _rateAudio(int halves) async {
+    final w = _work;
+    if (w == null) return;
+    await widget.store.setWorkAudioRating(w.id, halves);
+    await _load();
+    await _sendRating(w, audio: halves);
+  }
+
+  Future<void> _sendRating(Work w, {int? book, int? audio}) async {
+    final svc = WorkEditScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (svc == null || !svc.available) return;
+    try {
+      await svc.setRatings(w, book: book, audio: audio);
+    } on ServerException catch (e) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  /// Whether the work has an audiobook the reader may rate: one is on a source or listed by the server, or the reader
+  /// has listened or rated it.
+  bool _hasAudio(Work w) =>
+      w.kind == WorkKind.book &&
+      (w.details.audioStatus.isNotEmpty ||
+          w.details.audioRating > 0 ||
+          w.details.audioInherited != null ||
+          (w.details.formats?.any((f) => f.isAudio) ?? false));
+
+  /// The stars of one rating, with whose they are in words beside them.
+  Widget _ratingRow(
+    BuildContext context, {
+    required ShownRating? shown,
+    required bool audio,
+    required ValueChanged<int> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final label = context.tr(
+      audio ? 'app.work.rating_audio_label' : 'app.work.rating_book_label',
+    );
+    return Row(
+      spacing: 8,
+      children: [
+        if (audio)
+          Icon(
+            Ti.headphones,
+            size: IconSizes.dense,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        RatingStars(
+          halves: shown?.halves ?? 0,
+          inherited: shown != null && !shown.own,
+          semanticLabel: shown == null
+              ? null
+              : '$label: ${ratingTip(context, shown, audio: audio)}',
+          onChanged: onChanged,
+          size: IconSizes.dense,
+        ),
+        if (shown != null && !shown.own)
+          Flexible(
+            child: Text(
+              context.tr('app.work.rating_inherited', {
+                'source': ratingSourceName(context, shown.source),
+                'stars': starsText(shown.halves),
+              }),
+              key: ValueKey('rating-inherited-${audio ? 'audio' : 'book'}'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
+        else if (audio)
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
   }
 
   void _read() {
@@ -789,6 +956,8 @@ class _WorkScreenState extends State<WorkScreen> {
   Widget _sortPill(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
+      elevation: Elevation.of(context),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
       child: Row(
@@ -857,34 +1026,10 @@ class _WorkScreenState extends State<WorkScreen> {
     );
   }
 
-  /// The cover at the hero's left; a tile in the accent's own colours, carrying the title, where there is none.
+  /// The cover at the hero's left; the work's monogram, as a shelf draws it, where there is none.
   Widget _thumb(BuildContext context, Work w, [double squeeze = 0]) {
     final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
-    final scheme = Theme.of(context).colorScheme;
-    final tile = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.tertiary],
-        ),
-      ),
-      child: Align(
-        alignment: Alignment.bottomLeft,
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Text(
-            w.title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
+    final tile = MonogramCover(work: w, width: width, height: height);
     final canChange =
         w.serverId != null &&
         (CoverScope.of(context) != null ||
@@ -919,7 +1064,10 @@ class _WorkScreenState extends State<WorkScreen> {
                 title: w.title,
                 image: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: OriginalCover(work: w, fallback: tile),
+                  child: OriginalCover(
+                    work: w,
+                    fallback: MonogramCover(work: w, width: 240, height: 360),
+                  ),
                 ),
                 actions: [
                   if (canChange)
@@ -1010,6 +1158,49 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
   }
 
+  /// KOReader shelves are for books, and for a phone that has no server to keep them they are shown and greyed (ADR-0098).
+  bool _koreaderOffered(BuildContext context, Work w) {
+    final k = KoreaderScope.of(context);
+    final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
+    return k != null && isBook && k.offered;
+  }
+
+  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet, or a
+  /// phone with no server, gets the page's usual reason instead (the button is greyed, and pressing it says why).
+  Widget _koreaderPill(BuildContext context, Work w) {
+    final k = KoreaderScope.of(context)!;
+    final id = w.serverId;
+    final usable = k.shelfAvailable && id != null;
+    final grey = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: 0.38);
+    return Builder(
+      builder: (anchor) => OutlinedButton.icon(
+        key: const ValueKey('work-shelf'),
+        onPressed: () {
+          if (usable) {
+            offerKoreaderShelf(anchor, k, bookId: id);
+          } else {
+            ScaffoldMessenger.of(anchor)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.server_keeps_this')),
+                ),
+              );
+          }
+        },
+        icon: Icon(Ti.bookmark, size: IconSizes.inline),
+        label: Text(context.tr('common.action.shelf.label')),
+        style: usable
+            ? null
+            : OutlinedButton.styleFrom(
+                foregroundColor: grey,
+                side: BorderSide(color: grey),
+              ),
+      ),
+    );
+  }
+
   Widget _pageActions(BuildContext context, Work w) {
     final onServer = w.serverId != null;
     final rules = ContextRulesScope.of(context);
@@ -1025,6 +1216,15 @@ class _WorkScreenState extends State<WorkScreen> {
               label: context.tr('app.work.context_around_its_quotes'),
               onPressed: () => showWorkContextRule(context, rules!, w),
             ),
+          if (_koreaderOffered(context, w)) _koreaderPill(context, w),
+          OpenInKoreaderPill(
+            workId: w.id,
+            files: ListenScope.of(context)?.bookFiles,
+            formats: [
+              for (final f in w.details.formats ?? const <FileFormat>[])
+                if (!f.isAudio) f.name,
+            ],
+          ),
           _pill(
             context,
             label: context.tr('common.action.share.label'),
@@ -1061,15 +1261,37 @@ class _WorkScreenState extends State<WorkScreen> {
               children: [
                 Row(
                   children: [
-                    RatingStars(
-                      halves: w.details.rating,
-                      onChanged: _rate,
-                      size: IconSizes.dense,
+                    Expanded(
+                      child: _ratingRow(
+                        context,
+                        shown: w.details.bookRating,
+                        audio: false,
+                        onChanged: _rate,
+                      ),
                     ),
-                    const Spacer(),
                     _heart(context, w),
                   ],
                 ),
+                if (_hasAudio(w))
+                  _ratingRow(
+                    context,
+                    shown: w.details.audioShown,
+                    audio: true,
+                    onChanged: _rateAudio,
+                  ),
+                if (w.details.providerRatings?.isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      key: const ValueKey('work-sites-rating'),
+                      context.tr('app.work.sites_rating', {
+                        'list': providerLine(w.details.providerRatings!),
+                      }),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -1123,9 +1345,11 @@ class _WorkScreenState extends State<WorkScreen> {
             ],
           ),
         ),
-        if (n > 0)
+        // a filter that would show nothing is not offered until there is a favourite to show
+        if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
+            // a text button keeps 12 inside its edge, so its star lines up with the page's 16
+            padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
             child: TextButton.icon(
               key: const ValueKey('work-favourites'),
               onPressed: () =>
@@ -1189,14 +1413,16 @@ class _WorkScreenState extends State<WorkScreen> {
           ? null
           : [
               workKindLabel(w.kind),
-              if (w.year != null) '${w.year}',
-              if (w.language.isNotEmpty) w.language,
+              if (w.year != null)
+                workYearText(context, w.year!, circa: w.yearCirca),
+              if (w.language.isNotEmpty) languageName(w.language),
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
           : [
               if (w.creator.trim().isNotEmpty) w.creator.trim(),
-              if (w.year != null) '${w.year}',
+              if (w.year != null)
+                workYearText(context, w.year!, circa: w.yearCirca),
             ].join(' · '),
       leading: w == null || !_loaded
           ? null
@@ -1234,21 +1460,18 @@ class _WorkScreenState extends State<WorkScreen> {
             ]
           : [
               _hero(context, w!),
+              // the row keeps its own 16 each side, as every inline field does: no more here, or the chips start
+              // further in than the stars and buttons above and below them
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.only(top: 12),
                 child: InlineDraft<String>(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),
-                  showLabel: false,
+                  // with no one named the row says what is missing, as every other empty row on the page does
+                  showLabel: w.creator.trim().isEmpty,
                   saved: w.creator,
                   view: (ctx, v, editing) => v.trim().isEmpty
-                      ? Text(
-                          ctx.tr('app.detail.not_said'),
-                          style: TextStyle(
-                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        )
+                      ? const NotSaid()
                       : CreatorPills(
                           names: creditNames(v),
                           onTap: (f) => Navigator.of(context).pop(f),
@@ -1271,6 +1494,8 @@ class _WorkScreenState extends State<WorkScreen> {
               DetailCard(
                 child: InlineText(
                   key: const ValueKey('work-description'),
+                  limitedWhy: w.details.limitedWhy('description'),
+                  rich: true,
                   label: context.tr('common.field.description.label'),
                   value: w.details.description,
                   multiline: true,
@@ -1303,6 +1528,8 @@ class _WorkScreenState extends State<WorkScreen> {
               ),
               ..._linksSection(context),
               _pageActions(context, w),
+              ImportsWaiting.forWork(w.serverId),
+              WorkBookmarks(workId: w.id, onAdded: _load),
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1313,7 +1540,8 @@ class _WorkScreenState extends State<WorkScreen> {
                         [
                           countWords('quote', _quotes.length),
                           if (chapters > 0) countWords('chapter', chapters),
-                          countWords('favourite', favourites),
+                          if (favourites > 0)
+                            countWords('favourite', favourites),
                         ].join(' · '),
                         style: text.titleSmall,
                       ),
@@ -1324,17 +1552,8 @@ class _WorkScreenState extends State<WorkScreen> {
               if (_quotes.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (r) => const LinearGradient(
-                      colors: [
-                        Color(0x00FFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0xFFFFFFFF),
-                        Color(0x00FFFFFF),
-                      ],
-                      stops: [0, 0.05, 0.93, 1],
-                    ).createShader(r),
+                  // measured, as every sideways row is: a fade that was always on said "more" over a row that fitted
+                  child: EdgeFade(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1359,12 +1578,14 @@ class _WorkScreenState extends State<WorkScreen> {
                     ),
                   ),
                 ),
+              // where the count of quotes heads the list, and in its type: in body text straight under the page's
+              // actions it read as a note on the red Delete beside them (F-055)
               if (_quotes.isEmpty)
                 Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
                   child: Text(
                     context.tr('app.work.no_quotes_saved'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: text.titleSmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),

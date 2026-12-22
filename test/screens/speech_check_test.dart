@@ -11,6 +11,7 @@ import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/speech/speech_check.dart';
 import 'package:tippani/listen/speech/speech_model_engine.dart';
+import 'package:tippani/listen/speech/speech_model_files.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/screens/listen/speech_check_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
@@ -37,6 +38,27 @@ SpeechCheckResult _res(bool ok) => SpeechCheckResult(
   error: ok ? null : 'no_speech',
 );
 
+SpeechModelOption _option(
+  String id,
+  int mb, {
+  required bool installed,
+  bool times = false,
+  bool voices = false,
+  bool multilingual = false,
+  int updateMb = 0,
+}) => SpeechModelOption(
+  id: id,
+  sizeBytes: mb * 1024 * 1024,
+  language: 'en',
+  installed: installed,
+  features: SpeechModelFeatures(
+    wordTimes: times,
+    speakers: voices,
+    multilingual: multilingual,
+  ),
+  updateBytes: updateMb * 1024 * 1024,
+);
+
 /// The model manager's face, in memory: a test sets what it reports and records what the screen asked of it.
 class _Models extends ChangeNotifier implements SpeechModelController {
   _Models({this.state = SpeechModelState.notDownloaded, this.issue});
@@ -55,6 +77,11 @@ class _Models extends ChangeNotifier implements SpeechModelController {
   double progress = 0.4;
   @override
   int sizeBytes = 104 * 1024 * 1024;
+  @override
+  List<SpeechModelOption> options = [
+    _option(whisperTinyId, 104, installed: false),
+    _option(whisperBaseId, 161, installed: false),
+  ];
   final asked = <String>[];
 
   @override
@@ -66,6 +93,8 @@ class _Models extends ChangeNotifier implements SpeechModelController {
     notifyListeners();
   }
 
+  @override
+  Future<void> update(String id) async => asked.add('update $id');
   @override
   Future<void> download() async => asked.add('download');
   @override
@@ -328,7 +357,7 @@ void main() {
   });
 
   group("Tippani's own model", () {
-    testWidgets('says coming soon, honestly, with no Download button', (
+    testWidgets('says coming soon, honestly, with no Download and no Test', (
       t,
     ) async {
       await show(t);
@@ -338,9 +367,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Download'), findsNothing);
-      await t.tap(testIn('speech-own'));
+      // a model that is not in this version cannot be tested: its Test is greyed, and pressing it does nothing
+      expect(t.widget<FilledButton>(testIn('speech-own')).enabled, isFalse);
+      await t.tap(testIn('speech-own'), warnIfMissed: false);
       await t.pumpAndSettle();
-      expect(text('Not available yet'), findsOneWidget);
+      expect(text('Not available yet'), findsNothing);
       expect(kit.prefs.speechResults, isEmpty);
     });
 
@@ -420,23 +451,26 @@ void main() {
       expect(models.chosenId, whisperBaseId);
     });
 
-    testWidgets('a server too old says to update it to 3.13', (t) async {
-      final models = _Models(
-        state: SpeechModelState.unavailable,
-        issue: SpeechModelIssue.serverTooOld,
-      );
-      await show(t, engine: models);
-      expect(pillText(t, "Tippani's own model"), 'Not on the server');
-      expect(
-        text(
-          'Your Tippani server does not have speech models yet. '
-          'Update it to 3.13 or newer.',
-        ),
-        findsOneWidget,
-      );
-      await t.tap(find.text('Check again'));
-      expect(models.asked, contains('refresh'));
-    });
+    testWidgets(
+      'a server too old says to update it to 3.12, the release that brought the models',
+      (t) async {
+        final models = _Models(
+          state: SpeechModelState.unavailable,
+          issue: SpeechModelIssue.serverTooOld,
+        );
+        await show(t, engine: models);
+        expect(pillText(t, "Tippani's own model"), 'Not on the server');
+        expect(
+          text(
+            'Your Tippani server does not have speech models yet. '
+            'Update it to 3.12 or newer.',
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.text('Check again'));
+        expect(models.asked, contains('refresh'));
+      },
+    );
 
     testWidgets('a model the server has not fetched says an admin must', (
       t,

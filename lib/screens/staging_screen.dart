@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'listen/bookmarks_waiting_row.dart';
-
 import 'package:flutter/material.dart';
+
+import '../widgets/floating_button.dart';
 
 import '../theme/danger.dart';
 
@@ -17,6 +17,9 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
+import '../text/text_direction.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -40,8 +43,9 @@ String sourceName(String source) {
     'kindle_clippings' => tx('import.source.kindle-clippings.title'),
     'readest_json' => 'Readest',
     'kindle_notebook' => tx('import.source.kindle-notebook.title'),
-    'imdb' => 'IMDb quotes',
-    _ => source.isEmpty ? 'Import' : source.replaceAll('_', ' '),
+    'imdb' => tx('app.staging.imdb_quotes'),
+    _ =>
+      source.isEmpty ? tx('app.staging.import') : source.replaceAll('_', ' '),
   };
 }
 
@@ -237,13 +241,12 @@ class _StagingScreenState extends State<StagingScreen> {
         return;
       }
       final parts = [
-        if (out.added > 0) '${out.added} added',
-        if (out.enriched > 0) '${out.enriched} enriched',
-        if (out.relinked > 0)
-          '${out.relinked} matched to a quote you already have',
-        if (out.skipped > 0) '${out.skipped} skipped',
+        if (out.added > 0) tx('app.staging.n_added', {'n': out.added}),
+        if (out.enriched > 0) tx('app.staging.n_enriched', {'n': out.enriched}),
+        if (out.relinked > 0) tx('app.staging.n_matched', {'n': out.relinked}),
+        if (out.skipped > 0) tx('app.staging.n_skipped', {'n': out.skipped}),
       ];
-      _say(parts.isEmpty ? 'Approved.' : parts.join(' · '));
+      _say(parts.isEmpty ? tx('app.staging.approved') : parts.join(' · '));
       await widget.onApproved?.call();
     });
   }
@@ -269,7 +272,7 @@ class _StagingScreenState extends State<StagingScreen> {
     String said,
   ) async => _enqueue(() async {
     final n = await widget.service.edit(sel, change);
-    if (mounted) _say('$said ($n)');
+    if (mounted) _say(tx('app.staging.said_n', {'said': said, 'n': n}));
   });
 
   Future<void> _move(StagedSelector sel) async {
@@ -294,7 +297,7 @@ class _StagingScreenState extends State<StagingScreen> {
       } else if (choice is StagedWork) {
         await widget.service.move(sel, mergeInto: choice.id);
       }
-      if (mounted) _say('Moved');
+      if (mounted) _say(tx('app.staging.moved'));
     });
   }
 
@@ -319,9 +322,9 @@ class _StagingScreenState extends State<StagingScreen> {
           StagedSelector.quotes([q.id]),
           r.edit,
         );
-        if (mounted) _say('Saved ($n)');
+        if (mounted) _say(tx('app.staging.saved_n', {'n': n}));
       } else if (mounted) {
-        _say('Saved');
+        _say(tx('app.staging.saved'));
       }
     });
   }
@@ -333,7 +336,7 @@ class _StagingScreenState extends State<StagingScreen> {
       showDragHandle: true,
       builder: (context) => _FieldsSheet(count: n),
     );
-    if (r != null) await _edit(sel, r, 'Edited');
+    if (r != null) await _edit(sel, r, tx('app.staging.edited'));
   }
 
   Future<void> _shift(StagedSelector sel, int n) async {
@@ -343,16 +346,8 @@ class _StagingScreenState extends State<StagingScreen> {
       showDragHandle: true,
       builder: (context) => _ShiftSheet(count: n),
     );
-    if (r != null) await _edit(sel, r, 'Shifted');
+    if (r != null) await _edit(sel, r, tx('app.staging.shifted'));
   }
-
-  /// The row about audiobook bookmarks waiting for their words sits above the queue, even when the queue is empty.
-  Widget _withBookmarks(Widget body) => Column(
-    children: [
-      BookmarksWaitingRow(onQueued: () => _load(quiet: true)),
-      Expanded(child: body),
-    ],
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +366,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final hasSelection = _picked.isNotEmpty;
     final shown = _quotes.length;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('shell.drawer.pending.label')),
         actions: [
@@ -425,8 +421,8 @@ class _StagingScreenState extends State<StagingScreen> {
               )
             : null,
       ),
-      body: _withBookmarks(
-        _problem != null
+      body: UnderTheBar(
+        builder: (context) => _problem != null
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -452,59 +448,67 @@ class _StagingScreenState extends State<StagingScreen> {
                 hint: context.tr('app.staging.an_import_lands_here_first_and'),
               )
             : ListView(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, hasSelection ? 96 : 32),
+                padding: PageHead.under(
+                  context,
+                  EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    hasSelection || pending > 0 ? 96 : 32,
+                  ),
+                ),
                 children: [
                   if (batches.length > 1)
                     SizedBox(
                       height: 48,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(
-                                context.tr('app.staging.all_files_pending', {
-                                  'pending': pending,
-                                }),
-                              ),
-                              selected: _batch == 0,
-                              onSelected: (_) {
-                                _batch = 0;
-                                _picked.clear();
-                                _load();
-                              },
-                            ),
-                          ),
-                          for (final b in batches)
+                      child: EdgeFade(
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
                                 label: Text(
-                                  context.tr('app.staging.filename_quotes', {
-                                    'filename': b.filename.isEmpty
-                                        ? sourceName(b.source)
-                                        : b.filename,
-                                    'quotes': b.quotes,
+                                  context.tr('app.staging.all_files_pending', {
+                                    'pending': pending,
                                   }),
                                 ),
-                                selected: _batch == b.id,
+                                selected: _batch == 0,
                                 onSelected: (_) {
-                                  _batch = b.id;
+                                  _batch = 0;
                                   _picked.clear();
                                   _load();
                                 },
                               ),
                             ),
-                        ],
+                            for (final b in batches)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    context.tr('app.staging.filename_quotes', {
+                                      'filename': b.filename.isEmpty
+                                          ? sourceName(b.source)
+                                          : b.filename,
+                                      'quotes': b.quotes,
+                                    }),
+                                  ),
+                                  selected: _batch == b.id,
+                                  onSelected: (_) {
+                                    _batch = b.id;
+                                    _picked.clear();
+                                    _load();
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      pending == 1
-                          ? '1 quote waiting'
-                          : '$pending quotes waiting',
+                      trn('app.staging.quotes_waiting', pending),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -551,6 +555,26 @@ class _StagingScreenState extends State<StagingScreen> {
                 ],
               ),
       ),
+      // Approving is what the screen is for, so with nothing ticked the whole queue's (or the chosen file's) approve
+      // stands in front rather than only behind the menu; ticking rows swaps it for the selection's own bar (F-032).
+      floatingActionButton: !hasSelection && pending > 0
+          ? FloatingButton(
+              key: const ValueKey('staging-approve-all'),
+              icon: const Icon(Ti.check),
+              label: Text(
+                _batch > 0
+                    ? context.tr('app.staging.approve_this_file')
+                    : tx('app.staging.approve_all_pending', {
+                        'pending': pending,
+                      }),
+              ),
+              onPressed: () => _approve(
+                _batch > 0
+                    ? StagedSelector.batch(_batch)
+                    : const StagedSelector.everything(),
+              ),
+            )
+          : null,
       bottomSheet: hasSelection
           ? _SelectionBar(
               count: _picked.length,
@@ -567,7 +591,7 @@ class _StagingScreenState extends State<StagingScreen> {
                 StagedEdit(favorite: on),
                 on
                     ? context.tr('quiz.card.favourite.on.label')
-                    : 'Un-favourited',
+                    : context.tr('app.staging.unfavourited'),
               ),
               onFields: () => _bulkFields(_selection, _picked.length),
               onShift: () => _shift(_selection, _picked.length),
@@ -641,14 +665,14 @@ class _GroupCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        LibraryText(
                           standalone
                               ? context.tr('app.staging.quotes_of_their_own')
                               : work.title,
                           style: theme.textTheme.titleMedium,
                         ),
                         if (who.isNotEmpty)
-                          Text(
+                          LibraryText(
                             who,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -788,7 +812,7 @@ class _QuoteRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    LibraryText(
                       quote.text,
                       maxLines: 5,
                       overflow: TextOverflow.ellipsis,
@@ -811,7 +835,7 @@ class _QuoteRow extends StatelessWidget {
                     if (quote.translation.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(
+                        child: LibraryText(
                           quote.translation,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -845,7 +869,7 @@ class _QuoteRow extends StatelessWidget {
                 child: Icon(
                   Ti.heartFilled,
                   size: IconSizes.inline,
-                  color: scheme.error,
+                  color: scheme.primary,
                 ),
               ),
           ],
@@ -877,7 +901,8 @@ class _SelectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      elevation: 8,
+      elevation: Elevation.of(context, Lift.floating),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       child: SafeArea(
         top: false,
@@ -913,45 +938,49 @@ class _SelectionBar extends StatelessWidget {
                   ),
                 ],
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final c in quoteColors)
-                      IconButton(
-                        tooltip: context.tr('app.staging.make_it_c', {'c': c}),
-                        icon: CircleAvatar(
-                          radius: 9,
-                          backgroundColor: quoteColour(c),
+              EdgeFade(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final c in quoteColors)
+                        IconButton(
+                          tooltip: context.tr('app.staging.make_it_c', {
+                            'c': c,
+                          }),
+                          icon: CircleAvatar(
+                            radius: 9,
+                            backgroundColor: quoteColour(c),
+                          ),
+                          onPressed: () => onColour(c),
                         ),
-                        onPressed: () => onColour(c),
+                      IconButton(
+                        tooltip: context.tr('common.field.favourite.label'),
+                        icon: const Icon(Ti.heart),
+                        onPressed: () => onFavourite(true),
                       ),
-                    IconButton(
-                      tooltip: context.tr('common.field.favourite.label'),
-                      icon: const Icon(Ti.heart),
-                      onPressed: () => onFavourite(true),
-                    ),
-                    IconButton(
-                      tooltip: context.tr('staging.bulk.unfavourite.tip'),
-                      icon: const Icon(Ti.heartBroken),
-                      onPressed: () => onFavourite(false),
-                    ),
-                    TextButton.icon(
-                      onPressed: onFields,
-                      icon: const Icon(Ti.pencil),
-                      label: Text(context.tr('app.staging.edit_fields')),
-                    ),
-                    TextButton.icon(
-                      onPressed: onShift,
-                      icon: const Icon(Ti.arrowsUpDown),
-                      label: Text(context.tr('app.staging.locations')),
-                    ),
-                    TextButton.icon(
-                      onPressed: onMove,
-                      icon: const Icon(Ti.folderShare),
-                      label: Text(context.tr('staging.bulk.move.label')),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: context.tr('staging.bulk.unfavourite.tip'),
+                        icon: const Icon(Ti.heartBroken),
+                        onPressed: () => onFavourite(false),
+                      ),
+                      TextButton.icon(
+                        onPressed: onFields,
+                        icon: const Icon(Ti.pencil),
+                        label: Text(context.tr('app.staging.edit_fields')),
+                      ),
+                      TextButton.icon(
+                        onPressed: onShift,
+                        icon: const Icon(Ti.arrowsUpDown),
+                        label: Text(context.tr('app.staging.locations')),
+                      ),
+                      TextButton.icon(
+                        onPressed: onMove,
+                        icon: const Icon(Ti.folderShare),
+                        label: Text(context.tr('staging.bulk.move.label')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

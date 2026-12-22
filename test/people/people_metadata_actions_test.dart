@@ -315,6 +315,22 @@ void main() {
 
   group('a character and the works it is on', () {
     testWidgets(
+      'the works offered print their year as the work page does: BCE, and c. for a guess',
+      (tester) async {
+        final r = await _openCharacter(tester);
+        r.server.seed('/books', {
+          'title': 'The Republic',
+          'published_year': -375,
+          'published_circa': true,
+        });
+        r.server.seed('/movies', {'title': 'Metropolis', 'release_year': 1927});
+        await _openMenu(tester, 'Add to a work');
+        expect(_inSheet('Book · c. 375 BCE'), findsOneWidget);
+        expect(_inSheet('Film · 1927'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'a work from the library is chosen, and the character is on it',
       (tester) async {
         final r = await _openCharacter(tester);
@@ -489,6 +505,56 @@ void main() {
         r.server.peopleReads,
         greaterThan(before),
         reason: 'the faces and chips elsewhere drop the removed person',
+      );
+    });
+  });
+
+  group('a page the server cannot give', () {
+    Future<_Rig> openWith(
+      WidgetTester tester,
+      int id,
+      String name, {
+      int? refuse,
+    }) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = (await tester.runAsync(_rig))!;
+      r.server.refuseReadsWith = refuse;
+      await tester.pumpWidget(
+        _app(r, PersonScreen(id: id, name: name, onFilter: (_) {})),
+      );
+      await _settle(tester);
+      return r;
+    }
+
+    testWidgets('a failing server is said in a plain sentence with Try again, '
+        'and its own word is kept behind Details', (tester) async {
+      final r = await openWith(tester, 3, 'Herman Melville', refuse: 500);
+      expect(
+        find.text('Could not load this page from the server.'),
+        findsOneWidget,
+      );
+      expect(find.text('broken'), findsNothing);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('broken'), findsOneWidget);
+      r.server.refuseReadsWith = null;
+      await tester.tap(find.text('Try again'));
+      await _settle(tester);
+      expect(
+        find.text('Could not load this page from the server.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a person the server does not know is said in words, not as '
+        '"not found"', (tester) async {
+      await openWith(tester, 99, 'Nobody Known');
+      expect(find.text('not found'), findsNothing);
+      expect(
+        find.text('Nobody Known is not in your library yet.'),
+        findsOneWidget,
       );
     });
   });

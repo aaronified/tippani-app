@@ -15,7 +15,16 @@ class RatingStars extends StatefulWidget {
     required this.halves,
     required this.onChanged,
     this.size = IconSizes.standard,
+    this.inherited = false,
+    this.semanticLabel,
   });
+
+  /// True when [halves] is not the reader's own rating but one a source holds (Grimmory, Audiobookshelf): the stars are
+  /// drawn hollow and grey, and setting one makes the reader's own (ADR-0075).
+  final bool inherited;
+
+  /// What a screen reader says in place of "Rated n of 5 stars" (for a rating that says whose it is).
+  final String? semanticLabel;
 
   /// 0 (none) to 10 (five stars).
   final int halves;
@@ -44,7 +53,9 @@ class _RatingStarsState extends State<RatingStars> {
     final scheme = Theme.of(context).colorScheme;
     final shown = _live ?? widget.halves;
     return Semantics(
-      label: context.tr('app.work.rating_label', {'stars': shown / 2}),
+      label:
+          widget.semanticLabel ??
+          context.tr('app.work.rating_label', {'stars': shown / 2}),
       child: GestureDetector(
         key: const ValueKey('rating-stars'),
         behavior: HitTestBehavior.opaque,
@@ -67,13 +78,19 @@ class _RatingStarsState extends State<RatingStars> {
                   dimension: widget.size,
                   child: Icon(
                     shown >= (i + 1) * 2
-                        ? Ti.starFilled
+                        ? (widget.inherited && _live == null
+                              ? Ti.star
+                              : Ti.starFilled)
                         : shown == i * 2 + 1
-                        ? Ti.starHalfFilled
+                        ? (widget.inherited && _live == null
+                              ? Ti.starHalf
+                              : Ti.starHalfFilled)
                         : Ti.star,
                     size: widget.size,
                     color: shown >= i * 2 + 1
-                        ? scheme.tertiary
+                        ? (widget.inherited && _live == null
+                              ? scheme.onSurfaceVariant
+                              : scheme.tertiary)
                         : scheme.outlineVariant,
                   ),
                 ),

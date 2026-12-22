@@ -1,10 +1,12 @@
 package io.github.aaronified.tippani.listen
 
+import io.github.aaronified.tippani.ServerLink
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -483,5 +485,100 @@ class BrowseTreeTest {
             listOf("Continue", "Recent", "Libraries", "Downloads"),
             titles(tree().children(BrowseIds.ROOT)),
         )
+    }
+
+    // ---- ADR-0084: what is on the phone waits for no network
+
+    private fun held() = object : DownloadedBooksSource {
+        override fun books() = listOf(BrowseBook("li-1", "Held", "Someone"))
+    }
+
+    @Test
+    fun downloadsAreTheHeldBooksWithNoRequestEvenWithNoAccount() = runBlocking {
+        account = null
+        downloads = held()
+        assertEquals(listOf("Held"), titles(tree().children(BrowseIds.DOWNLOADS)))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun downloadsAndALibrarysFoldersDoNotWaitForATippaniServerThatDoesNotAnswer() = runBlocking {
+        // The check of the Tippani server (is Audiobookshelf reachable through it) used to come first, and took as long as its limits.
+        val silent = MockWebServer()
+        silent.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+        }
+        silent.start()
+        try {
+            val gw = TippaniGateway({ ServerLink(silent.url("/").toString().trimEnd('/'), "dev-token") })
+            downloads = held()
+            val t = BrowseTree(
+                net = AbsNet(vault, gateway = gw), account = { account }, labels = EnglishLabels, cache = cache,
+                settings = { settings }, downloads = { downloads }, lastBook = { null }, online = { online }, now = { clock },
+            )
+            val started = System.nanoTime()
+            assertEquals(listOf("Held"), titles(t.children(BrowseIds.DOWNLOADS)))
+            assertEquals(4, t.children("lib:lib-1").size)
+            assertTrue("answered from the phone, not after the server's limits", (System.nanoTime() - started) / 1_000_000 < 1_500)
+        } finally {
+            runCatching { silent.shutdown() }
+        }
+    }
+
+    @Test
+    fun withNoSignalAFolderMakesNoRequestAndSaysWhy() = runBlocking {
+        online = false
+        val nodes = tree().children(BrowseIds.CONTINUE)
+        assertEquals(1, nodes.size)
+        assertEquals(BrowseIds.NO_SIGNAL, nodes[0].id)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun withNoSignalAFolderAnswersFromItsLastCopy() = runBlocking {
+        val key = "acct|${server.url("/").toString().trimEnd('/')}|continue"
+        cache.put(key, listOf(Node("li-5", "Kept", kind = NodeKind.BOOK)))
+        clock += 3_600_000 // long past the time a copy is fresh
+        online = false
+        assertEquals(listOf("Kept"), titles(tree().children(BrowseIds.CONTINUE)))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun quickRootIsTheFourTabsWithNoRequest() = runBlocking {
+        assertEquals(listOf("Continue", "Recent", "Libraries", "Downloads"), titles(tree().quick(BrowseIds.ROOT)!!))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun quickRootIsTheDownloadsLedByWhyWhenThereIsNoSignal() = runBlocking {
+        online = false
+        downloads = held()
+        assertEquals(listOf("No signal", "Held"), titles(tree().quick(BrowseIds.ROOT)!!))
+    }
+
+    @Test
+    fun quickRootIsTheSignInRowWithNoAccount() = runBlocking {
+        account = null
+        assertEquals(listOf("Sign in on your phone"), titles(tree().quick(BrowseIds.ROOT)!!))
+    }
+
+    @Test
+    fun quickATabIsItsHeldCopyOrNothing() = runBlocking {
+        assertEquals(null, tree().quick(BrowseIds.CONTINUE))
+        cache.put("acct|${server.url("/").toString().trimEnd('/')}|continue", listOf(Node("li-5", "Kept", kind = NodeKind.BOOK)))
+        assertEquals(listOf("Kept"), titles(tree().quick(BrowseIds.CONTINUE)!!))
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun whatNeedsNoNetworkIsTheResumeRowTheDownloadsAndALibrarysFolders() {
+        val t = tree()
+        assertTrue(t.needsNoNetwork(BrowseIds.DOWNLOADS))
+        assertTrue(t.needsNoNetwork(BrowseIds.RECENT_ROOT))
+        assertTrue(t.needsNoNetwork("lib:lib-1"))
+        assertFalse(t.needsNoNetwork(BrowseIds.CONTINUE))
+        assertFalse(t.needsNoNetwork(BrowseIds.ROOT))
+        assertFalse(t.needsNoNetwork("list:lib-1:authors"))
     }
 }

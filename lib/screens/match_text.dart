@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../library/search_match.dart';
+import '../text/text_direction.dart';
 
 /// The mark drawn behind the letters a search matched, from the theme so it reads in light and dark.
 TextStyle matchMark(BuildContext context) {
@@ -12,7 +13,8 @@ TextStyle matchMark(BuildContext context) {
   );
 }
 
-/// [text] with every occurrence of [query] marked. With no query it is a plain [Text].
+/// [text] with every occurrence of [query] marked. With no query it is a plain [Text]. Either way it reads in its own
+/// direction ([textDirectionOf]), [language] being the quote's where there is one.
 Widget matchText(
   BuildContext context,
   String text,
@@ -20,15 +22,30 @@ Widget matchText(
   TextStyle? style,
   int? maxLines,
   TextOverflow? overflow,
+  String language = '',
 }) {
-  if (query.trim().isEmpty) {
-    return Text(text, style: style, maxLines: maxLines, overflow: overflow);
-  }
-  return Text.rich(
-    TextSpan(children: highlighted(text, query, style, matchMark(context))),
-    style: style,
-    maxLines: maxLines,
-    overflow: overflow,
+  final d = textDirectionOf(text, language: language);
+  return OwnDirection(
+    direction: d,
+    child: query.trim().isEmpty
+        ? Text(
+            text,
+            style: style,
+            maxLines: maxLines,
+            overflow: overflow,
+            textDirection: d,
+            textAlign: TextAlign.start,
+          )
+        : Text.rich(
+            TextSpan(
+              children: highlighted(text, query, style, matchMark(context)),
+            ),
+            style: style,
+            maxLines: maxLines,
+            overflow: overflow,
+            textDirection: d,
+            textAlign: TextAlign.start,
+          ),
   );
 }
 

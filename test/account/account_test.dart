@@ -14,9 +14,11 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/account_screen.dart';
 import 'package:tippani/screens/prefs_screens.dart';
 import 'package:tippani/screens/prefs_widgets.dart';
+import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/settings/settings_store.dart';
 
 import '../support/fake_server.dart';
+import '../support/fake_tools.dart';
 
 class Rig {
   Rig(this.server, this.controller, this.settings, this.prefs);
@@ -421,6 +423,30 @@ void main() {
       expect(tile.onChanged, isNull);
     });
 
+    testWidgets(
+      'how long the bin keeps things is chosen on the Bin, not under Sections',
+      (tester) async {
+        final (r, sections) = await app(tester, const SectionsScreen());
+        await tester.pumpWidget(sections);
+        expect(find.text('Keep deleted things for'), findsNothing);
+        await tester.pumpWidget(
+          PrefsScope(
+            source: r.prefs,
+            child: MaterialApp(home: BinScreen(tools: FakeTools())),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Keep deleted things for'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('90 days'));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+        expect(r.server.prefWrites.last, {'trashDays': 90});
+      },
+    );
+
     testWidgets('switching a section off is saved to the server', (
       tester,
     ) async {
@@ -682,6 +708,24 @@ void main() {
         expect(find.text('Flip and self-mark'), findsOneWidget);
         expect(r.prefs.prefs.questionsFor('daily'), isNot(contains('flip')));
         expect(r.prefs.prefs.questionsFor('practice'), contains('flip'));
+      },
+    );
+
+    testWidgets(
+      'the seeing multiplier reads 1.0× at rest, the number the note under it names',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 5000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final (r, widget) = await app(tester, const ReviewPrefsScreen());
+        await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
+        await tester.pumpWidget(widget);
+        await tester.pumpAndSettle();
+        expect(find.text('1.0×'), findsOneWidget);
+        expect(find.textContaining('1.0× turns this off'), findsOneWidget);
+        await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+        await tester.pumpAndSettle();
+        expect(find.text('1.05×'), findsOneWidget);
       },
     );
 

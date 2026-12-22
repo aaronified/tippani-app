@@ -426,18 +426,27 @@ class ApiClient {
     try {
       response = await request().timeout(timeout);
     } on TimeoutException {
+      offline?.noteLink(ServerLink.unreachable);
       throw const ApiException(
         ApiFailure.timeout,
         'the server did not answer in time',
       );
     } on SocketException catch (e) {
+      offline?.noteLink(ServerLink.unreachable);
       throw ApiException(ApiFailure.network, e.message);
     } on HandshakeException catch (e) {
+      offline?.noteLink(ServerLink.unreachable);
       throw ApiException(ApiFailure.network, e.message);
     } on http.ClientException catch (e) {
+      offline?.noteLink(ServerLink.unreachable);
       throw ApiException(ApiFailure.network, e.message);
     }
     final status = response.statusCode;
+    // the server answered: with a failure of its own (5xx), or with anything else, a refusal included, which is the
+    // server working (ADR-0122)
+    offline?.noteLink(
+      status >= 500 ? ServerLink.failing : ServerLink.answering,
+    );
     if (status == 403) {
       throw ApiException(ApiFailure.forbidden, _errorText(response), status);
     }

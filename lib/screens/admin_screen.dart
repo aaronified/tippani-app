@@ -48,49 +48,55 @@ class AdminScreen extends StatelessWidget {
       ),
     );
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.admin.server_administration')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
-        children: [
-          row(
-            Ti.users,
-            'Users',
-            context.tr('app.admin.add_a_reader_make_an_admin'),
-            () => AdminUsersScreen(service: service, myName: myName),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(
+            context,
+            const EdgeInsets.only(top: 8, bottom: 24),
           ),
-          row(
-            Ti.history,
-            context.tr('settings.section.jobs.label'),
-            context.tr('app.admin.what_is_running_and_waiting_what'),
-            () => AdminJobsScreen(service: service),
-          ),
-          row(
-            Ti.databaseExport,
-            context.tr('app.admin_backup.server_backup'),
-            context.tr('app.admin.make_a_backup_keep_it_on'),
-            () => AdminBackupScreen(service: service, files: files),
-          ),
-          row(
-            Ti.circleArrowDown,
-            context.tr('app.admin_update.server_updates'),
-            context.tr('app.admin.the_version_it_runs_and_updating'),
-            () => AdminUpdateScreen(service: service),
-          ),
-          row(
-            Ti.folderOpen,
-            context.tr('settings.library.folders.label'),
-            context.tr('app.admin.folders_on_the_server_that_quotes'),
-            () => AdminFoldersScreen(service: service),
-          ),
-          row(
-            Ti.worldSearch,
-            context.tr('metadata.help.metadata-sources.term'),
-            context.tr('app.admin.who_the_server_asks_for_details'),
-            () => AdminSourcesScreen(service: service),
-          ),
-        ],
+          children: [
+            row(
+              Ti.users,
+              context.tr('app.admin.users'),
+              context.tr('app.admin.add_a_reader_make_an_admin'),
+              () => AdminUsersScreen(service: service, myName: myName),
+            ),
+            row(
+              Ti.history,
+              context.tr('settings.section.jobs.label'),
+              context.tr('app.admin.what_is_running_and_waiting_what'),
+              () => AdminJobsScreen(service: service),
+            ),
+            row(
+              Ti.databaseExport,
+              context.tr('app.admin_backup.server_backup'),
+              context.tr('app.admin.make_a_backup_keep_it_on'),
+              () => AdminBackupScreen(service: service, files: files),
+            ),
+            row(
+              Ti.circleArrowDown,
+              context.tr('app.admin_update.server_updates'),
+              context.tr('app.admin.the_version_it_runs_and_updating'),
+              () => AdminUpdateScreen(service: service),
+            ),
+            row(
+              Ti.folderOpen,
+              context.tr('settings.library.folders.label'),
+              context.tr('app.admin.folders_on_the_server_that_quotes'),
+              () => AdminFoldersScreen(service: service),
+            ),
+            row(
+              Ti.worldSearch,
+              context.tr('metadata.help.metadata-sources.term'),
+              context.tr('app.admin.who_the_server_asks_for_details'),
+              () => AdminSourcesScreen(service: service),
+            ),
+          ],
+        ),
       ),
     );
   }

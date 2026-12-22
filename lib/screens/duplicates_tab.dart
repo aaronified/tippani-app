@@ -137,11 +137,13 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(
+        bottom: 32 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         for (final g in list)
           Card(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -168,8 +170,12 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                       ],
                     ),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // the two answers wrap to a second line rather than run past the card on a small phone or at
+                  // large text
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       TextButton(
                         onPressed: () => _notDuplicates(g),
@@ -177,7 +183,6 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                           context.tr('app.duplicates.not_duplicates'),
                         ),
                       ),
-                      const SizedBox(width: 8),
                       OutlinedButton(
                         style: dangerOutlinedStyle(context),
                         onPressed: () => _merge(g),

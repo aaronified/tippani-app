@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'work_order.dart' show compareNaturalKeys, naturalCompare, naturalKey;
 
 /// Something on a shelf of works: a work on its own, or a stack of works that belong together.
 sealed class ShelfItem {
@@ -13,17 +14,20 @@ class SingleWork extends ShelfItem {
 }
 
 /// Works of one show or series, shown as one pile: its [name] (the series without its number), the works in series
-/// order, and whether it is made of [episodes] (a title such as "Ep. 3: ...") or of books.
+/// order, their [kind] (a book or a show), and whether it is made of [episodes] (a title such as "Ep. 3: ...", or any
+/// show's works) or of whole books.
 class WorkStack extends ShelfItem {
   const WorkStack({
     required this.name,
     required this.works,
     required this.episodes,
+    this.kind = WorkKind.book,
   });
 
   final String name;
   final List<Work> works;
   final bool episodes;
+  final WorkKind kind;
 
   /// The work on top of the pile: the first of the series.
   Work get first => works.first;
@@ -62,23 +66,37 @@ double? seriesNumberOf(Work w) {
   return m == null ? null : double.tryParse(m.group(1)!);
 }
 
+/// Whether works of [kind] are ever piled: books and shows are (ADR-0120), a film or a game never is.
+bool stacksKind(WorkKind kind) =>
+    kind == WorkKind.book || kind == WorkKind.show;
+
+/// The pile [w] would go in: its kind and its series name in lower case, or '' for a work that is never piled. A book
+/// and a show of one name are two piles.
+String _stackKey(Work w) {
+  if (!stacksKind(w.kind)) return '';
+  final name = seriesNameOf(w);
+  return name.isEmpty ? '' : '${w.kind.name}:${name.toLowerCase()}';
+}
+
 /// [works] with the ones that belong together gathered into stacks, each stack standing where its first work stood.
 ///
-/// Books of one show (the series name, in any letter case) are stacked when two or more are there and one of them has
-/// an episode title: episodes always stack. Other books of one series stack only when [series] is true. A show with a
-/// single work is not a stack. Only books are stacked; a film or a game is never put in a pile.
+/// Works of one show (the series name, in any letter case) are stacked when two or more are there. A show's works in
+/// one series are its episodes, so they always stack (ADR-0120). Books of one series always stack when one of them has
+/// an episode title ("Part 2", a book read in parts); other books of one series stack only when [series] is true. A
+/// series with a single work is not a stack. A film or a game is never put in a pile.
 List<ShelfItem> stackWorks(List<Work> works, {bool series = false}) {
   final byShow = <String, List<Work>>{};
   for (final w in works) {
-    if (w.kind != WorkKind.book) continue;
-    final name = seriesNameOf(w);
-    if (name.isEmpty) continue;
-    byShow.putIfAbsent(name.toLowerCase(), () => []).add(w);
+    final key = _stackKey(w);
+    if (key.isEmpty) continue;
+    byShow.putIfAbsent(key, () => []).add(w);
   }
   final stacks = <String, WorkStack>{};
   for (final e in byShow.entries) {
     if (e.value.length < 2) continue;
-    final episodes = e.value.any((w) => isEpisodeTitle(w.title));
+    final kind = e.value.first.kind;
+    final episodes =
+        kind == WorkKind.show || e.value.any((w) => isEpisodeTitle(w.title));
     if (!episodes && !series) continue;
     final ordered = [...e.value]
       ..sort((a, b) {
@@ -86,18 +104,19 @@ List<ShelfItem> stackWorks(List<Work> works, {bool series = false}) {
         if (x != null && y != null && x != y) return x.compareTo(y);
         if (x != null && y == null) return -1;
         if (x == null && y != null) return 1;
-        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        return naturalCompare(a.title, b.title);
       });
     stacks[e.key] = WorkStack(
       name: seriesNameOf(ordered.first),
       works: ordered,
       episodes: episodes,
+      kind: kind,
     );
   }
   final out = <ShelfItem>[];
   final placed = <String>{};
   for (final w in works) {
-    final key = w.kind == WorkKind.book ? seriesNameOf(w).toLowerCase() : '';
+    final key = _stackKey(w);
     final stack = stacks[key];
     if (stack == null) {
       out.add(SingleWork(w));
@@ -106,4 +125,24 @@ List<ShelfItem> stackWorks(List<Work> works, {bool series = false}) {
     }
   }
   return out;
+}
+
+/// The name a shelf item is known by, as its card prints it: a work's title, a pile's show.
+String shelfTitleOf(ShelfItem item) => switch (item) {
+  SingleWork(:final work) => work.title,
+  final WorkStack stack => stack.name,
+};
+
+/// [items] in the order of the names their cards print ([shelfTitleOf]), for a shelf sorted by title: a pile stands
+/// under its show's name ("The Endless Show" with the T's), not under its first episode's ("Episode 1" with the E's).
+List<ShelfItem> byShelfTitle(List<ShelfItem> items) {
+  final keyed = [
+    for (var i = 0; i < items.length; i++)
+      (item: items[i], at: i, key: naturalKey(shelfTitleOf(items[i]))),
+  ];
+  keyed.sort((a, b) {
+    final c = compareNaturalKeys(a.key, b.key);
+    return c != 0 ? c : a.at.compareTo(b.at);
+  });
+  return [for (final k in keyed) k.item];
 }

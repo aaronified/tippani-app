@@ -87,6 +87,8 @@ Widget _framed(_Rig r, Widget home) => OfflineScope(
 );
 
 /// Lets the fake server's answers (microtasks and real timers) land, then draws.
+const _backOnline = 'Back online. The server is answering again.';
+
 Future<void> _answered(WidgetTester tester) async {
   await tester.runAsync(
     () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -146,8 +148,9 @@ final _cases = <_Case>[
         r.server.extra = (req, path) async =>
             path == '/stats' ? r.server.json(_statsBody(words)) : null,
     (r) => StatsScreen(tools: PairedServerTools(r.controller)),
-    '4111',
-    '4222',
+    // under a thousand, so the screen writes them as they are sent (a count of thousands takes a comma)
+    '411',
+    '422',
     '/quotes/touch',
   ),
   _Case(
@@ -494,21 +497,27 @@ void _toastTests() {
     },
   );
 
-  testWidgets('coming back to a server that answers says nothing', (
-    tester,
-  ) async {
-    final key = GlobalKey<ScaffoldMessengerState>();
-    final r = await _rigWithCopies(tester, key, screens);
-    await _openSilent(tester, r, key, screens[0]);
-    key.currentState!.clearSnackBars();
-    await _openAnswering(tester, r, key, screens[0]);
-    expect(brokenLink, findsNothing);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    expect(find.byType(SnackBar), findsNothing);
-    await tester.pump(const Duration(minutes: 2));
-  });
+  // The owner, December 2026, on the offline strip: "upon connection again, add a toast" (ADR-0122). The way back
+  // is said once, and coming back to the app afterwards says nothing more.
+  testWidgets(
+    'coming back to a server that answers says so once, and then nothing',
+    (tester) async {
+      final key = GlobalKey<ScaffoldMessengerState>();
+      final r = await _rigWithCopies(tester, key, screens);
+      await _openSilent(tester, r, key, screens[0]);
+      key.currentState!.clearSnackBars();
+      await _openAnswering(tester, r, key, screens[0]);
+      expect(brokenLink, findsNothing);
+      expect(find.text(_backOnline), findsOneWidget);
+      key.currentState!.removeCurrentSnackBar();
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.pump(const Duration(minutes: 2));
+    },
+  );
 
   testWidgets(
     'a server that recovers and then fails again without the app having been away gets no second toast, only the mark',
@@ -521,6 +530,10 @@ void _toastTests() {
       await tester.pump();
       await _openAnswering(tester, r, key, screens[1]);
       expect(brokenLink, findsNothing);
+      // the way back is said (ADR-0122); the loss after it is not said a second time
+      expect(find.text(_backOnline), findsOneWidget);
+      key.currentState!.removeCurrentSnackBar();
+      await tester.pump();
       await _openSilent(tester, r, key, screens[2]);
       expect(find.byType(SnackBar), findsNothing);
       expect(brokenLink, findsOneWidget);
@@ -696,20 +709,20 @@ void main() {
         if (path != '/stats') return null;
         final mine = ++asks;
         if (mine == 1) await first.future; // the screen's own read, slow
-        return r.server.json(_statsBody(mine == 1 ? '4333' : '4222'));
+        return r.server.json(_statsBody(mine == 1 ? '433' : '422'));
       };
       await tester.pumpWidget(_framed(r, c.open(r)));
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining('4111'), findsWidgets);
+      expect(find.textContaining('411'), findsWidgets);
       // the reader pulls down: a second, quick read starts and lands
       await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
       await _answered(tester);
-      expect(find.textContaining('4222'), findsWidgets);
+      expect(find.textContaining('422'), findsWidgets);
       // and now the first, slow one lands
       await _release(tester, first);
-      expect(find.textContaining('4333'), findsNothing);
-      expect(find.textContaining('4222'), findsWidgets);
+      expect(find.textContaining('433'), findsNothing);
+      expect(find.textContaining('422'), findsWidgets);
     });
 
     testWidgets(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -8,6 +10,7 @@ import '../api/server_call.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart' show quoteColors;
+import '../library/work_order.dart' show naturalCompare;
 import '../tags/tag_ops.dart';
 import '../tags/tag_service.dart';
 import 'filtered_quotes_screen.dart';
@@ -17,6 +20,9 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
+import '../theme/elevation.dart';
+import '../widgets/page_foot.dart';
+import '../text/soft_breaks.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -107,7 +113,9 @@ class _TagsScreenState extends State<TagsScreen> {
             _draw(
               local,
               const [],
-              '${problemText(e)} Colours and styles are on the server.',
+              context.tr('app.tags.problem_styles_on_server', {
+                'problem': problemText(e),
+              }),
             );
           }
         },
@@ -138,7 +146,7 @@ class _TagsScreenState extends State<TagsScreen> {
     rows.sort(
       (a, b) => _sort == _Sort.used && a.count != b.count
           ? b.count.compareTo(a.count)
-          : foldTag(a.name).compareTo(foldTag(b.name)),
+          : naturalCompare(foldTag(a.name), foldTag(b.name)),
     );
     return rows;
   }
@@ -178,11 +186,7 @@ class _TagsScreenState extends State<TagsScreen> {
     });
   }
 
-  Future<String?> _ask(
-    String title, {
-    String initial = '',
-    String action = 'Save',
-  }) {
+  Future<String?> _ask(String title, {String initial = '', String? action}) {
     final c = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -205,7 +209,7 @@ class _TagsScreenState extends State<TagsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(c.text),
-            child: Text(action),
+            child: Text(action ?? context.tr('common.action.save.label')),
           ),
         ],
       ),
@@ -244,9 +248,9 @@ class _TagsScreenState extends State<TagsScreen> {
       _say(
         failed == null
             ? (into == null
-                  ? 'Renamed to #$got.'
-                  : 'Merged into #${into.name}.')
-            : '$failed Changed on this phone only.',
+                  ? context.tr('app.tags.renamed_to', {'name': got})
+                  : context.tr('app.tags.merged_into', {'name': into.name}))
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
       );
     });
   }
@@ -268,7 +272,7 @@ class _TagsScreenState extends State<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                BreakableText(
                   context.tr('app.search.name', {'name': r.name}),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
@@ -359,7 +363,7 @@ class _TagsScreenState extends State<TagsScreen> {
         content: Text(
           n == 0
               ? context.tr('app.tags.no_quote_wears_it')
-              : 'It comes off $n ${n == 1 ? 'quote' : 'quotes'}. The quotes stay.',
+              : trn('app.tags.comes_off', n),
         ),
         actions: [
           TextButton(
@@ -386,7 +390,11 @@ class _TagsScreenState extends State<TagsScreen> {
         failed ??= f;
       }
       if (!mounted) return;
-      _say(failed == null ? 'Deleted.' : '$failed Changed on this phone only.');
+      _say(
+        failed == null
+            ? context.tr('app.tags.deleted')
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
+      );
     });
   }
 
@@ -406,7 +414,7 @@ class _TagsScreenState extends State<TagsScreen> {
                 for (final r in rows)
                   RadioListTile<_Row>(
                     value: r,
-                    title: Text(
+                    title: BreakableText(
                       context.tr('app.search.name', {'name': r.name}),
                     ),
                     subtitle: Text(_count(r.count)),
@@ -450,8 +458,8 @@ class _TagsScreenState extends State<TagsScreen> {
       if (!mounted) return;
       _say(
         failed == null
-            ? 'Merged into #${chosen.name}.'
-            : '$failed Changed on this phone only.',
+            ? context.tr('app.tags.merged_into', {'name': chosen.name})
+            : context.tr('app.tags.changed_here_only', {'problem': failed}),
       );
     });
   }
@@ -472,7 +480,7 @@ class _TagsScreenState extends State<TagsScreen> {
     await _load(live: true);
   }
 
-  String _count(int n) => n == 1 ? '1 quote' : '$n quotes';
+  String _count(int n) => countWords('quote', n);
 
   void _open(_Row r) => Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -543,7 +551,7 @@ class _TagsScreenState extends State<TagsScreen> {
       ),
       floatingActionButton: _svc == null || selecting
           ? null
-          : FloatingActionButton.extended(
+          : FloatingButton(
               heroTag: 'add-tag',
               onPressed: _create,
               icon: const Icon(Ti.plus),
@@ -553,6 +561,7 @@ class _TagsScreenState extends State<TagsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : rows.isEmpty
           ? EmptyState(
+              foot: PageFoot.of(context, withButton: _svc != null),
               icon: Ti.tag,
               title: context.tr('app.library.no_tags_yet'),
               hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
@@ -562,20 +571,23 @@ class _TagsScreenState extends State<TagsScreen> {
                 if (_queue.working) const LinearProgressIndicator(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Ti.search),
-                      hintText: context.tr('app.tags.find_a_tag'),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHigh,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: BorderSide.none,
+                  child: Raised(
+                    shape: const StadiumBorder(),
+                    child: TextField(
+                      textCapitalization: TextCapitalization.none,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Ti.search),
+                        hintText: context.tr('app.tags.find_a_tag'),
+                        filled: true,
+                        fillColor: scheme.surfaceContainerHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(28),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      onChanged: (v) => setState(() => _query = v),
                     ),
-                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
                 if (_note != null)
@@ -590,7 +602,12 @@ class _TagsScreenState extends State<TagsScreen> {
                   ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.only(bottom: 96),
+                    padding: EdgeInsets.only(
+                      bottom: PageFoot.of(
+                        context,
+                        withButton: _svc != null && !selecting,
+                      ),
+                    ),
                     children: [
                       for (final r in _shown) _tile(context, r, selecting),
                     ],
@@ -622,7 +639,7 @@ class _TagsScreenState extends State<TagsScreen> {
                     shape: BoxShape.circle,
                   ),
                 ),
-          title: Text(context.tr('app.search.name', {'name': r.name})),
+          title: BreakableText(context.tr('app.search.name', {'name': r.name})),
           subtitle: Text(
             [
               _count(r.count),

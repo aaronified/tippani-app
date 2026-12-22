@@ -229,22 +229,22 @@ class ColoursScreen extends StatelessWidget {
   const ColoursScreen({super.key});
 
   static final palette = [
-    ('#E5C355', 'Sun'),
-    ('#DF9A5B', 'Amber'),
-    ('#D98CA6', 'Rose'),
-    ('#E8A0C0', 'Blush'),
-    ('#C2555F', 'Crimson'),
-    ('#A8739E', 'Mauve'),
-    ('#8A7BC8', 'Violet'),
-    ('#6E8FD0', 'Periwinkle'),
-    ('#7FA6C9', 'Sky'),
-    ('#5AA8B5', 'Teal'),
-    ('#6FBF9F', 'Mint'),
-    ('#4FA98A', 'Jade'),
-    ('#7CB342', 'Leaf'),
-    ('#B5C05A', 'Moss'),
-    ('#B0806B', 'Clay'),
-    ('#8C7F6E', 'Stone'),
+    ('#E5C355', 'vocab.swatch.sun.label'),
+    ('#DF9A5B', 'vocab.swatch.amber.label'),
+    ('#D98CA6', 'vocab.swatch.rose.label'),
+    ('#E8A0C0', 'vocab.swatch.blush.label'),
+    ('#C2555F', 'vocab.swatch.crimson.label'),
+    ('#A8739E', 'vocab.swatch.mauve.label'),
+    ('#8A7BC8', 'vocab.swatch.violet.label'),
+    ('#6E8FD0', 'vocab.swatch.periwinkle.label'),
+    ('#7FA6C9', 'vocab.swatch.sky.label'),
+    ('#5AA8B5', 'vocab.swatch.teal.label'),
+    ('#6FBF9F', 'vocab.swatch.mint.label'),
+    ('#4FA98A', 'vocab.swatch.jade.label'),
+    ('#7CB342', 'vocab.swatch.leaf.label'),
+    ('#B5C05A', 'vocab.swatch.moss.label'),
+    ('#B0806B', 'vocab.swatch.clay.label'),
+    ('#8C7F6E', 'vocab.swatch.stone.label'),
   ];
 
   @override
@@ -435,32 +435,6 @@ class SectionsScreen extends StatelessWidget {
             ),
           ],
         ),
-        PrefGroup(
-          title: context.tr('bin.title'),
-          children: [
-            ChoiceTile<int>(
-              title: context.tr('app.prefs.keep_deleted_things_for'),
-              icon: Ti.trash,
-              value: p.trashDays,
-              choices: [
-                Choice(
-                  7,
-                  context.tr('common.slider.days.format.other', {'n': 7}),
-                ),
-                Choice(
-                  30,
-                  context.tr('common.slider.days.format.other', {'n': 30}),
-                ),
-                Choice(
-                  90,
-                  context.tr('common.slider.days.format.other', {'n': 90}),
-                ),
-                Choice(-1, context.tr('app.prefs.for_ever')),
-              ],
-              onChanged: (v) => savePrefs(context, {'trashDays': v}),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -514,7 +488,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           context.tr('app.prefs.cards_a_day'),
-                          style: Theme.of(context).textTheme.bodyLarge,
+                          style: settingTitleStyle(context),
                         ),
                       ),
                       Text(
@@ -546,7 +520,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                 children: [
                   Text(
                     context.tr('settings.review-scope.title'),
-                    style: Theme.of(context).textTheme.bodyLarge,
+                    style: settingTitleStyle(context),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -650,11 +624,11 @@ class ReviewPrefsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           context.tr('settings.quiz.seen.label'),
-                          style: Theme.of(context).textTheme.bodyLarge,
+                          style: settingTitleStyle(context),
                         ),
                       ),
                       Text(
-                        '${p.srSeen.toStringAsFixed(2)}×',
+                        timesLabel(p.srSeen),
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ],
@@ -664,7 +638,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                     min: 1.0,
                     max: 1.5,
                     divisions: 10,
-                    label: '${p.srSeen.toStringAsFixed(2)}×',
+                    label: timesLabel(p.srSeen),
                     onChanged: (v) => savePrefs(context, {
                       'srSeen': double.parse(v.toStringAsFixed(2)),
                     }),

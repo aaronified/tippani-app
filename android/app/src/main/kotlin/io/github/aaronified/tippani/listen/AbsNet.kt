@@ -88,6 +88,14 @@ class AbsNet(
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    /// For a browse call from Android Auto (ADR-0084): short limits, so a listing that does not answer ends and the car shows what the
+    /// phone has. The player, the downloads and every other call keep the 20-second limits above.
+    private val browseClient: OkHttpClient = client.newBuilder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .build()
+
     fun connection(): AbsConnection? {
         val text = store.read() ?: return null
         return try {
@@ -110,6 +118,9 @@ class AbsNet(
 
     /// Whether control calls go through the Tippani server now (reads the choice when it is old).
     suspend fun viaGateway(): Boolean = gateway?.usable() == true
+
+    /// The last reading of why the gateway is not in use, with no request (null: none made yet).
+    fun gatewayReasonCached(): GatewayReason? = if (gateway == null) GatewayReason.NOT_SET_UP else gateway.reasonCached()
 
     /// Why the gateway is not in use (see [GatewayReason]); not set up when there is no gateway.
     suspend fun gatewayReason(): GatewayReason = gateway?.reason() ?: GatewayReason.NOT_SET_UP
@@ -167,7 +178,7 @@ class AbsNet(
 
     private val json = "application/json".toMediaType()
 
-    private suspend fun send(method: String, path: String, body: JSONObject?, access: String, serverUrl: String): Reply {
+    private suspend fun send(method: String, path: String, body: JSONObject?, access: String, serverUrl: String, browse: Boolean = false): Reply {
         val rb = if (body != null) body.toString().toRequestBody(json) else if (method == "POST") ByteArray(0).toRequestBody(null) else null
         val req = Request.Builder()
             .url(serverUrl + path)
@@ -176,7 +187,7 @@ class AbsNet(
             .build()
         return try {
             withContext(Dispatchers.IO) {
-                client.newCall(req).execute().use { r -> Reply(r.code, r.body?.string().orEmpty()) }
+                (if (browse) browseClient else client).newCall(req).execute().use { r -> Reply(r.code, r.body?.string().orEmpty()) }
             }
         } catch (e: IOException) {
             throw AbsError(AbsFailure.NETWORK)
@@ -184,13 +195,13 @@ class AbsNet(
     }
 
     /// An authorised call. A 401 refreshes once (under the mutex) and the call is retried once.
-    private suspend fun authed(method: String, path: String, body: JSONObject? = null): String {
-        if (viaGateway()) return gateway!!.relay(method, path, body)
+    private suspend fun authed(method: String, path: String, body: JSONObject? = null, browse: Boolean = false): String {
+        if (viaGateway()) return gateway!!.relay(method, path, body, browse)
         val c = connection() ?: throw AbsError(AbsFailure.UNAUTHORISED)
-        var r = send(method, path, body, c.tokens.access, c.serverUrl)
+        var r = send(method, path, body, c.tokens.access, c.serverUrl, browse)
         if (r.status == 401) {
             val fresh = refreshAfter(c.tokens.access)
-            r = send(method, path, body, fresh.access, c.serverUrl)
+            r = send(method, path, body, fresh.access, c.serverUrl, browse)
         }
         if (r.status == 401 || r.status == 403) throw AbsError(AbsFailure.UNAUTHORISED, r.status)
         if (r.status !in 200..299) throw AbsError(AbsFailure.SERVER, r.status)
@@ -277,7 +288,7 @@ class AbsNet(
         authed("POST", "/api/session/local", session)
     }
     /// An authorised GET answered as text, for the browse tree (a 401 refreshes once, as for every call).
-    suspend fun get(path: String): String = authed("GET", path)
+    suspend fun get(path: String): String = authed("GET", path, browse = true)
 
     // ---- streaming
 

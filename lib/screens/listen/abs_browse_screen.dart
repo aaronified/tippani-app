@@ -9,9 +9,10 @@ import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import '../../listen/abs/abs_problem.dart';
-import 'abs_book_screen.dart';
+import 'play_item.dart';
 import 'abs_cover.dart';
 import 'listen_format.dart';
+import '../../theme/elevation.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -34,7 +35,6 @@ class AbsBookTile extends StatelessWidget {
     final fraction = p == null || p.duration <= 0
         ? 0.0
         : (p.currentTime / p.duration).clamp(0.0, 1.0);
-    final len = hoursMinutes(book.duration);
     return ListTile(
       onTap: onTap,
       leading: AbsCover(
@@ -46,13 +46,7 @@ class AbsBookTile extends StatelessWidget {
         children: [
           if (book.author.isNotEmpty)
             Text(book.author, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (book.duration > 0)
-            Text(
-              context.tr('app.listen.length', {
-                'hours': len.hours,
-                'minutes': len.minutes,
-              }),
-            ),
+          if (book.duration > 0) Text(spanWords(context.tr, book.duration)),
           if (fraction > 0 && !(p?.finished ?? false)) ...[
             const SizedBox(height: 4),
             LinearProgressIndicator(value: fraction),
@@ -173,11 +167,7 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
     }
   }
 
-  void _open(AbsBook b) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => AbsBookScreen(kit: widget.kit, itemId: b.id, known: b),
-    ),
-  );
+  void _open(AbsBook b) => openBook(context, widget.kit, b);
 
   @override
   Widget build(BuildContext context) {
@@ -198,51 +188,53 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
             ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? AbsProblem(error: _error!, onRetry: _load)
-          : c == null || lib == null
-          ? Center(child: Text(context.tr('app.listen.no_book_library')))
-          : DefaultTabController(
-              length: 3,
-              child: Column(
-                children: [
-                  TabBar(
-                    tabs: [
-                      Tab(text: context.tr('app.listen.tab_continue')),
-                      Tab(text: context.tr('app.listen.tab_library')),
-                      Tab(text: context.tr('app.listen.tab_series')),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        _InProgress(
-                          client: c,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
-                        _AllBooks(
-                          key: ValueKey(lib.id),
-                          client: c,
-                          library: lib,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
-                        _SeriesList(
-                          key: ValueKey('s${lib.id}'),
-                          client: c,
-                          library: lib,
-                          progress: _progress,
-                          onOpen: _open,
-                        ),
+      body: UnderTheBar.padded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? AbsProblem(error: _error!, onRetry: _load)
+            : c == null || lib == null
+            ? Center(child: Text(context.tr('app.listen.no_book_library')))
+            : DefaultTabController(
+                length: 3,
+                child: Column(
+                  children: [
+                    TabBar(
+                      tabs: [
+                        Tab(text: context.tr('app.listen.tab_continue')),
+                        Tab(text: context.tr('app.listen.tab_library')),
+                        Tab(text: context.tr('app.listen.tab_series')),
                       ],
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _InProgress(
+                            client: c,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                          _AllBooks(
+                            key: ValueKey(lib.id),
+                            client: c,
+                            library: lib,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                          _SeriesList(
+                            key: ValueKey('s${lib.id}'),
+                            client: c,
+                            library: lib,
+                            progress: _progress,
+                            onOpen: _open,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -406,15 +398,18 @@ class _AllBooksState extends State<_AllBooks>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _query,
-            onChanged: _search,
-            textCapitalization: TextCapitalization.none,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Ti.search),
-              hintText: context.tr('app.listen.search'),
-              border: const OutlineInputBorder(),
-              isDense: true,
+          child: Raised(
+            borderRadius: BorderRadius.circular(4),
+            child: TextField(
+              controller: _query,
+              onChanged: _search,
+              textCapitalization: TextCapitalization.none,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Ti.search),
+                hintText: context.tr('app.listen.search'),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
             ),
           ),
         ),
@@ -546,17 +541,21 @@ class _SeriesBooks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
     appBar: ShellAppBar(title: Text(series.name)),
-    body: ListView(
-      children: [
-        for (final b in series.books)
-          AbsBookTile(
-            book: b,
-            client: client,
-            progress: progress[b.id],
-            onTap: () => onOpen(b),
-          ),
-      ],
+    body: UnderTheBar(
+      builder: (context) => ListView(
+        padding: PageHead.under(context),
+        children: [
+          for (final b in series.books)
+            AbsBookTile(
+              book: b,
+              client: client,
+              progress: progress[b.id],
+              onTap: () => onOpen(b),
+            ),
+        ],
+      ),
     ),
   );
 }

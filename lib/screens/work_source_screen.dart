@@ -106,42 +106,46 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
   Widget build(BuildContext context) {
     final found = _found;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.work.source_title'))),
-      body: ListView(
-        children: [
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          if (found == null && _error == null)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (found != null && found.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(context.tr('app.work.source_nothing')),
-            ),
-          if (found != null)
-            for (final c in found)
-              ListTile(
-                leading: _thumb(c),
-                title: Text(c.title),
-                subtitle: Text(
-                  [
-                    if (c.summary.isNotEmpty) c.summary,
-                    coverSourceName(c.source),
-                  ].join(' · '),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context),
+          children: [
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                enabled: !_linking,
-                onTap: () => _pick(c),
               ),
-        ],
+            if (found == null && _error == null)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (found != null && found.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(context.tr('app.work.source_nothing')),
+              ),
+            if (found != null)
+              for (final c in found)
+                ListTile(
+                  leading: _thumb(c),
+                  title: Text(c.title),
+                  subtitle: Text(
+                    [
+                      if (c.summary.isNotEmpty) c.summary,
+                      coverSourceName(c.source),
+                    ].join(' · '),
+                  ),
+                  enabled: !_linking,
+                  onTap: () => _pick(c),
+                ),
+          ],
+        ),
       ),
     );
   }

@@ -1,8 +1,15 @@
+import 'dart:math' as math;
+
+import '../detail/year_dialog.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
+import '../library/kind_fields.dart' show quoteKindToken;
 import '../people/face_stack.dart';
 import 'quote_chips_row.dart';
+import 'rating_marks.dart';
+import '../library/work_filters.dart' show WorkForm, formOfFormat;
+import '../library/work_rating.dart' show FileFormat;
 import '../people/people_directory.dart' show PersonFace;
 
 import 'package:flutter/material.dart';
@@ -16,15 +23,18 @@ import '../library/cover_cache.dart' show WorkCover;
 import '../theme/app_theme.dart';
 import 'quote_form_screen.dart';
 import 'quote_menu.dart';
+import 'status_bar.dart';
 import 'share_screen.dart' show openShare;
 import '../share/share_subject.dart';
 import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../text/soft_breaks.dart';
 
 /// One quote in a list, as a card: the work it is from in a header (cover, title, who made it and where in it), the
 /// words in the serif beside a bar in the quote's colour, the people on it as chips, and a footer with its tags and
@@ -77,9 +87,6 @@ class QuoteTile extends StatelessWidget {
   static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
       onTap == null ? child : InkWell(onTap: onTap, child: child);
 
-  static String _day(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -98,13 +105,19 @@ class QuoteTile extends StatelessWidget {
         chipsFor(quote, _source, omitAuthor: omitAuthor).isNotEmpty;
     // the header names the work; on a work's own page the page does, so there is none
     final header = work != null || chipWork == null;
+    // a quote of its own says what kind of thing it is: its heading when no one is named, beside them when someone is
+    final kind = work == null && chipWork == null ? quote.kindFields.kind : '';
+    final kindName = kind.isEmpty ? '' : context.tr(quoteKindToken(kind));
     final where = [
+      if (speakerHead && kindName.isNotEmpty) kindName,
       if (quote.speaker.isNotEmpty && !chips && !speakerHead) quote.speaker,
       if (work != null && work!.creator.isNotEmpty) work!.creator,
       if (quote.chapter.isNotEmpty) quote.chapter,
       if (quote.location.isNotEmpty) quote.location,
       if (work == null && chipWork == null)
-        context.tr('app.quote_card.noted_on', {'date': _day(quote.notedAt)}),
+        context.tr('app.quote_card.noted_on', {
+          'date': humanDay(quote.notedAt.toLocal()),
+        }),
     ].join(' · ');
 
     final star = IconButton(
@@ -145,6 +158,7 @@ class QuoteTile extends StatelessWidget {
             highlight,
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
+            language: quote.language,
             style: quoteStyle(context, size: 17, language: quote.language),
           ),
         ),
@@ -244,6 +258,8 @@ class QuoteTile extends StatelessWidget {
                                       work?.title ??
                                           (speakerHead
                                               ? quote.speaker.trim()
+                                              : kindName.isNotEmpty
+                                              ? kindName
                                               : context.tr(
                                                   'app.quote_card.note',
                                                 )),
@@ -331,7 +347,7 @@ class QuoteTile extends StatelessWidget {
                                       color: scheme.primaryContainer,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(
+                                    child: BreakableText(
                                       '#$t',
                                       style: text.labelMedium?.copyWith(
                                         color: scheme.onPrimaryContainer,
@@ -427,8 +443,11 @@ class WorkForms {
   final bool audio, file, video;
 }
 
-/// The chips under a work's title: for a book, Audiobook and Book file where it has them and Quotes with the number;
-/// for a film or show, whether the video is on Jellyfin or the entry is only quotes. Words, not colours alone.
+/// The chips under a work's title: for a book, Audiobook and the types of its files (EPUB, PDF and so on, as the server
+/// names them) where it has them, and Quotes with the number; for a film or show, whether the video is on Jellyfin or
+/// the entry is only quotes. A book the server says has no file at all gets a dashed Notes only chip. Where the server
+/// names no file types (an older one) the chip says Book file, as it did. Then the work's ratings
+/// ([RatingMarks]). Words, not colours alone.
 class WorkFormsRow extends StatelessWidget {
   const WorkFormsRow({super.key, required this.work, required this.forms});
 
@@ -437,39 +456,98 @@ class WorkFormsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = <(IconData, String)>[
-      if (forms.audio)
-        (Ti.headphones, context.tr('app.library.form_audiobook')),
-      if (forms.file) (Ti.book2, context.tr('app.library.form_file')),
-      if (forms.video) (Ti.movie, context.tr('app.library.form_video')),
-      if (work.kind != WorkKind.book && !forms.video)
-        (
-          Ti.quote,
-          forms.quotes > 0
-              ? context.tr('app.library.form_quotes_only_n', {
-                  'n': forms.quotes,
-                })
-              : context.tr('app.library.form_quotes_only'),
-        )
-      else
-        (
-          Ti.quote,
-          forms.quotes > 0
-              ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
-              : context.tr('app.library.form_no_quotes'),
+    final formats = work.details.formats;
+    final named = <WorkForm>[];
+    for (final f in formats ?? const <FileFormat>[]) {
+      if (f.isAudio) continue;
+      final v = formOfFormat(f.name);
+      if (v != WorkForm.file && !named.contains(v)) named.add(v);
+    }
+    final audio = forms.audio || (formats?.any((f) => f.isAudio) ?? false);
+    final anyFile = forms.file || (formats?.any((f) => !f.isAudio) ?? false);
+    final chips = <_FormChip>[
+      if (audio)
+        _FormChip(Ti.headphones, context.tr('app.library.form_audiobook')),
+      for (final v in named) _FormChip(null, v.name.toUpperCase()),
+      if (named.isEmpty && anyFile)
+        _FormChip(Ti.book2, context.tr('app.library.form_file')),
+      ..._quoteChips(context, work.kind, forms),
+      // the server says the book has no file, and nothing on the phone holds one
+      if (work.kind == WorkKind.book &&
+          formats != null &&
+          formats.isEmpty &&
+          !audio &&
+          !forms.file &&
+          !forms.video)
+        _FormChip(
+          null,
+          context.tr('app.filters.form_notes_only'),
+          dashed: true,
         ),
     ];
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(color: scheme.onSecondaryContainer);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      children: [
-        for (final c in chips)
-          DecoratedBox(
+    return _chipWrap(context, chips, RatingMarks(details: work.details));
+  }
+}
+
+/// The Video chip where the video is on a source, then the quotes chip: "12 quotes" or "No quotes yet" for a book,
+/// "Quotes only" for a film or show with no video. One rule for a work's row and a pile's (ADR-0120).
+List<_FormChip> _quoteChips(
+  BuildContext context,
+  WorkKind kind,
+  WorkForms forms,
+) => [
+  if (forms.video) _FormChip(Ti.movie, context.tr('app.library.form_video')),
+  if (kind != WorkKind.book && !forms.video)
+    _FormChip(
+      Ti.quote,
+      forms.quotes > 0
+          ? context.tr('app.library.form_quotes_only_n', {'n': forms.quotes})
+          : context.tr('app.library.form_quotes_only'),
+    )
+  else
+    _FormChip(
+      Ti.quote,
+      forms.quotes > 0
+          ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
+          : context.tr('app.library.form_no_quotes'),
+    ),
+];
+
+/// The chips of a pile's row: whether any of its works has its video on a source, and the quotes of all of them,
+/// drawn as a work's row draws them ([WorkFormsRow]).
+class StackFormsRow extends StatelessWidget {
+  const StackFormsRow({super.key, required this.kind, required this.forms});
+
+  final WorkKind kind;
+  final WorkForms forms;
+
+  @override
+  Widget build(BuildContext context) =>
+      _chipWrap(context, _quoteChips(context, kind, forms), null);
+}
+
+/// [chips] as a row of rounded chips that wraps, then [trailing] (a work's ratings) where there is one.
+Widget _chipWrap(
+  BuildContext context,
+  List<_FormChip> chips,
+  Widget? trailing,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  final style = Theme.of(context).textTheme.labelMedium
+      ?.copyWith(color: scheme.onSecondaryContainer);
+  return Wrap(
+    spacing: 6,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      for (final c in chips)
+        CustomPaint(
+          foregroundPainter: c.dashed
+              ? _DashedOutline(color: scheme.onSurfaceVariant)
+              : null,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
+              color: c.dashed ? null : scheme.secondaryContainer,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Padding(
@@ -477,20 +555,70 @@ class WorkFormsRow extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    c.$1,
-                    size: IconSizes.inline,
-                    color: scheme.onSecondaryContainer,
+                  if (c.icon != null) ...[
+                    Icon(
+                      c.icon,
+                      size: IconSizes.inline,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  // a chip wider than the card at large text wraps its words inside the chip instead of running
+                  // past the card's edge
+                  Flexible(
+                    child: Text(
+                      c.label,
+                      style: c.dashed
+                          ? style?.copyWith(color: scheme.onSurfaceVariant)
+                          : style,
+                    ),
                   ),
-                  const SizedBox(width: 4),
-                  Text(c.$2, style: style),
                 ],
               ),
             ),
           ),
-      ],
-    );
+        ),
+      ?trailing,
+    ],
+  );
+}
+
+/// One chip of [WorkFormsRow]: an icon (none for a file type, which is a name) and its words.
+class _FormChip {
+  const _FormChip(this.icon, this.label, {this.dashed = false});
+
+  final IconData? icon;
+  final String label;
+  final bool dashed;
+}
+
+/// A dashed rounded outline, for the chip that says a book has no file.
+class _DashedOutline extends CustomPainter {
+  const _DashedOutline({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)),
+      );
+    for (final m in path.computeMetrics()) {
+      var at = 0.0;
+      while (at < m.length) {
+        canvas.drawPath(m.extractPath(at, at + 4), paint);
+        at += 7;
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) => old.color != color;
 }
 
 /// A work in a list: its cover (or a monogram on a colour taken from its title, where it has none), the title,
@@ -526,7 +654,8 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null) '${work.year}',
+      if (work.year != null)
+        workYearText(context, work.year!, circa: work.yearCirca),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -545,11 +674,22 @@ class WorkTile extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                WorkCover(
-                  work: work,
-                  width: 56,
-                  height: 80,
-                  fallback: MonogramCover(work: work, width: 56, height: 80),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    WorkCover(
+                      work: work,
+                      width: 56,
+                      height: 80,
+                      fallback: MonogramCover(
+                        work: work,
+                        width: 56,
+                        height: 80,
+                      ),
+                    ),
+                    // where the reader is with it, under the cover and never over it (ADR-0074)
+                    WorkStatusBar(work: work, width: 56),
+                  ],
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -564,32 +704,34 @@ class WorkTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 2),
-                      // the faces lead the creator's line: they are that creator's
-                      Row(
-                        children: [
-                          FaceStack(
-                            names: makers,
-                            ringColor:
-                                theme.cardTheme.color ??
-                                scheme.surfaceContainerLow,
-                          ),
-                          if (work.creator.isNotEmpty && makers.isNotEmpty)
-                            const SizedBox(width: 6),
-                          Expanded(
-                            child: matchText(
-                              context,
-                              meta,
-                              highlight,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                      // with no one and no year there is no line, rather than an empty one under the title
+                      if (meta.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        // the faces lead the creator's line: they are that creator's
+                        Row(
+                          children: [
+                            FaceStack(
+                              names: makers,
+                              ringColor:
+                                  theme.cardTheme.color ??
+                                  scheme.surfaceContainerLow,
+                              gap: 6,
+                            ),
+                            Expanded(
+                              child: matchText(
+                                context,
+                                meta,
+                                highlight,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                      ],
                       if (hiddenWorkMatch(work, highlight) case final line?)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
@@ -649,16 +791,25 @@ class WorkTile extends StatelessWidget {
 }
 
 /// A cover for a work that has no picture: its first letter in the serif, on one of the theme's container
-/// colours chosen from the title, so the same book is always the same colour.
+/// colours chosen from the title, so the same book is always the same colour. It is the one placeholder a work wears
+/// wherever its cover would be (a shelf, its own page, the full-screen picture, a person's list of works).
 class MonogramCover extends StatelessWidget {
-  const MonogramCover({
+  MonogramCover({
     super.key,
-    required this.work,
+    required Work work,
+    this.width = 56,
+    this.height = 80,
+  }) : title = work.title;
+
+  /// The placeholder for a work known only by its [title] (a credit on a person's page).
+  const MonogramCover.titled({
+    super.key,
+    required this.title,
     this.width = 56,
     this.height = 80,
   });
 
-  final Work work;
+  final String title;
   final double width, height;
 
   @override
@@ -670,13 +821,13 @@ class MonogramCover extends StatelessWidget {
       (scheme.tertiaryContainer, scheme.onTertiaryContainer),
     ];
     var h = 0;
-    for (final c in work.title.codeUnits) {
+    for (final c in title.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
     final (bg, fg) = pairs[h % pairs.length];
-    final letter = work.title.trim().isEmpty
+    final letter = title.trim().isEmpty
         ? '?'
-        : String.fromCharCode(work.title.trim().runes.first).toUpperCase();
+        : String.fromCharCode(title.trim().runes.first).toUpperCase();
     final look = materialLookOf(context);
     if (look.drawn('cover')) {
       // the cover slot: what the book is bound in
@@ -728,61 +879,88 @@ class MonogramCover extends StatelessWidget {
   }
 }
 
-/// What a list says when it is empty: a quiet icon, a line, and what to do about it.
+/// What a list says when it is empty: a quiet icon, a line, and what to do about it. The one empty state of the app:
+/// centred in the room the page has, and scrolling rather than spilling where that room is short (a small phone, large
+/// text).
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
     required this.title,
     this.hint,
+    this.foot = 0,
   });
 
   final IconData icon;
   final String title;
   final String? hint;
 
+  /// The room at the foot of the page that something floats over (the tabs, an add button: [PageFoot]), so the state
+  /// is centred in what can be seen and never sits under the button.
+  final double foot;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: IconSizes.empty,
-                color: scheme.onSecondaryContainer,
-              ),
+    final body = Padding(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 24),
+            child: Icon(
+              icon,
+              size: IconSizes.empty,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge,
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: 8),
             Text(
-              title,
+              hint!,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
-            ),
-            if (hint != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                hint!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // inside a list there is no height to centre in: the state is one more row
+        if (!box.hasBoundedHeight) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: foot),
+            child: Center(child: body),
+          );
+        }
+        // and at the top the bar the page runs under (ADR-0119), so the state is centred in what can be seen
+        final head = PageHead.bar(context);
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(top: head, bottom: foot),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - foot - head),
+            ),
+            child: Center(child: body),
+          ),
+        );
+      },
     );
   }
 }

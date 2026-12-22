@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/danger.dart';
 
+import '../detail/year_dialog.dart' show workYearText;
 import '../api/server_call.dart';
 import '../people/people_console.dart';
 import '../people/people_service.dart';
@@ -42,10 +43,9 @@ class PickRow {
 }
 
 String countsHint(int works, int quotes) {
-  String n(int c, String one, String many) => '$c ${c == 1 ? one : many}';
   return [
-    if (works > 0) n(works, 'work', 'works'),
-    if (quotes > 0) n(quotes, 'quote', 'quotes'),
+    if (works > 0) countWords('work', works),
+    if (quotes > 0) countWords('quote', quotes),
   ].join(' · ');
 }
 
@@ -562,7 +562,9 @@ Future<(LibraryWork, String)?> pickWorkForCharacter(
             works[i].kind == 'movie'
                 ? context.tr('vocab.kind.movie.label')
                 : context.tr('app.person.kind_book'),
-            if (works[i].year > 0) '${works[i].year}',
+            // the year as every other place prints a work's: "375 BCE", "c. 1558" (ADR-0116)
+            if (works[i].year != 0)
+              workYearText(context, works[i].year, circa: works[i].circa),
             if (works[i].creator.isNotEmpty) works[i].creator,
           ].join(' · '),
         ),

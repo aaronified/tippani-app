@@ -160,8 +160,22 @@ void main() {
       expect(find.text('my margin'), findsOneWidget);
       expect(find.text('#life'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Walden'), findsOneWidget);
-      expect(find.text('Noted 2026-11-06'), findsOneWidget);
+      expect(find.text('Noted 6 November 2026'), findsOneWidget);
     });
+
+    testWidgets(
+      'the words are set in a face the app carries, not a name the phone may not have',
+      (tester) async {
+        await open(tester);
+        final words = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('quote-words')),
+            matching: find.text('“Simplify, simplify.”'),
+          ),
+        );
+        expect(words.style?.fontFamily, 'SourceSerif4');
+      },
+    );
 
     testWidgets('favouriting toggles the star and keeps it', (tester) async {
       await open(tester);
@@ -329,7 +343,8 @@ void main() {
       await open(tester);
       await tester.tap(find.byTooltip('Edit Colour'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('pink'));
+      // a colour nobody renamed is offered by its category's name, not its slot
+      await tester.tap(find.text('Disagreed'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Save Colour'));
       await tester.pumpAndSettle();

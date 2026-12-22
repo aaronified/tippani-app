@@ -8,6 +8,7 @@ import 'package:tippani/screens/stats_screen.dart';
 import 'package:tippani/tools/server_tools.dart';
 
 import '../support/memory_library.dart';
+import '../support/text_ink.dart';
 
 class _Picker implements BackupPicker {
   @override
@@ -189,6 +190,103 @@ void main() {
     expect(find.text('2 answered in the quiz in all'), findsOneWidget);
   });
 
+  testWidgets('the calendar says what its shades mean, from less to more', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(_payload()))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final less = tester.getRect(find.text('Less'));
+    final more = tester.getRect(find.text('More'));
+    final today = tester.getRect(find.bySemanticsLabel('3 on ${_day(0)}'));
+    expect(less.right, lessThan(more.left), reason: 'less, then more');
+    expect(less.top, greaterThan(today.bottom), reason: 'under the squares');
+  });
+
+  testWidgets('an odd number of totals leaves no hole: the last one takes the '
+      'whole row', (tester) async {
+    tester.view.physicalSize = const Size(412, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // seven totals with no games: quotes, favourites, books, films, shows, tags, anthologies
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(_payload()))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // knows that a total is drawn on a card: its edges are what the eye reads as the hole
+    Rect card(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(Card)).first,
+    );
+    final quotes = card('Quotes');
+    final favourites = card('Favourites');
+    final last = card('Anthologies');
+    expect(last.left, quotes.left);
+    expect(last.right, favourites.right);
+  });
+
+  testWidgets(
+    'a most quoted work with a very long title is shown whole on a phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final title = 'The Extraordinarily Long and Winding Chronicle ' * 4;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatsScreen(
+            tools: _Tools(
+              LibraryStats.fromJson({
+                ..._payload(),
+                'most_quoted': {'id': 1, 'title': title, 'count': 999},
+              }),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('$title (999)'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a long tag among the top tags breaks at its separators', (
+    tester,
+  ) async {
+    const name = 'reading.list_for_winter@home.shelf_of.unread_books';
+    tester.view.physicalSize = const Size(400, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final payload = _payload()
+      ..['top_tags'] = [
+        {'name': name, 'count': 3},
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(payload))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lines = drawnLines(tester, find.text('#$name'));
+    expect(lines.length, greaterThan(1));
+    expect(lines.join(), '#$name');
+    for (var i = 0; i < lines.length - 1; i++) {
+      expect(
+        '/._-'.contains(lines[i].characters.last) ||
+            '@#'.contains(lines[i + 1].characters.first),
+        isTrue,
+        reason: 'line ${i + 1} of $lines breaks inside a word',
+      );
+    }
+  });
+
   testWidgets('switching the breakdown kind shows its rows', (tester) async {
     tester.view.physicalSize = const Size(800, 6000);
     tester.view.devicePixelRatio = 1;
@@ -200,7 +298,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('3 quotes'), findsWidgets);
-    await tester.tap(find.text('Everyone'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(find.text('Thoreau'), findsWidgets);
   });

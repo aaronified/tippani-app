@@ -1,13 +1,31 @@
 package io.github.aaronified.tippani.listen.clips
 
-/// One piece of speech the voice detector cut out of a clip, with what the model read in it. Times are seconds from the
-/// start of the clip.
-class Fragment(val text: String, val start: Double, val end: Double)
+/// One word with the seconds it starts and ends, from the start of the clip. [estimated] is true when the engine gave
+/// no time for the word and it was worked out (shared over the speech it lies in by length); false when the engine
+/// measured it. [speaker] is the voice that says it ("S1", "S2", in the order they first speak), or null when nothing
+/// told the voices apart.
+data class TimedWord(
+    val text: String,
+    val start: Double,
+    val end: Double,
+    val estimated: Boolean = false,
+    val speaker: String? = null,
+)
 
-/// A sentence with the time it starts and ends, in seconds from the start of the clip.
-data class TimedSentence(val text: String, val start: Double, val end: Double)
+/// A sentence with the time it starts and ends, in seconds from the start of the clip, and its words. [words] is empty
+/// on a row transcribed before words were kept. [speaker] is the voice that says most of it, or null. [cutStart] says
+/// the clip began in the middle of this sentence, [cutEnd] that the clip ended before it did.
+data class TimedSentence(
+    val text: String,
+    val start: Double,
+    val end: Double,
+    val words: List<TimedWord> = emptyList(),
+    val speaker: String? = null,
+    val cutStart: Boolean = false,
+    val cutEnd: Boolean = false,
+)
 
-/// The words of a clip and where each sentence is. [sentences] is empty from a speech engine that gives no times.
+/// The words of a clip and where each sentence is.
 class Transcript(val text: String, val sentences: List<TimedSentence>)
 
 /// Whisper writes a tag where there is no speech: `[BLANK_AUDIO]`, `(music)`, `[ Silence ]`, `*sigh*`, a music note.
@@ -24,50 +42,36 @@ object BracketTags {
     fun clean(text: String): String = if (isOnlyTags(text)) "" else text.trim()
 }
 
-/// Whisper gives no times, so a sentence's time is the start of the first voice-detector piece it is made of. The
-/// detector cuts at pauses and commas, not at the ends of sentences, so pieces are put together until one ends with a
-/// full stop, a question mark, an exclamation mark or an ellipsis. A piece that ends at an abbreviation ("Mr.") or an
-/// initial ("J.") does not end a sentence. Pieces with no words (only tags) are left out first. A piece that holds
-/// several sentences stays one: the model gives no time inside it.
-object SentenceGrouper {
-    private val TERMINAL = Regex("""[.!?…]["'”’)\]]*$""")
-    private val ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "jr", "sr", "prof", "vs", "etc", "mt", "capt", "col", "gen", "lt", "sgt", "rev", "hon")
-
-    fun group(fragments: List<Fragment>): List<TimedSentence> {
-        val out = ArrayList<TimedSentence>()
-        var text = StringBuilder()
-        var start = 0.0
-        var end = 0.0
-        for (f in fragments) {
-            val t = BracketTags.clean(f.text)
-            if (t.isEmpty()) continue
-            if (text.isEmpty()) start = f.start else text.append(' ')
-            text.append(t)
-            end = f.end
-            if (endsSentence(t)) {
-                out.add(TimedSentence(text.toString(), start, end))
-                text = StringBuilder()
-            }
-        }
-        if (text.isNotEmpty()) out.add(TimedSentence(text.toString(), start, end))
-        return out
-    }
-
-    /// True when [piece] ends in terminal punctuation that is not an abbreviation's or an initial's full stop.
-    fun endsSentence(piece: String): Boolean {
-        val t = piece.trim()
-        if (!TERMINAL.containsMatchIn(t)) return false
-        // Only a lone full stop can be an abbreviation's; "?" "!" and "..." always end a sentence.
-        if (!t.endsWith(".") || t.endsWith("..")) return true
-        val last = t.trimEnd('.').substringAfterLast(' ')
-        if (last.length == 1 && last[0].isUpperCase()) return false
-        return last.lowercase() !in ABBREVIATIONS
-    }
-}
-
 /// Which of a model folder's files do what. The server names its files as it likes; the model's role is in the name.
-class ModelFiles(val encoder: String, val decoder: String, val tokens: String, val vad: String) {
+///
+/// [segmentation] and [speaker] are the two models that tell voices apart (a pyannote segmentation model and a speaker
+/// embedding model). They are optional: a folder without them transcribes as before and names no speaker.
+class ModelFiles(
+    val encoder: String,
+    val decoder: String,
+    val tokens: String,
+    val vad: String,
+    val segmentation: String? = null,
+    val speaker: String? = null,
+) {
+    /// True when both voice models are there.
+    val canTellVoices: Boolean get() = segmentation != null && speaker != null
+
+    /// True for an OpenAI `.en` export, which reads English only; any other export is multilingual.
+    val englishOnly: Boolean get() = ENGLISH_ONLY.containsMatchIn(encoder)
+
+    /// The Whisper language code to decode a clip in [tag] with, or null when this model cannot read that language
+    /// (an English-only model asked for another one). A multilingual model gets the clip's own language, not "en".
+    fun languageFor(tag: String?): String? {
+        val code = LanguageTag.of(tag).substringBefore('-').lowercase()
+        if (code.isEmpty()) return null
+        return if (englishOnly && code != "en") null else code
+    }
+
     companion object {
+        private val ENGLISH_ONLY = Regex("""\.en[-.]""")
+        private val SPEAKER_HINTS = listOf("speaker", "embedding", "titanet", "voxceleb", "eres2net", "campplus")
+
         /// The four files in [names], or null when one is missing. Partial downloads (`.part`) are never picked.
         fun find(names: List<String>): ModelFiles? {
             val ok = names.filter { !it.endsWith(".part") }
@@ -75,7 +79,30 @@ class ModelFiles(val encoder: String, val decoder: String, val tokens: String, v
             val decoder = ok.firstOrNull { it.contains("decoder", true) && it.endsWith(".onnx") }
             val tokens = ok.firstOrNull { it.endsWith("tokens.txt") }
             val vad = ok.firstOrNull { it.contains("silero", true) && it.endsWith(".onnx") }
-            return if (encoder == null || decoder == null || tokens == null || vad == null) null else ModelFiles(encoder, decoder, tokens, vad)
+            if (encoder == null || decoder == null || tokens == null || vad == null) return null
+            val taken = setOf(encoder, decoder, vad)
+            val rest = ok.filter { it.endsWith(".onnx") && it !in taken }
+            val segmentation = rest.firstOrNull { it.contains("segmentation", true) }
+            val speaker = rest.firstOrNull { n -> n != segmentation && SPEAKER_HINTS.any { n.contains(it, true) } }
+            return ModelFiles(encoder, decoder, tokens, vad, segmentation, speaker)
+        }
+    }
+}
+
+/// What a model folder gives the reader, from the folder's id and the files it holds, as the speech settings say it in
+/// "Word times" and "Speakers". Dart's `SpeechModelFeatures` is the same rule on the other side of the channel.
+///
+/// A Whisper export with attention outputs is the only one that measures word times, and nothing in a file's bytes
+/// says so cheaply, so the server names such a model `...-attention-...`; speakers need both voice models in the folder.
+class ModelCapabilities(val wordTimes: Boolean, val speakers: Boolean, val multilingual: Boolean) {
+    companion object {
+        fun of(id: String, names: List<String>): ModelCapabilities? {
+            val files = ModelFiles.find(names) ?: return null
+            return ModelCapabilities(
+                wordTimes = id.contains("attention", true),
+                speakers = files.canTellVoices,
+                multilingual = !files.englishOnly,
+            )
         }
     }
 }

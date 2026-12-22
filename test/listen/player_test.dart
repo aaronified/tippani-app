@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/player/listen_backend.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
@@ -9,6 +10,8 @@ import 'package:tippani/screens/listen/listen_format.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_listen.dart';
+
+final en = L10n(deviceLanguage: 'en');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +90,18 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(c.hasItem, isFalse);
     });
+
+    test(
+      'close tells the native side to unload the book and forgets it',
+      () async {
+        backend.push(snapshotOf());
+        await Future<void>.delayed(Duration.zero);
+        expect(c.hasItem, isTrue);
+        await c.close();
+        expect(backend.methods.last, 'close');
+        expect(c.hasItem, isFalse);
+      },
+    );
 
     test('asks for a snapshot when the app opens mid-book', () async {
       backend.snapshot = snapshotOf(playing: false);
@@ -246,11 +261,12 @@ void main() {
       expect(atSpeed(600, 0), 600);
     });
 
-    test('jump labels read seconds, then minutes', () {
-      expect(jumpLabel(10), '10s');
-      expect(jumpLabel(60), '60s');
-      expect(jumpLabel(120), '2m');
-      expect(jumpLabel(300), '5m');
+    test('jump labels read seconds, then minutes, as every amount of time '
+        'does', () {
+      expect(jumpLabel(en.tr, 10), '10 s');
+      expect(jumpLabel(en.tr, 60), '60 s');
+      expect(jumpLabel(en.tr, 120), '2 min');
+      expect(jumpLabel(en.tr, 300), '5 min');
     });
 
     test('speeds read without a trailing zero', () {
@@ -274,10 +290,13 @@ void main() {
       expect(chapterAt(const [], 5), -1);
     });
 
-    test('hours and minutes round to the minute', () {
-      expect(hoursMinutes(3660), (hours: 1, minutes: 1));
-      expect(hoursMinutes(29), (hours: 0, minutes: 0));
-      expect(hoursMinutes(30), (hours: 0, minutes: 1));
+    test('an amount of time is written one way: no "0 h", no "0 min"', () {
+      expect(spanWords(en.tr, 45), '45 s');
+      expect(spanWords(en.tr, 90), '90 s');
+      expect(spanWords(en.tr, 45 * 60), '45 min');
+      expect(spanWords(en.tr, 12 * 3600), '12 h');
+      expect(spanWords(en.tr, 3660), '1 h 1 min');
+      expect(spanWords(en.tr, 3600 + 29), '1 h');
     });
   });
 }

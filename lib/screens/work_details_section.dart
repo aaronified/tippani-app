@@ -1,3 +1,5 @@
+import '../text/rich_description.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
@@ -13,6 +15,7 @@ import '../widgets/text_prompt.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/elevation.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -316,6 +319,8 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         widget.onFilter != null && PeopleServiceScope.of(context) != null;
     return Builder(
       builder: (chipContext) => Material(
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         color: scheme.surfaceContainerHigh,
         shape: const StadiumBorder(),
         child: InkWell(
@@ -495,12 +500,12 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (widget.showOverview && d.description.isNotEmpty) ...[
-            Text(
+            RichDescription(
               d.description,
               maxLines: _moreText ? null : 6,
               overflow: _moreText ? null : TextOverflow.ellipsis,
             ),
-            if (d.description.length > 280)
+            if (plainText(d.description).length > 280)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(

@@ -1,3 +1,4 @@
+import 'imports_waiting_card.dart';
 import '../listen/listen_kit.dart';
 import 'listen/continue_row.dart';
 
@@ -26,6 +27,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/page_foot.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -48,51 +50,19 @@ String greetingFor(DateTime now, String? name) {
   return name == null || name.isEmpty ? hello : '$hello, $name';
 }
 
-final _epigraphs = [
-  'A margin is a promise: that there is always room to answer back.',
-  tx('greeting.epigraph.2'),
-  tx('greeting.epigraph.3'),
-  'A quote you cannot find again is a quote you did not keep.',
-  tx('greeting.epigraph.5'),
-  tx('greeting.epigraph.6'),
-  tx('greeting.epigraph.7'),
-  tx('greeting.epigraph.8'),
-  'A commonplace book is a memory you are allowed to lend.',
-  tx('greeting.epigraph.10'),
-];
-
-/// The line for the day: the same all day, a different one tomorrow.
+/// The line for the day: the same all day, a different one tomorrow, in the language the app is in when it is shown.
 String epigraphFor(DateTime now) {
+  const lines = 10; // greeting.epigraph.1 to .10
   final day = now.difference(DateTime(now.year)).inDays;
-  return _epigraphs[day % _epigraphs.length];
+  return tx('greeting.epigraph.${day % lines + 1}');
 }
 
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-final _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-String dateLine(DateTime now) =>
-    '${_weekdays[now.weekday - 1]} ${now.day} ${_months[now.month - 1]}';
+/// The date above the greeting, in the app's language: "Friday 18 December", "শুক্রবার, 18 ডিসেম্বর".
+String dateLine(DateTime now) => tx('app.dashboard.date_line', {
+  'weekday': tx('app.date.weekday.${now.weekday}'),
+  'day': now.day,
+  'month': tx('vocab.month.${now.month}.label'),
+});
 
 /// The quotes saved on this day of the year in an earlier year (by the date the reader noted them).
 List<Quote> onThisDay(List<Quote> all, DateTime now) => [
@@ -395,11 +365,17 @@ class _DashboardScreenState extends State<DashboardScreen>
         : _favourites.take(_favouritesShown).toList();
     return RefreshIndicator(
       onRefresh: _refresh,
+      edgeOffset: PageHead.bar(context),
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        // Home wears the add button (app.dart), so its last card scrolls clear of it; its first line starts under the
+        // status bar it scrolls under (ADR-0119)
+        padding: EdgeInsets.only(
+          top: PageHead.of(context),
+          bottom: PageFoot.of(context, withButton: true),
+        ),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
               dateLine(now).toUpperCase(),
               style: theme.textTheme.labelMedium?.copyWith(
@@ -443,7 +419,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           _tiles(context),
           if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
           if (_pendingImports > 0 && widget.onOpenImports != null)
-            _importsCard(context),
+            ImportsWaitingCard(
+              count: _pendingImports,
+              onReview: () => widget.onOpenImports?.call(),
+            ),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
           _quizCard(context),
           if (_scores != null && _scores!.states.total > 0)
@@ -453,7 +432,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             _heading(
               context,
               context.tr('app.dashboard.on_this_day'),
-              '$_todayCount',
+              countText(_todayCount),
             ),
             for (final q in today.take(_todayShown)) _quoteTile(q),
           ],
@@ -540,34 +519,45 @@ class _DashboardScreenState extends State<DashboardScreen>
         bookQuotes += n.quotes;
       }
     }
+    // the two tiles are one height, so a label that wraps in one (large text, a narrow phone) does not leave the
+    // other shorter and lower
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: _tile(
-              context,
-              icon: Ti.notebook,
-              big: '$books',
-              label: books == 1
-                  ? context.tr('app.count.book_word.one')
-                  : context.tr('app.count.book_word.other'),
-              small: countWords('quote', bookQuotes),
-              onTap: widget.onOpenLibrary,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _tile(
+                context,
+                icon: Ti.notebook,
+                big: countText(books),
+                label: context.tr(
+                  books == 1
+                      ? 'app.count.book_word.one'
+                      : 'app.count.book_word.other',
+                ),
+                small: countWords('quote', bookQuotes),
+                onTap: widget.onOpenLibrary,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _tile(
-              context,
-              icon: Ti.movie,
-              big: '$titles',
-              label: titles == 1 ? 'title' : 'titles',
-              small: '$screenQuotes ${screenQuotes == 1 ? 'line' : 'lines'}',
-              onTap: widget.onOpenCatalogue,
+            const SizedBox(width: 12),
+            Expanded(
+              child: _tile(
+                context,
+                icon: Ti.movie,
+                big: countText(titles),
+                label: context.tr(
+                  titles == 1
+                      ? 'app.count.title_word.one'
+                      : 'app.count.title_word.other',
+                ),
+                small: countWords('line', screenQuotes),
+                onTap: widget.onOpenCatalogue,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -613,29 +603,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _importsCard(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: SurfaceCard(
-        color: scheme.secondaryContainer,
-        child: ListTile(
-          leading: Icon(Ti.archive, color: scheme.onSecondaryContainer),
-          title: Text(
-            trn('app.dashboard.imports_waiting', _pendingImports),
-            style: TextStyle(color: scheme.onSecondaryContainer),
-          ),
-          trailing: TextButton(
-            onPressed: () async {
-              widget.onOpenImports?.call();
-            },
-            child: Text(context.tr('app.dashboard.review')),
           ),
         ),
       ),
@@ -783,33 +750,62 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Ti.bolt, color: scheme.primary, size: IconSizes.dense),
-            const SizedBox(width: 6),
-            Text(
-              context.tr('app.dashboard.daily_quiz'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-            const Spacer(),
-            if (s != null && s.streak > 0)
-              Chip(
-                visualDensity: VisualDensity.compact,
-                avatar: const Icon(Ti.flame, size: IconSizes.inline),
-                label: Text(
-                  context.tr('app.dashboard.streak_day_streak', {
-                    'streak': s.streak,
-                  }),
-                ),
-              ),
-          ],
+        _partHeading(
+          context,
+          icon: Ti.bolt,
+          title: context.tr('app.dashboard.daily_quiz'),
+          trailing: s != null && s.streak > 0
+              ? Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Ti.flame, size: IconSizes.inline),
+                  label: Text(
+                    context.tr('app.dashboard.streak_day_streak', {
+                      'streak': s.streak,
+                    }),
+                  ),
+                )
+              : null,
         ),
         const SizedBox(height: 10),
         body,
+      ],
+    );
+  }
+
+  /// The heading of one part of the quiz card: its glyph and name, and [trailing] at the far end. When the two do not
+  /// fit on one line (large text, a narrow phone) [trailing] goes to the next line rather than over the card's edge.
+  Widget _partHeading(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: scheme.primary, size: IconSizes.dense),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                title,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ],
+        ),
+        ?trailing,
       ],
     );
   }
@@ -823,38 +819,34 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Ti.barbell, color: scheme.primary, size: IconSizes.dense),
-            const SizedBox(width: 6),
-            Text(
-              context.tr('app.dashboard.practice'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
+        _partHeading(
+          context,
+          icon: Ti.barbell,
+          title: context.tr('app.dashboard.practice'),
+          trailing: Text(
+            context.tr('home.practice.unlimited.label'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
-            const Spacer(),
-            Text(
-              context.tr('home.practice.unlimited.label'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 8),
         Text(
           s != null && s.practiceAnswered > 0
-              ? '${s.practiceGot} of ${s.practiceAnswered} recalled'
+              ? context.tr('app.dashboard.practice_recalled', {
+                  'got': s.practiceGot,
+                  'answered': s.practiceAnswered,
+                })
               : context.tr('app.dashboard.go_through_your_library_as_long'),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 12),
-        Row(
+        // the reset goes under the start when the two do not fit side by side (large text, a narrow phone)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             FilledButton.tonalIcon(
               onPressed: available ? () => _play(QuizMode.practice) : null,
@@ -862,7 +854,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               label: Text(context.tr('home.practice.start.label')),
             ),
             if (s != null && s.practiceAnswered > 0) ...[
-              const SizedBox(width: 8),
               TextButton(
                 onPressed: _resetPractice,
                 child: Text(context.tr('app.dashboard.reset_score')),
@@ -890,10 +881,26 @@ class _DashboardScreenState extends State<DashboardScreen>
     final scheme = theme.colorScheme;
     final st = s.states;
     final parts = <(String, int, Color)>[
-      ('remembered', st.remembered, scheme.primary),
-      ('forgetting', st.forgetting, scheme.tertiary),
-      ('probably forgotten', st.probablyForgotten, scheme.error),
-      ('unseen', st.unseen, scheme.outlineVariant),
+      (
+        context.tr('home.states.help.remembered.label'),
+        st.remembered,
+        scheme.primary,
+      ),
+      (
+        context.tr('home.states.help.forgetting.label'),
+        st.forgetting,
+        scheme.tertiary,
+      ),
+      (
+        context.tr('home.states.help.forgotten.label'),
+        st.probablyForgotten,
+        scheme.error,
+      ),
+      (
+        context.tr('app.dashboard.state_unseen'),
+        st.unseen,
+        scheme.outlineVariant,
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -940,7 +947,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         CircleAvatar(radius: 5, backgroundColor: p.$3),
                         const SizedBox(width: 6),
                         Text(
-                          '${p.$2} ${p.$1}',
+                          '${countText(p.$2)} ${p.$1}',
                           style: theme.textTheme.labelMedium,
                         ),
                       ],
@@ -977,7 +984,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             child: OutlinedButton.icon(
               onPressed: _total == 0 ? null : _shuffle,
               icon: const Icon(Ti.arrowsShuffle),
-              label: Text(shuffled == null ? 'Shuffle' : 'Another one'),
+              label: Text(
+                context.tr(
+                  shuffled == null
+                      ? 'home.shuffle.label'
+                      : 'app.dashboard.another_one',
+                ),
+              ),
             ),
           ),
         ),

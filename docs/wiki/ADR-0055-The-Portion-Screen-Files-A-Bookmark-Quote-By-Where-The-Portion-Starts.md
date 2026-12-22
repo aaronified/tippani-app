@@ -1,6 +1,6 @@
 # ADR-0055: The portion screen files a bookmark quote by where the portion starts
 
-- **Status:** Accepted. Builds the first slice of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md), whose seven answers the owner gave on the "Bookmark Words" mockup. The wiki check will report gaps at ADR-0053 and ADR-0054 until the two open pull requests that hold them are merged; this page is numbered after them on purpose.
+- **Status:** Accepted; its sending to Pending imports is superseded by [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md). Builds the first slice of [ADR-0049](ADR-0049-A-Bookmark-Clip-Gets-Words-Time-And-Chapter-From-The-Selected-Portion.md), whose seven answers the owner gave on the "Bookmark Words" mockup. The wiki check will report gaps at ADR-0053 and ADR-0054 until the two open pull requests that hold them are merged; this page is numbered after them on purpose.
 
 **What was built.**
 
@@ -27,3 +27,7 @@
 - The "Filed under" card and the warning are one card, as in the mockup's first screen, and stay one card when there are sentences.
 
 **Not tested.** Nothing was run on a phone. The Kotlin changes are covered by JVM tests (the row's new fields survive a restart, an old row reads back with no bounds, the runner keeps timed sentences); `ClipFinisher`'s clip start is worked out from the press and the captured lead-in, or from the file window, and is not covered by a test because it needs a device.
+
+## Amendment: following the handles, listening and correcting (11 December 2026)
+
+The screen keeps its controls fixed at the top and scrolls only the sentences, so the words stay in view while a handle is dragged; moving a handle, or pressing its one-second buttons, scrolls the sentence at that time into view. The clip can be heard (`playClip`, the portion or one sentence; the book is paused first), and a sentence is corrected where it stands (`setTranscript`: the new text of each sentence, the engine's times unchanged), because the engine mishears and the reader is the judge. The player's bookmark mark is lit across the whole bookmark (the chosen portion, else the clip, else the second pressed), on the same rule in Dart and in the engine.

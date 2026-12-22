@@ -8,6 +8,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/work_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/tools/koreader_service.dart';
 import 'package:tippani/tools/work_details_source.dart';
 import 'package:tippani/tools/work_edit_service.dart';
 
@@ -41,6 +42,9 @@ class WorkPageRig {
     String cover = '',
     String creator = '',
     Widget Function(Widget page)? around,
+    List<String> features = const [],
+    bool koreader = false,
+    String title = 'Walden',
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -51,7 +55,7 @@ class WorkPageRig {
       SharedPreferences.setMockInitialValues({
         'server_url': 'https://q.example.org',
       });
-      server = FakeServer();
+      server = FakeServer()..features.addAll(features);
       final c = AppController(
         SettingsStore(
           await SharedPreferences.getInstance(),
@@ -61,12 +65,14 @@ class WorkPageRig {
       );
       await c.load();
       if (paired) await c.pair('ABCD2345', 'My phone');
+      // the app asks the server what it can do when it opens; a page that depends on a feature reads that answer
+      if (paired && features.isNotEmpty) await c.refresh();
       return c;
     }))!;
-    server.seed(route, {'title': 'Walden', ...record}, id: serverId);
+    server.seed(route, {'title': title, ...record}, id: serverId);
     final lib = MemoryLibrary();
     final w = await lib.addWork(
-      WorkDraft(title: 'Walden', kind: kind, creator: creator),
+      WorkDraft(title: title, kind: kind, creator: creator),
     );
     if (synced) await lib.setWorkServerId(w.id, serverId);
     if (cover.isNotEmpty) await lib.setWorkCover(w.id, cover);
@@ -75,6 +81,9 @@ class WorkPageRig {
     );
     page = WorkEditScope(service: PairedWorkEdit(controller), child: page);
     page = DetailsScope(source: PairedWorkDetails(controller), child: page);
+    if (koreader) {
+      page = KoreaderScope(service: PairedKoreader(controller), child: page);
+    }
     if (around != null) page = around(page);
     await tester.pumpWidget(page);
     await tester.pumpAndSettle();

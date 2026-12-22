@@ -240,6 +240,80 @@ void main() {
       expect(creditNames('A, B and A'), ['A', 'B']);
     });
 
+    Future<void> openMelville(
+      WidgetTester tester,
+      void Function(Map<String, Object?> d) change,
+    ) async {
+      _tall(tester);
+      final r = (await tester.runAsync(_rig))!;
+      change(r.server.personDetails[3]!);
+      await tester.pumpWidget(
+        _scoped(
+          r,
+          QuoteChipsRow(
+            quote: _quote(),
+            work: _work(WorkKind.book, creator: 'Herman Melville'),
+            onTap: (_) {},
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('Herman Melville'));
+      await tester.pumpAndSettle();
+      await _settle(tester);
+    }
+
+    testWidgets('a person with no quotes is not offered a button that shows '
+        'none', (tester) async {
+      await openMelville(tester, (d) {
+        d['quotes'] = 0;
+        d['shared_lines'] = 0;
+      });
+      expect(find.text('Wrote Moby-Dick.'), findsOneWidget);
+      expect(find.textContaining('Show 0'), findsNothing);
+    });
+
+    testWidgets('a person born before the common era is dated BCE, not with '
+        'a minus sign', (tester) async {
+      await openMelville(tester, (d) {
+        d['born'] = '-428';
+        d['died'] = '-348';
+      });
+      expect(find.text('428 BCE – 348 BCE'), findsOneWidget);
+      // and the Born and Died rows under About say it the same way, not "-428"
+      expect(find.text('428 BCE'), findsOneWidget);
+      expect(find.text('348 BCE'), findsOneWidget);
+      expect(find.text('-428'), findsNothing);
+    });
+
+    testWidgets('at the largest text the name at the top grows no further '
+        'than at 130%, while the line under it still grows', (tester) async {
+      // the name at the top is the one printed straight over its years
+      Size nameOverYears() {
+        final years = tester.getRect(find.text('1819 – 1891'));
+        final above = find
+            .text('Herman Melville')
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)))
+            .where((r) => r.bottom <= years.top + 1)
+            .reduce((a, b) => a.bottom > b.bottom ? a : b);
+        return above.size;
+      }
+
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      await openMelville(tester, (d) {});
+      final name130 = nameOverYears();
+      final years130 = tester.getSize(find.text('1819 – 1891'));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      await tester.pumpAndSettle();
+      expect(nameOverYears().height, name130.height);
+      expect(
+        tester.getSize(find.text('1819 – 1891')).height,
+        greaterThan(years130.height),
+      );
+    });
+
     testWidgets(
       'a pill opens the person\'s page, and its button filters the library',
       (tester) async {
@@ -335,7 +409,7 @@ void main() {
       await tester.tap(find.text('Nobody Known'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('has no page for Nobody Known'),
+        find.text('Nobody Known is not in your library yet.'),
         findsOneWidget,
       );
       expect(find.text('Show their quotes'), findsOneWidget);
@@ -361,7 +435,10 @@ void main() {
       expect(find.text('Choose a portrait'), findsNothing);
       await tester.tap(find.text('Add Nobody Known to your library'));
       await _until(tester, find.text('Choose a portrait'));
-      expect(find.textContaining('has no page for Nobody Known'), findsNothing);
+      expect(
+        find.text('Nobody Known is not in your library yet.'),
+        findsNothing,
+      );
       expect(find.text('Choose a portrait'), findsOneWidget);
       final sent = r.server.personWrites.map((w) => w.$1).toList();
       expect(sent, contains('POST /people/ensure'));

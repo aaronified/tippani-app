@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/library/book_files.dart';
+import 'package:tippani/library/cover_cache.dart';
+import 'package:tippani/library/models.dart';
+import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/download_state.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/screens/downloads_tab.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/downloads_screen.dart';
 import 'package:tippani/screens/listen/listen_format.dart';
@@ -15,6 +25,7 @@ import 'package:tippani/settings/preference_scope.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
+import '../support/text_ink.dart';
 
 Map<String, Object?> dl({
   String id = 'li-1',
@@ -150,6 +161,20 @@ void main() {
       expect(sent['coverUrl'], 'file:///data/li-1/cover.jpg');
     });
 
+    testWidgets('an Arabic book is listed against the right edge', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [
+        {...dl(), 'title': 'ألف ليلة وليلة', 'author': 'مؤلف مجهول'},
+        {...dl(id: 'li-2'), 'title': 'Sapiens'},
+      ]);
+      final english = inkOf(t, paragraphWith('Sapiens'));
+      final arabic = inkOf(t, paragraphWith('ألف ليلة'));
+      final credit = inkOf(t, paragraphWith('مؤلف مجهول'));
+      // both start their own way: the English title on the left of the column, the Arabic one on its right
+      expect(arabic.left, greaterThan(english.right));
+      expect(credit.right, moreOrLessEquals(arabic.right, epsilon: 1));
+    });
+
     testWidgets('a book still coming does not open', (t) async {
       await show(t, DownloadsScreen(kit: kit));
       await pushDownloads(t, [dl(state: 'downloading', done: 5, total: 50)]);
@@ -157,6 +182,160 @@ void main() {
       await t.pump();
       expect(backend.methods, isNot(contains('play')));
     });
+
+    testWidgets(
+      'a book file on the phone is listed with its title, type and size, and can be deleted',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/7').createSync();
+        File('${dir.path}/7/EPUB.epub').writeAsBytesSync(List.filled(2048, 1));
+        final work = Work(
+          id: 7,
+          kind: WorkKind.book,
+          title: 'Dune',
+          creator: '',
+          year: null,
+          language: '',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 7 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: ListenScope(
+                kit: kit,
+                editions: null,
+                bookFiles: files,
+                child: MaterialApp(home: DownloadsScreen(kit: kit)),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await t.pump();
+        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('Dune'), findsOneWidget);
+        expect(find.textContaining('EPUB · '), findsOneWidget);
+        expect(find.text('Downloads (1)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'the Downloads tab lists a book file on the phone too, and is not empty because of it',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_tab_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/9').createSync();
+        File('${dir.path}/9/AZW3.azw3').writeAsBytesSync(List.filled(4096, 1));
+        final work = Work(
+          id: 9,
+          kind: WorkKind.book,
+          title: 'The Rise and Fall',
+          creator: '',
+          year: null,
+          language: '',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 9 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: ListenScope(
+                kit: kit,
+                editions: null,
+                bookFiles: files,
+                child: MaterialApp(home: DownloadsTab(kit: kit)),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await t.pump();
+        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('The Rise and Fall'), findsOneWidget);
+        expect(find.textContaining('AZW3 · '), findsOneWidget);
+        expect(find.textContaining('No books on this phone yet'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a book file on the phone shows the book\'s cover, not a plain glyph',
+      (t) async {
+        final dir = Directory.systemTemp.createTempSync('dl_cover_files');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Directory('${dir.path}/9').createSync();
+        File('${dir.path}/9/EPUB.epub').writeAsBytesSync(List.filled(4096, 1));
+        final pic = File('${dir.path}/cover.png')
+          ..writeAsBytesSync(
+            base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            ),
+          );
+        final work = Work(
+          id: 9,
+          kind: WorkKind.book,
+          title: 'The Rise and Fall',
+          creator: 'Ada Marsh',
+          year: null,
+          language: '',
+          cover: '0123456789abcdef.png',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+        final files = BookFiles(
+          ticket: (_, _) async => null,
+          folder: () async => dir,
+          workOf: (id) async => id == 9 ? work : null,
+        );
+        await t.binding.setSurfaceSize(const Size(800, 2200));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.runAsync(() async {
+          await t.pumpWidget(
+            L10nScope(
+              l10n: L10n(deviceLanguage: 'en'),
+              child: CoverScope(
+                source: _Covers(pic),
+                child: ListenScope(
+                  kit: kit,
+                  editions: null,
+                  bookFiles: files,
+                  child: MaterialApp(home: DownloadsTab(kit: kit)),
+                ),
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        });
+        await t.pump();
+        await t.pump();
+        expect(find.text('The Rise and Fall'), findsOneWidget);
+        expect(find.textContaining('Ada Marsh'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('bookfile-9-EPUB')),
+            matching: find.byType(Image),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('says so when there is nothing', (t) async {
       await show(t, DownloadsScreen(kit: kit));
@@ -214,6 +393,33 @@ void main() {
       // no speed yet: the percentage alone, as before
       await pushDownloads(t, [dl(state: 'downloading', done: 25, total: 100)]);
       expect(find.text('Downloading... 25%'), findsOneWidget);
+    });
+
+    testWidgets('a download still waiting its turn says so, not Downloading '
+        '0%', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'queued', done: 0, total: 0)]);
+      expect(find.text('Waiting to download'), findsOneWidget);
+      expect(find.textContaining('Downloading'), findsNothing);
+    });
+
+    testWidgets('a failed download says why, in the error colour', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl(state: 'failed', error: 'storage', done: 0)]);
+      final words = t.widget<Text>(find.textContaining('Not enough space'));
+      final error = Theme.of(t.element(find.textContaining('Not enough space')))
+          .colorScheme
+          .error;
+      expect(words.style?.color, error);
+    });
+
+    testWidgets('the total stands on its own line above the books', (t) async {
+      await show(t, DownloadsScreen(kit: kit));
+      await pushDownloads(t, [dl()]);
+      expect(
+        t.getRect(find.text('Total on this phone: 9.0 MB')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Sapiens')).top),
+      );
     });
 
     testWidgets('a failed download says why', (t) async {
@@ -286,6 +492,29 @@ void main() {
       expect(backend.methods.last, 'deleteDownload');
     });
 
+    testWidgets('a download that is running or finished is not drawn in the '
+        'danger red: only the question that deletes it is', (t) async {
+      await openBook(t);
+      Color? colourOf(String words) {
+        final text = find.textContaining(words);
+        final button = t.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: text,
+            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          ),
+        );
+        return button.style?.foregroundColor?.resolve({});
+      }
+
+      final red = Theme.of(t.element(find.byType(AbsBookScreen)))
+          .colorScheme
+          .error;
+      await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
+      expect(colourOf('Downloading... 50%'), isNot(red));
+      await pushDownloads(t, [dl()]);
+      expect(colourOf('Downloaded (9.0 MB)'), isNot(red));
+    });
+
     testWidgets('offers the place the server holds when it is well ahead', (
       t,
     ) async {
@@ -339,6 +568,37 @@ void main() {
       expect(kit.prefs.deleteAfterFinishing, isTrue);
     });
 
+    testWidgets('the Android Auto buttons can be chosen, and choosing the '
+        'other side\'s button swaps them', (t) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.carBack, 'back');
+      expect(kit.prefs.carForward, 'bookmark');
+      // Left button: Bookmark. The right one had it, so the two trade places.
+      await t.tap(find.text('Left button'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Bookmark').last);
+      await t.pumpAndSettle();
+      expect(kit.prefs.carBack, 'bookmark');
+      expect(kit.prefs.carForward, 'back');
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['carBack'], 'bookmark');
+      expect(sent['carForward'], 'back');
+    });
+
+    testWidgets('the Android Auto seek bar can follow the whole book', (
+      t,
+    ) async {
+      await show(t, ListenSettingsScreen(kit: kit));
+      expect(kit.prefs.carSeek, 'chapter');
+      await t.tap(find.text('Seek bar'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Whole book').last);
+      await t.pumpAndSettle();
+      expect(kit.prefs.carSeek, 'book');
+      final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
+      expect(sent['carSeek'], 'book');
+    });
+
     test('sizes read as people read them', () {
       expect(bytesLabel(512), '512 B');
       expect(bytesLabel(2048), '2.0 KB');
@@ -347,4 +607,16 @@ void main() {
       expect(bytesLabel(150 * 1024 * 1024), '150 MB');
     });
   });
+}
+
+class _Covers extends CoverSource {
+  _Covers(this.file);
+  final File file;
+  @override
+  Future<File?> fileFor(String name) async => file;
+  @override
+  Future<File?> tileFor(String name, int pixels) async => file;
+  @override
+  Future<String?> upload(Work work, Uint8List bytes, String fileName) async =>
+      null;
 }

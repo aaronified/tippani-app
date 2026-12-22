@@ -120,10 +120,52 @@ void main() {
       expect(items.single, isA<WorkStack>());
     });
 
+    test('a show\'s episodes always stack, whatever their titles', () {
+      final pilot = _w('Pilot', series: 'Friends #1', kind: WorkKind.show);
+      final next = _w(
+        'The One After',
+        series: 'Friends #2',
+        kind: WorkKind.show,
+      );
+      final s = stackWorks([next, alone, pilot]).first as WorkStack;
+      expect(s.name, 'Friends');
+      expect(s.kind, WorkKind.show);
+      expect(s.episodes, isTrue);
+      expect([for (final w in s.works) w.title], ['Pilot', 'The One After']);
+    });
+
+    test('a book and a show of one name are two piles', () {
+      final items = stackWorks([
+        _w('Part 1', series: 'Dune #1'),
+        _w('Part 2', series: 'Dune #2'),
+        _w('Episode 1', series: 'Dune #1', kind: WorkKind.show),
+        _w('Episode 2', series: 'Dune #2', kind: WorkKind.show),
+      ]);
+      expect(
+        [for (final i in items) (i as WorkStack).kind],
+        [WorkKind.book, WorkKind.show],
+      );
+    });
+
+    test('in title order a pile stands under its show\'s name', () {
+      final items = byShelfTitle(
+        stackWorks([
+          _w('Alien', kind: WorkKind.film),
+          _w('Episode 1', series: 'The Show #1', kind: WorkKind.show),
+          _w('Episode 2', series: 'The Show #2', kind: WorkKind.show),
+          _w('Zodiac', kind: WorkKind.film),
+        ]),
+      );
+      expect(_shape(items), ['Alien', '[The Show:2]', 'Zodiac']);
+    });
+
     test('films and games are never piled', () {
       final f1 = _w('Alien', series: 'Alien #1', kind: WorkKind.film);
       final f2 = _w('Aliens', series: 'Alien #2', kind: WorkKind.film);
       expect(_shape(stackWorks([f1, f2], series: true)), ['Alien', 'Aliens']);
+      final g1 = _w('Halo', series: 'Halo #1', kind: WorkKind.game);
+      final g2 = _w('Halo 2', series: 'Halo #2', kind: WorkKind.game);
+      expect(_shape(stackWorks([g1, g2], series: true)), ['Halo', 'Halo 2']);
     });
 
     test('the makers on a pile are named once each', () {

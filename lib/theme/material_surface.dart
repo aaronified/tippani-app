@@ -6,8 +6,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../account/preferences.dart';
+import 'elevation.dart';
 import 'materials.dart';
 import '../screens/server_link.dart' show ServerLinkIcon;
+import 'top_bar.dart';
+
+export 'top_bar.dart';
 
 /// The decoded tiles, each once for the life of the app. A tile is 60 KB or so and the same few are laid on every screen.
 class TileCache {
@@ -360,40 +364,15 @@ class MaterialPainter extends CustomPainter {
       );
       return;
     }
-    // Fitted to the card by its middle: the corners are drawn as composed, so the rounding meets the card's edge
-    // exactly, and only the rows between them are pressed together (by a few percent at most).
-    final scale = w / size.width;
-    final top = math.max(radius.topLeft.y, radius.topRight.y) * scale;
-    final bottom = math.max(radius.bottomLeft.y, radius.bottomRight.y) * scale;
-    final side = math.max(
-      math.max(radius.topLeft.x, radius.bottomLeft.x),
-      math.max(radius.topRight.x, radius.bottomRight.x),
-    );
-    final centre = Rect.fromLTRB(
-      math.min(side * scale + 1, w / 2 - 1).clamp(0, w / 2),
-      top.ceilToDouble() + 1,
-      math.max(w - side * scale - 1, w / 2 + 1).clamp(w / 2, w.toDouble()),
-      tall - bottom.ceilToDouble() - 1,
-    );
-    if (centre.height <= 0 || top + bottom + 2 >= h || centre.width <= 0) {
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, w.toDouble(), tall.toDouble()),
-        Offset.zero & size,
-        _imagePaint,
-      );
-      return;
-    }
-    canvas
-      ..save()
-      ..scale(1 / scale, size.height / h);
-    canvas.drawImageNine(
+    // Pressed to the card as a whole, by a few percent at most. It was once cut in nine so the corners stayed as
+    // composed; the cuts showed as lines across the card, and a smear at its sides, wherever the picture was also
+    // scaled up for a screen denser than the 3x it is composed at.
+    canvas.drawImageRect(
       image,
-      centre,
-      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Rect.fromLTWH(0, 0, w.toDouble(), tall.toDouble()),
+      Offset.zero & size,
       _imagePaint,
     );
-    canvas.restore();
   }
 
   /// The height, in device pixels, a surface [h] tall is composed at: [h] itself up to 96, and above that the next of a
@@ -638,7 +617,11 @@ MaterialLook materialLookOf(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<LookScope>()?.look ??
     MaterialLook.fromPrefs(PrefsScope.of(context));
 
-/// The top bar: the app's own [AppBar] drawn on the "shell" material. Takes the few arguments the app's bars use.
+/// The top bar: the app's own [AppBar], floating over the page (ADR-0119) as ONE surface (ADR-0121). It has no
+/// background: the way back, the title, the actions and a tab row under them are rows of one [TopBarUnit], and a
+/// [TopEdgeShadow] falls from the top of the screen over what the page scrolls under it. The page runs under it when
+/// its [Scaffold] sets `extendBodyBehindAppBar` and builds its body in an [UnderTheBar]. Takes the few arguments the
+/// app's bars use.
 class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ShellAppBar({
     super.key,
@@ -651,6 +634,8 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   final Widget? title;
   final List<Widget>? actions;
+
+  /// Under the title, inside the same surface: a [TabBar], or a search and tabs. It draws no surface of its own.
   final PreferredSizeWidget? bottom;
   final Widget? leading;
   final double? titleSpacing;
@@ -661,27 +646,201 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = materialLookOf(context);
-    final scheme = Theme.of(context).colorScheme;
-    final flat = !look.drawn('shell');
-    return AppBar(
-      title: title,
-      actions: [const ServerLinkIcon(), ...?actions],
-      bottom: bottom,
-      leading: leading,
-      titleSpacing: titleSpacing,
-      // A plain bar keeps the theme's own colour; a textured one is transparent over its own surface.
-      backgroundColor: flat ? null : Colors.transparent,
-      flexibleSpace: flat
-          ? null
-          : RepaintBoundary(
-              child: MaterialSurface(
-                slot: 'shell',
-                color: scheme.surfaceContainer,
-                look: look,
-                child: const SizedBox.expand(),
+    final b = bottom;
+    final bar = AppBar(
+      automaticallyImplyLeading: false,
+      // the whole top is the title's slot: one surface, the page's width less its margin
+      titleSpacing: 0,
+      toolbarHeight: preferredSize.height,
+      title: SizedBox(
+        width: double.infinity,
+        height: preferredSize.height,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: TopBarUnit(
+            children: [
+              ShellBarRow(
+                leading: leading,
+                title: title,
+                actions: actions,
+                titleSpacing: titleSpacing,
+              ),
+              // as tall as it says it is, as an AppBar holds its bottom
+              if (b != null) SizedBox(height: b.preferredSize.height, child: b),
+            ],
+          ),
+        ),
+      ),
+      backgroundColor: Colors.transparent,
+      // the surface's shadow falls past the foot of the bar; a bar clips its contents to itself by default
+      clipBehavior: Clip.none,
+    );
+    final reach =
+        MediaQuery.paddingOf(context).top +
+        preferredSize.height +
+        Elevation.topEdgeReach;
+    // under a bar that already shades the top of the screen it casts none
+    if (PageHead.shaded(context)) return bar;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: reach,
+          child: const TopEdgeShadow(),
+        ),
+        bar,
+      ],
+    );
+  }
+}
+
+/// A bar's own row: the way back (or [leading]), the title, and the actions with the server's link among them. The top
+/// row of a [ShellAppBar], and of any top that is a bar with more under it (a shelf on its own, with its search), so a
+/// bar looks and behaves the same wherever it is drawn.
+class ShellBarRow extends StatelessWidget {
+  const ShellBarRow({
+    super.key,
+    this.leading,
+    this.title,
+    this.actions,
+    this.titleSpacing,
+  });
+
+  final Widget? leading;
+  final Widget? title;
+  final List<Widget>? actions;
+  final double? titleSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    final back = route?.impliesAppBarDismissal ?? false;
+    final lead =
+        leading ??
+        (!back
+            ? null
+            : route is PageRoute && route.fullscreenDialog
+            ? const CloseButton()
+            : const BackButton());
+    final t = title;
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      // as tall as a round button at least; the bar's own type, wherever the row is drawn
+      constraints: const BoxConstraints(minHeight: 48),
+      child: DefaultTextStyle.merge(
+        style:
+            theme.appBarTheme.titleTextStyle ??
+            theme.textTheme.titleLarge?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+        child: Row(
+          children: [
+            ?lead,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: titleSpacing ?? (lead == null ? 20 : 4),
+                  end: 4,
+                ),
+                child: t == null
+                    ? const SizedBox.shrink()
+                    : Semantics(
+                        header: true,
+                        child: ConstrainedBox(
+                          // short enough to leave the surface's edges clear; a long name goes to two smaller lines
+                          constraints: const BoxConstraints(
+                            maxHeight: kToolbarHeight - 8,
+                          ),
+                          child: Align(
+                            widthFactor: 1,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: t is Text && t.data != null
+                                ? BarTitle(t.data!, style: t.style)
+                                : _FitTheBar(child: t),
+                          ),
+                        ),
+                      ),
               ),
             ),
+            const ServerLinkIcon(),
+            ...?actions,
+            // a word at the end (Save, Done) clear of the surface's round end
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A title built of more than one line (a name over its subline) as tall as it needs at the reader's text size, and
+/// drawn a little smaller only where that is taller than the bar: at 150% text the second line was cut through the
+/// middle. The width stays the bar's, so each line still wraps or ends where it would; only the height is fitted, as
+/// [BarTitle] fits a long name.
+class _FitTheBar extends StatelessWidget {
+  const _FitTheBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => !box.hasBoundedWidth
+        ? child
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(width: box.maxWidth, child: child),
+          ),
+  );
+}
+
+/// A bar's title that is a name rather than a word: drawn in the bar's own type while it fits on the line, and in a
+/// smaller type on two lines when it does not, so a long work or board keeps most of its name in the bar instead of
+/// fourteen letters and an ellipsis.
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        TextPainter laid(TextStyle s, int lines) => TextPainter(
+          text: TextSpan(text: text, style: s),
+          maxLines: lines,
+          textDirection: dir,
+          textScaler: scaler,
+        )..layout(maxWidth: box.maxWidth);
+
+        final one = laid(base, 1);
+        final fits = !one.didExceedMaxLines;
+        one.dispose();
+        if (fits) return Text(text, style: style);
+        final small = base
+            .merge(Theme.of(context).textTheme.titleMedium)
+            .copyWith(height: 1.2, fontWeight: base.fontWeight);
+        // two lines while the bar is tall enough for them at the reader's text size, else one
+        final two = laid(small, 2);
+        final lines = !box.maxHeight.isFinite || two.height <= box.maxHeight
+            ? 2
+            : 1;
+        two.dispose();
+        return Text(
+          text,
+          style: small,
+          maxLines: lines,
+          softWrap: true,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
     );
   }
 }
@@ -709,38 +868,49 @@ class SurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = materialLookOf(context);
-    if (!look.drawn('card')) {
-      return Card(
-        color: color,
-        margin: margin,
-        clipBehavior: clipBehavior,
-        shape: shape,
-        child: child,
-      );
-    }
     final theme = Theme.of(context);
     final border = shape ?? theme.cardTheme.shape;
     final radius = border is RoundedRectangleBorder
         ? border.borderRadius.resolve(Directionality.of(context))
         : BorderRadius.circular(20);
-    final base =
-        color ?? theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow;
-    final surface = MaterialSurface(
-      slot: 'card',
-      color: base,
-      look: look,
-      borderRadius: radius,
-      child: Card(
-        color: Colors.transparent,
+    // The shadow is cast here, the same for a plain card and a textured one (ADR-0118); the [Card] inside is flat, or a
+    // textured card would cast its shadow over its own grain.
+    final Widget surface;
+    if (!look.drawn('card')) {
+      surface = Card(
+        color: color,
+        elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: clipBehavior,
         shape: shape,
         child: child,
-      ),
+      );
+    } else {
+      final base =
+          color ??
+          theme.cardTheme.color ??
+          theme.colorScheme.surfaceContainerLow;
+      surface = MaterialSurface(
+        slot: 'card',
+        color: base,
+        look: look,
+        borderRadius: radius,
+        child: Card(
+          color: Colors.transparent,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          clipBehavior: clipBehavior,
+          shape: shape,
+          child: child,
+        ),
+      );
+    }
+    final raised = Raised(
+      shape: border ?? RoundedRectangleBorder(borderRadius: radius),
+      child: surface,
     );
-    final m = margin ?? theme.cardTheme.margin;
-    return m == null || m == EdgeInsets.zero
-        ? surface
-        : Padding(padding: m, child: surface);
+    // Card's own default where the theme names none, so a card under a bare theme keeps the room it had
+    final m = margin ?? theme.cardTheme.margin ?? const EdgeInsets.all(4);
+    return m == EdgeInsets.zero ? raised : Padding(padding: m, child: raised);
   }
 }

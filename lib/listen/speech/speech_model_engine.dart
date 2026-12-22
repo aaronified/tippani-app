@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show Listenable;
 
+import 'speech_model_files.dart';
+
 /// Where Tippani's own speech model stands on this phone.
 enum SpeechModelState { notDownloaded, downloading, ready, unavailable }
 
@@ -60,7 +62,7 @@ class UnavailableSpeechModelEngine implements SpeechModelEngine {
 
 /// Why the model is not on the phone, in the cases the Speech check screen says in words.
 enum SpeechModelIssue {
-  /// The server does not have the speech model routes (it is older than `speechModelsServerVersion`).
+  /// The server does not have the speech model routes (it is older than `ServerFeature.speechModels.since`).
   serverTooOld,
 
   /// The server did not answer.
@@ -88,12 +90,46 @@ enum SpeechModelIssue {
   failed,
 }
 
+/// One model the reader can choose: what the server lists, plus what is on the phone.
+class SpeechModelOption {
+  const SpeechModelOption({
+    required this.id,
+    required this.sizeBytes,
+    required this.language,
+    required this.installed,
+    required this.features,
+    this.updateBytes = 0,
+  });
+
+  final String id;
+
+  /// The download size: the server's figure, else the planned one, else 0 when nothing says.
+  final int sizeBytes;
+
+  /// The language the server lists for it (`en`), or empty.
+  final String language;
+  final bool installed;
+
+  /// From the files the folder holds when [installed], else from the files the server lists.
+  final SpeechModelFeatures features;
+
+  /// More than 0 when the model is on the phone but the server now lists files it lacks (it was fetched before the
+  /// voice models were added): the bytes an update fetches. Nothing already there is fetched again.
+  final int updateBytes;
+
+  bool get needsUpdate => installed && updateBytes > 0;
+}
+
 /// The engine of a build that can download the model: a state, a choice of model, and the download, cancel and remove
 /// that go with it. It outlives the screen, so a download carries on when the screen is left.
 abstract class SpeechModelController extends SpeechModelEngine
     implements Listenable {
-  /// The id of the chosen model (`whisper-tiny.en-int8`, the default, or `whisper-base.en-int8`).
+  /// The id of the chosen model: any model the server lists. `whisper-tiny.en-int8` is the default.
   String get chosenId;
+
+  /// Every model the reader can choose, in the server's order; the two English models while the server has not
+  /// answered, so a phone that is offline still shows what it has.
+  List<SpeechModelOption> get options;
 
   /// Why the chosen model is not on the phone, or null.
   SpeechModelIssue? get issue;
@@ -115,6 +151,9 @@ abstract class SpeechModelController extends SpeechModelEngine
 
   /// Chooses a model. A model already on the phone becomes the one the clip pipeline uses.
   Future<void> choose(String id);
+
+  /// Chooses [id] and fetches only the files it lacks (the voice models, for a model downloaded before they were added).
+  Future<void> update(String id);
 
   /// Starts the download of the chosen model (or checks again when the server could not give it). Returns at once when
   /// one is already running; the work goes on after the screen is left.

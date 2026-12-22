@@ -114,62 +114,68 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
   Widget build(BuildContext context) {
     final quotes = _quotes;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(widget.title)),
-      body: quotes == null
-          ? const Center(child: CircularProgressIndicator())
-          : quotes.isEmpty
-          ? EmptyState(
-              icon: Ti.quote,
-              title: context.tr('app.filtered_quotes.no_quotes_here'),
-              hint: context.tr(
-                'app.filtered_quotes.nothing_on_this_phone_matches',
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 24),
-              itemCount: quotes.length + (quotes.length < _total ? 1 : 0),
-              itemBuilder: (context, i) {
-                if (quotes.length < _total && i >= quotes.length - 20) {
-                  _readMore();
-                }
-                if (i >= quotes.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final q = quotes[i];
-                return QuoteTile(
-                  quote: q,
-                  work: _works[q.workId],
-                  onChip: (_) {},
-                  onFavourite: () async {
-                    await widget.store.setFavorite(q.id, !q.favorite);
-                    await _load();
-                  },
-                  menu: QuoteMenu(
-                    store: widget.store,
+      body: UnderTheBar(
+        builder: (context) => quotes == null
+            ? const Center(child: CircularProgressIndicator())
+            : quotes.isEmpty
+            ? EmptyState(
+                icon: Ti.quote,
+                title: context.tr('app.filtered_quotes.no_quotes_here'),
+                hint: context.tr(
+                  'app.filtered_quotes.nothing_on_this_phone_matches',
+                ),
+              )
+            : ListView.builder(
+                padding: PageHead.under(
+                  context,
+                  const EdgeInsets.only(top: 8, bottom: 24),
+                ),
+                itemCount: quotes.length + (quotes.length < _total ? 1 : 0),
+                itemBuilder: (context, i) {
+                  if (quotes.length < _total && i >= quotes.length - 20) {
+                    _readMore();
+                  }
+                  if (i >= quotes.length) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final q = quotes[i];
+                  return QuoteTile(
                     quote: q,
                     work: _works[q.workId],
-                    picker: widget.picker,
-                    anthologies: widget.anthologies,
-                    onChanged: _load,
-                  ),
-                  onTap: () async {
-                    await showDetailSheet<Object?>(
-                      context,
-                      (_) => QuoteScreen(
-                        store: widget.store,
-                        quoteId: q.id,
-                        picker: widget.picker,
-                        anthologies: widget.anthologies,
-                      ),
-                    );
-                    await _load();
-                  },
-                );
-              },
-            ),
+                    onChip: (_) {},
+                    onFavourite: () async {
+                      await widget.store.setFavorite(q.id, !q.favorite);
+                      await _load();
+                    },
+                    menu: QuoteMenu(
+                      store: widget.store,
+                      quote: q,
+                      work: _works[q.workId],
+                      picker: widget.picker,
+                      anthologies: widget.anthologies,
+                      onChanged: _load,
+                    ),
+                    onTap: () async {
+                      await showDetailSheet<Object?>(
+                        context,
+                        (_) => QuoteScreen(
+                          store: widget.store,
+                          quoteId: q.id,
+                          picker: widget.picker,
+                          anthologies: widget.anthologies,
+                        ),
+                      );
+                      await _load();
+                    },
+                  );
+                },
+              ),
+      ),
     );
   }
 }

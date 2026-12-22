@@ -1,4 +1,5 @@
 import '../listen/mirror/edition_store.dart';
+import '../listen/portion/quote_audio.dart' show QuoteAudio;
 import '../sync/fingerprint.dart' show realmOfKind;
 import 'kind_fields.dart';
 import 'library_store.dart';
@@ -20,6 +21,7 @@ extension QuoteAsDraft on Quote {
     String? location,
     int? workId,
     KindFields? kindFields,
+    QuoteAudio? audio,
   }) => QuoteDraft(
     text: text ?? this.text,
     workId: workId ?? this.workId,
@@ -35,7 +37,7 @@ extension QuoteAsDraft on Quote {
     source: source,
     tags: tags ?? this.tags,
     boardId: boardId,
-    audio: audio,
+    audio: audio ?? this.audio,
     kindFields: kindFields ?? this.kindFields,
   );
 }
@@ -48,12 +50,15 @@ extension WorkAsDraft on Work {
     String? creator,
     String? language,
     int? year,
+    bool? yearCirca,
     bool clearYear = false,
   }) => WorkDraft(
     title: title ?? this.title,
     kind: kind ?? this.kind,
     creator: creator ?? this.creator,
     year: clearYear ? null : (year ?? this.year),
+    // a year that is gone has nothing to be a guess about
+    yearCirca: clearYear ? false : (yearCirca ?? this.yearCirca),
     language: language ?? this.language,
   );
 }
@@ -202,18 +207,18 @@ class BulkOps {
       final same = switch (field) {
         WorkField.creator => w.creator == v,
         WorkField.language => w.language == v,
-        WorkField.year => w.year == year,
+        // A year typed here is the whole statement of it, so it is exact: a work that had the same number as a
+        // guess changes too (ADR-0116, where the year and its circa are one edit). The sheet has no Circa switch.
+        WorkField.year => w.year == year && !w.yearCirca,
       };
       if (same) continue;
       await store.updateWork(w.id, switch (field) {
         WorkField.creator => w.toDraft(creator: v),
         WorkField.language => w.toDraft(language: v),
-        WorkField.year => WorkDraft(
-          title: w.title,
-          kind: w.kind,
-          creator: w.creator,
+        WorkField.year => w.toDraft(
           year: year,
-          language: w.language,
+          yearCirca: false,
+          clearYear: year == null,
         ),
       });
       n++;
@@ -294,9 +299,7 @@ class BulkOps {
     return BulkResult(
       merged,
       skipped: left,
-      note: left > 0
-          ? 'Only works of the same kind are merged (books with books, films and shows together).'
-          : '',
+      note: left > 0 ? tx('app.bulk_ops.same_kind_only') : '',
     );
   });
 }

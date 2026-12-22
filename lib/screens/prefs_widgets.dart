@@ -18,6 +18,13 @@ Future<void> savePrefs(BuildContext context, Map<String, Object?> patch) async {
   }
 }
 
+/// The style a setting's name is drawn in, wherever it stands: a row's title, or the name above a slider, so the two
+/// do not read as two kinds of thing on one card (F-048).
+TextStyle? settingTitleStyle(BuildContext context) =>
+    ListTileTheme.of(context).titleTextStyle ??
+    Theme.of(context).listTileTheme.titleTextStyle ??
+    Theme.of(context).textTheme.titleMedium;
+
 /// A titled group of settings in a rounded card, the way Settings draws its own.
 class PrefGroup extends StatelessWidget {
   const PrefGroup({super.key, this.title, this.footer, required this.children});
@@ -48,7 +55,11 @@ class PrefGroup extends StatelessWidget {
           SurfaceCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             clipBehavior: Clip.antiAlias,
-            child: Column(children: children),
+            // every row starts at the card's edge, a row that is not a list tile too
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
           ),
           if (footer != null)
             Padding(
@@ -177,12 +188,7 @@ class StepTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ),
+              Expanded(child: Text(title, style: settingTitleStyle(context))),
               Text(
                 '${steps[i]}%',
                 style: Theme.of(context).textTheme.labelLarge,
@@ -233,10 +239,16 @@ class PrefPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
     appBar: ShellAppBar(title: Text(title)),
-    body: ListView(
-      padding: const EdgeInsets.only(top: 4, bottom: 32),
-      children: children,
+    body: UnderTheBar(
+      builder: (context) => ListView(
+        padding: PageHead.under(
+          context,
+          const EdgeInsets.only(top: 4, bottom: 32),
+        ),
+        children: children,
+      ),
     ),
   );
 }

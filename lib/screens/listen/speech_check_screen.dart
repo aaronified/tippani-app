@@ -6,7 +6,9 @@ import '../../listen/listen_kit.dart';
 import '../../listen/speech/speech_check.dart';
 import '../../listen/speech/speech_model_engine.dart';
 import '../../theme/material_surface.dart';
+import '../../theme/tabler.dart';
 import 'listen_format.dart';
+import '../../api/server_standing.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -134,25 +136,28 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.speech.title'))),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([widget.kit.prefs, ?_models]),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              context.tr('app.speech.intro'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 12),
-            _phoneCard(context),
-            const SizedBox(height: 12),
-            _ownCard(context),
-            const SizedBox(height: 12),
-            _onlineCard(context),
-            const SizedBox(height: 16),
-            _willUse(context),
-          ],
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: Listenable.merge([widget.kit.prefs, ?_models]),
+          builder: (context, _) => ListView(
+            padding: PageHead.under(context, const EdgeInsets.all(16)),
+            children: [
+              Text(
+                context.tr('app.speech.intro'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              _phoneCard(context),
+              const SizedBox(height: 12),
+              _ownCard(context),
+              const SizedBox(height: 12),
+              _onlineCard(context),
+              const SizedBox(height: 16),
+              _willUse(context),
+            ],
+          ),
         ),
       ),
     );
@@ -365,7 +370,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       testLabel: context.tr(
         shown == null ? 'app.speech.btn_test' : 'app.speech.btn_test_again',
       ),
-      onTest: () => _test(SpeechRoute.own),
+      onTest: unavailable ? null : () => _test(SpeechRoute.own),
     );
   }
 
@@ -380,21 +385,12 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        SegmentedButton<String>(
-          key: const ValueKey('speech-model-choice'),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: whisperTinyId,
-              label: Text(context.tr('app.speech.model_small')),
-            ),
-            ButtonSegment(
-              value: whisperBaseId,
-              label: Text(context.tr('app.speech.model_big')),
-            ),
-          ],
-          selected: {models.chosenId},
-          onSelectionChanged: (v) => models.choose(v.first),
+        for (final o in models.options) _modelRow(context, models, o),
+        Text(
+          context.tr('app.speech.model_chips_note'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         Text(
           context.tr('app.speech.model_choice_note'),
@@ -426,13 +422,115 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     );
   }
 
+  String _modelName(BuildContext context, String id) => switch (id) {
+    whisperTinyId => context.tr('app.speech.model_small'),
+    whisperBaseId => context.tr('app.speech.model_big'),
+    'whisper-tiny-attention-int8' => context.tr('app.speech.model_small_timed'),
+    'whisper-base-attention-int8' => context.tr('app.speech.model_big_timed'),
+    _ => id,
+  };
+
+  /// One model the server lists: its name, its languages and size from the list, and, once it is on the phone, what its
+  /// files give (the chips) or that it needs an update.
+  Widget _modelRow(
+    BuildContext context,
+    SpeechModelController models,
+    SpeechModelOption o,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final chosen = o.id == models.chosenId;
+    final languages = o.features.multilingual
+        ? context.tr('app.speech.lang_many')
+        : o.language == 'en' || o.language.isEmpty
+        ? context.tr('app.speech.lang_en')
+        : context.tr('app.speech.lang_code', {'code': o.language}).trim();
+    final detail = [languages, if (o.sizeBytes > 0) bytesLabel(o.sizeBytes)];
+    return Semantics(
+      selected: chosen,
+      button: true,
+      child: InkWell(
+        key: ValueKey('speech-model-${o.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => models.choose(o.id),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Icon(
+                chosen ? Ti.circleCheck : Ti.circle,
+                color: chosen ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(_modelName(context, o.id)),
+                    Text(
+                      detail.join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (o.installed)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (o.features.wordTimes)
+                            Chip(
+                              key: ValueKey('speech-chip-times-${o.id}'),
+                              label: Text(
+                                context.tr('app.speech.chip_word_times'),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          if (o.features.speakers)
+                            Chip(
+                              key: ValueKey('speech-chip-speakers-${o.id}'),
+                              label: Text(
+                                context.tr('app.speech.chip_speakers'),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    if (o.needsUpdate) ...[
+                      Text(
+                        context.tr('app.speech.update_needed', {
+                          'size': bytesLabel(o.updateBytes),
+                        }),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FilledButton.tonal(
+                          key: ValueKey('speech-update-${o.id}'),
+                          onPressed: () => models.update(o.id),
+                          child: Text(context.tr('app.speech.btn_update')),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// What stops the model being on the phone, in plain words; null when nothing does.
   String? _issueWords(BuildContext context, SpeechModelController m) {
     final detail = m.issueDetail ?? '';
     return switch (m.issue) {
       null => null,
       SpeechModelIssue.serverTooOld => context.tr('app.speech.issue_too_old', {
-        'version': speechModelsServerVersion,
+        'version': ServerFeature.speechModels.since,
       }),
       SpeechModelIssue.unreachable => context.tr(
         'app.speech.issue_unreachable',
@@ -598,7 +696,7 @@ class _RouteCard extends StatelessWidget {
     required this.lines,
     required this.result,
     required this.testLabel,
-    required this.onTest,
+    this.onTest,
     this.fixLabel,
     this.onFix,
     this.body,
@@ -611,7 +709,10 @@ class _RouteCard extends StatelessWidget {
   final List<String> lines;
   final Widget? result;
   final String testLabel;
-  final VoidCallback onTest;
+
+  /// Null where the test cannot run at all (a version with no model of its own): the button is drawn greyed, so a
+  /// row that says it is not here yet does not offer to try it.
+  final VoidCallback? onTest;
   final String? fixLabel;
   final VoidCallback? onFix;
 

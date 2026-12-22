@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
+import '../text/soft_breaks.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -19,14 +24,17 @@ class AdminUsersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.admin_users.users'))),
-      body: Loader<List<AdminUser>>(
-        load: service.users,
-        builder: (context, users, reload) => _Users(
-          service: service,
-          users: users,
-          reload: reload,
-          myName: myName,
+      body: UnderTheBar(
+        builder: (context) => Loader<List<AdminUser>>(
+          load: service.users,
+          builder: (context, users, reload) => _Users(
+            service: service,
+            users: users,
+            reload: reload,
+            myName: myName,
+          ),
         ),
       ),
     );
@@ -68,7 +76,7 @@ class _Users extends StatelessWidget {
         context.mounted) {
       say(
         context,
-        '${name.trim()} is added. They choose their own password when they first sign in.',
+        context.tr('app.admin_users.is_added', {'name': name.trim()}),
       );
       await reload();
     }
@@ -87,7 +95,9 @@ class _Users extends StatelessWidget {
             }),
       body: make
           ? context.tr('app.admin_users.an_admin_can_see_every_job')
-          : '${u.username} will no longer be able to change the server.',
+          : context.tr('app.admin_users.no_longer_admin', {
+              'username': u.username,
+            }),
       yes: make
           ? context.tr('account.users.make-admin')
           : context.tr('account.users.step-down'),
@@ -120,9 +130,18 @@ class _Users extends StatelessWidget {
     return Stack(
       children: [
         RefreshIndicator(
+          edgeOffset: PageHead.bar(context),
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: PageHead.under(
+              context,
+              EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                PageFoot.of(context, withButton: true),
+              ),
+            ),
             children: [
               for (final u in users)
                 Padding(
@@ -135,14 +154,19 @@ class _Users extends StatelessWidget {
                             : scheme.secondaryContainer,
                         child: Text(u.username.characters.first.toUpperCase()),
                       ),
-                      title: Text(u.username),
-                      subtitle: Text(
-                        [
-                          if (u.isAdmin) 'Admin',
-                          if (u.username == myName) 'You',
-                          if (u.createdAt.isNotEmpty) 'Joined ${u.createdAt}',
-                        ].join(' · '),
-                      ),
+                      title: BreakableText(u.username),
+                      // A user with nothing to say under the name has no second line, so the name sits in the
+                      // middle of the row rather than over an empty one (F-063).
+                      subtitle: switch ([
+                        if (u.isAdmin) context.tr('app.admin_users.admin'),
+                        if (u.username == myName)
+                          context.tr('app.admin_users.you'),
+                        if (humanStamp(u.createdAt) case final day?)
+                          context.tr('app.admin_users.joined', {'date': day}),
+                      ]) {
+                        [] => null,
+                        final facts => Text(facts.join(' · ')),
+                      },
                       // The server's own rules: only an admin can step themselves down, and an admin is removed only
                       // after they have. So another admin has nothing to offer here.
                       trailing: u.isAdmin && u.username != myName
@@ -187,8 +211,9 @@ class _Users extends StatelessWidget {
         ),
         Positioned(
           right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
+          // above the phone's gesture bar, as a Scaffold places its own button
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: FloatingButton(
             heroTag: 'add-user',
             onPressed: () => _add(context),
             icon: const Icon(Ti.userPlus),

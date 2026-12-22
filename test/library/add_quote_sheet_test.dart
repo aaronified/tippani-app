@@ -50,7 +50,7 @@ void main() {
       'A line from a film, show or game',
       'A quote from anywhere',
       'Scan a page',
-      'Speak it',
+      'Speak a quote',
       'Import a file',
     ]) {
       expect(find.text(t), findsOneWidget, reason: t);

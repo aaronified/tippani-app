@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -17,6 +19,7 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/page_foot.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -377,7 +380,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
       _say(
         n == 0
             ? context.tr('app.boards.those_proverbs_are_already_there')
-            : 'Added $n ${n == 1 ? 'proverb' : 'proverbs'} on the server. Syncing now.',
+            : trn('app.boards.proverbs_added', n),
       );
       await widget.auto?.syncNow();
       await _load();
@@ -525,42 +528,57 @@ class _BoardsScreenState extends State<BoardsScreen> {
     final boards = _boards;
     final canOrder = _service != null && (boards?.length ?? 0) > 1;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('tour.step.boards.name'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         onPressed: () => _edit(),
         icon: const Icon(Ti.plus),
         label: Text(context.tr('quotes.board.new.label')),
       ),
-      body: boards == null
-          ? const Center(child: CircularProgressIndicator())
-          : boards.isEmpty
-          ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  context.tr('app.boards.no_boards_yet_a_board_is'),
-                  textAlign: TextAlign.center,
+      body: UnderTheBar(
+        builder: (context) => boards == null
+            ? const Center(child: CircularProgressIndicator())
+            : boards.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    context.tr('app.boards.no_boards_yet_a_board_is'),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
+              )
+            : canOrder
+            ? ReorderableListView.builder(
+                padding: PageHead.under(
+                  context,
+                  EdgeInsets.only(
+                    top: 8,
+                    bottom: PageFoot.of(context, withButton: true),
+                  ),
+                ),
+                itemCount: boards.length,
+                onReorderItem: (from, to) {
+                  final all = [...boards];
+                  all.insert(to, all.removeAt(from));
+                  _place(all);
+                },
+                itemBuilder: (context, i) => _card(context, boards, i),
+              )
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  EdgeInsets.only(
+                    top: 8,
+                    bottom: PageFoot.of(context, withButton: true),
+                  ),
+                ),
+                children: [
+                  for (var i = 0; i < boards.length; i++)
+                    _card(context, boards, i),
+                ],
               ),
-            )
-          : canOrder
-          ? ReorderableListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 88),
-              itemCount: boards.length,
-              onReorderItem: (from, to) {
-                final all = [...boards];
-                all.insert(to, all.removeAt(from));
-                _place(all);
-              },
-              itemBuilder: (context, i) => _card(context, boards, i),
-            )
-          : ListView(
-              padding: const EdgeInsets.only(top: 8, bottom: 88),
-              children: [
-                for (var i = 0; i < boards.length; i++)
-                  _card(context, boards, i),
-              ],
-            ),
+      ),
     );
   }
 }

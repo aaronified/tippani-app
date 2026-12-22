@@ -5,13 +5,15 @@ import '../app_controller.dart';
 import '../harness/harness.dart';
 import '../l10n/l10n.dart';
 import 'account_screen.dart';
-import 'materials_screen.dart';
+import 'dictionaries_screen.dart';
+import 'saved_words_screen.dart';
 import 'prefs_screens.dart';
 import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 
 /// The Settings entries for the account's own preferences: who you are, the language, how text and quotes are
-/// set, colours, sections, the daily review and the context around a quote.
+/// set, the quote colours, sections, the daily review and the context around a quote. Materials are under Look, with the
+/// app's colours: they are how the app looks, not how it reads (F-050).
 class PrefsEntries extends StatelessWidget {
   const PrefsEntries({
     super.key,
@@ -48,6 +50,7 @@ class PrefsEntries extends StatelessWidget {
                     'app.prefs.picture_password_notifications_widget_key',
                   ),
                 ),
+                trailing: const Icon(Ti.chevronRight),
                 onTap: () => _open(
                   context,
                   AccountScreen(account: account, photos: null),
@@ -75,22 +78,33 @@ class PrefsEntries extends StatelessWidget {
               subtitle: Text(
                 context.tr('app.prefs.sizes_line_height_typeface_names_in'),
               ),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => _open(context, const ReadingScreen()),
             ),
             ListTile(
-              leading: const Icon(Ti.palette),
+              key: const ValueKey('open-dictionaries'),
+              leading: const Icon(Ti.book),
+              title: Text(context.tr('app.dictionaries.title')),
+              subtitle: Text(context.tr('app.dictionaries.sub')),
+              trailing: const Icon(Ti.chevronRight),
+              onTap: () => _open(context, const DictionariesScreen()),
+            ),
+            ListTile(
+              key: const ValueKey('open-saved-words'),
+              leading: const Icon(Ti.star),
+              title: Text(context.tr('app.saved_words.title')),
+              subtitle: Text(context.tr('app.saved_words.sub')),
+              trailing: const Icon(Ti.chevronRight),
+              onTap: () => _open(context, const SavedWordsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Ti.category),
               title: Text(context.tr('metadata.categories.colours.title')),
               subtitle: Text(
                 context.tr('app.prefs.names_shades_and_which_are_offered'),
               ),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => _open(context, const ColoursScreen()),
-            ),
-            ListTile(
-              key: const ValueKey('open-materials'),
-              leading: const Icon(Ti.layoutBoard),
-              title: Text(context.tr('app.materials.title')),
-              subtitle: Text(context.tr('app.materials.sub')),
-              onTap: () => _open(context, const MaterialsScreen()),
             ),
             ListTile(
               leading: const Icon(Ti.carouselHorizontal),
@@ -98,6 +112,7 @@ class PrefsEntries extends StatelessWidget {
               subtitle: Text(
                 context.tr('app.prefs.what_shows_at_the_bottom_and'),
               ),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => _open(context, const SectionsScreen()),
             ),
             ListTile(
@@ -106,6 +121,7 @@ class PrefsEntries extends StatelessWidget {
               subtitle: Text(
                 context.tr('app.prefs.cards_a_day_difficulty_and_schedule'),
               ),
+              trailing: const Icon(Ti.chevronRight),
               onTap: () => _open(context, const ReviewPrefsScreen()),
             ),
             if (rules != null && paired)
@@ -115,6 +131,7 @@ class PrefsEntries extends StatelessWidget {
                 subtitle: Text(
                   context.tr('app.prefs.how_much_of_the_source_shows'),
                 ),
+                trailing: const Icon(Ti.chevronRight),
                 onTap: () => _open(context, ContextRulesScreen(rules: rules)),
               ),
           ],

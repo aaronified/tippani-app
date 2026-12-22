@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../l10n/l10n.dart';
 import 'tour_store.dart';
+import '../theme/elevation.dart';
 
 /// One stop of the tour: a sentence about one real control.
 class TourStep {
@@ -358,7 +359,8 @@ class _Card extends StatelessWidget {
     return Material(
       key: const ValueKey('tour-card'),
       color: scheme.surfaceContainerHigh,
-      elevation: 6,
+      elevation: Elevation.of(context, Lift.overlay),
+      shadowColor: Elevation.shadowOf(context),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
@@ -397,10 +399,14 @@ class _Card extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               runSpacing: 4,
               children: [
-                TextButton(
-                  onPressed: onSkip,
-                  child: Text(context.tr('app.tour.skip')),
-                ),
+                // on the last stop Done ends it, so a Skip beside it would be a second way to say the same thing
+                if (last)
+                  const SizedBox.shrink()
+                else
+                  TextButton(
+                    onPressed: onSkip,
+                    child: Text(context.tr('app.tour.skip')),
+                  ),
                 Wrap(
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,

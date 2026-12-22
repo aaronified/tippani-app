@@ -5,7 +5,6 @@ import '../../theme/danger.dart';
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
-import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import '../../listen/portion/portion.dart';
 import 'bookmark_portion_screen.dart';
@@ -37,10 +36,11 @@ String bookmarkErrorToken(String? code) => switch (code) {
   _ => 'app.listen.bm_error',
 };
 
-/// Server tab > Audiobookshelf > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what
-/// is left to do for each. A transcript is text of a book, so each has Delete clip and words.
-class BookmarksScreen extends StatelessWidget {
-  const BookmarksScreen({super.key, required this.kit});
+/// Import and checks > Bookmarks: every audiobook bookmark made on this phone with its clip and words, and what is
+/// left to do for each. A transcript is text of a book, so each has Delete clip and words. It is a body, not a screen:
+/// the tab holds it, and Settings > Audiobooks and voice > Bookmarks opens that tab, so there is one list and two doors.
+class BookmarksList extends StatelessWidget {
+  const BookmarksList({super.key, required this.kit});
 
   final ListenKit kit;
 
@@ -72,97 +72,92 @@ class BookmarksScreen extends StatelessWidget {
       listenable: kit.player,
       builder: (context, _) {
         final list = kit.player.bookmarks;
-        return Scaffold(
-          appBar: ShellAppBar(
-            title: Text(
-              context.tr('app.listen.bookmarks_count', {'n': list.length}),
-            ),
-          ),
-          body: list.isEmpty
-              ? Center(
-                  child: Padding(
+        return list.isEmpty
+            ? ListView(
+                children: [
+                  Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       context.tr('app.listen.bm_none'),
                       textAlign: TextAlign.center,
                     ),
                   ),
-                )
-              : ListView(
-                  children: [
-                    for (final b in list)
-                      ListTile(
-                        onTap: b.canChoosePortion
-                            ? () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => BookmarkPortionScreen(
-                                    kit: kit,
-                                    uuid: b.uuid,
-                                  ),
-                                ),
-                              )
-                            : null,
-                        leading: const Icon(Ti.bookmark),
-                        title: Text(
-                          b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${clock(b.position)}'
-                              '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
-                            ),
-                            Text(context.tr(bookmarkStageToken(b.stage))),
-                            if (b.canChoosePortion)
-                              Text(
-                                b.portionStart != null && b.portionEnd != null
-                                    ? context.tr('app.listen.portion_row', {
-                                        'range': portionRange(
-                                          Portion(
-                                            b.portionStart!,
-                                            b.portionEnd!,
-                                          ),
-                                          clock,
-                                        ),
-                                      })
-                                    : context.tr('app.listen.portion_choose'),
-                              ),
-                            if (b.hasWords)
-                              Text(
-                                b.transcript,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            if (b.transcribeError != null && b.waitingForWords)
-                              Text(
-                                context.tr(
-                                  bookmarkErrorToken(b.transcribeError),
-                                ),
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
+                ],
+              )
+            : ListView(
+                children: [
+                  for (final b in list)
+                    ListTile(
+                      onTap: b.canChoosePortion || b.hasWords
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BookmarkPortionScreen(
+                                  kit: kit,
+                                  uuid: b.uuid,
                                 ),
                               ),
-                          ],
-                        ),
-                        isThreeLine: true,
-                        trailing: b.hasClip || b.hasWords
-                            ? IconButton(
-                                tooltip: context.tr('app.listen.bm_delete'),
-                                icon: Icon(
-                                  Ti.trash,
-                                  color: dangerColor(context),
-                                ),
-                                onPressed: () => _delete(context, b),
-                              )
-                            : null,
+                            )
+                          : null,
+                      leading: const Icon(Ti.bookmark),
+                      title: Text(
+                        b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
-                ),
-        );
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${clock(b.position)}'
+                            '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
+                          ),
+                          Text(context.tr(bookmarkStageToken(b.stage))),
+                          if (b.canChoosePortion)
+                            Text(
+                              b.portionStart != null && b.portionEnd != null
+                                  ? context.tr('app.listen.portion_row', {
+                                      'range': portionRange(
+                                        Portion(b.portionStart!, b.portionEnd!),
+                                        clock,
+                                      ),
+                                    })
+                                  : context.tr('app.listen.portion_choose'),
+                              // The row opens the portion screen; the line saying so is drawn as the press it is,
+                              // not as one more line of status (F-032).
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                            ),
+                          if (b.hasWords)
+                            Text(
+                              b.transcript,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          if (b.transcribeError != null && b.waitingForWords)
+                            Text(
+                              context.tr(bookmarkErrorToken(b.transcribeError)),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+                      isThreeLine: true,
+                      // Every row can be deleted, the one still recording too: the phone stops the recording and
+                      // drops the row, so a bookmark that will never be wanted is not left waiting (F-032).
+                      trailing: IconButton(
+                        tooltip: context.tr('app.listen.bm_delete'),
+                        icon: Icon(Ti.trash, color: dangerColor(context)),
+                        onPressed: () => _delete(context, b),
+                      ),
+                    ),
+                ],
+              );
       },
     );
   }

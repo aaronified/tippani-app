@@ -2,8 +2,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+
+import '../library/series_put.dart';
+import '../library/book_files.dart';
+import '../dictionary/dictionary_service.dart';
+import '../dictionary/pack_downloads.dart';
+import '../dictionary/saved_words.dart';
+import '../dictionary/wiki_lookup.dart';
 
 import '../admin/admin_service.dart';
 import '../listen/abs/abs_account.dart';
@@ -30,6 +38,10 @@ import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../metadata/metadata_service.dart';
+import '../koreader/koreader_folder.dart';
+import '../koreader/koreader_folder_sync.dart';
+import '../koreader/koreader_opener.dart';
+import '../tools/koreader_service.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../tools/cover_search.dart';
@@ -146,6 +158,9 @@ class Harness {
     this.peopleService,
     this.coverSearch,
     this.metadata,
+    this.koreader,
+    this.koreaderOpener,
+    this.koreaderSync,
     this.sources,
     this.sourcePicker = const SystemSourcePicker(),
     this.peopleConsole,
@@ -154,6 +169,7 @@ class Harness {
     this.quiz,
     this.details,
     this.workEdit,
+    this.bookFiles,
     this.contexts,
     this.anthologies,
     this.tools,
@@ -252,6 +268,16 @@ class Harness {
   /// about something else.
   final MetadataService? metadata;
 
+  /// The reader's KOReader devices: the plugin's setup and each device's shelf (ADR-0098). Null in a test about
+  /// something else.
+  final KoreaderService? koreader;
+
+  /// Hands a downloaded book to KOReader (ADR-0099); null in a test about something else, and then no button is drawn.
+  final KoreaderOpener? koreaderOpener;
+
+  /// Reads the sidecars the KOReader plugin leaves in a local folder; null in a test about something else.
+  final KoreaderFolderSync? koreaderSync;
+
   /// The source files (ebooks, subtitles) works' quotes were found in, on the paired server. Null in a test about
   /// something else.
   final SourcesService? sources;
@@ -274,6 +300,9 @@ class Harness {
 
   /// Writes a work's cast (and its details, cover) through to the paired server. Null in a test about something else.
   final WorkEditService? workEdit;
+
+  /// A book's files on this phone and their downloads from Grimmory (ADR-0968); null in a test about something else.
+  final BookFiles? bookFiles;
 
   /// Fetches the stored context of a quote from the paired server. Null in a test about something else.
   final QuoteContextSource? contexts;
@@ -335,14 +364,28 @@ class Harness {
     ]);
     // set once the bookmark pipeline exists; the sync's after-list runs it when the server answers again
     Future<Object?> Function()? retryBookmarkMoves;
+    // the changes made with no server, kept to be sent: built first, because the sync and the work page ask it whether a
+    // rating of the reader's is still on its way before they take the server's (ADR-0075)
+    final writes = OfflineWrites(controller, settings, log: appLog);
+    bool ratingWaiting(int serverId) =>
+        writes.hasPending('/books/$serverId/ratings');
     final push = library == null
         ? null
         : PushSync(library, controller, log: appLog);
     final pull = library == null
         ? null
-        : PullSync(library, controller, log: appLog, waiting: audioWaiting);
+        : PullSync(
+            library,
+            controller,
+            log: appLog,
+            waiting: audioWaiting,
+            ratingWaiting: ratingWaiting,
+          );
     final covers = CoverCache(controller);
-    final workDetails = PairedWorkDetails(controller);
+    final workDetails = PairedWorkDetails(
+      controller,
+      ratingWaiting: ratingWaiting,
+    );
     // covers the server could not serve are not asked for again until the app is next opened
     final missedCovers = <String>{};
     // pictures kept for the last account are not shown to the next
@@ -368,7 +411,6 @@ class Harness {
       keepPicture: covers.keepLocal,
       discardPicture: covers.discard,
     );
-    final writes = OfflineWrites(controller, settings, log: appLog);
     final contextStore = FileContextStore(
       () async => Directory(
         '${(await getApplicationSupportDirectory()).path}/contexts',
@@ -391,12 +433,19 @@ class Harness {
               anthologies.flush,
               writes.flush,
               () async => retryBookmarkMoves?.call(),
+              () => flushPendingSeries(
+                library!,
+                PairedWorkEdit(controller, writes: writes),
+              ),
               () => keepContexts(library!, contexts),
               () => keepWorkExtras(
                 library!,
                 covers,
                 workDetails,
                 missed: missedCovers,
+                // the reader's setting: everything at once, or a few dozen a sync
+                limit: settings.keepAllOffline ? 1 << 30 : 60,
+                originals: settings.keepAllOffline,
               ),
             ],
           );
@@ -441,20 +490,27 @@ class Harness {
             keepPicture: covers.keepLocal,
           );
     final importService = PairedImportService(controller);
+    final bookFiles = BookFiles(
+      ticket: (sid, format) async => GrimmoryFileTicket.fromJson(
+        await controller.withClient<Object?>(
+          (c) => c.getJsonLive(
+            '/books/$sid/grimmory-file?format=${Uri.encodeQueryComponent(format)}',
+          ),
+        ),
+      ),
+      folder: () async => Directory(
+        '${(await getApplicationSupportDirectory()).path}/book_files',
+      ),
+      workOf: library == null ? null : (id) => library.work(id),
+    );
     final bookmarkPipeline = BookmarkPipeline(
       player: player,
-      imports: importService,
+      library: library,
       absClient: abs.client,
-      capabilities: () => controller.check?.capabilities,
-      waiting: audioWaiting,
       moves: moveQueue,
-      workOf: library == null || editions == null
+      workIdOf: editions == null
           ? null
-          : (itemId) async {
-              final e = await editions.byRemote('abs', itemId);
-              final w = e == null ? null : await library.work(e.workId);
-              return w == null ? null : (title: w.title, author: w.creator);
-            },
+          : (itemId) async => (await editions.byRemote('abs', itemId))?.workId,
     );
     retryBookmarkMoves = bookmarkPipeline.retryMoves;
     final speechModels = SpeechModelManager(
@@ -492,6 +548,21 @@ class Harness {
     controller.preferences.addListener(follow);
     follow();
     player.refresh();
+    // the dictionary and the words the reader kept from it (ADR-0094)
+    DictionaryService.instance = DictionaryService(
+      downloads: PackDownloads(
+        folder: () async => Directory(
+          '${(await getApplicationSupportDirectory()).path}/dictionaries',
+        ),
+      ),
+    );
+    SavedWords.instance = SavedWords(
+      remote: () => ServerSavedWords(controller.authedClient),
+      file: () async => File(
+        '${(await getApplicationSupportDirectory()).path}/saved_words.json',
+      ),
+    );
+    WikiLookup.instance = WikiLookup(controller.authedClient);
     return Harness(
       abs: abs,
       listen: ListenKit(
@@ -544,12 +615,22 @@ class Harness {
       peopleService: PairedPeopleService(controller),
       coverSearch: PairedCoverSearch(controller),
       metadata: PairedMetadataService(controller),
+      koreader: PairedKoreader(controller),
+      koreaderOpener: ChannelKoreaderOpener(SharedPreferences.getInstance),
+      koreaderSync: KoreaderFolderSync(
+        folder: ChannelKoreaderFolder(SharedPreferences.getInstance),
+        prefs: SharedPreferences.getInstance,
+        files: bookFiles.listAll,
+        library: library,
+        imports: importService,
+      ),
       sources: PairedSourcesService(controller),
       peopleConsole: PairedPeopleConsole(controller),
       admin: PairedAdminService(controller),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
-      workEdit: PairedWorkEdit(controller),
+      workEdit: PairedWorkEdit(controller, writes: writes),
+      bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
@@ -583,6 +664,9 @@ class Harness {
     PeopleService? peopleService,
     CoverSearch? coverSearch,
     MetadataService? metadata,
+    KoreaderService? koreader,
+    KoreaderOpener? koreaderOpener,
+    KoreaderFolderSync? koreaderSync,
     SourcesService? sources,
     SourcePicker? sourcePicker,
     PeopleConsole? peopleConsole,
@@ -591,6 +675,7 @@ class Harness {
     QuizService? quiz,
     WorkDetailsSource? details,
     WorkEditService? workEdit,
+    BookFiles? bookFiles,
     QuoteContextSource? contexts,
     AnthologyService? anthologies,
     ServerTools? tools,
@@ -651,6 +736,9 @@ class Harness {
       peopleService: peopleService,
       coverSearch: coverSearch,
       metadata: metadata,
+      koreader: koreader,
+      koreaderOpener: koreaderOpener,
+      koreaderSync: koreaderSync,
       sources: sources,
       sourcePicker: sourcePicker ?? const SystemSourcePicker(),
       peopleConsole: peopleConsole,
@@ -659,6 +747,7 @@ class Harness {
       quiz: quiz,
       details: details,
       workEdit: workEdit,
+      bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
       tools: tools,

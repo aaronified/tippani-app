@@ -31,59 +31,67 @@ class ChangelogScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.changelog.what_s_new'))),
-      body: FutureBuilder<List<ChangelogEntry>>(
-        future: harness.changelog(),
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final entries = snap.data!;
-          if (entries.isEmpty) {
-            return Center(
-              child: Text(
-                context.tr('app.changelog.no_changelog_is_bundled_with_this'),
-              ),
-            );
-          }
-          return ListView(
-            children: [
-              for (final e in entries)
-                ExpansionTile(
-                  trailing: const Icon(Ti.chevronDown),
-                  initiallyExpanded: e.version == appVersion,
-                  title: Text(e.isUnreleased ? 'Unreleased' : e.version),
-                  subtitle: e.date == null ? null : Text(e.date!),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  children: [ChangelogBody(entry: e)],
+      body: UnderTheBar(
+        builder: (context) => FutureBuilder<List<ChangelogEntry>>(
+          future: harness.changelog(),
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final entries = snap.data!;
+            if (entries.isEmpty) {
+              return Center(
+                child: Text(
+                  context.tr('app.changelog.no_changelog_is_bundled_with_this'),
                 ),
-              ListTile(
-                leading: const Icon(Ti.externalLink),
-                title: Text(
-                  context.tr('app.changelog.full_changelog_on_github'),
-                ),
-                subtitle: Text(
-                  context.tr('app.changelog.every_change_in_full'),
-                ),
-                onTap: () async {
-                  final ok = await openLink(Uri.parse(changelogUrl));
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          context.tr(
-                            'app.changelog.the_link_could_not_be_opened',
+              );
+            }
+            return ListView(
+              padding: PageHead.under(context),
+              children: [
+                for (final e in entries)
+                  ExpansionTile(
+                    trailing: const Icon(Ti.chevronDown),
+                    initiallyExpanded: e.version == appVersion,
+                    title: Text(
+                      e.isUnreleased
+                          ? context.tr('app.changelog.unreleased')
+                          : e.version,
+                    ),
+                    subtitle: e.date == null ? null : Text(e.date!),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [ChangelogBody(entry: e)],
+                  ),
+                ListTile(
+                  leading: const Icon(Ti.externalLink),
+                  title: Text(
+                    context.tr('app.changelog.full_changelog_on_github'),
+                  ),
+                  subtitle: Text(
+                    context.tr('app.changelog.every_change_in_full'),
+                  ),
+                  onTap: () async {
+                    final ok = await openLink(Uri.parse(changelogUrl));
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.tr(
+                              'app.changelog.the_link_could_not_be_opened',
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }
-                },
-              ),
-            ],
-          );
-        },
+                      );
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

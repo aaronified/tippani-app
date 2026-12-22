@@ -1,16 +1,20 @@
+import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/imports/import_service.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/dashboard_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/fake_checks.dart';
 import '../support/fake_quiz.dart';
@@ -130,6 +134,100 @@ void main() {
       // favourites: four, then the rest on request
       expect(find.text('FAVOURITES'), findsOneWidget);
       expect(find.text('View more (2)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'at 150% text on a phone the quiz card keeps inside the screen: the streak and Reset score move down a line',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = await _controller();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 2400),
+            textScaler: TextScaler.linear(1.5),
+          ),
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(
+                store: MemoryLibrary(),
+                quiz: FakeQuiz(
+                  scoresValue: const QuizScores(
+                    streak: 9999,
+                    remaining: 5,
+                    quota: 8,
+                    practiceAnswered: 123456,
+                    practiceGot: 1,
+                  ),
+                ),
+                controller: controller,
+                picker: _Picker(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final screen = tester.getRect(find.byType(DashboardScreen));
+      for (final words in [
+        '9,999-day streak',
+        'Reset score',
+        'Start practice',
+      ]) {
+        final r = tester.getRect(find.text(words));
+        expect(r.right, lessThanOrEqualTo(screen.right), reason: words);
+      }
+    },
+  );
+
+  testWidgets(
+    'the books tile and the films tile are one height, even when one label wraps',
+    (tester) async {
+      tester.view.physicalSize = const Size(600, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final lib = MemoryLibrary();
+      final walden = await lib.addWork(const WorkDraft(title: 'Walden'));
+      await lib.addWork(const WorkDraft(title: 'Emma'));
+      for (var i = 0; i < 100; i++) {
+        await lib.addQuote(QuoteDraft(text: 'Line $i', workId: walden.id));
+      }
+      final film = await lib.addWork(
+        const WorkDraft(title: 'Casablanca', kind: WorkKind.film),
+      );
+      await lib.addQuote(QuoteDraft(text: 'Play it', workId: film.id));
+      final controller = await _controller();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DashboardScreen(
+              store: lib,
+              quiz: FakeQuiz(),
+              controller: controller,
+              picker: _Picker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Rect tile(String label) => tester.getRect(
+        find
+            .ancestor(of: find.text(label), matching: find.byType(InkWell))
+            .first,
+      );
+      final books = tile('books · 100 quotes');
+      final films = tile('title · 1 line');
+      expect(
+        tester.getSize(find.text('books · 100 quotes')).height,
+        greaterThan(tester.getSize(find.text('title · 1 line')).height),
+        reason: 'the books label is the one that wraps',
+      );
+      expect(books.top, films.top);
+      expect(books.height, films.height);
     },
   );
 
@@ -268,6 +366,127 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('imported quote'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Home writes a big count with a thousands comma, the same way on every line',
+    (tester) async {
+      _tall(tester);
+      final controller = await _controller();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DashboardScreen(
+              store: MemoryLibrary(),
+              quiz: FakeQuiz(
+                scoresValue: const QuizScores(
+                  streak: 9999,
+                  remaining: 1234,
+                  quota: 8,
+                  practiceAnswered: 123456,
+                  practiceGot: 1,
+                ),
+              ),
+              controller: controller,
+              picker: _Picker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('9,999-day streak'), findsOneWidget);
+      expect(find.text('1,234 cards due today'), findsOneWidget);
+      expect(find.text('1 of 123,456 recalled'), findsOneWidget);
+    },
+  );
+
+  testWidgets('on a phone Home\'s search box shows its hint whole', (
+    tester,
+  ) async {
+    // measured in the app's own face: the test font draws every letter a full em wide, which no phone does
+    await tester.runAsync(() async {
+      final data = ByteData.sublistView(
+        File('assets/fonts/Inter.ttf').readAsBytesSync(),
+      );
+      await (FontLoader(uiFont)..addFont(Future.value(data))).load();
+    });
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await _controller();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D)),
+        ),
+        home: Scaffold(
+          body: DashboardScreen(
+            store: MemoryLibrary(),
+            quiz: FakeQuiz(),
+            controller: controller,
+            picker: _Picker(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final hint = find.text('Search words and names');
+    expect(hint, findsOneWidget);
+    final p = tester.renderObject<RenderParagraph>(hint);
+    expect(p.didExceedMaxLines, isFalse, reason: 'the hint was cut');
+    expect(
+      p.size.width,
+      greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity)),
+    );
+  });
+
+  testWidgets(
+    'in Bengali, Home\'s date, greeting, line of the day and tiles are Bengali',
+    (tester) async {
+      _tall(tester);
+      // the bundled Bengali is read from the assets, which is real input and output
+      final bn = (await tester.runAsync(() async {
+        final l = L10n(deviceLanguage: 'bn')..use('bn');
+        await l.loaded;
+        return l;
+      }))!;
+      Tr.current = bn;
+      addTearDown(() => Tr.current = null);
+      final lib = MemoryLibrary(clock: () => DateTime(2026, 12, 18, 14));
+      final film = await lib.addWork(
+        const WorkDraft(title: 'Casablanca', kind: WorkKind.film),
+      );
+      await lib.addQuote(
+        QuoteDraft(text: 'Here is looking at you', workId: film.id),
+      );
+      final controller = await _controller();
+      await tester.pumpWidget(
+        L10nScope(
+          l10n: bn,
+          child: MaterialApp(
+            home: Scaffold(
+              body: DashboardScreen(
+                store: lib,
+                quiz: FakeQuiz(),
+                controller: controller,
+                picker: _Picker(),
+                clock: () => DateTime(2026, 12, 18, 14),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('শুক্রবার, 18 ডিসেম্বর'), findsOneWidget);
+      expect(find.text('শুভ অপরাহ্ন'), findsOneWidget);
+      expect(find.textContaining('Friday'), findsNothing);
+      expect(find.textContaining('Good afternoon'), findsNothing);
+      // the line of the day is one of the Bengali ones, whichever day it is
+      final epigraph = epigraphFor(DateTime(2026, 12, 18));
+      expect(epigraph, isNot(matches(RegExp('[A-Za-z]'))));
+      expect(find.text(epigraph), findsOneWidget);
+      expect(find.text('টাইটেল · 1টা সংলাপ'), findsOneWidget);
     },
   );
 }

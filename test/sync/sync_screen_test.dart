@@ -108,8 +108,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsGroup(tester, 'Sync and devices');
+      await openSettingsGroup(tester, 'Servers and sync');
     }
+
+    testWidgets(
+      'the keep-everything switch is on, and turning it off is kept',
+      (tester) async {
+        await open(tester);
+        final tile = find.byKey(const ValueKey('keep-all-offline'));
+        expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('keep_all_offline'), isFalse);
+      },
+    );
 
     testWidgets('an unpaired phone is not offered the push', (tester) async {
       await open(tester, pair: false);

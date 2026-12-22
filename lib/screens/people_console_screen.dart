@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/floating_button.dart';
+
 import '../detail/detail_frame.dart';
 
 import '../theme/danger.dart';
@@ -15,6 +17,9 @@ import 'person_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
+import '../text/text_direction.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -323,11 +328,14 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                   child: Icon(Ti.check, color: scheme.onPrimary),
                 )
               : _face(image, name),
-          title: Text(name),
+          title: LibraryText(name),
           subtitle: Text(
             [
               if (sub.isNotEmpty) sub,
-              if (spellings.isNotEmpty) 'also ${spellings.take(3).join(', ')}',
+              if (spellings.isNotEmpty)
+                context.tr('app.people_console.also', {
+                  'names': spellings.take(3).join(', '),
+                }),
             ].join('\n'),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -375,14 +383,16 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     );
   }
 
-  Widget _filters(List<Widget> extra) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Row(
-      children: [
-        for (final w in extra)
-          Padding(padding: const EdgeInsets.only(right: 8), child: w),
-      ],
+  Widget _filters(List<Widget> extra) => EdgeFade(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          for (final w in extra)
+            Padding(padding: const EdgeInsets.only(right: 8), child: w),
+        ],
+      ),
     ),
   );
 
@@ -512,7 +522,9 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.only(bottom: 96),
+                    padding: EdgeInsets.only(
+                      bottom: PageFoot.of(context, withButton: _picked.isEmpty),
+                    ),
                     children: [
                       for (final c in shown)
                         _row(
@@ -540,7 +552,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'actor' => context.tr('stats.breakdown.actors.label'),
     'director' => context.tr('stats.breakdown.directors.label'),
     'speaker' => context.tr('stats.breakdown.speakers.label'),
-    'creator' => 'Creators',
+    'creator' => context.tr('app.people_console.creators'),
     _ => k.isEmpty ? k : '${k[0].toUpperCase()}${k.substring(1)}',
   };
 
@@ -601,20 +613,22 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48 + 56),
+          // the search, its room, and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                 child: SearchBar(
                   hintText: context.tr(
                     'app.people_console.search_names_and_spellings',
                   ),
                   leading: const Icon(Ti.search),
-                  elevation: const WidgetStatePropertyAll(0),
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
+              // the tabs under the search, on the bar's one surface (ADR-0121)
               TabBar(
                 controller: _tabs,
                 tabs: [
@@ -639,7 +653,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
         ),
       ),
       floatingActionButton: _onCharacters && !selecting
-          ? FloatingActionButton.extended(
+          ? FloatingButton(
               heroTag: 'add-character',
               onPressed: _addCharacter,
               icon: const Icon(Ti.plus),

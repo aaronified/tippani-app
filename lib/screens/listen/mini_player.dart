@@ -11,6 +11,7 @@ import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
 import '../../theme/icon_sizes.dart';
+import '../../theme/elevation.dart';
 
 /// The bar above the tabs while a book is loaded, laid out and sized as the Audiobookshelf app's minimised player in
 /// its black theme: a 120-high block with the cover, the title ("title | chapter", scrolling when it is long) and the
@@ -20,6 +21,10 @@ class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, required this.kit});
 
   final ListenKit kit;
+
+  /// The strip above the card that holds the close button, which sits across the card's top edge. It is part of the
+  /// widget's height, so a page that ends above the player ends above this strip too.
+  static const double closeRise = 18;
 
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
@@ -116,21 +121,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
             child: SizedBox(width: 42, height: 48, child: Center(child: icon)),
           ),
         );
-        return GestureDetector(
+        final card = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => openPlayer(context, kit),
           // a card that floats over the page: a little see-through, softened behind, with a deep shadow
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(_radius),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  offset: Offset(0, 6),
-                  blurRadius: 20,
-                  spreadRadius: 1,
-                ),
-              ],
+              boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(_radius),
@@ -189,7 +187,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       SizedBox(
-                                        height: 13.6 * 1.5,
+                                        height:
+                                            MediaQuery.textScalerOf(context)
+                                                .scale(13.6) *
+                                            1.5,
                                         child: AbsMarquee(
                                           text: title,
                                           center: false,
@@ -291,6 +292,50 @@ class _MiniPlayerState extends State<MiniPlayer> {
             ),
           ),
         );
+        final surface = light ? _surfaceLight : _surfaceDark;
+        return Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: MiniPlayer.closeRise),
+              child: card,
+            ),
+            Positioned(
+              top: 0,
+              right: 6,
+              width: 44,
+              height: 40,
+              child: Semantics(
+                button: true,
+                label: context.tr('app.listen.close_player'),
+                excludeSemantics: true,
+                child: Tooltip(
+                  message: context.tr('app.listen.close_player'),
+                  child: GestureDetector(
+                    key: const ValueKey('mini-close'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: kit.player.close,
+                    // a small round button across the card's corner; the hit area is the whole 44 by 40
+                    child: Align(
+                      alignment: const Alignment(0, -0.8),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: surface,
+                          border: Border.all(
+                            color: ink.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Icon(Ti.x, size: IconSizes.inline, color: ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
       },
     );
   }
@@ -347,8 +392,10 @@ class JumpIcon extends StatelessWidget {
             Padding(
               // the arrowhead takes the top of the ring, so the number sits a little low
               padding: EdgeInsets.only(top: size * 0.08),
+              // the number is part of the drawing: it keeps to the ring whatever the reader's text size
               child: Text(
                 '$seconds',
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: color,
                   fontSize: size * 0.34,

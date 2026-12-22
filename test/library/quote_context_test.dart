@@ -469,7 +469,7 @@ void main() {
       source.next = null;
       await openViewer(tester);
       expect(
-        find.textContaining('has no context for this quote'),
+        find.textContaining('No file on the server holds this quote'),
         findsOneWidget,
       );
     });

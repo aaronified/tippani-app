@@ -4,6 +4,8 @@ import '../api/api_client.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Settings > Server > Translation (ADR-0068): the admin's switch for the server's on-demand translation engine. Off
 /// until switched on, and it cannot be switched on where no engine is installed.
@@ -60,41 +62,42 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final revision = widget.controller.check?.capabilities?.apiRevision ?? 0;
-    final tooOld = revision < translateAdminRevision;
+    final tooOld = !ServerFeature.translation.on(
+      widget.controller.check?.capabilities,
+    );
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.translate_admin.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_loading)
-            const LinearProgressIndicator()
-          else if (tooOld)
-            Text(context.tr('app.translate_admin.too_old'))
-          else if (_failed)
-            Text(context.tr('app.translate_admin.failed'))
-          else ...[
-            SwitchListTile(
-              key: const ValueKey('translate-switch'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.tr('app.translate_admin.switch')),
-              value: _enabled,
-              onChanged: _installed && !_saving ? _set : null,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.tr(
-                _installed
-                    ? 'app.translate_admin.explain'
-                    : 'app.translate_admin.not_installed',
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_loading)
+              const LinearProgressIndicator()
+            else if (tooOld)
+              Text(serverNeedsWords(ServerFeature.translation))
+            else if (_failed)
+              Text(context.tr('app.translate_admin.failed'))
+            else ...[
+              SwitchListTile(
+                key: const ValueKey('translate-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.tr('app.translate_admin.switch')),
+                value: _enabled,
+                onChanged: _installed && !_saving ? _set : null,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                context.tr(
+                  _installed
+                      ? 'app.translate_admin.explain'
+                      : 'app.translate_admin.not_installed',
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
-
-/// The first server revision with the translation routes.
-const int translateAdminRevision = 19;

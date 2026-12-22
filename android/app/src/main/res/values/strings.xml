@@ -27,6 +27,7 @@
     <string name="listen_abs_unreachable">Your Tippani server can\'t reach Audiobookshelf</string>
     <string name="listen_offline_hint">Showing what is on this phone</string>
     <string name="listen_nothing_downloaded">Nothing downloaded</string>
+    <string name="listen_loading">Loading…</string>
     <string name="listen_unreachable_hint">Check the phone\'s connection</string>
     <plurals name="listen_books_count">
         <item quantity="one">%1$d book</item>

@@ -14,7 +14,7 @@ String installFailureText(InstallFailure f) => switch (f) {
     'app.update_ui.the_download_did_not_finish_check',
   ),
   InstallFailure.checksum => tx('app.update_ui.the_downloaded_file_is_not_the'),
-  InstallFailure.notAllowed => 'Android will not let Tippani install updates yet. Allow "Install unknown apps" for Tippani in the phone\'s settings, then try again.',
+  InstallFailure.notAllowed => tx('app.update_ui.not_allowed'),
   InstallFailure.install => tx(
     'app.update_ui.android_s_installer_would_not_open',
   ),
@@ -28,6 +28,8 @@ String installFailureText(InstallFailure f) => switch (f) {
 String checkResultText(UpdateController u) {
   switch (u.stage) {
     case UpdateStage.available:
+    case UpdateStage.installing:
+    case UpdateStage.failed:
       return tx('app.update_ui.version_version_is_available_2', {
         'version': u.release?.version,
       });
@@ -40,9 +42,8 @@ String checkResultText(UpdateController u) {
         CheckFailure.offline => tx(
           'app.update_ui.could_not_reach_github_check_your',
         ),
-        CheckFailure.rateLimited => 'GitHub is limiting requests from this network. Try again in a while.',
-        CheckFailure.badReply =>
-          'GitHub answered, but not in a way this app understands.',
+        CheckFailure.rateLimited => tx('app.update_ui.rate_limited'),
+        CheckFailure.badReply => tx('app.update_ui.bad_reply'),
         null => tx('app.update_ui.version_app_version', {
           'app_version': appVersion,
         }),

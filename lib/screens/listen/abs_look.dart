@@ -12,6 +12,7 @@ const absTrackBase = Color(0x806B7280); // --color-track at 50%
 const absTrackReady = Color(0xFF4B5563); // --color-track-buffered
 const absTrackCursor = Color(0xFFE5E7EB);
 const absSuccess = Color(0xFF4CAF50);
+const absError = Color(0xFFFF5252); // --color-error
 const absMono = 'monospace';
 
 const absTime = TextStyle(fontFamily: absMono, fontSize: 12.8, color: absFg);
@@ -60,10 +61,15 @@ class AbsBar extends StatelessWidget {
                       ),
                       if (ready > 0)
                         FractionallySizedBox(
+                          // the full height: a box with no child is as tall as its smallest allowance, which is none
+                          heightFactor: 1,
+                          alignment: Alignment.centerLeft,
                           widthFactor: ready.clamp(0.0, 1.0),
                           child: const ColoredBox(color: absTrackReady),
                         ),
                       FractionallySizedBox(
+                        heightFactor: 1,
+                        alignment: Alignment.centerLeft,
                         widthFactor: played.clamp(0.0, 1.0),
                         child: ColoredBox(color: cursor),
                       ),
@@ -173,6 +179,8 @@ class _AbsMarqueeState extends State<AbsMarquee> {
           text: TextSpan(text: widget.text, style: widget.style),
           maxLines: 1,
           textDirection: Directionality.of(context),
+          // measured at the size it is drawn, or a title that fits at 100% is cut, unscrolled, at 150%
+          textScaler: MediaQuery.textScalerOf(context),
         )..layout();
         final fits = painter.width <= box.maxWidth;
         if (fits) {

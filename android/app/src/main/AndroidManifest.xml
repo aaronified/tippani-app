@@ -7,6 +7,8 @@
     <!-- The audiobook player (listen/ListenService): a foreground media service, a wake lock while it streams,
          the network state to pick the sync rate and to send waiting bookmarks, and the notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Moving a file while the app is not in front (lib/harness/transfers.dart): TransferService, which does no work itself. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -63,6 +65,12 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- Keeps the app alive while a file is downloading (Dart does the downloading). -->
+        <service
+            android:name=".TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- The audiobook player. Exported so Android Auto and the system can bind to it; Media3 checks who
              connects. -->
         <service
@@ -117,6 +125,12 @@
             android:exported="false" />
         <!-- Lets Android's installer read the update ota_update downloaded (res/xml/ota_update_paths.xml). -->
         <!-- Lets an app that pastes a copied quote picture read it (res/xml/clip_paths.xml). -->
+        <!-- The poster of the book that is playing, as a small picture Android Auto can open (listen/ArtworkProvider). Read
+             only, covers only, by book id; exported because Android Auto runs in another app. -->
+        <provider
+            android:name=".listen.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
         <provider
             android:name=".ClipFileProvider"
             android:authorities="${applicationId}.clip_provider"
@@ -125,6 +139,16 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/clip_paths" />
+        </provider>
+        <!-- Hands a downloaded book to KOReader to read (res/xml/koreader_paths.xml; KoreaderChannel.open). -->
+        <provider
+            android:name=".KoreaderFileProvider"
+            android:authorities="${applicationId}.koreader_provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/koreader_paths" />
         </provider>
         <provider
             android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"
@@ -142,6 +166,9 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Likewise for KOReader, to tell whether it is installed before a book is opened in it. -->
+        <package android:name="org.koreader.launcher" />
+        <package android:name="com.bilingify.readest" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

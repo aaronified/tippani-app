@@ -79,7 +79,7 @@ const _drawOps = {
 };
 
 class _Recorded {
-  int draws = 0, layers = 0, shaders = 0, images = 0;
+  int draws = 0, layers = 0, shaders = 0, images = 0, nines = 0;
 }
 
 /// What one paint of [name] puts on the canvas it is handed.
@@ -118,6 +118,7 @@ _Recorded _paintOnce(
     if (m == 'Symbol("drawImageRect")' || m == 'Symbol("drawImageNine")') {
       r.images++;
     }
+    if (m == 'Symbol("drawImageNine")') r.nines++;
     if (_drawOps.any((d) => m == 'Symbol("$d")')) r.draws++;
     for (final a in i.invocation.positionalArguments) {
       if (a is Paint && a.shader != null) r.shaders++;
@@ -174,6 +175,20 @@ void main() {
   });
 
   group('a surface that has been drawn once', () {
+    testWidgets(
+      'is pressed to its card whole, never cut in nine: the cuts showed as lines across a Home tile',
+      (tester) async {
+        await _loadTiles(tester);
+        SurfaceImages.clear();
+        // 300 device pixels tall is composed at 312, so the picture must be fitted to the card
+        const size = Size(158, 111.2);
+        _paintOnce('paper', size, pixelRatio: 2.7);
+        final again = _paintOnce('paper', size, pixelRatio: 2.7);
+        expect(again.images, 1);
+        expect(again.nines, 0);
+      },
+    );
+
     testWidgets(
       'costs one image draw on every paint after, under every material: no layer, no shader, nothing composed again',
       (tester) async {

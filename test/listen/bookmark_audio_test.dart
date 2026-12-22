@@ -1,21 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/listen/abs/abs_account.dart';
+import 'package:tippani/library/bulk_ops.dart';
 import 'package:tippani/listen/player/bookmark_clip.dart';
 import 'package:tippani/listen/player/bookmark_moves.dart';
 import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/portion/portion.dart';
 import 'package:tippani/listen/portion/quote_audio.dart';
-import 'package:tippani/listen/portion/quote_audio_waiting.dart';
+import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
-import '../support/fake_checks.dart';
+import '../support/memory_library.dart';
 import '../support/fake_listen.dart';
 
-/// What sending a portion leaves behind (ADR-0057): the audio time waiting for the approved quote, and an
+/// What adding a portion leaves behind (ADR-0112): the quote in the library with its audio time, and an
 /// Audiobookshelf move that did not finish, retried quietly.
 final chapters = bookChapters([
   (title: 'An Animal of No Significance', start: 0, end: 4094),
@@ -45,14 +46,14 @@ Map<String, Object?> row({String uuid = 'u1', bool synced = true}) => {
 
 void main() {
   late FakeListenBackend backend;
-  late FakeImports imports;
+  late MemoryLibrary library;
+  late Work work;
   late FakeAbs server;
   late FakeTippani tippani;
   late AbsAccount abs;
   late ListenController player;
   late BookmarkPipeline pipeline;
   late BookmarkMoveQueue queue;
-  late QuoteAudioWaiting waiting;
   late SettingsStore settings;
   var signedIn = true;
 
@@ -63,9 +64,9 @@ void main() {
       MemoryTokenVault(),
     );
     queue = BookmarkMoveQueue(settings);
-    waiting = QuoteAudioWaiting(settings);
     backend = FakeListenBackend();
-    imports = FakeImports();
+    library = MemoryLibrary();
+    work = await library.addWork(const WorkDraft(title: 'Sapiens'));
     server = FakeAbs();
     final connected = await connectedAbs(
       server,
@@ -77,9 +78,9 @@ void main() {
     player = ListenController(backend);
     pipeline = BookmarkPipeline(
       player: player,
-      imports: imports,
+      library: library,
+      workIdOf: (itemId) async => itemId == 'li-1' ? work.id : null,
       absClient: abs.client,
-      waiting: waiting,
       moves: queue,
     );
     backend.bookmarkList = [row()];
@@ -97,7 +98,7 @@ void main() {
       BookmarkClip.fromMap(row(synced: synced))!;
 
   Future<BookmarkMove> send({bool synced = true}) async =>
-      (await pipeline.sendPortion(
+      (await pipeline.addPortion(
         clip(synced: synced),
         const Portion(4100, 4145),
         chapters: chapters,
@@ -105,44 +106,102 @@ void main() {
 
   int at(String call) => server.calls.indexWhere((c) => c.startsWith(call));
 
-  group('the audio time of a sent quote', () {
+  group('the quote an added clip becomes', () {
     test(
-      'is kept for the approved quote, with the portion and its chapter',
+      'is on its work with the chosen words, the portion time and its chapter',
       () async {
         await send();
-        final w = waiting.load().single;
-        expect(w.title, 'Sapiens');
-        expect(w.audio.start, 4100);
-        expect(w.audio.end, 4145);
-        expect(w.audio.itemId, 'li-1');
-        expect(w.audio.chapter!.title, 'The Tree of Knowledge');
+        final q = (await library.quotes(workId: work.id)).single;
+        expect(q.text, 'Fiction has enabled us. We can weave common myths.');
+        expect(q.tags, ['bookmark']);
+        expect(q.audio!.start, 4100);
+        expect(q.audio!.end, 4145);
+        expect(q.audio!.itemId, 'li-1');
+        expect(q.audio!.chapter!.title, 'The Tree of Knowledge');
+        expect(q.chapter, 'The Tree of Knowledge');
+        expect(q.location, '1:08:20\u20131:09:05 \u00b7 The Tree of Knowledge');
       },
     );
 
-    test('is kept whatever the server can do (an older server only holds it on the phone)', () async {
-      // the pipeline has no capabilities function here: nothing about the server decides what the phone keeps
+    test('a portion that crosses a chapter names the end chapter', () async {
+      await pipeline.addPortion(
+        clip(),
+        const Portion(4060, 4140),
+        chapters: chapters,
+      );
+      final q = (await library.quotes(workId: work.id)).single;
+      expect(q.chapter, 'An Animal of No Significance');
+      expect(q.location, contains('ends in The Tree of Knowledge'));
+      expect(q.audio!.endChapter!.title, 'The Tree of Knowledge');
+    });
+
+    test('the clip is marked done on the phone', () async {
       await send();
-      expect(waiting.load(), hasLength(1));
+      expect(backend.methods, contains('markQueued'));
     });
 
     test(
-      'a clip with no portion screen is kept at where it was pressed',
+      'a book that is not in the library adds nothing and says so',
       () async {
-        backend.bookmarkList = [
-          {
-            ...row(),
-            'clipStartSeconds': null,
-            'clipSeconds': null,
-            'sentences': null,
-          },
-        ];
-        await player.refreshBookmarks();
-        expect(await pipeline.sendTranscribed(), 1);
-        final w = waiting.load().single;
-        expect(w.audio.start, 4142.4);
-        expect(w.audio.itemId, 'li-1');
+        final b = BookmarkClip.fromMap({...row(), 'itemId': 'elsewhere'})!;
+        await expectLater(
+          pipeline.addPortion(b, const Portion(4100, 4145), chapters: chapters),
+          throwsA(isA<NoWorkForBookmark>()),
+        );
+        expect(await library.quotes(), isEmpty);
+        expect(backend.methods, isNot(contains('markQueued')));
       },
     );
+
+    test(
+      'a clip with no portion screen is added whole, at where it was pressed',
+      () async {
+        final old = BookmarkClip.fromMap({
+          ...row(),
+          'clipStartSeconds': null,
+          'clipSeconds': null,
+          'sentences': null,
+        })!;
+        await pipeline.addWhole(old);
+        final q = (await library.quotes(workId: work.id)).single;
+        expect(q.text, 'whole clip words');
+        expect(q.audio!.start, 4142.4);
+        expect(q.audio!.itemId, 'li-1');
+      },
+    );
+
+    test(
+      'tuning it again changes its words and time and keeps the reader\'s note',
+      () async {
+        await send();
+        final q = (await library.quotes(workId: work.id)).single;
+        await library.updateQuote(q.id, q.toDraft(note: 'mine'));
+        final mine = (await library.quotes(workId: work.id)).single;
+        await pipeline.updatePortion(
+          clip(),
+          mine,
+          const Portion(4052, 4100),
+          chapters: chapters,
+        );
+        final now = (await library.quotes(workId: work.id)).single;
+        expect(now.id, q.id);
+        expect(now.audio!.start, 4052);
+        expect(now.note, 'mine');
+        expect(now.text, isNot(q.text));
+      },
+    );
+
+    test('is found again from its clip by the book and the time', () async {
+      await send();
+      final found = await pipeline.quoteOf(clip());
+      expect(found, isNotNull);
+      expect(
+        await pipeline.quoteOf(
+          BookmarkClip.fromMap({...row(), 'itemId': 'x'})!,
+        ),
+        isNull,
+      );
+    });
   });
 
   group('a move that did not finish', () {
@@ -260,15 +319,6 @@ void main() {
       server.unreachable = true;
       expect(await pipeline.retryMoves(), 0);
       expect(queue.load(), hasLength(1));
-    });
-
-    test('the next pipeline run retries before it sends anything', () async {
-      server.bookmarks[4142] = {'time': 4142, 'title': 'old'};
-      server.failBookmarkCreate = true;
-      await send();
-      server.failBookmarkCreate = false;
-      await pipeline.sendTranscribed();
-      expect(server.bookmarks.keys, [4100]);
     });
 
     test('a move that works the first time leaves nothing queued', () async {

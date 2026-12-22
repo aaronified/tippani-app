@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/elevation.dart';
+
 /// Puts [options] in the order they suit what is typed: those that start with it, then those with a word that starts with
 /// it, then those that only contain it. Case and accents do not matter, and options keep their own order within a group.
 /// An empty [query] keeps them all as they are. [skip] drops options already taken.
@@ -130,7 +132,12 @@ class _ComboFieldState extends State<ComboField> {
         controller: controller,
         focusNode: focus,
         textCapitalization: widget.textCapitalization,
-        keyboardType: widget.keyboardType,
+        // A long name or a run of tags wraps onto more lines rather than
+        // sliding out of sight past the field's edge.
+        minLines: 1,
+        maxLines: null,
+        keyboardType: widget.keyboardType ?? TextInputType.text,
+        textInputAction: TextInputAction.next,
         onChanged: widget.onChanged,
         decoration: InputDecoration(
           labelText: widget.labelText,
@@ -144,7 +151,8 @@ class _ComboFieldState extends State<ComboField> {
           child: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Material(
-              elevation: 4,
+              elevation: Elevation.of(context, Lift.overlay),
+              shadowColor: Elevation.shadowOf(context),
               color: scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,

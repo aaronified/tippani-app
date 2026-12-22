@@ -8,6 +8,7 @@ import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/listen_prefs.dart';
 import '../../theme/tabler.dart';
+import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
@@ -15,7 +16,9 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: builder,
+      // every sheet spans the screen: one sized to its content stood inset while the next spanned it
+      builder: (context) =>
+          SizedBox(width: double.infinity, child: builder(context)),
     );
 
 /// Playback speed: presets and a stepper in tenths, from 0.5 to 2.
@@ -481,11 +484,9 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
                               ),
                             ),
                           if (_marks.isEmpty && _error == null)
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                context.tr('app.listen.no_bookmarks'),
-                              ),
+                            EmptyState(
+                              icon: Ti.bookmark,
+                              title: context.tr('app.listen.no_bookmarks'),
                             ),
                           for (final m in _marks)
                             ListTile(
@@ -591,22 +592,15 @@ class _SettingsSheet extends StatelessWidget {
               onChanged: p.setJumpForward,
             ),
             SwitchListTile(
-              title: Text(context.tr('app.listen.disable_auto_rewind')),
-              value: p.disableAutoRewind,
-              onChanged: p.setDisableAutoRewind,
+              title: Text(context.tr('app.listen.auto_rewind')),
+              // kept as "turned off" so a stored choice reads the same; shown as what it does when on
+              value: !p.disableAutoRewind,
+              onChanged: (on) => p.setDisableAutoRewind(!on),
             ),
             SwitchListTile(
-              title: Text(context.tr('app.listen.disable_fade')),
-              value: p.disableFade,
-              onChanged: p.setDisableFade,
-            ),
-            ListTile(
-              leading: const Icon(Ti.x),
-              title: Text(context.tr('app.listen.close_player')),
-              onTap: () async {
-                Navigator.pop(context);
-                await kit.player.stop();
-              },
+              title: Text(context.tr('app.listen.fade_before_sleep')),
+              value: !p.disableFade,
+              onChanged: (on) => p.setDisableFade(!on),
             ),
           ],
         ),
@@ -634,7 +628,7 @@ class _JumpTile extends StatelessWidget {
       underline: const SizedBox.shrink(),
       items: [
         for (final s in ListenPrefs.jumpChoices)
-          DropdownMenuItem(value: s, child: Text(jumpLabel(s))),
+          DropdownMenuItem(value: s, child: Text(jumpLabel(context.tr, s))),
       ],
       onChanged: (v) {
         if (v != null) onChanged(v);

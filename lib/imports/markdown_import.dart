@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 
@@ -51,17 +52,13 @@ Future<MarkdownImportResult> importMarkdown(
     first++;
   }
   if (first == lines.length) {
-    throw const MarkdownImportException('That file is empty.');
+    throw MarkdownImportException(tx('app.markdown_import.empty'));
   }
   if (lines[first].startsWith('# ')) {
-    throw const MarkdownImportException(
-      "That looks like a Readest export. Import it with your server's importer (Settings → Import and checks).",
-    );
+    throw MarkdownImportException(tx('app.markdown_import.readest_export'));
   }
   if (lines[first].trim() != '---') {
-    throw const MarkdownImportException(
-      'That is not Tippani Markdown: it should start with a "---" block naming the book or film.',
-    );
+    throw MarkdownImportException(tx('app.markdown_import.not_tippani'));
   }
 
   // each block opens with "---", its frontmatter closes with "---", and its body has no bare "---"
@@ -128,12 +125,15 @@ Future<MarkdownImportResult> importMarkdown(
       if (existing.isNotEmpty) {
         workId = existing.first.id;
       } else {
+        final year = int.tryParse(b.fields['year'] ?? '');
         final w = await library.addWork(
           WorkDraft(
             title: title,
             kind: kind,
             creator: creator,
-            year: int.tryParse(b.fields['year'] ?? ''),
+            year: year,
+            // the guess goes with the year it qualifies: with no year it is dropped
+            yearCirca: year != null && _circa(b.fields),
             language: (b.fields['language'] ?? '').trim(),
           ),
         );
@@ -175,6 +175,13 @@ Future<MarkdownImportResult> importMarkdown(
     duplicates: duplicates,
     skippedBlocks: skipped,
   );
+}
+
+/// `year_circa:` (the server's spelling, its ADR-0980), or `year circa:` or `circa:`; true, yes or 1, as the server
+/// reads it.
+bool _circa(Map<String, String> fields) {
+  final v = fields['year_circa'] ?? fields['year circa'] ?? fields['circa'];
+  return const {'true', 'yes', '1'}.contains(v?.trim().toLowerCase());
 }
 
 String _fold(String s) =>

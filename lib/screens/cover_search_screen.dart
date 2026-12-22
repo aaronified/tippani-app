@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
 
 /// Finds a cover or poster online: search by title, creator or ISBN (the work's own are filled in), see what the
 /// catalogues and picture suppliers have with the name of each, and press one to use it. Pops the chosen picture's
@@ -30,7 +31,7 @@ class CoverSearchScreen extends StatefulWidget {
 class _CoverSearchScreenState extends State<CoverSearchScreen> {
   late final _title = TextEditingController(text: widget.work.title);
   late final _creator = TextEditingController(text: widget.work.creator);
-  final _isbn = TextEditingController();
+  late final _isbn = TextEditingController(text: widget.work.details.isbn);
   List<CoverOption>? _found;
   bool _busy = false;
   String? _problem;
@@ -196,21 +197,24 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
             ),
           ),
           if (sources.length > 1)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  for (final s in sources)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(s),
-                        selected: _source == s,
-                        onSelected: (v) => setState(() => _source = v ? s : ''),
+            EdgeFade(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    for (final s in sources)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          label: Text(s),
+                          selected: _source == s,
+                          onSelected: (v) =>
+                              setState(() => _source = v ? s : ''),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (_busy) const LinearProgressIndicator(),

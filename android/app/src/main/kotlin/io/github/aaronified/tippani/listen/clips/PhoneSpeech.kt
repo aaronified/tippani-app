@@ -51,7 +51,18 @@ class PhoneSpeechTranscriber(
 
     override fun available(): Boolean = SpeechChoice.mayRun(speechAvailable(context), allowOnline())
 
-    override suspend fun transcribe(clip: File, language: String?): String? {
+    override suspend fun transcribe(clip: File, language: String?): String? = heard(clip, language)?.first
+
+    /// The service gives words and nothing about when: no word times, no speakers. The words are given estimated times
+    /// over the clip's loud stretches (so none runs through a pause) and are marked as estimated; sentences are those
+    /// the service punctuated. No speaker is named.
+    override suspend fun transcribeTimed(clip: File, language: String?): Transcript? {
+        val (text, pcm) = heard(clip, language) ?: return null
+        return withContext(Dispatchers.Default) { PlainTranscript.of(text, LoudSpans.of(pcm), pcm.size / CLIP_RATE.toDouble()) }
+    }
+
+    /// The text and the audio it was heard in, or null with [lastError] set.
+    private suspend fun heard(clip: File, language: String?): Pair<String, ShortArray>? {
         lastError = null
         val avail = speechAvailable(context)
         if (forceOnline) {
@@ -87,7 +98,7 @@ class PhoneSpeechTranscriber(
             }
         }
         if (result == null && lastError == null) lastError = "timeout"
-        return result
+        return result?.let { it to pcm }
     }
 
     private fun onlineRecogniserExists(): Boolean = try {
@@ -179,6 +190,8 @@ class PhoneSpeechTranscriber(
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, CLIP_RATE)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                        // Punctuation and capitals, where the service can: sentences are made from them.
+                        putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
                         // A clip is minutes long: ask for segments, so a pause in the speech does not end it.
                         putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true)
                     }

@@ -7,8 +7,10 @@ import '../capture/photo_source.dart';
 import '../library/cover_cache.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import 'library_widgets.dart' show EmptyState;
 import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
+import '../text/text_direction.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -60,6 +62,11 @@ class AnthologyCover extends StatelessWidget {
   }
 }
 
+/// What an anthology is called on the screen: its title, or "Untitled anthology" when it has none, so a row, a bar
+/// and a poster never stand blank.
+String anthologyName(BuildContext context, String title) =>
+    title.trim().isEmpty ? context.tr('app.anthologies.untitled') : title;
+
 /// An anthology's landscape poster: the picture the reader gave it, or one drawn from its title while there is
 /// none, so every anthology looks like a book on a shelf. [aspect] is width over height.
 class AnthologyPoster extends StatelessWidget {
@@ -80,25 +87,44 @@ class AnthologyPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final wash = BoxDecoration(
+      gradient: LinearGradient(
+        colors: [scheme.primaryContainer, scheme.secondaryContainer],
+      ),
+    );
+    final words = Text(
+      anthologyName(context, title),
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        color: scheme.onPrimaryContainer,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    if (!compact && name.isEmpty) {
+      // no picture: the poster is where the name is read, so it is the poster's shape at least and grows to hold the
+      // whole name rather than cutting it
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          AspectRatio(aspectRatio: aspect),
+          Positioned.fill(child: DecoratedBox(decoration: wash)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(width: double.infinity, child: words),
+          ),
+        ],
+      );
+    }
     final drawn = Container(
       alignment: Alignment.center,
       padding: EdgeInsets.all(compact ? 4 : 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primaryContainer, scheme.secondaryContainer],
-        ),
-      ),
+      decoration: wash,
       child: compact
           ? Icon(Ti.books, color: scheme.onPrimaryContainer)
-          : Text(
-              title,
-              textAlign: TextAlign.center,
+          : DefaultTextStyle.merge(
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
+              child: words,
             ),
     );
     return AspectRatio(
@@ -843,59 +869,64 @@ class _RemovedScreenState extends State<RemovedScreen> {
         if (!didPop) Navigator.of(context).pop(_restored);
       },
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: ShellAppBar(
           title: Text(context.tr('app.anthology_tools.taken_out')),
         ),
-        body: _problem != null
-            ? Center(child: Text(_problem!))
-            : all == null
-            ? const Center(child: CircularProgressIndicator())
-            : all.isEmpty
-            ? Center(
-                child: Text(
-                  context.tr(
+        body: UnderTheBar(
+          builder: (context) => _problem != null
+              ? Center(child: Text(_problem!))
+              : all == null
+              ? const Center(child: CircularProgressIndicator())
+              : all.isEmpty
+              ? EmptyState(
+                  icon: Ti.books,
+                  title: context.tr(
                     'app.anthology_tools.nothing_was_taken_out_of_this',
                   ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      context.tr(
-                        'app.anthology_tools.a_passage_you_take_out_stays',
-                      ),
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                )
+              : ListView(
+                  padding: PageHead.under(
+                    context,
+                    const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   ),
-                  for (final p in all)
-                    SurfaceCard(
-                      child: ListTile(
-                        title: Text(
-                          context.tr('app.anthologies.trim', {
-                            'trim': p.quote.trim(),
-                          }),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        context.tr(
+                          'app.anthology_tools.a_passage_you_take_out_stays',
                         ),
-                        subtitle: Text(
-                          [
-                            p.credit,
-                            p.source,
-                          ].where((s) => s.trim().isNotEmpty).join(', '),
-                        ),
-                        trailing: TextButton(
-                          onPressed: () => _put(p),
-                          child: Text(
-                            context.tr('app.anthology_tools.put_back'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    for (final p in all)
+                      SurfaceCard(
+                        child: ListTile(
+                          title: LibraryText(
+                            p.quote.trim(),
+                            marks: (t) =>
+                                context.tr('app.anthologies.trim', {'trim': t}),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            [
+                              p.credit,
+                              p.source,
+                            ].where((s) => s.trim().isNotEmpty).join(', '),
+                          ),
+                          trailing: TextButton(
+                            onPressed: () => _put(p),
+                            child: Text(
+                              context.tr('app.anthology_tools.put_back'),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -1004,163 +1035,169 @@ class _FillScreenState extends State<FillScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: ShellAppBar(
           title: Text(context.tr('app.anthology_tools.fill_from')),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            Text(
-              context.tr(
-                'app.anthology_tools.choose_where_the_passages_come_from',
+        body: UnderTheBar(
+          builder: (context) => ListView(
+            padding: PageHead.under(
+              context,
+              const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            ),
+            children: [
+              Text(
+                context.tr(
+                  'app.anthology_tools.choose_where_the_passages_come_from',
+                ),
+                style: theme.textTheme.bodyMedium,
               ),
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final s in FillSource.values)
-                  ChoiceChip(
-                    label: Text(context.tr(s.label)),
-                    selected: _source == s,
-                    onSelected: (_) => setState(() {
-                      _source = s;
-                      _value = '';
-                      _preview = null;
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (_source.field != null)
-              DropdownMenu<String>(
-                trailingIcon: const Icon(Ti.chevronDown),
-                selectedTrailingIcon: const Icon(Ti.chevronUp),
-                key: ValueKey(_source),
-                expandedInsets: EdgeInsets.zero,
-                enableFilter: true,
-                requestFocusOnTap: true,
-                label: Text(context.tr(_source.label)),
-                dropdownMenuEntries: [
-                  for (final o in options)
-                    DropdownMenuEntry(value: o.key, label: o.name),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final s in FillSource.values)
+                    ChoiceChip(
+                      label: Text(context.tr(s.label)),
+                      selected: _source == s,
+                      onSelected: (_) => setState(() {
+                        _source = s;
+                        _value = '';
+                        _preview = null;
+                      }),
+                    ),
                 ],
-                onSelected: (v) => setState(() {
-                  _value = v ?? '';
+              ),
+              const SizedBox(height: 16),
+              if (_source.field != null)
+                DropdownMenu<String>(
+                  trailingIcon: const Icon(Ti.chevronDown),
+                  selectedTrailingIcon: const Icon(Ti.chevronUp),
+                  key: ValueKey(_source),
+                  expandedInsets: EdgeInsets.zero,
+                  enableFilter: true,
+                  requestFocusOnTap: true,
+                  label: Text(context.tr(_source.label)),
+                  dropdownMenuEntries: [
+                    for (final o in options)
+                      DropdownMenuEntry(value: o.key, label: o.name),
+                  ],
+                  onSelected: (v) => setState(() {
+                    _value = v ?? '';
+                    _preview = null;
+                  }),
+                ),
+              if (_source == FillSource.dates)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _pickDate(true),
+                        child: Text(
+                          _from.isEmpty
+                              ? context.tr('anthologies.fill.from.label')
+                              : context.tr('app.anthology_tools.from_from', {
+                                  'from': _from,
+                                }),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _pickDate(false),
+                        child: Text(
+                          _to.isEmpty
+                              ? 'To'
+                              : context.tr('app.anthology_tools.to_to', {
+                                  'to': _to,
+                                }),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  context.tr(
+                    'app.anthology_tools.keep_adding_as_new_quotes_arrive',
+                  ),
+                ),
+                value: _auto,
+                onChanged: (v) => setState(() {
+                  _auto = v;
                   _preview = null;
                 }),
               ),
-            if (_source == FillSource.dates)
+              if (_problem != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    _problem!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              if (_preview != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _preview!.matched == 0
+                      ? context.tr('app.search.nothing_matches')
+                      : context.tr(
+                          _preview!.matched == 1
+                              ? tx('app.anthology_tools.preview_one')
+                              : tx('app.anthology_tools.preview_many'),
+                          {
+                            'n': _preview!.matched,
+                            'add': _preview!.matched - _preview!.skipped,
+                          },
+                        ),
+                  style: theme.textTheme.titleSmall,
+                ),
+                for (final e in _preview!.items.take(5))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: LibraryText(
+                      e.quote.trim(),
+                      marks: (t) =>
+                          context.tr('app.anthologies.trim', {'trim': t}),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _pickDate(true),
-                      child: Text(
-                        _from.isEmpty
-                            ? context.tr('anthologies.fill.from.label')
-                            : context.tr('app.anthology_tools.from_from', {
-                                'from': _from,
-                              }),
-                      ),
+                      onPressed: ready && !_busy
+                          ? () => _run(preview: true)
+                          : null,
+                      child: Text(context.tr('app.anthology_tools.preview')),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _pickDate(false),
-                      child: Text(
-                        _to.isEmpty
-                            ? 'To'
-                            : context.tr('app.anthology_tools.to_to', {
-                                'to': _to,
-                              }),
-                      ),
+                    child: FilledButton(
+                      onPressed: ready && !_busy
+                          ? () => _run(preview: false)
+                          : null,
+                      child: _busy && !_filled
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(context.tr('app.anthology_tools.fill_now')),
                     ),
                   ),
                 ],
               ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.tr(
-                  'app.anthology_tools.keep_adding_as_new_quotes_arrive',
-                ),
-              ),
-              value: _auto,
-              onChanged: (v) => setState(() {
-                _auto = v;
-                _preview = null;
-              }),
-            ),
-            if (_problem != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  _problem!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            if (_preview != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _preview!.matched == 0
-                    ? context.tr('app.search.nothing_matches')
-                    : context.tr(
-                        _preview!.matched == 1
-                            ? tx('app.anthology_tools.preview_one')
-                            : tx('app.anthology_tools.preview_many'),
-                        {
-                          'n': _preview!.matched,
-                          'add': _preview!.matched - _preview!.skipped,
-                        },
-                      ),
-                style: theme.textTheme.titleSmall,
-              ),
-              for (final e in _preview!.items.take(5))
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    context.tr('app.anthologies.trim', {
-                      'trim': e.quote.trim(),
-                    }),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
             ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: ready && !_busy
-                        ? () => _run(preview: true)
-                        : null,
-                    child: Text(context.tr('app.anthology_tools.preview')),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: ready && !_busy
-                        ? () => _run(preview: false)
-                        : null,
-                    child: _busy && !_filled
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(context.tr('app.anthology_tools.fill_now')),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

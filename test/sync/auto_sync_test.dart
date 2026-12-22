@@ -752,7 +752,7 @@ void main() {
       'Settings has a Sync conflicts entry that says there is nothing to settle',
       (tester) async {
         await open(tester);
-        await openSettingsGroup(tester, 'Sync and devices');
+        await openSettingsGroup(tester, 'Servers and sync');
         expect(find.text('Sync conflicts'), findsOneWidget);
         expect(find.text('Nothing to settle'), findsOneWidget);
       },
@@ -766,7 +766,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('2 sync conflicts'), findsOneWidget);
-        await openSettingsGroup(tester, 'Sync and devices');
+        await openSettingsGroup(tester, 'Servers and sync');
         expect(find.text('2 waiting for you'), findsOneWidget);
       },
     );
@@ -805,7 +805,7 @@ void main() {
       'the Sync screen shows the switch and Sync now, and points to the conflicts',
       (tester) async {
         await open(tester, seed: withClash);
-        await openSettingsGroup(tester, 'Sync and devices');
+        await openSettingsGroup(tester, 'Servers and sync');
         await tester.tap(find.text('Sync with server'));
         await tester.pumpAndSettle();
         expect(find.text('Sync automatically'), findsOneWidget);
@@ -818,7 +818,7 @@ void main() {
 
     testWidgets('the switch turns automatic sync off', (tester) async {
       await open(tester);
-      await openSettingsGroup(tester, 'Sync and devices');
+      await openSettingsGroup(tester, 'Servers and sync');
       await tester.tap(find.text('Sync with server'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch));

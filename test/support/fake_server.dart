@@ -19,6 +19,29 @@ class FakeServer {
   /// What `/capabilities` names, so a test can have a server that has a feature and one that has not.
   final features = <String>[];
 
+  /// The server's own version, as `/capabilities` says it. 3.6.2 has none of the features the Settings rows open.
+  String version = '3.6.2';
+
+  /// What `/capabilities` says as `min_app_version` (Tippani ADR-0979), or nothing when null, as an older server. Any
+  /// value, so a test can send one that is not a version.
+  Object? minAppVersion;
+
+  /// A server as new as the app knows of: 3.22's version and revision, and every feature a Settings row opens (the
+  /// Audiobookshelf gateway, the speech models, Grimmory, its files and KOReader's setup), so nothing is greyed out.
+  void upToDate() {
+    version = '3.22.0';
+    revision = 32;
+    for (final f in const [
+      'abs-gateway',
+      'speech-models',
+      'grimmory-sync',
+      'grimmory-files',
+      'koreader-setup',
+    ]) {
+      if (!features.contains(f)) features.add(f);
+    }
+  }
+
   /// The words of the waiting quotes, by id: what `PATCH /import/staged/quotes/{id}` changes. The route answers as the
   /// real server does (the Tippani server's ADR-0937): 404 for an unknown id, 400 for nothing to change or no words
   /// left, 409 when the new words equal another waiting quote's.
@@ -68,6 +91,34 @@ class FakeServer {
   bool translateOn = false;
 
   final requests = <http.Request>[];
+
+  // ---- KOReader (the server's KOReader routes): the devices, each one's shelf, and the plugin's setup ----------
+
+  /// The KOReader devices the server has heard of. `shelf_count` is worked out from [koreaderShelves].
+  final koreaderDevices = <Map<String, Object?>>[];
+
+  /// The book ids on each device's shelf, by device id.
+  final koreaderShelves = <int, List<int>>{};
+
+  /// Books with no ebook in a library folder: putting one on a shelf answers 409, as the server does.
+  final koreaderNoEbook = <int>{};
+
+  /// What the setup answers for `steps`, and the code `POST /koreader/setup` hands out next.
+  final koreaderSteps = <String, bool>{
+    'paired': false,
+    'connected': false,
+    'progress_sent': false,
+    'notes_sent': false,
+  };
+  String koreaderNextCode = 'KO-4821';
+  int koreaderMinted = 0;
+
+  /// Every `PUT /books/{id}/ratings` accepted, as `{id, book?, audio?}`: what a rating written from the phone sent. The
+  /// route exists only while `ratings` is among [features], as on a server that holds ratings.
+  final ratingWrites = <Map<String, Object?>>[];
+
+  /// When set, a ratings write is refused with this message (409), as a server that cannot pass it on would.
+  String? refuseRatings;
 
   // ---- the library routes (POST /books, /movies, /annotations, /dialogues, /quotes) --------------------
 
@@ -1003,11 +1054,12 @@ class FakeServer {
     if (hooked != null) return hooked;
     if (r.method == 'GET' && path == '/capabilities') {
       return _json({
-        'version': '3.6.2',
+        'version': version,
         'api_revision': revision,
         'min_client_revision': 1,
         'features': features,
         'incremental_sync': ?syncProtocol,
+        'min_app_version': ?minAppVersion,
       });
     }
     if (r.method == 'POST' && path == '/auth/devices/claim') {
@@ -1519,6 +1571,32 @@ class FakeServer {
       }
       return _feed(r);
     }
+    final rate = RegExp(r'^/books/(\d+)/ratings$').firstMatch(path);
+    if (rate != null && r.method == 'PUT') {
+      if (!features.contains('ratings')) {
+        return _json({'error': 'no such route'}, 404);
+      }
+      final hit = (created['/books'] ?? []).where(
+        (x) => x['id'] == int.parse(rate[1]!),
+      );
+      if (hit.isEmpty) return _json({'error': 'not found'}, 404);
+      final refusal = refuseRatings;
+      if (refusal != null) return _json({'error': refusal}, 409);
+      final row = hit.first;
+      final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
+      ratingWrites.add({'id': row['id'], ...body});
+      final ratings = Map<String, Object?>.from(
+        (row['ratings'] as Map?) ?? const {},
+      );
+      for (final side in const ['book', 'audio']) {
+        if (!body.containsKey(side)) continue;
+        final was = Map<String, Object?>.from((ratings[side] as Map?) ?? {});
+        was['own'] = body[side];
+        ratings[side] = was;
+      }
+      row['ratings'] = ratings;
+      return _json(row);
+    }
     final shelf = RegExp(r'^(/books|/movies)/(\d+)/status$').firstMatch(path);
     if (shelf != null && r.method == 'PUT') {
       final rows = created[shelf[1]!] ?? [];
@@ -1769,6 +1847,8 @@ class FakeServer {
           ? _json({'error': 'device not found'}, 404)
           : http.Response('', 204);
     }
+    final ko = _koreader(r, path);
+    if (ko != null) return ko;
     if (r.method == 'GET' && path == '/admin/logs') {
       if (!admin) return _json({'error': 'admin only'}, 403);
       final q = r.url.queryParameters;
@@ -1794,6 +1874,87 @@ class FakeServer {
     return _json({
       'error': 'no such route in the fake: ${r.method} $path',
     }, 404);
+  }
+
+  /// The KOReader routes, answered as the server does; null for any other path. Present only while the feature that
+  /// names them is among [features], as on a server that has them.
+  http.Response? _koreader(http.Request r, String path) {
+    if (!path.startsWith('/koreader/')) return null;
+    final shelfFeature = features.contains('koreader-shelf');
+    final setupFeature = features.contains('koreader-setup');
+    List<Map<String, Object?>> devs() => [
+      for (final d in koreaderDevices)
+        {
+          'progress_at': '',
+          'notes_at': '',
+          ...d,
+          'shelf_count': (koreaderShelves[d['id']] ?? const <int>[]).length,
+        },
+    ];
+    if (path == '/koreader/setup') {
+      if (!setupFeature) return _json({'error': 'no such route'}, 404);
+      final base = {
+        'server_address': 'https://q.example.org',
+        'api_base': 'https://q.example.org/api',
+        'devices': devs(),
+        'steps': koreaderSteps,
+      };
+      if (r.method == 'GET') return _json(base);
+      if (r.method == 'POST') {
+        koreaderMinted++;
+        return _json({
+          ...base,
+          'code': koreaderNextCode,
+          'expires_at': '2026-12-12 10:15:00',
+        }, 201);
+      }
+    }
+    if (!shelfFeature) return _json({'error': 'no such route'}, 404);
+    if (r.method == 'GET' && path == '/koreader/devices') {
+      return _json({'devices': devs()});
+    }
+    final m = RegExp(r'^/koreader/devices/(\d+)/shelf(?:/(\d+))?$')
+        .firstMatch(path);
+    if (m == null) return null;
+    final device = int.parse(m.group(1)!);
+    if (!koreaderDevices.any((d) => d['id'] == device)) {
+      return _json({'error': 'device not found'}, 404);
+    }
+    final shelf = koreaderShelves.putIfAbsent(device, () => []);
+    if (m.group(2) == null && r.method == 'GET') {
+      return _json({
+        'device': {'id': device, 'name': 'device'},
+        'books': [
+          for (final id in shelf)
+            {
+              'book_id': id,
+              'title': 'Book $id',
+              'authors': '',
+              'format': 'epub',
+              'filename': '$id.epub',
+              'size': 1,
+              'md5': '',
+              'added_at': '',
+              'available': true,
+            },
+        ],
+      });
+    }
+    final book = int.parse(m.group(2) ?? '0');
+    if (r.method == 'PUT') {
+      if (koreaderNoEbook.contains(book)) {
+        return _json({
+          'error': 'this work has no ebook in a library folder',
+        }, 409);
+      }
+      if (!shelf.contains(book)) shelf.add(book);
+      return _json({'device': device, 'book_id': book, 'on_shelf': true});
+    }
+    if (r.method == 'DELETE') {
+      shelf.remove(book);
+      return _json({'device': device, 'book_id': book, 'on_shelf': false});
+    }
+    return null;
   }
 
   /// Every answer the fake gave: the method, the path with its query, and how many bytes its body was. What a test

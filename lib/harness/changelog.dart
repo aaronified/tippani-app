@@ -97,8 +97,11 @@ const changelogUrl =
 /// A change's header: the app shows each change by a short line, and the full words are on GitHub. A change that
 /// opens with a title and a colon ("Sync conflicts has its own place: ...") is shown by the title; a change that is
 /// already short is shown as it is; a longer one by its first sentence, cut at a hundred characters.
+///
+/// The marks Markdown uses (`**bold**`, `` `code` ``, `[words](address)`) are taken off first: the file is written for
+/// GitHub, which draws them, and the app shows the plain words.
 String changeHeader(String bullet) {
-  final text = bullet.trim();
+  final text = plainMarkdown(bullet).trim();
   final colon = text.indexOf(': ');
   if (colon > 0 && colon <= 70) return text.substring(0, colon).trim();
   if (text.length <= 100) return text;
@@ -107,6 +110,19 @@ String changeHeader(String bullet) {
   if (s.length > 100) s = '${s.substring(0, 99).trimRight()}…';
   return s.trim();
 }
+
+final _mdLink = RegExp(r'!?\[([^\]]*)\]\([^)]*\)');
+final _mdCode = RegExp(r'`+([^`]*)`+');
+final _mdStrong = RegExp(r'(\*\*|__)(.+?)\1');
+final _mdEmphasis = RegExp(r'(?<![\w*])([*_])(?!\s)(.+?)(?<!\s)\1(?![\w*])');
+
+/// [text] with Markdown's inline marks taken off: a link is its words, code is its letters, and bold or italic is
+/// the words inside. A lone `*` or an underscore inside a word (`snake_case`) is left as it is.
+String plainMarkdown(String text) => text
+    .replaceAllMapped(_mdLink, (m) => m[1]!)
+    .replaceAllMapped(_mdCode, (m) => m[1]!)
+    .replaceAllMapped(_mdStrong, (m) => m[2]!)
+    .replaceAllMapped(_mdEmphasis, (m) => m[2]!);
 
 /// The entry for [version], or null when the file has none.
 ChangelogEntry? entryFor(List<ChangelogEntry> entries, String version) {

@@ -1,5 +1,6 @@
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../l10n/l10n.dart';
 import 'speech_settings.dart';
 
 /// One voice the phone's speech service offers.
@@ -31,17 +32,20 @@ class SpeechVoice {
   String get language => locale.split(RegExp('[-_]')).first.toLowerCase();
 
   String get qualityWords => switch (quality) {
-    4 => 'very high quality',
-    3 => 'high quality',
-    1 => 'low quality',
-    0 => 'very low quality',
-    _ => 'normal quality',
+    4 => tx('app.speaker.quality_very_high'),
+    3 => tx('app.speaker.quality_high'),
+    1 => tx('app.speaker.quality_low'),
+    0 => tx('app.speaker.quality_very_low'),
+    _ => tx('app.speaker.quality_normal'),
   };
 
   /// "high quality, online" for the picker.
   String get description => [
     qualityWords,
-    if (networkRequired) 'online' else 'on this phone',
+    if (networkRequired)
+      tx('app.speaker.online')
+    else
+      tx('app.speaker.on_this_phone'),
   ].join(' · ');
 
   factory SpeechVoice.fromMap(Map<Object?, Object?> m) => SpeechVoice(

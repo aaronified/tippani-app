@@ -7,6 +7,7 @@ import '../people/people_directory.dart';
 import '../people/people_service.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme/elevation.dart';
 
 /// The people on a quote as a row of chips that scrolls sideways rather than wrapping (as on the web, so a long name
 /// never pushes the words down): the author of the book, and each character or speaker with the actor under their
@@ -37,6 +38,7 @@ class QuoteChipsRow extends StatelessWidget {
     final chips = chipsFor(quote, work, omitAuthor: omitAuthor);
     if (chips.isEmpty) return const SizedBox.shrink();
     return EdgeFadeRow(
+      padding: Elevation.room,
       children: [
         for (final c in chips)
           PersonChip(
@@ -72,6 +74,7 @@ class CreatorPills extends StatelessWidget {
   Widget build(BuildContext context) {
     if (names.isEmpty) return const SizedBox.shrink();
     return EdgeFadeRow(
+      padding: Elevation.room,
       children: [
         for (final n in names)
           PersonChip(
@@ -97,11 +100,16 @@ class PersonChip extends StatelessWidget {
     required this.chip,
     required this.onTap,
     this.dense = false,
+    this.whole = false,
   });
 
   final QuoteChip chip;
   final VoidCallback onTap;
   final bool dense;
+
+  /// The name is printed whole, wrapping inside the chip, for a page where the reader is there to read it (a quote's
+  /// own page, F-056). A row of chips that scrolls sideways under a card keeps one line and an honest ellipsis.
+  final bool whole;
 
   String get _initial {
     final t = chip.name.trim();
@@ -109,8 +117,8 @@ class PersonChip extends StatelessWidget {
   }
 
   String get _what => switch (chip.kind) {
-    ChipKind.author => 'Author',
-    ChipKind.character => 'Character',
+    ChipKind.author => tx('common.field.author.label'),
+    ChipKind.character => tx('common.field.character.label'),
     ChipKind.speaker => tx('app.search.said_by'),
   };
 
@@ -136,6 +144,8 @@ class PersonChip extends StatelessWidget {
             ? chip.name
             : '${chip.name} — ${chip.actor}',
         child: Material(
+          elevation: Elevation.of(context),
+          shadowColor: Elevation.shadowOf(context),
           color: scheme.surfaceContainerHigh,
           shape: const StadiumBorder(),
           child: InkWell(
@@ -174,28 +184,38 @@ class PersonChip extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: dense ? 160 : 220),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          chip.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        if (chip.actor.isNotEmpty)
+                  Flexible(
+                    child: ConstrainedBox(
+                      // the room grows with the reader's text size, so a name that fits at one size is not cut at a
+                      // larger one; past it the chip still ends in an honest ellipsis rather than overflowing the row.
+                      // A whole name has the row's width, and wraps inside it.
+                      constraints: BoxConstraints(
+                        maxWidth: whole
+                            ? double.infinity
+                            : MediaQuery.textScalerOf(context)
+                                  .scale(dense ? 160 : 220),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            chip.actor,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            chip.name,
+                            maxLines: whole ? null : 1,
+                            overflow: whole ? null : TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge,
                           ),
-                      ],
+                          if (chip.actor.isNotEmpty)
+                            Text(
+                              chip.actor,
+                              maxLines: whole ? null : 1,
+                              overflow: whole ? null : TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

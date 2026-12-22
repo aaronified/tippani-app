@@ -64,13 +64,19 @@ class _ChecksEntryState extends State<ChecksEntry> {
                 'app.checks_entry.bring_in_files_stray_marks_corrections',
               ),
       ),
-      trailing: _pending > 0
-          ? Badge(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_pending > 0)
+            Badge(
               label: Text(
                 context.tr('app.checks_entry.pending', {'pending': _pending}),
               ),
-            )
-          : null,
+            ),
+          const SizedBox(width: 8),
+          const Icon(Ti.chevronRight),
+        ],
+      ),
       onTap: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(

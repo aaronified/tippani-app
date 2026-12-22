@@ -14,6 +14,14 @@ flutter build apk --debug
 
 `flutter test` needs no device and no network: the HTTP client is injected, and the tests give it a fake.
 
+The README's pictures are made again in two steps. `TIPPANI_SCREENSHOTS=1 flutter test test/screenshots_test.dart` draws the real screens
+at phone size, in the app's own fonts, from a demo library into `build/frames/` (it is skipped in a normal run). The demo library is public-domain books
+and silent films with their covers and posters in `test/fixtures/covers/` (credited in `docs/screenshots/CREDITS.md`), and each frame carries Android's
+status bar and gesture handle, drawn by `test/support/system_bars.dart`. Then `node tools/readme_media/make.mjs <appscreen checkout>` dresses each frame
+in a Samsung phone with [appscreen](https://github.com/yuzu-hub/appscreen) in a headless browser and joins the frames with ffmpeg into
+`docs/screenshots/*.gif`, and makes `docs/screenshots/hero.jpg` the same way, the phone tilted on a drawn desk (`tools/readme_media/desk.py`).
+It needs Node with Playwright and ffmpeg.
+
 The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-256 checked) into `android/app/libs/`, which is git-ignored: the Gradle task
 `fetchSherpaOnnx` does it before anything that uses the library is built, and a cached copy is reused ([ADR-0052](ADR-0052-Tippanis-Own-Model-Is-Downloaded-From-The-Server-And-Run-By-sherpa-onnx.md)).
 `flutter build apk --debug --target-platform android-x64` builds for the emulator only, in a few minutes. The Kotlin unit tests run with a JDK 17 or newer
@@ -33,6 +41,7 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 | `lib/capture/` | Scanning a page (Tesseract), the page adjuster, word selection, and voice. |
 | `lib/quiz/`, `lib/search/`, `lib/tags/`, `lib/people/`, `lib/boards/`, `lib/share/`, `lib/speech/` | The daily quiz, search, the tag manager, people and characters, boards, share pictures, reading aloud. |
 | `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. |
+| `lib/koreader/` | Opening a book in KOReader and reading the folder its plugin writes ([ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md)); the native half is `KoreaderChannel.kt`. |
 | `lib/pairing/` | The pairing code, the claim, and the device list. |
 | `lib/screens/` | Every screen. |
 | `lib/tour/` | The first-run tour: a hand-built overlay, its stops, and the phone's note of whether it was seen. See [ADR-0027](ADR-0027-The-App-Offers-Its-Own-Tour-And-Keeps-Whether-It-Was-Seen-On-The-Phone.md). |
@@ -79,9 +88,9 @@ repository path.
 
 ## The release tools
 
-`tools/` is Python with only the standard library, tested by `python3 -m unittest discover -s tools -p 'test_*.py'` (also in CI):
+`tools/` is Python with only the standard library (apart from `tools/readme_media`, a Node script for the README GIFs), tested by `python3 -m unittest discover -s tools -p 'test_*.py'` (also in CI):
 `check_release_version.py` (tag against `pubspec.yaml` and `appVersion`), `prepare_release.py` (the version bump and the dated
-changelog) and `check_wiki.py`.
+changelog), `check_wiki.py`, and `sync_server_words.py` (the server's changed wording, below).
 
 ## The local library
 
@@ -235,6 +244,10 @@ in Copy or in Share, and the server's lines are redacted on the way out like the
 - **The app refuses a server outside its range.** `builtForRevision` and `minServerRevision` in `lib/api/capabilities.dart` are the
   contract with [Tippani](https://github.com/aaronified/tippani): raise `minServerRevision` when a screen starts to need something a
   later server revision added, and the app will say "update the server" instead of calling a route that is not there.
+  A server's `min_app_version` above `appVersion` is the app too old. A screen that needs one server feature asks `ServerFeature` in
+  `lib/api/server_standing.dart` (whether the server's `features` name it, and which release brought it, for "Update your Tippani server to
+  {version} or newer."): a new server-backed row adds its feature there, and `AppController.status` is the one answer to "how is the server"
+  ([ADR-0123](ADR-0123-Where-The-Phone-Stands-With-Its-Server-Is-Answered-In-One-Place.md)).
 - **The log is written a moment after each line**, not on every line, and a test turns that timer off (a pending timer fails a widget
   test); the Share button writes it first.
 - **`dynamic_color` is pinned to 1.8.x.** From 2.x it builds on the separate `material_ui` package, whose `ColorScheme` is not the one
@@ -259,14 +272,23 @@ and the harness leaves it unstarted in tests (`Harness.runAutoSync`).
 `FittedBox` and makes the file from the unscaled `RepaintBoundary` at `shareScale` (2), so the file is 1280 wide and as tall as the content. The
 constants (paddings, type sizes and line heights, gaps, palettes, grain sizes and strengths) are the web's from `web/frontend/src/quoteImage.js`
 and `theme.js`, under the same names where there is one. The grain tiles are in `assets/share`, the fonts (Newsreader, Noto Serif Bengali and
-Devanagari, IBM Plex Mono, Caveat) in `assets/fonts/share` with their licences.
+Devanagari, IBM Plex Mono, Caveat) in `assets/fonts/share` with their licences. Each passage on it is bounded by `cutForPicture`
+(`lib/share/picture_cut.dart`: 1,200 letters or 30 lines, then "…" and a line saying it continues); the text shared with it is whole
+([ADR-0125](ADR-0125-A-Share-Picture-Prints-About-1200-Letters-Of-A-Passage-And-Says-It-Continues.md)).
+
+A one-word token drawn on screen (a long tag, a username, an address) is a `BreakableText` (`lib/text/soft_breaks.dart`), which offers
+line breaks at its separators in what is drawn only
+([ADR-0126](ADR-0126-A-Long-Unbroken-Word-Breaks-At-Its-Separators-On-Screen-Only.md)).
 
 ## The words: tokens, in English and Bengali
 
 Nothing a reader sees is written in the code. Every string is a **token**, and the words for it are in two languages.
 
-- The tokens are the server's own. `assets/l10n/en.txt` and `bn.txt` are copies of the files the server embeds (copy them again from
-  `internal/i18n/` when the server's text changes). What the web has no line for is an `app.<screen>.<name>` token in
+- The tokens are the server's own. `assets/l10n/en.txt` and `bn.txt` began as copies of the files the server embeds, and are no
+  longer copied whole: the server's web strip took out some two thousand tokens only its web pages used, and the app still asks for
+  many of them. When the server's text changes, `python3 tools/sync_server_words.py <server>/internal/i18n` carries over the changed
+  words of every token both files carry and lists the ones the server dropped, which stay until `tokens_test.dart` shows the app no
+  longer asks for them (then remove them by hand); `dart run tool/gen_l10n.dart` after either. What the web has no line for is an `app.<screen>.<name>` token in
   `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none).
   Prefer a web token whenever one says the same thing.
 - In a widget: `context.tr('token')`, with values for `{place}`s: `context.tr('token', {'n': 3})`. It follows a change of language while
@@ -278,12 +300,64 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   token with no Bengali shows its English, never blank.
 - `test/l10n/tokens_test.dart` keeps this true: every token the code asks for has English and Bengali, the two app files agree, a `{place}` in English is in
   the Bengali, and no widget is handed English words directly.
+- A count is written once: `countText(n)` puts a comma every three digits, and `{n}`, `{count}`, `{total}` and the other count places get it
+  from `fill()` by themselves. A year or a port is not a count and is left alone.
+
+### The Bengali words
+
+`app.bn.txt` follows the server's Bengali style sheet (`docs/wiki/Bengali-style.md` in the server repo) and its owner's rulings. The
+ones a reader meets most, one word each, and `test/l10n/bengali_words_test.dart` turns the retired word away:
+
+| Thing | Bengali | Not |
+| --- | --- | --- |
+| a number | Western digits, `12`, `3.12` | ০-৯ |
+| a count | `12টা`, people `3 জন` | `12টি` |
+| work (what a quote came from) | উৎস | রচনা, কাজ |
+| quote (all kinds) / book line | উদ্ধৃতি | হাইলাইট, টীকা |
+| standalone quote, the Quotes tab | উক্তি | |
+| film, show or game line | সংলাপ | |
+| show / game / cover | শো / গেম / কভার | ধারাবাহিক / খেলা / প্রচ্ছদ |
+| Library (the tab) / the whole collection | গ্রন্থাগার / লাইব্রেরি | |
+| import / export | ইমপোর্ট / এক্সপোর্ট | আমদানি / রপ্তানি |
+| Pending imports | যাচাই বাকি ইমপোর্ট | অপেক্ষমাণ আমদানি |
+| waiting (a thing, not a person) | বাকি | অপেক্ষা |
+| Daily quiz / review / Practice | দৈনিক অনুশীলনী / অনুশীলন / ঝালাই | কুইজ, পর্যালোচনা |
+| save / update / user / key | সেভ / আপডেট / ইউজার / চাবি | সংরক্ষণ / হালনাগাদ / ব্যবহারকারী / কী |
+| bin | ডাস্টবিন | বিন, ঝুড়ি |
+| a, any, each | একটা, কোনও, প্রতিটা | একটি, কোনো, প্রতিটি |
+| the app's name | টিপ্পনী (Latin only where KOReader's plugin shows it) | Tippani |
 
 ## The look
 
 `lib/theme/app_theme.dart` (`buildTheme`) is the one place that sets shape, type and spacing over the phone's Material You colours: Inter for the
 interface and Source Serif 4 for the words of a quote (`quoteStyle`), both bundled as variable fonts in `assets/fonts` with their SIL OFL licences.
 Colours are never picked there, only taken from the scheme. `materials.dart` is the web's material table (sets, tiles, dials) and `material_surface.dart` paints a surface from it (`MaterialSurface`, `ShellAppBar`, `SurfaceCard`); the 27 tiles are in `assets/textures`. `QuoteTile`, `WorkTile`, `MonogramCover` and `EmptyState` are in `library_widgets.dart`.
+
+**Shadows and edge fades** (ADR-0118). `lib/theme/elevation.dart` is the one source of shadows: `Lift.raised` (cards, chips and pills, the
+search bar, tiles), `Lift.floating` (tab bar, mini-player, add button, snack bars, bottom bars) and `Lift.overlay` (dialogs, sheets, menus,
+popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowOf(context)`; a surface drawn by hand wears `Raised` or
+`Elevation.boxShadowsOf`. A row that scrolls sideways is an `EdgeFadeRow` (or a lazy list inside an `EdgeFade`), from
+`lib/widgets/edge_fade_row.dart`, which fades measured, side-aware and 26 px wide as the server's `useEdgeScroll` does; give it
+`padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
+sideways scroller.
+
+**The top of a page floats, as one surface** (ADR-0119, after Lexodle's; ADR-0121). The bar has no background: `ShellAppBar` puts its back
+button, its title, its actions and its tab row in one `TopBarUnit` in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`)
+from the top of the screen; the page fades out under the unit's foot by `Elevation.edgeEase`, as it does under the tabs (`FadeUnderTheBar`).
+A screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home,
+the boards) floats it over its page with `UnderTopBar`. The Boards tab's header is one `TopBarUnit` holding the board's name, the search all
+boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`). Either way the list starts at `PageHead.of(context)` (or
+`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every add button is a
+`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to. While the server cannot be
+reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
+last row, or as a top of its own on Home (ADR-0122).
+
+**A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
+heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under
+its name and opens a sheet of choices; a dropdown at the end of a settings row is not used. The name above a slider takes `settingTitleStyle`, the
+style of a row's title, so a slider and a row on one card read alike. A form's pick-one field (a quote's Kind, From and Board) is a
+`DropdownButtonFormField` with its label; the buttons of a screen are one filled button for the press it is for and outlined ones beside it.
+Where a row is filed follows what it is about: Look holds App colours and Materials; how long the Bin keeps things is chosen on the Bin.
 
 To see every screen without a phone, build the browser preview and open it in a phone-sized window (an iPhone user agent shows how the page
 transitions and scrolling feel on iOS):
@@ -374,9 +448,9 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | Where | What |
 |---|---|
 | `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
-| `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into Pending imports |
+| `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into the annotations |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
-| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, Bookmarks, Listening settings, the mirror section |
+| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
 | `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault (the server address and device token; it deletes the old Audiobookshelf sign-ins) |
 | `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
@@ -390,5 +464,5 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Server > Audiobookshelf |
 | Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
 | Downloads wait | Wi-Fi only is on (the default) and the network is metered |
-| Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the Pending imports row says which |
+| Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the work page's bookmarks card says which |
 | No notification | The notification permission was refused; playback and Android Auto still work |

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/problem_note.dart';
+
 import '../api/abs_gateway.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
@@ -7,7 +9,10 @@ import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
+import '../widgets/address_fields.dart';
 import 'background_queue.dart';
+import '../api/server_standing.dart';
+import 'connect_screen.dart' show serverNeedsWords;
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -68,7 +73,8 @@ class AbsGatewayScreen extends StatefulWidget {
 }
 
 class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
-  final _address = TextEditingController();
+  // Host, Port (optional), Use HTTPS and the URL base, as the arr apps ask (ADR-0078). What is sent is the same address as before.
+  final _address = AddressFieldsController();
   final _user = TextEditingController();
   final _password = TextEditingController();
   late final BackgroundQueue _queue;
@@ -82,6 +88,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
 
   /// The server's words when the connection could not be read.
   String? _loadProblem;
+
+  /// The server's own words behind [_loadProblem], shown only on asking.
+  String _loadDetail = '';
 
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
@@ -134,9 +143,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadProblem = e is ApiException && e.detail.trim().isNotEmpty
-            ? e.detail.trim()
-            : context.tr('app.abs_gateway.cannot_read');
+        // a plain sentence; the server's raw words wait behind Details
+        _loadProblem = context.tr('app.abs_gateway.cannot_read');
+        _loadDetail = serverWordsOf(e);
       });
     }
   }
@@ -144,8 +153,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// Fills the address and username from the server's note of the connection.
   void _fillForm(AbsConnection s) {
     if (s.connected && !s.needsLogin) return;
-    if (_address.text.isEmpty && s.address.isNotEmpty) {
-      _address.text = s.address;
+    if (_address.isEmpty && s.address.isNotEmpty) {
+      _address.fill(s.address);
     }
     if (_user.text.isEmpty && s.username.isNotEmpty) _user.text = s.username;
   }
@@ -187,8 +196,19 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
 
   Future<void> _connect() async {
     if (_connecting) return;
+    final address = _address.address;
+    if (address == null) {
+      // said on the form and kept there; nothing is sent
+      setState(
+        () => _formProblem = context.tr(
+          _address.parts.portIsValid
+              ? 'app.address.bad_host'
+              : 'app.address.bad_port',
+        ),
+      );
+      return;
+    }
     _connecting = true;
-    final address = _address.text.trim();
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -224,7 +244,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       widget.phone?.gatewayChanged().ignore();
       if (!mounted) return;
       if (was != null) {
-        _address.text = was.address;
+        _address.fill(was.address);
         _user.text = was.username;
       }
       setState(() {
@@ -296,18 +316,19 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.abs_gateway.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
+        ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(context.tr('app.abs_gateway.too_old')),
-    const SizedBox(height: 8),
-    Text(context.tr('app.abs_gateway.too_old_phone')),
+    Text(serverNeedsWords(ServerFeature.audiobookshelf)),
   ];
 
   List<Widget> _body(BuildContext context) {
@@ -315,17 +336,11 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
     if (_loading) return const [LinearProgressIndicator()];
     if (_loadProblem != null || s == null) {
       return [
-        Text(
-          _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _load,
-            child: Text(context.tr('app.abs_gateway.try_again')),
-          ),
+        ProblemNote(
+          message: _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
+          detail: _loadDetail,
+          onRetry: _load,
+          retryLabel: context.tr('app.abs_gateway.try_again'),
         ),
       ];
     }
@@ -351,15 +366,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         style: s.needsLogin ? TextStyle(color: scheme.error) : null,
       ),
       const SizedBox(height: 16),
-      TextField(
-        controller: _address,
-        keyboardType: TextInputType.url,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.abs_gateway.address'),
-        ),
-      ),
+      AddressFields(controller: _address),
       const SizedBox(height: 8),
       TextField(
         controller: _user,

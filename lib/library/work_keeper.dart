@@ -6,7 +6,7 @@ import 'models.dart';
 /// Keeps what a shelf and a work page draw on the phone, so they read with no server (ADR-0022): every cover
 /// picture, and each work's details and cast. Run after a sync. Only what is not kept yet is fetched, and the
 /// works go oldest first (never fetched, then the longest since), so each run moves on from where the last stopped.
-/// A run makes at most [limit] requests (a work's details and its cast are two), and the rest follows at the next
+/// With [originals] the full-size cover is kept as well. A run makes at most [limit] requests (a work's details and its cast are two), and the rest follows at the next
 /// sync, the way the quote contexts do. Details are read again once they are older than [refreshAfter], so a shelf
 /// or a cast changed on the web reaches the phone.
 ///
@@ -25,6 +25,7 @@ Future<int> keepWorkExtras(
   Duration refreshAfter = const Duration(days: 14),
   DateTime Function()? clock,
   Set<String>? missed,
+  bool originals = false,
 }) async {
   final now = (clock ?? DateTime.now)();
   final works = [...await library.works()]
@@ -53,6 +54,15 @@ Future<int> keepWorkExtras(
       made++;
       if (file == null) missed?.add(w.cover);
       if (made >= limit) break;
+    }
+    // the work page's full-size picture too, so it opens with no wait and no server
+    if (originals &&
+        w.cover.isNotEmpty &&
+        !(missed?.contains(w.cover) ?? false) &&
+        !await covers.keptOriginal(w.cover)) {
+      final file = await covers.fileFor(w.cover);
+      made++;
+      if (file == null) missed?.add(w.cover);
     }
     final fetched = w.details.fetchedAt;
     final stale = fetched == null || now.difference(fetched) >= refreshAfter;

@@ -200,4 +200,48 @@ void main() {
     expect(out, isNot(contains('color')));
     expect(out, isNot(contains('favorite')));
   });
+
+  test('a year that is a guess says so on the line after it, as the server '
+      'writes it; an exact year writes no such line', () async {
+    final book = await lib.addWork(
+      const WorkDraft(
+        title: 'Republic',
+        creator: 'Plato',
+        year: -375,
+        yearCirca: true,
+      ),
+    );
+    final film = await lib.addWork(
+      const WorkDraft(
+        title: 'Nosferatu',
+        kind: WorkKind.film,
+        year: 1922,
+        yearCirca: true,
+      ),
+    );
+    final exact = await lib.addWork(
+      const WorkDraft(title: 'Walden', year: 1854),
+    );
+    for (final w in [book, film, exact]) {
+      await lib.addQuote(
+        QuoteDraft(text: 'Words of ${w.title}.', workId: w.id),
+      );
+    }
+    final text = await md();
+    expect(
+      text,
+      contains(
+        '---\n'
+        'title: Republic\n'
+        'author: Plato\n'
+        'year: -375\n'
+        'year_circa: true\n'
+        'type: book\n'
+        '---\n',
+      ),
+    );
+    expect(text, contains('year: 1922\nyear_circa: true\ntype: movie\n'));
+    expect(text, contains('year: 1854\ntype: book\n'));
+    expect('year_circa'.allMatches(text).length, 2);
+  });
 }

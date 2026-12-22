@@ -199,7 +199,11 @@ void main() {
   group('the screen', () {
     late Work work;
 
-    Future<_Fake> open(WidgetTester tester, void Function(Object?) got) async {
+    Future<_Fake> open(
+      WidgetTester tester,
+      void Function(Object?) got, {
+      String isbn = '',
+    }) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -207,6 +211,10 @@ void main() {
       work = await lib.addWork(
         const WorkDraft(title: 'Walden', creator: 'Thoreau'),
       );
+      if (isbn.isNotEmpty) {
+        await lib.setWorkDetails(work.id, WorkDetails(isbn: isbn));
+        work = (await lib.work(work.id))!;
+      }
       final fake = _Fake();
       await tester.pumpWidget(
         MaterialApp(
@@ -247,6 +255,12 @@ void main() {
         expect(fake.asked.last, 'Walden|Thoreau|9780141');
       },
     );
+
+    testWidgets('a work that has an ISBN searches with it', (tester) async {
+      final fake = await open(tester, (_) {}, isbn: '9780141');
+      expect(fake.asked.first, 'Walden|Thoreau|9780141');
+      expect(find.text('9780141'), findsOneWidget);
+    });
 
     testWidgets(
       'a source can be filtered to, and a cover chosen is brought down and returned',

@@ -624,7 +624,9 @@ class ServerQuiz extends ChangeNotifier implements QuizService {
           'app.board_service.the_server_asks_you_to_wait',
         ),
         ApiFailure.server || ApiFailure.badResponse =>
-          e.detail.isNotEmpty ? e.detail : 'The server could not do that.',
+          e.detail.isNotEmpty
+              ? e.detail
+              : tx('app.admin_service.could_not_do_that'),
       });
     }
   }

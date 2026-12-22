@@ -59,11 +59,18 @@ Future<MemoryLibrary> _board(WidgetTester tester, {int n = 250}) async {
   return lib;
 }
 
+/// The page's own list, the one that runs down the screen: the floating top over it holds rows that run sideways.
+final _pageList = find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .last;
+
 Future<void> _scrollTo(WidgetTester tester, String text) =>
     tester.scrollUntilVisible(
       find.text(text),
       400,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: _pageList,
       maxScrolls: 400,
     );
 
@@ -165,10 +172,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('5000 quotes · 5 chapters · 0 favourites'),
-        findsOneWidget,
-      );
+      expect(find.text('5,000 quotes · 5 chapters'), findsOneWidget);
       // in reading order the first letter is first; its volume folds away and the next begins
       await _scrollTo(tester, 'letter 0');
       await tester.tap(find.text('Volume 1'));
@@ -180,7 +184,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('letter 4999'),
         1500,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: _pageList,
         maxScrolls: 1000,
       );
       await tester.longPress(find.text('letter 4999'));
@@ -188,7 +192,7 @@ void main() {
       expect(find.text('1 selected'), findsOneWidget);
       await tester.tap(find.byTooltip('Select all'));
       await tester.pumpAndSettle();
-      expect(find.text('5000 selected'), findsOneWidget);
+      expect(find.text('5,000 selected'), findsOneWidget);
     },
   );
 
@@ -239,6 +243,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Book 000'), findsOneWidget);
       expect(_count(lib, 'worksIndex') - before, 1);
+    },
+  );
+
+  testWidgets(
+    'the Library counts its books and the Catalogue its titles, as Home does',
+    (tester) async {
+      _tall(tester);
+      final lib = MemoryLibrary();
+      await tester.runAsync(() async {
+        for (final t in ['Dune', 'Emma', 'Ulysses']) {
+          await lib.addWork(WorkDraft(title: t));
+        }
+        for (final t in ['Alien', 'Heat']) {
+          await lib.addWork(WorkDraft(title: t, kind: WorkKind.film));
+        }
+      });
+      Future<void> page(LibrarySection section) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LibraryScreen(
+              key: ValueKey(section),
+              store: lib,
+              picker: _Picker(),
+              section: section,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await page(LibrarySection.books);
+      expect(find.text('3 books'), findsOneWidget);
+      expect(find.textContaining('works'), findsNothing);
+      await page(LibrarySection.catalogue);
+      expect(find.text('2 titles'), findsOneWidget);
+      expect(find.textContaining('works'), findsNothing);
     },
   );
 

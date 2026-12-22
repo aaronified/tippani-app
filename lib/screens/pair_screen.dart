@@ -72,53 +72,55 @@ class _PairScreenState extends State<PairScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.home.pair_this_phone'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(context.tr('app.pair.on_a_computer_open_tippani_go')),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _code,
-            enabled: !_busy,
-            autocorrect: false,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: context.tr('settings.devices.code.info.title'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            textCapitalization: TextCapitalization.words,
-            controller: _name,
-            enabled: !_busy,
-            maxLength: 64,
-            textInputAction: TextInputAction.go,
-            onSubmitted: (_) => _pair(),
-            decoration: InputDecoration(
-              labelText: context.tr('app.pair.name_for_this_phone'),
-              helperText: context.tr('app.pair.shown_in_the_device_list_so'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy ? null : _pair,
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(context.tr('app.pair.pair')),
-          ),
-          if (_problem != null) ...[
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            Text(context.tr('app.pair.on_a_computer_open_tippani_go')),
             const SizedBox(height: 16),
-            Text(_problem!, style: TextStyle(color: scheme.error)),
+            TextField(
+              controller: _code,
+              enabled: !_busy,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.tr('settings.devices.code.info.title'),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              textCapitalization: TextCapitalization.words,
+              controller: _name,
+              enabled: !_busy,
+              maxLength: 64,
+              textInputAction: TextInputAction.go,
+              onSubmitted: (_) => _pair(),
+              decoration: InputDecoration(
+                labelText: context.tr('app.pair.name_for_this_phone'),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy ? null : _pair,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(context.tr('app.pair.pair')),
+            ),
+            if (_problem != null) ...[
+              const SizedBox(height: 16),
+              Text(_problem!, style: TextStyle(color: scheme.error)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

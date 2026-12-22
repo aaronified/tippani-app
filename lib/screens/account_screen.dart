@@ -13,6 +13,7 @@ import '../l10n/l10n.dart';
 import '../library/cover_cache.dart';
 import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
+import '../text/soft_breaks.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -224,7 +225,7 @@ class _AccountScreenState extends State<AccountScreen> {
               children: [
                 _Avatar(name: me.username, file: me.avatar),
                 const SizedBox(height: 12),
-                Text(me.username, style: theme.textTheme.titleLarge),
+                BreakableText(me.username, style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -234,8 +235,10 @@ class _AccountScreenState extends State<AccountScreen> {
                       icon: const Icon(Ti.camera),
                       label: Text(context.tr('app.account.change_picture')),
                     ),
+                    // the screen's buttons are of two weights only: the filled one saves, every other press is
+                    // outlined (F-047)
                     if (me.avatar.isNotEmpty)
-                      TextButton(
+                      OutlinedButton(
                         onPressed: _busy
                             ? null
                             : () => _run(
@@ -254,7 +257,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ListTile(
                 leading: const Icon(Ti.idBadge),
                 title: Text(context.tr('app.account.your_name')),
-                subtitle: Text(me.username),
+                subtitle: BreakableText(me.username),
                 onTap: _rename,
               ),
               ListTile(
@@ -364,7 +367,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 trailing: Wrap(
                   spacing: 4,
                   children: [
-                    FilledButton.tonal(
+                    OutlinedButton(
                       onPressed: _busy ? null : _makeKey,
                       child: Text(
                         _hasWidgetKey

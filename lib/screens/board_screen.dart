@@ -10,7 +10,8 @@ import '../library/models.dart';
 import 'boards_screen.dart' show BoardPicture;
 import 'quote_menu.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
+import '../text/language_names.dart';
 import 'quote_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/check_item.dart';
@@ -21,9 +22,9 @@ import '../theme/material_surface.dart';
 enum BoardSort {
   newest('app.board.newest_first'),
   oldest('app.board.oldest_first'),
-  text('A to Z'),
+  text('app.board.a_to_z'),
   speaker('anthologies.form.fields.credit.label'),
-  colour('Colour'),
+  colour('common.field.colour.label'),
   favourites('app.board.favourites_first');
 
   const BoardSort(this.label);
@@ -34,8 +35,8 @@ enum BoardSort {
 enum BoardGroup {
   none('app.board.no_groups'),
   speaker('anthologies.form.fields.credit.label'),
-  language('Language'),
-  colour('Colour');
+  language('common.field.language.label'),
+  colour('common.field.colour.label');
 
   const BoardGroup(this.label);
   final String label;
@@ -177,9 +178,11 @@ class _BoardScreenState extends State<BoardScreen> {
         _ => context.tr('vocab.quote-kind.other.label'),
       };
     }
-    return _group == BoardGroup.colour
-        ? '${key[0].toUpperCase()}${key.substring(1)}'
-        : key;
+    return switch (_group) {
+      BoardGroup.colour => quoteColourName(key),
+      BoardGroup.language => languageName(key),
+      _ => key,
+    };
   }
 
   /// The board's rows, each made only when the list scrolls to it: a board can hold thousands of quotes.
@@ -230,6 +233,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final b = _board;
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(b?.name ?? context.tr('common.field.board.label')),
         actions: [
@@ -263,75 +267,81 @@ class _BoardScreenState extends State<BoardScreen> {
           ),
         ],
       ),
-      body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
-          : b == null
-          ? Center(child: Text(context.tr('app.board.this_board_is_gone')))
-          : _rows([
-              if (b.imagePath.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: BoardPicture(
-                      name: b.imagePath,
-                      width: double.infinity,
-                      height: 180,
-                      fallback: const SizedBox(height: 180),
+      body: UnderTheBar(
+        builder: (context) => !_loaded
+            ? const Center(child: CircularProgressIndicator())
+            : b == null
+            ? Center(child: Text(context.tr('app.board.this_board_is_gone')))
+            : _rows(context, [
+                if (b.imagePath.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: BoardPicture(
+                        name: b.imagePath,
+                        width: double.infinity,
+                        height: 180,
+                        fallback: const SizedBox(height: 180),
+                      ),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '${_quotes.length} ${_quotes.length == 1 ? 'quote' : 'quotes'}',
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    if (b.kind != 'plain')
-                      Chip(
-                        label: Text(boardKindLabel(b.kind)),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    for (final l in b.languages)
-                      Chip(
-                        label: Text(l),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    if (b.hidden)
-                      Chip(
-                        label: Text(context.tr('app.board.hidden')),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
-              ),
-              if (b.description.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(b.description, style: theme.textTheme.bodyMedium),
-                ),
-              if (_quotes.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.board.no_quotes_on_this_board_yet'),
-                    textAlign: TextAlign.center,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        countWords('quote', _quotes.length),
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      if (b.kind != 'plain')
+                        Chip(
+                          label: Text(boardKindLabel(b.kind)),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      for (final l in b.languages)
+                        Chip(
+                          label: Text(l),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      if (b.hidden)
+                        Chip(
+                          label: Text(context.tr('app.board.hidden')),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
                   ),
                 ),
-            ], _body(context)),
+                if (b.description.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text(
+                      b.description,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                if (_quotes.isEmpty)
+                  EmptyState(
+                    icon: Ti.quote,
+                    title: context.tr('app.board.no_quotes_on_this_board_yet'),
+                    hint: context.tr('app.board.file_a_standalone_quote_on_it'),
+                  ),
+              ], _body(context)),
+      ),
     );
   }
 
-  Widget _rows(List<Widget> head, List<Widget Function()> body) =>
-      ListView.builder(
-        padding: const EdgeInsets.only(bottom: 32),
-        itemCount: head.length + body.length,
-        itemBuilder: (context, i) =>
-            i < head.length ? head[i] : body[i - head.length](),
-      );
+  Widget _rows(
+    BuildContext context,
+    List<Widget> head,
+    List<Widget Function()> body,
+  ) => ListView.builder(
+    padding: PageHead.under(context, const EdgeInsets.only(bottom: 32)),
+    itemCount: head.length + body.length,
+    itemBuilder: (context, i) =>
+        i < head.length ? head[i] : body[i - head.length](),
+  );
 }

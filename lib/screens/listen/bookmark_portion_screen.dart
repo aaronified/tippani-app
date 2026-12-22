@@ -3,30 +3,37 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../library/models.dart' show Quote;
 import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
 import '../../listen/player/bookmark_pipeline.dart';
 import '../../listen/player/player_state.dart';
 import '../../listen/portion/portion.dart';
 import '../../theme/material_surface.dart';
+import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
+import '../../widgets/edge_fade_row.dart' show VerticalEdgeFade;
+import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
 
-/// A short stretch of time as people read it: `42 s` under a minute, a clock reading from there.
-String gapLabel(double seconds) {
+/// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
+/// reading from there, because a portion is tuned to the second and "3 min" would hide that.
+String gapLabel(Words tr, double seconds) {
   final s = seconds.isFinite && seconds > 0 ? seconds.round() : 0;
-  return s < 60 ? '$s s' : clock(seconds);
+  return s < 120 ? spanWords(tr, seconds) : clock(seconds);
 }
 
 /// The clip screen of one bookmark: where the clip lies in the book, the two handles that choose the portion, the
 /// sentences when the engine gave times, and the card that says which chapter and time the quote will be filed under
-/// (ADR-0049, ADR-0055). Nothing here locks the screen: Send closes it at once and the work goes on behind (ADR-0041).
+/// (ADR-0049, ADR-0055). Add to annotations puts the quote on its work and closes the screen (ADR-0113). Given a
+/// [quote] it is the same screen in edit mode: the handles start where the quote's audio is and Save changes tunes it.
 class BookmarkPortionScreen extends StatefulWidget {
   const BookmarkPortionScreen({
     super.key,
     required this.kit,
     required this.uuid,
     this.chapters,
+    this.quote,
   });
 
   final ListenKit kit;
@@ -34,6 +41,9 @@ class BookmarkPortionScreen extends StatefulWidget {
 
   /// The book's chapters when the caller already has them (a test); otherwise read from the player or the server.
   final List<BookChapter>? chapters;
+
+  /// The quote made from this clip, when the screen is opened to tune it; null when it is opened to add the clip.
+  final Quote? quote;
 
   @override
   State<BookmarkPortionScreen> createState() => _BookmarkPortionScreenState();
@@ -43,6 +53,22 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   List<BookChapter> _chapters = const [];
   Portion? _portion;
   int? _anchor;
+  final _scroll = ScrollController();
+  List<GlobalKey> _keys = const [];
+
+  /// The sentence being corrected in place, and what is typed into it.
+  int? _editing;
+  final _edit = TextEditingController();
+
+  /// Whether a clip is playing, and the timer that says it has finished.
+  bool _listening = false;
+  Timer? _listenTimer;
+
+  /// An add or a save is on its way; the button waits for it so one press makes one quote.
+  bool _working = false;
+
+  /// Whether a quote made from this clip is already in the annotations (found when the clip is opened).
+  bool _inAnnotations = false;
 
   BookmarkClip? get _row {
     for (final b in widget.kit.player.bookmarks) {
@@ -54,7 +80,102 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   @override
   void initState() {
     super.initState();
+    final a = widget.quote?.audio;
+    if (a != null) _portion = Portion(a.start, a.end ?? a.start + 1);
     unawaited(_loadChapters());
+    unawaited(_findQuote());
+  }
+
+  Future<void> _findQuote() async {
+    final b = _row;
+    final pipeline = widget.kit.bookmarks;
+    if (b == null || pipeline == null || widget.quote != null) return;
+    final q = await pipeline.quoteOf(b);
+    if (q != null && mounted) setState(() => _inAnnotations = true);
+  }
+
+  @override
+  void dispose() {
+    _listenTimer?.cancel();
+    if (_listening) unawaited(widget.kit.player.stopClip());
+    _scroll.dispose();
+    _edit.dispose();
+    super.dispose();
+  }
+
+  /// The sentence that holds [t] (seconds in the book), or the nearest before it.
+  static int? _sentenceAt(List<PortionSentence> all, double t) {
+    if (all.isEmpty) return null;
+    var i = 0;
+    for (var k = 0; k < all.length; k++) {
+      if (all[k].start <= t) {
+        i = k;
+      } else {
+        break;
+      }
+    }
+    return i;
+  }
+
+  /// Brings sentence [i] into view, so the reader sees where the handle they are moving has got to.
+  void _reveal(int? i) {
+    if (i == null || i >= _keys.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = i < _keys.length ? _keys[i].currentContext : null;
+      if (c != null && mounted) {
+        Scrollable.ensureVisible(c, alignment: 0.3, duration: Duration.zero);
+      }
+    });
+  }
+
+  /// Which handle moved between [from] and [to], and the sentence it now sits in.
+  int? _followed(List<PortionSentence> all, Portion from, Portion to) =>
+      _sentenceAt(all, to.start != from.start ? to.start : to.end);
+
+  /// Plays [from] to [to] of the bookmark's clip, or stops it when it is already playing.
+  Future<void> _listen(BookmarkClip b, double from, double to) async {
+    _listenTimer?.cancel();
+    if (_listening) {
+      setState(() => _listening = false);
+      await widget.kit.player.stopClip();
+      return;
+    }
+    final ok = await widget.kit.player.playClip(b.uuid, from, to);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('app.listen.portion_no_clip'))),
+      );
+      return;
+    }
+    setState(() => _listening = true);
+    _listenTimer = Timer(
+      Duration(milliseconds: (((to - from).clamp(0.5, 3600)) * 1000).round()),
+      () {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+  }
+
+  void _startEdit(int i, String words) {
+    _edit.text = words;
+    setState(() => _editing = i);
+  }
+
+  /// The corrected sentence is kept, and the words of the whole clip follow it.
+  Future<void> _saveEdit(BookmarkClip b, List<PortionSentence> all) async {
+    final i = _editing;
+    if (i == null) return;
+    final texts = [for (final s in all) s.text];
+    texts[i] = _edit.text.trim();
+    setState(() => _editing = null);
+    await widget.kit.player.setTranscript(b.uuid, texts: texts);
+  }
+
+  Future<void> _saveWhole(BookmarkClip b) async {
+    final t = _edit.text.trim();
+    setState(() => _editing = null);
+    await widget.kit.player.setTranscript(b.uuid, transcript: t);
   }
 
   Future<void> _loadChapters() async {
@@ -121,34 +242,52 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     }
   }
 
-  void _send(BookmarkClip b, Portion p) {
+  /// Adds the clip to the work's annotations (or saves the tuning of its quote) and closes the screen, so the reader
+  /// lands on the page where the quote is.
+  Future<void> _add(BookmarkClip b, Portion? p) async {
     final pipeline = widget.kit.bookmarks;
-    if (pipeline == null) return;
+    if (pipeline == null || _working) return;
     final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
     final tr = context.tr;
-    final chapters = _chapters;
-    Navigator.of(context).pop();
-    unawaited(() async {
-      try {
-        final r = await pipeline.sendPortion(b, p, chapters: chapters);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              r.bookmark == BookmarkMove.moved
-                  ? tr('app.listen.portion_moved', {'time': clock(p.start)})
-                  : r.bookmark == BookmarkMove.failed ||
-                        r.bookmark == BookmarkMove.noClient
-                  ? tr('app.listen.portion_not_moved')
-                  : tr('app.listen.portion_sent'),
-            ),
+    final title = b.bookTitle.isEmpty ? b.itemId : b.bookTitle;
+    setState(() => _working = true);
+    try {
+      final q = widget.quote;
+      String say;
+      if (q != null) {
+        await pipeline.updatePortion(b, q, p!, chapters: _chapters);
+        say = tr('app.listen.portion_updated');
+      } else if (p == null) {
+        await pipeline.addWhole(b);
+        say = tr('app.listen.portion_added', {'title': title});
+      } else {
+        final r = await pipeline.addPortion(b, p, chapters: _chapters);
+        say = switch (r.bookmark) {
+          BookmarkMove.moved => tr('app.listen.portion_moved', {
+            'title': title,
+            'time': clock(p.start),
+          }),
+          BookmarkMove.failed || BookmarkMove.noClient => tr(
+            'app.listen.portion_not_moved',
+            {'title': title},
           ),
-        );
-      } on Object {
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr('app.listen.portion_failed'))),
-        );
+          _ => tr('app.listen.portion_added', {'title': title}),
+        };
       }
-    }());
+      messenger.showSnackBar(SnackBar(content: Text(say)));
+      if (mounted) nav.pop(true);
+    } on NoWorkForBookmark {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('app.listen.portion_no_work'))),
+      );
+      if (mounted) setState(() => _working = false);
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('app.listen.portion_failed'))),
+      );
+      if (mounted) setState(() => _working = false);
+    }
   }
 
   @override
@@ -158,6 +297,9 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       builder: (context, _) {
         final b = _row;
         final span = b == null ? null : ClipSpan.of(b);
+        if (b != null && span == null && b.hasWords) {
+          return _wholeBody(context, b);
+        }
         if (b == null || span == null) {
           return Scaffold(
             appBar: ShellAppBar(
@@ -178,235 +320,489 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     final filing = filingOf(p, _chapters);
     final snap = snapTarget(p, _chapters);
     final sentences = sentencesOf(b);
+    if (_keys.length != sentences.length) {
+      _keys = [for (var i = 0; i < sentences.length; i++) GlobalKey()];
+    }
     final range = coveredRange(p, sentences);
+    final editing = widget.quote != null;
+    // a clip already added is locked, except to the tuning of its own quote
     final queued =
-        b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled;
+        !editing &&
+        (b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled);
     final crosses = filing.crosses;
     final startLabel = filing.start?.label;
+    final height = MediaQuery.sizeOf(context).height;
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      // the controls stay put and the words scroll under them, so moving a handle shows where it has got to
+      body: Column(
         children: [
-          Text(
-            b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
-            style: text.titleMedium,
-          ),
-          Text(
-            [
-              if (b.author.isNotEmpty) b.author,
-              context.tr('app.listen.portion_pressed', {
-                'time': clock(b.position),
-              }),
-            ].join(' · '),
-            style: text.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          _Track(
-            span: span,
-            portion: p,
-            chapters: _chapters,
-            pressed: b.position,
-            onChanged: (n) => setState(() => _portion = n),
-            onChangeEnd: (n) => _set(b, span, n),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(clock(span.start), style: text.labelSmall),
-              Text(clock(b.position), style: text.labelSmall),
-              Text(clock(span.end), style: text.labelSmall),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              _Key(
-                scheme.outline,
-                context.tr('app.listen.portion_legend_chapter'),
-              ),
-              _Key(
-                scheme.tertiary,
-                context.tr('app.listen.portion_legend_press'),
-              ),
-              _Key(
-                scheme.primary,
-                context.tr('app.listen.portion_legend_portion'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Nudge(
-                  label: context.tr('app.listen.portion_starts'),
-                  time: clock(p.start),
-                  back: () =>
-                      _set(b, span, nudge(p, span, start: true, delta: -1)),
-                  forward: () =>
-                      _set(b, span, nudge(p, span, start: true, delta: 1)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Nudge(
-                  label: context.tr('app.listen.portion_ends'),
-                  time: clock(p.end),
-                  back: () =>
-                      _set(b, span, nudge(p, span, start: false, delta: -1)),
-                  forward: () =>
-                      _set(b, span, nudge(p, span, start: false, delta: 1)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Card(
-            key: const Key('filed-under'),
-            margin: EdgeInsets.zero,
-            color: crosses ? scheme.tertiaryContainer : scheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    startLabel == null
-                        ? context.tr('app.listen.portion_filed_time')
-                        : context.tr('app.listen.portion_filed', {
-                            'chapter': startLabel,
-                          }),
-                    style: text.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    portionRange(p, clock),
-                    style: text.titleMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    startLabel == null
-                        ? gapLabel(p.length)
-                        : context.tr('app.listen.portion_into', {
-                            'gap': gapLabel(filing.intoStartChapter),
-                            'len': gapLabel(p.length),
-                          }),
-                    style: text.bodySmall,
-                  ),
-                  if (filing.end != null)
-                    Text(
-                      context.tr('app.listen.portion_ends_in', {
-                        'chapter': filing.end!.label,
-                      }),
-                      style: text.bodyMedium,
-                    ),
-                  if (snap != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      context.tr('app.listen.portion_cross', {
-                        'gap': gapLabel(snap.start - p.start),
-                        'chapter': snap.chapter.label,
-                        'time': clock(snap.start),
-                      }),
-                      style: text.bodySmall,
-                    ),
-                    const SizedBox(height: 4),
-                    FilledButton.tonal(
-                      key: const Key('snap-start'),
-                      onPressed: () =>
-                          _set(b, span, snapped(p, _chapters, span)),
-                      child: Text(
-                        context.tr('app.listen.portion_snap', {
-                          'chapter': snap.chapter.label,
-                          'time': clock(snap.start),
-                        }),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (sentences.isNotEmpty) ...[
-            Text(
-              context.tr('app.listen.portion_tap_hint'),
-              style: text.bodySmall,
-            ),
-            const SizedBox(height: 4),
-            for (var i = 0; i < sentences.length; i++) ...[
-              if (_startsChapter(sentences, i) case final c?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          context.tr('app.listen.portion_chapter_starts', {
-                            'chapter': c.label,
-                            'time': clock(c.start),
-                          }),
-                          style: text.labelSmall,
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-                ),
-              _SentenceTile(
-                key: Key('sentence-$i'),
-                time: clock(sentences[i].start),
-                words: sentences[i].text,
-                selected: range != null && i >= range.first && i <= range.last,
-                onTap: () => _tapSentence(b, span, sentences, i),
-              ),
-            ],
-          ] else ...[
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height * 0.55),
+            // it scrolls on its own above the words: the fade says the card under it goes on
+            child: VerticalEdgeFade(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.tr('app.listen.portion_whole_words'),
-                      style: text.labelMedium,
+                      b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      [
+                        if (b.author.isNotEmpty) b.author,
+                        context.tr('app.listen.portion_pressed', {
+                          'time': clock(b.position),
+                        }),
+                      ].join(' · '),
+                      style: text.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    _Track(
+                      span: span,
+                      portion: p,
+                      chapters: _chapters,
+                      pressed: b.position,
+                      onChanged: queued
+                          ? null
+                          : (n) {
+                              setState(() => _portion = n);
+                              _reveal(_followed(sentences, p, n));
+                            },
+                      onChangeEnd: queued ? null : (n) => _set(b, span, n),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(clock(span.start), style: text.labelSmall),
+                        // the middle of the track, not the press: the press has its own blue mark on it
+                        Text(
+                          clock((span.start + span.end) / 2),
+                          style: text.labelSmall,
+                        ),
+                        Text(clock(span.end), style: text.labelSmall),
+                      ],
                     ),
                     const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        _Key(
+                          scheme.outline,
+                          context.tr('app.listen.portion_legend_chapter'),
+                        ),
+                        _Key(
+                          scheme.tertiary,
+                          context.tr('app.listen.portion_legend_press'),
+                        ),
+                        _Key(
+                          scheme.primary,
+                          context.tr('app.listen.portion_legend_portion'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Nudge(
+                            label: context.tr('app.listen.portion_starts'),
+                            time: clock(p.start),
+                            back: queued
+                                ? null
+                                : () {
+                                    final n = nudge(
+                                      p,
+                                      span,
+                                      start: true,
+                                      delta: -1,
+                                    );
+                                    _set(b, span, n);
+                                    _reveal(_followed(sentences, p, n));
+                                  },
+                            forward: queued
+                                ? null
+                                : () {
+                                    final n = nudge(
+                                      p,
+                                      span,
+                                      start: true,
+                                      delta: 1,
+                                    );
+                                    _set(b, span, n);
+                                    _reveal(_followed(sentences, p, n));
+                                  },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _Nudge(
+                            label: context.tr('app.listen.portion_ends'),
+                            time: clock(p.end),
+                            back: queued
+                                ? null
+                                : () {
+                                    final n = nudge(
+                                      p,
+                                      span,
+                                      start: false,
+                                      delta: -1,
+                                    );
+                                    _set(b, span, n);
+                                    _reveal(_followed(sentences, p, n));
+                                  },
+                            forward: queued
+                                ? null
+                                : () {
+                                    final n = nudge(
+                                      p,
+                                      span,
+                                      start: false,
+                                      delta: 1,
+                                    );
+                                    _set(b, span, n);
+                                    _reveal(_followed(sentences, p, n));
+                                  },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      key: const Key('filed-under'),
+                      margin: EdgeInsets.zero,
+                      color: crosses
+                          ? scheme.tertiaryContainer
+                          : scheme.surfaceContainerHigh,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              startLabel == null
+                                  ? context.tr('app.listen.portion_filed_time')
+                                  : context.tr('app.listen.portion_filed', {
+                                      'chapter': startLabel,
+                                    }),
+                              style: text.titleSmall,
+                            ),
+                            Text(
+                              portionRange(p, clock),
+                              style: text.titleMedium?.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            if (startLabel == null)
+                              Text(
+                                gapLabel(context.tr, p.length),
+                                style: text.bodySmall,
+                              )
+                            else
+                              Text(
+                                context.tr('app.listen.portion_into', {
+                                  'gap': gapLabel(
+                                    context.tr,
+                                    filing.intoStartChapter,
+                                  ),
+                                  'len': gapLabel(context.tr, p.length),
+                                }),
+                                style: text.bodySmall,
+                              ),
+                            if (filing.end != null)
+                              Text(
+                                context.tr('app.listen.portion_ends_in', {
+                                  'chapter': filing.end!.label,
+                                }),
+                                style: text.bodySmall,
+                              ),
+                            if (snap != null) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                context.tr('app.listen.portion_cross', {
+                                  'gap': gapLabel(
+                                    context.tr,
+                                    snap.start - p.start,
+                                  ),
+                                  'chapter': snap.chapter.label,
+                                  'time': clock(snap.start),
+                                }),
+                                style: text.bodySmall,
+                              ),
+                              const SizedBox(height: 4),
+                              FilledButton.tonal(
+                                key: const Key('snap-start'),
+                                onPressed: queued
+                                    ? null
+                                    : () => _set(
+                                        b,
+                                        span,
+                                        snapped(p, _chapters, span),
+                                      ),
+                                child: Text(
+                                  context.tr('app.listen.portion_snap', {
+                                    'chapter': snap.chapter.label,
+                                    'time': clock(snap.start),
+                                  }),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    sentences.isNotEmpty
+                        ? context.tr('app.listen.portion_tap_hint')
+                        : context.tr('app.listen.portion_whole_words'),
+                    style: text.bodySmall,
+                  ),
+                ),
+                if (b.hasClip)
+                  TextButton.icon(
+                    key: const Key('listen-portion'),
+                    icon: Icon(_listening ? Ti.playerStop : Ti.volume),
+                    label: Text(
+                      context.tr(
+                        _listening
+                            ? 'app.listen.portion_stop'
+                            : 'app.listen.portion_listen',
+                      ),
+                    ),
+                    onPressed: () => _listen(b, p.start, p.end),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (sentences.isNotEmpty)
+                    for (var i = 0; i < sentences.length; i++) ...[
+                      if (_startsChapter(sentences, i) case final c?)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Expanded(child: Divider()),
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Text(
+                                    context.tr(
+                                      'app.listen.portion_chapter_starts',
+                                      {
+                                        'chapter': c.label,
+                                        'time': clock(c.start),
+                                      },
+                                    ),
+                                    style: text.labelSmall,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                              const Expanded(child: Divider()),
+                            ],
+                          ),
+                        ),
+                      KeyedSubtree(
+                        key: _keys[i],
+                        child: _editing == i
+                            ? _EditBox(
+                                controller: _edit,
+                                onSave: () => _saveEdit(b, sentences),
+                                onCancel: () => setState(() => _editing = null),
+                              )
+                            : _SentenceTile(
+                                key: Key('sentence-$i'),
+                                time: [
+                                  clock(sentences[i].start),
+                                  ?sentences[i].speaker,
+                                ].join(' · '),
+                                words: sentences[i].text,
+                                selected:
+                                    range != null &&
+                                    i >= range.first &&
+                                    i <= range.last,
+                                onTap: queued
+                                    ? null
+                                    : () => _tapSentence(b, span, sentences, i),
+                                onListen: b.hasClip
+                                    ? () => _listen(
+                                        b,
+                                        sentences[i].start,
+                                        sentences[i].end,
+                                      )
+                                    : null,
+                                onEdit: queued
+                                    ? null
+                                    : () => _startEdit(i, sentences[i].text),
+                              ),
+                      ),
+                    ]
+                  else if (_editing == -1)
+                    _EditBox(
+                      controller: _edit,
+                      onSave: () => _saveWhole(b),
+                      onCancel: () => setState(() => _editing = null),
+                    )
+                  else ...[
+                    ?_failure(context, b),
                     Text(b.transcript),
                     const SizedBox(height: 4),
                     Text(
                       context.tr('app.listen.portion_whole_note'),
                       style: text.bodySmall,
                     ),
+                    if (!queued)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          key: const Key('edit-whole'),
+                          tooltip: context.tr('app.listen.portion_edit'),
+                          icon: const Icon(Ti.pencil),
+                          onPressed: () => _startEdit(-1, b.transcript),
+                        ),
+                      ),
                   ],
-                ),
+                ],
               ),
             ),
-          ],
-          const SizedBox(height: 16),
-          if (queued)
-            Text(
-              context.tr('app.listen.portion_in_queue'),
-              style: text.bodyMedium,
-            )
-          else
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                key: const Key('send-portion'),
-                onPressed: () => _send(b, p),
-                child: Text(context.tr('app.listen.portion_send')),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: queued
+                  ? Text(
+                      context.tr(
+                        _inAnnotations
+                            ? 'app.listen.portion_in_annotations'
+                            : 'app.listen.portion_in_queue',
+                      ),
+                      style: text.bodyMedium,
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        key: Key(editing ? 'save-portion' : 'add-portion'),
+                        onPressed: _working ? null : () => _add(b, p),
+                        child: Text(
+                          context.tr(
+                            editing
+                                ? 'app.listen.portion_update'
+                                : 'app.listen.portion_add',
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A clip made before the portion screen: it does not know where it lies, so there is nothing to tune. It can still
+  /// be added whole, filed at the second it was pressed.
+  Widget _wholeBody(BuildContext context, BookmarkClip b) {
+    final text = Theme.of(context).textTheme;
+    final added =
+        b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled;
+    return Scaffold(
+      appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                    style: text.titleMedium,
+                  ),
+                  Text(
+                    context.tr('app.listen.portion_pressed', {
+                      'time': clock(b.position),
+                    }),
+                    style: text.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  ?_failure(context, b),
+                  Text(b.transcript),
+                ],
               ),
             ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: added
+                  ? Text(
+                      context.tr('app.listen.portion_in_queue'),
+                      style: text.bodyMedium,
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        key: const Key('add-portion'),
+                        onPressed: _working ? null : () => _add(b, null),
+                        child: Text(context.tr('app.listen.portion_add')),
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Why the words were not made, in the error colour, while the clip still waits for them; null otherwise. The
+  /// Bookmarks tab said it, and this screen, where the words are looked for, said nothing.
+  Widget? _failure(BuildContext context, BookmarkClip b) {
+    if (!b.waitingForWords || b.transcribeError == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Ti.alertCircle,
+            size: IconSizes.inline,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              context.tr(bookmarkErrorToken(b.transcribeError)),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         ],
       ),
     );
@@ -456,37 +852,38 @@ class _Nudge extends StatelessWidget {
   });
 
   final String label, time;
-  final VoidCallback back, forward;
+
+  /// Null once the clip is sent: its time is fixed, and the steppers say so by being off.
+  final VoidCallback? back, forward;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Card(
       margin: EdgeInsets.zero,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: Text(label, style: text.labelSmall),
+            _HoldButton(
+              tooltip: context.tr('app.listen.portion_back'),
+              icon: Ti.minus,
+              onStep: back,
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  tooltip: context.tr('app.listen.portion_back'),
-                  icon: const Icon(Ti.minus),
-                  onPressed: back,
-                ),
-                Text(time, style: text.titleMedium),
-                IconButton(
-                  tooltip: context.tr('app.listen.portion_forward'),
-                  icon: const Icon(Ti.plus),
-                  onPressed: forward,
-                ),
-              ],
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label, style: text.labelSmall),
+                  Text(time, style: text.titleSmall),
+                ],
+              ),
+            ),
+            _HoldButton(
+              tooltip: context.tr('app.listen.portion_forward'),
+              icon: Ti.plus,
+              onStep: forward,
             ),
           ],
         ),
@@ -502,43 +899,116 @@ class _SentenceTile extends StatelessWidget {
     required this.words,
     required this.selected,
     required this.onTap,
+    this.onListen,
+    this.onEdit,
   });
 
   final String time, words;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Hear just this sentence, and correct its words in place; null leaves the button out.
+  final VoidCallback? onListen, onEdit;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: selected ? scheme.primaryContainer : Colors.transparent,
+      color: selected ? scheme.secondaryContainer : Colors.transparent,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Opacity(
-            opacity: selected ? 1 : 0.55,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 58,
-                  child: Text(
-                    time,
-                    style: Theme.of(context).textTheme.labelSmall,
+          padding: const EdgeInsetsDirectional.only(
+            start: 10,
+            top: 4,
+            bottom: 4,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Opacity(
+                  opacity: selected ? 1 : 0.6,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          time,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        Text(words),
+                      ],
+                    ),
                   ),
                 ),
-                Expanded(child: Text(words)),
-              ],
-            ),
+              ),
+              if (onListen != null)
+                IconButton(
+                  tooltip: context.tr('app.listen.portion_listen_sentence'),
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Ti.volume, size: 20),
+                  onPressed: onListen,
+                ),
+              if (onEdit != null)
+                IconButton(
+                  tooltip: context.tr('app.listen.portion_edit'),
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Ti.pencil, size: 20),
+                  onPressed: onEdit,
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// A sentence being corrected where it stands: the field, a cross to discard and a tick to keep.
+class _EditBox extends StatelessWidget {
+  const _EditBox({
+    required this.controller,
+    required this.onSave,
+    required this.onCancel,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSave, onCancel;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: TextField(
+            key: const Key('edit-words'),
+            controller: controller,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 6,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+        IconButton(
+          tooltip: context.tr('common.action.cancel.label'),
+          icon: Icon(Ti.x, color: Theme.of(context).colorScheme.error),
+          onPressed: onCancel,
+        ),
+        IconButton(
+          key: const Key('save-words'),
+          tooltip: context.tr('common.action.save.label'),
+          icon: const Icon(Ti.check),
+          onPressed: onSave,
+        ),
+      ],
+    ),
+  );
 }
 
 /// The clip as a track: chapter lines, the press and the two handles of the portion. The handles are a Material range
@@ -557,8 +1027,10 @@ class _Track extends StatelessWidget {
   final Portion portion;
   final List<BookChapter> chapters;
   final double pressed;
-  final ValueChanged<Portion> onChanged;
-  final ValueChanged<Portion> onChangeEnd;
+
+  /// Null once the clip is sent: the handles are drawn off and do not move.
+  final ValueChanged<Portion>? onChanged;
+  final ValueChanged<Portion>? onChangeEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -590,10 +1062,15 @@ class _Track extends StatelessWidget {
               min: span.start,
               max: span.end,
               values: RangeValues(portion.start, portion.end),
-              onChanged: (v) =>
-                  onChanged(clampPortion(Portion(v.start, v.end), span)),
-              onChangeEnd: (v) =>
-                  onChangeEnd(clampPortion(Portion(v.start, v.end), span)),
+              onChanged: onChanged == null
+                  ? null
+                  : (v) =>
+                        onChanged!(clampPortion(Portion(v.start, v.end), span)),
+              onChangeEnd: onChangeEnd == null
+                  ? null
+                  : (v) => onChangeEnd!(
+                      clampPortion(Portion(v.start, v.end), span),
+                    ),
             ),
           ),
         ],
@@ -644,4 +1121,71 @@ class _TrackPainter extends CustomPainter {
       old.pressedAt != pressedAt ||
       old.line != line ||
       old.flag != flag;
+}
+
+/// A step button that goes on stepping while it is held, quicker the longer it is: a tap is one step, a long
+/// press is the drag the slider gives, one hand on one thumb.
+class _HoldButton extends StatefulWidget {
+  const _HoldButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onStep,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onStep;
+
+  @override
+  State<_HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<_HoldButton> {
+  Timer? _timer;
+  int _steps = 0;
+
+  void _start() {
+    _steps = 0;
+    _tick();
+  }
+
+  void _tick() {
+    final step = widget.onStep;
+    if (step == null) return;
+    step();
+    _steps++;
+    // 250 ms between steps at first, 40 ms once it has been going a couple of seconds
+    final gap = _steps < 4
+        ? 250
+        : (_steps < 12 ? 120 : (_steps < 24 ? 70 : 40));
+    _timer = Timer(Duration(milliseconds: gap), _tick);
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPressStart: (_) => _start(),
+    onLongPressEnd: (_) => _stop(),
+    onLongPressCancel: _stop,
+    // the tooltip would take the long press for itself, so it only shows on hover
+    child: Tooltip(
+      message: widget.tooltip,
+      triggerMode: TooltipTriggerMode.manual,
+      child: IconButton(
+        visualDensity: VisualDensity.compact,
+        icon: Icon(widget.icon),
+        onPressed: widget.onStep,
+      ),
+    ),
+  );
 }

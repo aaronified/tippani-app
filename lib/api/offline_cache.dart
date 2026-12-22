@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 
 import '../settings/settings_store.dart';
 
+/// How the server answered the last request this phone made to it (ADR-0122): it answered, it could not be reached
+/// (no network, or too slow), or it answered with a failure of its own (a 5xx). Learnt only from the app's own
+/// requests and the reader's Try again; nothing asks on a clock.
+enum ServerLink { answering, unreachable, failing }
+
 /// What the server last said, kept on the phone so a screen that only reads still has something to show when
 /// the server cannot be reached (ADR-0022).
 ///
@@ -34,6 +39,32 @@ class OfflineCache {
   /// words, possibly empty), or null. The note says "did not accept" rather than "cannot be reached" while it holds
   /// a value, because the server was reached.
   final ValueNotifier<String?> refusal = ValueNotifier(null);
+
+  /// How the server answered the last request made to it (ADR-0122). Every request through a paired client reports
+  /// here, so a screen that reads nothing of its own (Home, the shelves) still knows the server is gone.
+  final ValueNotifier<ServerLink> link = ValueNotifier(ServerLink.answering);
+
+  /// Whether the reader put the offline strip away. It stays away until the server is answering again and is lost
+  /// once more: one dismissal per outage, not one for good.
+  final ValueNotifier<bool> stripHidden = ValueNotifier(false);
+
+  /// What became of a request ([now]): a server that was answering and is lost again brings the strip back.
+  void noteLink(ServerLink now) {
+    if (now != ServerLink.answering && link.value == ServerLink.answering) {
+      stripHidden.value = false;
+    }
+    link.value = now;
+    // the server answered: a copy drawn because it could not be reached is no longer the state of the link
+    // (ADR-0033's "a read that succeeded is proof the link is up"); a refusal stays, it was the server's word
+    if (now == ServerLink.answering &&
+        servedFrom.value != null &&
+        refusal.value == null) {
+      servedFrom.value = null;
+    }
+  }
+
+  /// The reader put the strip away.
+  void hideStrip() => stripHidden.value = true;
 
   /// The last read was answered from the phone because the server could not be reached.
   void markServed(DateTime at) {
@@ -262,6 +293,7 @@ class OfflineCache {
     _index = [];
     _wrote.clear();
     markFresh();
+    link.value = ServerLink.answering;
     for (final forget in List.of(whenCleared)) {
       // one that fails must not leave the rest undone: the queues that must not outlive the pairing are among them
       try {

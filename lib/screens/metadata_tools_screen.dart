@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../detail/year_dialog.dart' show yearText;
+import '../widgets/floating_button.dart';
+
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -8,6 +11,8 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -18,42 +23,43 @@ void _say(BuildContext context, String text) {
 /// What a field of a work is called in words.
 String fieldName(String f) =>
     {
-      'title': 'Title',
-      'author': 'Author',
-      'director': 'Director',
-      'translator': 'Translator',
-      'editor': 'Editor',
+      'title': tx('common.field.title.label'),
+      'author': tx('common.field.author.label'),
+      'director': tx('common.field.director.label'),
+      'translator': tx('common.field.translator.label'),
+      'editor': tx('common.field.editor.label'),
       'isbn': 'ISBN',
-      'description': 'Synopsis',
-      'published_year': 'Year',
-      'release_year': 'Year',
-      'genres': 'Genres',
-      'series': 'Series',
+      'description': tx('common.field.description.label'),
+      'published_year': tx('common.field.year.label'),
+      'release_year': tx('common.field.year.label'),
+      'genres': tx('common.field.genres.label'),
+      'series': tx('common.field.series.label'),
       'series_index': tx('app.metadata_tools.place_in_the_series'),
-      'cover': 'Cover',
-      'poster': 'Poster',
-      'cast': 'Cast',
-      'links': 'Links',
-      'portrait': 'Portrait',
-      'bio': 'About',
-      'born': 'Born',
-      'died': 'Died',
+      'cover': tx('common.field.cover.label'),
+      'poster': tx('common.field.poster.label'),
+      'cast': tx('app.metadata_tools.field_cast'),
+      'links': tx('common.field.links.label'),
+      'portrait': tx('app.metadata_tools.field_portrait'),
+      'bio': tx('app.metadata_tools.field_about'),
+      'born': tx('app.metadata_tools.field_born'),
+      'died': tx('app.metadata_tools.field_died'),
       'identity': tx('app.metadata_tools.source_link'),
-      'language': 'Language',
-      'publisher': 'Publisher',
-      'pages': 'Pages',
+      'language': tx('common.field.language.label'),
+      'publisher': tx('common.field.publisher.label'),
+      'pages': tx('common.field.pages.label'),
     }[f] ??
     f.replaceAll('_', ' ');
 
 /// A field's value in words: a list joined, nothing as "(empty)", a list of records as a count.
 String valueText(Object? v) {
-  if (v == null) return '(empty)';
-  if (v is String) return v.trim().isEmpty ? '(empty)' : v.trim();
-  if (v is num) return v == 0 ? '(empty)' : '$v';
+  final empty = tx('app.metadata_tools.empty');
+  if (v == null) return empty;
+  if (v is String) return v.trim().isEmpty ? empty : v.trim();
+  if (v is num) return v == 0 ? empty : '$v';
   if (v is List) {
-    if (v.isEmpty) return '(empty)';
+    if (v.isEmpty) return empty;
     if (v.every((x) => x is String || x is num)) return v.join(', ');
-    return '${v.length} entries';
+    return trn('app.metadata_tools.entries', v.length);
   }
   return '$v';
 }
@@ -224,7 +230,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                         subtitle: Text(
                           [
                             if (w.creator.isNotEmpty) w.creator,
-                            if (w.year > 0) '${w.year}',
+                            if (w.year != 0) yearText(context, w.year),
                             countWords('quote', w.quotes),
                             if (w.hasCover)
                               tx('app.metadata_tools.has_a_cover'),
@@ -289,26 +295,28 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     return Column(
       children: [
         if (gaps.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                for (final g in gaps)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(
-                        context.tr('app.metadata_tools.no_g_n', {
-                          'g': g,
-                          'n': all.where((w) => w.gaps.contains(g)).length,
-                        }),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  for (final g in gaps)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(
+                          context.tr('app.metadata_tools.no_g_n', {
+                            'g': g,
+                            'n': all.where((w) => w.gaps.contains(g)).length,
+                          }),
+                        ),
+                        selected: _gap == g,
+                        onSelected: (v) => setState(() => _gap = v ? g : ''),
                       ),
-                      selected: _gap == g,
-                      onSelected: (v) => setState(() => _gap = v ? g : ''),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         if (_checking) const LinearProgressIndicator(),
@@ -442,7 +450,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             [
                               w.title,
                               if (w.creator.isNotEmpty) w.creator,
-                              if (w.year > 0) '${w.year}',
+                              if (w.year != 0) yearText(context, w.year),
                               countWords('quote', w.quotes),
                             ].join(' · '),
                           ),
@@ -510,7 +518,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 if (v == 'fill') {
                   _job(
                     widget.service.fillAll,
-                    'The server is filling in what it can. You can follow it in Jobs (admins).',
+                    tx('app.metadata_tools.filling_in'),
                   );
                 } else if (v == 'covers') {
                   _job(
@@ -539,33 +547,35 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48 + 56),
+          // the search, its room, and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                 child: SearchBar(
                   hintText: context.tr(
                     'app.metadata_tools.search_titles_and_creators',
                   ),
                   leading: const Icon(Ti.search),
-                  elevation: const WidgetStatePropertyAll(0),
                   onChanged: (v) => setState(() => _query = v.trim()),
                 ),
               ),
+              // the tabs under the search, on the bar's one surface (ADR-0121)
               TabBar(
                 controller: _tabs,
                 tabs: [
                   Tab(
                     text: works == null
-                        ? 'Gaps'
+                        ? context.tr('app.metadata_tools.gaps')
                         : context.tr('app.metadata_tools.gaps_n', {
                             'n': works.where((w) => w.gaps.isNotEmpty).length,
                           }),
                   ),
                   Tab(
                     text: _dups == null
-                        ? 'Twice'
+                        ? context.tr('app.metadata_tools.saved_twice')
                         : context.tr('app.metadata_tools.saved_twice_n', {
                             'n': _dups!.length,
                           }),
@@ -695,8 +705,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
       _say(
         context,
         [
-          '$ok ${ok == 1 ? 'work' : 'works'} updated.',
-          if (bad.isNotEmpty) '${bad.length} could not be: ${bad.first.error}',
+          trn('app.metadata_tools.works_updated', ok),
+          if (bad.isNotEmpty)
+            context.tr('app.metadata_tools.n_could_not_be', {
+              'n': bad.length,
+              'why': bad.first.error,
+            }),
           if (notes.isNotEmpty) notes.first.note,
         ].join(' '),
       );
@@ -714,86 +728,92 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(context.tr('app.metadata_tools.what_the_web_says')),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
-          if (widget.note.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Text(widget.note, style: theme.textTheme.bodySmall),
-            ),
-          for (final i in widget.items) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text(
-                i.title.isEmpty ? context.tr('add.mode.work.label') : i.title,
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            for (final d in i.diffs)
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(
+            context,
+            EdgeInsets.only(bottom: PageFoot.of(context, withButton: true)),
+          ),
+          children: [
+            if (widget.note.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Text(widget.note, style: theme.textTheme.bodySmall),
+              ),
+            for (final i in widget.items) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Text(
+                  i.title.isEmpty ? context.tr('add.mode.work.label') : i.title,
+                  style: theme.textTheme.titleMedium,
                 ),
-                child: SurfaceCard(
-                  child: CheckboxListTile(
-                    value: _on[_k(i, d)] ?? false,
-                    onChanged: (v) =>
-                        setState(() => _on[_k(i, d)] = v ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(fieldName(d.field)),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.tr('app.checks_tabs.now_x', {
-                            'x': valueText(d.stored),
-                          }),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        Text(
-                          context.tr('app.metadata_tools.web_x', {
-                            'x': valueText(_pick(i, d).value),
-                          }),
-                          maxLines: 6,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (d.alts.length > 1)
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (var n = 0; n < d.alts.length; n++)
-                                ChoiceChip(
-                                  label: Text(d.alts[n].source),
-                                  selected: (_alt[_k(i, d)] ?? 0) == n,
-                                  visualDensity: VisualDensity.compact,
-                                  onSelected: (_) =>
-                                      setState(() => _alt[_k(i, d)] = n),
-                                ),
-                            ],
-                          )
-                        else if (_pick(i, d).source.isNotEmpty)
+              ),
+              for (final d in i.diffs)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: SurfaceCard(
+                    child: CheckboxListTile(
+                      value: _on[_k(i, d)] ?? false,
+                      onChanged: (v) =>
+                          setState(() => _on[_k(i, d)] = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(fieldName(d.field)),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            context.tr('app.metadata_tools.from_source', {
-                              'source': _pick(i, d).source,
+                            context.tr('app.checks_tabs.now_x', {
+                              'x': valueText(d.stored),
                             }),
-                            style: theme.textTheme.labelSmall,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
-                      ],
+                          Text(
+                            context.tr('app.metadata_tools.web_x', {
+                              'x': valueText(_pick(i, d).value),
+                            }),
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (d.alts.length > 1)
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                for (var n = 0; n < d.alts.length; n++)
+                                  ChoiceChip(
+                                    label: Text(d.alts[n].source),
+                                    selected: (_alt[_k(i, d)] ?? 0) == n,
+                                    visualDensity: VisualDensity.compact,
+                                    onSelected: (_) =>
+                                        setState(() => _alt[_k(i, d)] = n),
+                                  ),
+                              ],
+                            )
+                          else if (_pick(i, d).source.isNotEmpty)
+                            Text(
+                              context.tr('app.metadata_tools.from_source', {
+                                'source': _pick(i, d).source,
+                              }),
+                              style: theme.textTheme.labelSmall,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+            ],
           ],
-        ],
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingButton(
         heroTag: 'apply-checks',
         onPressed: _count == 0 || _saving ? null : _apply,
         icon: _saving
@@ -803,7 +823,11 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             : const Icon(Ti.check),
-        label: Text(_count == 0 ? 'Nothing ticked' : 'Apply $_count'),
+        label: Text(
+          _count == 0
+              ? context.tr('app.metadata_tools.nothing_ticked')
+              : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+        ),
       ),
     );
   }

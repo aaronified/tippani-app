@@ -1,3 +1,5 @@
+import '../../text/rich_description.dart';
+
 import 'package:flutter/material.dart';
 
 import '../admin_widgets.dart' show confirmDialog;
@@ -15,7 +17,7 @@ import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
-import 'player_screen.dart';
+import 'play_item.dart';
 import 'progress_actions.dart';
 
 /// One audiobook: its cover and details, Play or Resume, the chapters and the bookmarks. A chapter or a
@@ -129,22 +131,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
 
   Future<void> _play({double? from}) async {
     final b = _book;
-    final c = _client;
-    if (b == null || c == null) return;
-    final loaded = widget.kit.player.state?.itemId == b.id;
-    if (!loaded || from != null) {
-      await widget.kit.player.play(
-        itemId: b.id,
-        title: b.title,
-        author: b.author,
-        coverUrl: c.coverUri(b.id, width: 600, stamp: b.updatedAt).toString(),
-        startSeconds: from,
-      );
-    } else if (!widget.kit.player.playing) {
-      await widget.kit.player.resume();
-    }
-    if (!mounted) return;
-    await openPlayer(context, widget.kit);
+    if (b == null) return;
+    await playItem(context, widget.kit, b.id, from: from, known: b);
   }
 
   @override
@@ -152,8 +140,9 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final b = _book;
     final c = _client;
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      // the title is the page's own heading under the cover, in full; the bar does not say it a second time, cut short
       appBar: ShellAppBar(
-        title: Text(b?.title ?? ''),
         actions: [
           if (b != null &&
               c != null &&
@@ -200,90 +189,88 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             ),
         ],
       ),
-      body: _error != null && b == null
-          ? AbsProblem(error: _error!, onRetry: _load)
-          : b == null || c == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                Center(
-                  child: AbsCover(
-                    uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
-                    size: 220,
-                    radius: 12,
-                  ),
+      body: UnderTheBar(
+        builder: (context) => _error != null && b == null
+            ? AbsProblem(error: _error!, onRetry: _load)
+            : b == null || c == null
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: PageHead.under(
+                  context,
+                  const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  b.title,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                if (b.subtitle.isNotEmpty)
-                  Text(
-                    b.subtitle,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                if (b.author.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      b.author,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
+                children: [
+                  Center(
+                    child: AbsCover(
+                      uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
+                      size: 220,
+                      radius: 12,
                     ),
                   ),
-                const SizedBox(height: 12),
-                _facts(context, b),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: widget.kit.player,
-                  builder: (context, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _playButton(context, b),
-                      ..._elsewhere(context, b),
-                    ],
+                  const SizedBox(height: 16),
+                  Text(
+                    b.title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                if (_canDownload) ...[
-                  const SizedBox(height: 8),
+                  if (b.subtitle.isNotEmpty)
+                    Text(
+                      b.subtitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  if (b.author.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        b.author,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _facts(context, b),
+                  const SizedBox(height: 16),
                   ListenableBuilder(
                     listenable: widget.kit.player,
-                    builder: (context, _) => _downloadButton(context, b),
+                    builder: (context, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _playButton(context, b),
+                        ..._elsewhere(context, b),
+                      ],
+                    ),
                   ),
+                  if (_canDownload) ...[
+                    const SizedBox(height: 8),
+                    ListenableBuilder(
+                      listenable: widget.kit.player,
+                      builder: (context, _) => _downloadButton(context, b),
+                    ),
+                  ],
+                  if (_loading) ...[
+                    const SizedBox(height: 24),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
+                  if (_error != null && _detail == null) ...[
+                    const SizedBox(height: 16),
+                    AbsProblem(error: _error!, onRetry: _load),
+                  ],
+                  if (_detail != null) ..._more(context, _detail!),
                 ],
-                if (_loading) ...[
-                  const SizedBox(height: 24),
-                  const Center(child: CircularProgressIndicator()),
-                ],
-                if (_error != null && _detail == null) ...[
-                  const SizedBox(height: 16),
-                  AbsProblem(error: _error!, onRetry: _load),
-                ],
-                if (_detail != null) ..._more(context, _detail!),
-              ],
-            ),
+              ),
+      ),
     );
   }
 
   Widget _facts(BuildContext context, AbsBook b) {
-    final len = hoursMinutes(b.duration);
     final rows = <(String, String)>[
       if (b.narrator.isNotEmpty)
         (context.tr('app.listen.narrated_by'), b.narrator),
       if (b.series.isNotEmpty) (context.tr('app.listen.series'), b.series),
       if (b.year.isNotEmpty) (context.tr('app.listen.published'), b.year),
       if (b.duration > 0)
-        (
-          context.tr('app.listen.duration'),
-          context.tr('app.listen.length', {
-            'hours': len.hours,
-            'minutes': len.minutes,
-          }),
-        ),
+        (context.tr('app.listen.duration'), spanWords(context.tr, b.duration)),
     ];
     return Column(
       children: [
@@ -293,7 +280,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 110,
+                  // the labels' column grows with the reader's text size, so "Narrated by" is not broken in two
+                  width: MediaQuery.textScalerOf(context).scale(110),
                   child: Text(
                     r.$1,
                     style: TextStyle(
@@ -376,8 +364,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       );
     }
     if (d.isDone) {
+      // a finished download is a state, not a warning: the button is plain, and the delete it offers asks in red first
       return OutlinedButton.icon(
-        style: dangerOutlinedStyle(context),
         onPressed: () => deleteDownloadAsking(context, widget.kit, d),
         icon: const Icon(Ti.circleCheck),
         label: Text(
@@ -388,7 +376,6 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       );
     }
     return OutlinedButton.icon(
-      style: dangerOutlinedStyle(context),
       onPressed: () => stopDownloadAsking(context, widget.kit, d),
       icon: const Icon(Ti.x),
       label: Text(
@@ -411,8 +398,8 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
         const SizedBox(height: 4),
         GestureDetector(
           onTap: () => setState(() => _wholeDescription = !_wholeDescription),
-          child: Text(
-            _stripTags(d.description),
+          child: RichDescription(
+            d.description,
             maxLines: _wholeDescription ? null : 5,
             overflow: _wholeDescription ? null : TextOverflow.ellipsis,
           ),
@@ -454,15 +441,4 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       ],
     ];
   }
-
-  /// ABS descriptions can carry HTML; the words are what is shown.
-  static String _stripTags(String html) => html
-      .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'<[^>]*>'), '')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
 }

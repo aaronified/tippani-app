@@ -7,9 +7,12 @@ import '../theme/app_theme.dart';
 import 'library_widgets.dart' show EmptyState;
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
+import '../theme/success.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart' show VerticalEdgeFade;
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -412,7 +415,11 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            _clozeText(context, c.shown, style),
+            // a long quote scrolls inside its card, so the answers under it are still on the screen
+            _CappedScroll(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+              child: _clozeText(context, c.shown, style),
+            ),
             if (c.easyChips.isNotEmpty || c.easyPeople.isNotEmpty) ...[
               const SizedBox(height: 14),
               Wrap(
@@ -496,6 +503,7 @@ class _QuizScreenState extends State<QuizScreen> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -552,15 +560,16 @@ class _QuizScreenState extends State<QuizScreen> {
     final isAnswer = _graded && i == c.answer;
     final isWrongPick = _graded && _picked == i && i != c.answer;
     final picked = _picked == i;
+    final right = successScheme(context);
     final bg = isAnswer
-        ? scheme.primaryContainer
+        ? right.primaryContainer
         : isWrongPick
         ? scheme.errorContainer
         : picked
         ? scheme.secondaryContainer
         : scheme.surfaceContainerLow;
     final fg = isAnswer
-        ? scheme.onPrimaryContainer
+        ? right.onPrimaryContainer
         : isWrongPick
         ? scheme.onErrorContainer
         : scheme.onSurface;
@@ -595,6 +604,8 @@ class _QuizScreenState extends State<QuizScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
+        elevation: Elevation.of(context),
+        shadowColor: Elevation.shadowOf(context),
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
@@ -629,7 +640,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   ),
                 ),
                 if (isAnswer)
-                  Icon(Ti.circleCheckFilled, color: scheme.primary)
+                  Icon(Ti.circleCheckFilled, color: right.primary)
                 else if (isWrongPick)
                   Icon(Ti.circleX, color: scheme.error),
               ],
@@ -800,7 +811,7 @@ class _QuizScreenState extends State<QuizScreen> {
       word = context.tr(
         _correct ? 'app.quiz.word_correct' : 'app.quiz.word_not_quite',
       );
-      color = _correct ? scheme.primary : scheme.error;
+      color = _correct ? successScheme(context).primary : scheme.error;
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -948,7 +959,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   localCorrect: right,
                 );
               },
-        child: Text(_picked == null ? 'Choose an answer' : 'Submit'),
+        child: Text(
+          context.tr(
+            _picked == null ? 'app.quiz.choose_an_answer' : 'app.quiz.submit',
+          ),
+        ),
       );
     }
     return Padding(
@@ -966,4 +981,21 @@ class _QuizScreenState extends State<QuizScreen> {
       ),
     );
   }
+}
+
+/// At most [maxHeight] tall: what is longer scrolls inside, and the edge it can still scroll toward fades.
+class _CappedScroll extends StatelessWidget {
+  const _CappedScroll({required this.maxHeight, required this.child});
+
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: maxHeight),
+    child: VerticalEdgeFade(
+      share: 0.12,
+      child: SingleChildScrollView(child: child),
+    ),
+  );
 }

@@ -132,7 +132,7 @@ Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
   required String body,
-  String yes = 'Yes',
+  String? yes,
   bool danger = false,
 }) async {
   final ok = await showDialog<bool>(
@@ -153,7 +153,7 @@ Future<bool> confirmDialog(
                 )
               : null,
           onPressed: () => Navigator.pop(context, true),
-          child: Text(yes),
+          child: Text(yes ?? context.tr('vocab.yes.label')),
         ),
       ],
     ),
@@ -168,7 +168,7 @@ Future<String?> askText(
   String label = '',
   String initial = '',
   bool secret = false,
-  String yes = 'OK',
+  String? yes,
 }) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
@@ -190,7 +190,7 @@ Future<String?> askText(
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, c.text),
-          child: Text(yes),
+          child: Text(yes ?? context.tr('app.admin.ok')),
         ),
       ],
     ),

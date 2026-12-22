@@ -24,7 +24,8 @@ void main() {
   }
 
   Future<void> kind(WidgetTester tester, String name) async {
-    await tester.tap(find.byKey(const ValueKey('form-kind')));
+    // the Kind field, by the name it wears like From and Board beside it
+    await tester.tap(find.text('Kind'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();
@@ -75,5 +76,56 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect((await lib.quotes()).single.kindFields.occasionDate, '1888-10');
+  });
+
+  testWidgets('editing a quote keeps its delete away from Save, at the foot of '
+      'the form, and it still deletes', (tester) async {
+    final seed = MemoryLibrary();
+    final q = await seed.addQuote(const QuoteDraft(text: 'Call me Ishmael.'));
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuoteFormScreen(store: seed, quote: q),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // nothing that deletes sits in the bar beside Save
+    final bar = find.byType(AppBar);
+    expect(
+      find.descendant(of: bar, matching: find.byTooltip('Delete')),
+      findsNothing,
+    );
+    final delete = find.text('Delete this quote');
+    expect(delete, findsOneWidget);
+    expect(
+      tester.getTopLeft(delete).dy,
+      greaterThan(tester.getTopLeft(find.text('Favourite')).dy),
+    );
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(await seed.quotes(), isEmpty);
+  });
+
+  testWidgets('a colour nobody renamed is offered by its name, not by the word '
+      'the app stores for it', (tester) async {
+    await open(tester);
+    for (final (key, name) in [
+      ('yellow', 'Default'),
+      ('blue', 'Fact'),
+      ('purple', 'Meta'),
+    ]) {
+      final chip = find.byKey(ValueKey('colour-$key'));
+      await tester.ensureVisible(chip);
+      expect(
+        find.descendant(of: chip, matching: find.text(name)),
+        findsOneWidget,
+        reason: key,
+      );
+      expect(find.descendant(of: chip, matching: find.text(key)), findsNothing);
+    }
   });
 }

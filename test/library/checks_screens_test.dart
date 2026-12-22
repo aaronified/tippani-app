@@ -10,9 +10,11 @@ import 'package:tippani/imports/import_picker.dart';
 import 'package:tippani/imports/import_service.dart';
 import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/screens/staging_screen.dart';
+import 'package:tippani/widgets/edge_fade_row.dart';
 
 import '../support/fake_checks.dart';
 import '../support/memory_library.dart';
+import '../support/text_ink.dart';
 
 Future<void> _open(
   WidgetTester tester, {
@@ -188,7 +190,7 @@ void main() {
         ..count = const CheckCounts(strayMarks: 4, corrections: 3, locators: 7);
       await _open(tester, imports: imports, checks: checks);
 
-      expect(find.text('Imports'), findsOneWidget);
+      expect(find.text('Pending import'), findsOneWidget);
       expect(find.text('Stray marks'), findsOneWidget);
       expect(find.text('Corrections'), findsOneWidget);
       expect(find.text('Times and places'), findsOneWidget);
@@ -197,6 +199,61 @@ void main() {
       expect(find.widgetWithText(Badge, '4'), findsOneWidget);
       expect(find.widgetWithText(Badge, '7'), findsOneWidget);
     });
+
+    // Knows the app's `EdgeMask`, whose flag says the far edge fades: a picture of tabs cut at the screen's edge and
+    // of tabs that happen to end there look alike, so the fade itself is what is measured.
+    testWidgets(
+      'on a phone the tabs that do not fit fade at the edge they continue past',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 860);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final checks = FakeChecks()
+          ..count = const CheckCounts(
+            strayMarks: 1000,
+            corrections: 3,
+            locators: 7,
+          );
+        await _open(
+          tester,
+          imports: FakeImports()..staging = _queue(),
+          checks: checks,
+          library: MemoryLibrary(),
+        );
+        await tester.pumpAndSettle();
+        final strip = find.ancestor(
+          of: find.byType(TabBar),
+          matching: find.byType(EdgeMask),
+        );
+        expect(strip, findsOneWidget);
+        expect(tester.widget<EdgeMask>(strip).after, isTrue);
+      },
+    );
+
+    testWidgets(
+      'the waiting-imports banner stands apart from the card under it',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _open(
+          tester,
+          imports: FakeImports()..staging = _queue(),
+          checks: FakeChecks(),
+        );
+        Rect card(String words) => tester.getRect(
+          find
+              .ancestor(of: find.text(words), matching: find.byType(Card))
+              .first,
+        );
+        final banner = card('2 imported quotes wait for your approval');
+
+        final import = card('Import a file');
+        final help = card('How to get a file from…');
+        expect(import.top - banner.bottom, greaterThan(0));
+        expect(import.top - banner.bottom, help.top - import.bottom);
+      },
+    );
 
     testWidgets('with no server only the local Markdown import is offered', (
       tester,
@@ -355,6 +412,16 @@ void main() {
       return (imports, pulled);
     }
 
+    testWidgets(
+      'with nothing ticked, approving the whole queue is a button in front, not only in the menu',
+      (tester) async {
+        final (imports, _) = await open(tester);
+        await tester.tap(find.text('Approve all 2'));
+        await tester.pumpAndSettle();
+        expect(imports.approved, hasLength(1));
+      },
+    );
+
     testWidgets('shows where each group will go and its quotes', (
       tester,
     ) async {
@@ -498,6 +565,30 @@ void main() {
 
     const words =
         'The horses had stopped. Tavore said nothing. Then he turned.';
+
+    testWidgets(
+      'an Arabic quote waiting to be imported keeps to the right, full stop on its left',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const arabic = 'إنما الأمم ما بقيت.';
+        final imports = FakeImports()..staging = oneQuote(arabic);
+        await tester.pumpWidget(
+          MaterialApp(home: StagingScreen(service: imports)),
+        );
+        await tester.pumpAndSettle();
+        final row = paragraphWith('بقيت');
+        final text = said(tester, row);
+        expect(inkOf(tester, row).center.dx, greaterThan(206));
+        expect(
+          letterAt(tester, row, text.indexOf('.')).right,
+          lessThanOrEqualTo(
+            letterAt(tester, row, text.indexOf('بقيت')).left + 0.5,
+          ),
+        );
+      },
+    );
 
     testWidgets(
       'the words are changed on their own door, and the bulk door is not called',
@@ -882,6 +973,35 @@ void main() {
 
       expect(checks.locatorsAccepted.single.$1, 'exact');
       expect(checks.locatorsAccepted.single.$2.single.proposed, '00:41:10');
+    });
+
+    testWidgets('a book\'s proposed place is a location', (tester) async {
+      final checks = FakeChecks()
+        ..located = [
+          const LocatorProposal(
+            kind: 'annotation',
+            id: 4,
+            quote: 'I went to the woods.',
+            workId: 2,
+            workTitle: 'Walden',
+            season: 0,
+            episode: 0,
+            current: '',
+            currentEnd: '',
+            proposed: '12',
+            proposedEnd: '',
+            evidence: 'I went to the woods.',
+            bucket: 'exact',
+            currentChapter: '',
+            proposedChapter: '',
+          ),
+        ];
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Times and places'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this location'));
+      await tester.pumpAndSettle();
+      expect(checks.locatorsAccepted.single.$2.single.proposed, '12');
     });
 
     testWidgets('a near match shows what the file said', (tester) async {

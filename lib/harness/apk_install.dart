@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:ota_update/ota_update.dart';
 
 import 'files.dart';
+import 'transfers.dart';
 
 /// Why an install did not happen.
 enum InstallFailure {
@@ -177,7 +178,11 @@ class OtaApkInstaller implements ApkInstaller {
     final out = StreamController<InstallEvent>();
     StreamSubscription<OtaEvent>? listening;
     Timer? watchdog;
+    // the app is kept alive until the download ends, so an update goes on with the screen off or another app in front
+    final held = Completer<void>();
+    unawaited(Transfers.instance.run('Tippani update', () => held.future));
     void end([InstallEvent? last]) {
+      if (!held.isCompleted) held.complete();
       if (out.isClosed) return;
       watchdog?.cancel();
       unawaited(listening?.cancel());

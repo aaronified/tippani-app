@@ -11,12 +11,17 @@ import '../library/library_store.dart';
 import '../sync/auto_sync.dart';
 import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
+import 'listen/bookmarks_screen.dart';
 import 'duplicates_tab.dart';
-import 'listen/bookmarks_waiting_row.dart';
+import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/edge_fade_row.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+
+/// The tab Import and checks opens on.
+enum ChecksTab { imports, bookmarks }
 
 /// Where the things that wait on the reader are: files imported into the server's queue, stray marks in the
 /// words, corrections from a work's own file, and times and places from it. Each tab carries a count of what is
@@ -29,6 +34,7 @@ class ChecksScreen extends StatefulWidget {
     this.library,
     this.picker = const SystemImportPicker(),
     this.auto,
+    this.initialTab = ChecksTab.imports,
   });
 
   final ImportService? imports;
@@ -36,6 +42,7 @@ class ChecksScreen extends StatefulWidget {
   final LibraryStore? library;
   final ImportPicker picker;
   final AutoSync? auto;
+  final ChecksTab initialTab;
 
   @override
   State<ChecksScreen> createState() => _ChecksScreenState();
@@ -45,6 +52,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
   int _pending = 0;
   CheckCounts _counts = const CheckCounts();
   int _duplicates = 0;
+  int _series = 0;
 
   bool get _server => widget.imports?.available == true;
 
@@ -64,6 +72,8 @@ class _ChecksScreenState extends State<ChecksScreen> {
     if (lib != null) {
       final n = await countDuplicates(lib, ListenScope.of(context)?.editions);
       if (mounted) setState(() => _duplicates = n);
+      final sn = await countSeriesSuggestions(lib);
+      if (mounted) setState(() => _series = sn);
     }
     try {
       if (_server) {
@@ -98,9 +108,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
   @override
   Widget build(BuildContext context) {
     final checks = widget.checks;
+    final kit = ListenScope.of(context)?.kit;
     final tabs = <(Widget, Widget)>[
       (
-        _tab(context.tr('checks.tab.imports.label'), _pending),
+        _tab(context.tr('staging.title'), _pending),
         ImportsTab(
           imports: widget.imports,
           library: widget.library,
@@ -110,13 +121,24 @@ class _ChecksScreenState extends State<ChecksScreen> {
           onApproved: _pull,
         ),
       ),
+      if (kit != null)
+        (
+          ListenableBuilder(
+            listenable: kit.player,
+            builder: (context, _) => _tab(
+              context.tr('app.checks_tabs.bookmarks_tab'),
+              kit.player.bookmarks.length,
+            ),
+          ),
+          BookmarksList(kit: kit),
+        ),
       if (checks != null) ...[
         (
           _tab(context.tr('checks.tab.marks.label'), _counts.strayMarks),
           StrayMarksTab(service: checks, onChanged: _pull),
         ),
         (
-          _tab('Corrections', _counts.corrections),
+          _tab(context.tr('app.checks.corrections'), _counts.corrections),
           CorrectionsTab(service: checks, onChanged: _pull),
         ),
         (
@@ -131,18 +153,21 @@ class _ChecksScreenState extends State<ChecksScreen> {
         _tab(context.tr('app.duplicates.tab'), _duplicates),
         DuplicatesTab(library: lib, onChanged: _refreshCounts),
       ));
+      tabs.add((
+        _tab(context.tr('app.series.tab'), _series),
+        SeriesTab(library: lib, onChanged: _refreshCounts),
+      ));
     }
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: widget.initialTab == ChecksTab.bookmarks && kit != null
+          ? 1
+          : 0,
       child: Scaffold(
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),
           bottom: tabs.length > 1
-              ? TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [for (final t in tabs) t.$1],
-                )
+              ? _FadingTabs([for (final t in tabs) t.$1])
               : null,
         ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
@@ -196,18 +221,6 @@ class _ImportsTabState extends State<ImportsTab> {
     final s = ScaffoldMessenger.of(context);
     s.clearSnackBars();
     s.showSnackBar(SnackBar(content: Text(m)));
-  }
-
-  /// Bookmarks were just queued as imports: read how many are waiting, so the card for them appears.
-  Future<void> _refreshPending() async {
-    final svc = widget.imports;
-    if (svc == null || !svc.available) return;
-    try {
-      final s = await svc.staged(limit: 1);
-      if (mounted) widget.onPending(s.pending);
-    } on Object {
-      // the count is read again the next time the tab opens
-    }
   }
 
   Future<ImportFile?> _pick({List<String>? extensions}) async {
@@ -284,21 +297,18 @@ class _ImportsTabState extends State<ImportsTab> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final pending = widget.pending;
+    // One gap between every card on the tab, rather than a gap typed in before some of them: the banner sat flush on
+    // the card under it while the cards below it stood apart (F-053).
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        // Audiobook bookmarks wait for their words here, whether or not anything is queued to okay: the way
-        // into Pending imports only shows when there are quotes to okay, and a bookmark has none until it has words.
-        BookmarksWaitingRow(onQueued: _refreshPending),
+      children: _spaced([
         if (_server && pending > 0)
           SurfaceCard(
             color: scheme.primaryContainer,
             child: ListTile(
               leading: Icon(Ti.inbox, color: scheme.onPrimaryContainer),
               title: Text(
-                pending == 1
-                    ? '1 imported quote is waiting for you to okay it'
-                    : '$pending imported quotes are waiting for you to okay them',
+                trn('app.dashboard.imports_waiting', pending),
                 style: TextStyle(color: scheme.onPrimaryContainer),
               ),
               trailing: FilledButton(
@@ -344,7 +354,7 @@ class _ImportsTabState extends State<ImportsTab> {
           _Panel(
             icon: Ti.fileText,
             title: context.tr('app.checks.import_markdown_into_this_phone'),
-            body: 'A file in the form the app exports (a "---" block naming each book or film, then its quotes). It goes straight into the library on this phone, and a book or quote you already have is left as it is.',
+            body: context.tr('app.checks.markdown_panel_body'),
             action: OutlinedButton.icon(
               onPressed: _busy == null ? _chooseLocalFile : null,
               icon: const Icon(Ti.fileImport),
@@ -384,7 +394,6 @@ class _ImportsTabState extends State<ImportsTab> {
                   )
                 : null,
           ),
-        const SizedBox(height: 8),
         SurfaceCard(
           child: ExpansionTile(
             trailing: const Icon(Ti.chevronDown),
@@ -423,7 +432,7 @@ class _ImportsTabState extends State<ImportsTab> {
             ],
           ),
         ),
-      ],
+      ]),
     );
   }
 }
@@ -607,4 +616,30 @@ class _ResultCardState extends State<_ResultCard> {
       ),
     );
   }
+}
+
+/// [children] with the same gap between each, so no card on a tab sits flush on the next.
+List<Widget> _spaced(List<Widget> children) => [
+  for (var i = 0; i < children.length; i++) ...[
+    if (i > 0) const SizedBox(height: 8),
+    children[i],
+  ],
+];
+
+/// The tabs scroll sideways when they do not fit, so the edge they can still scroll toward fades, as every other
+/// sideways row does (ADR-0118); a tab and its count cut off hard at the screen's edge read as broken (F-053).
+class _FadingTabs extends StatelessWidget implements PreferredSizeWidget {
+  const _FadingTabs(this.tabs);
+
+  final List<Widget> tabs;
+
+  TabBar get _bar =>
+      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs);
+
+  @override
+  Size get preferredSize => _bar.preferredSize;
+
+  // under the title, on the bar's one surface, as a bar's tabs are (ADR-0121)
+  @override
+  Widget build(BuildContext context) => EdgeFade(child: _bar);
 }

@@ -136,9 +136,12 @@ void main() {
 
   testWidgets('not connected: the words, three fields and Connect', (t) async {
     await show(t);
-    expect(find.textContaining('Connect your Audiobookshelf once.'), findsOne);
-    expect(find.textContaining('not stored'), findsOneWidget);
-    expect(field('Server address'), findsOneWidget);
+    expect(find.textContaining('Your server signs in once'), findsOne);
+    expect(field('Host'), findsOneWidget);
+    expect(field('Port (optional)'), findsOneWidget);
+    expect(find.text('Use HTTPS'), findsOneWidget);
+    // the line that says a whole address can be pasted is in the form itself
+    expect(find.textContaining('Paste a whole address'), findsOneWidget);
     expect(field('Username'), findsOneWidget);
     expect(field('Password'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Connect'), findsOneWidget);
@@ -148,7 +151,7 @@ void main() {
   testWidgets('Connect sends address, username and password, then forgets '
       'the password and shows the connection', (t) async {
     await show(t);
-    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Host'), 'https://abs.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'hunter2');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -168,6 +171,79 @@ void main() {
     expect(field('Password'), findsNothing);
   });
 
+  testWidgets('host and port typed apart are joined into the same address '
+      'the app has always sent', (t) async {
+    await show(t);
+    await t.enterText(field('Host'), '192.168.0.75');
+    await t.enterText(field('Port (optional)'), '13378');
+    await t.tap(find.byType(SwitchListTile));
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    final put = server.seen.firstWhere(
+      (s) => s.startsWith('PUT /integrations/abs {'),
+    );
+    expect(
+      (jsonDecode(put.substring('PUT /integrations/abs '.length))
+          as Map)['address'],
+      'http://192.168.0.75:13378',
+    );
+  });
+
+  testWidgets('HTTPS with the port left empty sends just https://host, as '
+      'behind a proxy', (t) async {
+    await show(t);
+    await t.enterText(field('Host'), 'abs.example.net');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    final put = server.seen.firstWhere(
+      (s) => s.startsWith('PUT /integrations/abs {'),
+    );
+    expect(
+      (jsonDecode(put.substring('PUT /integrations/abs '.length))
+          as Map)['address'],
+      'https://abs.example.net',
+    );
+  });
+
+  testWidgets('pasting a whole address fills the port and the switch', (
+    t,
+  ) async {
+    await show(t);
+    await t.enterText(field('Host'), 'http://192.168.0.75:3015');
+    await t.pump();
+    expect(t.widget<TextField>(field('Host')).controller!.text, '192.168.0.75');
+    expect(
+      t.widget<TextField>(field('Port (optional)')).controller!.text,
+      '3015',
+    );
+    expect(
+      t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+  });
+
+  testWidgets('a port that is not a number is said and nothing is sent', (
+    t,
+  ) async {
+    await show(t);
+    await t.enterText(field('Host'), 'abs.example.net');
+    await t.enterText(field('Port (optional)'), '99999');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pumpAndSettle();
+    expect(
+      server.seen.where((s) => s.startsWith('PUT /integrations/abs')),
+      isEmpty,
+    );
+    expect(find.textContaining('The port is a number'), findsWidgets);
+    expect(find.textContaining('That is not a host'), findsNothing);
+  });
+
   testWidgets('a refusal stays under the password in the server\'s words, and '
       'the password is cleared', (t) async {
     await show(t);
@@ -175,7 +251,7 @@ void main() {
       401,
       'Audiobookshelf did not accept that username or password.',
     );
-    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Host'), 'https://abs.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'wrong');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -197,7 +273,7 @@ void main() {
   testWidgets('Connect is not greyed out while the request runs', (t) async {
     await show(t);
     final wait = server.hold['PUT /integrations/abs'] = Completer<void>();
-    await t.enterText(field('Server address'), 'https://abs.example.org');
+    await t.enterText(field('Host'), 'https://abs.example.org');
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'pw');
     await t.tap(find.widgetWithText(FilledButton, 'Connect'));
@@ -224,10 +300,10 @@ void main() {
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('aro on abs.example.org'), findsOneWidget);
     expect(
-      find.text('Last sync 5 min ago: 12 books linked, 3 missing'),
+      find.text('Synced 5 min ago · 12 linked, 3 missing'),
       findsOneWidget,
     );
-    expect(find.text('Libraries to bring in'), findsOneWidget);
+    expect(find.text('Libraries'), findsOneWidget);
     expect(
       t
           .widget<CheckboxListTile>(
@@ -247,7 +323,7 @@ void main() {
     expect(find.text('Sync now'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
     expect(
-      find.textContaining('keeps your books and your listening progress'),
+      find.textContaining('Keeps your books and progress'),
       findsOneWidget,
     );
   });
@@ -344,18 +420,14 @@ void main() {
       'Sign in', (t) async {
     server.status = {...connectedStatus(), 'needs_login': true};
     await show(t);
+    expect(find.textContaining('needs your password again'), findsOneWidget);
+    // the saved address is shown split: the host, no port, HTTPS on
     expect(
-      find.textContaining('stopped accepting the saved sign-in'),
-      findsOneWidget,
+      t.widget<TextField>(field('Host')).controller!.text,
+      'abs.example.org',
     );
-    expect(
-      find.textContaining('Books already downloaded still play.'),
-      findsOneWidget,
-    );
-    expect(
-      t.widget<TextField>(field('Server address')).controller!.text,
-      'https://abs.example.org',
-    );
+    expect(t.widget<TextField>(field('Port (optional)')).controller!.text, '');
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
     expect(t.widget<TextField>(field('Username')).controller!.text, 'aro');
     expect(t.widget<TextField>(field('Password')).controller!.text, isEmpty);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
@@ -366,28 +438,30 @@ void main() {
       'nothing', (t) async {
     await show(t, features: const {});
     expect(
-      find.text(
-        'Your Tippani server is too old for this. Update it to 3.12 or newer, then come back.',
-      ),
+      find.text('Update your Tippani server to 3.12 or newer.'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('keeps its direct Audiobookshelf sign-in'),
-      findsOneWidget,
-    );
+    // the phone has had no sign-in of its own since ADR-0059, so the screen no longer promises one
+    expect(find.textContaining('the phone signs in directly'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(server.seen, isEmpty);
   });
 
-  testWidgets('a server that cannot read the connection shows its words and '
-      'can try again', (t) async {
+  testWidgets('a server that cannot read the connection says so in a plain '
+      'sentence, keeps its own words behind Details, and can try again', (
+    t,
+  ) async {
     server.refuse['GET /integrations/abs'] = (
       502,
-      'Audiobookshelf refused the connection.',
+      'no such route: GET /integrations/abs',
     );
     await show(t);
-    expect(find.text('Audiobookshelf refused the connection.'), findsOneWidget);
+    expect(find.text('Could not read the connection.'), findsOneWidget);
+    expect(find.textContaining('no such route'), findsNothing);
+    await t.tap(find.text('Details'));
+    await t.pumpAndSettle();
+    expect(find.text('no such route: GET /integrations/abs'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
@@ -403,9 +477,7 @@ void main() {
     };
     await show(t);
     expect(
-      find.text(
-        'The server is in offline mode, so it will not contact Audiobookshelf until that is turned off.',
-      ),
+      find.text('Offline mode: Audiobookshelf is not contacted.'),
       findsOneWidget,
     );
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);

@@ -7,11 +7,20 @@ import '../widgets/edge_fade_row.dart' show EdgeMask;
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
 /// wide one. The page stays on the screen it was opened from, so closing it puts the reader back where they were.
-Future<T?> showDetailSheet<T>(BuildContext context, WidgetBuilder builder) {
+///
+/// [routeName] names the route, so a screen that wants to know what is under it (the player asks whether the page beneath
+/// it is already the work it would open) can tell.
+Future<T?> showDetailSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  String? routeName,
+}) {
+  final settings = routeName == null ? null : RouteSettings(name: routeName);
   final wide = MediaQuery.sizeOf(context).width >= 700;
   if (wide) {
     return showDialog<T>(
       context: context,
+      routeSettings: settings,
       builder: (ctx) => Dialog(
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.all(24),
@@ -27,6 +36,7 @@ Future<T?> showDetailSheet<T>(BuildContext context, WidgetBuilder builder) {
   }
   return showModalBottomSheet<T>(
     context: context,
+    routeSettings: settings,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: false,
@@ -130,8 +140,11 @@ class _DetailFrameState extends State<DetailFrame> {
                 children: [
                   Text(
                     widget.title,
-                    maxLines: leading == null || t > 0.5 ? 1 : 3,
-                    overflow: TextOverflow.ellipsis,
+                    // open, a work's page says its whole name; squeezed to a bar, one line
+                    maxLines: leading == null || t > 0.5 ? 1 : null,
+                    overflow: leading == null || t > 0.5
+                        ? TextOverflow.ellipsis
+                        : null,
                     style: leading == null
                         ? theme.textTheme.titleMedium
                         : theme.textTheme.titleMedium?.copyWith(

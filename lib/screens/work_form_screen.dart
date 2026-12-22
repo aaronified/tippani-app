@@ -3,29 +3,32 @@ import 'package:flutter/material.dart';
 import '../library/library_store.dart';
 import '../api/server_call.dart';
 import '../library/models.dart';
+import '../library/series_put.dart';
+import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
 import '../widgets/combo_field.dart';
+import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
 String workKindLabel(WorkKind k) => switch (k) {
-  WorkKind.book => 'Book',
-  WorkKind.film => 'Film',
-  WorkKind.show => 'Show',
-  WorkKind.game => 'Game',
-  WorkKind.other => 'Other',
+  WorkKind.book => tx('vocab.kind.book.label'),
+  WorkKind.film => tx('vocab.kind.movie.label'),
+  WorkKind.show => tx('vocab.kind.show.label'),
+  WorkKind.game => tx('vocab.kind.game.label'),
+  WorkKind.other => tx('vocab.quote-kind.other.label'),
 };
 
 /// What the creator of a kind of work is called: whoever the reader would name.
 String creatorLabel(WorkKind k) => switch (k) {
-  WorkKind.book => 'Author',
-  WorkKind.film => 'Director',
-  WorkKind.show => 'Creator',
-  WorkKind.game => 'Studio',
-  WorkKind.other => 'Creator',
+  WorkKind.book => tx('common.field.author.label'),
+  WorkKind.film => tx('common.field.director.label'),
+  WorkKind.show => tx('common.field.creator.label'),
+  WorkKind.game => tx('common.field.studio.label'),
+  WorkKind.other => tx('common.field.creator.label'),
 };
 
 /// Adds a work, or changes one. Pops the saved [Work].
@@ -36,10 +39,18 @@ class WorkFormScreen extends StatefulWidget {
     this.work,
     this.lookup,
     this.initialKind = WorkKind.book,
+    this.initialTitle,
+    this.seriesName,
+    this.seriesNumber,
   });
 
   /// The kind a new work starts as (a film when it is added from the Catalogue).
   final WorkKind initialKind;
+
+  /// A title to start from, and a series the new book goes into when it is saved (ADR-0107).
+  final String? initialTitle;
+  final String? seriesName;
+  final double? seriesNumber;
 
   final LibraryStore store;
   final Work? work;
@@ -52,13 +63,32 @@ class WorkFormScreen extends StatefulWidget {
 }
 
 class _WorkFormScreenState extends State<WorkFormScreen> {
-  late final _title = TextEditingController(text: widget.work?.title);
+  late final _title = TextEditingController(
+    text: widget.work?.title ?? widget.initialTitle,
+  );
   late final _creator = TextEditingController(text: widget.work?.creator);
   late final _year = TextEditingController(
     text: widget.work?.year?.toString() ?? '',
   );
   late final _language = TextEditingController(text: widget.work?.language);
+  late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
+  late final _typed = Listenable.merge([_title, _creator, _year, _language]);
+
+  /// A new work can be saved once it has a title; a work being edited, once something about it differs.
+  bool get _savable {
+    final w = widget.work;
+    final title = _title.text.trim();
+    if (title.isEmpty) return false;
+    if (w == null) return true;
+    return title != w.title.trim() ||
+        _creator.text.trim() != w.creator.trim() ||
+        _year.text.trim() != (w.year?.toString() ?? '') ||
+        _language.text.trim() != w.language.trim() ||
+        _kind != w.kind ||
+        _circa != w.yearCirca;
+  }
+
   String? _error;
   bool _saving = false;
   bool _looking = false;
@@ -134,6 +164,9 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     });
   }
 
+  static String _seriesNumber(double n) =>
+      n == n.truncateToDouble() ? '${n.toInt()}' : '$n';
+
   Future<void> _save() async {
     final yearText = _year.text.trim();
     final year = yearText.isEmpty ? null : int.tryParse(yearText);
@@ -152,12 +185,23 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       kind: _kind,
       creator: _creator.text,
       year: year,
+      yearCirca: year != null && _circa,
       language: _language.text,
     );
     try {
       final saved = widget.work == null
           ? await widget.store.addWork(draft)
           : await widget.store.updateWork(widget.work!.id, draft);
+      final series = widget.seriesName;
+      if (widget.work == null && series != null && mounted) {
+        await putInSeries(
+          widget.store,
+          WorkEditScope.of(context),
+          saved,
+          series,
+          widget.seriesNumber ?? 1,
+        );
+      }
       if (mounted) Navigator.of(context).pop(saved);
     } on LibraryException catch (e) {
       if (mounted) {
@@ -172,6 +216,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(
           context.tr(
@@ -181,88 +226,116 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: Text(context.tr('common.action.save.label')),
+          ListenableBuilder(
+            listenable: _typed,
+            builder: (context, _) => TextButton(
+              onPressed: _saving || !_savable ? null : _save,
+              child: Text(context.tr('common.action.save.label')),
+            ),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_error != null) ...[
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            const SizedBox(height: 12),
-          ],
-          SegmentedButton<WorkKind>(
-            segments: [
-              for (final k in WorkKind.values)
-                ButtonSegment(value: k, label: Text(workKindLabel(k))),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
             ],
-            selected: {_kind},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _kind = s.single),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _title,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.title.label'),
+            FittingSegments<WorkKind>(
+              values: WorkKind.values,
+              label: workKindLabel,
+              selected: _kind,
+              onChanged: (k) => setState(() => _kind = k),
             ),
-          ),
-          if (widget.lookup?.available == true) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _looking ? null : _lookUp,
-                icon: _looking
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Ti.worldSearch),
-                label: Text(context.tr('app.work_form.look_up_details')),
+            if (widget.work == null && widget.seriesName != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                context.tr('app.work_form.into_series', {
+                  'series': widget.seriesName!,
+                  'n': _seriesNumber(widget.seriesNumber ?? 1),
+                }),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.words,
+              minLines: 1,
+              maxLines: null,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.tr('common.field.title.label'),
               ),
             ),
+            if (widget.lookup?.available == true) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _looking ? null : _lookUp,
+                  icon: _looking
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Ti.worldSearch),
+                  label: Text(context.tr('app.work_form.look_up_details')),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            // the people the server holds for this kind of work, and the credits already in the library
+            ComboField(
+              controller: _creator,
+              multi: true,
+              labelText: creatorLabel(_kind),
+              options: () => creditOptions(
+                _kind,
+                _all,
+                PeopleDirectoryScope.of(context)?.names ?? (_) => const [],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              textCapitalization: TextCapitalization.none,
+              controller: _year,
+              keyboardType: TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                labelText: context.tr('common.field.year.label'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilterChip(
+                key: const ValueKey('form-year-circa'),
+                label: Text(context.tr('app.detail.circa')),
+                selected: _circa,
+                onSelected: (v) => setState(() => _circa = v),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ComboField(
+              controller: _language,
+              textCapitalization: TextCapitalization.none,
+              labelText: context.tr('common.field.language.label'),
+              helperText: context.tr(
+                'app.work_form.what_it_is_written_or_spoken',
+              ),
+              options: () => languageOptions(_all),
+            ),
           ],
-          const SizedBox(height: 12),
-          // the people the server holds for this kind of work, and the credits already in the library
-          ComboField(
-            controller: _creator,
-            multi: true,
-            labelText: creatorLabel(_kind),
-            options: () => creditOptions(
-              _kind,
-              _all,
-              PeopleDirectoryScope.of(context)?.names ?? (_) => const [],
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            controller: _year,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.year.label'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ComboField(
-            controller: _language,
-            textCapitalization: TextCapitalization.none,
-            labelText: context.tr('common.field.language.label'),
-            helperText: context.tr(
-              'app.work_form.what_it_is_written_or_spoken',
-            ),
-            options: () => languageOptions(_all),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
 import 'abs_cover.dart';
 import '../../listen/listen_kit.dart';
+import '../../listen/listen_scope.dart';
+import '../../listen/mirror/edition_store.dart';
+import '../work_screen.dart' show workRouteName;
 import '../../listen/player/player_state.dart';
 import 'abs_look.dart';
 import 'cover_color.dart';
@@ -13,6 +17,7 @@ import 'listen_format.dart';
 import 'player_sheets.dart';
 import '../../theme/tabler.dart';
 import '../../theme/icon_sizes.dart';
+import '../../theme/elevation.dart';
 
 /// Opens the full-screen player over whatever is showing.
 Future<void> openPlayer(BuildContext context, ListenKit kit) =>
@@ -44,6 +49,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   CoverColor _cover = CoverColor.fallback;
   String _coverFor = '';
+
+  /// The work the playing book is linked to, when it is linked to one; read once per book.
+  int? _work;
+  String _workFor = '';
+
+  void _findWork(String itemId, EditionStore? editions) {
+    if (itemId == _workFor) return;
+    _workFor = itemId;
+    _work = null;
+    editions?.byRemote('abs', itemId).then((e) {
+      if (mounted && _workFor == itemId && e != null) {
+        setState(() => _work = e.workId);
+      }
+    });
+  }
+
+  /// Closes the player and shows the book's page. Playback goes on under the mini player. When the page under the
+  /// player already is this work, the player only closes, so Back does not lead through the same page twice.
+  void _openWork(int workId) {
+    final open = ListenScope.of(context)?.openWork;
+    final nav = Navigator.of(context);
+    final me = ModalRoute.of(context);
+    String? under;
+    nav.popUntil((r) {
+      if (r == me) return false;
+      under = r.settings.name;
+      return true;
+    });
+    if (under == workRouteName(workId)) return;
+    open?.call(nav.context, workId);
+  }
 
   @override
   void initState() {
@@ -99,14 +135,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
           return const Scaffold(body: SizedBox.shrink());
         }
         _readColour(s.coverUrl);
-        return Scaffold(
-          backgroundColor: absBlack,
-          body: GestureDetector(
-            // a swipe down of more than 100 px closes it to the mini player
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
-            },
-            child: SafeArea(child: _screen(context, s)),
+        _findWork(s.itemId, ListenScope.of(context)?.editions);
+        // the player is black in either theme, so the phone's clock and battery are drawn light over it
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+            systemNavigationBarColor: absBlack,
+            systemNavigationBarIconBrightness: Brightness.light,
+          ),
+          child: Scaffold(
+            backgroundColor: absBlack,
+            body: GestureDetector(
+              // a swipe down of more than 100 px closes it to the mini player
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
+              },
+              child: SafeArea(child: _screen(context, s)),
+            ),
           ),
         );
       },
@@ -142,7 +186,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final authorSize = landscape
             ? 16.0
             : (coverH / 260 * 16).clamp(9.6, 16.0);
-        final ch = s.chapter;
         final pos = widget.kit.player.position;
 
         return Stack(
@@ -186,6 +229,48 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
+                  if (_work case final workId?
+                      when ListenScope.of(context)?.openWork != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _openWork(workId),
+                      child: Tooltip(
+                        message: context.tr('app.listen.open_work'),
+                        child: const SizedBox(
+                          key: ValueKey('player-work'),
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: Icon(
+                              Ti.book,
+                              size: IconSizes.feature,
+                              color: absFg,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // closing the player is a thing a reader does after every listen, so it sits on the player, not
+                  // in its settings; it stops and unloads the book, as the mini player's cross does
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.kit.player.close,
+                    child: Tooltip(
+                      message: context.tr('app.listen.close_player'),
+                      child: const SizedBox(
+                        key: ValueKey('player-close'),
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(
+                            Ti.x,
+                            size: IconSizes.feature,
+                            color: absFg,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => showPlayerSettingsSheet(context, widget.kit),
@@ -225,39 +310,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 height: coverH,
                 child: _CoverBox(url: s.coverUrl, radius: 16),
               ),
-            if (s.syncFailed)
-              Positioned(
-                left: landscape ? 25 : (w - coverW) / 2,
-                top: landscape ? 50 : h / 2 - 120 - coverH / 2,
-                width: landscape ? w / 2 - 25 : coverW,
-                height: landscape ? h - 85 : coverH,
-                child: Tooltip(
-                  message: context.tr('app.listen.sync_failed_title'),
-                  child: GestureDetector(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: Text(context.tr('app.listen.sync_failed_title')),
-                        content: Text(context.tr('app.listen.sync_failed')),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: Text(context.tr('app.common.ok')),
-                          ),
-                        ],
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        Ti.alertCircle,
-                        size: IconSizes.feature,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            // title and author, under the cover; the title scrolls when it is too long
+            // the book's title and author, under the cover; the title scrolls when it is too long
             Positioned(
               left: landscape ? x0 : w * 0.1,
               width: landscape ? colW : w * 0.8,
@@ -266,9 +319,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: titleSize * 1.5,
+                    // as tall as the line at the reader's text size, so a larger size is not cut at the top
+                    height:
+                        MediaQuery.textScalerOf(context).scale(titleSize) * 1.5,
                     child: AbsMarquee(
-                      text: ch?.title.isNotEmpty == true ? ch!.title : s.title,
+                      key: const ValueKey('player-title'),
+                      // the book is what the reader came to; the chapter is named over its own bar
+                      text: s.title,
                       style: TextStyle(
                         color: absFg,
                         fontSize: titleSize,
@@ -276,7 +333,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ),
                   ),
-                  if (s.author.isNotEmpty)
+                  if (_problem(context, s) case final problem?)
+                    problem
+                  else if (s.author.isNotEmpty)
                     Text(
                       s.author,
                       textAlign: TextAlign.center,
@@ -356,6 +415,72 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// What went wrong, said in words in the author's place under the title, where the eye already is: the player's
+  /// own error with a way to try again, or progress the server has not taken with its reason a tap away. A red mark on
+  /// the cover said neither, and on a yellow cover it could hardly be seen.
+  Widget? _problem(BuildContext context, PlayerState s) {
+    final error = s.error;
+    if (error == null && !s.syncFailed) return null;
+    final words = switch (error) {
+      PlayerError.unauthorised => context.tr('app.listen.error_unauthorised'),
+      PlayerError.network => context.tr('app.listen.error_network'),
+      PlayerError.server => context.tr('app.listen.error_server'),
+      PlayerError.other => context.tr('app.listen.error_other'),
+      null => context.tr('app.listen.sync_failed_title'),
+    };
+    // signing in again is done in Settings; trying again cannot mend it
+    final retry = error != null && error != PlayerError.unauthorised;
+    final line = Row(
+      key: const ValueKey('player-problem'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Ti.alertCircle, size: IconSizes.inline, color: absError),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            words,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: absFg, fontSize: 14, height: 1.2),
+          ),
+        ),
+        if (retry) ...[
+          const SizedBox(width: 4),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: absFg,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: widget.kit.player.resume,
+            child: Text(context.tr('app.listen.try_again')),
+          ),
+        ],
+      ],
+    );
+    if (error != null) return line;
+    return Tooltip(
+      message: context.tr('app.listen.sync_failed_title'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(context.tr('app.listen.sync_failed_title')),
+            content: Text(context.tr('app.listen.sync_failed')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.tr('app.common.ok')),
+              ),
+            ],
+          ),
+        ),
+        child: SizedBox(height: 40, child: line),
+      ),
+    );
+  }
+
   Widget _chapterBar(BuildContext context, PlayerState s, bool local) {
     final kit = widget.kit;
     final prefs = kit.prefs;
@@ -384,8 +509,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 12,
                 children: [
                   Text(clock(elapsed), style: absTime),
+                  // the chapter playing, between its two times; it scrolls when it is too long for the room
+                  if (ch != null && ch.title.isNotEmpty)
+                    Expanded(
+                      child: AbsMarquee(
+                        key: const ValueKey('player-chapter'),
+                        text: ch.title,
+                        style: TextStyle(
+                          color: absFg.withValues(alpha: 0.75),
+                          fontSize: absTime.fontSize,
+                        ),
+                      ),
+                    ),
                   Text('-${clock(remaining)}', style: absTime),
                 ],
               ),
@@ -467,7 +605,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Positioned(
                       top: rowHeight / 2 + IconSizes.feature / 2,
                       child: Text(
-                        jumpLabel(seconds),
+                        jumpLabel(context.tr, seconds),
                         style: const TextStyle(
                           color: absFg,
                           fontSize: 10,
@@ -573,7 +711,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(height: 32, child: Center(child: child)),
+        // at least 32 high, and taller when the reader's text size makes the speed taller
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Center(heightFactor: 1, child: child),
+        ),
       ),
     );
     return Center(
@@ -586,7 +728,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               cell(
                 Icon(
-                  !kit.player.bookmarks.any((b) => b.itemId == s.itemId)
+                  !kit.player.bookmarks.any(
+                        (b) => b.itemId == s.itemId && b.covers(s.position),
+                      )
                       ? Ti.bookmark
                       : Ti.bookmarkFilled,
                   size: IconSizes.standard,
@@ -615,9 +759,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           child: Text(
                             s.sleepEndOfChapter && sleep == null
                                 ? context.tr('app.listen.sleep_chapter_short')
-                                : sleep! > 91
-                                ? '${(sleep / 60).ceil()}m'
-                                : '${sleep}s',
+                                : spanWords(context.tr, sleep!.toDouble()),
                             style: const TextStyle(
                               fontFamily: absMono,
                               fontSize: 20,
@@ -681,7 +823,7 @@ class PlayDisc extends StatelessWidget {
       decoration: BoxDecoration(
         color: colour.color,
         shape: BoxShape.circle,
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2)],
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Stack(
         alignment: Alignment.center,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tippani/api/server_call.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
@@ -10,15 +9,17 @@ import 'package:tippani/listen/player/bookmark_pipeline.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/checks_screen.dart';
-import 'package:tippani/screens/listen/bookmarks_screen.dart';
-import 'package:tippani/screens/listen/bookmarks_waiting_row.dart';
+import 'package:tippani/screens/listen/bookmarks_screen.dart'
+    show bookmarkStageToken;
+import 'package:tippani/screens/libraries_screen.dart';
+import 'package:tippani/screens/listen/work_bookmarks.dart'
+    show transcribeRefusalToken;
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
-import '../support/fake_checks.dart';
 
 Map<String, Object?> bm({
   String uuid = 'u1',
@@ -46,20 +47,18 @@ Map<String, Object?> bm({
 
 void main() {
   late FakeListenBackend backend;
-  late FakeImports imports;
   late ListenKit kit;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     backend = FakeListenBackend();
-    imports = FakeImports();
     final abs = (await connectedAbs(FakeAbs(), connected: false)).account;
     final player = ListenController(backend);
     kit = ListenKit(
       abs: abs,
       player: player,
       prefs: ListenPrefs(scope: PreferenceScope(), player: player),
-      bookmarks: BookmarkPipeline(player: player, imports: imports),
+      bookmarks: BookmarkPipeline(player: player),
     );
     await kit.prefs.load();
     backend.calls.clear();
@@ -125,248 +124,30 @@ void main() {
     });
   });
 
-  group('the one-quote file', () {
-    test(
-      'names the book, the moment and the chapter, and says where it came from',
-      () {
-        final b = BookmarkClip.fromMap(
-          bm(state: 'transcribed', transcript: 'It was the best of times.'),
-        )!;
-        final md = BookmarkPipeline.markdownFor(b);
-        expect(md, contains('title: Sapiens'));
-        expect(md, contains('> It was the best of times.'));
-        expect(md, contains('3:42:10 · Chapter 14'));
-        expect(md, contains('From an audiobook bookmark'));
-        expect(md, contains('bookmark'));
-      },
-    );
-
-    test('uses the library\'s own title when the work is mirrored', () {
-      final b = BookmarkClip.fromMap(
-        bm(state: 'transcribed', transcript: 'x'),
-      )!;
-      expect(
-        BookmarkPipeline.markdownFor(
-          b,
-          title: 'Sapiens: A Brief History',
-          author: 'Harari',
-        ),
-        contains('title: Sapiens: A Brief History'),
-      );
-    });
-
-    test('times read as a clock', () {
-      expect(BookmarkPipeline.where(13330.4), '3:42:10');
-      expect(BookmarkPipeline.where(95), '1:35');
-      expect(BookmarkPipeline.where(-3), '0:00');
-    });
-  });
-
-  group('the pipeline', () {
-    testWidgets('queues each finished bookmark once, under its own file name', (
-      t,
-    ) async {
-      await show(t, const SizedBox());
-      await push(t, [
-        bm(uuid: 'a', state: 'transcribed', transcript: 'First'),
-        bm(uuid: 'b', state: 'clipped'),
-        bm(uuid: 'c', state: 'queued', transcript: 'Old'),
-      ]);
-      final n = await kit.bookmarks!.sendTranscribed();
-      expect(n, 1);
-      expect([for (final q in imports.queuedOnce) q.$1], ['bookmark-a.md']);
-      expect(backend.calls.last.$1, 'markQueued');
-      expect(backend.calls.last.$2, {'uuid': 'a'});
-    });
-
-    testWidgets('a failure keeps the words and stops', (t) async {
-      await show(t, const SizedBox());
-      imports.fail = const ServerException('down');
-      await push(t, [bm(uuid: 'a', state: 'transcribed', transcript: 'First')]);
-      await expectLater(
-        kit.bookmarks!.sendTranscribed(),
-        throwsA(isA<ServerException>()),
-      );
-      expect(backend.methods.where((m) => m == 'markQueued'), isEmpty);
-    });
-  });
-
-  group('Pending imports: the waiting row', () {
-    testWidgets('says how many wait and puts words to them on opening', (
-      t,
-    ) async {
-      backend.bookmarkList = [bm(), bm(uuid: 'u2')];
-      backend.transcribeResult = {'done': 0, 'left': 2, 'refused': 'battery'};
-      var queued = 0;
-      await show(
-        t,
-        Scaffold(body: BookmarksWaitingRow(onQueued: () => queued++)),
-      );
-      await push(t, [bm(), bm(uuid: 'u2')]);
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining('2 audiobook bookmarks waiting'),
-        findsOneWidget,
-      );
-      expect(backend.methods, contains('transcribePending'));
-      expect(find.textContaining('below 15%'), findsOneWidget);
-      expect(queued, 0);
-    });
-
-    testWidgets('finished words are queued and the screen told', (t) async {
-      backend.bookmarkList = [bm(state: 'transcribed', transcript: 'Words')];
-      var queued = 0;
-      await show(
-        t,
-        Scaffold(body: BookmarksWaitingRow(onQueued: () => queued++)),
-      );
-      await push(t, [bm(state: 'transcribed', transcript: 'Words')]);
-      await t.pumpAndSettle();
-      expect([for (final q in imports.queuedOnce) q.$1], ['bookmark-u1.md']);
-      expect(queued, 1);
-    });
-
-    testWidgets('is nothing when nothing waits', (t) async {
-      await show(t, const Scaffold(body: BookmarksWaitingRow()));
-      await t.pumpAndSettle();
-      expect(find.textContaining('waiting'), findsNothing);
-    });
-
-    testWidgets('Put words to them now runs it again', (t) async {
-      backend.bookmarkList = [bm()];
-      await show(t, const Scaffold(body: BookmarksWaitingRow()));
-      await push(t, [bm()]);
-      await t.pumpAndSettle();
-      final before = backend.methods
-          .where((m) => m == 'transcribePending')
-          .length;
-      await t.tap(find.text('Put words to them now'));
-      await t.pumpAndSettle();
-      expect(
-        backend.methods.where((m) => m == 'transcribePending').length,
-        before + 1,
-      );
-    });
-  });
-
   test('every reason transcription stops has words', () {
     for (final why in ['battery', 'playing', 'thermal', 'no_engine', 'x']) {
       expect(transcribeRefusalToken(why), startsWith('app.listen.'));
     }
   });
 
-  group('Import and checks: the Imports tab', () {
-    testWidgets(
-      'shows the bookmarks waiting for words even when no imported quote waits',
-      (t) async {
-        backend.bookmarkList = [bm()];
-        backend.transcribeResult = {'done': 0, 'left': 1, 'refused': null};
-        await show(
-          t,
-          ChecksScreen(
-            imports: imports,
-            checks: FakeChecks(),
-            library: null,
-            picker: FakePicker(),
-          ),
-        );
-        await push(t, [bm(error: 'no_recogniser')]);
-        await t.pumpAndSettle();
-        expect(
-          find.textContaining('1 audiobook bookmarks waiting'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('no speech recognition service'),
-          findsOneWidget,
-        );
-        // nothing imported waits, so the card for quotes to okay is not there: the bookmark's card is the way in
-        expect(find.textContaining('waiting for you to okay'), findsNothing);
-      },
-    );
-
-    Future<void> showWaiting(WidgetTester t, String error) async {
-      backend.bookmarkList = [bm()];
-      backend.transcribeResult = {'done': 0, 'left': 1, 'refused': null};
-      await show(
-        t,
-        ChecksScreen(
-          imports: imports,
-          checks: FakeChecks(),
-          library: null,
-          picker: FakePicker(),
-        ),
-      );
-      await push(t, [bm(error: error)]);
-      await t.pumpAndSettle();
-    }
-
-    testWidgets(
-      'a missing speech model offers online recognition in one tap, and tries again',
-      (t) async {
-        await showWaiting(t, 'language');
-        expect(find.text('Open voice settings'), findsOneWidget);
-        expect(kit.prefs.allowOnlineSpeech, isFalse);
-        final before = backend.methods
-            .where((m) => m == 'transcribePending')
-            .length;
-        await t.tap(find.text('Allow online speech recognition'));
-        await t.pumpAndSettle();
-        expect(kit.prefs.allowOnlineSpeech, isTrue);
-        final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
-        expect(sent['allowOnlineSpeech'], isTrue);
-        expect(
-          backend.methods.where((m) => m == 'transcribePending').length,
-          greaterThan(before),
-        );
-      },
-    );
-
-    testWidgets('the voice settings button opens the phone\'s voice settings', (
-      t,
-    ) async {
-      await showWaiting(t, 'online_not_allowed');
-      await t.tap(find.text('Open voice settings'));
-      await t.pumpAndSettle();
-      expect(backend.methods, contains('openVoiceSettings'));
-    });
-
-    testWidgets(
-      'no speech buttons when the reason is something they cannot fix',
-      (t) async {
-        await showWaiting(t, 'no_speech');
-        expect(find.text('Open voice settings'), findsNothing);
-        expect(find.text('Allow online speech recognition'), findsNothing);
-      },
-    );
-
-    testWidgets('online already allowed: only the voice settings button', (
-      t,
-    ) async {
-      await kit.prefs.setAllowOnlineSpeech(true);
-      await showWaiting(t, 'language');
-      expect(find.text('Open voice settings'), findsOneWidget);
-      expect(find.text('Allow online speech recognition'), findsNothing);
-    });
-  });
-
   group('the Bookmarks page', () {
     testWidgets('lists each with where it has got to', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [
         bm(state: 'clipped'),
         bm(uuid: 'b', state: 'queued', transcript: 'A line from the book'),
       ]);
-      expect(find.text('Bookmarks (2)'), findsOneWidget);
-      expect(find.text('Clip saved. Waiting for its words.'), findsOneWidget);
-      expect(find.text('In Pending imports.'), findsOneWidget);
+      expect(find.text('Bookmarks'), findsOneWidget); // the tab
+      expect(find.text('2'), findsOneWidget); // its count
+      expect(find.text('Clip saved. Writing out its words.'), findsOneWidget);
+      expect(find.text('Added as a quote.'), findsOneWidget);
       expect(find.text('A line from the book'), findsOneWidget);
     });
 
     testWidgets('says why a clip has no words, not only that it waits', (
       t,
     ) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'clipped', error: 'online_not_allowed')]);
       expect(
         find.textContaining('can only recognise speech online'),
@@ -376,7 +157,7 @@ void main() {
     });
 
     testWidgets('deleting the clip and words asks first', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'transcribed', transcript: 'Words')]);
       await t.tap(find.byTooltip('Delete clip and words'));
       await t.pumpAndSettle();
@@ -387,8 +168,47 @@ void main() {
       expect(backend.calls.last.$2, {'uuid': 'u1'});
     });
 
+    testWidgets('one whose clip is still being recorded can be deleted too', (
+      t,
+    ) async {
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
+      await push(t, [bm(state: 'pending', hasClip: false)]);
+      expect(find.text('Saved. Recording its clip.'), findsOneWidget);
+      await t.tap(find.byTooltip('Delete clip and words'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+      expect(backend.calls.last.$1, 'deleteClip');
+      expect(backend.calls.last.$2, {'uuid': 'u1'});
+    });
+
+    testWidgets('are a tab of Import and checks, right after Pending import', (
+      t,
+    ) async {
+      await show(t, const ChecksScreen());
+      await push(t, [bm()]);
+      final tabs = t
+          .widgetList<Tab>(find.byType(Tab))
+          .map((w) => (w.child as Row).children.first)
+          .map((w) => (w as Text).data)
+          .toList();
+      expect(tabs.take(2), ['Pending import', 'Bookmarks']);
+      await t.tap(find.text('Bookmarks'));
+      await t.pumpAndSettle();
+      expect(find.text('Sapiens'), findsOneWidget);
+    });
+
+    testWidgets('the Audiobooks and voice row opens that same tab', (t) async {
+      await show(t, Scaffold(body: AbsEntries(kit: kit)));
+      await push(t, [bm()]);
+      await t.tap(find.text('Bookmarks (1)'));
+      await t.pumpAndSettle();
+      expect(find.text('Import and checks'), findsOneWidget);
+      expect(find.text('Sapiens'), findsOneWidget);
+    });
+
     testWidgets('says so when there are none', (t) async {
-      await show(t, BookmarksScreen(kit: kit));
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       expect(find.textContaining('No audiobook bookmarks yet'), findsOneWidget);
     });
 
@@ -411,6 +231,25 @@ void main() {
       final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
       expect(sent['widgetMonochrome'], isTrue);
     });
+  });
+
+  group('playback settings', () {
+    testWidgets(
+      'say what they do when on: going back a few seconds and fading out are on to start with',
+      (t) async {
+        await show(t, ListenSettingsScreen(kit: kit));
+        SwitchListTile row(String words) => t.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, words),
+        );
+        const rewind = 'Go back a few seconds when playing again';
+        expect(row(rewind).value, isTrue);
+        expect(row('Fade out before the sleep timer stops').value, isTrue);
+        await t.tap(find.text(rewind));
+        await t.pumpAndSettle();
+        expect(row(rewind).value, isFalse);
+        expect(kit.prefs.disableAutoRewind, isTrue);
+      },
+    );
   });
 
   group('bookmark settings', () {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder a book is downloaded into (lib/harness/harness.dart: files/book_files), which KOReader may read when a book is opened in it. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="book_files" path="book_files/"/>
+</paths>

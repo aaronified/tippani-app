@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/listen_kit.dart';
@@ -8,11 +11,13 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/continue_row.dart';
+import 'package:tippani/screens/listen/floating_player.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 
+import '../support/empty_state.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
@@ -71,9 +76,25 @@ void main() {
       expect(find.byTooltip('Pause'), findsOneWidget);
       expect(find.byTooltip('Jump forward'), findsOneWidget);
       expect(find.byTooltip('Next chapter'), findsOneWidget);
-      expect(find.text('10s'), findsNWidgets(2));
-      expect(find.text('DIRECT'), findsOneWidget);
+      expect(find.text('10 s'), findsNWidgets(2));
+      expect(find.text('STREAMED'), findsOneWidget);
       expect(find.text('1x'), findsOneWidget);
+    });
+
+    testWidgets('the book is named under the cover and the chapter over its '
+        'bar', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      expect(find.text('Sapiens'), findsOneWidget);
+      expect(find.text('One'), findsOneWidget);
+      // the book's name is above the chapter's, which sits on the line of the chapter's times
+      final book = t.getCenter(find.text('Sapiens')).dy;
+      final chapter = t.getCenter(find.text('One')).dy;
+      expect(chapter, greaterThan(book));
+      // and it sits just over the chapter's bar
+      final bar = t.getRect(find.byKey(const ValueKey('player-bar')));
+      expect(chapter, lessThan(bar.center.dy));
+      expect(chapter, greaterThan(bar.top - 40));
     });
 
     testWidgets(
@@ -92,12 +113,22 @@ void main() {
           expect(mid(tip), closeTo(line, 0.5), reason: tip);
         }
         // the amount is written below the glyph's centre, and does not move it
-        for (final label in t.widgetList<Text>(find.text('10s'))) {
-          expect(label.data, '10s');
+        for (final label in t.widgetList<Text>(find.text('10 s'))) {
+          expect(label.data, '10 s');
         }
-        expect(t.getCenter(find.text('10s').first).dy, greaterThan(line + 10));
+        expect(t.getCenter(find.text('10 s').first).dy, greaterThan(line + 10));
       },
     );
+
+    testWidgets('the phone\'s clock and battery are drawn light over the '
+        'black player, in the light theme too', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      await t.pump();
+      final style = SystemChrome.latestStyle;
+      expect(style?.statusBarIconBrightness, Brightness.light);
+      expect(style?.statusBarBrightness, Brightness.dark);
+    });
 
     testWidgets('the top row is one row: collapse, the method and the menu', (
       t,
@@ -134,6 +165,36 @@ void main() {
       expect(backend.calls[3].$2!['direction'], 1);
       expect(backend.calls[4].$2!['direction'], -1);
     });
+
+    testWidgets(
+      'the bookmark mark is lit for the whole of a bookmark, and again each time its lines are heard',
+      (t) async {
+        await show(t, PlayerScreen(kit: kit));
+        backend.pushBookmarks([
+          {
+            'uuid': 'u1',
+            'itemId': 'li-1',
+            'bookTitle': 'Sapiens',
+            'positionSeconds': 50.0,
+            'state': 'clipped',
+            'clipStartSeconds': 20.0,
+            'clipSeconds': 60.0,
+            'createdAt': 1,
+          },
+        ]);
+        await loaded(t, snapshot: snapshotOf(position: 30.5));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+        // heard again further on
+        await loaded(t, snapshot: snapshotOf(position: 79.0));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+        // past it, the mark is not lit
+        await loaded(t, snapshot: snapshotOf(position: 300));
+        expect(find.byIcon(Ti.bookmarkFilled), findsNothing);
+        // and lit again when the same lines come round
+        await loaded(t, snapshot: snapshotOf(position: 25));
+        expect(find.byIcon(Ti.bookmarkFilled), findsOneWidget);
+      },
+    );
 
     testWidgets('a paused book offers Play', (t) async {
       await show(t, PlayerScreen(kit: kit));
@@ -187,6 +248,33 @@ void main() {
       expect(backend.calls.last.$2!['speed'], 2.0);
     });
 
+    testWidgets('the speed and sleep timer sheets are equally wide, as wide '
+        'as a sheet goes', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t);
+      final widths = <double>[];
+      for (final tip in ['Playback speed', 'Sleep timer']) {
+        await t.tap(find.byTooltip(tip));
+        await t.pumpAndSettle();
+        widths.add(
+          t
+              .getSize(
+                find
+                    .descendant(
+                      of: find.byType(BottomSheet),
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .width,
+        );
+        await t.tapAt(const Offset(400, 40));
+        await t.pumpAndSettle();
+      }
+      // 640 is the widest a Material sheet is drawn, on this 800-wide screen
+      expect(widths, [640, 640]);
+    });
+
     testWidgets('the sleep timer sheet starts a timer', (t) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
@@ -204,7 +292,7 @@ void main() {
         t,
         snapshot: {...snapshotOf(), 'sleepRemainingSeconds': 600},
       );
-      expect(find.text('10m'), findsOneWidget);
+      expect(find.text('10 min'), findsOneWidget);
       await t.tap(find.byTooltip('Sleep timer'));
       await t.pumpAndSettle();
       await t.tap(find.text('Cancel the timer'));
@@ -231,7 +319,7 @@ void main() {
       await loaded(t);
       await t.tap(find.byTooltip('Your bookmarks'));
       await t.pumpAndSettle();
-      expect(find.text('No bookmarks yet.'), findsOneWidget);
+      expectEmptyState(t, 'No bookmarks yet.');
       await t.tap(find.textContaining('Create bookmark at'));
       await t.pumpAndSettle();
       // the note field starts with the date and time
@@ -270,14 +358,48 @@ void main() {
       },
     );
 
-    testWidgets('a sync that failed twice shows the red icon with its reason', (
+    testWidgets('a sync that failed twice says so under the title, with its '
+        'reason a tap away', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
+      expect(find.text('Progress sync failed'), findsOneWidget);
+      expect(
+        t.getRect(find.text('Progress sync failed')).top,
+        greaterThan(t.getRect(find.text('Sapiens')).bottom - 1),
+      );
+      await t.tap(find.text('Progress sync failed'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('kept on this phone'), findsOneWidget);
+    });
+
+    testWidgets('a book that would not play says why, and Try again plays it '
+        'again', (t) async {
+      await show(t, PlayerScreen(kit: kit));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'server'},
+      );
+      expect(find.text('The server would not send the audio'), findsOneWidget);
+      // the words stand where the author did
+      expect(find.text('Yuval Noah Harari'), findsNothing);
+      await t.tap(find.text('Try again'));
+      await t.pump();
+      expect(backend.methods.last, 'resume');
+    });
+
+    testWidgets('a sign-in turned down says so, with nothing to try again', (
       t,
     ) async {
       await show(t, PlayerScreen(kit: kit));
-      await loaded(t, snapshot: {...snapshotOf(), 'syncFailed': true});
-      await t.tap(find.byTooltip('Progress sync failed'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('kept on this phone'), findsOneWidget);
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'unauthorised'},
+      );
+      expect(
+        find.text('Audiobookshelf did not accept the sign-in'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('settings: the two bars and the jump amount', (t) async {
@@ -303,14 +425,17 @@ void main() {
       );
     });
 
-    testWidgets('closing the player stops it', (t) async {
+    testWidgets('closing the player stops it, from the player itself', (
+      t,
+    ) async {
       await show(t, PlayerScreen(kit: kit));
       await loaded(t);
-      await t.tap(find.byTooltip('Player settings'));
+      // the chevron only shrinks it to the mini player, and says so; the cross beside the menu closes it
+      expect(find.byTooltip('Shrink to the mini player'), findsOneWidget);
+      await t.tap(find.byTooltip('Close the player'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Close the player'));
-      await t.pumpAndSettle();
-      expect(backend.methods.last, 'stop');
+      // unloaded, not only paused: the book does not stay behind on the native side (ADR-0081)
+      expect(backend.methods.last, 'close');
     });
   });
 
@@ -376,10 +501,205 @@ void main() {
           lessThanOrEqualTo(t.getRect(find.byTooltip('Jump back')).left),
         );
         // no dead black under the bar: the block is as tall as its content
+        // (the strip above the card, which holds the close button, is part of the widget and not of the card)
         final block = t.getSize(find.byType(MiniPlayer));
-        expect(block.height, lessThan(120));
+        expect(block.height - MiniPlayer.closeRise, lessThan(120));
       },
     );
+  });
+
+  group('at 150% text', () {
+    Widget big(Widget child) => Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: const TextScaler.linear(1.5)),
+        child: child,
+      ),
+    );
+
+    // a line of text is shown whole when its box is as tall as the text it holds; a box sized for 100% cuts it
+    void shownWhole(WidgetTester t, String text) {
+      final p = t.renderObject<RenderParagraph>(find.text(text).first);
+      expect(
+        p.size.height,
+        greaterThanOrEqualTo(p.getMinIntrinsicHeight(p.size.width) - 0.5),
+        reason: '"$text" is cut',
+      );
+    }
+
+    testWidgets('the player\'s titles and speed are shown whole, and '
+        'the title stays clear of the author', (t) async {
+      await show(t, big(PlayerScreen(kit: kit)));
+      await loaded(t);
+      shownWhole(t, 'Sapiens');
+      shownWhole(t, 'One');
+      shownWhole(t, '1x');
+      expect(
+        t.getRect(find.text('Sapiens')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+    });
+
+    testWidgets('an audiobook\'s labels grow with the text, so a word is not '
+        'broken in two', (t) async {
+      await show(t, big(AbsBookScreen(kit: kit, itemId: 'li-1')));
+      await t.pumpAndSettle();
+      // one line, at the size the reader chose: a box sized for 100% text broke "Length" after its fifth letter
+      final label = t.getSize(find.text('Length'));
+      expect(label.height, lessThan(14 * 1.5 * 1.5));
+      // and the length itself is an amount of time, written as the app writes every amount
+      expect(find.text('19 min'), findsOneWidget);
+    });
+
+    testWidgets('the mini player\'s title is shown whole, clear of the '
+        'author, and the jump numbers stay inside their rings', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(t);
+      shownWhole(t, 'Sapiens | One');
+      expect(
+        t.getRect(find.text('Sapiens | One')).bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Yuval Noah Harari')).top + 0.5),
+      );
+      for (final tip in ['Jump back', 'Jump forward']) {
+        final ring = t.getRect(
+          find.descendant(
+            of: find.byTooltip(tip),
+            matching: find.byType(JumpIcon),
+          ),
+        );
+        final number = t.getRect(
+          find.descendant(of: find.byTooltip(tip), matching: find.text('10')),
+        );
+        expect(ring.contains(number.topLeft), isTrue, reason: tip);
+        expect(ring.contains(number.bottomRight), isTrue, reason: tip);
+      }
+    });
+    testWidgets('a mini player title that fits at 100% but not at 150% '
+        'scrolls instead of being cut', (t) async {
+      await show(t, big(Scaffold(body: MiniPlayer(kit: kit))));
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(), 'title': 'Sapiens: A Brief History'},
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Sapiens: A Brief History | One'),
+          matching: find.byType(Scrollable),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('closing the mini player', () {
+    testWidgets('the button closes the book on the native side and the player '
+        'goes away', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      expect(find.text('Sapiens | One'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pump();
+      expect(backend.methods.last, 'close');
+      expect(kit.player.hasItem, isFalse);
+      expect(find.text('Sapiens | One'), findsNothing);
+      expect(find.byKey(const ValueKey('mini-close')), findsNothing);
+    });
+
+    testWidgets('it is named for a screen reader and is at least 40 by 40', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      expect(find.bySemanticsLabel('Close the player'), findsOneWidget);
+      final size = t.getSize(find.byKey(const ValueKey('mini-close')));
+      expect(size.width, greaterThanOrEqualTo(40));
+      expect(size.height, greaterThanOrEqualTo(40));
+      handle.dispose();
+    });
+
+    testWidgets('pressing it does not open the full player', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pumpAndSettle();
+      expect(find.byType(PlayerScreen), findsNothing);
+    });
+
+    testWidgets('a book played again brings the player back', (t) async {
+      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
+      await loaded(t);
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pump();
+      expect(find.text('Sapiens | One'), findsNothing);
+      await loaded(t);
+      expect(find.text('Sapiens | One'), findsOneWidget);
+    });
+  });
+
+  group('the page above the player', () {
+    Future<void> inPage(WidgetTester t, {required bool withBook}) async {
+      await t.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: MaterialApp(
+            home: Scaffold(
+              body: FloatingPlayer(
+                kit: kit,
+                // a list that keeps its own bottom padding, as the library's does for its floating button
+                child: ListView(
+                  key: const ValueKey('list'),
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: [
+                    for (var i = 0; i < 40; i++)
+                      SizedBox(height: 60, child: Text('row $i')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      addTearDown(() => t.pumpWidget(const SizedBox()));
+      if (withBook) await loaded(t);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('with a book loaded the page ends where the player starts, and '
+        'the last row scrolls clear above it', (t) async {
+      await inPage(t, withBook: true);
+      final playerTop = t.getTopLeft(find.byType(MiniPlayer)).dy;
+      expect(
+        t.getRect(find.byKey(const ValueKey('list'))).bottom,
+        lessThanOrEqualTo(playerTop),
+      );
+      await t.drag(find.byKey(const ValueKey('list')), const Offset(0, -9000));
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(find.text('row 39')).bottom,
+        lessThanOrEqualTo(playerTop),
+      );
+    });
+
+    testWidgets('with no book nothing changes: the page is as tall as before', (
+      t,
+    ) async {
+      await inPage(t, withBook: false);
+      expect(t.getRect(find.byKey(const ValueKey('list'))).bottom, 800);
+    });
+
+    testWidgets('closing the player gives the space back', (t) async {
+      await inPage(t, withBook: true);
+      expect(
+        t.getRect(find.byKey(const ValueKey('list'))).bottom,
+        lessThan(800),
+      );
+      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.pumpAndSettle();
+      expect(t.getRect(find.byKey(const ValueKey('list'))).bottom, 800);
+    });
   });
 
   group('where you are in a book', () {
@@ -490,7 +810,7 @@ void main() {
       await t.pumpAndSettle();
       // the Continue tab shows what is in progress
       expect(find.text('Sapiens'), findsOneWidget);
-      await t.tap(find.text('Library'));
+      await t.tap(find.text('All books'));
       await t.pumpAndSettle();
       expect(find.text('Sapiens'), findsOneWidget);
       expect(find.text('Yuval Noah Harari'), findsOneWidget);
@@ -533,7 +853,7 @@ void main() {
     testWidgets('search finds a title and says when there is none', (t) async {
       await show(t, AbsBrowseScreen(kit: kit));
       await t.pumpAndSettle();
-      await t.tap(find.text('Library'));
+      await t.tap(find.text('All books'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'sapi');
       await t.pump(const Duration(milliseconds: 500));

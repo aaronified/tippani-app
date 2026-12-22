@@ -18,6 +18,7 @@ import '../sync/fingerprint.dart' show realmOfQuote;
 import '../theme/tabler.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
 import 'bulk_bar.dart' show QuoteBulkActions;
+import 'listen/tune_bookmark_quote.dart';
 import 'quote_form_screen.dart';
 import 'quote_context_section.dart';
 import '../share/share_subject.dart';
@@ -35,6 +36,7 @@ enum QuoteAction {
   speak,
   share,
   edit,
+  tune,
   colour,
   tag,
   untag,
@@ -144,6 +146,8 @@ class QuoteMenu {
       if (!onCard.contains(QuoteAction.share))
         item(QuoteAction.share, context.tr('common.action.share.label')),
       item(QuoteAction.edit, context.tr('common.action.edit.label')),
+      if (tunableClip(context, quote) != null)
+        item(QuoteAction.tune, context.tr('app.listen.portion_tune')),
       item(QuoteAction.colour, context.tr('common.field.colour.label')),
       item(QuoteAction.tag, context.tr('app.bulk_bar.add_a_tag')),
       if (quote.tags.isNotEmpty)
@@ -195,6 +199,9 @@ class QuoteMenu {
             builder: (_) => QuoteFormScreen(store: store, quote: quote),
           ),
         );
+        onChanged();
+      case QuoteAction.tune:
+        await tuneBookmarkQuote(context, quote);
         onChanged();
       case QuoteAction.colour:
         await _bulk.recolour(context);

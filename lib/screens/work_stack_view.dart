@@ -5,11 +5,18 @@ import '../library/cover_cache.dart';
 import '../library/models.dart';
 import '../library/work_stacks.dart';
 import '../theme/material_surface.dart';
+import '../theme/tabler.dart';
 import 'library_widgets.dart';
+import 'work_form_screen.dart' show workKindLabel;
 
-/// "4 books" or "3 episodes", as the badge on a pile and the line on its page say it.
+/// "3 episodes" for a show, "3 parts" for a book read in parts, "4 books" for a series of books: as the badge on a
+/// pile and the line on its page say it (ADR-0120).
 String stackCount(BuildContext context, WorkStack s) => context.tr(
-  s.episodes ? 'app.works_view.n_episodes' : 'app.works_view.n_books',
+  s.kind == WorkKind.show
+      ? 'app.works_view.n_episodes'
+      : s.episodes
+      ? 'app.works_view.n_parts'
+      : 'app.works_view.n_books',
   {'n': s.works.length},
 );
 
@@ -154,12 +161,23 @@ class StackGridCell extends StatelessWidget {
   }
 }
 
-/// A stack in the list: the pile small, with the name, the makers and how many there are and how many are finished.
+/// A stack in the list, drawn as a work's row is ([WorkTile]): the pile small, the name, the makers, how many there are
+/// and how many are finished, the quotes chip, the kind, and the chevron that says a tap opens it.
 class StackListTile extends StatelessWidget {
-  const StackListTile({super.key, required this.stack, required this.onOpen});
+  const StackListTile({
+    super.key,
+    required this.stack,
+    required this.onOpen,
+    this.quotes = 0,
+    this.video = false,
+  });
 
   final WorkStack stack;
   final VoidCallback onOpen;
+
+  /// The quotes of all its works, and whether any of them has its video on a source: what its chips say.
+  final int quotes;
+  final bool video;
 
   @override
   Widget build(BuildContext context) {
@@ -174,16 +192,10 @@ class StackListTile extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: StackCover(
-                    stack: stack,
-                    width: 56,
-                    height: 80,
-                    badge: false,
-                  ),
-                ),
-                const SizedBox(width: 14),
+                // the same cover width and gap as a work's row, so the names of both start on one edge; the sheets
+                // behind the cover lean into the gap
+                StackCover(stack: stack, width: 56, height: 80, badge: false),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,8 +222,25 @@ class StackListTile extends StatelessWidget {
                           color: theme.colorScheme.primary,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      StackFormsRow(
+                        kind: stack.kind,
+                        forms: WorkForms(quotes: quotes, video: video),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        workKindLabel(stack.kind).toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ],
                   ),
+                ),
+                Icon(
+                  Ti.chevronRight,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ],
             ),
@@ -239,24 +268,27 @@ class WorkStackScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(stack.name)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              [
-                if (stack.creators.isNotEmpty) stack.creators,
-                stackSummary(context, stack),
-              ].join(' · '),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.only(bottom: 32)),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                [
+                  if (stack.creators.isNotEmpty) stack.creators,
+                  stackSummary(context, stack),
+                ].join(' · '),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          for (final w in stack.works) tile(w),
-        ],
+            for (final w in stack.works) tile(w),
+          ],
+        ),
       ),
     );
   }

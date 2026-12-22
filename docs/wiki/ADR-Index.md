@@ -102,5 +102,59 @@ a decision that changes gets a new page that says which it refines, and the old 
 - [ADR-0071](ADR-0071-Settings-And-Server-Are-One-Screen-And-Downloads-Has-A-Tab.md): Settings and Server are one screen, and Downloads has a tab
 - [ADR-0072](ADR-0072-A-Library-Of-Ten-Thousand-Works-Is-Read-Once-And-Written-In-Pages.md): A library of ten thousand works is read once and written in pages
 - [ADR-0073](ADR-0073-A-Sync-Reads-What-Changed-Since-The-Last-One.md): A sync reads what changed since the last one, and a shelf draws a small copy of each cover
+- [ADR-0074](ADR-0074-Library-And-Catalogue-Filter-By-Form-State-Era-And-Rating.md): The Library and the Catalogue filter by form, state, era and rating
+- [ADR-0075](ADR-0075-A-Work-Has-One-Rating-Of-The-Readers-Own-For-The-Book-And-The-Audiobook-And-Real-File-Types.md): A work has one rating of the reader's own for the book and one for the audiobook, with Grimmory's and Audiobookshelf's inherited, and the real file types
+- [ADR-0076](ADR-0076-The-Phone-Sets-Up-The-Servers-Grimmory-In-Settings-Server-With-The-Rating-Scale-And-A-Switch-For-Sending.md): The phone sets up the server's Grimmory in Settings, Server, Grimmory, with the rating scale and a switch for sending
+- [ADR-0077](ADR-0077-The-Phone-Sets-Up-Reading-Grimmorys-Database-With-Only-The-Administrator-Login-To-Type.md): The phone sets up reading Grimmory's database, and asks the questions an arr app asks
+- [ADR-0078](ADR-0078-The-Connection-Forms-Ask-For-A-Host-An-Optional-Port-And-HTTPS-Like-The-Arr-Apps.md): The connection forms ask for a host, an optional port and HTTPS, like the arr apps
+- [ADR-0079](ADR-0079-The-Servers-And-The-Sync-Are-One-Group-In-Settings.md): The servers and the sync are one group in Settings
+- [ADR-0080](ADR-0080-Android-Autos-Small-Player-Gets-Rewind-And-Bookmark-And-A-Poster-And-The-Speed-And-Jump-Icons-Are-Redrawn.md): Android Auto's small player gets rewind and bookmark and a poster, and the speed and jump icons are redrawn
+- [ADR-0081](ADR-0081-The-Mini-Player-Can-Be-Closed-And-Every-Page-Ends-Above-It.md): The mini player can be closed, and every page ends above it
+- [ADR-0082](ADR-0082-The-Server-Screens-Are-Short-And-Grimmory-Counts-Out-Of-Ten.md): The server screens are short, and Grimmory counts out of ten
+- [ADR-0083](ADR-0083-The-Jump-Buttons-Are-A-Ring-With-The-Jump-In-Seconds-Inside.md): The jump buttons are a ring with the jump in seconds inside
+- [ADR-0084](ADR-0084-Android-Autos-Folders-Answer-Within-A-Few-Seconds-And-Keep-Loading-Behind.md): Android Auto's folders answer within a few seconds, and keep loading behind
+- [ADR-0085](ADR-0085-A-Books-Series-Comes-With-The-Sync-So-A-Collection-Stacks-Without-Opening-Each-Book.md): A book's series comes with the sync, so a collection stacks without opening each book
+- [ADR-0086](ADR-0086-The-Sites-Rating-Of-A-Book-Is-Shown-And-Filtered-Apart-From-The-Readers-Own-And-The-Suggested-Chip-Is-Built-On-It.md): The sites' rating of a book is shown and filtered apart from the reader's own, and the Suggested chip is built on it
+- [ADR-0087](ADR-0087-A-Books-File-Types-Are-Tiles-On-Its-Page-And-A-Tile-Downloads-The-File-From-Grimmory.md): A book's file types are tiles on its page, and a tile downloads the file from Grimmory
+- [ADR-0088](ADR-0088-The-Library-Has-An-Alphabet-Rail-Where-The-List-Is-In-Alphabetical-Order.md): The Library and the Catalogue have an alphabet rail where the list is in alphabetical order
 
 See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md)
+- [ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md): The app has its own ebook reader, and a highlight is a quote
+- [ADR-0090](ADR-0090-Each-Filter-Button-Opens-Its-Own-Dropdown-And-Works-Can-Be-Stacked-By-More.md): Each filter button opens its own dropdown, the Filters sheet is redrawn, and a shelf can be stacked by more
+- [ADR-0091](ADR-0091-Checks-Suggests-A-Series-From-An-Authors-Books-That-Open-With-One-Name.md): Checks suggests a series from an author's books that open with one name
+- [ADR-0092](ADR-0092-Downloads-Go-On-In-The-Background-And-Wait-Out-A-Lost-Connection.md): Downloads go on in the background and wait out a lost connection
+- [ADR-0093](ADR-0093-The-Readers-Fonts-Are-The-Same-On-The-Server-And-Every-Phone.md): The reader's fonts are the same on the server and every phone
+- [ADR-0094](ADR-0094-The-Reader-Has-A-Dictionary-And-Keeps-The-Words-You-Save.md): The reader has a dictionary and keeps the words you save
+- [ADR-0095](ADR-0095-The-Reader-Offers-To-Continue-Where-Another-Device-Left-Off.md): The reader offers to continue where another device left off
+- [ADR-0096](ADR-0096-The-Reader-Keeps-Bookmarks-On-The-Server-And-Every-Phone.md): The reader keeps bookmarks on the server and every phone
+- [ADR-0097](ADR-0097-The-Lookup-Sheet-Has-Wikipedia-And-Fandom-Beside-The-Dictionary.md): The lookup sheet has Wikipedia and Fandom beside the dictionary
+- [ADR-0098](ADR-0098-A-KOReader-Is-Set-Up-And-Given-Its-Books-From-The-Phone.md): A KOReader is set up, and given its books, from the phone
+- [ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md): A book opens in KOReader, and a KOReader folder is read on a press
+- [ADR-0100](ADR-0100-The-Reader-Bar-Has-Five-Actions-And-The-Reading-Sheet-Has-Three-Tabs.md): The reader's bar has five actions with Listen in the middle, and the Reading sheet has three tabs
+- [ADR-0101](ADR-0101-The-App-Has-No-Reader-Of-Its-Own-And-KOReader-Reads.md): The app has no reader of its own, and KOReader reads
+- [ADR-0102](ADR-0102-A-Quote-Has-A-Look-Up-That-Opens-The-Dictionary.md): A quote has a Look up, and it opens the dictionary
+- [ADR-0103](ADR-0103-A-Book-Can-Open-In-Readest-And-Its-Exported-Highlights-Are-Read-From-The-Folder.md): A book can open in Readest, and its exported highlights are read from the folder
+- [ADR-0104](ADR-0104-Readest-Keeps-Its-Place-In-Step-Through-The-Servers-Kosync.md): Readest keeps its place in step through the server's kosync
+- [ADR-0105](ADR-0105-A-Books-Status-And-Its-Shelf-Are-Two-Things.md): A book's status and its shelf are two things
+- [ADR-0106](ADR-0106-Books-Found-By-A-Search-Can-Be-Put-In-A-Series-Together.md): Books found by a search can be put in a series together
+- [ADR-0107](ADR-0107-A-Series-Has-A-Plus-That-Searches-The-Library-Then-Online.md): A series has a + that searches the library, then online
+- [ADR-0108](ADR-0108-Series-Order-Merge-Its-Own-Number-And-Years-Before-1000.md): Series order, merge, a number of its own, and years before 1000
+- [ADR-0109](ADR-0109-The-Android-Auto-Buttons-And-Seek-Bar-Are-The-Readers-Choice.md): The Android Auto buttons and seek bar are the reader's choice
+- [ADR-0110](ADR-0110-Eras-Follow-The-Library-Centuries-Joined-Up-To-Four-Eras-And-Split-To-Decades.md): Eras follow the library: centuries, joined up to four eras, split to decades
+- [ADR-0111](ADR-0111-Every-Cover-And-Detail-Is-Kept-On-The-Phone-Unless-The-Reader-Turns-It-Off.md): Every cover and detail is kept on the phone unless the reader turns it off
+- [ADR-0114](ADR-0114-An-Audiobook-Has-One-Home-Its-Works-Page.md): An audiobook has one home, its work's page
+- [ADR-0112](ADR-0112-A-Bookmarks-Words-Carry-Their-Times-And-Voices-And-Sentences-End-Where-The-Narrator-Stops.md): A bookmark's words carry their times and voices, and sentences end where the narrator stops
+- [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md): A bookmark is added to the annotations on the phone, and tuned again from its quote
+- [ADR-0115](ADR-0115-The-Speech-Models-Offered-Are-The-Ones-The-Server-Lists-And-Each-Says-What-Its-Files-Give.md): The speech models offered are the ones the server lists, and each says what its files give
+- [ADR-0116](ADR-0116-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
+- [ADR-0117](ADR-0117-A-Work-Page-Marks-Where-Grimmory-Holds-Only-A-Nearest-Form-Of-A-Value.md): A work page marks where Grimmory holds only a nearest form of a value
+- [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more
+- [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md): The top bar floats over the page as Lexodle's does, and every add button stands on the floating shadow
+- [ADR-0120](ADR-0120-A-Shows-Episodes-Stack-As-A-Books-Parts-Do-And-A-Pile-Reads-As-A-Works-Card.md): A show's episodes stack as a book's parts do, and a pile reads as a work's card
+- [ADR-0121](ADR-0121-The-Top-Of-A-Page-Is-One-Floating-Surface-And-The-Boards-Share-One-Search.md): The top of a page is one floating surface, and the boards share one search
+- [ADR-0122](ADR-0122-A-Lost-Server-Is-A-Strip-At-The-Top-And-Its-Return-Is-One-Toast.md): A lost server is a strip at the top, and its return is one toast
+- [ADR-0123](ADR-0123-Where-The-Phone-Stands-With-Its-Server-Is-Answered-In-One-Place.md): Where the phone stands with its server is answered in one place
+- [ADR-0124](ADR-0124-The-Player-Names-The-Book-And-Closes-From-Its-Own-Row-And-An-Amount-Of-Time-Is-Written-One-Way.md): The player names the book and closes from its own row, and an amount of time is written one way
+- [ADR-0125](ADR-0125-A-Share-Picture-Prints-About-1200-Letters-Of-A-Passage-And-Says-It-Continues.md): A share picture prints about 1,200 letters of a passage and says it continues
+- [ADR-0126](ADR-0126-A-Long-Unbroken-Word-Breaks-At-Its-Separators-On-Screen-Only.md): A long unbroken word breaks at its separators, on screen only
+- [ADR-0127](ADR-0127-Icons-Grow-With-The-Readers-Text-By-The-Same-Factor.md): Icons grow with the reader's text, by the same factor

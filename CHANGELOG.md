@@ -7,6 +7,444 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Checks says location like the web app: the button on a book's proposed place reads Use this location.
+- Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
+
+## [0.27.1] - 2026-12-21
+
+### Changed
+
+- Materials are under Look: Settings → Look holds the app's colours and its materials together, and how long deleted things are kept is chosen on the Bin itself.
+- Settings pages look alike: Listening settings and Read aloud are drawn in cards with the same headings as every other settings page, a choice says its value under its name, and the name above a slider reads like every other setting.
+- One kind of field on a new quote: Kind is chosen in the same field as From and Board, and the voice button on the form is called Speak a quote, as it is everywhere else.
+- The player names the book: the book's title is under the cover and the chapter playing sits between its two times; a cross beside the menu closes the player, and the arrow says it shrinks to the mini player.
+- Times read one way: a book's length, the jump buttons and the sleep timer write an amount of time as 45 s, 5 min or 2 h 5 min, never 0 h or 0 min.
+- A year set on many is exact: Set one field → Year gives every selected work that year as a known one, so a guess (shown as c.) is not left on a year the reader just typed.
+- Anthology wording follows the server: the Fill chooser offers A shelf state, and Put back the quote's own words.
+
+### Fixed
+
+- A very long quote's picture has an end: the share picture prints about the first 1,200 letters of the quote, its translation and its note, ends with "…" and says it continues beyond the picture; the text shared and copied is still the whole quote.
+- Long tags, names and addresses break where you would split them: a one-word tag, a username or a server address that runs past the edge breaks after a dot, slash, hyphen or underscore, or before an @ or #, instead of in the middle of a word.
+- Icons grow with large text: at 150% text every icon is half as big again, so buttons and rows keep their glyphs in step with their words.
+- A guessed year survives the Markdown export: a year marked as a guess is written with its own line in the exported file and read back as a guess, by the app and by the server.
+- Bookmarks say plainly where each one is: the lines under an audiobook bookmark say what the phone is doing with it, and one still being recorded can be deleted too.
+- One name for Pending import: messages that said Pending imports now say Pending import, and a file in Pending import shows its count the way All files does.
+- Audiobooks and voice is one card: Audiobookshelf settings is the first row of the card, with the address it is connected through, instead of a line and a wide button above it.
+- The Account page's buttons match: Save is the one filled button, and the other presses are drawn the same way.
+- Nothing offers what cannot work: Speech check greys out Test for a model this version does not have, and Read aloud greys out Try this voice when the phone has no voice to try.
+- A very long quote's picture folds: the share screen shows the top of a very tall picture with Show more, and says that most apps shrink such a picture until it cannot be read.
+- Large text fits: at 150% text a work's chips wrap inside its card, a page title with a line under it fits the top bar, an audiobook's labels are not broken in two, and the answers on a suggested series or a pair of duplicates wrap instead of running off the card.
+- Dates before the common era read the same everywhere: a person's Born and Died rows say "375 BCE" as the top of their page does, and the works offered when you put a character on a work, and the duplicate works in Details and duplicates, print "375 BCE" and "c. 1558" as the work's own page does.
+- Long names fit on a person's page at large text: the name at the top stops growing past 130%, so it no longer runs down the screen beside a huge picture.
+- A quote shows whole names: a long author or character name on a quote's page wraps inside its chip instead of ending in "…".
+- Chips sit their icon by their word: the gap between a chip's icon and its label is no longer wider than the chip's own edge.
+- Statistics has no gaps: an odd number of totals no longer leaves a hole beside the last one, and the activity calendar has a Less to More key under it.
+- A work with no quotes is tidier: no empty quote tile beside the shelf, and "No quotes saved" heads where the quotes go instead of reading as a note on Delete.
+- A person's About card says what it means: "the same in every work" in place of "reaches every work".
+
+## [0.27.0] - 2026-12-20
+
+### Changed
+
+- One top bar: the top of every page is a single floating bar instead of separate pills; on Boards it holds the board's name, the search and, on Quotes, the filters, and the page fades out under it as it does under the tabs.
+- One search for every board: the search stays put while you swipe between boards and searches whichever board is showing, and Anthologies has it too, finding anthologies by name.
+- Shows stack like books: a show's episodes are one card in the Catalogue that opens them all, a book read in parts counts parts instead of episodes, and a stack shows its quotes, its kind and an arrow like every other card.
+
+### Fixed
+
+- The app says when the server is gone: Home and the boards show a note at the top while the phone cannot reach the server or the server answers with errors, saying that what you see is what is on the phone; you can hide it, and a message says when the server is back.
+- Settings no longer says Connected when it is not: the server card says what went wrong in red, with Try again, when the server cannot be reached or its reads fail.
+- Settings says which server version you need: an older server's card names the version to update to, the server settings it cannot offer are greyed out with that version, and a phone that is not paired yet says so instead of Connected; if your server needs a newer app, the card says to update the app.
+- A person who is not in your library says so plainly.
+- Textured cards are smooth: the count tiles on Home no longer show lines across them and a smear at their sides.
+
+## [0.26.3] - 2026-12-19
+
+### Fixed
+
+- The player says what went wrong: when a book will not play or its progress will not sync, the player says why under the title, with Try again, instead of a red ring.
+- Start speaking shows its microphone: the button's icon is drawn again and its label is centred.
+- What's new reads plainly: a change's notes no longer show stray asterisks, backticks or link brackets.
+- Quiz answers stay in view: a long quote scrolls inside its card, and after you answer the right choice is green and a wrong one red.
+- A sent bookmark stays put: a clip already sent for transcription can no longer be moved, and one whose words could not be made says why.
+- Straighten and crop fits the screen: the photo and all four corners fit above the controls on any phone.
+- The player at large text: titles, the speed and the jump numbers are no longer cut off, and the status bar stays readable over the black player.
+- Downloads tidy: the total has its own line, a queued book says it is waiting, and failures show in red.
+- Statistics no longer breaks on a long title, and Library folders no longer contradicts itself.
+- A page that cannot load says so in plain words with Try again, and keeps the server's own words behind Details.
+- The Server row shows trouble: it turns red with a warning mark when the server cannot be reached or refuses your library.
+- Room at the end of every page: the last row scrolls clear of the add button and the tabs, and the page fades out under the floating tab bar.
+- Bottom tabs at large text: every tab keeps its name, and the quiz card, Home tiles, A-Z strip and form fields fit.
+- One left edge: author lines, buttons and titles line up with the text around them.
+- Whole words: Share, a work's kind, and the era names are never broken in the middle of a word.
+- Counting order: titles, series and tags with numbers sort 2 before 10.
+- Long titles and long text: a work page opens on its full title, long titles, authors and tags wrap in forms, and long descriptions and notes fold with Show more.
+- Empty fields say not said in one style, a work with no status shows Status as an outline, and a year of 0 counts as no year.
+- Right-to-left quotes: an Arabic or Hebrew quote reads right to left on its page, in the reader, in anthologies, on cards, in lists, on share pictures and while you edit it, with its quotation marks and full stop at the right ends.
+- Danger is red: deletes, unpairing and restores are a true red in the dark theme too, and waiting counts, downloads and hearts are no longer red.
+
+### Changed
+
+- The top bar floats: pages scroll under it, its buttons float on a shadow, and a soft shadow falls from the top of the screen, as in Lexodle.
+- Add buttons cast a shadow: Add a book, Add a quote and the other floating buttons stand off the page in dark as well as light, and the bookmark clip's cards, statistics tiles and quiz pills are raised too.
+- Add a work: Save waits for a title, a work added to a series says which series it joins, and a line from a book or film asks for its work.
+- Dates read naturally: dates show as 18 December 2026, and impossible ones are left out; languages, parts of speech and colours are named instead of shown as codes.
+- Numbers are easier to read: big counts have a comma every three digits, with the right singular or plural everywhere.
+- Bengali throughout: Home's date and greeting, the error messages and the last English labels are in Bengali, with one Bengali word for each thing.
+- Shelves say what they hold: the Library counts books and the Catalogue counts titles; the tour names Boards and its four pages; Speak a quote is one feature; and the import queue is Pending import.
+- Settings tidied: rows that open a page show a chevron, each icon means one place, and rows are named for the page they open.
+- Approve in front: Pending import shows an Approve all button when nothing is ticked, and the import tabs fade where there are more.
+- Edit quote's delete is at the foot of the form, away from Save.
+- Quote cards name their kind: a quote of its own is headed Proverb or Letter instead of Note, and a quote by several authors shows one chip each.
+- The quote page keeps your typeface for its words, and anthology passages use it too.
+- Tags and covers: a quote's tags spread across the card and fold after twelve, and a work with no cover wears the same letter on its page as on the shelf.
+- [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md): The top bar floats over the page as Lexodle's does, and every add button stands on the floating shadow
+
+## [0.26.2] - 2026-12-18
+
+### Fixed
+
+- The words on a quote's page use your quote typeface: they were set in a font name the phone might not have, so the typeface you chose in Settings, and the Bengali and Devanagari faces, were ignored there.
+- A line from a book or from a film has its own form: it asks who said it, the chapter and the page, and wants a work chosen before it saves; only a quote from anywhere is a standalone quote with an occasion, date and place.
+- The middle label under a bookmark's portion slider tells the truth: it showed the time you pressed, so it read wrong against the handles; it now shows the time at the middle of the slider, and the blue mark still shows the press.
+
+### Changed
+
+- The plus and minus on a bookmark's portion keep stepping while held: a tap is one second, and holding goes on, quicker the longer it is held, like dragging the handle.
+- Raised surfaces cast shadows: cards, chips and pills, the search bar, tiles, the tab bar, the mini-player, sheets, dialogs and menus all cast one shared drop shadow, a little deeper in the dark theme so it can still be seen.
+- Rows that scroll sideways fade at the edge: every sideways row of pills, chips or filters (the Library's filter buttons among them) fades on the side where there is more to scroll to, and wears no fade when everything fits, as on the web.
+- [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md): Raised surfaces cast one shadow, and sideways rows fade where they have more
+
+## [0.26.1] - 2026-12-17
+
+### Changed
+
+- Bookmarks are in Import and checks: your audiobook bookmarks are a tab right after Imports, with their count, where the clips you have not yet added are looked over with the imports. The Bookmarks row in Audiobooks and voice is still there and opens that tab.
+
+## [0.26.0] - 2026-12-17
+
+### Added
+
+- Grimmory limits shown: where your Grimmory can only hold a nearest form of a detail (a BCE year, a description too long for it), the work's page puts a small info dot beside that detail, and pressing it says why. Tippani keeps the true value and a sync does not change it.
+- [ADR-0117](ADR-0117-A-Work-Page-Marks-Where-Grimmory-Holds-Only-A-Nearest-Form-Of-A-Value.md): A work page marks where Grimmory holds only a nearest form of a value
+- Circa years: a work's year has a Circa switch, in the Year editor and in the work form, and reads "c. 300 BCE" or "c. 1558" on the work's page and its row on a shelf. It syncs with the server's own circa flag, both ways, so a year set as a guess on the web stays a guess on the phone.
+- [ADR-0115](ADR-0115-A-Works-Year-Can-Be-Circa-As-It-Is-On-The-Server.md): A work's year can be circa, as it is on the server
+- Choose any speech model: the speech settings list every model your Tippani server offers, including the ones that measure when each word starts and work in other languages than English. A downloaded model shows Word times and Speakers when its files give them.
+- Update a speech model: a model downloaded before the voice files were added says so and has an Update button that fetches only the missing files, so it can name who is speaking.
+
+## [0.25.2] - 2026-12-17
+
+### Fixed
+
+- Descriptions: HTML and Markdown in a work's description (bold, line breaks, lists, links, `&#8211;` and other entities) are drawn as formatting instead of printed as marks, on the work page, the book's detail and the audiobook page. Scripts are never run, and only web and mail links are tappable. Editing still shows the text as stored.
+- Bookmark sentences: a transcript no longer breaks a sentence at every breath. Sentences end where the narrator stops, and a sentence the clip cut into at its start or end is marked as cut.
+- A work from before the common era reads "700 BCE" on its row and its page header, not "-700".
+- Cover search: Find a cover online starts with the book's own ISBN, when it has one, instead of an empty field.
+- Audiobook bookmark: the player's bookmark mark stays lit across the whole bookmarked passage, also while the bookmark is still pending (not yet clipped or imported), instead of flashing for one second.
+
+### Added
+
+- Listen plays from the book's page: Listen on a work's page starts or resumes the audiobook and shows the player, instead of opening the Audiobookshelf page first. The audiobook icon still opens that page, now the book's details. Continue, Browse and History open the work's page for a book that has one.
+- Book page from the player: a book icon beside the player's menu closes the player and opens the work the audiobook belongs to, while it keeps playing. If that page is already the one under the player, the player only closes. Shown only for a book linked to a work.
+- Bookmark clips on the book's page: clips not yet added show in the card with pending imports, with their time, chapter and first words, two at a time; pressing one opens the clip screen.
+- Tune a bookmark quote: a quote made from a clip still on the phone has Tune in its menu to change its words and time, with Save changes.
+- Pending imports on every work: a book, film or show with imports waiting for it shows how many, with a Review button.
+- Words with their times: a bookmark's transcript now keeps every word with when it starts and ends, and says which of those times were measured and which worked out. Where the speech model can tell voices apart, each sentence says which voice speaks it (S1, S2), and you can give a voice a name.
+- Screenshots: the README has a hero and three animated screenshots (Library, listening, a work's quotes), made by `test/screenshots_test.dart` and `tools/readme_media`.
+- Keep everything: Settings > Servers and sync has a switch, on by default, that saves every cover at full size and every work's details at the next sync, so the shelf and work pages read with no server. Off keeps shelf-sized covers a few dozen at a time.
+
+### Changed
+
+- Bookmarks go straight to your annotations: the clip screen ends in Add to annotations, the quote appears on the book's page at once and syncs like any other, with its time in the audiobook, and no longer waits in Pending imports.
+- Eras follow your library: every century is a group, a thin stretch joins its neighbour up to Ancient (before 500), Medieval (500–1499), Early modern (1500–1799) or Modern (from 1800), and a crowded century splits into decades. "To 1949" is gone; a group is named by its years, and the four eras show theirs in brackets.
+
+### Fixed
+
+- Install after a download: if the update was downloaded but not installed, Settings now offers Ready to install instead of Check for updates.
+
+## [0.25.1] - 2026-12-16
+
+### Fixed
+
+- The player's bars show how far in you are: the whole-book bar looked empty at chapter 18 because the played stretch was drawn with no height. The chapter bar and the mini player's bar had the same fault.
+
+### Added
+
+- Android Auto buttons and seek bar are your choice: Settings > Audiobookshelf > Listening > Android Auto sets the left and right buttons (Jump back, Jump forward, Speed or Bookmark; choosing the other side's swaps them) and whether the seek bar follows the chapter or the whole book.
+- Series order: Sort has a Series order, which puts each series in its numbered order. A series can be merged into another from its heading, and Set one field on a selection has Series and Series #.
+- Years before 1000 and BCE: the year on a work is typed as digits with CE or BCE beside them, and shown as, say, 400 BCE.
+
+### Changed
+
+- Series # has its own field: a work's page shows the series name and its number separately, and changing one leaves the other.
+
+## [0.25.0] - 2026-12-15
+
+### Added
+
+- Add to a series from its heading: with the Library grouped by Series, each series has a +. Search your library and press a book to put it in, or, when nothing matches, search online and add the book to the library and the series together. A series waits on the phone for a book the server does not have yet, and goes up when it syncs.
+- Add to a series: search the Library, long-press a book, select more, and press Add to a series… to put them all in one series, numbered after the ones already there.
+
+### Fixed
+
+- Search takes the keyboard: tapping a search box no longer makes the screen blink and drop the cursor. The keyboard rising was rebuilding the whole page as a new one; the page now stays put and you can type at once.
+
+### Changed
+
+- Status and Shelf are two things: on a book, Reading, Paused, Abandoned and Finished are now under Status. Shelf lists your KOReader and Readest devices as chips, lit when the book is on that device's shelf, and a press adds or removes it.
+- Choices look like buttons: the options on the Shelf sheet (Reading, Paused, Abandoned, Finished) and every other choice chip in the app now have an outline, where an unchosen one used to read as plain text.
+- The Readest choice is where you look for it: the Settings row is now KOReader and Readest, and its first control is Open books in, KOReader or Readest. It was at the bottom of a screen named only for KOReader.
+
+## [0.24.0] - 2026-12-14
+
+### Added
+
+- Readest keeps your place in step: Settings > Servers and sync > KOReader has a Readest block that makes the address, username and password to type into Readest's KOReader sync settings, so Readest and KOReader share where you are in a book. It needs a server that speaks kosync, which the next server release does.
+- Open books in Readest: Settings > Servers and sync > KOReader has an Open books in choice, KOReader or Readest, which every Open in button follows. Highlights you export from Readest and put in your KOReader folder come in with Import from KOReader.
+
+## [0.23.0] - 2026-12-14
+
+### Added
+
+- Look up a word in a quote: a quote's screen has a Look up button that lists its words; pressing one shows its meaning, with Wikipedia and the book's Fandom wiki beside it and a star to keep the word.
+
+### Removed
+
+- The app's own reader is gone: a book file now opens in KOReader (set up under Settings > Servers and sync > KOReader), or in whatever else your phone offers if KOReader is not installed. Gone with it are the reader's fonts, bookmarks on the page, speed reading, reading a book page aloud and the built-in KOSync account. Your quotes and highlights are untouched. Import from KOReader still brings highlights in, and no longer moves the place, which KOReader already syncs.
+
+## [0.22.1] - 2026-12-13
+
+### Changed
+
+- The reading bar and the Reading sheet are rearranged: the bar shows the chapter and how far you are, with Contents, Search, Listen (in the middle), Notes and Reading, each with its whole name. The Reading sheet shows a preview of the page over three tabs, Look, Modes and Controls, and the tap zones are drawn as little phones so you can see what a tap does before you choose. Speed reading is now under Modes.
+
+### Fixed
+
+- Selecting text can be cancelled: a tap on the page puts a picked passage away on the page itself, so it no longer waits for the app to have heard of it, and a passage that cannot be kept or given a menu is dropped instead of being left half picked.
+
+## [0.22.0] - 2026-12-12
+
+### Added
+
+- Set up a KOReader: Settings > Servers and sync > KOReader makes a pairing code, shows the server address and where to type them in KOReader (Tools > Tippani > Pair with Tippani), ticks the steps as your server hears them, and lists your KOReader devices with when each was last seen. It needs a Tippani server that has KOReader support.
+- KOReader shelves: a book's page has a KOReader button that adds the book to one of your KOReader devices' shelves, or takes it off. A book with no ebook in your library folder says so; with no server the button is greyed.
+- Open in KOReader: a book file on your phone has an Open in KOReader button, on its row in Downloads and on the book's page. If KOReader is not installed it says so and offers its page.
+- KOReader folder: on the KOReader screen, choose the folder your KOReader's Tippani plugin writes to and press Import from KOReader. The place you stopped at moves to where KOReader has it when that is newer, and its highlights wait in Pending imports for you to approve; nothing is read until you press.
+
+### Fixed
+
+- The bottom bar floats: the page runs behind the rounded bar, so no flat band sits under it covering your content. Every tab's list still scrolls its last row clear of the bar.
+- A saved edit shows at once: a detail you change on a work's page (publisher, pages, series, ISBN, genres, description) is redrawn from the phone the moment you press the tick, and the server is told in the background. If the server refuses, its words are shown and the old value comes back.
+- Merge suggestions: a book that one source names with its series (such as "The Bonehunters: The Malazan Book of the Fallen 6" or "Deadhouse Gates (The Malazan Book of the Fallen, #2)") is now matched with the same book under its plain title.
+
+## [0.21.3] - 2026-12-12
+
+### Fixed
+
+- Downloads book files: each book shows its author under the title, as the audiobooks do.
+
+### Changed
+
+- Reader read-along: the sentence being read is marked with a wavy red underline instead of a coloured block, so it cannot be mistaken for a highlight you saved.
+- Bottom tabs: the card now has a deeper shadow and a fine edge line so it can be seen on a dark page, and the page fades out over its last few pixels above it instead of ending in a hard line.
+
+## [0.21.2] - 2026-12-12
+
+### Added
+
+- KOReader sync: the reader's settings can connect a KOReader sync server (address, username and password, checked before they are kept). The book is matched by its file as KOReader does, a place further on from another reader is offered when the book opens, and turning a page sends yours. Only the percentage reaches KOReader itself.
+- Reader paragraph mode: one paragraph is lit and the rest dimmed; a tap forward or back moves the light by a paragraph and turns the page when it runs off the end. A switch in the reading settings.
+- Reader read-along: while the page is read aloud, the sentence being said is painted on the page, so the eye can follow the voice.
+- Reader highlight on select: a switch that saves a selected passage at once in your first colour, with no bar to press.
+
+## [0.21.1] - 2026-12-11
+
+### Added
+
+- Reader speed reading: a bolt in the bottom bar shows the page one word at a time in the middle of the screen, turning the page itself, at a pace (100 to 900 words a minute) you can change while it runs.
+- Reader one-hand tap zone: the thumb's side turns forward, a narrow strip back and the middle brings the bars.
+- Reader text weight: a slider in the reading settings sets body text from light to black, or leaves the book's own.
+
+### Changed
+
+- Bookmark clip screen: the controls stay at the top and the sentences scroll beneath, moving a handle (or its one-second buttons) scrolls the words to that time, each sentence can be heard from the clip and corrected in place, and the whole portion can be listened to before it is sent.
+- Audiobook bookmark mark: lit for the whole of the bookmark (its portion, else its clip) in the player and the notification, and lit again each time those lines are heard, not only in the second it was pressed.
+- Reader quotes: tapping a quote on the page opens it with handles at both ends to make it longer or shorter (Save keeps the new extent), and the pencil opens the app's own edit form. A tap on a quote never turns the page.
+- Reader quotes: a quote saved elsewhere is marked to its last word in the book, not only its opening words.
+- Reader tap zones: they can be switched off (a tap then only shows and hides the bars), and stay on, with a message, when nothing else could turn the page.
+- Bottom tabs: Home, Boards, Downloads and Settings float above the screen as a rounded card with a shadow instead of a strip along the edge.
+
+### Fixed
+
+- Audiobook bookmarks: Import and checks now links to the Bookmarks screen, and the Bookmarks screen links back to Import and checks; Settings uses the same Bookmarks row.
+- Series suggestions: the tab no longer spins forever when the library cannot be read, and the matching reads each author's titles once instead of once per candidate name.
+- Work page: when imported quotes are waiting for approval, the same card Home shows sits right above the work's quotes, with a Review button; with none waiting it is absent.
+- Reader notes: the Notes list draws each quote with the same card as a work's page, minus the book's header, so edit, tag, share, favourite and delete are the app's own menu; pressing a quote still opens the book at it.
+- Downloads: a book file on the phone shows the book's cover, as the audiobooks do, instead of a plain glyph.
+
+## [0.21.0] - 2026-12-11
+
+### Added
+
+- Wikipedia and Fandom lookups: the Define sheet has Dictionary, Wikipedia and Fandom tabs, so a character, place or ship you select is
+  explained from Wikipedia and from the book's own Fandom wiki (needs a server with the lookup).
+- Reading ruler: a switch in the reading settings dims the page around three lines; drag the handle on the right edge to follow your reading.
+- Go to page: a book with printed page numbers has a Go to page field in Contents, and says so when the book has no such page.
+- Saved looks: the reader's settings start with your own named looks (theme, size, font, spacing); save the current one, apply it in
+  one press, delete it.
+- Bookmarks: the bookmark at the top of the reader marks the page, the Contents sheet lists them beside the chapters (rename or remove
+  one there), and they are kept on the server for every phone and the web.
+- Reading place across devices: opening a book where another phone or the web is further on offers "Continue from Tablet at 70%?"; a page you
+  turn is kept on the server for the next device.
+- Dictionary: select a word in a book and press Define for its meaning, pronunciation, examples and origin in the book's language, and tap any
+  word in a meaning to follow it. Other languages are looked up on Wiktionary while you are online, or downloaded once (Settings > Dictionaries)
+  to work offline. A star keeps a word, with its meaning, in Settings > Saved words, where you add a note of your own.
+- Fonts: Libron, Atkinson Hyperlegible and Literata come with the app, and any font you add (Settings > Fonts, or on the web) is on the
+  server and every phone. The reader's font list prints each name in its own typeface and names the book's own font ("Book's own · Garamond").
+- Reader tap zones, bold reading and keep screen on: the reading settings choose where a tap turns the page (the sides, the sides
+  reversed, or top and bottom), a heavier weight for body text, and whether the screen stays on while you read.
+- Reader read aloud, translate and keep awake: Read aloud in the bottom bar speaks the page with the phone's own voice, turns the page
+  and carries on until you press it again or the book ends; a selection has Read and Translate beside Note and Copy (Translate opens
+  the phone's own translation app with the passage). The screen stays on while a book is open. Nothing leaves the phone except the text
+  you hand to the app you pick.
+- Reader notes: a Notes list in the reader shows every quote of the book, whatever it was saved from, filtered by colour. Quotes saved
+  elsewhere are found in the book by their words, drawn on the page, and open the book at them.
+
+### Changed
+
+- Reader bottom bar: it floats above the page as a rounded card with a shadow instead of a strip along the screen edge.
+- Reader: holding a word now selects it with the app's own bar (every colour category, Note, Copy, Share, Search) and draggable handles,
+  instead of the phone's Translate / Copy / Select all menu. The reading settings and bars were redrawn.
+
+### Fixed
+
+- Downloads in the background: an update, a book file or a speech model keeps downloading with the screen off or another app in front
+  (the phone shows a Downloads notification while it does). A lost connection is waited out and the download resumes where it stopped;
+  it fails only after ten minutes with nothing received.
+- Downloads tab: the book files on the phone are listed in the Downloads tab, with their size, to open or delete, and a phone holding only
+  book files is no longer shown as empty. They had been listed on the Downloads screen only.
+- Settings: the Server row's icon is centred beside its three lines of text instead of sitting level with the title.
+
+## [0.20.1] - 2026-12-11
+
+### Fixed
+
+- Audiobook tile: pressing it asks the server again whether Audiobookshelf is connected before sending you to the sync settings, so a
+  stale "not connected" answer no longer hides the player when settings says Connected.
+- Book downloads say what happened: pressing EPUB, PDF and the other file tiles now shows a message when the file is saved, and when it
+  is not, why (and a Try again button). A failed tile wears a warning mark instead of looking untouched. The Downloads screen lists
+  the book files on the phone beside the audiobooks, with their size, so you can open or delete one.
+
+## [0.20.0] - 2026-12-11
+
+### Added
+
+- Book files download: a book held in Grimmory shows a tile for each file type it has (EPUB, PDF, MOBI and so on) on its page. Press a
+  tile to download the file straight from Grimmory, and press it again to open it with the reader app you pick. Needs the
+  server's matching update.
+- What the sites say: a book's page shows its Goodreads, Hardcover and other public ratings under your own stars, and the Rating
+  filter has a Sites choice that reads them. They are never taken for your rating.
+- An alphabet rail: the Library and the Catalogue have a strip of letters down the edge when the list is in order of title or
+  author. Drag along it or tap a letter to jump there; names in other scripts and digits share one # stop.
+
+- A reader of its own: a downloaded EPUB, MOBI, AZW3, FB2, CBZ or PDF opens inside the app. Turn pages by tapping the edges, jump by
+  contents or search, and set the theme, text size, spacing, margins and font. Select a passage and press a colour to keep it as a
+  quote of the book; it is drawn again whenever you open the book. Reading position is remembered for each book.
+
+- Filters in a dropdown: File type, Status, Era and Rating each open a small menu under their button with only that filter, a Clear
+  button and how many works it gives. The Filters button opens the full sheet, now with the count in large type, a chip for each
+  choice and two buttons at the foot.
+- More ways to group: Era and Series join Author, Decade, Status, Genre and Language, and a book with two authors is under each, split with the separators you chose in Settings.
+- Series suggestions: Checks has a Series tab that finds books by one author whose titles open with the same name, and offers them as a
+  series. Accept numbers them in order on the server and on the phone; nothing changes before that, and you can leave a book out,
+  rename the series, or say it is not one.
+
+### Changed
+
+- The "Well rated, unread" chip is built on the sites' rating (4.0 and up, not started), so it finds books nobody has rated yet
+  that others rate well. The "Ancient and medieval" chip is gone from the row; the Era filter still does it.
+
+### Fixed
+
+- A book's series now comes with every sync: a series (and its place in it, like "Arsène Lupin #4") used to appear on a
+  book only after you opened its page, so a collection showed one or two books as a series and the rest as single books. The
+  library now stacks the whole series without opening each book. The first sync after this update reads the whole library
+  once to catch up. Needs the server's matching fix to fill the series quickly.
+### Changed
+
+- The jump buttons show the jump in seconds: the rewind and forward buttons in the notification, Android Auto and the
+  widget are now a ring with the number inside, and the number follows the rewind and forward seconds you set (5, 10,
+  15, 30, 60, 120 or 300, each button on its own). They replace the arc without a number, which still looked odd.
+### Fixed
+
+- Android Auto opens Downloads at once: it used to check whether your Tippani server could be reached before it listed the books
+  already on the phone, and waited for that check to give up. Downloads, the resume row and a library's folders now come
+  straight from the phone. Any other folder gets about two and a half seconds; if the server is slower, the car shows what the phone
+  already knows (or "Loading…") and fills the list by itself when the server answers. A folder you opened before opens instantly and is
+  refreshed behind. A phone with no signal makes no request at all. Browse calls to Audiobookshelf stop waiting after a few seconds.
+
+## [0.19.2] - 2026-12-10
+
+### Added
+
+- **A way to close the mini player.** A small × across the top corner of the player closes it: your place is saved, the
+  session ends, and the player, the lock screen controls and Android Auto's player all go. Playing a book again brings
+  it back, and the book is not brought back by itself when the app opens or Android Auto connects. The "Close the
+  player" item in the player's own settings now does the same; before, it only paused the book.
+
+### Fixed
+
+- **Every screen now ends above the mini player.** The page ends where the player starts, so a list scrolls to its last
+  row clear above it and a floating button sits above it. Some lists kept their last rows under the player, because the
+  page often never learned that the player had appeared.
+### Changed
+
+- **The server screens say less.** Grimmory, Audiobookshelf, the Tippani connect and pairing screens, the speech models and
+  the address form lost their intro paragraphs, the help under fields and the explanations of what a button does, and what
+  is left is a few words each (1,255 words on those screens became 623). Error messages that say what to do stay, and the
+  server's own words are shown as it gives them.
+- **Grimmory has no scale to choose.** It counts its rating out of 10, so the Not set / 5 stars / 10 points chooser, its
+  heading and its two explanations are gone. The switch for sending ratings and reading state stays.
+
+## [0.19.1] - 2026-12-10
+
+### Fixed
+
+- The database address no longer needs to be only a host name: Grimmory's database setup used whatever was in the
+  address field as a host name, so a whole address such as `http://192.168.0.75` was looked up as a host and the setup
+  said "that host name was not found". It now sends only the host (`192.168.0.75`), whether the address was guessed
+  from your Grimmory's address or typed or pasted in full.
+- Android Auto's small player now has rewind and bookmark: it showed rewind and forward, because Media3 gives Android Auto only the session's own button set and the car's layout had been set for the car's controller, which never reached it. The session now carries the car's layout, and the phone's notification is built from the phone layout separately. The forward jump and the speed are in Android Auto's overflow. Not tried on a head unit.
+- The playing book's poster now shows on Android Auto's small player: the picture is served from a small content provider in the app, at most 512 pixels on its long side, because the small player could not open the file path or the web address it was given. Not tried on a head unit.
+- The speed button's icon ("1x", "2x" and so on) is as big as the other buttons: each is scaled to fill its own box, where one size set by the widest label had left "1x" about 8 units wide in a 24-unit icon.
+- The jump back and jump forward icons curl less: a 250-degree arc with a small arrowhead, in place of an arc that ran nearly all the way round and ended in a square corner.
+
+### Changed
+
+- Servers and sync are one group in Settings: Audiobookshelf, Grimmory and the speech models now sit with what keeps
+  this phone and the server alike (sync, conflicts, paired phones), in the group that was called Sync and devices.
+  Audiobooks and voice keeps only listening and reading aloud, so Grimmory is no longer under it.
+
+## [0.19.0] - 2026-12-10
+
+### Added
+
+- Faster reading from Grimmory: Settings > Server > Grimmory has a new section, "Faster reading (optional)". Tippani can read your Grimmory's database directly, which is quicker and finds more, by making a database login of its own that can only read. It asks what any arr app asks for a database: the address (it starts as your Grimmory's address), the port (3306), the database name (grimmory), and a database administrator name and password, which Tippani uses once to make that login and never keeps. If the setup does not work, the screen says so in the server's words, Grimmory's own interface keeps being used, and you can try again whenever you want. Turn off can also remove the login from the database. Needs server 3.16.1 or later.
+- Connect Grimmory from the app: Settings > Server > Grimmory sets up your Grimmory on your Tippani server, the same way Audiobookshelf is set up: the address, your name and password once (the password is not kept), the libraries to bring in, Sync now, and Disconnect, which keeps every book, quote and rating. Under the libraries are two settings for ratings: how many stars Grimmory counts to (Grimmory counts to 10, and your half stars map one to one onto it), and a switch that lets the server send your ratings and reading state to Grimmory, off until you turn it on. The server's own words say what each does, and why a sync stopped or sending was switched off. It needs a server that has the Grimmory sync; with an older one the row says so.
+- Rate the audiobook apart from the book: A work with an audiobook has a second row of stars on its page. Where you have not rated a book or an audiobook, the page and the list show the rating Grimmory (for the book) or Audiobookshelf (for the audiobook) holds, as hollow grey stars with their source in words, until you rate it; yours are solid gold. Press and hold a rating in the list to see whose it is. A rating you set goes to the server, which keeps it and passes it on, and waits for the server when there is none. The rating filter has Any, Book and Audio, so "Audio, 4.0 and up" finds audiobooks you rate well. It needs a server that holds ratings; with an older one, ratings stay on the phone as before.
+- Real file types in the Library: The File type filter lists the types of file your books come in (EPUB, PDF, CBX, MOBI and the rest) with how many of each, and the line under each title names them in place of "Book file". A book with no file at all gets a dashed "Notes only" chip. It needs a server that names the files (the Grimmory sync); with an older one the filter and chips read as before.
+- Find books by what they are: The Library and the Catalogue have filters for the kind of file (audio, a book file, or notes only), where you are with it, when it was made (seven eras from ancient to 2000 on, and no year) and your rating, and the Catalogue also filters by film, show or game. A row of ready-made views at the top (Reading now, Audiobooks, Notes only, Well rated and unread, Ancient and medieval; Watching now, Not started yet and Highly rated in the Catalogue) sets them in one press. Filters open in one sheet that shows how many works each choice would give and how many you will see, the choices show as chips with a Clear all, and each screen remembers what you chose. The old row of state chips is now the state filter, and what you had chosen carries over.
+
+### Changed
+
+- Where you are with a work is a bar under its cover: The cover wall no longer draws a label over the picture. A bar under each cover (and in the list) is blue and filled as far as you have got while you are reading, solid green when finished, amber when paused and red when abandoned, and a plain line when not started.
+- Connection forms ask the way the arr apps do: Where you connect Tippani, Audiobookshelf and Grimmory, you now fill in a host, a port that you can leave empty, and a switch for HTTPS, instead of one long address. Behind a proxy such as Caddy you type only the host. You can still paste a whole address into Host, such as `https://abs.example.net` or `http://192.168.0.75:3015`, and the port and the switch fill in for you; the form says so. The address the app sends is the same as before, so nothing changes on the server. Pairing still uses the one-time code from Tippani's web Settings.
+
+## [0.18.4] - 2026-12-08
+
 ### Changed
 
 - A sync brings only what changed: With a server that offers it, the app asks for what changed since its last sync instead of reading the whole library each time, so a sync with one edit on the web moves a few hundred bytes instead of megabytes. The first sync reads the library once, a page at a time; a server that was restored or has not been asked for a long time is read once more from the start, and nothing you have not synced is lost on the way. An older server is synced as before. A highlight's place in the audiobook set on the phone goes up with the next sync even when nothing else about it changed.

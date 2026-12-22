@@ -12,6 +12,7 @@ class GroupHeader extends StatelessWidget {
     required this.collapsed,
     required this.onToggle,
     this.leading,
+    this.trailing,
   });
 
   final String title;
@@ -21,6 +22,9 @@ class GroupHeader extends StatelessWidget {
   final bool collapsed;
   final VoidCallback onToggle;
   final Widget? leading;
+
+  /// A button beside the count (adding to this group).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,7 @@ class GroupHeader extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            ?trailing,
             const SizedBox(width: 4),
             AnimatedRotation(
               turns: collapsed ? -0.25 : 0,

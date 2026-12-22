@@ -7,7 +7,9 @@ import 'package:tippani/api/api_client.dart';
 import 'package:tippani/app.dart';
 import 'package:tippani/app_controller.dart';
 import 'package:tippani/harness/harness.dart';
+import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/tabler.dart';
 
 late SettingsStore _store;
 
@@ -49,7 +51,7 @@ Future<void> openConnect(WidgetTester tester) async {
 }
 
 Future<void> enterAndCheck(WidgetTester tester, String address) async {
-  await tester.enterText(find.byType(TextField), address);
+  await tester.enterText(find.widgetWithText(TextField, 'Host'), address);
   await tester.tap(find.text('Check and connect'));
   await tester.pumpAndSettle();
 }
@@ -63,7 +65,7 @@ void main() {
   });
 
   testWidgets(
-    'a usable server is kept, and Home says connected with its version',
+    'a usable server is kept, and Home says it answers, with its version, and that this phone is not paired yet',
     (tester) async {
       late Uri asked;
       final c = await controllerAnswering((r) async {
@@ -75,9 +77,75 @@ void main() {
       await enterAndCheck(tester, '192.168.1.20:8124');
       expect(asked.toString(), 'https://192.168.1.20:8124/api/capabilities');
       expect(c.serverUrl, 'https://192.168.1.20:8124');
-      expect(find.text('Connected (version 3.6.2).'), findsOneWidget);
+      // not "Connected" beside "Pair this phone": the phone cannot use the server until it is paired (issue #253)
+      expect(
+        find.text(
+          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Connected'), findsNothing);
     },
   );
+
+  testWidgets(
+    'in Bengali, the line under the server says it answers, and its version, in Bengali',
+    (tester) async {
+      final c = await controllerAnswering((r) async => caps());
+      final l = L10n(deviceLanguage: 'en');
+      Tr.current = l;
+      addTearDown(() => Tr.current = null);
+      await tester.pumpWidget(
+        TippaniApp(
+          controller: c,
+          harness: Harness.fake(_store, controller: c, l10n: l),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openConnect(tester);
+      await enterAndCheck(tester, '192.168.1.20:8124');
+      expect(
+        find.text(
+          'Tippani 3.6.2 answers here. This phone is not paired with it yet.',
+        ),
+        findsOneWidget,
+      );
+      // the bundled Bengali is read from the assets, which is real input and output
+      await tester.runAsync(() async {
+        l.use('bn');
+        await l.loaded;
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'এখানে টিপ্পনী 3.6.2 সাড়া দিচ্ছে। এই ফোন এখনও তার সঙ্গে যুক্ত হয়নি।',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('answers here'), findsNothing);
+    },
+  );
+
+  testWidgets('the Server row\'s icon sits level with the middle of its text', (
+    tester,
+  ) async {
+    final c = await controllerAnswering((r) async => caps());
+    await start(tester, c);
+    await openConnect(tester);
+    await enterAndCheck(tester, '192.168.1.20:8124');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final icon = tester.getCenter(find.byIcon(Ti.server)).dy;
+    final text = tester.getRect(find.textContaining('Tippani 3.6.2 answers'));
+    final title = tester.getRect(find.text('Server'));
+    final middle = (title.top + text.bottom) / 2;
+    expect((icon - middle).abs(), lessThan(8));
+  });
 
   testWidgets('an unreachable server is not kept and says why', (tester) async {
     final c = await controllerAnswering(
@@ -127,7 +195,7 @@ void main() {
       await openConnect(tester);
       await enterAndCheck(tester, 'ftp://nope');
       expect(asked, isFalse);
-      expect(find.textContaining('not an address'), findsOneWidget);
+      expect(find.textContaining('Not an address'), findsOneWidget);
     },
   );
 
@@ -152,7 +220,7 @@ void main() {
     await start(tester, c);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sync and devices'));
+    await tester.tap(find.text('Servers and sync'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget this server'));
     await tester.pumpAndSettle();

@@ -49,6 +49,8 @@ Fields workFields(Work w) => {
   'title': w.title.trim(),
   'creator': w.creator.trim(),
   'year': w.year == null || w.year == 0 ? null : w.year,
+  // only said when it is, so a work that never had it keeps the fingerprint it was last agreed under
+  if (w.year != null && w.year != 0 && w.yearCirca) 'circa': true,
 };
 
 /// The same shape, read from a row of the server's `/books` or `/movies` list.
@@ -64,6 +66,11 @@ Fields serverWorkFields(Map row, Realm realm) {
     'title': _s(row['title']),
     'creator': _s(realm == Realm.screen ? row['director'] : row['author']),
     'year': year is int && year != 0 ? year : null,
+    if (year is int &&
+        year != 0 &&
+        row[realm == Realm.screen ? 'release_circa' : 'published_circa'] ==
+            true)
+      'circa': true,
   };
 }
 

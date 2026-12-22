@@ -9,6 +9,8 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -419,33 +421,35 @@ class _StrayMarksTabState extends State<StrayMarksTab>
               const SizedBox(height: 8),
               SizedBox(
                 height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(
-                          context.tr('app.checks_tabs.all_x', {
-                            'x': hits.values.fold<int>(0, (a, b) => a + b),
-                          }),
-                        ),
-                        selected: rule == 'all',
-                        onSelected: (_) => setState(() => _rule = 'all'),
-                      ),
-                    ),
-                    for (final r in chips)
+                child: EdgeFade(
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           label: Text(
-                            '${cleanupRuleWords[r]?.$1 ?? r} (${hits[r]})',
+                            context.tr('app.checks_tabs.all_x', {
+                              'x': hits.values.fold<int>(0, (a, b) => a + b),
+                            }),
                           ),
-                          selected: rule == r,
-                          onSelected: (_) => setState(() => _rule = r),
+                          selected: rule == 'all',
+                          onSelected: (_) => setState(() => _rule = 'all'),
                         ),
                       ),
-                  ],
+                      for (final r in chips)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(
+                              '${cleanupRuleWords[r]?.$1 ?? r} (${hits[r]})',
+                            ),
+                            selected: rule == r,
+                            onSelected: (_) => setState(() => _rule = r),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -552,7 +556,8 @@ class _StrayMarksTabState extends State<StrayMarksTab>
             right: 0,
             bottom: 0,
             child: Material(
-              elevation: 8,
+              elevation: Elevation.of(context, Lift.floating),
+              shadowColor: Elevation.shadowOf(context),
               color: scheme.surfaceContainerHigh,
               child: SafeArea(
                 top: false,
@@ -858,33 +863,36 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                   const SizedBox(height: 8),
                   SizedBox(
                     height: 48,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(
-                              context.tr('app.checks_tabs.all_n', {
-                                'n': proposals.length,
-                              }),
-                            ),
-                            selected: bucket == 'all',
-                            onSelected: (_) => setState(() => _bucket = 'all'),
-                          ),
-                        ),
-                        for (final b in order)
+                    child: EdgeFade(
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
                               label: Text(
-                                '${correctionBuckets[b]?.$1 ?? b} (${byBucket[b]!.length})',
+                                context.tr('app.checks_tabs.all_n', {
+                                  'n': proposals.length,
+                                }),
                               ),
-                              selected: bucket == b,
-                              onSelected: (_) => setState(() => _bucket = b),
+                              selected: bucket == 'all',
+                              onSelected: (_) =>
+                                  setState(() => _bucket = 'all'),
                             ),
                           ),
-                      ],
+                          for (final b in order)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  '${correctionBuckets[b]?.$1 ?? b} (${byBucket[b]!.length})',
+                                ),
+                                selected: bucket == b,
+                                onSelected: (_) => setState(() => _bucket = b),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -908,7 +916,17 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                               tx('app.checks_tabs.accept_all_n', {
                                 'n': rows.length,
                               }),
-                              '${correctionBuckets[b]?.$2 ?? ''}\n\nEach quote takes the file’s words.${edited > 0 ? ' $edited you edited yourself are left alone.' : ''}',
+                              [
+                                correctionBuckets[b]?.$2 ?? '',
+                                edited > 0
+                                    ? context.tr(
+                                        'app.checks_tabs.takes_file_words_edited',
+                                        {'n': edited},
+                                      )
+                                    : context.tr(
+                                        'app.checks_tabs.takes_file_words',
+                                      ),
+                              ].join('\n\n'),
                               context.tr('app.checks_tabs.accept_all'),
                             )) {
                               await _answer(
@@ -1078,7 +1096,13 @@ class _LocatorsTabState extends State<LocatorsTab>
       if (chapter.isNotEmpty) chapter,
       if (v.isNotEmpty) end.isNotEmpty ? '$v – $end' : v,
     ].join(' · ');
-    return text.isEmpty ? (p.isBook ? 'no location' : 'no time') : text;
+    return text.isEmpty
+        ? tx(
+            p.isBook
+                ? 'app.checks_tabs.no_location'
+                : 'app.checks_tabs.no_time',
+          )
+        : text;
   }
 
   @override
@@ -1235,9 +1259,7 @@ class _LocatorsTabState extends State<LocatorsTab>
                                   _answer([p], accept: true, bucket: bucket),
                               child: Text(
                                 p.isBook
-                                    ? context.tr(
-                                        'app.checks_tabs.use_this_place',
-                                      )
+                                    ? context.tr('locators.accept.tip.place')
                                     : context.tr('locators.accept.tip'),
                               ),
                             ),

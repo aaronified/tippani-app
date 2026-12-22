@@ -8,6 +8,9 @@ import '../library/bulk_ops.dart';
 import '../listen/mirror/edition_store.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../library/series_put.dart';
+import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
+import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../sync/fingerprint.dart' show realmOfQuote;
 import 'anthologies_screen.dart' show askAnthologyText, chooseAnthology;
 import '../harness/harness.dart' show BackupPicker, SystemBackupPicker;
@@ -19,7 +22,7 @@ import '../theme/material_surface.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
-PreferredSizeWidget bulkAppBar(
+ShellAppBar bulkAppBar(
   BuildContext context, {
   required int count,
   required int total,
@@ -101,7 +104,9 @@ class QuoteBulkActions {
             _done(
               context,
               r,
-              allFav ? '{n} taken off favourites.' : '{n} added to favourites.',
+              allFav
+                  ? 'app.bulk_bar.taken_off_favourites'
+                  : 'app.bulk_bar.added_to_favourites',
             ),
           );
           done();
@@ -238,7 +243,11 @@ class QuoteBulkActions {
     if (!context.mounted) return;
     _say(
       context,
-      _done(context, r, add ? '{n} tagged.' : '{n} had the tag taken off.'),
+      _done(
+        context,
+        r,
+        add ? 'app.bulk_bar.tagged' : 'app.bulk_bar.tag_taken_off',
+      ),
     );
     done();
   }
@@ -264,7 +273,7 @@ class QuoteBulkActions {
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
-      action: 'Set',
+      action: context.tr('app.bulk_bar.set'),
       allowEmpty: true,
     );
     if (value == null || !context.mounted) return;
@@ -410,6 +419,8 @@ class QuoteBulkActions {
   }
 }
 
+enum _SeriesField { name, number }
+
 /// The actions on selected works.
 class WorkBulkActions {
   WorkBulkActions({
@@ -436,6 +447,13 @@ class WorkBulkActions {
       icon: const Icon(Ti.notes),
       onPressed: () => _field(context),
     ),
+    if (works.every((w) => w.kind == WorkKind.book))
+      IconButton(
+        key: const ValueKey('bulk-series'),
+        tooltip: context.tr('app.bulk_bar.add_to_series'),
+        icon: const Icon(Ti.books),
+        onPressed: () => _series(context),
+      ),
     if (works.length > 1)
       IconButton(
         tooltip: context.tr('app.bulk_bar.merge_into_one'),
@@ -450,7 +468,9 @@ class WorkBulkActions {
   ];
 
   Future<void> _field(BuildContext context) async {
-    final field = await showModalBottomSheet<WorkField>(
+    final books = works.every((w) => w.kind == WorkKind.book);
+    // a WorkField, or one of the two series fields, which are kept on the server as well and so have their own paths
+    final pick = await showModalBottomSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
         child: Wrap(
@@ -460,23 +480,139 @@ class WorkBulkActions {
                 title: Text(context.tr(f.label)),
                 onTap: () => Navigator.of(context).pop(f),
               ),
+            if (books) ...[
+              ListTile(
+                key: const ValueKey('bulk-field-series'),
+                title: Text(context.tr('common.field.series.label')),
+                onTap: () => Navigator.of(context).pop(_SeriesField.name),
+              ),
+              ListTile(
+                key: const ValueKey('bulk-field-series-no'),
+                title: Text(context.tr('app.series.number')),
+                onTap: () => Navigator.of(context).pop(_SeriesField.number),
+              ),
+            ],
           ],
         ),
       ),
     );
-    if (field == null || !context.mounted) return;
+    if (pick == null || !context.mounted) return;
+    if (pick is _SeriesField) return _seriesField(context, pick);
+    final field = pick as WorkField;
     final value = await askBulkText(
       context,
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
-      action: 'Set',
+      action: context.tr('app.bulk_bar.set'),
       allowEmpty: field != WorkField.year,
     );
     if (value == null || !context.mounted) return;
     final r = await _ops.setWorkField(works, field, value);
     if (!context.mounted) return;
     _say(context, _done(context, r, '{n} changed.'));
+    done();
+  }
+
+  /// Series sets the name and leaves each book's number; Series # numbers the selected books from the number given, one
+  /// after another in the order the list shows them, and skips a book that is in no series (a number needs a series).
+  Future<void> _seriesField(BuildContext context, _SeriesField field) async {
+    final service = WorkEditScope.of(context);
+    final names = {
+      for (final w in all)
+        if (seriesNameOf(w).isNotEmpty) seriesNameOf(w),
+    }.toList()..sort();
+    final byName = field == _SeriesField.name;
+    final value = await askBulkText(
+      context,
+      title: context.tr('app.bulk_bar.set_one_field_2'),
+      label: context.tr(
+        byName ? 'common.field.series.label' : 'app.series.number_from',
+      ),
+      offer: byName ? names : const [],
+      action: context.tr('app.bulk_bar.set'),
+      allowEmpty: byName,
+    );
+    if (value == null || !context.mounted) return;
+    final v = value.trim();
+    final first = byName ? 0.0 : double.tryParse(v);
+    if (first == null) {
+      _say(context, context.tr('app.work.details_number_needed'));
+      return;
+    }
+    var changed = 0;
+    var at = first;
+    try {
+      for (final w in works) {
+        final name = seriesNameOf(w);
+        if (byName) {
+          if (name == v) continue;
+          await putInSeries(store, service, w, v, seriesNumberOf(w) ?? 0);
+        } else {
+          if (name.isEmpty) continue;
+          await putInSeries(store, service, w, name, at++);
+        }
+        changed++;
+      }
+    } on Object catch (e) {
+      if (context.mounted) _say(context, '$e');
+    }
+    if (!context.mounted) return;
+    _say(
+      context,
+      _done(
+        context,
+        BulkResult(changed, skipped: works.length - changed),
+        '{n} changed.',
+      ),
+    );
+    done();
+  }
+
+  /// Puts every selected book into one series, each numbered after the last one the series already has. The series is kept
+  /// on the server as well as on the phone, as Accept on the Series tab does.
+  Future<void> _series(BuildContext context) async {
+    final service = WorkEditScope.of(context);
+    final names = {
+      for (final w in all)
+        if (seriesNameOf(w).isNotEmpty) seriesNameOf(w),
+    }.toList()..sort();
+    final name = await askBulkText(
+      context,
+      title: context.tr('app.bulk_bar.add_to_series'),
+      label: context.tr('app.series.name'),
+      offer: names,
+      action: 'app.bulk_bar.add_to_series_action',
+    );
+    if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final series = name.trim();
+    final key = series.toLowerCase();
+    var next =
+        nextInSeries([
+          for (final w in all)
+            if (!works.any((c) => c.id == w.id)) w,
+        ], series) -
+        1;
+    var added = 0;
+    try {
+      for (final w in works) {
+        if (seriesNameOf(w).toLowerCase() == key) continue;
+        next += 1;
+        await putInSeries(store, service, w, series, next);
+        added++;
+      }
+    } on Object catch (e) {
+      if (context.mounted) _say(context, '$e');
+    }
+    if (!context.mounted) return;
+    _say(
+      context,
+      _done(
+        context,
+        BulkResult(added, skipped: works.length - added),
+        'app.bulk_bar.added_to_series',
+      ),
+    );
     done();
   }
 

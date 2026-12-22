@@ -158,4 +158,29 @@ void main() {
     }
     expect(found, isEmpty, reason: 'English in a widget:\n${found.join('\n')}');
   });
+
+  test('no message a person reads is English written into the code', () {
+    // The places a sentence reaches the screen without passing a widget's own label: a snackbar, a dialog's body
+    // or button, a tab, and the errors a service throws for a screen to show. A sentence is three words or more.
+    final sentence = RegExp(
+      r'[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}[^A-Za-z]+[A-Za-z]{2,}',
+    );
+    final shown = RegExp(
+      "(?:\\b(?:_say|say|ServerException|BoardException|AnthologyException|MarkdownImportException|Outcome\\.fail)\\(\\s*(?:context,\\s*)?|\\b(?:body|text|action|yes|wrong401)\\s*:\\s*)(?:const\\s+)?($one)",
+    );
+    final found = <String>[];
+    for (final f in sources()) {
+      for (final m in shown.allMatches(f.readAsStringSync())) {
+        final v = unquote(m.group(1)!);
+        if (!sentence.hasMatch(v) || v.contains(r'$')) continue;
+        if (RegExp(r'^[a-z0-9_.\-]+$').hasMatch(v)) continue; // a token
+        found.add('${f.path}: $v');
+      }
+    }
+    expect(
+      found,
+      isEmpty,
+      reason: 'English for a person:\n${found.join('\n')}',
+    );
+  });
 }

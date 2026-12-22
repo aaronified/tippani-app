@@ -164,40 +164,42 @@ class CleanupScan {
 }
 
 /// The reader's words for each rule, as the web's own page gives them.
-final cleanupRuleWords = <String, (String, String)>{
-  'invisible': (
-    tx('cleanup.rule.invisible.label'),
-    tx('app.checks_service.an_invisible_space_or_hyphen_from'),
-  ),
-  'edge-space': (
-    tx('cleanup.rule.edge-space.label'),
-    tx('cleanup.rule.edge-space.body'),
-  ),
-  'double-space': (
-    tx('cleanup.rule.double-space.label'),
-    tx('app.checks_service.two_or_more_spaces_in_a'),
-  ),
-  'space-before-punctuation': (
-    tx('cleanup.rule.space-before-punctuation.label'),
-    tx('cleanup.rule.space-before-punctuation.body'),
-  ),
-  'reference-mark': (
-    tx('cleanup.rule.reference-mark.label'),
-    tx('app.checks_service.a_leftover_reference_mark_a_superscript'),
-  ),
-  'pronunciation': (
-    tx('cleanup.rule.pronunciation.label'),
-    tx('cleanup.rule.pronunciation.body'),
-  ),
-  'hyphen-break': (
-    tx('cleanup.rule.hyphen-break.label'),
-    tx('cleanup.rule.hyphen-break.body'),
-  ),
-  'repeated-punctuation': (
-    tx('cleanup.rule.repeated-punctuation.label'),
-    tx('cleanup.rule.repeated-punctuation.body'),
-  ),
-};
+/// Read each time it is asked for, so the words follow a change of language.
+Map<String, (String, String)> get cleanupRuleWords =>
+    <String, (String, String)>{
+      'invisible': (
+        tx('cleanup.rule.invisible.label'),
+        tx('app.checks_service.an_invisible_space_or_hyphen_from'),
+      ),
+      'edge-space': (
+        tx('cleanup.rule.edge-space.label'),
+        tx('cleanup.rule.edge-space.body'),
+      ),
+      'double-space': (
+        tx('cleanup.rule.double-space.label'),
+        tx('app.checks_service.two_or_more_spaces_in_a'),
+      ),
+      'space-before-punctuation': (
+        tx('cleanup.rule.space-before-punctuation.label'),
+        tx('cleanup.rule.space-before-punctuation.body'),
+      ),
+      'reference-mark': (
+        tx('cleanup.rule.reference-mark.label'),
+        tx('app.checks_service.a_leftover_reference_mark_a_superscript'),
+      ),
+      'pronunciation': (
+        tx('cleanup.rule.pronunciation.label'),
+        tx('cleanup.rule.pronunciation.body'),
+      ),
+      'hyphen-break': (
+        tx('cleanup.rule.hyphen-break.label'),
+        tx('cleanup.rule.hyphen-break.body'),
+      ),
+      'repeated-punctuation': (
+        tx('cleanup.rule.repeated-punctuation.label'),
+        tx('cleanup.rule.repeated-punctuation.body'),
+      ),
+    };
 
 // ------------------------------------------------------------------ corrections
 
@@ -278,45 +280,50 @@ class CorrectionsScan {
 }
 
 /// The buckets of corrections, in the server's order, with the web's words.
-final correctionBuckets = <String, (String, String)>{
-  'spacing': (
-    tx('corrections.bucket.spacing.title'),
-    tx('corrections.bucket.spacing.note'),
-  ),
-  'punctuation': (
-    tx('corrections.bucket.punctuation.title'),
-    tx('corrections.bucket.punctuation.note'),
-  ),
-  'capitalisation': ('Capitalisation', 'The same words in a different case.'),
-  'accents': (
-    tx('corrections.bucket.accents.title'),
-    tx('corrections.bucket.accents.note'),
-  ),
-  'marks': (
-    tx('corrections.bucket.marks.title'),
-    'Accents, case and punctuation together; the words are the same.',
-  ),
-  'extend': (
-    tx('corrections.bucket.extend.title'),
-    tx('corrections.bucket.extend.note'),
-  ),
-  'trim': (
-    tx('corrections.bucket.trim.title'),
-    tx('corrections.bucket.trim.note'),
-  ),
-  'one-word': (
-    tx('corrections.bucket.one-word.title'),
-    tx('corrections.bucket.one-word.note'),
-  ),
-  'few-words': (
-    tx('corrections.bucket.few-words.title'),
-    tx('corrections.bucket.few-words.note'),
-  ),
-  'wording': (
-    tx('corrections.bucket.wording.title'),
-    tx('corrections.bucket.wording.note'),
-  ),
-};
+/// Read each time it is asked for, so the words follow a change of language.
+Map<String, (String, String)> get correctionBuckets =>
+    <String, (String, String)>{
+      'spacing': (
+        tx('corrections.bucket.spacing.title'),
+        tx('corrections.bucket.spacing.note'),
+      ),
+      'punctuation': (
+        tx('corrections.bucket.punctuation.title'),
+        tx('corrections.bucket.punctuation.note'),
+      ),
+      'capitalisation': (
+        tx('app.checks.capitalisation'),
+        tx('app.checks.capitalisation_note'),
+      ),
+      'accents': (
+        tx('corrections.bucket.accents.title'),
+        tx('corrections.bucket.accents.note'),
+      ),
+      'marks': (
+        tx('corrections.bucket.marks.title'),
+        tx('app.checks.marks_note'),
+      ),
+      'extend': (
+        tx('corrections.bucket.extend.title'),
+        tx('corrections.bucket.extend.note'),
+      ),
+      'trim': (
+        tx('corrections.bucket.trim.title'),
+        tx('corrections.bucket.trim.note'),
+      ),
+      'one-word': (
+        tx('corrections.bucket.one-word.title'),
+        tx('corrections.bucket.one-word.note'),
+      ),
+      'few-words': (
+        tx('corrections.bucket.few-words.title'),
+        tx('corrections.bucket.few-words.note'),
+      ),
+      'wording': (
+        tx('corrections.bucket.wording.title'),
+        tx('corrections.bucket.wording.note'),
+      ),
+    };
 
 // ------------------------------------------------------------------ times and places
 

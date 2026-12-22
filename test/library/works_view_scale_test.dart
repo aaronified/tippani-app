@@ -92,7 +92,7 @@ void main() {
     final prefs = await _phone(tester);
     await tester.pumpWidget(_app(shelf, prefs));
     await tester.pumpAndSettle();
-    expect(find.text('10000 works'), findsOneWidget);
+    expect(find.text('10,000 works'), findsOneWidget);
     final rows = _built(find.byType(WorkTile, skipOffstage: false));
     expect(rows, greaterThan(3));
     expect(rows, lessThan(40), reason: 'a screen holds about a dozen rows');
@@ -182,7 +182,8 @@ void main() {
       await tester.pumpWidget(_app(shelf, prefs, selected: picked));
       await tester.pumpAndSettle();
       final shown = tester.widgetList<WorkTile>(find.byType(WorkTile)).toList();
-      expect(shown.length, greaterThan(5));
+      // the lenses and the filter dock take room above the rows, so fewer are in view than before
+      expect(shown.length, greaterThan(3));
       var rebuilt = <String>[];
       debugOnRebuildDirtyWidget = (e, _) {
         if (e.widget case final WorkTile t) rebuilt.add(t.work.title);

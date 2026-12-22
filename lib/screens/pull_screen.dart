@@ -93,66 +93,65 @@ class PullScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.pull.sync_with_server'))),
-      body: ListenableBuilder(
-        listenable: auto,
-        builder: (context, _) {
-          final r = auto.lastResult;
-          final n = auto.conflicts.length;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(context.tr('app.pull.brings_down_what_is_new_or')),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.tr('app.pull.sync_automatically')),
-                subtitle: Text(
-                  context.tr('app.pull.a_few_seconds_after_you_change'),
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: auto,
+          builder: (context, _) {
+            final r = auto.lastResult;
+            final n = auto.conflicts.length;
+            return ListView(
+              padding: PageHead.under(context, const EdgeInsets.all(16)),
+              children: [
+                Text(context.tr('app.pull.brings_down_what_is_new_or')),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(context.tr('app.pull.sync_automatically')),
+                  subtitle: Text(
+                    context.tr('app.pull.a_few_seconds_after_you_change'),
+                  ),
+                  value: auto.enabled,
+                  onChanged: auto.setEnabled,
                 ),
-                value: auto.enabled,
-                onChanged: auto.setEnabled,
-              ),
-              const SizedBox(height: 8),
-              if (auto.syncing)
-                const LinearProgressIndicator()
-              else
-                FilledButton(
-                  onPressed: auto.syncNow,
-                  child: Text(context.tr('app.pull.sync_now')),
-                ),
-              const SizedBox(height: 16),
-              if (auto.lastSynced != null)
-                Text(
-                  context.tr('app.pull.last_synced_when', {
-                    'when': _when(auto.lastSynced!),
-                  }),
-                ),
-              if (n > 0) ...[
                 const SizedBox(height: 8),
-                FilledButton.tonal(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ConflictsScreen(auto: auto),
-                    ),
+                if (auto.syncing)
+                  const LinearProgressIndicator()
+                else
+                  FilledButton(
+                    onPressed: auto.syncNow,
+                    child: Text(context.tr('app.pull.sync_now')),
                   ),
-                  child: Text(
-                    n == 1
-                        ? '1 conflict waiting: settle it'
-                        : '$n conflicts waiting: settle them',
-                  ),
-                ),
-              ],
-              if (r != null) ...[
                 const SizedBox(height: 16),
-                for (final line in describePull(r))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(line),
+                if (auto.lastSynced != null)
+                  Text(
+                    context.tr('app.pull.last_synced_when', {
+                      'when': _when(auto.lastSynced!),
+                    }),
                   ),
+                if (n > 0) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.tonal(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConflictsScreen(auto: auto),
+                      ),
+                    ),
+                    child: Text(trn('app.pull.conflicts_waiting', n)),
+                  ),
+                ],
+                if (r != null) ...[
+                  const SizedBox(height: 16),
+                  for (final line in describePull(r))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(line),
+                    ),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

@@ -62,68 +62,75 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.theme.title'))),
-      body: ListenableBuilder(
-        listenable: widget.choice,
-        builder: (context, _) {
-          final c = widget.choice;
-          Widget tile({
-            required String id,
-            required String title,
-            required String note,
-            required Widget lead,
-            VoidCallback? onTap,
-          }) => ListTile(
-            key: ValueKey('theme-$id'),
-            leading: lead,
-            title: Text(title),
-            subtitle: note.isEmpty ? null : Text(note),
-            trailing: c.source == id
-                ? Icon(Ti.circleCheckFilled, color: scheme.primary)
-                : null,
-            onTap: onTap ?? () => c.choose(id),
-          );
-          return ListView(
-            children: [
-              tile(
-                id: 'system',
-                title: context.tr('app.theme.system'),
-                note: context.tr('app.theme.system_note'),
-                lead: const SizedBox(width: 54, child: Icon(Ti.palette)),
-              ),
-              tile(
-                id: 'photo',
-                title: context.tr('app.theme.photo'),
-                note: _busy
-                    ? context.tr('app.theme.reading_photo')
-                    : context.tr('app.theme.photo_note'),
-                lead: c.photoSeed == null
-                    ? const SizedBox(width: 54, child: Icon(Ti.photo))
-                    : _swatch(c.photoSeed!),
-                onTap: _busy ? null : _fromPhoto,
-              ),
-              if (_problem != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(_problem!, style: TextStyle(color: scheme.error)),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                child: Text(
-                  context.tr('app.theme.palettes'),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              for (final e in ThemeChoice.palettes.entries)
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: widget.choice,
+          builder: (context, _) {
+            final c = widget.choice;
+            Widget tile({
+              required String id,
+              required String title,
+              required String note,
+              required Widget lead,
+              VoidCallback? onTap,
+            }) => ListTile(
+              key: ValueKey('theme-$id'),
+              leading: lead,
+              title: Text(title),
+              subtitle: note.isEmpty ? null : Text(note),
+              trailing: c.source == id
+                  ? Icon(Ti.circleCheckFilled, color: scheme.primary)
+                  : null,
+              onTap: onTap ?? () => c.choose(id),
+            );
+            return ListView(
+              padding: PageHead.under(context),
+              children: [
                 tile(
-                  id: e.key,
-                  title: context.tr('app.theme.palette_${e.key}'),
-                  note: '',
-                  lead: _swatch(e.value),
+                  id: 'system',
+                  title: context.tr('app.theme.system'),
+                  note: context.tr('app.theme.system_note'),
+                  lead: const SizedBox(width: 54, child: Icon(Ti.palette)),
                 ),
-            ],
-          );
-        },
+                tile(
+                  id: 'photo',
+                  title: context.tr('app.theme.photo'),
+                  note: _busy
+                      ? context.tr('app.theme.reading_photo')
+                      : context.tr('app.theme.photo_note'),
+                  lead: c.photoSeed == null
+                      ? const SizedBox(width: 54, child: Icon(Ti.photo))
+                      : _swatch(c.photoSeed!),
+                  onTap: _busy ? null : _fromPhoto,
+                ),
+                if (_problem != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text(
+                      _problem!,
+                      style: TextStyle(color: scheme.error),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+                  child: Text(
+                    context.tr('app.theme.palettes'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final e in ThemeChoice.palettes.entries)
+                  tile(
+                    id: e.key,
+                    title: context.tr('app.theme.palette_${e.key}'),
+                    note: '',
+                    lead: _swatch(e.value),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

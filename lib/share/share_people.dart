@@ -46,15 +46,95 @@ abstract class SharePeopleSource {
   Future<SharePeople> forQuote(Quote quote, Work? work);
 }
 
-/// The credited names split the way the web splits them by default: on commas, semicolons, `&` and `and`.
+const _suffixes = {
+  'jr',
+  'jr.',
+  'sr',
+  'sr.',
+  'inc',
+  'inc.',
+  'ltd',
+  'ltd.',
+  'llc',
+  'llc.',
+  'co',
+  'co.',
+};
+final _numberSuffix = RegExp(r'^[0-9]+(st|nd|rd|th)?\.?$');
+final _andInfix = RegExp(r'\s+and\s+', caseSensitive: false);
+final _andLeading = RegExp(r'^and\s+', caseSensitive: false);
+
+/// A credit split into the people it names, the way the server splits it (`metadata.SplitCredits`) and with the
+/// separators the reader chose in Settings, which the server keeps (`creditSeparators`, ADR-0091). A single name passes
+/// through whole; "and" splits only in a list ("Smith, Jones and Lee") or between two things of two words or more, so
+/// "Daniels and Sons" stays one; Jr., Sr., Inc. and a bare number belong to the name before them; "et al" is dropped;
+/// repeats are dropped whatever their case; and at most eight come back.
 List<String> splitCredits(String credit) {
+  final t = credit.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
+  if (t.isEmpty) return const [];
+  final seps = PrefsEffects.current.creditSeparators.toSet();
+  if (seps.isEmpty) return [t];
+  var list = false;
+  var parts = [t];
+  List<String> on(List<String> l, String sep) => [
+    for (final p in l) ...p.split(sep),
+  ];
+  if (seps.contains('comma') && t.contains(',')) {
+    list = true;
+    parts = on(parts, ',');
+  }
+  if (seps.contains('semicolon') && t.contains(';')) {
+    list = true;
+    parts = on(parts, ';');
+  }
+  if (seps.contains('amp') && t.contains('&')) {
+    list = true;
+    parts = on(parts, '&');
+  }
+  if (seps.contains('and')) {
+    parts = [for (final p in parts) ..._splitAnd(p, list)];
+  }
+  final merged = <String>[];
+  for (final raw in parts) {
+    final p = raw.trim();
+    if (p.isEmpty) continue;
+    final low = p.toLowerCase();
+    if (low == 'et al' || low == 'et al.') continue;
+    if ((_suffixes.contains(low) || _numberSuffix.hasMatch(low)) &&
+        merged.isNotEmpty) {
+      merged[merged.length - 1] += ', $p';
+      continue;
+    }
+    merged.add(p);
+  }
   final seen = <String>{};
   final out = <String>[];
-  for (final part in credit.split(PrefsEffects.creditPattern())) {
-    final n = part.trim();
-    if (n.isNotEmpty && seen.add(n.toLowerCase())) out.add(n);
+  for (final p in merged) {
+    if (!seen.add(p.toLowerCase())) continue;
+    out.add(p);
+    if (out.length == 8) break;
   }
-  return out;
+  return out.isEmpty ? [t] : out;
+}
+
+List<String> _splitAnd(String p, bool list) {
+  p = p.trim();
+  if (p.isEmpty) return const [];
+  if (list) {
+    p = p.replaceFirst(_andLeading, '').trim();
+    if (p.isEmpty) return const [];
+  }
+  final parts = p.split(_andInfix);
+  if (parts.length < 2) return [p];
+  if (!list) {
+    for (final q in parts) {
+      if (q.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length <
+          2) {
+        return [p];
+      }
+    }
+  }
+  return parts;
 }
 
 /// Gives the screens below it the [SharePeopleSource].

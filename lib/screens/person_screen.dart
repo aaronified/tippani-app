@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
+import '../detail/year_dialog.dart' show livedYear, yearText;
 import '../detail/inline_edit.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
@@ -23,6 +24,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/problem_note.dart';
 
 /// Opens the page of whoever a pill names: a person's, or (for a character in a film, show or game) the character's.
 /// A name the server holds no record of still gets a page (their picture, the quotes), with a note saying so.
@@ -251,7 +253,7 @@ class _PersonScreenState extends State<PersonScreen> {
   /// The work chosen on the strip, an index into the credits; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
-  String? _error;
+  ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -282,7 +284,7 @@ class _PersonScreenState extends State<PersonScreen> {
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = e;
         _loaded = true;
       });
     }
@@ -522,6 +524,8 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('common.field.born.label'),
         value: p.born,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(PersonEdit(born: v)),
       ),
@@ -530,6 +534,8 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('common.field.died.label'),
         value: p.died,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(PersonEdit(died: v)),
       ),
@@ -626,13 +632,14 @@ class _PersonScreenState extends State<PersonScreen> {
     final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
     String creditLine(PersonCredit c) => [
       if (c.role.isNotEmpty) _Parts.cap(c.role),
-      if (c.year > 0) '${c.year}',
+      if (c.year != 0) yearText(context, c.year),
     ].join(' · ');
     final lived = p == null
         ? ''
         : p.died.isNotEmpty
-        ? '${p.born.isEmpty ? '?' : p.born} – ${p.died}'
-        : p.born;
+        ? '${p.born.isEmpty ? '?' : livedYear(context, p.born)} – '
+              '${livedYear(context, p.died)}'
+        : livedYear(context, p.born);
     final pills = <Widget>[
       if (canEdit) ...[
         ToolPill(
@@ -724,27 +731,29 @@ class _PersonScreenState extends State<PersonScreen> {
                   if (lived.isNotEmpty) lived,
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      widget.onFilter(ChipFilter(widget.name));
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Ti.quote),
-                    label: Text(
-                      p == null
-                          ? context.tr('app.person.show_their_quotes')
-                          : trn(
-                              'app.person.show_n_quotes',
-                              p.quotes + p.sharedLines,
-                            ),
+              // nothing to show is not offered: a button that opens an empty list is a dead end
+              if (p == null || p.quotes + p.sharedLines > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        widget.onFilter(ChipFilter(widget.name));
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Ti.quote),
+                      label: Text(
+                        p == null
+                            ? context.tr('app.person.show_their_quotes')
+                            : trn(
+                                'app.person.show_n_quotes',
+                                p.quotes + p.sharedLines,
+                              ),
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (credits.isNotEmpty) ...[
                 WorksRail(
                   selected: scope + 1,
@@ -777,19 +786,13 @@ class _PersonScreenState extends State<PersonScreen> {
               if (p == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Text(
-                    _error ??
-                        (_id == 0
-                            ? context.tr(
-                                'app.person.your_server_has_no_page_for',
-                                {'name': name},
-                              )
-                            : context.tr(
-                                'app.person.the_server_could_not_be_reached',
-                              )),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
                   ),
                 ),
               if (p == null && _id == 0 && (_service?.available ?? false))
@@ -905,7 +908,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
   /// The work chosen on the strip, an index into the appearances; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
-  String? _error;
+  ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
 
@@ -935,7 +938,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = e;
         _loaded = true;
       });
     }
@@ -1007,6 +1010,8 @@ class _CharacterScreenState extends State<CharacterScreen> {
         label: context.tr('common.field.born.label'),
         value: ch.born,
         caps: TextCapitalization.none,
+        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+        shown: (v) => livedYear(context, v),
         lockedReason: lock,
         onSave: (v) => _saveField(CharacterEdit(born: v)),
       ),
@@ -1380,27 +1385,29 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     context.tr('app.person.kind_character'),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      widget.onFilter(ChipFilter(widget.name));
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Ti.quote),
-                    label: Text(
-                      c == null
-                          ? context.tr('app.person.show_their_quotes')
-                          : trn(
-                              'app.person.show_n_quotes',
-                              c.quotes + c.sharedLines,
-                            ),
+              // nothing to show is not offered: a button that opens an empty list is a dead end
+              if (c == null || c.quotes + c.sharedLines > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        widget.onFilter(ChipFilter(widget.name));
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Ti.quote),
+                      label: Text(
+                        c == null
+                            ? context.tr('app.person.show_their_quotes')
+                            : trn(
+                                'app.person.show_n_quotes',
+                                c.quotes + c.sharedLines,
+                              ),
+                      ),
                     ),
                   ),
                 ),
-              ),
               if (apps.isNotEmpty) ...[
                 WorksRail(
                   selected: scope + 1,
@@ -1443,19 +1450,13 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (c == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Text(
-                    _error ??
-                        (_id == 0
-                            ? context.tr(
-                                'app.person.your_server_has_no_page_for',
-                                {'name': name},
-                              )
-                            : context.tr(
-                                'app.person.the_server_could_not_be_reached',
-                              )),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
                   ),
                 ),
               if (c == null && _id == 0 && _console != null)
@@ -1566,4 +1567,47 @@ class _CharacterScreenState extends State<CharacterScreen> {
             ],
     );
   }
+}
+
+/// What a person's or a character's page says when it has no record to draw. No record on the server (no id, or a 404)
+/// is a fact, said quietly; a failure is a problem, said in a plain sentence with the server's words behind it and a
+/// way to try again, never as the server's raw string ("broken", "not found") on its own.
+Widget _missing(
+  BuildContext context,
+  ServerException? error,
+  int id,
+  String name,
+  VoidCallback retry, {
+  required bool paired,
+}) {
+  final theme = Theme.of(context);
+  if (id == 0 || error?.status == 404) {
+    // paired, the server was asked and has no record: the person is not in the library, said plainly
+    return Text(
+      paired
+          ? context.tr('app.person.not_in_library', {'name': name})
+          : context.tr('app.person.your_server_has_no_page_for', {
+              'name': name,
+            }),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+  if (error == null) {
+    return Text(
+      context.tr('app.person.the_server_could_not_be_reached'),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+  return ProblemNote(
+    // the server's own words are a detail: the sentence is the page's
+    message: error.detail.isEmpty
+        ? error.message
+        : context.tr('app.person.could_not_load'),
+    detail: error.detail,
+    onRetry: retry,
+  );
 }

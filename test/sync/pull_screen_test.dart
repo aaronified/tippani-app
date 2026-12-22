@@ -155,7 +155,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsGroup(tester, 'Sync and devices');
+      await openSettingsGroup(tester, 'Servers and sync');
     }
 
     /// A quote the phone and the server both hold, whose note each side has written differently, and which

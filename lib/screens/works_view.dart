@@ -12,23 +12,36 @@ import '../l10n/l10n.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
+import '../library/work_order.dart'
+    show naturalKey, compareNaturalKeys, naturalCompare, NaturalKey;
+import '../library/era_bands.dart';
+import '../library/work_filters.dart';
 import '../library/work_stacks.dart';
 import '../listen/listen_scope.dart';
 import '../listen/mirror/edition_store.dart';
 import 'library_widgets.dart';
+import 'status_bar.dart';
+import '../share/share_people.dart' show splitCredits;
+import 'work_filter_ui.dart';
 import 'work_stack_view.dart';
 import 'shelf_card.dart';
 import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/alphabet_rail.dart';
+import '../theme/elevation.dart';
+import '../widgets/edge_fade_row.dart';
+import '../widgets/page_foot.dart';
+import '../theme/top_bar.dart';
 
 /// How the works are ordered.
 enum WorkSort {
-  title('Title'),
+  title('common.field.title.label'),
   creator('app.works_view.author_or_maker'),
   yearNewest('app.works_view.year_newest_first'),
   yearOldest('app.works_view.year_oldest_first'),
-  added('app.works_view.recently_added');
+  added('app.works_view.recently_added'),
+  series('app.works_view.series_order');
 
   const WorkSort(this.label);
   final String label;
@@ -38,10 +51,12 @@ enum WorkSort {
 enum WorkGroup {
   none('app.works_view.no_grouping'),
   creator('app.works_view.author_or_maker'),
-  decade('Decade'),
+  decade('library.group.decade.label'),
+  era('app.filters.facet_era'),
+  series('common.field.series.label'),
   status('app.works_view.where_i_am_with_it'),
-  genre('Genre'),
-  language('Language');
+  genre('library.group.genre.label'),
+  language('common.field.language.label');
 
   const WorkGroup(this.label);
   final String label;
@@ -49,15 +64,29 @@ enum WorkGroup {
 
 /// Which works to keep, by where the reader is with them.
 enum WorkShelfFilter {
-  all('All'),
+  all('search.scope.all.label'),
   inProgress('app.works_view.in_progress'),
   notStarted('app.shelf.not_started'),
-  paused('Paused'),
-  finished('Finished'),
-  abandoned('Abandoned');
+  paused('common.shelf.paused.book.label'),
+  finished('common.field.finished.label'),
+  abandoned('common.shelf.abandoned.book.label');
 
   const WorkShelfFilter(this.label);
   final String label;
+
+  /// What the reader chose here before the filters of ADR-0074, as a choice of states (kept so an old choice carries over).
+  WorkFilters get asFilters => switch (this) {
+    WorkShelfFilter.all => WorkFilters.none,
+    WorkShelfFilter.inProgress => const WorkFilters(states: {WorkState.active}),
+    WorkShelfFilter.notStarted => const WorkFilters(
+      states: {WorkState.notStarted},
+    ),
+    WorkShelfFilter.paused => const WorkFilters(states: {WorkState.paused}),
+    WorkShelfFilter.finished => const WorkFilters(states: {WorkState.finished}),
+    WorkShelfFilter.abandoned => const WorkFilters(
+      states: {WorkState.abandoned},
+    ),
+  };
 
   bool keeps(Work w) {
     final s = w.details.status;
@@ -79,29 +108,32 @@ class WorkGroupRows {
   final List<Work> works;
 }
 
-int _compareText(String a, String b) =>
-    a.toLowerCase().compareTo(b.toLowerCase());
+/// Headings and titles are in the order a reader counts: "Part 2" before "Part 10", case ignored.
+int _compareText(String a, String b) => naturalCompare(a, b);
 
 /// [works] in the order asked for. Never changes the list it is given.
 ///
-/// Each work's lower-cased title (and maker, where that is the order) is worked out once before the sort, not twice in
-/// every comparison: ten thousand works are some 130,000 comparisons, and a lower-casing in each was most of the cost.
+/// Each work's title (and maker, where that is the order) is cut into its words and numbers once before the sort, not
+/// twice in every comparison: ten thousand works are some 130,000 comparisons, and the cutting in each was most of the
+/// cost. A number in a title counts as a number, so "Episode 9" comes before "Episode 10".
 List<Work> sortWorks(List<Work> works, WorkSort sort) {
   final keyed = [
     for (final w in works)
       (
         work: w,
-        title: w.title.toLowerCase(),
-        creator: sort == WorkSort.creator ? w.creator.toLowerCase() : '',
+        title: naturalKey(w.title),
+        creator: sort == WorkSort.creator
+            ? naturalKey(w.creator)
+            : const <(String, int?)>[],
       ),
   ];
-  int title(_Keyed a, _Keyed b) => a.title.compareTo(b.title);
+  int title(_Keyed a, _Keyed b) => compareNaturalKeys(a.title, b.title);
   switch (sort) {
     case WorkSort.title:
       keyed.sort(title);
     case WorkSort.creator:
       keyed.sort((a, b) {
-        final c = a.creator.compareTo(b.creator);
+        final c = compareNaturalKeys(a.creator, b.creator);
         return c != 0 ? c : title(a, b);
       });
     case WorkSort.yearNewest:
@@ -119,11 +151,33 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
         final c = b.work.createdAt.compareTo(a.work.createdAt);
         return c != 0 ? c : title(a, b);
       });
+    case WorkSort.series:
+      // by series, then its number (a book with no number after the numbered ones), then title: a series reads in order
+      keyed.sort((a, b) {
+        final an = seriesNameOf(a.work).toLowerCase();
+        final bn = seriesNameOf(b.work).toLowerCase();
+        // books in no series come after every series
+        if (an.isEmpty != bn.isEmpty) return an.isEmpty ? 1 : -1;
+        var c = naturalCompare(an, bn);
+        if (c != 0) return c;
+        c = (seriesNumberOf(a.work) ?? double.infinity).compareTo(
+          seriesNumberOf(b.work) ?? double.infinity,
+        );
+        return c != 0 ? c : title(a, b);
+      });
   }
   return [for (final k in keyed) k.work];
 }
 
-typedef _Keyed = ({Work work, String title, String creator});
+/// The people a credit line names, one each, split with the separators the reader chose in Settings (the server's own
+/// `creditSeparators`, ADR-0091): "Terry Pratchett & Neil Gaiman" is two. A blank line is one empty name (a work with no
+/// maker).
+List<String> authorsOf(String credit) {
+  final n = splitCredits(credit);
+  return n.isEmpty ? [''] : n;
+}
+
+typedef _Keyed = ({Work work, NaturalKey title, NaturalKey creator});
 
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.
@@ -133,21 +187,29 @@ List<WorkGroupRows> groupWorks(
   required String Function(String key) labelOf,
 }) {
   if (group == WorkGroup.none) return [WorkGroupRows('', works)];
-  final keyOf = switch (group) {
-    WorkGroup.creator => (Work w) => w.creator.trim(),
-    WorkGroup.decade => (
-      Work w,
-    ) => w.year == null ? '' : '${w.year! ~/ 10 * 10}',
-    WorkGroup.status => (Work w) => w.details.status,
-    WorkGroup.genre => (
-      Work w,
-    ) => w.details.genres.isEmpty ? '' : w.details.genres.first,
-    WorkGroup.language => (Work w) => w.language.trim(),
-    WorkGroup.none => (Work w) => '',
+  // a work with several authors is in a group for each of them, so each author is there on their own
+  final bands = group == WorkGroup.era
+      ? eraBands([for (final w in works) w.year])
+      : const <EraBand>[];
+  final keysOf = switch (group) {
+    WorkGroup.creator => (Work w) => authorsOf(w.creator),
+    WorkGroup.decade => (Work w) => [
+      w.year == null ? '' : '${w.year! ~/ 10 * 10}',
+    ],
+    WorkGroup.era => (Work w) => [bandOf(bands, w.year)!.key],
+    WorkGroup.series => (Work w) => [seriesNameOf(w)],
+    WorkGroup.status => (Work w) => [w.details.status],
+    WorkGroup.genre => (Work w) => [
+      w.details.genres.isEmpty ? '' : w.details.genres.first,
+    ],
+    WorkGroup.language => (Work w) => [w.language.trim()],
+    WorkGroup.none => (Work w) => [''],
   };
   final by = <String, List<Work>>{};
   for (final w in works) {
-    by.putIfAbsent(keyOf(w), () => []).add(w);
+    for (final k in keysOf(w)) {
+      by.putIfAbsent(k, () => []).add(w);
+    }
   }
   final keys = by.keys.toList();
   int rank(String k) {
@@ -174,6 +236,8 @@ List<WorkGroupRows> groupWorks(
         if (b.isEmpty) return -1;
         return int.parse(b).compareTo(int.parse(a));
       });
+    case WorkGroup.era:
+      keys.sort((a, b) => EraBand.fromKey(a)!.compareTo(EraBand.fromKey(b)!));
     default:
       keys.sort((a, b) {
         if (a.isEmpty) return 1; // "unknown" last
@@ -209,14 +273,31 @@ class WorksView extends StatefulWidget {
     this.selected = const {},
     this.onLongPress,
     this.highlight = '',
+    this.onAddToSeries,
+    this.onMergeSeries,
+    this.underButton = false,
+    this.noun = ShelfNoun.works,
   });
 
   final List<Work> works;
+
+  /// What the shelf calls its works where it counts them.
+  final ShelfNoun noun;
+
+  /// Whether the page shows a floating add button over the foot of the list: the last row and the letter rail then
+  /// stop above it ([PageFoot]).
+  final bool underButton;
 
   /// What the reader searched for: marked in each title and maker, with a line under a work whose match is
   /// somewhere the tile does not show. Works are not stacked while it is set, so every match is seen on its own.
   final String highlight;
   final ValueChanged<Work> onOpen;
+
+  /// Asked when the reader presses + on a series' heading: the library finds books to put in it. Null shows no +.
+  final ValueChanged<String>? onAddToSeries;
+
+  /// Asked when the reader presses merge on a series' heading: the library merges that series into another.
+  final ValueChanged<String>? onMergeSeries;
 
   /// How many quotes each work has, by id: shown on its row.
   final Map<int, int> quoteCounts;
@@ -238,10 +319,10 @@ class WorksView extends StatefulWidget {
 class _WorksViewState extends State<WorksView> {
   WorkSort _sort = WorkSort.title;
   WorkGroup _group = WorkGroup.none;
-  WorkShelfFilter _filter = WorkShelfFilter.all;
+  WorkFilters _filters = WorkFilters.none;
   bool _grid = false;
 
-  /// Whether books of one series are gathered into a pile. Episodes of a show always are.
+  /// Whether books of one series are gathered into a pile. Episodes always are, a show's and a book's (ADR-0120).
   bool _stackSeries = false;
 
   /// The groups folded shut, by heading; cleared when the grouping changes.
@@ -253,12 +334,76 @@ class _WorksViewState extends State<WorksView> {
   Set<int> _audio = const {};
   Set<int> _file = const {};
   Set<int> _video = const {};
+
+  /// The same three sets as the filters read them; a new one each time they are read again.
+  WorkFormSets _sets = WorkFormSets.none;
+  bool get _catalogue => widget.sectionKey == 'catalogue';
   EditionStore? _editions;
 
   /// The shelf worked out from [WorksView.works]: filtered, sorted, grouped and piled. Worked out again only when
   /// something it is made of changes ([_arranged]), never on a press that only marks a row (a pick, a fold): at ten
   /// thousand works the sort alone is tens of milliseconds, and a pick is a frame.
   _Arrangement? _shelf;
+
+  /// The list's scroll, which the alphabet rail drives, and the toolbar's box, whose height the jump has to clear.
+  final _scroll = ScrollController();
+  final _toolbarBox = GlobalKey();
+
+  /// The rail's stops that have works, and where each starts among the rows; made with the rows.
+  Map<String, int> _stops = const {};
+  bool _railed = false;
+
+  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters.
+  double _railTop = 8;
+  static const double _railWidth = 24;
+
+  void _measureToolbar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _toolbarBox.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      final top = box.size.height + 8;
+      if ((top - _railTop).abs() > 0.5) setState(() => _railTop = top);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the first row of [stop]. The rows are of unequal height (a heading, a line of covers), so the place is
+  /// worked out from the row's share of the list, which is exact for a list of equal rows and a few rows off for the
+  /// rest; [animate] eases it for a tap, and a drag jumps so the list keeps up with the thumb.
+  void _jumpTo(String stop, {required bool animate}) {
+    final at = _stops[stop];
+    final rows = _rows;
+    if (at == null || rows == null || !_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final head =
+        (_toolbarBox.currentContext?.findRenderObject() as RenderBox?)
+            ?.size
+            .height ??
+        0;
+    const tail = 88.0;
+    final list =
+        (pos.maxScrollExtent +
+                pos.viewportDimension -
+                PageHead.of(context) -
+                head -
+                tail)
+            .clamp(0.0, double.infinity);
+    final to = (head + at / rows.length * list).clamp(0.0, pos.maxScrollExtent);
+    if (animate) {
+      _scroll.animateTo(
+        to,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(to);
+    }
+  }
 
   /// The rows the list draws, headings and works (or lines of covers) in one run, so the list builds only the ones
   /// on screen. Made from [_shelf] with the folds and the view; null when one of those changed.
@@ -273,13 +418,14 @@ class _WorksViewState extends State<WorksView> {
         identical(was.works, widget.works) &&
         was.sort == _sort &&
         was.group == _group &&
-        was.filter == _filter &&
+        was.filters == _filters &&
+        identical(was.sets, _sets) &&
         was.stack == _stackSeries &&
         was.loose == loose) {
       return was;
     }
     if (was == null || !identical(was.works, widget.works)) _tiles.clear();
-    final kept = widget.works.where(_filter.keeps).toList();
+    final kept = _filters.apply(widget.works, _sets);
     final groups = groupWorks(
       sortWorks(kept, _sort),
       _group,
@@ -290,7 +436,8 @@ class _WorksViewState extends State<WorksView> {
       works: widget.works,
       sort: _sort,
       group: _group,
-      filter: _filter,
+      filters: _filters,
+      sets: _sets,
       stack: _stackSeries,
       loose: loose,
       kept: kept.length,
@@ -303,6 +450,9 @@ class _WorksViewState extends State<WorksView> {
             // its own, so the choice is exact and every match is seen.
             items: loose
                 ? [for (final w in g.works) SingleWork(w)]
+                : _sort == WorkSort.title
+                // a pile prints its show's name, so in title order it stands under that name (ADR-0120)
+                ? byShelfTitle(stackWorks(g.works, series: _stackSeries))
                 : stackWorks(g.works, series: _stackSeries),
           ),
       ],
@@ -314,6 +464,19 @@ class _WorksViewState extends State<WorksView> {
     change();
     _rows = null;
   });
+
+  /// What a row is filed under on the rail: the name its card prints (a pile's show, not its first episode), or the
+  /// maker where that is the order.
+  String _railKey(ShelfItem item) {
+    final w = switch (item) {
+      SingleWork(:final work) => work,
+      final WorkStack stack => stack.first,
+    };
+    if (_sort == WorkSort.creator && w.creator.trim().isNotEmpty) {
+      return w.creator;
+    }
+    return shelfTitleOf(item);
+  }
 
   List<_Row> _rowsOf(_Arrangement shelf) {
     final have = _rows;
@@ -344,6 +507,24 @@ class _WorksViewState extends State<WorksView> {
       }
     }
     _rowOf = at;
+    _railed = false;
+    _stops = const {};
+    // The rail is for a list the sort puts in alphabetical order, and long enough to need one. A name with a mark
+    // (Éclair) sorts after Z by code point; it files under its base letter, and a stop leads to the first row of it.
+    if (_group == WorkGroup.none &&
+        (_sort == WorkSort.title || _sort == WorkSort.creator) &&
+        rows.length >= 24) {
+      final keys = [
+        for (final r in rows)
+          switch (r) {
+            _ItemRow(:final item) => _railKey(item),
+            _CoverRow(:final items) => _railKey(items.first),
+            _ => '',
+          },
+      ];
+      _railed = true;
+      _stops = firstOfEach(keys);
+    }
     return _rows = rows;
   }
 
@@ -375,6 +556,7 @@ class _WorksViewState extends State<WorksView> {
       _audio = audio;
       _file = file;
       _video = video;
+      _sets = WorkFormSets(audio: audio, file: file, video: video);
     });
   }
 
@@ -400,7 +582,15 @@ class _WorksViewState extends State<WorksView> {
       setState(() {
         _sort = pick(WorkSort.values, 'sort', WorkSort.title);
         _group = pick(WorkGroup.values, 'group', WorkGroup.none);
-        _filter = pick(WorkShelfFilter.values, 'filter', WorkShelfFilter.all);
+        // the filters of ADR-0074; a choice made on the old row of chips carries over as a choice of state
+        final kept = p.getString(_k('filters'));
+        _filters = kept != null
+            ? WorkFilters.decode(kept)
+            : pick(
+                WorkShelfFilter.values,
+                'filter',
+                WorkShelfFilter.all,
+              ).asFilters;
         _grid = p.getBool(_k('grid')) ?? false;
         _stackSeries = p.getBool(_k('stack')) ?? false;
         _columns = (p.getInt(_k('columns')) ?? 3).clamp(2, 4);
@@ -414,7 +604,9 @@ class _WorksViewState extends State<WorksView> {
   void _keep(String name, Object value) {
     final p = _p;
     if (p == null) return;
-    if (value is Enum) {
+    if (value is String) {
+      p.setString(_k(name), value);
+    } else if (value is Enum) {
       p.setString(_k(name), value.name);
     } else if (value is bool) {
       p.setBool(_k(name), value);
@@ -422,6 +614,32 @@ class _WorksViewState extends State<WorksView> {
       p.setInt(_k(name), value);
     }
   }
+
+  void _setFilters(WorkFilters f) {
+    setState(() => _filters = f);
+    _keep('filters', f.encode());
+  }
+
+  void _openSheet(BuildContext anchor, WorkFacet? facet) => facet == null
+      ? showWorkFilterSheet(
+          context,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+          noun: widget.noun,
+        )
+      : showWorkFilterDropdown(
+          anchor,
+          works: widget.works,
+          sets: _sets,
+          filters: _filters,
+          catalogue: _catalogue,
+          onChanged: _setFilters,
+          facet: facet,
+          noun: widget.noun,
+        );
 
   String _heading(String key) {
     switch (_group) {
@@ -437,6 +655,10 @@ class _WorksViewState extends State<WorksView> {
             : '${key}s';
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
+      case WorkGroup.era:
+        return eraLabel(context, EraBand.fromKey(key)!);
+      case WorkGroup.series:
+        return key.isEmpty ? context.tr('app.works_view.no_series') : key;
       case WorkGroup.genre:
         return key.isEmpty ? context.tr('common.group.no-genre.label') : key;
       case WorkGroup.language:
@@ -515,6 +737,10 @@ class _WorksViewState extends State<WorksView> {
     return tile;
   }
 
+  /// How many quotes the works of [stack] hold between them: the count on the pile's chip.
+  int _quotesIn(WorkStack stack) =>
+      stack.works.fold(0, (n, w) => n + (widget.quoteCounts[w.id] ?? 0));
+
   void _openStack(WorkStack stack) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => WorkStackScreen(stack: stack, tile: _tile),
@@ -528,101 +754,93 @@ class _WorksViewState extends State<WorksView> {
     final rows = _rowsOf(shelf);
 
     final toolbar = Padding(
+      key: _toolbarBox,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 8,
-              children: [
-                _menu<WorkSort>(
-                  key: const ValueKey('works-sort'),
-                  title: context.tr('common.filters.sort.aria'),
-                  icon: Ti.arrowsSort,
-                  values: WorkSort.values,
-                  value: _sort,
-                  label: (v) => context.tr(v.label),
-                  onPicked: (v) {
-                    setState(() => _sort = v);
-                    _keep('sort', v);
-                  },
-                ),
-                _menu<WorkGroup>(
-                  key: const ValueKey('works-group'),
-                  title: context.tr('app.board.group'),
-                  icon: Ti.layoutRows,
-                  values: WorkGroup.values,
-                  value: _group,
-                  label: (v) => context.tr(v.label),
-                  onPicked: (v) {
-                    _reflow(() {
-                      _group = v;
-                      _folded.clear();
-                    });
-                    _keep('group', v);
-                  },
-                ),
-                IconButton.filledTonal(
-                  key: const ValueKey('works-stack'),
-                  tooltip: context.tr('app.works_view.stack_series'),
-                  isSelected: _stackSeries,
-                  icon: const Icon(Ti.stack2),
-                  selectedIcon: const Icon(Ti.stack2),
-                  // the icon wears the same colour as every other glyph on the row, on or off
-                  style: _stackSeries
-                      ? IconButton.styleFrom(
-                          foregroundColor: theme.colorScheme.onSurface,
-                        )
-                      : IconButton.styleFrom(
-                          foregroundColor: theme.colorScheme.onSurface,
-                          backgroundColor: Colors.transparent,
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
+          EdgeFadeRow(
+            padding: Elevation.room,
+            children: [
+              _menu<WorkSort>(
+                key: const ValueKey('works-sort'),
+                title: context.tr('common.filters.sort.aria'),
+                icon: Ti.arrowsSort,
+                values: WorkSort.values,
+                value: _sort,
+                label: (v) => context.tr(v.label),
+                onPicked: (v) {
+                  setState(() => _sort = v);
+                  _keep('sort', v);
+                },
+              ),
+              _menu<WorkGroup>(
+                key: const ValueKey('works-group'),
+                title: context.tr('app.board.group'),
+                icon: Ti.layoutRows,
+                values: WorkGroup.values,
+                value: _group,
+                label: (v) => context.tr(v.label),
+                onPicked: (v) {
+                  _reflow(() {
+                    _group = v;
+                    _folded.clear();
+                  });
+                  _keep('group', v);
+                },
+              ),
+              IconButton.filledTonal(
+                key: const ValueKey('works-stack'),
+                tooltip: context.tr('app.works_view.stack_series'),
+                isSelected: _stackSeries,
+                icon: const Icon(Ti.stack2),
+                selectedIcon: const Icon(Ti.stack2),
+                // the icon wears the same colour as every other glyph on the row, on or off
+                style: _stackSeries
+                    ? IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface,
+                      )
+                    : IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface,
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
                         ),
-                  onPressed: () {
-                    setState(() => _stackSeries = !_stackSeries);
-                    _keep('stack', _stackSeries);
-                  },
+                      ),
+                onPressed: () {
+                  setState(() => _stackSeries = !_stackSeries);
+                  _keep('stack', _stackSeries);
+                },
+              ),
+              IconButton.filledTonal(
+                key: const ValueKey('works-view'),
+                tooltip: _grid
+                    ? context.tr('app.works_view.show_as_a_list')
+                    : context.tr('app.works_view.show_as_covers'),
+                icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
+                style: IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurface,
                 ),
-                IconButton.filledTonal(
-                  key: const ValueKey('works-view'),
-                  tooltip: _grid
-                      ? context.tr('app.works_view.show_as_a_list')
-                      : context.tr('app.works_view.show_as_covers'),
-                  icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
-                  style: IconButton.styleFrom(
-                    foregroundColor: theme.colorScheme.onSurface,
-                  ),
-                  onPressed: () {
-                    _reflow(() => _grid = !_grid);
-                    _keep('grid', _grid);
-                  },
-                ),
-              ],
-            ),
+                onPressed: () {
+                  _reflow(() => _grid = !_grid);
+                  _keep('grid', _grid);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          WorkLensRow(
+            catalogue: _catalogue,
+            filters: _filters,
+            onChanged: _setFilters,
+          ),
+          const SizedBox(height: 2),
+          WorkFilterDock(
+            catalogue: _catalogue,
+            filters: _filters,
+            onOpen: _openSheet,
           ),
           const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 8,
-              children: [
-                for (final f in WorkShelfFilter.values)
-                  ChoiceChip(
-                    key: ValueKey('works-filter-${f.name}'),
-                    label: Text(context.tr(f.label)),
-                    selected: _filter == f,
-                    onSelected: (_) {
-                      setState(() => _filter = f);
-                      _keep('filter', f);
-                    },
-                  ),
-              ],
-            ),
-          ),
           if (_grid)
             Row(
               children: [
@@ -645,29 +863,27 @@ class _WorksViewState extends State<WorksView> {
                 ),
               ],
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-            child: Text(
-              shelf.kept == widget.works.length
-                  ? context.tr('identity.crumb.works.other', {'n': shelf.kept})
-                  : context.tr('app.works_view.n_of_total_works', {
-                      'n': shelf.kept,
-                      'total': widget.works.length,
-                    }),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+          WorkFilterStrip(
+            catalogue: _catalogue,
+            filters: _filters,
+            shown: shelf.kept,
+            total: widget.works.length,
+            onChanged: _setFilters,
+            noun: widget.noun,
           ),
         ],
       ),
     );
 
     final empty = shelf.kept == 0;
+    final foot = PageFoot.of(context, withButton: widget.underButton);
+    // the page runs under the bar and whatever floats with it (ADR-0119): the toolbar starts under them
+    final head = PageHead.of(context);
     // the toolbar, then the "nothing matches" line or the rows
     final lead = empty ? 2 : 1;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+    final list = ListView.builder(
+      controller: _scroll,
+      padding: EdgeInsets.only(top: head, bottom: foot),
       itemCount: lead + (empty ? 0 : rows.length),
       // a row keeps its state (a cover already drawn) when rows above it come and go
       findChildIndexCallback: (key) {
@@ -679,14 +895,26 @@ class _WorksViewState extends State<WorksView> {
         if (empty) {
           return Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              context.tr('app.works_view.no_works_match_choose_all_to'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
+            child: Column(
+              spacing: 8,
+              children: [
+                Text(
+                  widget.noun.nothingMatches,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (!_filters.isEmpty)
+                  FilledButton.tonal(
+                    key: const ValueKey('works-empty-clear'),
+                    onPressed: () => _setFilters(WorkFilters.none),
+                    child: Text(context.tr('app.filters.clear_all')),
+                  ),
+              ],
             ),
           );
         }
-        return switch (rows[i - lead]) {
+        // the rows keep clear of the rail; the toolbar above them has the whole width, so its buttons are not cut
+        final row = switch (rows[i - lead]) {
           _HeadingRow(:final key, :final count) => () {
             final title = _heading(key);
             return GroupHeader(
@@ -694,6 +922,29 @@ class _WorksViewState extends State<WorksView> {
               title: title,
               count: count,
               collapsed: _folded.contains(key),
+              trailing: _group == WorkGroup.series && key.isNotEmpty
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.onMergeSeries != null)
+                          IconButton(
+                            key: ValueKey('series-merge-$key'),
+                            tooltip: context.tr('app.series.merge'),
+                            icon: const Icon(Ti.arrowsJoin),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => widget.onMergeSeries!(key),
+                          ),
+                        if (widget.onAddToSeries != null)
+                          IconButton(
+                            key: ValueKey('series-add-$key'),
+                            tooltip: context.tr('app.series.add_books'),
+                            icon: const Icon(Ti.plus),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => widget.onAddToSeries!(key),
+                          ),
+                      ],
+                    )
+                  : null,
               onToggle: () => _reflow(() {
                 if (!_folded.remove(key)) _folded.add(key);
               }),
@@ -716,12 +967,33 @@ class _WorksViewState extends State<WorksView> {
               SingleWork(:final work) => _tile(work),
               final WorkStack stack => StackListTile(
                 stack: stack,
+                quotes: _quotesIn(stack),
+                video: stack.works.any((w) => _video.contains(w.id)),
                 onOpen: () => _openStack(stack),
               ),
             },
           ),
         };
+        return _railed
+            ? Padding(
+                padding: const EdgeInsets.only(right: _railWidth),
+                child: row,
+              )
+            : row;
       },
+    );
+    if (!_railed || empty) return list;
+    _measureToolbar();
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          right: 0,
+          top: head + _railTop,
+          bottom: foot,
+          child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
+        ),
+      ],
     );
   }
 }
@@ -732,7 +1004,8 @@ class _Arrangement {
     required this.works,
     required this.sort,
     required this.group,
-    required this.filter,
+    required this.filters,
+    required this.sets,
     required this.stack,
     required this.loose,
     required this.kept,
@@ -742,7 +1015,8 @@ class _Arrangement {
   final List<Work> works;
   final WorkSort sort;
   final WorkGroup group;
-  final WorkShelfFilter filter;
+  final WorkFilters filters;
+  final WorkFormSets sets;
   final bool stack, loose;
   final int kept;
   final List<({String key, int count, List<ShelfItem> items})> groups;
@@ -849,7 +1123,9 @@ class _CoverLine extends StatelessWidget {
             Stack(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(10),
+                  ),
                   child: WorkCover(
                     work: work,
                     width: w,
@@ -877,33 +1153,9 @@ class _CoverLine extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (work.details.status.isNotEmpty)
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        work.details.progress > 0 &&
-                                work.details.status != 'completed'
-                            ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                            : shelfStatusLabel(context, work.details.status),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall,
-                      ),
-                    ),
-                  ),
               ],
             ),
+            WorkStatusBar(work: work, width: w),
             const SizedBox(height: 6),
             matchText(
               context,

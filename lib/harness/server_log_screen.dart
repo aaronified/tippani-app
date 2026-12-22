@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
 
 final _windows = <(String, Duration)>[
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
@@ -93,7 +94,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
       setState(() {
         _loading = false;
         _problem = switch (e.failure) {
-          ApiFailure.forbidden => "Only an admin can read the server's log. This phone is paired as someone who is not one.",
+          ApiFailure.forbidden => context.tr('app.server_log.admins_only'),
           ApiFailure.unauthorised => context.tr(
             'app.board_service.the_server_no_longer_accepts_this',
           ),
@@ -150,14 +151,14 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
               context.tr('app.server_log.the_server_s_own_log_not'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: TextField(
               textCapitalization: TextCapitalization.none,
               controller: _query,
@@ -175,59 +176,64 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
               ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
-              children: [
-                for (final (label, span) in _windows)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: _filter.since == span,
-                      onSelected: (_) => _apply(_filter.copyWith(since: span)),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  for (final (label, span) in _windows)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: _filter.since == span,
+                        onSelected: (_) =>
+                            _apply(_filter.copyWith(since: span)),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                for (final level in serverLogLevels)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(level),
-                      selected: _filter.levels.contains(level),
-                      onSelected: (on) {
-                        final next = {..._filter.levels};
-                        on ? next.add(level) : next.remove(level);
-                        // an empty set would ask for "every level" on the server, which is not what an
-                        // all-clear row of chips says, so the last one stays on
-                        if (next.isNotEmpty) {
-                          _apply(_filter.copyWith(levels: next));
-                        }
-                      },
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final level in serverLogLevels)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilterChip(
+                        label: Text(level),
+                        selected: _filter.levels.contains(level),
+                        onSelected: (on) {
+                          final next = {..._filter.levels};
+                          on ? next.add(level) : next.remove(level);
+                          // an empty set would ask for "every level" on the server, which is not what an
+                          // all-clear row of chips says, so the last one stays on
+                          if (next.isNotEmpty) {
+                            _apply(_filter.copyWith(levels: next));
+                          }
+                        },
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const Divider(height: 8),
           if (_problem != null)
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: Text(_problem!, style: TextStyle(color: scheme.error)),
             ),
           Expanded(
             child: _lines.isEmpty && !_loading && _problem == null
                 ? Center(child: Text(context.tr('settings.logs.empty')))
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: _lines.length + 1,
                     itemBuilder: (context, i) {
                       if (i == _lines.length) {

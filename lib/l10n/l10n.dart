@@ -210,12 +210,61 @@ String andList(List<String> items) {
   });
 }
 
-/// Puts [args] into the `{name}` places of [text].
+/// A multiplier as the words beside it write one: `1.0×`, `1.05×`, `1.1×`. One decimal unless the second one says
+/// something, so a slider in steps of 0.05 and a note that says "1.0× turns this off" print the same number.
+String timesLabel(double x) {
+  var s = x.toStringAsFixed(2);
+  if (s.endsWith('0')) s = s.substring(0, s.length - 1);
+  return '$s×';
+}
+
+/// A count as a person reads it, the same on every screen: `11,034`, `1,234`, `7`. The digits stay Western in
+/// Bengali too (the web's rule for its Bengali, which this app shares: one number system on a line), grouped in
+/// threes with a comma, which both languages write.
+String countText(int n) {
+  final digits = n.abs().toString();
+  final b = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) b.write(',');
+    b.write(digits[i]);
+  }
+  return b.toString();
+}
+
+/// The `{places}` that hold a count of things, which [fill] writes with [countText]. A year, a page, a port or an
+/// id is never one of these, so it keeps its plain digits.
+const _countPlaces = {
+  'n',
+  'count',
+  'total',
+  'done',
+  'shown',
+  'pending',
+  'capacity',
+  'streak',
+  'got',
+  'answered',
+  'again',
+  'differing',
+  'reviewed',
+};
+
+final _wholeNumber = RegExp(r'^-?\d+$');
+
+/// Puts [args] into the `{name}` places of [text]. A count (see [_countPlaces]) is written with [countText].
 String fill(String text, Map<String, Object?>? args) {
   if (args == null) return text;
   var out = text;
   for (final e in args.entries) {
-    out = out.replaceAll('{${e.key}}', '${e.value}');
+    final v = e.value;
+    final shown = _countPlaces.contains(e.key)
+        ? switch (v) {
+            int() => countText(v),
+            String() when _wholeNumber.hasMatch(v) => countText(int.parse(v)),
+            _ => '$v',
+          }
+        : '$v';
+    out = out.replaceAll('{${e.key}}', shown);
   }
   return out;
 }

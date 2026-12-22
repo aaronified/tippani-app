@@ -339,11 +339,11 @@ class PairedAdminService implements AdminService {
   /// A call where a 401 means "the password you gave is wrong", not "this phone was unpaired".
   Future<T> _credentialed<T>(Future<T> Function(ApiClient c) run) async {
     if (!_controller.paired) {
-      throw const ServerException('This phone is not paired with a server.');
+      throw ServerException(tx('app.anthologies.not_paired'));
     }
     final c = _controller.authedClient();
     if (c == null) {
-      throw const ServerException('This phone is not paired with a server.');
+      throw ServerException(tx('app.anthologies.not_paired'));
     }
     try {
       return await run(c);
@@ -358,7 +358,10 @@ class PairedAdminService implements AdminService {
         ApiFailure.timeout => tx(
           'app.admin_service.the_server_took_too_long_to',
         ),
-        _ => e.detail.isNotEmpty ? e.detail : 'The server could not do that.',
+        _ =>
+          e.detail.isNotEmpty
+              ? e.detail
+              : tx('app.admin_service.could_not_do_that'),
       });
     } finally {
       c.close();
@@ -507,9 +510,7 @@ class PairedAdminService implements AdminService {
         final info = await c.getJson('/admin/backup');
         final b = info is Map ? BackupInfo.fromJson(info['backup']) : null;
         if (b == null) {
-          throw const ServerException(
-            'There is no backup on the server yet. Make one first.',
-          );
+          throw ServerException(tx('app.admin_service.no_backup_yet'));
         }
         final bytes = await c.getBytes('/admin/backup/download');
         return (name: b.name, bytes: bytes);
@@ -535,9 +536,7 @@ class PairedAdminService implements AdminService {
         final url = _s(m['url']);
         final name = _s(m['name']);
         if (url.isEmpty) {
-          throw const ServerException(
-            'The server did not say where the safety copy is.',
-          );
+          throw ServerException(tx('app.admin_service.no_safety_copy_path'));
         }
         // the bare API path the server gave; taking it is what tells the server the copy was fetched
         final path = url.replaceFirst(RegExp(r'^/?api'), '');

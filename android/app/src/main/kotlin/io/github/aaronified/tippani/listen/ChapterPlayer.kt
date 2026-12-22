@@ -64,9 +64,19 @@ class PlayableBook(
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
-        if (!coverUrl.isNullOrEmpty()) meta.setArtworkUri(Uri.parse(coverUrl))
+        // A book with a cover gets the content address this app serves (ArtworkProvider), which Android Auto's small player
+        // can open; the cover's own web address is the fallback when the app has no way to make one.
+        if (!coverUrl.isNullOrEmpty()) meta.setArtworkUri(ArtworkUris.of(itemId) ?: Uri.parse(coverUrl))
         return MediaItem.Builder().setMediaId("$itemId#$i").setMediaMetadata(meta.build()).build()
     }
+}
+
+/// Makes the address of a book's poster for Android Auto. Set once by the engine, which has a context; the chapter items
+/// are made where there is none.
+object ArtworkUris {
+    @Volatile var factory: ((String) -> Uri?)? = null
+
+    fun of(itemId: String): Uri? = factory?.invoke(itemId)
 }
 
 /// What the player asks of the engine around play and set-items.
@@ -173,8 +183,11 @@ class ChapterPlayer(
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE,
             Player.COMMAND_GET_METADATA, Player.COMMAND_SET_SPEED_AND_PITCH, Player.COMMAND_GET_AUDIO_ATTRIBUTES,
         )
-        if (idx > 0) commands.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-        if (idx < last) commands.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+        val wholeBook = carWholeBook()
+        // In the whole-book bar there is one item and so no next or previous chapter to offer.
+        if (wholeBook) commands.remove(Player.COMMAND_SEEK_TO_PREVIOUS)
+        if (!wholeBook && idx > 0) commands.add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+        if (!wholeBook && idx < last) commands.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
 
         val subtitle = "${b.title} · ${Progress.percent(pos, b.duration)}% · ${Progress.left(b.duration - pos)} left"
         val items = chapterItems.toMutableList()
@@ -182,16 +195,33 @@ class ChapterPlayer(
             .setMediaItem(b.chapterItem(idx, subtitle))
             .setMediaMetadata(b.chapterItem(idx, subtitle).mediaMetadata)
             .build()
+        // The whole-book bar: the playlist is one item as long as the book, titled with the chapter being played, and
+        // the position is the place in the book.
+        val shown = if (wholeBook) {
+            listOf(
+                MediaItemData.Builder("${b.itemId}#book")
+                    .setMediaItem(b.chapterItem(idx, subtitle))
+                    .setMediaMetadata(b.chapterItem(idx, subtitle).mediaMetadata)
+                    .setDurationUs((b.duration * 1_000_000).toLong())
+                    .setIsSeekable(true)
+                    .build(),
+            )
+        } else items
+        val shownIndex = if (wholeBook) 0 else idx
 
-        val relMs = ((ChapterMath.clamp(pos - chapter.start, 0.0, chapter.length)) * 1000).toLong()
+        val relMs = if (wholeBook) {
+            (ChapterMath.clamp(pos, 0.0, b.duration) * 1000).toLong()
+        } else {
+            ((ChapterMath.clamp(pos - chapter.start, 0.0, chapter.length)) * 1000).toLong()
+        }
         val speed = real.playbackParameters.speed
         val position = if (real.isPlaying) PositionSupplier.getExtrapolating(relMs, speed) else PositionSupplier.getConstant(relMs)
         val bufferedAhead = ((b.bufferedPosition(real) - pos).coerceAtLeast(0.0) * 1000).toLong()
 
         val builder = State.Builder()
             .setAvailableCommands(commands.build())
-            .setPlaylist(items)
-            .setCurrentMediaItemIndex(idx)
+            .setPlaylist(shown)
+            .setCurrentMediaItemIndex(shownIndex)
             .setContentPositionMs(position)
             .setTotalBufferedDurationMs(PositionSupplier.getConstant(bufferedAhead))
             .setPlaybackState(mapPlaybackState())
@@ -203,7 +233,7 @@ class ChapterPlayer(
             .setSeekBackIncrementMs(hooks.settings().jumpBackSeconds * 1000L)
             .setSeekForwardIncrementMs(hooks.settings().jumpForwardSeconds * 1000L)
         real.playerError?.let { builder.setPlayerError(it) }
-        if (announceTransition && lastIndex >= 0 && idx != lastIndex) {
+        if (!wholeBook && announceTransition && lastIndex >= 0 && idx != lastIndex) {
             // Playback crossed a chapter boundary on its own: let the car read the new title and length.
             builder.setPositionDiscontinuity(Player.DISCONTINUITY_REASON_AUTO_TRANSITION, 0)
         }
@@ -234,8 +264,16 @@ class ChapterPlayer(
 
     override fun handleRelease(): ListenableFuture<*> = Futures.immediateVoidFuture()
 
+    /// True when the car's seek bar follows the whole book (the reader's choice in Listening settings).
+    private fun carWholeBook(): Boolean = hooks.settings().carSeek == "book"
+
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         val b = book ?: return Futures.immediateVoidFuture()
+        if (carWholeBook()) {
+            // one item, so the position is already in the whole book
+            b.seek(real, if (positionMs == C.TIME_UNSET) 0.0 else positionMs / 1000.0)
+            return Futures.immediateVoidFuture()
+        }
         val i = mediaItemIndex.coerceIn(0, b.chapters.size - 1)
         val offset = if (positionMs == C.TIME_UNSET) 0.0 else positionMs / 1000.0
         b.seek(real, ChapterMath.toBook(b.chapters[i], offset))

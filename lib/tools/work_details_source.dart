@@ -31,11 +31,23 @@ const detailsFreshFor = Duration(days: 1);
 
 /// Fetches a work's record and its cast from the paired server.
 class PairedWorkDetails implements WorkDetailsSource {
-  PairedWorkDetails(this._controller, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  PairedWorkDetails(
+    this._controller, {
+    DateTime Function()? clock,
+    this.ratingWaiting,
+  }) : _clock = clock ?? DateTime.now;
 
   final AppController _controller;
   final DateTime Function() _clock;
+
+  /// Whether a change of the reader's to the ratings of the book with this server id has not been sent. The server's
+  /// own ratings are not taken for it (ADR-0075).
+  final bool Function(int serverId)? ratingWaiting;
+
+  WorkDetails _read(Object? row, int serverId) => WorkDetails.fromServer(
+    row,
+    takeOwn: !(ratingWaiting?.call(serverId) ?? false),
+  );
 
   @override
   Future<WorkDetails?> fetch(Work work) async {
@@ -46,7 +58,7 @@ class PairedWorkDetails implements WorkDetailsSource {
       return await serverCall<WorkDetails?>(_controller, (c) async {
         final row = await c.getJson('$route/$id');
         if (row is! Map) return null;
-        final base = WorkDetails.fromJson(row);
+        final base = _read(row, id);
         // The cast is a separate answer; if it fails the rest still counts, and the cast already held is kept.
         var cast = work.details.cast;
         try {
@@ -87,8 +99,10 @@ class PairedWorkDetails implements WorkDetailsSource {
       });
       if (row is! Map) return null;
       // the answer is the whole record; the cast is kept as it was
-      return WorkDetails.fromJson(row)
-          .copyWith(cast: work.details.cast, fetchedAt: _clock());
+      return _read(
+        row,
+        id,
+      ).copyWith(cast: work.details.cast, fetchedAt: _clock());
     });
   }
 }

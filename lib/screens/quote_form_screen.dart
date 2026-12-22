@@ -7,7 +7,6 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
-import '../detail/pickers.dart' show pickOne;
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -20,7 +19,10 @@ import 'voice_screen.dart';
 import 'work_form_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
+import '../widgets/field_pair.dart';
+import '../text/text_direction.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -42,7 +44,12 @@ Color quoteColour(String name) {
 /// What a colour is called: the name the reader gave it in Settings, or its own.
 String quoteColourName(String token) {
   final own = PrefsEffects.current.colourName(token);
-  return own.isNotEmpty ? own : token;
+  if (own.isNotEmpty) return own;
+  // an account that never named a colour holds no name: the web's own word for the slot, never the stored token
+  // ("yellow"), which is a key and not a word
+  final slot = token == quoteColors.first ? 'unset' : token;
+  final word = tx('vocab.category.$slot.label');
+  return word == 'vocab.category.$slot.label' ? token : word;
 }
 
 /// Adds a quote, or changes one. Pops `true` when something was saved or deleted.
@@ -154,6 +161,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       });
     }
   }
+
+  /// A new line from a book, or from a film, show or game, belongs to a work: its form is the work's (who said it,
+  /// chapter, page) and wants a work chosen. Only a quote from anywhere is standalone.
+  bool get _fromWork =>
+      widget.quote == null &&
+      (widget.kind == AddKind.book || widget.kind == AddKind.screen);
 
   /// The works the box offers: those of the kind being added.
   List<Work> get _offered => switch (widget.kind) {
@@ -365,6 +378,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
 
   Future<void> _save() async {
     final when = _date.text.trim();
+    if (_fromWork && _workId == null) {
+      setState(() => _error = context.tr('app.quote_form.choose_the_work'));
+      return;
+    }
     if (_workId == null && when.isNotEmpty && !_dateShape.hasMatch(when)) {
       setState(() => _error = context.tr('app.detail.date_shape'));
       return;
@@ -426,27 +443,22 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       options: () => _speakerHints,
     ),
     const SizedBox(height: 12),
-    Row(
-      children: [
-        Expanded(
-          child: ComboField(
-            controller: _chapter,
-            labelText: context.tr('app.quote_form.chapter'),
-            textCapitalization: TextCapitalization.sentences,
-            options: () => _chapterHints,
-          ),
+    FieldPair(
+      startLabel: context.tr('app.quote_form.chapter'),
+      endLabel: context.tr('app.quote_form.page_or_position'),
+      start: ComboField(
+        controller: _chapter,
+        labelText: context.tr('app.quote_form.chapter'),
+        textCapitalization: TextCapitalization.sentences,
+        options: () => _chapterHints,
+      ),
+      end: TextField(
+        controller: _location,
+        textCapitalization: TextCapitalization.none,
+        decoration: InputDecoration(
+          labelText: context.tr('app.quote_form.page_or_position'),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextField(
-            controller: _location,
-            textCapitalization: TextCapitalization.none,
-            decoration: InputDecoration(
-              labelText: context.tr('app.quote_form.page_or_position'),
-            ),
-          ),
-        ),
-      ],
+      ),
     ),
     const SizedBox(height: 12),
   ];
@@ -463,36 +475,31 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       child: TextField(
         controller: c,
         textCapitalization: caps,
-        keyboardType: keyboard,
+        minLines: 1,
+        maxLines: null,
+        keyboardType: keyboard ?? TextInputType.text,
+        textInputAction: TextInputAction.next,
         decoration: InputDecoration(labelText: label),
       ),
     );
     return [
+      // the same field as From and Board above it: one kind of control, drawn one way (F-047)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Builder(
-          builder: (anchor) => OutlinedButton(
-            key: const ValueKey('form-kind'),
-            onPressed: () async {
-              final labels = {
-                for (final k in quoteKinds) context.tr(quoteKindToken(k)): k,
-              };
-              final c = await pickOne(
-                anchor,
-                title: context.tr('app.detail.kind'),
-                options: labels.keys.toList(),
-                current: context.tr(quoteKindToken(_kind)),
-              );
-              if (c != null && mounted) setState(() => _kind = labels[c] ?? '');
-            },
-            child: Row(
-              children: [
-                Text('${context.tr('app.detail.kind')}: '),
-                Expanded(child: Text(context.tr(quoteKindToken(_kind)))),
-                const Icon(Ti.chevronDown, size: 16),
-              ],
-            ),
-          ),
+        child: DropdownButtonFormField<String>(
+          key: const ValueKey('form-kind'),
+          icon: const Icon(Ti.chevronDown),
+          initialValue: quoteKinds.contains(_kind) ? _kind : '',
+          isExpanded: true,
+          decoration: InputDecoration(labelText: context.tr('app.detail.kind')),
+          items: [
+            for (final k in quoteKinds)
+              DropdownMenuItem<String>(
+                value: k,
+                child: Text(context.tr(quoteKindToken(k))),
+              ),
+          ],
+          onChanged: (k) => setState(() => _kind = k ?? ''),
         ),
       ),
       for (final f in fieldsOfKind(_kind))
@@ -576,189 +583,240 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(
           editing
               ? context.tr('common.quote.edit.title')
               : context.tr('app.work.add_a_quote'),
         ),
+        // the delete is at the foot of the form, as on the quote's own page: beside Save, a slip of the thumb lost a quote
         actions: [
-          if (editing)
-            IconButton(
-              tooltip: context.tr('common.action.delete.label'),
-              icon: Icon(Ti.trash, color: dangerColor(context)),
-              onPressed: _delete,
-            ),
           TextButton(
             onPressed: _saving ? null : _save,
             child: Text(context.tr('common.action.save.label')),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_error != null) ...[
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+      body: UnderTheBar(
+        builder: (context) => ListView(
+          padding: PageHead.under(context, const EdgeInsets.all(16)),
+          children: [
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TypedDirection(
+              controller: _text,
+              languageField: _language,
+              builder: (context, direction) => TextField(
+                controller: _text,
+                textDirection: direction,
+                minLines: 3,
+                maxLines: 10,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('app.quote_form.the_words'),
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _scan,
+                  icon: const Icon(Ti.scan),
+                  label: Text(context.tr('app.capture.scan_a_page')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _speak,
+                  icon: const Icon(Ti.microphone),
+                  label: Text(context.tr('app.quote_form.speak')),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
-          ],
-          TextField(
-            controller: _text,
-            minLines: 3,
-            maxLines: 10,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: context.tr('app.quote_form.the_words'),
-              alignLabelWithHint: true,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _scan,
-                icon: const Icon(Ti.scan),
-                label: Text(context.tr('app.capture.scan_a_page')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _speak,
-                icon: const Icon(Ti.microphone),
-                label: Text(context.tr('app.quote_form.speak')),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int?>(
-            icon: const Icon(Ti.chevronDown),
-            initialValue: _offered.any((w) => w.id == _workId) ? _workId : null,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: context.tr('anthologies.fill.from.label'),
-            ),
-            items: [
-              DropdownMenuItem<int?>(
-                value: null,
-                child: Text(
-                  context.tr('app.quote_form.no_work_a_standalone_quote'),
-                ),
-              ),
-              for (final w in _offered)
-                DropdownMenuItem<int?>(
-                  value: w.id,
-                  child: Text(
-                    w.creator.isEmpty
-                        ? w.title
-                        : context.tr('app.quote_form.title_creator', {
-                            'title': w.title,
-                            'creator': w.creator,
-                          }),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (v) {
-              setState(() => _workId = v);
-              _loadWorkHints();
-            },
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _newWork,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('app.quote_form.new_work')),
-            ),
-          ),
-          if (_workId == null && _boards.isNotEmpty) ...[
             DropdownButtonFormField<int?>(
               icon: const Icon(Ti.chevronDown),
-              initialValue: _boards.any((b) => b.id == _boardId)
-                  ? _boardId
+              initialValue: _offered.any((w) => w.id == _workId)
+                  ? _workId
                   : null,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: context.tr('common.field.board.label'),
+                labelText: context.tr('anthologies.fill.from.label'),
               ),
               items: [
-                DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text(context.tr('app.bulk_bar.no_board')),
-                ),
-                for (final b in _boards.where(
-                  (b) => !b.hidden || b.id == _boardId,
-                ))
-                  DropdownMenuItem<int?>(value: b.id, child: Text(b.name)),
+                if (!_fromWork)
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text(
+                      context.tr('app.quote_form.no_work_a_standalone_quote'),
+                    ),
+                  ),
+                for (final w in _offered)
+                  DropdownMenuItem<int?>(
+                    value: w.id,
+                    child: Text(
+                      w.creator.isEmpty
+                          ? w.title
+                          : context.tr('app.quote_form.title_creator', {
+                              'title': w.title,
+                              'creator': w.creator,
+                            }),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
-              onChanged: (v) => setState(() => _boardId = v),
+              onChanged: (v) {
+                setState(() => _workId = v);
+                _loadWorkHints();
+              },
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _newWork,
+                icon: const Icon(Ti.plus),
+                label: Text(context.tr('app.quote_form.new_work')),
+              ),
+            ),
+            if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
+              DropdownButtonFormField<int?>(
+                icon: const Icon(Ti.chevronDown),
+                initialValue: _boards.any((b) => b.id == _boardId)
+                    ? _boardId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: context.tr('common.field.board.label'),
+                ),
+                items: [
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text(context.tr('app.bulk_bar.no_board')),
+                  ),
+                  for (final b in _boards.where(
+                    (b) => !b.hidden || b.id == _boardId,
+                  ))
+                    DropdownMenuItem<int?>(value: b.id, child: Text(b.name)),
+                ],
+                onChanged: (v) => setState(() => _boardId = v),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_workId == null && !_fromWork)
+              ..._kindFieldWidgets(context)
+            else
+              ..._workFieldWidgets(context),
+            TypedDirection(
+              controller: _translation,
+              builder: (context, direction) => TextField(
+                controller: _translation,
+                textDirection: direction,
+                minLines: 1,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('common.field.translation.label'),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
-          ],
-          if (_workId == null)
-            ..._kindFieldWidgets(context)
-          else
-            ..._workFieldWidgets(context),
-          TextField(
-            controller: _translation,
-            minLines: 1,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.translation.label'),
+            ComboField(
+              controller: _language,
+              labelText: context.tr('app.quote_form.language_of_the_words'),
+              textCapitalization: TextCapitalization.none,
+              options: () => _languageHints,
             ),
-          ),
-          const SizedBox(height: 12),
-          ComboField(
-            controller: _language,
-            labelText: context.tr('app.quote_form.language_of_the_words'),
-            textCapitalization: TextCapitalization.none,
-            options: () => _languageHints,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _note,
-            minLines: 1,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: context.tr('identity.field.note'),
+            const SizedBox(height: 12),
+            TypedDirection(
+              controller: _note,
+              builder: (context, direction) => TextField(
+                controller: _note,
+                textDirection: direction,
+                minLines: 1,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('identity.field.note'),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          ComboField(
-            controller: _tags,
-            multi: true,
-            labelText: context.tr('common.field.tags.label'),
-            helperText: context.tr('app.quote_form.separated_by_commas'),
-            textCapitalization: TextCapitalization.none,
-            options: () => _knownTags,
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final c in quoteColors)
-                if (c == _color || !PrefsEffects.current.colourHidden(c))
-                  ChoiceChip(
-                    key: ValueKey('colour-$c'),
-                    label: Text(quoteColourName(c)),
-                    avatar: CircleAvatar(backgroundColor: quoteColour(c)),
-                    selected: _color == c,
-                    onSelected: (_) => setState(() => _color = c),
-                  ),
+            const SizedBox(height: 12),
+            ComboField(
+              controller: _tags,
+              multi: true,
+              labelText: context.tr('common.field.tags.label'),
+              helperText: context.tr('app.quote_form.separated_by_commas'),
+              textCapitalization: TextCapitalization.none,
+              options: () => _knownTags,
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in quoteColors)
+                  if (c == _color || !PrefsEffects.current.colourHidden(c))
+                    ChoiceChip(
+                      key: ValueKey('colour-$c'),
+                      // a long category name wraps (a chip's label is one unwrapped line by default) and, past three lines, ends in
+                      // an ellipsis rather than mid-letter
+                      label: Text(
+                        quoteColourName(c),
+                        softWrap: true,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      // the chip's own check would dim the swatch it sits on (yellow reads as olive), so the swatch
+                      // keeps its colour and carries the check itself
+                      showCheckmark: false,
+                      avatar: CircleAvatar(
+                        backgroundColor: quoteColour(c),
+                        child: _color == c
+                            ? Icon(
+                                Ti.check,
+                                size: IconSizes.inline,
+                                color:
+                                    ThemeData.estimateBrightnessForColor(
+                                          quoteColour(c),
+                                        ) ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black,
+                              )
+                            : null,
+                      ),
+                      selected: _color == c,
+                      onSelected: (_) => setState(() => _color = c),
+                    ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr('common.field.favourite.label')),
+              value: _favourite,
+              onChanged: (v) => setState(() => _favourite = v),
+            ),
+            if (editing) ...[
+              const SizedBox(height: 16),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  style: dangerOutlinedStyle(context),
+                  onPressed: _delete,
+                  icon: const Icon(Ti.trash),
+                  label: Text(context.tr('app.quote.delete_this')),
+                ),
+              ),
             ],
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.tr('common.field.favourite.label')),
-            value: _favourite,
-            onChanged: (v) => setState(() => _favourite = v),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

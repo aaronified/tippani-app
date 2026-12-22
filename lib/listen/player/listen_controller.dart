@@ -140,6 +140,40 @@ class ListenController extends ChangeNotifier {
     if (moved) 'moved': true,
   });
 
+  /// Keeps the words as the reader corrected them: [texts] is the new text of each sentence in order (the times stay), or
+  /// [transcript] alone for a clip with no sentences.
+  Future<void> setTranscript(
+    String uuid, {
+    List<String>? texts,
+    String? transcript,
+  }) => _do('setTranscript', {
+    'uuid': uuid,
+    'texts': ?texts,
+    'transcript': ?transcript,
+  });
+
+  /// Keeps the name the reader gives one of a clip's voices ([speaker] is its id, "S1"). An empty [name] takes it away.
+  Future<void> setSpeakerName(String uuid, String speaker, String name) =>
+      _do('setSpeakerName', {'uuid': uuid, 'speaker': speaker, 'name': name});
+
+  /// Plays [from] to [to] (seconds in the whole book) of a bookmark's own clip, so the words under it can be checked by
+  /// ear. The book is paused first. False when the clip cannot be played.
+  Future<bool> playClip(String uuid, double from, double to) async {
+    try {
+      if (playing) await pause();
+      return await _backend.call('playClip', {
+            'uuid': uuid,
+            'from': from,
+            'to': to,
+          }) ==
+          true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> stopClip() => _do('stopClip');
+
   /// Deletes the clip and its words. The Audiobookshelf bookmark stays.
   Future<void> deleteClip(String uuid) => _do('deleteClip', {'uuid': uuid});
 
@@ -332,6 +366,15 @@ class ListenController extends ChangeNotifier {
   Future<void> toggle() => playing ? pause() : resume();
   Future<void> stop() async {
     await _do('stop');
+    _state = null;
+    notifyListeners();
+  }
+
+  /// Closes the player (ADR-0081): the position is saved and the session ended as for [stop], then the book is unloaded
+  /// on the native side, so the mini player, the lock screen controls and Android Auto's player end. The book is still
+  /// the last one, for the Continue tile, but nothing brings it back until a book is played again.
+  Future<void> close() async {
+    await _do('close');
     _state = null;
     notifyListeners();
   }

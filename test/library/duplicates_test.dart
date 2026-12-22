@@ -26,6 +26,53 @@ void main() {
   }) => store.addWork(WorkDraft(title: title, creator: creator, kind: kind));
 
   group('finding duplicates', () {
+    test('a series written after the title by one source is the same book as the bare title', () async {
+      final bare = await add('Deadhouse Gates', creator: 'Steven Erikson');
+      final tagged = await add(
+        'Deadhouse Gates (The Malazan Book of the Fallen, #2)',
+        creator: 'Steven Erikson',
+      );
+      final sub = await add(
+        'Deadhouse Gates: Book Two of The Malazan Book of the Fallen',
+        creator: 'Steven Erikson',
+      );
+      final groups = findDuplicates([bare, tagged, sub]);
+      expect(groups, hasLength(1));
+      expect(groups.single.works, hasLength(3));
+    });
+
+    test('a series name and number after a colon is a series tag', () async {
+      final bare = await add('The Bonehunters', creator: 'Steven Erikson');
+      final tagged = await add(
+        'The Bonehunters: The Malazan Book of the Fallen 6',
+        creator: 'Steven Erikson',
+      );
+      final groups = findDuplicates([bare, tagged]);
+      expect(groups, hasLength(1));
+      expect(groups.single.works, hasLength(2));
+    });
+
+    test(
+      'two volumes that both name their number are different books',
+      () async {
+        final a = await add('Dune (Book 1)', creator: 'Frank Herbert');
+        final b = await add('Dune (Book 2)', creator: 'Frank Herbert');
+        expect(findDuplicates([a, b]), isEmpty);
+      },
+    );
+
+    test(
+      'a different book that shares the start of a title is not joined',
+      () async {
+        final a = await add('Foundation', creator: 'Isaac Asimov');
+        final b = await add(
+          'Foundation and Empire (Foundation #2)',
+          creator: 'Isaac Asimov',
+        );
+        expect(findDuplicates([a, b]), isEmpty);
+      },
+    );
+
     test('a format or printing in brackets is not part of the title', () async {
       final a = await add('Gardens of the Moon', creator: 'Steven Erikson');
       final b = await add(

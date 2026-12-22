@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.view.WindowManager
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import io.github.aaronified.tippani.listen.ListenChannel
@@ -55,8 +56,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val koreader = KoreaderChannel(this)
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!koreader.onActivityResult(requestCode, resultCode, data)) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        koreader.register(flutterEngine.dartExecutor.binaryMessenger)
         // an Audiobookshelf sign-in kept by an earlier version is not used any more (ADR-0059)
         AbsVault.of(applicationContext).forgetAudiobookshelfSignIns()
         ListenChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
@@ -68,6 +80,46 @@ class MainActivity : FlutterActivity() {
             "io.github.aaronified.tippani/permissions",
         ).setMethodCallHandler { call, result ->
             if (call.method == "notifications") askForNotifications(result) else result.notImplemented()
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/reader",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "keepAwake" -> {
+                    if (call.argument<Boolean>("on") == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(true)
+                }
+                "translate" -> result.success(translate(call.argument<String>("text") ?: ""))
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "io.github.aaronified.tippani/transfers",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val go = Intent(this, TransferService::class.java)
+                        .putExtra(TransferService.EXTRA_LABEL, call.argument<String>("label") ?: "Downloading")
+                    try {
+                        startForegroundService(go)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        // a phone that refuses a background start leaves the download running while the app is in front
+                        result.success(false)
+                    }
+                }
+                "stop" -> {
+                    stopService(Intent(this, TransferService::class.java))
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -123,6 +175,22 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 result.error("files", e.message, null)
             }
+        }
+    }
+
+    /// Hands text to the phone's own translation service through Android's text-processing intent, the same door
+    /// the system text menu uses; the person picks the app when more than one answers. False when none does.
+    private fun translate(text: String): Boolean {
+        if (text.isBlank()) return false
+        val send = Intent(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        return try {
+            startActivity(Intent.createChooser(send, null))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

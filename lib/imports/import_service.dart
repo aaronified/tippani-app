@@ -41,7 +41,8 @@ class ImportSource {
   final String caveat;
 }
 
-final importSources = <ImportSource>[
+/// Read each time it is asked for, so the words follow a change of language.
+List<ImportSource> get importSources => <ImportSource>[
   ImportSource(
     'markdown',
     tx('share.format.markdown.name'),
@@ -58,8 +59,8 @@ final importSources = <ImportSource>[
     ['json'],
     tx('app.import_service.readest_s_annotation_export_colours_and'),
     [
-      "In Readest, open the book's annotations and export them.",
-      "Import the .json. Readest's Markdown export is read too.",
+      tx('app.import_service.readest_step_1'),
+      tx('app.import_service.readest_step_2'),
     ],
   ),
   ImportSource(
@@ -70,8 +71,8 @@ final importSources = <ImportSource>[
       'app.import_service.kindle_highlights_through_the_bookcision_bookmarklet',
     ),
     [
-      "On read.amazon.com/notebook, open the book's Notes & Highlights.",
-      'Run the Bookcision bookmarklet, then Download → JSON, and import that file.',
+      tx('app.import_service.bookcision_step_1'),
+      tx('app.import_service.bookcision_step_2'),
       tx('app.import_service.without_the_bookmarklet_import_the_saved'),
     ],
   ),
@@ -81,7 +82,7 @@ final importSources = <ImportSource>[
     ['html', 'htm'],
     tx('import.source.hardcover-html.desc'),
     [
-      'Open your journal page, for example hardcover.app/books/<book>/journals/@you.',
+      tx('app.import_service.hardcover_step_1'),
       tx('app.import_service.save_it_as_a_web_page'),
       tx('import.source.imdb-quotes.step.3'),
     ],
@@ -92,7 +93,7 @@ final importSources = <ImportSource>[
     ['html', 'htm'],
     tx('app.import_service.a_book_s_public_quotes_page'),
     [
-      "Open the book's Quotes page, for example goodreads.com/work/quotes/<id>-<book>.",
+      tx('app.import_service.goodreads_step_1'),
       tx('app.import_service.save_it_as_a_web_page'),
       tx('import.source.imdb-quotes.step.3'),
     ],
@@ -103,7 +104,7 @@ final importSources = <ImportSource>[
     ['html', 'htm'],
     tx('app.import_service.a_film_or_show_s_quotes'),
     [
-      "Open the title's Quotes page, for example imdb.com/title/tt0434409/quotes.",
+      tx('app.import_service.imdb_step_1'),
       tx('app.import_service.save_it_as_a_web_page'),
       tx('import.source.imdb-quotes.step.3'),
     ],
@@ -114,7 +115,7 @@ final importSources = <ImportSource>[
     ['html', 'htm'],
     tx('app.import_service.your_kindle_notes_highlights_page_colours'),
     [
-      'Open read.amazon.com/notebook and pick the book.',
+      tx('app.import_service.notebook_step_1'),
       tx('app.import_service.save_it_as_a_web_page'),
       tx('import.source.imdb-quotes.step.3'),
     ],
@@ -125,8 +126,8 @@ final importSources = <ImportSource>[
     ['txt'],
     tx('app.import_service.the_kindle_device_s_own_file'),
     [
-      'Plug the Kindle in by USB.',
-      'Copy documents/My Clippings.txt off the device.',
+      tx('app.import_service.clippings_step_1'),
+      tx('app.import_service.clippings_step_2'),
       tx('app.import_service.import_it_every_book_in_the'),
     ],
     caveat: tx('import.source.kindle-clippings.caveat'),
@@ -575,9 +576,7 @@ class PairedImportService implements ImportService {
       }
       await Future<void>.delayed(_poll);
     }
-    throw const ServerException(
-      'The server is taking too long. Check it later.',
-    );
+    throw ServerException(tx('app.import_service.taking_too_long'));
   }
 
   static Map<String, Object?> _body(Map<String, Object?> result) {

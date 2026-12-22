@@ -152,6 +152,36 @@ void main() {
       },
     );
 
+    testWidgets(
+      'an anthology with no title is called Untitled anthology, in the list and on its page',
+      (tester) async {
+        service.seed('');
+        await openList(tester);
+        expect(find.text('Untitled anthology'), findsOneWidget);
+        await tester.tap(find.text('Untitled anthology'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Untitled anthology'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a passage reads in the serif every quote reads in, not in '
+        'bold sans', (tester) async {
+      final a = service.seed('Openings');
+      service.put(a.id, entry('Call me Ishmael.'));
+      await openList(tester);
+      await tester.tap(find.text('Openings'));
+      await tester.pumpAndSettle();
+      final style = tester.widget<Text>(find.text('“Call me Ishmael.”')).style!;
+      expect(style.fontFamily, 'SourceSerif4');
+      expect(style.fontWeight, FontWeight.w400);
+    });
+
     testWidgets('opening one shows its passages; sharing sends the text', (
       tester,
     ) async {

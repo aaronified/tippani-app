@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/library/library_store.dart';
+import 'package:tippani/library/bulk_ops.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/library/work_rating.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -80,6 +82,25 @@ void main() {
       expect(w.year, 1942);
       expect((await store.work(w.id))?.title, 'Casablanca');
     });
+
+    test(
+      'a work keeps that its year is a guess, and only while it has a year',
+      () async {
+        final w = await store.addWork(
+          const WorkDraft(title: 'Niti', year: -300, yearCirca: true),
+        );
+        expect((await store.work(w.id))!.yearCirca, isTrue);
+        final cleared = await store.updateWork(
+          w.id,
+          w.toDraft(clearYear: true),
+        );
+        expect(cleared.yearCirca, isFalse);
+        final noYear = await store.addWork(
+          const WorkDraft(title: 'Undated', yearCirca: true),
+        );
+        expect(noYear.yearCirca, isFalse);
+      },
+    );
 
     test('a work needs a title, and not a huge one', () async {
       await expectLater(
@@ -242,6 +263,14 @@ void main() {
         expect((await store.quotes()).map((q) => q.id), [b.id, c.id, a.id]);
       },
     );
+
+    test('a quote\'s tags, and the list of tags, read in counting order: 2 before 10', () async {
+      final q = await store.addQuote(
+        const QuoteDraft(text: 'numbered', tags: ['tag-10', 'tag-2', 'tag-1']),
+      );
+      expect(q.tags, ['tag-1', 'tag-2', 'tag-10']);
+      expect(await store.tags(), ['tag-1', 'tag-2', 'tag-10']);
+    });
 
     test('updating a quote replaces its fields and its tags, and drops tags nothing uses', () async {
       final q = await store.addQuote(
@@ -1125,5 +1154,134 @@ void main() {
       expect(lacking[covered.id], (cover: false, details: true));
       expect(lacking[described.id], (cover: true, details: false));
     });
+  });
+
+  group('ratings and files (ADR-0075)', () {
+    test('a record kept before this release keeps its rating', () async {
+      final w = await walden();
+      // what 0.18 stored: the details as JSON with the phone's own rating, and nothing of the new fields
+      await store.setWorkRating(w.id, 7);
+      final back = (await store.work(w.id))!.details;
+      expect(back.rating, 7);
+      expect(back.audioRating, 0);
+      expect(back.formats, isNull);
+      // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place;
+      // step 14 (ADR-0116) adds the year's circa flag.
+      expect(SqliteLibraryStore.schemaVersion, 14);
+    });
+
+    test('the book\'s and the audiobook\'s ratings are kept apart', () async {
+      final w = await walden();
+      await store.setWorkRating(w.id, 9);
+      await store.setWorkAudioRating(w.id, 6);
+      var d = (await store.work(w.id))!.details;
+      expect((d.rating, d.audioRating), (9, 6));
+      await store.setWorkAudioRating(w.id, 0);
+      d = (await store.work(w.id))!.details;
+      expect((d.rating, d.audioRating), (9, 0));
+      await store.setWorkRating(w.id, 99);
+      expect(
+        (await store.work(w.id))!.details.rating,
+        10,
+        reason: 'five stars at most',
+      );
+    });
+
+    test('the server\'s record takes the ratings and files; one without ratings keeps the phone\'s', () async {
+      final w = await walden();
+      await store.setWorkRating(w.id, 9);
+      // an answer that says nothing of ratings changes none of them
+      await store.setWorkDetails(
+        w.id,
+        WorkDetails.fromServer({'description': 'A pond.'}),
+      );
+      expect((await store.work(w.id))!.details.rating, 9);
+      // one that carries them replaces the own ones, and adds the inherited ones and the files
+      await store.setWorkDetails(
+        w.id,
+        WorkDetails.fromServer({
+          'ratings': {
+            'book': {
+              'own': 4,
+              'inherited': {'value': 8, 'source': 'grimmory'},
+            },
+            'audio': {
+              'own': null,
+              'inherited': {'value': 6, 'source': 'audiobookshelf'},
+            },
+          },
+          'formats': [
+            {'format': 'EPUB', 'extension': 'epub', 'source': 'grimmory'},
+          ],
+        }),
+      );
+      final d = (await store.work(w.id))!.details;
+      expect(d.rating, 4);
+      expect(d.bookInherited, const InheritedRating(8, 'grimmory'));
+      expect(d.audioInherited, const InheritedRating(6, 'audiobookshelf'));
+      expect(d.formats!.single.name, 'EPUB');
+      expect(d.ratingsFromServer, isFalse, reason: 'the mark is not kept');
+    });
+
+    test('a record that holds only files and inherited ratings is kept, not thrown away', () async {
+      final w = await walden();
+      await store.setWorkDetails(
+        w.id,
+        const WorkDetails(
+          formats: [FileFormat('PDF')],
+          bookInherited: InheritedRating(7, 'grimmory'),
+          ratingsFromServer: true,
+        ),
+      );
+      final d = (await store.work(w.id))!.details;
+      expect(d.formats!.single.name, 'PDF');
+      expect(d.bookInherited!.value, 7);
+    });
+
+    test('files and inherited ratings do not stop a work\'s description being fetched', () async {
+      final w = await walden();
+      await store.setWorkCover(w.id, 'aaaaaaaaaaaaaaaa.jpg');
+      await store.setWorkDetails(
+        w.id,
+        const WorkDetails(
+          formats: [FileFormat('PDF')],
+          bookInherited: InheritedRating(7, 'grimmory'),
+        ),
+      );
+      expect((await store.worksLackingMetadata())[w.id], (
+        cover: false,
+        details: true,
+      ));
+    });
+
+    test(
+      'a backup keeps both ratings, the inherited ones and the files',
+      () async {
+        final w = await walden();
+        await store.setWorkRating(w.id, 9);
+        await store.setWorkAudioRating(w.id, 5);
+        await store.setWorkDetails(
+          w.id,
+          WorkDetails.fromServer({
+            'ratings': {
+              'book': {
+                'own': 9,
+                'inherited': {'value': 8, 'source': 'grimmory'},
+              },
+              'audio': {'own': 5, 'inherited': null},
+            },
+            'formats': [
+              {'format': 'AUDIOBOOK'},
+            ],
+          }),
+        );
+        final data = await store.exportAll();
+        await store.replaceAll(data);
+        final d = (await store.works()).single.details;
+        expect((d.rating, d.audioRating), (9, 5));
+        expect(d.bookInherited, const InheritedRating(8, 'grimmory'));
+        expect(d.formats!.single.isAudio, isTrue);
+      },
+    );
   });
 }

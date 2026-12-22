@@ -7,11 +7,14 @@ import '../library/cover_cache.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../people/people_directory.dart';
+import '../text/soft_breaks.dart';
 import '../tools/server_tools.dart';
 import 'filtered_quotes_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../widgets/edge_fade_row.dart';
+import '../theme/elevation.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
@@ -88,12 +91,21 @@ class _StatsScreenState extends State<StatsScreen> {
     final s = _stats;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // The value is held to part of the row: a work's whole title can be the value, and an unbounded trailing takes
+    // the tile's whole width, which ListTile refuses by throwing (F-063). It wraps rather than clips; the title is
+    // what the row is there to show.
     Widget row(String label, Object value) => ListTile(
       dense: true,
-      title: Text(label),
-      trailing: Text(
-        context.tr('app.prefs.value', {'value': value}),
-        style: theme.textTheme.titleMedium,
+      title: BreakableText(label),
+      trailing: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.55,
+        ),
+        child: Text(
+          context.tr('app.prefs.value', {'value': value}),
+          textAlign: TextAlign.end,
+          style: theme.textTheme.titleMedium,
+        ),
       ),
     );
     Widget big(String label, Object value) => SurfaceCard(
@@ -104,7 +116,7 @@ class _StatsScreenState extends State<StatsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.tr('app.prefs.value', {'value': value}),
+              value is int ? countText(value) : '$value',
               style: theme.textTheme.headlineMedium?.copyWith(
                 color: scheme.onSecondaryContainer,
               ),
@@ -337,6 +349,8 @@ class _Titled extends StatelessWidget {
 // ---- activity calendar ------------------------------------------------------------------------------------
 
 /// [children] two to a row with 10 dp between, the two of a row the same height, each row as tall as the taller needs.
+/// An odd one out takes the whole last row: half a row left empty beside it read as a tile that had failed to load
+/// (F-063).
 class _Pairs extends StatelessWidget {
   const _Pairs({required this.children});
 
@@ -353,12 +367,10 @@ class _Pairs extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: children[i]),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: i + 1 < children.length
-                      ? children[i + 1]
-                      : const SizedBox.shrink(),
-                ),
+                if (i + 1 < children.length) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: children[i + 1]),
+                ],
               ],
             ),
           ),
@@ -388,10 +400,11 @@ class _ActivityState extends State<_Activity> {
     _Stream.practice => widget.stats.practice,
   };
 
-  String get _noun => switch (_stream) {
-    _Stream.saves => 'saved',
-    _Stream.quiz => 'answered in the quiz',
-    _Stream.practice => 'practised',
+  /// The token for the line over the chart: `<base>.all` for the whole run, `<base>.day` for one day.
+  String get _line => switch (_stream) {
+    _Stream.saves => 'app.stats.saved',
+    _Stream.quiz => 'app.stats.answered',
+    _Stream.practice => 'app.stats.practised',
   };
 
   @override
@@ -433,8 +446,8 @@ class _ActivityState extends State<_Activity> {
         children: [
           Text(
             day == null
-                ? '$total $_noun in all'
-                : '${day.count} $_noun on ${day.date}',
+                ? context.tr('$_line.all', {'n': total})
+                : context.tr('$_line.day', {'n': day.count, 'day': day.date}),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
@@ -443,6 +456,8 @@ class _ActivityState extends State<_Activity> {
             selected: day?.date,
             onDay: (d) => setState(() => _day = d),
           ),
+          const SizedBox(height: 8),
+          const _CalendarKey(),
         ],
       ),
     );
@@ -460,6 +475,11 @@ class _Calendar extends StatelessWidget {
   static const cell = 14.0;
   static const gap = 3.0;
 
+  /// The square's colour at [level], 0 for a day with nothing and 1 to 4 for a quarter of the busiest day each.
+  static Color shade(ColorScheme scheme, int level) => level == 0
+      ? scheme.surfaceContainerHighest
+      : scheme.primary.withValues(alpha: 0.2 + level * 0.2);
+
   static String _key(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -473,71 +493,106 @@ class _Calendar extends StatelessWidget {
     // columns are weeks starting on Monday; the last column holds today
     final thisMonday = today.subtract(Duration(days: today.weekday - 1));
     final first = thisMonday.subtract(const Duration(days: 7 * (weeks - 1)));
-    Color fill(int n) {
-      if (n <= 0) return scheme.surfaceContainerHighest;
-      final level = (4 * n / peak).ceil().clamp(1, 4);
-      return scheme.primary.withValues(alpha: 0.2 + level * 0.2);
-    }
+    Color fill(int n) =>
+        shade(scheme, n <= 0 ? 0 : (4 * n / peak).ceil().clamp(1, 4));
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      reverse: true,
-      child: Row(
-        children: [
-          for (var w = 0; w < weeks; w++)
-            Padding(
-              padding: const EdgeInsets.only(right: gap),
-              child: Column(
-                children: [
-                  for (var d = 0; d < 7; d++)
-                    Builder(
-                      builder: (context) {
-                        final day = DateTime(
-                          first.year,
-                          first.month,
-                          first.day + w * 7 + d,
-                        );
-                        if (day.isAfter(today)) {
-                          return const SizedBox(
-                            width: cell,
-                            height: cell + gap,
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(
+          children: [
+            for (var w = 0; w < weeks; w++)
+              Padding(
+                padding: const EdgeInsets.only(right: gap),
+                child: Column(
+                  children: [
+                    for (var d = 0; d < 7; d++)
+                      Builder(
+                        builder: (context) {
+                          final day = DateTime(
+                            first.year,
+                            first.month,
+                            first.day + w * 7 + d,
                           );
-                        }
-                        final k = _key(day);
-                        final n = counts[k] ?? 0;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: gap),
-                          child: Semantics(
-                            label: context.tr('app.stats.n_on_k', {
-                              'n': n,
-                              'k': k,
-                            }),
-                            child: GestureDetector(
-                              onTap: () => onDay(DayCount(k, n)),
-                              child: Container(
-                                width: cell,
-                                height: cell,
-                                decoration: BoxDecoration(
-                                  color: fill(n),
-                                  borderRadius: BorderRadius.circular(3),
-                                  border: k == selected
-                                      ? Border.all(
-                                          color: scheme.onSurface,
-                                          width: 1.5,
-                                        )
-                                      : null,
+                          if (day.isAfter(today)) {
+                            return const SizedBox(
+                              width: cell,
+                              height: cell + gap,
+                            );
+                          }
+                          final k = _key(day);
+                          final n = counts[k] ?? 0;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: gap),
+                            child: Semantics(
+                              label: context.tr('app.stats.n_on_k', {
+                                'n': n,
+                                'k': k,
+                              }),
+                              child: GestureDetector(
+                                onTap: () => onDay(DayCount(k, n)),
+                                child: Container(
+                                  width: cell,
+                                  height: cell,
+                                  decoration: BoxDecoration(
+                                    color: fill(n),
+                                    borderRadius: BorderRadius.circular(3),
+                                    border: k == selected
+                                        ? Border.all(
+                                            color: scheme.onSurface,
+                                            width: 1.5,
+                                          )
+                                        : null,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the squares' shades mean, under them: "Less", the five shades, "More". The shades are relative to the
+/// busiest day in view, so the key names no numbers (F-063: a heatmap with no legend).
+class _CalendarKey extends StatelessWidget {
+  const _CalendarKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final square = MediaQuery.textScalerOf(context).scale(10);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text(context.tr('app.stats.key_less'), style: style),
+        const SizedBox(width: 6),
+        for (var level = 0; level <= 4; level++)
+          Padding(
+            padding: const EdgeInsets.only(right: _Calendar.gap),
+            child: Container(
+              width: square,
+              height: square,
+              decoration: BoxDecoration(
+                color: _Calendar.shade(theme.colorScheme, level),
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-        ],
-      ),
+          ),
+        const SizedBox(width: 3),
+        Text(context.tr('app.stats.key_more'), style: style),
+      ],
     );
   }
 }
@@ -545,8 +600,10 @@ class _Calendar extends StatelessWidget {
 // ---- memory ----------------------------------------------------------------------------------------------
 
 String _halfLife(double days) => days < 1
-    ? '${(days * 24).round()} hours'
-    : '${days.toStringAsFixed(days < 10 ? 1 : 0)} days';
+    ? tx('app.stats.half_life_hours', {'x': (days * 24).round()})
+    : tx('app.stats.half_life_days', {
+        'x': days.toStringAsFixed(days < 10 ? 1 : 0),
+      });
 
 class _Memory extends StatelessWidget {
   const _Memory({required this.recall});
@@ -567,12 +624,13 @@ class _Memory extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
+        boxShadow: Elevation.boxShadowsOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.tr('app.prefs.value', {'value': value}),
+            value is int ? countText(value) : '$value',
             style: theme.textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
@@ -627,7 +685,11 @@ class _Memory extends StatelessWidget {
             recall.probablyForgotten,
             _red,
           ),
-          tile('Unseen', recall.unseen, scheme.outline),
+          tile(
+            context.tr('common.status.unseen.label'),
+            recall.unseen,
+            scheme.outline,
+          ),
           if (recall.reviewed > 0)
             tile(
               context.tr('app.stats.average_half_life'),
@@ -637,9 +699,9 @@ class _Memory extends StatelessWidget {
           if (recall.longestStreak > 0)
             tile(
               context.tr('app.stats.longest_streak'),
-              '${recall.longestStreak} days',
+              trn('app.stats.n_days', recall.longestStreak),
               scheme.primary,
-              '${recall.streak} days now',
+              trn('app.stats.n_days_now', recall.streak),
             ),
         ],
       ),
@@ -779,6 +841,8 @@ class _SuperTile extends StatelessWidget {
           )
         : null;
     return Material(
+      elevation: Elevation.of(context),
+      shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -877,48 +941,50 @@ class _Timeline extends StatelessWidget {
       ),
       child: SizedBox(
         height: 170,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: [
-            for (final k in keys)
-              Tooltip(
-                message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
-                  'x': name(k),
-                  'x2': buckets[k]!.$2,
-                  'x3': buckets[k]!.$1,
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SizedBox(
-                    width: 38,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${buckets[k]!.$2}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Container(
-                          height: 8 + 80 * buckets[k]!.$2 / peak,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: BorderRadius.circular(5),
+        child: EdgeFade(
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final k in keys)
+                Tooltip(
+                  message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
+                    'x': name(k),
+                    'x2': buckets[k]!.$2,
+                    'x3': buckets[k]!.$1,
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SizedBox(
+                      width: 38,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            countText(buckets[k]!.$2),
+                            style: theme.textTheme.labelSmall,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          name(k),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          const SizedBox(height: 2),
+                          Container(
+                            height: 8 + 80 * buckets[k]!.$2 / peak,
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            name(k),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -927,18 +993,18 @@ class _Timeline extends StatelessWidget {
 
 // ---- breakdown -------------------------------------------------------------------------------------------
 
-final _kinds = <(String, String, bool, bool)>[
-  // key, label, spans several works, a work (cover) rather than a person
-  ('authors', 'Authors', true, false),
-  ('books', 'Books', false, true),
-  ('series', 'Series', true, false),
-  ('films', 'Films', false, true),
-  ('shows', 'Shows', false, true),
-  ('directors', 'Directors', true, false),
-  ('actors', 'Actors', true, false),
-  ('characters', 'Characters', true, false),
-  ('speakers', 'Speakers', true, false),
-  ('people', 'Everyone', true, false),
+final _kinds = <(String, bool, bool)>[
+  // key (its label is stats.breakdown.<key>.label), spans several works, a work (cover) rather than a person
+  ('authors', true, false),
+  ('books', false, true),
+  ('series', true, false),
+  ('films', false, true),
+  ('shows', false, true),
+  ('directors', true, false),
+  ('actors', true, false),
+  ('characters', true, false),
+  ('speakers', true, false),
+  ('people', true, false),
 ];
 
 class _BreakdownCard extends StatefulWidget {
@@ -973,7 +1039,9 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       trailing: Text(
         context.tr('app.stats.count_to_lower_case', {
           'count': b.count,
-          'to_lower_case': current.$2.toLowerCase(),
+          'to_lower_case': context
+              .tr('stats.breakdown.${current.$1}.label')
+              .toLowerCase(),
         }),
         style: theme.textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -982,20 +1050,24 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final k in have)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(k.$2),
-                      selected: k == current,
-                      onSelected: (_) => setState(() => _kind = k.$1),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final k in have)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          context.tr('stats.breakdown.${k.$1}.label'),
+                        ),
+                        selected: k == current,
+                        onSelected: (_) => setState(() => _kind = k.$1),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1004,8 +1076,8 @@ class _BreakdownCardState extends State<_BreakdownCard> {
               rank: i + 1,
               tally: b.top[i],
               peak: peak,
-              spansWorks: current.$3,
-              isWork: current.$4,
+              spansWorks: current.$2,
+              isWork: current.$3,
               onOpen: widget.onOpen,
             ),
         ],

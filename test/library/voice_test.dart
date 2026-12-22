@@ -183,7 +183,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await tester.tap(find.text('Speak'));
+      await tester.tap(find.text('Speak a quote'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start speaking'));
       await tester.pump();

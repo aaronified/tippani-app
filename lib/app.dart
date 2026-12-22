@@ -1,7 +1,14 @@
+import 'screens/imports_waiting_card.dart' show ImportsScope;
+
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+
+import 'widgets/floating_button.dart';
+
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'account/account_service.dart';
 import 'account/preferences.dart';
@@ -16,6 +23,7 @@ import 'tools/work_details_source.dart';
 import 'tools/work_edit_service.dart';
 import 'harness/update_ui.dart';
 import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
+import 'screens/work_screen.dart' show showWorkSheet;
 import 'screens/add_quote_sheet.dart';
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
@@ -23,12 +31,12 @@ import 'screens/server_link.dart';
 import 'screens/home_screen.dart';
 import 'screens/checks_screen.dart';
 import 'screens/library_screen.dart';
-import 'listen/listen_kit.dart';
-import 'screens/listen/mini_player.dart';
+import 'screens/listen/floating_player.dart';
 import 'screens/downloads_tab.dart';
 import 'screens/settings_screen.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
+import 'tools/koreader_service.dart';
 import 'people/people_console.dart';
 import 'people/people_directory.dart';
 import 'sync/auto_sync.dart';
@@ -42,6 +50,7 @@ import 'theme/materials.dart';
 import 'theme/tabler.dart';
 import 'tour/tour.dart';
 import 'tour/tour_steps.dart';
+import 'theme/elevation.dart';
 
 /// Tippani's own red, used as the seed where the phone gives no wallpaper colours (before Android 12,
 /// and on devices that opt out). The web app's accent is the same colour.
@@ -117,58 +126,109 @@ class _TippaniAppState extends State<TippaniApp> {
                         // the reader's text size scales every word the app draws
                         final media = MediaQuery.of(context);
                         final factor = PrefsScope.of(context).sizeUi / 100;
+                        final scaler = TextScaler.linear(
+                          media.textScaler.scale(1) * factor,
+                        );
                         // the surfaces and the quotes are told by value (ADR-0028): only a change to what they draw with
                         return DerivedPrefsScopes(
                           child: MediaQuery(
-                            data: media.copyWith(
-                              textScaler: TextScaler.linear(
-                                media.textScaler.scale(1) * factor,
-                              ),
-                            ),
-                            child: ContextRulesScope(
-                              rules: harness.contextRules,
-                              child: CoverScope(
-                                source: harness.covers,
-                                child: DetailsScope(
-                                  source: harness.details,
-                                  child: ContextScope(
-                                    source: harness.contexts,
-                                    child: PeopleScope(
-                                      source: harness.people,
-                                      child: PeopleDirectoryScope(
-                                        directory: harness.directory,
-                                        child: BoardScope(
-                                          service: harness.boards,
-                                          child: PeopleServiceScope(
-                                            service: harness.peopleService,
-                                            child: TagServiceScope(
-                                              service: harness.tags,
-                                              child: PeopleConsoleScope(
-                                                console: harness.peopleConsole,
-                                                child: CoverSearchScope(
-                                                  search: harness.coverSearch,
-                                                  child: MetadataScope(
-                                                    service: harness.metadata,
-                                                    child: AutoSyncScope(
-                                                      auto: harness.auto,
-                                                      child: WorkEditScope(
-                                                        service:
-                                                            harness.workEdit,
-                                                        child: ListenScope(
-                                                          kit: harness.listen,
-                                                          editions:
-                                                              harness.editions,
-                                                          openAbsSettings: (c) =>
-                                                              openAbsServerSettings(
+                            data: media.copyWith(textScaler: scaler),
+                            // a chip's glyph slot grows with the glyph (ADR-0127)
+                            child: Theme(
+                              data: forTextScale(Theme.of(context), scaler),
+                              child: ContextRulesScope(
+                                rules: harness.contextRules,
+                                child: CoverScope(
+                                  source: harness.covers,
+                                  child: DetailsScope(
+                                    source: harness.details,
+                                    child: ContextScope(
+                                      source: harness.contexts,
+                                      child: PeopleScope(
+                                        source: harness.people,
+                                        child: PeopleDirectoryScope(
+                                          directory: harness.directory,
+                                          child: BoardScope(
+                                            service: harness.boards,
+                                            child: PeopleServiceScope(
+                                              service: harness.peopleService,
+                                              child: TagServiceScope(
+                                                service: harness.tags,
+                                                child: PeopleConsoleScope(
+                                                  console:
+                                                      harness.peopleConsole,
+                                                  child: CoverSearchScope(
+                                                    search: harness.coverSearch,
+                                                    child: MetadataScope(
+                                                      service: harness.metadata,
+                                                      child: AutoSyncScope(
+                                                        auto: harness.auto,
+                                                        child: ImportsScope(
+                                                          service:
+                                                              harness.imports,
+                                                          open: (c) =>
+                                                              openImports(
                                                                 c,
-                                                                controller,
-                                                                harness
-                                                                    .listen
-                                                                    ?.abs,
+                                                                harness,
                                                               ),
-                                                          child: TranslateScope(
-                                                            service: _translate,
-                                                            child: child!,
+                                                          child: WorkEditScope(
+                                                            service: harness
+                                                                .workEdit,
+                                                            child: ListenScope(
+                                                              kit: harness
+                                                                  .listen,
+                                                              editions: harness
+                                                                  .editions,
+                                                              bookFiles: harness
+                                                                  .bookFiles,
+                                                              openAbsSettings: (c) =>
+                                                                  openAbsServerSettings(
+                                                                    c,
+                                                                    controller,
+                                                                    harness
+                                                                        .listen
+                                                                        ?.abs,
+                                                                  ),
+                                                              openBookmarks: (c) =>
+                                                                  openImports(
+                                                                    c,
+                                                                    harness,
+                                                                    tab: ChecksTab
+                                                                        .bookmarks,
+                                                                  ),
+                                                              openWork:
+                                                                  harness.library ==
+                                                                      null
+                                                                  ? null
+                                                                  : (
+                                                                      c,
+                                                                      id,
+                                                                    ) => showWorkSheet<void>(
+                                                                      c,
+                                                                      store: harness
+                                                                          .library!,
+                                                                      workId:
+                                                                          id,
+                                                                      picker: harness
+                                                                          .picker,
+                                                                      anthologies:
+                                                                          harness
+                                                                              .anthologies,
+                                                                      lookup: harness
+                                                                          .lookup,
+                                                                    ),
+                                                              child: TranslateScope(
+                                                                service:
+                                                                    _translate,
+                                                                child: KoreaderScope(
+                                                                  service: harness
+                                                                      .koreader,
+                                                                  opener: harness
+                                                                      .koreaderOpener,
+                                                                  child: child!,
+                                                                ),
+                                                              ),
+                                                            ),
                                                           ),
                                                         ),
                                                       ),
@@ -299,20 +359,8 @@ class _ShellState extends State<Shell> {
     };
   }
 
-  Future<void> _openImports(BuildContext context) async {
-    final h = widget.harness;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => ChecksScreen(
-          imports: h.imports,
-          checks: h.checks,
-          library: h.library,
-          picker: h.importPicker,
-          auto: h.auto,
-        ),
-      ),
-    );
-  }
+  Future<void> _openImports(BuildContext context) =>
+      openImports(context, widget.harness);
 
   @override
   void initState() {
@@ -366,7 +414,7 @@ class _ShellState extends State<Shell> {
         (
           screen: Scaffold(
             backgroundColor: Colors.transparent,
-            floatingActionButton: FloatingActionButton.extended(
+            floatingActionButton: FloatingButton(
               key: _tourKeys.add,
               heroTag: 'add-anything',
               onPressed: () => showAddQuoteSheet(
@@ -377,22 +425,28 @@ class _ShellState extends State<Shell> {
               icon: const Icon(Ti.plus),
               label: Text(context.tr('app.add.title')),
             ),
-            body: DashboardScreen(
-              store: library,
-              quiz: quiz,
-              controller: widget.controller,
-              picker: widget.harness.picker,
-              anthologies: widget.harness.anthologies,
-              auto: widget.harness.auto,
-              onOpenLibrary: () => _goTo(LibrarySection.books),
-              onSearch: (words) {
-                _goTo(LibrarySection.books);
-                _searchTo.value = words;
-              },
-              onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
-              imports: widget.harness.imports,
-              onOpenImports: () => _openImports(context),
-              listen: widget.harness.listen,
+            // no bar: the page runs up under the status bar, and the shadow at the top of the screen keeps its icons
+            // readable over what scrolls there (ADR-0119)
+            body: UnderTopBar(
+              // nothing floats at Home's top but the note that the server is gone (ADR-0122)
+              bar: const OfflineStrip.alone(),
+              child: DashboardScreen(
+                store: library,
+                quiz: quiz,
+                controller: widget.controller,
+                picker: widget.harness.picker,
+                anthologies: widget.harness.anthologies,
+                auto: widget.harness.auto,
+                onOpenLibrary: () => _goTo(LibrarySection.books),
+                onSearch: (words) {
+                  _goTo(LibrarySection.books);
+                  _searchTo.value = words;
+                },
+                onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
+                imports: widget.harness.imports,
+                onOpenImports: () => _openImports(context),
+                listen: widget.harness.listen,
+              ),
             ),
           ),
           destination: NavigationDestination(
@@ -462,35 +516,81 @@ class _ShellState extends State<Shell> {
     return UpdateHost(
       harness: widget.harness,
       child: Scaffold(
-        body: _FloatingPlayer(
+        // the page runs under the floating tabs, so no flat band sits behind the rounded bar; the bar's height reaches
+        // every list as the bottom padding to leave
+        extendBody: true,
+        body: FloatingPlayer(
           kit: widget.harness.listen,
-          child: SafeArea(
-            bottom: false,
-            child: IndexedStack(
-              index: _index.clamp(0, tabs.length - 1),
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  _builtTab(
-                    tabs[i].screen,
-                    i == _index.clamp(0, tabs.length - 1),
-                  ),
-              ],
+          // the pages run up to the top of the screen as they run down under the tabs: each draws its own top
+          // (ADR-0119), and the status bar's icons are the theme's
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: statusBarStyle(Theme.of(context).brightness),
+            child: _UnderTheTabs(
+              child: IndexedStack(
+                index: _index.clamp(0, tabs.length - 1),
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    _builtTab(
+                      tabs[i].screen,
+                      i == _index.clamp(0, tabs.length - 1),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-        bottomNavigationBar: MaterialSurface(
-          slot: 'shell',
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          child: NavigationBar(
-            // A word like "Anthologies" is cut off when the bar is crowded (many tabs, a narrow phone, large text):
-            // then only the open tab keeps its label, and the others are the icon alone.
-            labelBehavior:
-                _labelsFit(context, [for (final t in tabs) t.destination.label])
-                ? NavigationDestinationLabelBehavior.alwaysShow
-                : NavigationDestinationLabelBehavior.onlyShowSelected,
-            selectedIndex: _index.clamp(0, tabs.length - 1),
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: [for (final t in tabs) t.destination],
+        // Floats above the page as a rounded card with a shadow, so the tabs read as a layer over the screen and not a strip of it.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Container(
+              key: const ValueKey('floating-tabs'),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
+              ),
+              // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant
+                      .withValues(alpha: 0.6),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: MaterialSurface(
+                  slot: 'shell',
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: Builder(
+                    builder: (context) {
+                      final scale = _labelScale(context, [
+                        for (final t in tabs) t.destination.label,
+                      ], inset: 24);
+                      return MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: scale ?? MediaQuery.textScalerOf(context),
+                        ),
+                        child: NavigationBar(
+                          // Every tab keeps its name, at a smaller size where the reader's large text would cut one
+                          // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
+                          // does the open tab alone keep its label: a word broken in two reads as broken.
+                          labelBehavior: scale != null
+                              ? NavigationDestinationLabelBehavior.alwaysShow
+                              : NavigationDestinationLabelBehavior
+                                    .onlyShowSelected,
+                          selectedIndex: _index.clamp(0, tabs.length - 1),
+                          onDestinationSelected: (i) =>
+                              setState(() => _index = i),
+                          destinations: [for (final t in tabs) t.destination],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -498,10 +598,59 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Whether every tab's label fits on one line in the bar: the widest word, in the bar's own label style and the
-/// phone's text size, has to fit the width of one tab. When one does not, the bar keeps only the open tab's label
-/// (a label that wraps into two lines, or breaks in the middle of a word, looks broken).
-bool _labelsFit(BuildContext context, List<String> labels) {
+/// Fades the page out where it runs under the floating tabs, so no row shows in the margins beside the bar or in the
+/// strip between it and the foot of the screen; the bar is a card over the page, and a line of text peeking out
+/// around it reads as the page leaking. How far the bar reaches is the bottom padding the shell gives its body.
+class _UnderTheTabs extends StatelessWidget {
+  const _UnderTheTabs({required this.child});
+
+  final Widget child;
+
+  /// How far above the bar's top edge the page starts to fade, and how far under it the fade is complete: the same
+  /// measure the top of a page fades by under its bar.
+  static const double _ease = Elevation.edgeEase;
+
+  @override
+  Widget build(BuildContext context) {
+    final foot = MediaQuery.paddingOf(context).bottom;
+    // always the mask, an opaque one where there is no bar to fade under: a page whose tree changed shape when the
+    // keyboard rose (and took the bar's padding with it) would be built anew, and its search box would lose the cursor
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final h = math.max(bounds.height, 1.0);
+        if (foot <= 0) {
+          return const LinearGradient(colors: [Colors.black, Colors.black])
+              .createShader(bounds);
+        }
+        final top = h - foot;
+        double at(double y) => (y / h).clamp(0.0, 1.0);
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [
+            Colors.black,
+            Colors.black,
+            Colors.transparent,
+            Colors.transparent,
+          ],
+          stops: [0, at(top - _ease), at(top + _ease), 1],
+        ).createShader(bounds);
+      },
+      child: child,
+    );
+  }
+}
+
+/// The text size the bar draws its labels at so that every tab's label fits on one line in one tab: the reader's own
+/// size as far as the bar allows (Material holds a bar's labels to 1.3 times), smaller where that cuts the widest
+/// label off, but never smaller than the bar's own size at normal text. Null when even that does not fit: then the
+/// bar keeps only the open tab's label, since a label that wraps into two lines or breaks inside a word looks broken.
+TextScaler? _labelScale(
+  BuildContext context,
+  List<String> labels, {
+  double inset = 0,
+}) {
   final theme = Theme.of(context);
   final style =
       theme.navigationBarTheme.labelTextStyle?.resolve({
@@ -509,76 +658,46 @@ bool _labelsFit(BuildContext context, List<String> labels) {
       }) ??
       theme.textTheme.labelMedium ??
       const TextStyle(fontSize: 11);
-  final scaler = MediaQuery.textScalerOf(context);
+  final size = style.fontSize ?? 11;
+  final reader = MediaQuery.textScalerOf(context).scale(size) / size;
+  final wanted = math.min(reader, _barLabelMostScale);
   final direction = Directionality.of(context);
-  final tab = MediaQuery.sizeOf(context).width / labels.length;
+  // a little room each side, as the bar keeps
+  final room = (MediaQuery.sizeOf(context).width - inset) / labels.length - 12;
   var widest = 0.0;
   for (final l in labels) {
     final p = TextPainter(
       text: TextSpan(text: l, style: style),
       textDirection: direction,
-      textScaler: scaler,
       maxLines: 1,
     )..layout();
     if (p.width > widest) widest = p.width;
     p.dispose();
   }
-  // a little room each side, as the bar keeps
-  return widest + 12 <= tab;
+  if (widest <= 0) return TextScaler.linear(wanted);
+  final fits = room / widest;
+  if (fits >= wanted) return TextScaler.linear(wanted);
+  if (fits >= 1) return TextScaler.linear(fits);
+  return null;
 }
 
-/// The page, with the mini player floating over the foot of it. The page is told the space the player covers (as if
-/// it were a bar of the system's), so a list ends above it and a button sits above it, and the player is drawn on
-/// top so the page shows a little through it.
-class _FloatingPlayer extends StatefulWidget {
-  const _FloatingPlayer({required this.kit, required this.child});
+/// The largest text scale Material's navigation bar draws a label at, however large the reader's text is.
+const _barLabelMostScale = 1.3;
 
-  final ListenKit? kit;
-  final Widget child;
-
-  @override
-  State<_FloatingPlayer> createState() => _FloatingPlayerState();
-}
-
-class _FloatingPlayerState extends State<_FloatingPlayer> {
-  static const double _gap = 8;
-  final _key = GlobalKey();
-  double _height = 0;
-
-  void _measure() {
-    final h = _key.currentContext?.size?.height ?? 0;
-    if (h != _height && mounted) setState(() => _height = h);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final kit = widget.kit;
-    if (kit == null) return widget.child;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    final media = MediaQuery.of(context);
-    final cover = _height == 0 ? 0.0 : _height + _gap * 2;
-    return Stack(
-      children: [
-        MediaQuery(
-          data: media.copyWith(
-            padding: media.padding.copyWith(
-              bottom: media.padding.bottom + cover,
-            ),
-          ),
-          child: widget.child,
-        ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: _gap,
-          child: SizeChangedLayoutNotifier(
-            child: KeyedSubtree(
-              key: _key,
-              child: MiniPlayer(kit: kit),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+/// The pending imports, on the screen where they are looked over.
+Future<void> openImports(
+  BuildContext context,
+  Harness h, {
+  ChecksTab tab = ChecksTab.imports,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute<void>(
+    builder: (_) => ChecksScreen(
+      imports: h.imports,
+      checks: h.checks,
+      library: h.library,
+      picker: h.importPicker,
+      auto: h.auto,
+      initialTab: tab,
+    ),
+  ),
+);

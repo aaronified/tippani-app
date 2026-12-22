@@ -43,6 +43,22 @@ final _qualifier = RegExp(
 
 String _title(String raw) => normalise(raw.replaceAll(_qualifier, ''));
 
+/// The series a source writes after a title: in brackets with a number or a series word, after a colon as a book number
+/// or a series name ending in its number, or as a dash or colon then "Book Two of …". Only a bracket that carries a number
+/// or a series word counts, so a qualifier stays [_qualifier]'s and a real subtitle is left alone.
+final _seriesTag = RegExp(
+  r'\s*[\(\[][^)\]]*(?:\d|\b(?:book|vol|volume|series|saga|trilogy|cycle|chronicles)\b)[^)\]]*[\)\]]\s*$'
+  r'|\s*[:–—-]\s*(?:book|volume|vol|part)\s+\w+\b.*$'
+  r'|\s*:\s*[^:]*\S\s+\d+\s*$',
+  caseSensitive: false,
+);
+
+/// The title with its series tag taken off, or the title itself when it has none.
+String _core(String raw) =>
+    normalise(raw.replaceAll(_qualifier, '').replaceFirst(_seriesTag, ''));
+
+bool _tagged(String raw) => raw.replaceAll(_qualifier, '').contains(_seriesTag);
+
 String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
 
 /// Two normalised titles that are the same or one slip apart. Titles that differ in a number are volumes ("Book 1",
@@ -88,8 +104,18 @@ List<DuplicateGroup> findDuplicates(
 
     void join(int a, int b) => parent[find(a)] = find(b);
 
+    final core = {for (final w in family) w.id: _core(w.title)};
+    final tagged = {for (final w in family) w.id: _tagged(w.title)};
+
     bool near(Work a, Work b) {
       final x = title[a.id]!, y = title[b.id]!;
+      // one source names the series after the title and the other does not: the same book. Two that both name one
+      // are compared as they stand, because "(Book 1)" and "(Book 2)" are different books.
+      if (tagged[a.id] != tagged[b.id] &&
+          core[a.id]!.isNotEmpty &&
+          core[a.id] == core[b.id]) {
+        return true;
+      }
       if ((x.length - y.length).abs() > 2) return false;
       return titlesNear(x, y);
     }

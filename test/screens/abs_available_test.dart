@@ -147,11 +147,44 @@ void main() {
         find.text('Connected through your Tippani server'),
         findsOneWidget,
       );
-      expect(find.text('Open your library'), findsOneWidget);
+      expect(find.text('Browse audiobooks'), findsOneWidget);
       expect(find.text('Listening history'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('abs-open-server-settings')));
       expect(opened, 1);
     });
+
+    testWidgets(
+      'on a Settings page, Audiobookshelf settings is a row of the card, lined up with the rows under it',
+      (t) async {
+        final kit = await makeKit(gateway: true);
+        await show(
+          t,
+          kit,
+          Scaffold(
+            body: AbsEntries(
+              kit: kit,
+              more: const [ListTile(title: Text('Read aloud'))],
+            ),
+          ),
+        );
+        final settings = find.text('Audiobookshelf settings');
+        expect(settings, findsOneWidget);
+        expect(
+          t.getTopLeft(settings).dx,
+          t.getTopLeft(find.text('Browse audiobooks')).dx,
+        );
+        expect(
+          t.getTopLeft(settings).dy,
+          lessThan(t.getTopLeft(find.text('Browse audiobooks')).dy),
+        );
+        expect(
+          find.textContaining('Connected through your Tippani server'),
+          findsOneWidget,
+        );
+        await t.tap(settings);
+        expect(opened, 1);
+      },
+    );
 
     testWidgets(
       'not connected: asks to connect, pointing to the server settings',
@@ -162,7 +195,7 @@ void main() {
           find.byKey(const ValueKey('abs-connect-prompt')),
           findsOneWidget,
         );
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         expect(find.text('Listening history'), findsNothing);
         expect(find.text('Check the server'), findsNothing);
         await t.tap(find.byKey(const ValueKey('abs-open-server-settings')));
@@ -175,17 +208,17 @@ void main() {
       (t) async {
         final kit = await makeKit(gateway: false);
         await show(t, kit, tab(kit));
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         // the settings screen connects the server, then says so
         serverConnected = true;
         await kit.abs.gatewayChanged();
         await t.pumpAndSettle();
-        expect(find.text('Open your library'), findsOneWidget);
+        expect(find.text('Browse audiobooks'), findsOneWidget);
         expect(find.byKey(const ValueKey('abs-connect-prompt')), findsNothing);
         serverConnected = false;
         await kit.abs.gatewayChanged();
         await t.pumpAndSettle();
-        expect(find.text('Open your library'), findsNothing);
+        expect(find.text('Browse audiobooks'), findsNothing);
         expect(
           find.byKey(const ValueKey('abs-connect-prompt')),
           findsOneWidget,
@@ -212,7 +245,24 @@ void main() {
         await show(t, kit, formats());
         expect(find.byTooltip('Audiobook · Connect to listen'), findsOneWidget);
         await t.tap(find.byTooltip('Audiobook · Connect to listen'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
         expect(opened, 1);
+      },
+    );
+
+    testWidgets(
+      'a stale not-connected answer is asked again: the tile does not send a connected reader to settings',
+      (t) async {
+        final kit = await makeKit(gateway: false);
+        await show(t, kit, formats());
+        // the server became connected, and nothing told the app
+        serverConnected = true;
+        await t.tap(find.byTooltip('Audiobook · Connect to listen'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        expect(opened, 0);
+        expect(kit.abs.available, isTrue);
       },
     );
 

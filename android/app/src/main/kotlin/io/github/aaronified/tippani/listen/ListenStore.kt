@@ -71,6 +71,11 @@ data class ListenSettings(
     val disableAutoRewind: Boolean = false,
     val disableFade: Boolean = false,
     val chapterTrack: Boolean = false,
+    /// Android Auto: the buttons in its back and forward slots (back, forward, speed or bookmark), and what its seek bar
+    /// follows ("chapter" or "book").
+    val carBack: String = "back",
+    val carForward: String = "bookmark",
+    val carSeek: String = "chapter",
     /// Downloads wait for an unmetered network.
     val wifiOnly: Boolean = true,
     /// A download that would take all downloads above this many bytes is refused. 0 or less: no ceiling.
@@ -95,6 +100,7 @@ data class ListenSettings(
         .put("jumpBackSeconds", jumpBackSeconds).put("jumpForwardSeconds", jumpForwardSeconds)
         .put("disableAutoRewind", disableAutoRewind).put("disableFade", disableFade)
         .put("chapterTrack", chapterTrack)
+        .put("carBack", carBack).put("carForward", carForward).put("carSeek", carSeek)
         .put("wifiOnly", wifiOnly).put("storageCeilingBytes", storageCeilingBytes)
         .put("deleteAfterFinishing", deleteAfterFinishing).put("widgetMonochrome", widgetMonochrome)
 
@@ -107,6 +113,9 @@ data class ListenSettings(
                 disableAutoRewind = j.optBoolean("disableAutoRewind", d.disableAutoRewind),
                 disableFade = j.optBoolean("disableFade", d.disableFade),
                 chapterTrack = j.optBoolean("chapterTrack", d.chapterTrack),
+                carBack = j.optString("carBack", d.carBack),
+                carForward = j.optString("carForward", d.carForward),
+                carSeek = j.optString("carSeek", d.carSeek),
                 wifiOnly = j.optBoolean("wifiOnly", d.wifiOnly),
                 storageCeilingBytes = j.optLong("storageCeilingBytes", d.storageCeilingBytes),
                 deleteAfterFinishing = j.optBoolean("deleteAfterFinishing", d.deleteAfterFinishing),
@@ -185,6 +194,13 @@ class ListenStore(val kv: KeyValue) {
     var lastBook: LastBook?
         get() = kv.get("lastBook")?.let { runCatching { LastBook.fromJson(JSONObject(it)) }.getOrNull() }
         set(v) = if (v == null) kv.remove("lastBook") else kv.put("lastBook", v.toJson().toString())
+
+    /// True from the moment the reader closes the player until they start a book on purpose (ADR-0081). While it is true
+    /// the last book is still remembered, with its position, for the "Continue listening" tile and for the library, but it is
+    /// not brought back by itself: not when the app opens, and not when Android Auto or a headset asks to resume.
+    var closed: Boolean
+        get() = kv.get("closed") == "1"
+        set(v) = if (v) kv.put("closed", "1") else kv.remove("closed")
 
     /// A stable id for this install, sent to ABS as the device id.
     fun deviceId(): String =

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../people/people_service.dart' show PageLink, parseLinks;
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
+import '../text/soft_breaks.dart';
 
 /// A provider's own mark, bundled with the app and drawn in the surrounding ink (never its brand colour, never
 /// fetched: an address the reader pasted must not make the app phone the site to draw it). [slug] is the mark's
@@ -71,7 +72,7 @@ class LinkChips extends StatelessWidget {
 
   Widget _chip(PageLink l) => ActionChip(
     avatar: LinkMark(l.mark),
-    label: Text(l.label),
+    label: BreakableText(l.label),
     tooltip: l.url,
     onPressed: () =>
         launchUrl(Uri.parse(l.url), mode: LaunchMode.externalApplication),

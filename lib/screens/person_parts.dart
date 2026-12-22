@@ -9,6 +9,9 @@ import '../people/picture.dart';
 import '../theme/danger.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
+import '../widgets/edge_fade_row.dart';
+import 'library_widgets.dart' show MonogramCover;
+import '../theme/elevation.dart';
 
 /// The same name always gets the same colour, so a face with no picture is still recognisable from one visit to the next.
 Color faceColor(String name, {required bool dark}) {
@@ -29,6 +32,10 @@ String initialsOf(String name) {
   if (out.isEmpty) return name.trim().isEmpty ? '?' : name.trim()[0];
   return out.take(2).join().toUpperCase();
 }
+
+/// The largest text scale a person's or character's name is drawn at in [PersonHero], however large the reader's
+/// text is.
+const headingMostScale = 1.3;
 
 /// The popup's head: a large round picture (initials on the name's own colour when there is none) and, beside it, the
 /// name and what follows it, both centred on the picture's height.
@@ -52,7 +59,13 @@ class PersonHero extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final size = MediaQuery.textScalerOf(context).scale(88);
+    // THE HEADING STOPS GROWING AT 1.3 TIMES, as Material holds its large titles and Android's own scaling grows big
+    // type less than small (F-036). At 150% the picture took a third of the row and a long name ran nine lines down
+    // the screen beside it; the name is already the largest text on the page, so growing it further bought no
+    // reading and cost the page. The lines under it keep the reader's full size.
+    final heading = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: headingMostScale);
+    final size = heading.scale(88);
     final fallback = Container(
       width: size,
       height: size,
@@ -63,6 +76,7 @@ class PersonHero extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initialsOf(name),
+        textScaler: heading,
         style: theme.textTheme.headlineSmall?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w700,
@@ -110,6 +124,7 @@ class PersonHero extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  textScaler: heading,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -168,72 +183,78 @@ class WorksRail extends StatelessWidget {
     final scheme = theme.colorScheme;
     final scale = MediaQuery.textScalerOf(context);
     final w = scale.scale(105);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++)
-              Padding(
-                padding: EdgeInsets.only(right: i == tiles.length - 1 ? 0 : 6),
-                child: SizedBox(
-                  width: w,
-                  child: Semantics(
-                    button: true,
-                    selected: i == selected,
-                    child: Material(
-                      color: i == selected
-                          ? Color.alphaBlend(
-                              scheme.primaryContainer.withValues(alpha: 0.45),
-                              scheme.surfaceContainerHigh,
-                            )
-                          : scheme.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          width: 2,
-                          color: i == selected
-                              ? scheme.primary
-                              : Colors.transparent,
+    return EdgeFade(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < tiles.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    right: i == tiles.length - 1 ? 0 : 6,
+                  ),
+                  child: SizedBox(
+                    width: w,
+                    child: Semantics(
+                      button: true,
+                      selected: i == selected,
+                      child: Material(
+                        elevation: Elevation.of(context),
+                        shadowColor: Elevation.shadowOf(context),
+                        color: i == selected
+                            ? Color.alphaBlend(
+                                scheme.primaryContainer.withValues(alpha: 0.45),
+                                scheme.surfaceContainerHigh,
+                              )
+                            : scheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            width: 2,
+                            color: i == selected
+                                ? scheme.primary
+                                : Colors.transparent,
+                          ),
                         ),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => onSelect(i),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _cover(context, tiles[i]),
-                              const SizedBox(height: 4),
-                              Text(
-                                tiles[i].title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                ),
-                              ),
-                              if (tiles[i].line.isNotEmpty)
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => onSelect(i),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _cover(context, tiles[i]),
+                                const SizedBox(height: 4),
                                 Text(
-                                  tiles[i].line,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                  tiles[i].title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
                                   ),
                                 ),
-                            ],
+                                if (tiles[i].line.isNotEmpty)
+                                  Text(
+                                    tiles[i].line,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -259,20 +280,8 @@ class WorksRail extends StatelessWidget {
       width: w,
       height: h,
       radius: 5,
-      fallback: Container(
-        width: w,
-        height: h,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          t.title.isEmpty ? '?' : t.title.characters.first.toUpperCase(),
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ),
+      // the work's own monogram, the same one its shelf and its page draw
+      fallback: MonogramCover.titled(title: t.title, width: w, height: h),
     );
   }
 }
@@ -377,7 +386,6 @@ class _LinksSectionState extends State<LinksSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final label = context.tr('app.person.links');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,13 +427,7 @@ class _LinksSectionState extends State<LinksSection> {
         else if (widget.value.trim().isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              context.tr('app.detail.not_said'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
+            child: NotSaid(style: theme.textTheme.bodyMedium),
           )
         else
           LinkChips(widget.value),

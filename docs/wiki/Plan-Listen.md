@@ -1,7 +1,9 @@
 # Plan: listen, read and bookmark across Audiobookshelf, Grimmory and Jellyfin
 
-**Status:** plan only, nothing built. First written 27 November 2026 at `9e986ca`; revised the same day after source-level checks of Audiobookshelf (ABS), Media3, Whisper, Authelia, Jellyfin and the Tippani server's import contract, an adversarial review, and the owner's answers. Code citations are verified at `90606c9`.
-Mockups: `docs/design/listen-mockups.html` in the repository (the wiki is published flat, so it is named here and not linked).
+**Status (11 December 2026):** the plan as written, partly built. Built since: Audiobookshelf listening with the player, Android Auto, downloads, bookmarks and transcription, and the mirror ([ADR-0036](ADR-0036-Listening-Is-Native-And-The-Audiobookshelf-Sign-In-Lives-In-The-Keystore-Vault.md) to [ADR-0084](ADR-0084-Android-Autos-Folders-Answer-Within-A-Few-Seconds-And-Keep-Loading-Behind.md)); Grimmory sign-in and book-file downloads with saved or failed feedback and a Book files section on Downloads ([ADR-0076](ADR-0076-The-Phone-Sets-Up-The-Servers-Grimmory-In-Settings-Server-With-The-Rating-Scale-And-A-Switch-For-Sending.md), [ADR-0087](ADR-0087-A-Books-File-Types-Are-Tiles-On-Its-Page-And-A-Tile-Downloads-The-File-From-Grimmory.md)); and a built-in ebook reader ([ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md)). Not built: Jellyfin. The checklist under Tasks was not kept up and is not a record of what is built. Where "Reading books: Readest parity" says the Readest fork of foliate-js is not used, ADR-0089 vendors it (MIT) instead.
+
+**Original status:** plan only, nothing built. First written 27 November 2026 at `9e986ca`; revised the same day after source-level checks of Audiobookshelf (ABS), Media3, Whisper, Authelia, Jellyfin and the Tippani server's import contract, an adversarial review, and the owner's answers. Code citations are verified at `90606c9`.
+Mockups: removed once the screens were built; the screens themselves are the reference.
 
 **Build order (28 November).** Audiobookshelf only, in full: sign-in, the player, Android Auto, offline audio, bookmarks with transcription, home-screen widgets and the mirror into the library. Grimmory, reading and Jellyfin come later and keep their sections as written. The first slice, the Dart ABS client and its fake server, is built (PR 106).
 
@@ -259,6 +261,8 @@ The app learns the methods from `GET /status` (`authMethods`, `serverVersion`). 
 The owner's ruling: "copy what Audiobookshelf already does, including the play screens", plus a bookmark button and a chapter-wise seek bar in Android Auto. The structure, labels and rules below are read from the official app's source. Styling follows this app's Material You and Tabler rules ([ADR-0005](ADR-0005-Material-You-Only.md)), so it is the same screens in this app's own look. Where the official app has no feature, none is invented.
 
 **Full-screen player, top to bottom** (`components/app/AudioPlayer.vue`):
+
+This app departs from it in the title line, where Close lives and how the jump amounts are written: [ADR-0124](ADR-0124-The-Player-Names-The-Book-And-Closes-From-Its-Own-Row-And-An-Amount-Of-Time-Is-Written-One-Way.md).
 
 | Element | Behaviour |
 |---|---|
@@ -682,7 +686,7 @@ New ADRs at build time (numbers taken then, after the last in `ADR-Index.md`; 00
 | # | Question | Recommended | Cost of the other |
 |---|---|---|---|
 | L-1 | **Legal:** Readest is AGPL-3.0. The plan copies features and writes the code fresh. If you want Readest's actual code or its foliate-js fork, that needs a legal decision | Copy features only, use stock foliate-js | Reusing code attaches AGPL section 13 to those parts |
-| D-K | Readest's KOReader sync, Readwise, Hardcover, Notion and Obsidian pushes: build any? | None now; add on request | Each is a separate integration with its own keys |
+| D-K | Readest's KOReader sync, Readwise, Hardcover, Notion and Obsidian pushes: build any? | None now; add on request. **KOReader sync was asked for and built on 12 December 2026 ([ADR-0089](ADR-0089-The-App-Has-Its-Own-Ebook-Reader-And-A-Highlight-Is-A-Quote.md)); the others were not.** | Each is a separate integration with its own keys |
 | D-R | Translation: DeepL and Azure with your own keys, plus a custom OpenAI-compatible endpoint; the unofficial Google and Yandex routes are not used | As written | The unofficial routes can stop working or breach terms |
 | D-V | Text to speech: system engine only, or also a custom OpenAI-compatible voice with your key | System engine, custom optional | Edge TTS (unofficial) is not used |
 | D-J | Which Watch button is the default for a Jellyfin title: browser or the Jellyfin app | Browser, with the app as the second button | The app opens on its home screen |
@@ -692,3 +696,5 @@ New ADRs at build time (numbers taken then, after the last in `ADR-Index.md`; 00
 | D-W | Is a 90 s + 30 s default window the context you meant | Yes | Too much or too little text per bookmark |
 
 See also: [Plan](Plan.md) · [Developing](Developing.md) · [Releasing](Releasing.md) · [ADR index](ADR-Index.md)
+
+> **Changed by [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md).** A bookmark is no longer queued in Pending imports as a one-quote file: the tuning screen adds it to the work's annotations on the phone, the work page lists clips not yet added, and a quote made from a clip can be tuned again from its menu. Where this plan says the bookmark goes to the imports queue, read it as the annotations.

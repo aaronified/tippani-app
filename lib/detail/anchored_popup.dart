@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/elevation.dart';
+
 /// A panel that floats beside [anchor] and over whatever is open, the way a menu does, instead of taking over the
 /// screen. A tap outside it, or Escape, closes it. It opens below the anchor when there is room there and above it when
 /// there is not, and it never leaves the screen.
@@ -67,7 +69,8 @@ class _Anchored extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxH),
             child: Material(
-              elevation: 6,
+              elevation: Elevation.of(context, Lift.overlay),
+              shadowColor: Elevation.shadowOf(context),
               color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,

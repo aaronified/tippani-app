@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'api/api_client.dart';
 import 'api/capabilities.dart';
 import 'api/offline_cache.dart';
+import 'api/server_standing.dart';
 import 'harness/app_log.dart';
 import 'pairing/devices.dart';
 import 'pairing/pairing_service.dart';
@@ -76,6 +77,19 @@ class AppController extends ChangeNotifier {
 
   /// The last answer for the stored server, or null before the first ask.
   ServerCheck? get check => _check;
+
+  /// Where this phone stands with its server, in the one place every screen asks (ADR-0123): not paired, connected,
+  /// too old on either side, lacking something the app offers, or the link lost. Read when drawn; it listens to this
+  /// controller and to [offline]'s `link` and `servedFrom`.
+  ServerStatus get status => serverStatusOf(
+    hasServer: serverUrl != null,
+    checking: _checking,
+    capabilities: _check?.capabilities,
+    asked: _check != null,
+    link: offline.link.value,
+    showingCopy: offline.servedFrom.value != null,
+    paired: paired,
+  );
 
   /// Whether this phone holds a device token for the stored server.
   bool get paired => _token != null && _token!.isNotEmpty;
@@ -261,9 +275,27 @@ class AppController extends ChangeNotifier {
     }
     _checking = true;
     notifyListeners();
-    _check = await probe(url);
+    final check = await probe(url);
+    _check = check;
+    // the question is asked without the device token, so it goes through no paired client: what it learnt of the link
+    // is told here. An answer proves the server can be reached, not that its reads work, so it clears only "cannot
+    // be reached" (ADR-0122).
+    final failure = check.failure;
+    if (failure == ApiFailure.network || failure == ApiFailure.timeout) {
+      offline.noteLink(ServerLink.unreachable);
+    } else if (check.capabilities != null &&
+        offline.link.value == ServerLink.unreachable) {
+      offline.noteLink(ServerLink.answering);
+    }
     _checking = false;
     notifyListeners();
+  }
+
+  /// The reader's Try again after a failure: what the server is, then who this phone is to it, so the answer is
+  /// about the paired account's reads and not only the open door (ADR-0122).
+  Future<void> retry() async {
+    await refresh();
+    await loadAccount();
   }
 
   /// Asks [serverUrl] what it is without remembering it, for the connect screen to show before it keeps

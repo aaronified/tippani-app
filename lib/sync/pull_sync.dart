@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
@@ -5,6 +7,7 @@ import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/kind_fields.dart';
 import '../library/models.dart';
+import '../library/work_rating.dart';
 import '../listen/portion/quote_audio.dart';
 import '../listen/portion/quote_audio_waiting.dart';
 import 'board_sync.dart';
@@ -300,7 +303,13 @@ class _Tally {
 /// (`synced_hash`), not from timestamps: the server does not give a work's `updated_at` at all.
 /// Deletes travel both ways ([ADR-0017](docs/wiki/ADR-0017-Deletes-Travel-Both-Ways-With-A-Wipe-Guard.md)).
 class PullSync {
-  PullSync(this._store, this._controller, {this._log, this._waiting});
+  PullSync(
+    this._store,
+    this._controller, {
+    this._log,
+    this._waiting,
+    this._ratingWaiting,
+  });
 
   final LibraryStore _store;
   final AppController _controller;
@@ -308,6 +317,11 @@ class PullSync {
 
   /// Bookmark quotes whose audio time is waiting for the reader to approve them (ADR-0057); null where there are none.
   final QuoteAudioWaiting? _waiting;
+
+  /// Whether a change of the reader's to the ratings of the work with this server id has not reached the server yet. The
+  /// server's own ratings are not taken for such a work, or the sync would undo the reader's change before it is sent
+  /// (ADR-0075). Null where nothing waits.
+  final bool Function(int serverId)? _ratingWaiting;
 
   /// Told the pictures the server gives the characters named on quotes (name to file), so a quote's chip can show a
   /// face before its work has been opened. Set by whoever keeps the people.
@@ -1159,8 +1173,10 @@ class PullSync {
     };
   }
 
-  /// Keeps the shelf status and progress, and the genres, the server holds for a work (read-only here), so the
-  /// library can show, group and filter by them without opening each work. Changes nothing that syncs.
+  /// Keeps the shelf status and progress, the genres, the ratings and the file types the server holds for a work
+  /// (read-only here), so the library can show, group and filter by them without opening each work. The reader's own
+  /// ratings are the server's too, except for a work whose change of them is still waiting to be sent. Changes nothing
+  /// that syncs.
   Future<void> _keepShelf(Work w, Map row) async {
     final status = row['status'] is String ? (row['status'] as String) : '';
     final progress = row['progress'] is int
@@ -1184,21 +1200,48 @@ class PullSync {
           for (var i = 0; i < genres.length; i++)
             genres[i] == w.details.genres[i],
         ].every((b) => b);
-    if (w.details.status == status &&
+    final shelf = ServerShelf.read(row);
+    final sid = w.serverId;
+    final waiting = sid != null && (_ratingWaiting?.call(sid) ?? false);
+    final taken = w.details.withShelf(shelf, takeOwn: !waiting);
+    // The series and the ISBN a book row carries (ADR-0085): the series, with its place, is what stacks the library, and
+    // it used to come only when the work's page was opened. What the server leaves empty is not taken, so a series the
+    // phone holds is never blanked by a row that has none; the ISBN only fills a blank.
+    final rowSeries = joinSeries(
+      row['series'] is String ? (row['series'] as String) : '',
+      row['series_index'],
+    );
+    final series = rowSeries.isEmpty ? w.details.series : rowSeries;
+    final rowIsbn = row['isbn'] is String ? (row['isbn'] as String).trim() : '';
+    final isbn = w.details.isbn.isEmpty ? rowIsbn : w.details.isbn;
+    // Where Grimmory holds a nearest form (ADR-0117): read-only, and a row that does not say leaves what is held.
+    final limited = GrimmoryLimit.readAll(row['grimmory_limited']);
+    final sameLimited =
+        limited == null || listEquals(limited, w.details.grimmoryLimited ?? []);
+    if (sameLimited &&
+        w.details.status == status &&
         w.details.progress == progress &&
         w.details.audioStatus == audioStatus &&
         w.details.audioProgress == audioProgress &&
-        sameGenres) {
+        sameGenres &&
+        series == w.details.series &&
+        isbn == w.details.isbn &&
+        taken.sameShelf(w.details)) {
       return;
     }
     await _store.setWorkDetails(
       w.id,
-      w.details.copyWith(
+      taken.copyWith(
         status: status,
         progress: progress,
         audioStatus: audioStatus,
         audioProgress: audioProgress,
         genres: genres,
+        series: series,
+        isbn: isbn,
+        grimmoryLimited: limited ?? w.details.grimmoryLimited,
+        // `taken` already holds the phone's own ratings where one waits, so the store may take the record as it is
+        ratingsFromServer: shelf.ratingsKnown,
       ),
     );
   }
@@ -1220,6 +1263,7 @@ class PullSync {
           : workKindOf(kind),
       creator: sf['creator']! as String,
       year: sf['year'] as int?,
+      yearCirca: sf['circa'] == true,
       language: old?.language ?? '',
     );
   }
@@ -1244,10 +1288,12 @@ class PullSync {
       if (realm == Realm.screen) ...{
         'director': w.creator,
         'release_year': w.year ?? 0,
+        'release_circa': w.year != null && w.yearCirca,
         'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
       } else ...{
         'author': w.creator,
         'published_year': w.year ?? 0,
+        'published_circa': w.year != null && w.yearCirca,
       },
     };
     await c.putJson(path, body);
@@ -1582,8 +1628,8 @@ class PullSync {
     return true;
   }
 
-  static final _labels = {
-    'text': 'Words',
+  static Map<String, String> get _labels => {
+    'text': tx('app.pull_sync.words'),
     'translation': tx('common.field.translation.label'),
     'language': tx('common.field.language.label'),
     'speaker': tx('common.field.speaker.label'),
@@ -1620,7 +1666,7 @@ class PullSync {
     try {
       if (c.isWork) {
         final w = await _store.work(c.localId);
-        if (w == null) return 'That work is no longer on this phone.';
+        if (w == null) return tx('app.pull_sync.work_gone');
         if (side == ConflictSide.server) {
           await _applyWork(w, c.serverFields, fingerprint(c.serverFields));
           return null;
@@ -1631,7 +1677,7 @@ class PullSync {
         return null;
       }
       final q = await _store.quote(c.localId);
-      if (q == null) return 'That quote is no longer on this phone.';
+      if (q == null) return tx('app.pull_sync.quote_gone');
       if (side == ConflictSide.server) {
         await _applyQuote(
           q,
@@ -1653,7 +1699,9 @@ class PullSync {
 
   static String _why(_Put p) {
     if (p.gone) return tx('app.pull_sync.the_server_no_longer_has_it');
-    if (p.reason != null) return 'The server refused it: ${p.reason}.';
+    if (p.reason != null) {
+      return tx('app.pull_sync.refused_it', {'reason': p.reason});
+    }
     return switch (p.stopped) {
       ApiFailure.network || ApiFailure.timeout => tx(
         'app.admin_service.the_server_could_not_be_reached',
