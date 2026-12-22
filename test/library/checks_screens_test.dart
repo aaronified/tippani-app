@@ -975,6 +975,35 @@ void main() {
       expect(checks.locatorsAccepted.single.$2.single.proposed, '00:41:10');
     });
 
+    testWidgets('a book\'s proposed place is a location', (tester) async {
+      final checks = FakeChecks()
+        ..located = [
+          const LocatorProposal(
+            kind: 'annotation',
+            id: 4,
+            quote: 'I went to the woods.',
+            workId: 2,
+            workTitle: 'Walden',
+            season: 0,
+            episode: 0,
+            current: '',
+            currentEnd: '',
+            proposed: '12',
+            proposedEnd: '',
+            evidence: 'I went to the woods.',
+            bucket: 'exact',
+            currentChapter: '',
+            proposedChapter: '',
+          ),
+        ];
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Times and places'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this location'));
+      await tester.pumpAndSettle();
+      expect(checks.locatorsAccepted.single.$2.single.proposed, '12');
+    });
+
     testWidgets('a near match shows what the file said', (tester) async {
       final checks = FakeChecks()..located = [_locator(bucket: 'review')];
       await _open(tester, checks: checks, imports: FakeImports());

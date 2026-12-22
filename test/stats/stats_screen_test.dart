@@ -8,6 +8,7 @@ import 'package:tippani/screens/stats_screen.dart';
 import 'package:tippani/tools/server_tools.dart';
 
 import '../support/memory_library.dart';
+import '../support/text_ink.dart';
 
 class _Picker implements BackupPicker {
   @override
@@ -255,6 +256,36 @@ void main() {
       expect(find.text('$title (999)'), findsOneWidget);
     },
   );
+
+  testWidgets('a long tag among the top tags breaks at its separators', (
+    tester,
+  ) async {
+    const name = 'reading.list_for_winter@home.shelf_of.unread_books';
+    tester.view.physicalSize = const Size(400, 6000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final payload = _payload()
+      ..['top_tags'] = [
+        {'name': name, 'count': 3},
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatsScreen(tools: _Tools(LibraryStats.fromJson(payload))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lines = drawnLines(tester, find.text('#$name'));
+    expect(lines.length, greaterThan(1));
+    expect(lines.join(), '#$name');
+    for (var i = 0; i < lines.length - 1; i++) {
+      expect(
+        '/._-'.contains(lines[i].characters.last) ||
+            '@#'.contains(lines[i + 1].characters.first),
+        isTrue,
+        reason: 'line ${i + 1} of $lines breaks inside a word',
+      );
+    }
+  });
 
   testWidgets('switching the breakdown kind shows its rows', (tester) async {
     tester.view.physicalSize = const Size(800, 6000);

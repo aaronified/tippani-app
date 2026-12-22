@@ -25,7 +25,7 @@
 
 - Free-text locations ("p. 157", "1000", "00:42:17") print as the reader typed them: they are the reader's words, not a time the app
   formats.
-- The Checks proposal string ("Use this time" beside "Use this place") is the server's.
+- The Checks proposal buttons take the server's two strings, "Use this time" and "Use this location", as the web app does.
 - A portion's length keeps a clock reading from two minutes up, because a portion is tuned to the second and "3 min" would hide that.
 
 ## Costs

@@ -1259,9 +1259,7 @@ class _LocatorsTabState extends State<LocatorsTab>
                                   _answer([p], accept: true, bucket: bucket),
                               child: Text(
                                 p.isBook
-                                    ? context.tr(
-                                        'app.checks_tabs.use_this_place',
-                                      )
+                                    ? context.tr('locators.accept.tip.place')
                                     : context.tr('locators.accept.tip'),
                               ),
                             ),

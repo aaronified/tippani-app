@@ -7,6 +7,7 @@ import '../library/cover_cache.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../people/people_directory.dart';
+import '../text/soft_breaks.dart';
 import '../tools/server_tools.dart';
 import 'filtered_quotes_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
@@ -95,7 +96,7 @@ class _StatsScreenState extends State<StatsScreen> {
     // what the row is there to show.
     Widget row(String label, Object value) => ListTile(
       dense: true,
-      title: Text(label),
+      title: BreakableText(label),
       trailing: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * 0.55,

@@ -940,7 +940,6 @@ const Map<String, String> englishTokens = {
   'app.checks_tabs.this_needs_your_server': 'This needs your server.',
   'app.checks_tabs.to_look_at_open': 'To look at ({open})',
   'app.checks_tabs.use_the_file_s': 'Use the file’s',
-  'app.checks_tabs.use_this_place': 'Use this place',
   'app.checks_tabs.where_a_quote_differs_from_the': 'Where a quote differs from the file attached to its work, the file’s version is offered here.',
   'app.checks_tabs.work_title_differing_of_total_quotes': '{work_title}: {differing} of {total} quotes differ',
   'app.checks_tabs.worth_a_look_n': 'Worth a look ({n})',

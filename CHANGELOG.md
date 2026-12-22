@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Checks says location like the web app: the button on a book's proposed place reads Use this location.
+- Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
+
 ## [0.27.1] - 2026-12-21
 
 ### Changed
