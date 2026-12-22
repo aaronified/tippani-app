@@ -507,11 +507,12 @@ class Rig {
     if (as != null) screen = as;
     // Dark shows each screen once per scenario, plus the pictures every variant takes, to keep the gallery reviewable.
     if (variant == vDark && !matrix && !_darkScreens.add(screen)) return;
-    for (var i = 0; i < 4; i++) {
+    final slow = Platform.environment.containsKey('TIPPANI_REVIEW_SLOW');
+    for (var i = 0; i < (slow ? 20 : 4); i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
-      await t.pump(const Duration(milliseconds: 50));
+      await t.pump(Duration(milliseconds: slow ? 200 : 50));
     }
     // the ink the app last asked for, as Android would draw it; the theme's when it never asked
     final asked = SystemChrome.latestStyle?.statusBarIconBrightness;
