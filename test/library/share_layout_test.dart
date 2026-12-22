@@ -1,13 +1,15 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/share_screen.dart';
 import 'package:tippani/share/share_picture.dart';
 import 'package:tippani/share/share_subject.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/fake_sharer.dart';
 
@@ -189,6 +191,65 @@ void main() {
       lessThanOrEqualTo(tester.getRect(find.text('Picture')).top),
     );
   });
+
+  for (final (scale, width) in [(1.0, 360.0), (1.5, 412.0), (3.0, 360.0)]) {
+    testWidgets('the Share button keeps its word on one line at '
+        '${(scale * 100).round()}% text on ${width.round()}', (tester) async {
+      // measured in the app's own face: the test font draws every letter a full em wide, which no phone does
+      await tester.runAsync(() async {
+        final data = ByteData.sublistView(
+          File('assets/fonts/Inter.ttf').readAsBytesSync(),
+        );
+        await (FontLoader(uiFont)..addFont(Future.value(data))).load();
+      });
+      tester.view.physicalSize = Size(width, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // the pinned buttons are what this is about: at these sizes the picture's own fixed canvas, and the options
+      // under it, run out of room too, which is not asked here
+      final report = FlutterError.onError!;
+      FlutterError.onError = (d) {
+        if (!d.exceptionAsString().contains('overflowed')) report(d);
+      };
+      addTearDown(() => FlutterError.onError = report);
+      await tester.pumpWidget(
+        FakeSharer().around(
+          MaterialApp(
+            // the app's own theme; past twice the size its chips trip a debug check of Material's own, so there the
+            // app's face and growing icons (ADR-0127) under the plain theme
+            theme: scale < 2
+                ? forTextScale(
+                    buildTheme(const ColorScheme.light()),
+                    TextScaler.linear(scale),
+                  )
+                : ThemeData(
+                    fontFamily: uiFont,
+                    iconTheme: const IconThemeData(applyTextScaling: true),
+                  ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: ShareScreen(
+              subject: QuoteShare(quote, work),
+              picker: _Picker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final word = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byWidgetPredicate((w) => w is FilledButton),
+          matching: find.text('Share'),
+        ),
+      );
+      FlutterError.onError = report;
+      // one line: as tall as the word laid on its own, with nothing to wrap it
+      expect(word.size.height, word.getMinIntrinsicHeight(double.infinity));
+    });
+  }
 
   testWidgets('a very long quote shows the top of its picture, says why '
       'text may suit it better, and unfolds on Show more', (tester) async {

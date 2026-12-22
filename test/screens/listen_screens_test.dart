@@ -10,12 +10,14 @@ import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
+import 'package:tippani/screens/listen/abs_cover.dart';
 import 'package:tippani/screens/listen/continue_row.dart';
 import 'package:tippani/screens/listen/floating_player.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/empty_state.dart';
 import '../support/fake_abs.dart';
@@ -588,6 +590,83 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  // LARGE TEXT on a phone's width, under the app's own theme, whose icons grow with the words (issue #318)
+  group('at large text on a phone', () {
+    Future<void> phone(
+      WidgetTester t,
+      Widget home,
+      double scale, {
+      double width = 412,
+    }) async {
+      t.view.physicalSize = Size(width, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: MaterialApp(
+            theme: buildTheme(const ColorScheme.light()),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: home,
+          ),
+        ),
+      );
+      addTearDown(() => t.pumpWidget(const SizedBox()));
+    }
+
+    for (final (scale, width) in [(1.5, 412.0), (2.0, 360.0)]) {
+      testWidgets('the mini player\'s buttons grow without colliding, at '
+          '${(scale * 100).round()}% on ${width.round()}', (t) async {
+        await phone(
+          t,
+          Scaffold(body: MiniPlayer(kit: kit)),
+          scale,
+          width: width,
+        );
+        await loaded(t);
+        expect(t.takeException(), isNull);
+        Rect of(String tip) => t.getRect(
+          find.descendant(
+            of: find.byTooltip(tip),
+            matching: find.byType(JumpIcon),
+          ),
+        );
+        final play = t.getRect(find.byKey(const ValueKey('mini-play')));
+        expect(of('Jump back').right, lessThanOrEqualTo(play.left));
+        expect(of('Jump forward').left, greaterThanOrEqualTo(play.right));
+        // the glyph is drawn inside its own ring's box, which grew with it
+        final glyph = t.getRect(
+          find.descendant(
+            of: find.byTooltip('Jump back'),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(of('Jump back').width, closeTo(32 * scale, 0.5));
+        expect(
+          of('Jump back').inflate(0.5).contains(glyph.bottomRight),
+          isTrue,
+        );
+        // and the title keeps room to be read
+        expect(
+          t.getSize(find.text('Yuval Noah Harari')).width,
+          greaterThan(120),
+        );
+      });
+    }
+
+    testWidgets('a Continue listening tile widens with its title', (t) async {
+      await phone(t, Scaffold(body: ContinueListeningRow(kit: kit)), 1.5);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(t.getSize(find.byType(AbsCover)).width, 144);
+      expect(t.getSize(find.text('Sapiens')).height, lessThan(36));
     });
   });
 
