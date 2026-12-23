@@ -10,8 +10,14 @@ Source of truth: this wiki page.
 
 1. **The mini player is one of the app's bars.** It has the tab bar's material, edge, shadow and side margins (`FloatingControl`), the
    app's type, and the cover's colour as a faint glow. It had its own plum glass and a typewriter face.
-2. **The close button is inside the card,** beside the slider. ADR-0081 put a small round × across the card's top edge. It still has its
-   label for a screen reader and the same press area of at least 44 by 40 dp.
+2. **The mini player has no close button; a sideways swipe closes it.** The owner: "close can be a swipe gesture instead of a button.
+   when stopped / paused, swipe will dismiss the player. when playing, swipe will initiate a jiggle (normal behaviour that you can copy
+   from music player etc) and not dismiss (no toast needed)." Paused, stopped or at an error, a swipe either way carries the card off and
+   closes the player as ADR-0081's button did; a short, slow drag springs back. While it plays or buffers, the card gives a little under
+   the finger, shakes back into place and nothing is closed. A screen reader is offered "Close the player" as an action on the card,
+   only when the book is not playing. The full player keeps its own close button. A button inside the card was tried first: beside the
+   slider it left the bar 50 dp short on one side, and the card looked to lean left. The times and the bar now run the card's full width,
+   and the cover, the bar's two ends and the last button's ring are each seen 16 dp in from the card's edge.
 3. **The page still ends above the player** (ADR-0081, point 6), and its last 16 dp fade there, so a row being scrolled past is not cut
    in a hard line. Passing content behind the player, as it passes behind the tab bar, was not taken: the owner asked for the content to
    scroll till above it.
@@ -30,6 +36,7 @@ Source of truth: this wiki page.
    or "End of chapter".
 7. **Every player sheet's title starts at the same edge,** and the settings sheet has one.
 
-**What it costs.** Where the room for an error is kept, the cover is a little smaller than it could be when nothing is wrong. On a
+**What it costs.** Nothing on the screen says the mini player can be swiped away, and a book that is playing has to be paused first.
+Where the room for an error is kept, the cover is a little smaller than it could be when nothing is wrong. On a
 small phone at large text an error shrinks the cover or takes its place. Lying down at twice the text size, the title and the chapter
 are out of sight until the side is dragged.

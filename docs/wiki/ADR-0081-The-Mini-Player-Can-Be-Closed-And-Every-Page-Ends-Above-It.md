@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built. **Not verified on a phone** (see the last paragraph). The owner, 10 December 2026: "Two things to add in the app. 1. A way to close the mini player. 2. The app content should scroll till above the mini player when it is active." Point 1 is refined by [ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md): the button is inside the card.
+- **Status:** Accepted and built. **Not verified on a phone** (see the last paragraph). The owner, 10 December 2026: "Two things to add in the app. 1. A way to close the mini player. 2. The app content should scroll till above the mini player when it is active." Point 1 is superseded by [ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md): there is no button, and a sideways swipe closes a player that is not playing.
 
 **What was decided.**
 

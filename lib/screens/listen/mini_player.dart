@@ -10,13 +10,14 @@ import 'abs_look.dart';
 import 'cover_color.dart';
 import 'listen_format.dart';
 import 'player_screen.dart';
+import 'swipe_away.dart';
 import '../../theme/icon_sizes.dart';
 import '../../theme/material_surface.dart';
 
 /// The bar above the tabs while a book is loaded, in the tab bar's own material and type (ADR-0130): the cover, the
 /// title ("title | chapter", scrolling when it is long) and the author, the jump buttons and the play button (in the
-/// cover's colour), and under them the times, a thin bar and the close button. The poster's colours glow faintly in
-/// it. A tap anywhere else opens the full player.
+/// cover's colour), and under them the times and a thin bar across the whole card. The poster's colours glow faintly in
+/// it. A tap anywhere else opens the full player, and a sideways swipe closes a book that is not playing.
 class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, required this.kit});
 
@@ -27,6 +28,12 @@ class MiniPlayer extends StatefulWidget {
 }
 
 class _MiniPlayerState extends State<MiniPlayer> {
+  /// The card's margin, measured to what is seen: the cover's edge, the ends of the bar, the last button's ring.
+  static const double _inset = 16;
+
+  /// The air the forward jump's ring has to the right of it in its glyph's square, as a share: it reaches 21 of 24.
+  static const double _ringAir = 3 / 24;
+
   CoverColor _cover = CoverColor.fallback;
   PosterTint _tint = PosterTint.fallback;
   String _coverFor = '';
@@ -117,13 +124,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final ring = scaler.scale(IconSizes.feature);
         final disc = ring + 12;
         final slot = Size(ring + 10, math.max(48, ring));
-        // the close button's box: as wide as a jump button, so it stands under the one at the end, and no wider than
-        // its glyph needs at large text, which the bar beside it pays for
-        final closeGlyph = scaler.scale(IconSizes.dense);
-        final closeBox = Size(
-          math.max(44, closeGlyph + 8),
-          math.max(40, closeGlyph + 8),
-        );
         Widget jump(Widget icon, String tip, VoidCallback onTap) => Tooltip(
           message: tip,
           child: GestureDetector(
@@ -207,32 +207,45 @@ class _MiniPlayerState extends State<MiniPlayer> {
             final below =
                 ring > IconSizes.feature * 1.15 && room < scaler.scale(150);
             if (!below) {
-              return Row(
-                children: [
-                  cover,
-                  const SizedBox(width: 12),
-                  Expanded(child: names),
-                  const SizedBox(width: 8),
-                  ...transport,
-                ],
-              );
-            }
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+              return Padding(
+                // the forward jump ends the line: its ring is seen as far in as the cover is
+                padding: EdgeInsets.only(
+                  left: _inset,
+                  right: math.max(
+                    0,
+                    _inset - (slot.width - ring) / 2 - ring * _ringAir,
+                  ),
+                ),
+                child: Row(
                   children: [
                     cover,
                     const SizedBox(width: 12),
                     Expanded(child: names),
+                    const SizedBox(width: 8),
+                    ...transport,
                   ],
                 ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(spacing: 16, children: transport),
-                ),
-              ],
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _inset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      cover,
+                      const SizedBox(width: 12),
+                      Expanded(child: names),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(spacing: 16, children: transport),
+                  ),
+                ],
+              ),
             );
           },
         );
@@ -243,32 +256,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
             child: Text(text, maxLines: 1, style: time),
           ),
         );
-        final close = Semantics(
-          // a node of its own: inside the card it would be read as part of the card's own press
-          container: true,
-          button: true,
-          label: context.tr('app.listen.close_player'),
-          excludeSemantics: true,
-          child: Tooltip(
-            message: context.tr('app.listen.close_player'),
-            child: GestureDetector(
-              key: const ValueKey('mini-close'),
-              behavior: HitTestBehavior.opaque,
-              onTap: kit.player.close,
-              child: SizedBox.fromSize(
-                size: closeBox,
-                child: Center(
-                  child: Icon(
-                    Ti.x,
-                    size: IconSizes.dense,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        return GestureDetector(
+        final card = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => openPlayer(context, kit),
           // the same surface, hairline and shadow as the tabs under it
@@ -278,46 +266,40 @@ class _MiniPlayerState extends State<MiniPlayer> {
               children: [
                 Positioned.fill(child: _glows(light)),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  // one block: a row (cover, title and author, the three buttons) on one middle line, then the times and
-                  // the bar with the close button at their end, with nothing fixed to a corner
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  // one block: a line (cover, title and author, the buttons) on one middle, then the times and the bar
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       top,
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: _inset),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              spacing: 8,
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  spacing: 8,
-                                  children: [
-                                    clockText(clock(elapsed)),
-                                    clockText(remainingClock(remaining)),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                AbsBar(
-                                  played: length <= 0
-                                      ? 0
-                                      : (inBar / length).clamp(0.0, 1.0),
-                                  ready: local ? 1 : 0,
-                                  cursor: scheme.primary,
-                                  track: ink.withValues(alpha: 0.16),
-                                  readyColor: ink.withValues(alpha: 0.28),
-                                ),
+                                clockText(clock(elapsed)),
+                                clockText(remainingClock(remaining)),
                               ],
                             ),
-                          ),
-                          close,
-                        ],
+                            const SizedBox(height: 4),
+                            AbsBar(
+                              played: length <= 0
+                                  ? 0
+                                  : (inBar / length).clamp(0.0, 1.0),
+                              ready: local ? 1 : 0,
+                              cursor: scheme.primary,
+                              track: ink.withValues(alpha: 0.16),
+                              readyColor: ink.withValues(alpha: 0.28),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -325,6 +307,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
               ],
             ),
           ),
+        );
+        return SwipeAway(
+          held: s.playing || s.buffering,
+          label: context.tr('app.listen.close_player'),
+          onGone: kit.player.close,
+          child: card,
         );
       },
     );

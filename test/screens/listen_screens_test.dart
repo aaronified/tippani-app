@@ -1064,8 +1064,8 @@ void main() {
       }
     });
 
-    testWidgets('the mini player is the tab bar\'s surface, with its close '
-        'button inside it and its times in the app\'s type', (t) async {
+    testWidgets('the mini player is the tab bar\'s surface, with no close '
+        'button and its times in the app\'s type', (t) async {
       await phone(
         t,
         Scaffold(body: MiniPlayer(kit: kit)),
@@ -1078,12 +1078,51 @@ void main() {
       );
       expect(card, findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
-      final outer = t.getRect(card);
-      final close = t.getRect(find.byKey(const ValueKey('mini-close')));
-      expect(outer.intersect(close), close);
-      expect(outer, t.getRect(find.byType(MiniPlayer)));
+      expect(t.getRect(card), t.getRect(find.byType(MiniPlayer)));
+      expect(find.byTooltip('Close the player'), findsNothing);
       expect(t.widget<Text>(find.text('0:30')).style!.fontFamily, uiFont);
     });
+
+    for (final width in [360.0, 412.0]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('the mini player keeps one margin on both sides, at '
+            '${(scale * 100).round()}% and ${width.round()} wide', (t) async {
+          await phone(
+            t,
+            Scaffold(body: MiniPlayer(kit: kit)),
+            size: Size(width, 860),
+            scale: scale,
+          );
+          await loaded(t);
+          expect(t.takeException(), isNull);
+          final card = t.getRect(find.byType(FloatingControl));
+          final cover = t.getRect(find.byKey(const ValueKey('mini-cover')));
+          final bar = t.getRect(find.byType(AbsBar));
+          final margin = cover.left - card.left;
+          expect(bar.left - card.left, closeTo(margin, 0.5));
+          expect(card.right - bar.right, closeTo(margin, 0.5));
+          final ring = t.getRect(
+            find.descendant(
+              of: find.byTooltip('Jump forward'),
+              matching: find.byType(Icon),
+            ),
+          );
+          if (ring.top > cover.bottom) {
+            // the buttons have a line of their own, in the middle of the card
+            expect(
+              t.getCenter(find.byKey(const ValueKey('mini-play'))).dx,
+              closeTo(card.center.dx, 0.5),
+            );
+          } else {
+            // the ring reaches 21 of its square's 24: what is seen of it is as far in as the cover
+            expect(
+              card.right - ring.right + ring.width * 3 / 24,
+              closeTo(margin, 0.5),
+            );
+          }
+        });
+      }
+    }
 
     testWidgets('a row passing the end of the page above the player fades '
         'out there', (t) async {
@@ -1135,11 +1174,11 @@ void main() {
         ),
       );
       await t.enterText(find.byType(TextField), 'whale');
-      await loaded(t);
+      await loaded(t, snapshot: snapshotOf(playing: false));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('fade-above-player')), findsOneWidget);
       expect(find.text('whale'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.fling(find.byType(MiniPlayer), const Offset(-250, 0), 1500);
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('fade-above-player')), findsNothing);
       expect(find.text('whale'), findsOneWidget);
@@ -1147,48 +1186,197 @@ void main() {
   });
 
   group('closing the mini player', () {
-    testWidgets('the button closes the book on the native side and the player '
-        'goes away', (t) async {
-      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
-      await loaded(t);
-      expect(find.text('Sapiens | One'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('mini-close')));
-      await t.pump();
-      expect(backend.methods.last, 'close');
-      expect(kit.player.hasItem, isFalse);
-      expect(find.text('Sapiens | One'), findsNothing);
-      expect(find.byKey(const ValueKey('mini-close')), findsNothing);
+    Finder card() => find.descendant(
+      of: find.byType(MiniPlayer),
+      matching: find.byType(FloatingControl),
+    );
+
+    Future<void> mini(
+      WidgetTester t, {
+      bool playing = false,
+      bool buffering = false,
+      String? title,
+    }) async {
+      await t.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        L10nScope(
+          l10n: L10n(deviceLanguage: 'en'),
+          child: MaterialApp(
+            theme: buildTheme(const ColorScheme.light()),
+            home: Scaffold(body: MiniPlayer(kit: kit)),
+          ),
+        ),
+      );
+      addTearDown(() => t.pumpWidget(const SizedBox()));
+      await loaded(
+        t,
+        snapshot: {
+          ...snapshotOf(playing: playing),
+          'buffering': buffering,
+          'title': ?title,
+        },
+      );
+      backend.calls.clear();
+    }
+
+    for (final (side, way) in [('left', -250.0), ('right', 250.0)]) {
+      testWidgets('a swipe to the $side closes a paused book', (t) async {
+        await mini(t);
+        await t.timedDrag(card(), Offset(way, 0), const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        expect(backend.methods, contains('close'));
+        expect(kit.player.hasItem, isFalse);
+        expect(card(), findsNothing);
+      });
+    }
+
+    testWidgets('a quick flick closes a paused book', (t) async {
+      await mini(t);
+      await t.fling(card(), const Offset(-90, 0), 1500);
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('close'));
     });
 
-    testWidgets('it is named for a screen reader and is at least 44 by 40', (
+    testWidgets('and a book that stopped at an error', (t) async {
+      await mini(t);
+      await loaded(
+        t,
+        snapshot: {...snapshotOf(playing: false), 'error': 'network'},
+      );
+      await t.fling(card(), const Offset(250, 0), 1500);
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('close'));
+    });
+
+    testWidgets('a short, slow drag springs back, and a tap still opens the '
+        'full player', (t) async {
+      await mini(t);
+      final home = t.getRect(card());
+      final g = await t.startGesture(home.center);
+      await g.moveBy(const Offset(-30, 0));
+      await g.moveBy(const Offset(-30, 0));
+      await t.pump(const Duration(seconds: 1));
+      // under the finger while it is held
+      expect(t.getRect(card()).left, lessThan(home.left - 25));
+      await g.up();
+      await t.pumpAndSettle();
+      expect(t.getRect(card()), home);
+      expect(backend.methods, isNot(contains('close')));
+      await t.tap(find.text('Yuval Noah Harari'));
+      await t.pumpAndSettle();
+      expect(find.byType(PlayerScreen), findsOneWidget);
+    });
+
+    for (final (what, playing, buffering) in [
+      ('playing', true, false),
+      ('buffering', false, true),
+    ]) {
+      testWidgets('a swipe on a $what book is resisted, shaken off and closes '
+          'nothing', (t) async {
+        await mini(t, playing: playing, buffering: buffering);
+        final home = t.getRect(card());
+        final g = await t.startGesture(home.center);
+        for (var i = 0; i < 6; i++) {
+          await g.moveBy(const Offset(-40, 0));
+        }
+        await t.pump();
+        final held = t.getRect(card()).left - home.left;
+        expect(held, inInclusiveRange(-32, -8));
+        await g.up();
+        final seen = <double>[];
+        for (var i = 0; i < 60; i++) {
+          await t.pump(const Duration(milliseconds: 16));
+          seen.add(t.getRect(card()).left - home.left);
+        }
+        // past its place to the other side and back again: a shake
+        expect(seen.any((x) => x > 2), isTrue, reason: '$seen');
+        expect(seen.last, closeTo(0, 0.5));
+        expect(backend.methods, isNot(contains('close')));
+        expect(kit.player.hasItem, isTrue);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
+
+    testWidgets('a swipe closes it wherever it starts, and presses nothing', (
       t,
     ) async {
+      await mini(t, title: 'A title far too long for the line it is given');
+      for (final (name, from) in [
+        ('the title', find.byType(AbsMarquee)),
+        ('the cover', find.byKey(const ValueKey('mini-cover'))),
+        ('the bar', find.byType(AbsBar)),
+        ('play', find.byTooltip('Play')),
+        ('jump back', find.byTooltip('Jump back')),
+        ('jump forward', find.byTooltip('Jump forward')),
+      ]) {
+        await loaded(
+          t,
+          snapshot: {
+            ...snapshotOf(playing: false),
+            'title': 'A title far too long for the line it is given',
+          },
+        );
+        backend.calls.clear();
+        // the title's own scrolling under way
+        await t.pump(const Duration(milliseconds: 1500));
+        await t.fling(from, const Offset(-200, 0), 1500);
+        await t.pumpAndSettle();
+        expect(backend.methods, ['close'], reason: 'from $name');
+      }
+    });
+
+    testWidgets('the jump and play buttons still work', (t) async {
+      await mini(t);
+      await t.tap(find.byTooltip('Jump back'));
+      await t.tap(find.byTooltip('Jump forward'));
+      await t.tap(find.byTooltip('Play'));
+      expect(backend.methods, ['jump', 'jump', 'resume']);
+    });
+
+    bool offersClose(WidgetTester t) {
+      final data = t
+          .getSemantics(find.text('Yuval Noah Harari'))
+          .getSemanticsData();
+      final named = [
+        for (final id in data.customSemanticsActionIds ?? <int>[])
+          CustomSemanticsAction.getAction(id)!.label,
+      ].contains('Close the player');
+      expect(data.hasAction(SemanticsAction.dismiss), named);
+      return named;
+    }
+
+    testWidgets('a screen reader can close a paused book', (t) async {
       final handle = t.ensureSemantics();
-      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
-      await loaded(t);
-      expect(find.bySemanticsLabel('Close the player'), findsOneWidget);
-      final size = t.getSize(find.byKey(const ValueKey('mini-close')));
-      expect(size.width, greaterThanOrEqualTo(44));
-      expect(size.height, greaterThanOrEqualTo(40));
+      await mini(t);
+      expect(offersClose(t), isTrue);
+      final node = t.getSemantics(find.text('Yuval Noah Harari'));
+      node.owner!.performAction(node.id, SemanticsAction.dismiss);
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('close'));
       handle.dispose();
     });
 
-    testWidgets('pressing it does not open the full player', (t) async {
-      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
-      await loaded(t);
-      await t.tap(find.byKey(const ValueKey('mini-close')));
-      await t.pumpAndSettle();
-      expect(find.byType(PlayerScreen), findsNothing);
+    testWidgets('a screen reader is not offered it while the book plays', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      await mini(t, playing: true);
+      expect(offersClose(t), isFalse);
+      await loaded(t, snapshot: snapshotOf(playing: false));
+      expect(offersClose(t), isTrue);
+      handle.dispose();
     });
 
     testWidgets('a book played again brings the player back', (t) async {
-      await show(t, Scaffold(body: MiniPlayer(kit: kit)));
-      await loaded(t);
-      await t.tap(find.byKey(const ValueKey('mini-close')));
-      await t.pump();
+      await mini(t);
+      await t.fling(card(), const Offset(-250, 0), 1500);
+      await t.pumpAndSettle();
       expect(find.text('Sapiens | One'), findsNothing);
       await loaded(t);
       expect(find.text('Sapiens | One'), findsOneWidget);
+      // in its place, not where the swipe left it
+      expect(t.getRect(card()).left, 0);
     });
   });
 
@@ -1247,11 +1435,13 @@ void main() {
 
     testWidgets('closing the player gives the space back', (t) async {
       await inPage(t, withBook: true);
+      await loaded(t, snapshot: snapshotOf(playing: false));
+      await t.pumpAndSettle();
       expect(
         t.getRect(find.byKey(const ValueKey('list'))).bottom,
         lessThan(800),
       );
-      await t.tap(find.byKey(const ValueKey('mini-close')));
+      await t.fling(find.byType(MiniPlayer), const Offset(-250, 0), 1500);
       await t.pumpAndSettle();
       expect(t.getRect(find.byKey(const ValueKey('list'))).bottom, 800);
     });
