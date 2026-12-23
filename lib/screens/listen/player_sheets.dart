@@ -22,6 +22,22 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
           SizedBox(width: double.infinity, child: builder(context)),
     );
 
+/// A sheet's name, where the app's other sheets put theirs: at the start of the line.
+class _SheetTitle extends StatelessWidget {
+  const _SheetTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+    ),
+  );
+}
+
 /// Playback speed: presets and a stepper in tenths, from 0.5 to 2.
 Future<void> showSpeedSheet(BuildContext context, ListenKit kit) =>
     _sheet(context, (_) => _SpeedSheet(kit: kit));
@@ -41,15 +57,12 @@ class _SpeedSheet extends StatelessWidget {
         void set(double v) =>
             kit.player.setSpeed((v.clamp(0.5, 2.0) * 10).round() / 10);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                context.tr('app.listen.speed_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
+              _SheetTitle(context.tr('app.listen.speed_title')),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -74,15 +87,18 @@ class _SpeedSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              ChipWrap(
-                children: [
-                  for (final p in presets)
-                    ChoiceChip(
-                      label: Text(speedLabel(p)),
-                      selected: (speed - p).abs() < 0.05,
-                      onSelected: (_) => set(p),
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ChipWrap(
+                  children: [
+                    for (final p in presets)
+                      ChoiceChip(
+                        label: Text(speedLabel(p)),
+                        selected: (speed - p).abs() < 0.05,
+                        onSelected: (_) => set(p),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -147,15 +163,12 @@ class _SleepSheet extends StatelessWidget {
         final running =
             s?.sleepRemaining != null || (s?.sleepEndOfChapter ?? false);
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.only(bottom: 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                context.tr('app.listen.sleep_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
+              _SheetTitle(context.tr('app.listen.sleep_title')),
+              const SizedBox(height: 4),
               if (running) ...[
                 if (s?.sleepRemaining != null)
                   Text(
@@ -190,31 +203,34 @@ class _SleepSheet extends StatelessWidget {
                   child: Text(context.tr('app.listen.sleep_cancel')),
                 ),
               ] else ...[
-                ChipWrap(
-                  children: [
-                    for (final m in minutes)
-                      ActionChip(
-                        label: Text(
-                          context.tr('app.listen.sleep_minutes', {'n': m}),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ChipWrap(
+                    children: [
+                      for (final m in minutes)
+                        ActionChip(
+                          label: Text(
+                            context.tr('app.listen.sleep_minutes', {'n': m}),
+                          ),
+                          onPressed: () async {
+                            await kit.player.setSleepTimer(minutes: m);
+                            if (context.mounted) Navigator.pop(context);
+                          },
                         ),
-                        onPressed: () async {
-                          await kit.player.setSleepTimer(minutes: m);
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                      ),
-                    if (s?.hasChapters ?? false)
+                      if (s?.hasChapters ?? false)
+                        ActionChip(
+                          label: Text(context.tr('app.listen.sleep_chapter')),
+                          onPressed: () async {
+                            await kit.player.setSleepTimer(endOfChapter: true);
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                        ),
                       ActionChip(
-                        label: Text(context.tr('app.listen.sleep_chapter')),
-                        onPressed: () async {
-                          await kit.player.setSleepTimer(endOfChapter: true);
-                          if (context.mounted) Navigator.pop(context);
-                        },
+                        label: Text(context.tr('app.listen.sleep_custom')),
+                        onPressed: () => _custom(context),
                       ),
-                    ActionChip(
-                      label: Text(context.tr('app.listen.sleep_custom')),
-                      onPressed: () => _custom(context),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -245,12 +261,8 @@ class _ChaptersSheet extends StatelessWidget {
       maxChildSize: 0.95,
       builder: (context, scroll) => Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              context.tr('app.listen.chapters_count', {'n': s.chapters.length}),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          _SheetTitle(
+            context.tr('app.listen.chapters_count', {'n': s.chapters.length}),
           ),
           Expanded(
             child: ListView.builder(
@@ -460,13 +472,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           maxChildSize: 0.95,
           builder: (context, scroll) => Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  context.tr('app.listen.your_bookmarks'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+              _SheetTitle(context.tr('app.listen.your_bookmarks')),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
@@ -563,6 +569,7 @@ class _SettingsSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _SheetTitle(context.tr('app.listen.player_settings')),
             SwitchListTile(
               title: Text(context.tr('app.listen.total_track')),
               value: p.totalTrack,

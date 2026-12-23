@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../listen/listen_kit.dart';
+import '../../theme/elevation.dart';
 import 'mini_player.dart';
 
 /// The page, with the mini player at the foot of it. The page ends where the player starts, so a list scrolls to its last
-/// row clear above the player and a button sits above it (ADR-0081); nothing is hidden behind the player.
+/// row clear above the player and a button sits above it (ADR-0081); nothing is hidden behind the player. A row passing
+/// the page's end fades out there, as it does under the tabs, rather than being cut by a line (ADR-0130).
 class FloatingPlayer extends StatefulWidget {
   const FloatingPlayer({super.key, required this.kit, required this.child});
 
@@ -18,6 +20,9 @@ class FloatingPlayer extends StatefulWidget {
 class _FloatingPlayerState extends State<FloatingPlayer> {
   static const double _gap = 8;
   final _key = GlobalKey();
+
+  /// Holds the page, so it keeps its place and its state as the fade over it comes and goes.
+  final _page = GlobalKey();
   double _height = 0;
 
   void _measure() {
@@ -43,6 +48,28 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
     );
   }
 
+  /// The foot of [page] fading out, while there is a player under it. No mask at all without one: a mask is a layer of
+  /// its own to draw on every frame.
+  Widget _fading(bool fade, Widget page) => !fade
+      ? page
+      : ShaderMask(
+          key: const ValueKey('fade-above-player'),
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            final h = bounds.height;
+            final from = h <= 0
+                ? 0.0
+                : (1 - Elevation.edgeEase / h).clamp(0.0, 1.0);
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Colors.black, Colors.black, Colors.transparent],
+              stops: [0, from, 1],
+            ).createShader(bounds);
+          },
+          child: page,
+        );
+
   @override
   Widget build(BuildContext context) {
     final kit = widget.kit;
@@ -61,18 +88,25 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           padding: EdgeInsets.only(bottom: cover),
-          // with the player up the page already ends above the tabs, so it is not also told to leave room for them
-          child: cover == 0
-              ? _clearOfTabs(context, widget.child)
-              : MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: widget.child,
-                ),
+          child: _fading(
+            cover > 0,
+            KeyedSubtree(
+              key: _page,
+              // with the player up the page already ends above the tabs, so it is not also told to leave room for them
+              child: cover == 0
+                  ? _clearOfTabs(context, widget.child)
+                  : MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: widget.child,
+                    ),
+            ),
+          ),
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          // as far from the sides as the tabs under it
+          left: 12,
+          right: 12,
           bottom: _gap + lift,
           // Measured again whenever the player's size changes (a book starts, a book is closed, the text size changes), not
           // only when this widget is rebuilt: nothing rebuilds it when a book starts, so the page would never have learned
