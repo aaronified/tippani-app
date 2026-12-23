@@ -52,7 +52,7 @@ void main() {
     expect(_shown('beta two'), findsOneWidget);
     expect(_shown('alpha one'), findsNothing);
     await _type(tester, 'two alpha');
-    expect(find.text('Nothing matches.'), findsOneWidget);
+    expect(find.text('Nothing matches “two alpha”.'), findsOneWidget);
   });
 
   testWidgets('a quoted run is one phrase', (tester) async {
@@ -60,7 +60,7 @@ void main() {
     await _type(tester, '"road not"');
     expect(_shown('the road not taken'), findsOneWidget);
     await _type(tester, '"not road"');
-    expect(find.text('Nothing matches.'), findsOneWidget);
+    expect(find.text('Nothing matches “"not road"”.'), findsOneWidget);
   });
 
   testWidgets(
@@ -84,7 +84,7 @@ void main() {
     await _type(tester, 'alpa');
     await tester.tap(find.widgetWithText(InkWell, 'alpa'));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing matches.'), findsOneWidget);
+    expect(find.text('Nothing matches “alpa”.'), findsOneWidget);
     expect(find.textContaining('Showing results for'), findsNothing);
   });
 
@@ -109,7 +109,7 @@ void main() {
   ) async {
     await _open(tester);
     await _type(tester, 'zzzzzz');
-    expect(find.text('Nothing matches.'), findsOneWidget);
+    expect(find.text('Nothing matches “zzzzzz”.'), findsOneWidget);
     expect(find.textContaining('Showing results for'), findsNothing);
   });
 }

@@ -508,7 +508,7 @@ List<_FormChip> _quoteChips(
     _FormChip(
       Ti.quote,
       forms.quotes > 0
-          ? context.tr('app.library.form_quotes_n', {'n': forms.quotes})
+          ? countWords('quote', forms.quotes)
           : context.tr('app.library.form_no_quotes'),
     ),
 ];
@@ -889,7 +889,11 @@ class EmptyState extends StatelessWidget {
     required this.title,
     this.hint,
     this.foot = 0,
+    this.actions = const [],
   });
+
+  /// Buttons under the words: what the reader can do from here.
+  final List<Widget> actions;
 
   final IconData icon;
   final String title;
@@ -935,6 +939,15 @@ class EmptyState extends StatelessWidget {
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
+            ),
+          ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: actions,
             ),
           ],
         ],

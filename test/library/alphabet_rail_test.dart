@@ -147,20 +147,13 @@ void main() {
   testWidgets(
     'the strip leaves the toolbar its whole width: sort, group and stack all show, none under the letters',
     (tester) async {
-      // a width where the three buttons fit across the page, and would not with the strip's width taken off
-      await open(tester, [...latin, ...others], size: const Size(672, 1000));
+      await open(tester, [...latin, ...others], size: const Size(360, 640));
       final rail = tester.getRect(find.byKey(const ValueKey('alphabet-rail')));
       for (final key in ['works-sort', 'works-group', 'works-stack']) {
-        final button = find.byKey(ValueKey(key));
-        expect(tester.getRect(button).overlaps(rail), isFalse, reason: key);
-        final row = tester.state<ScrollableState>(
-          find.ancestor(of: button, matching: find.byType(Scrollable)).first,
-        );
-        expect(
-          row.position.maxScrollExtent,
-          0,
-          reason: 'the toolbar has to be scrolled to reach $key',
-        );
+        final button = tester.getRect(find.byKey(ValueKey(key)));
+        expect(button.overlaps(rail), isFalse, reason: key);
+        expect(button.right, lessThanOrEqualTo(360), reason: key);
+        expect(button.left, greaterThanOrEqualTo(0), reason: key);
       }
     },
   );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -12,6 +14,7 @@ import 'status_bar.dart';
 import 'work_form_screen.dart' show workKindLabel;
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/chip_wrap.dart';
 
 /// What a shelf calls its works where it counts them: books on the Library, titles on the Catalogue, and works only
 /// where the two are mixed. Home's two tiles say the same two words, so a count reads the same on both screens.
@@ -182,7 +185,8 @@ int _choicesIn(WorkFilters f, WorkFacet facet) => switch (facet) {
   WorkFacet.rating => f.rating == WorkRatingFloor.any ? 0 : 1,
 };
 
-/// A row of ready-made filters. A lens is on while the filters are exactly its own; pressing it again clears them.
+/// A row of ready-made filters, one line each and as tall as the dock's buttons under it; what a lens means is in its
+/// tooltip (a long press). A lens is on while the filters are exactly its own; pressing it again clears them.
 class WorkLensRow extends StatelessWidget {
   const WorkLensRow({
     super.key,
@@ -206,40 +210,35 @@ class WorkLensRow extends StatelessWidget {
           Builder(
             builder: (context) {
               final on = filters == lens.filters;
-              final fg = on ? scheme.onPrimary : scheme.onSurface;
-              return Material(
-                color: on ? scheme.primary : scheme.surfaceContainerHighest,
-                elevation: Elevation.of(context),
-                shadowColor: Elevation.shadowOf(context),
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  key: ValueKey('works-lens-${lens.name}'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => onChanged(lens.pressed(filters)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
-                    ),
+              return Tooltip(
+                message: _lensNote(context, lens),
+                child: Material(
+                  color: on ? scheme.primary : scheme.surfaceContainerHighest,
+                  elevation: Elevation.of(context),
+                  shadowColor: Elevation.shadowOf(context),
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    key: ValueKey('works-lens-${lens.name}'),
+                    customBorder: const StadiumBorder(),
+                    onTap: () => onChanged(lens.pressed(filters)),
                     child: Semantics(
                       selected: on,
                       button: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _lensTitle(context, lens),
-                            style: text.labelLarge?.copyWith(color: fg),
-                          ),
-                          Text(
-                            _lensNote(context, lens),
-                            style: text.labelSmall?.copyWith(
-                              color: on
-                                  ? scheme.onPrimary
-                                  : scheme.onSurfaceVariant,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              _lensTitle(context, lens),
+                              style: text.labelLarge?.copyWith(
+                                color: on ? scheme.onPrimary : scheme.onSurface,
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -342,28 +341,49 @@ class _DockButton extends StatelessWidget {
                     ),
                   ),
                   if (on)
-                    Container(
-                      key: const ValueKey('dock-badge'),
-                      constraints: const BoxConstraints(minWidth: 18),
-                      height: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$count',
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onPrimary),
-                      ),
-                    )
+                    _CountBadge(count)
                   else if (icon == null)
                     const Icon(Ti.chevronDown, size: IconSizes.inline),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many choices a filter's button holds, in a disc that is as tall as the number at the reader's text size.
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall;
+    final side = math.max(
+      18.0,
+      MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 11) *
+              (style?.height ?? 16 / 11) +
+          2,
+    );
+    return Container(
+      key: const ValueKey('dock-badge'),
+      constraints: BoxConstraints(minWidth: side, minHeight: side),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: ShapeDecoration(
+        color: theme.colorScheme.primary,
+        shape: const StadiumBorder(),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          '$count',
+          style: style?.copyWith(color: theme.colorScheme.onPrimary),
         ),
       ),
     );
@@ -382,7 +402,6 @@ List<Widget> workFilterChips(
   Widget chip(String key, String label, WorkFilters without) => InputChip(
     key: ValueKey('$keyPrefix-$key'),
     label: Text(label),
-    visualDensity: VisualDensity.compact,
     onDeleted: () => onChanged(without),
     deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
     deleteButtonTooltipMessage: context.tr('app.filters.remove_one'),
@@ -428,9 +447,7 @@ class WorkFilterChips extends StatelessWidget {
   final ValueChanged<WorkFilters> onChanged;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 4,
+  Widget build(BuildContext context) => ChipWrap(
     children: workFilterChips(
       context,
       catalogue,
@@ -441,8 +458,9 @@ class WorkFilterChips extends StatelessWidget {
   );
 }
 
-/// How many works are shown, a chip for each choice made (press its cross to drop it), and Clear all. It is on the
-/// screen whenever anything is chosen, so a short list never looks like a missing library.
+/// How many works are shown, with [trailing] (the shelf's arranging buttons) at the end of that line, and under it a
+/// chip for each choice made (press its cross to drop it) and Clear all. The chips are on the screen whenever anything
+/// is chosen, so a short list never looks like a missing library.
 class WorkFilterStrip extends StatelessWidget {
   const WorkFilterStrip({
     super.key,
@@ -452,6 +470,7 @@ class WorkFilterStrip extends StatelessWidget {
     required this.total,
     required this.onChanged,
     this.noun = ShelfNoun.works,
+    this.trailing,
   });
 
   final bool catalogue;
@@ -459,35 +478,50 @@ class WorkFilterStrip extends StatelessWidget {
   final WorkFilters filters;
   final int shown, total;
   final ValueChanged<WorkFilters> onChanged;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            filters.isEmpty && shown == total
-                ? noun.count(shown)
-                : noun.ofTotal(shown, total),
-            key: const ValueKey('works-count'),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // the buttons take a line of their own where the count would be squeezed beside them
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                filters.isEmpty && shown == total
+                    ? noun.count(shown)
+                    : noun.ofTotal(shown, total),
+                key: const ValueKey('works-count'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              ?trailing,
+            ],
           ),
-          ...workFilterChips(context, catalogue, filters, onChanged),
-          if (!filters.isEmpty)
-            TextButton(
-              key: const ValueKey('works-clear'),
-              onPressed: () => onChanged(WorkFilters.none),
-              child: Text(context.tr('app.filters.clear_all')),
-            ),
-        ],
-      ),
+        ),
+        if (!filters.isEmpty)
+          ChipWrap(
+            tall: true,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ...workFilterChips(context, catalogue, filters, onChanged),
+              TextButton(
+                key: const ValueKey('works-clear'),
+                onPressed: () => onChanged(WorkFilters.none),
+                child: Text(context.tr('app.filters.clear_all')),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -646,15 +680,17 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
             child: Text(context.tr('app.filters.clear')),
           ),
           Expanded(
-            child: SizedBox(
-              height: 48,
-              child: FilledButton(
-                key: const ValueKey('filter-show'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  widget.noun.show(counts.kept),
-                  key: const ValueKey('filter-show-text'),
-                ),
+            child: FilledButton(
+              key: const ValueKey('filter-show'),
+              // taller than 48 where large text takes the words onto a second line
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                widget.noun.show(counts.kept),
+                key: const ValueKey('filter-show-text'),
+                textAlign: TextAlign.center,
               ),
             ),
           ),
@@ -812,9 +848,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
     );
 
     final body = switch (facet) {
-      WorkFacet.form => Wrap(
-        spacing: 8,
-        runSpacing: 4,
+      WorkFacet.form => ChipWrap(
         children: [
           for (final v in offeredForms(t, _f))
             option(
@@ -831,9 +865,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
             ),
         ],
       ),
-      WorkFacet.kind => Wrap(
-        spacing: 8,
-        runSpacing: 4,
+      WorkFacet.kind => ChipWrap(
         children: [
           for (final v in catalogueKinds)
             option(
@@ -845,9 +877,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
             ),
         ],
       ),
-      WorkFacet.state => Wrap(
-        spacing: 8,
-        runSpacing: 4,
+      WorkFacet.state => ChipWrap(
         children: [
           for (final v in const [
             WorkState.active,
@@ -888,9 +918,7 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
             selected: {_f.ratingScope},
             onSelectionChanged: (s) => _set(_f.copyWith(ratingScope: s.single)),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          ChipWrap(
             children: [
               for (final v in WorkRatingFloor.values)
                 option(
@@ -943,7 +971,8 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
     );
   }
 
-  /// Seven bars, one for each era, as tall as the works in it; press a bar to choose the era. "No year" is a chip
+  /// A bar for each band of the library's years, as tall as the works in it, with its name under it at one size; press
+  /// a bar to choose the band. Where the names do not fit side by side the row scrolls sideways. "No year" is a chip
   /// beneath, shown only when a work has no year.
   Widget _eras(BuildContext context, WorkTally t) {
     final theme = Theme.of(context);
@@ -953,84 +982,115 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
         .map((e) => t.eras[e] ?? 0)
         .fold<int>(1, (a, b) => b > a ? b : a);
     final none = t.eras[EraBand.noYear] ?? 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: 4,
-          children: [
-            for (final e in bars)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: _f.eras.contains(e),
-                  label: '${eraLabel(context, e)}, ${t.eras[e] ?? 0}',
-                  child: InkWell(
-                    key: ValueKey('filter-era-${e.key}'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _set(_f.toggleEra(e)),
-                    child: ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          children: [
-                            Text(
-                              '${t.eras[e] ?? 0}',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: _f.eras.contains(e)
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                                fontWeight: _f.eras.contains(e)
-                                    ? FontWeight.w700
-                                    : null,
-                              ),
+    final name = theme.textTheme.labelSmall?.copyWith(height: 1.15);
+
+    Widget bar(EraBand e) {
+      final on = _f.eras.contains(e);
+      return Semantics(
+        button: true,
+        selected: on,
+        label: '${eraLabel(context, e)}, ${t.eras[e] ?? 0}',
+        child: InkWell(
+          key: ValueKey('filter-era-${e.key}'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _set(_f.toggleEra(e)),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  Text(
+                    '${t.eras[e] ?? 0}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: on ? scheme.primary : scheme.onSurfaceVariant,
+                      fontWeight: on ? FontWeight.w700 : null,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    height: 56,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: ((t.eras[e] ?? 0) / most).clamp(
+                          0.06,
+                          1.0,
+                        ),
+                        widthFactor: 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: on ? scheme.primary : scheme.outlineVariant,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(5),
+                              bottom: Radius.circular(2),
                             ),
-                            const SizedBox(height: 2),
-                            SizedBox(
-                              height: 56,
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: FractionallySizedBox(
-                                  heightFactor: ((t.eras[e] ?? 0) / most).clamp(
-                                    0.06,
-                                    1.0,
-                                  ),
-                                  widthFactor: 1,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: _f.eras.contains(e)
-                                          ? scheme.primary
-                                          : scheme.outlineVariant,
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(5),
-                                        bottom: Radius.circular(2),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            _WholeWords(
-                              eraLabel(context, e),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                height: 1.1,
-                                color: _f.eras.contains(e)
-                                    ? scheme.onSurface
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    eraLabel(context, e),
+                    textAlign: TextAlign.center,
+                    style: name?.copyWith(
+                      color: on ? scheme.onSurface : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-          ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) {
+            // each bar is at least as wide as the longest word of its name, so no name is cut or shrunk
+            final widths = [
+              for (final e in bars)
+                math.max(
+                  40.0,
+                  _widestWord(context, eraLabel(context, e), name) + 4,
+                ),
+            ];
+            const gap = 4.0;
+            final need =
+                widths.fold(0.0, (a, b) => a + b) +
+                gap * math.max(0, bars.length - 1);
+            // their feet and counts share a line, so the row is laid from the top: a name of three lines hangs lower
+            // than one of one
+            if (need > box.maxWidth) {
+              return EdgeFadeRow(
+                gap: gap,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < bars.length; i++)
+                    SizedBox(width: widths[i], child: bar(bars[i])),
+                ],
+              );
+            }
+            final share =
+                (box.maxWidth - gap * math.max(0, bars.length - 1)) /
+                math.max(1, bars.length);
+            final even = widths.every((w) => w <= share);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: gap,
+              children: [
+                for (var i = 0; i < bars.length; i++)
+                  Expanded(
+                    flex: even ? 1 : widths[i].round(),
+                    child: bar(bars[i]),
+                  ),
+              ],
+            );
+          },
         ),
         if (none > 0 || _f.eras.contains(EraBand.noYear))
           FilterChip(
@@ -1043,6 +1103,27 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
       ],
     );
   }
+}
+
+/// How wide the longest word of [text] is drawn in [style] at the reader's text size.
+double _widestWord(BuildContext context, String text, TextStyle? style) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final direction = Directionality.of(context);
+  var widest = 0.0;
+  for (final word in text.split(RegExp(r'\s+'))) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: word,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    widest = math.max(widest, painter.width);
+    painter.dispose();
+  }
+  return widest;
 }
 
 /// The colour of a state beside its words: a ring for a work not started.
@@ -1062,47 +1143,6 @@ class _Dot extends StatelessWidget {
         color: color,
         border: color == null ? Border.all(color: ring, width: 2) : null,
       ),
-    );
-  }
-}
-
-/// A short label under a narrow bar, centred, drawn a little smaller where its longest word is wider than the bar:
-/// seven bars across a phone at large text leave less room than "Medieval", and a word broken into "Medi / eval"
-/// cannot be read.
-class _WholeWords extends StatelessWidget {
-  const _WholeWords(this.text, {required this.style});
-
-  final String text;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        var widest = 0.0;
-        for (final word in text.split(RegExp(r'\s+'))) {
-          final painter = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: direction,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          if (painter.width > widest) widest = painter.width;
-          painter.dispose();
-        }
-        final size = style?.fontSize ?? 10;
-        final fit = widest > box.maxWidth && widest > 0
-            ? size * box.maxWidth / widest * 0.98
-            : size;
-        return Text(
-          text,
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          style: style?.copyWith(fontSize: fit) ?? TextStyle(fontSize: fit),
-        );
-      },
     );
   }
 }

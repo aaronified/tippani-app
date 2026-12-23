@@ -6,6 +6,7 @@ import '../people/people_service.dart' show PageLink, parseLinks;
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/chip_wrap.dart';
 
 /// A provider's own mark, bundled with the app and drawn in the surrounding ink (never its brand colour, never
 /// fetched: an address the reader pasted must not make the app phone the site to draw it). [slug] is the mark's
@@ -62,11 +63,7 @@ class LinkChips extends StatelessWidget {
     if (links.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [for (final l in links) _chip(l)],
-      ),
+      child: ChipWrap(children: [for (final l in links) _chip(l)]),
     );
   }
 

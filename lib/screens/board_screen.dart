@@ -17,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/chip_wrap.dart';
 
 /// How the quotes of a board are put in order.
 enum BoardSort {
@@ -288,9 +289,8 @@ class _BoardScreenState extends State<BoardScreen> {
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+                  child: ChipWrap(
+                    compact: true,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(

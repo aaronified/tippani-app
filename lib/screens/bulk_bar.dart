@@ -19,6 +19,7 @@ import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import 'share_screen.dart' show openShare;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/chip_wrap.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -741,8 +742,8 @@ Future<String?> askBulkText(
               ),
               if (offer.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
+                ChipWrap(
+                  compact: true,
                   children: [
                     for (final o in offer.take(24))
                       ActionChip(

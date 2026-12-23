@@ -10,6 +10,7 @@ import '../../listen/player/listen_prefs.dart';
 import '../../theme/tabler.dart';
 import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
+import '../../widgets/chip_wrap.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -73,9 +74,7 @@ class _SpeedSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              ChipWrap(
                 children: [
                   for (final p in presets)
                     ChoiceChip(
@@ -191,9 +190,7 @@ class _SleepSheet extends StatelessWidget {
                   child: Text(context.tr('app.listen.sleep_cancel')),
                 ),
               ] else ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                ChipWrap(
                   children: [
                     for (final m in minutes)
                       ActionChip(

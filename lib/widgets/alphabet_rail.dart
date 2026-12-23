@@ -3,83 +3,51 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// The Latin capital a name files under, 'A' to 'Z', or '#' for everything else: digits, punctuation and every other
-/// script share the one section, so a library with Bengali and Greek titles has one more stop on the rail and not a
-/// letter for each alphabet. A letter with a mark (É, Ü, Ñ) files under its base letter.
-String railLetter(String name) {
-  for (final r in name.trim().runes) {
-    final c = String.fromCharCode(r);
-    final u = c.toUpperCase();
-    if (u.length == 1) {
-      final k = u.codeUnitAt(0);
-      if (k >= 0x41 && k <= 0x5A) return u;
-      final base = _marked[u];
-      if (base != null) return base;
-      if (_isLetter(r)) return '#';
-      // a leading quote, bracket or dash is skipped: it is not what the name is filed under
-      continue;
-    }
-    if (c == 'ß') return 'S';
-    if (_isLetter(r)) return '#';
-  }
-  return '#';
-}
+import '../library/filing.dart';
 
-bool _isLetter(int r) =>
-    String.fromCharCode(r).toLowerCase() !=
-        String.fromCharCode(r).toUpperCase() ||
-    (r >= 0x0980 && r <= 0x09FF) || // Bengali
-    (r >= 0x0900 && r <= 0x097F) || // Devanagari
-    (r >= 0x4E00 && r <= 0x9FFF) || // CJK
-    (r >= 0x3040 && r <= 0x30FF) || // kana
-    (r >= 0xAC00 && r <= 0xD7AF) || // Hangul
-    (r >= 0x0600 && r <= 0x06FF) || // Arabic
-    r >= 0x0030 && r <= 0x0039; // a digit is a name too
+export '../library/filing.dart';
 
-const _bases = {
-  'A': 'ÀÁÂÃÄÅĀĂĄǍ',
-  'C': 'ÇĆĈĊČ',
-  'D': 'ĎĐ',
-  'E': 'ÈÉÊËĒĔĖĘĚ',
-  'G': 'ĜĞĠĢ',
-  'H': 'ĤĦ',
-  'I': 'ÌÍÎÏĨĪĬĮİ',
-  'J': 'Ĵ',
-  'K': 'Ķ',
-  'L': 'ĹĻĽĿŁ',
-  'N': 'ÑŃŅŇ',
-  'O': 'ÒÓÔÕÖØŌŎŐ',
-  'R': 'ŔŖŘ',
-  'S': 'ŚŜŞŠȘ',
-  'T': 'ŢŤŦȚ',
-  'U': 'ÙÚÛÜŨŪŬŮŰŲ',
-  'W': 'Ŵ',
-  'Y': 'ÝŶŸ',
-  'Z': 'ŹŻŽ',
-};
+/// The second "#" stop, at the rail's foot: names in other scripts sort after Z, where digits and marks sort before A,
+/// and each "#" leads to its own.
+const railEnd = '#end';
 
-final Map<String, String> _marked = {
-  for (final e in _bases.entries)
-    for (final ch in e.value.split('')) ch: e.key,
-  'Æ': 'A',
-  'Œ': 'O',
-};
-
-/// The stops of the rail, in order.
+/// The stops a rail can have, "#" at the head.
 const railStops = [
-  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', //
-  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '#',
+  '#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', //
+  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+];
+
+/// The stops of the rail for a list that has [present] under them, in the order the list runs: "#", the alphabet, and
+/// the foot's "#" where the list has one. The head's "#" is left out only when the foot's is the one that has names.
+List<String> railStopsFor(Set<String> present) => [
+  if (present.contains('#') || !present.contains(railEnd)) '#',
+  ...railStops.skip(1),
+  if (present.contains(railEnd)) railEnd,
 ];
 
 /// For each stop, the index of the first of [keys] that files under it (the stops nothing files under are absent).
+/// A name under "#" that comes after a lettered one is under [railEnd].
 Map<String, int> firstOfEach(Iterable<String> keys) {
   final out = <String, int>{};
   var i = 0;
+  var lettered = false;
   for (final k in keys) {
-    out.putIfAbsent(railLetter(k), () => i);
+    var stop = railLetter(k);
+    if (stop != '#') {
+      lettered = true;
+    } else if (lettered) {
+      stop = railEnd;
+    }
+    out.putIfAbsent(stop, () => i);
     i++;
   }
   return out;
+}
+
+/// One place on the rail: a stop's letter, or a dot (no [stop]) for the letters there is no room to print.
+class _Mark {
+  const _Mark(this.stop);
+  final String? stop;
 }
 
 /// A strip of letters down the trailing edge of a long list. A touch or a drag on it calls [onJump] with the stop
@@ -90,6 +58,7 @@ class AlphabetRail extends StatefulWidget {
     super.key,
     required this.present,
     required this.onJump,
+    this.onHold,
     this.width = 24,
   });
 
@@ -98,6 +67,9 @@ class AlphabetRail extends StatefulWidget {
 
   /// [animate] is true for a press without a drag.
   final void Function(String stop, {required bool animate}) onJump;
+
+  /// Told when a finger starts dragging on the rail (true) and when it lifts (false).
+  final ValueChanged<bool>? onHold;
   final double width;
 
   @override
@@ -108,52 +80,91 @@ class _AlphabetRailState extends State<AlphabetRail> {
   String? _held;
   double _h = 0;
 
-  /// Every stop when there is room for one of [_least] logical pixels each. On a short screen, the stops that have
-  /// something under them, so no letter with titles is left off the rail; and every second (or third) of those when
-  /// even they do not fit, so a phone held sideways still has a rail the thumb can hit.
-  List<String> get _shown {
-    if (_h <= 0 || _h / railStops.length >= _least) return railStops;
+  /// The stops a finger can reach: the whole rail where there is room to print it, else the ones that have something,
+  /// printed or not.
+  List<String> get _reach {
+    final all = railStopsFor(widget.present);
+    if (_h <= 0 || _h / all.length >= _least) return all;
     final used = [
-      for (final s in railStops)
+      for (final s in all)
         if (widget.present.contains(s)) s,
     ];
-    if (used.isEmpty) return railStops;
-    final step = math.max(1, (used.length * _least / _h).ceil());
-    return [for (var i = 0; i < used.length; i += step) used[i]];
+    return used.isEmpty ? all : used;
   }
 
-  /// The least height of a stop, in logical pixels.
-  static const double _least = 15;
+  /// What is printed: every stop [_reach] gives where each has [_least] of height, else as many as there is room for,
+  /// spread from the first to the last, with a dot wherever letters are left out between two.
+  List<_Mark> _marks(List<String> reach) {
+    final n = reach.length;
+    if (_h <= 0 || n * _least <= _h) return [for (final s in reach) _Mark(s)];
+    final k = math.max(2, ((_h + _dot) / (_least + _dot)).floor());
+    final out = <_Mark>[];
+    var last = -1;
+    for (var i = 0; i < k; i++) {
+      final at = (i * (n - 1) / (k - 1)).round();
+      if (at == last) continue;
+      if (last >= 0 && at > last + 1) out.add(const _Mark(null));
+      out.add(_Mark(reach[at]));
+      last = at;
+    }
+    return out;
+  }
+
+  /// The least height of a printed letter, and the height of a dot, in logical pixels.
+  static const double _least = 15, _dot = 7;
 
   /// A letter's size against its stop's; the reader's large text grows it only until it nearly fills the stop
   /// ([_most]), since letters that run into each other cannot be read or aimed at.
-  static const double _letter = 0.72;
+  static const double _letter = 0.8;
 
   /// The most of its stop a letter may fill at large text, leaving a sliver between one letter and the next.
-  static const double _most = 0.85;
+  static const double _most = 0.9;
 
+  /// The stop under [dy]. Where letters are left out, the finger between two printed ones is on the ones between.
   String _at(double dy) {
-    final s = _shown;
-    final i = (dy / _h * s.length).floor().clamp(0, s.length - 1);
-    return s[i];
+    final reach = _reach;
+    final marks = _marks(reach);
+    final total = marks.fold<double>(
+      0,
+      (t, m) => t + (m.stop == null ? _dot : _least),
+    );
+    // the middle of each printed letter, down the height it is drawn in
+    final at = <(double, int)>[];
+    var y = 0.0;
+    for (final m in marks) {
+      final h = (m.stop == null ? _dot : _least) * _h / total;
+      if (m.stop != null) at.add((y + h / 2, reach.indexOf(m.stop!)));
+      y += h;
+    }
+    if (marks.length == reach.length) {
+      return reach[(dy / _h * reach.length).floor().clamp(0, reach.length - 1)];
+    }
+    if (dy <= at.first.$1) return reach[at.first.$2];
+    for (var i = 1; i < at.length; i++) {
+      final (y0, a) = at[i - 1];
+      final (y1, b) = at[i];
+      if (dy <= y1) return reach[(a + (b - a) * (dy - y0) / (y1 - y0)).round()];
+    }
+    return reach[at.last.$2];
   }
 
   /// The nearest stop to [stop] with something under it, looking down the alphabet first.
   String? _usable(String stop) {
     if (widget.present.isEmpty) return null;
     if (widget.present.contains(stop)) return stop;
-    final at = railStops.indexOf(stop);
-    for (var d = 1; d < railStops.length; d++) {
+    final all = railStopsFor(widget.present);
+    final at = all.indexOf(stop);
+    for (var d = 1; d < all.length; d++) {
       for (final i in [at + d, at - d]) {
-        if (i >= 0 &&
-            i < railStops.length &&
-            widget.present.contains(railStops[i])) {
-          return railStops[i];
+        if (i >= 0 && i < all.length && widget.present.contains(all[i])) {
+          return all[i];
         }
       }
     }
     return null;
   }
+
+  static String _label(String stop) => stop == railEnd ? '#' : stop;
 
   void _touch(double dy, {required bool animate}) {
     final stop = _usable(_at(dy));
@@ -161,6 +172,16 @@ class _AlphabetRailState extends State<AlphabetRail> {
     if (stop != _held) HapticFeedback.selectionClick();
     setState(() => _held = stop);
     widget.onJump(stop, animate: animate);
+  }
+
+  void _start(double dy) {
+    widget.onHold?.call(true);
+    _touch(dy, animate: false);
+  }
+
+  void _lift() {
+    widget.onHold?.call(false);
+    setState(() => _held = null);
   }
 
   @override
@@ -172,8 +193,12 @@ class _AlphabetRailState extends State<AlphabetRail> {
         _h = box.maxHeight;
         // too short a strip for two letters is no rail at all
         if (_h < 2 * _least) return const SizedBox.shrink();
-        final stops = _shown;
-        final size = (_h / stops.length).clamp(10.0, 18.0);
+        final marks = _marks(_reach);
+        final total = marks.fold<double>(
+          0,
+          (t, m) => t + (m.stop == null ? _dot : _least),
+        );
+        final size = (_h / total * _least).clamp(10.0, 18.0);
         return Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.centerRight,
@@ -194,7 +219,7 @@ class _AlphabetRailState extends State<AlphabetRail> {
                       borderRadius: BorderRadius.circular(28),
                     ),
                     child: Text(
-                      _held!,
+                      _label(_held!),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         color: scheme.onPrimary,
                       ),
@@ -211,39 +236,28 @@ class _AlphabetRailState extends State<AlphabetRail> {
                   _touch(d.localPosition.dy, animate: true);
                   setState(() => _held = null);
                 },
-                onVerticalDragStart: (d) =>
-                    _touch(d.localPosition.dy, animate: false),
+                onVerticalDragStart: (d) => _start(d.localPosition.dy),
                 onVerticalDragUpdate: (d) =>
                     _touch(d.localPosition.dy, animate: false),
-                onVerticalDragEnd: (_) => setState(() => _held = null),
-                onVerticalDragCancel: () => setState(() => _held = null),
+                onVerticalDragEnd: (_) => _lift(),
+                onVerticalDragCancel: _lift,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    for (final s in stops)
-                      Semantics(
-                        button: true,
-                        label: s,
-                        excludeSemantics: true,
-                        onTap: () {
-                          final u = _usable(s);
-                          if (u != null) widget.onJump(u, animate: true);
-                        },
-                        child: Text(
-                          s,
-                          key: ValueKey('rail-$s'),
-                          textScaler: MediaQuery.textScalerOf(context)
-                              .clamp(maxScaleFactor: _most / _letter),
-                          style: TextStyle(
-                            fontSize: size * _letter,
-                            height: 1,
-                            fontWeight: FontWeight.w600,
-                            color: widget.present.contains(s)
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant.withValues(
-                                    alpha: 0.4,
+                    for (final m in marks)
+                      Expanded(
+                        flex: (m.stop == null ? _dot : _least).round(),
+                        child: Center(
+                          child: m.stop == null
+                              ? Container(
+                                  key: const ValueKey('rail-gap'),
+                                  width: 3,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: scheme.onSurfaceVariant,
+                                    shape: BoxShape.circle,
                                   ),
-                          ),
+                                )
+                              : _letterAt(context, m.stop!, size),
                         ),
                       ),
                   ],
@@ -253,6 +267,33 @@ class _AlphabetRailState extends State<AlphabetRail> {
           ],
         );
       },
+    );
+  }
+
+  Widget _letterAt(BuildContext context, String s, double size) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: _label(s),
+      excludeSemantics: true,
+      onTap: () {
+        final u = _usable(s);
+        if (u != null) widget.onJump(u, animate: true);
+      },
+      child: Text(
+        _label(s),
+        key: ValueKey('rail-$s'),
+        textScaler: MediaQuery.textScalerOf(context)
+            .clamp(maxScaleFactor: _most / _letter),
+        style: TextStyle(
+          fontSize: size * _letter,
+          height: 1,
+          fontWeight: FontWeight.w600,
+          color: widget.present.contains(s)
+              ? scheme.primary
+              : scheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
+      ),
     );
   }
 }

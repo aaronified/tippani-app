@@ -37,7 +37,7 @@ void main() {
       (t) async {
         await show(t, WorkKind.book, const WorkForms(quotes: 12, audio: true));
         expect(find.text('Audiobook'), findsOneWidget);
-        expect(find.text('Quotes 12'), findsOneWidget);
+        expect(find.text('12 quotes'), findsOneWidget);
         expect(find.text('Book file'), findsNothing);
       },
     );
@@ -53,7 +53,7 @@ void main() {
       (t) async {
         await show(t, WorkKind.film, const WorkForms(quotes: 3, video: true));
         expect(find.text('Video on Jellyfin'), findsOneWidget);
-        expect(find.text('Quotes 3'), findsOneWidget);
+        expect(find.text('3 quotes'), findsOneWidget);
         expect(find.textContaining('Quotes only'), findsNothing);
       },
     );

@@ -9,6 +9,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Era bars can be read: in Filters every era name is one size and never cut, the bars stand on one line, and where they do not fit the row scrolls sideways; the button that says how many to show grows with large text.
+- More books, fewer rows: a shelf's sort, group, stack and covers buttons sit on the line with the count, each ready-made filter is one line as tall as the filter buttons under it, and they all start on the same edge as the books.
+- Every letter is on the A–Z strip: where a short screen cannot print them all, dots stand for the rest and a finger still reaches them; the strip climbs as the page scrolls; # is at the top for numbers and at the bottom for other scripts; and a title is listed by its first letter, not by a quote mark or a bracket in front of it.
+- A search that finds nothing says where it looked: it names your words and the shelf searched, and offers the quotes that match, the other shelf, or clearing the search.
+- Cards count quotes as you would say it: "1 quote" and "12 quotes", not "Quotes 1".
+- Chips wrap evenly: rows of chips are now as far apart as the chips in a row.
+- Filter counts stay in their circles: at large text the number on Filters and File type no longer drops out below its disc.
 - Checks says location like the web app: the button on a book's proposed place reads Use this location.
 - Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
 - The mini player holds its buttons at large text: the jump and play buttons grow with their glyphs and never overlap, and move to a line of their own where the title would be squeezed.

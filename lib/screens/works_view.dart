@@ -29,9 +29,8 @@ import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/alphabet_rail.dart';
-import '../theme/elevation.dart';
-import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/floating_button.dart';
 import '../theme/top_bar.dart';
 
 /// How the works are ordered.
@@ -121,9 +120,9 @@ List<Work> sortWorks(List<Work> works, WorkSort sort) {
     for (final w in works)
       (
         work: w,
-        title: naturalKey(w.title),
+        title: naturalKey(shelfFiling(w.title)),
         creator: sort == WorkSort.creator
-            ? naturalKey(w.creator)
+            ? naturalKey(shelfFiling(w.creator))
             : const <(String, int?)>[],
       ),
   ];
@@ -353,9 +352,21 @@ class _WorksViewState extends State<WorksView> {
   Map<String, int> _stops = const {};
   bool _railed = false;
 
-  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters.
+  /// The rail starts under the toolbar, so it never sits over the toolbar's buttons and filters, and follows it up as
+  /// it scrolls away, so that a short phone has the height for its letters. [_railHeld] keeps the rail still while a
+  /// finger is on it: the letters must not move under the finger that is choosing one.
   double _railTop = 8;
+  double? _railHeld;
   static const double _railWidth = 24;
+
+  /// Between the rail and the screen's edge, so its letters are not jammed against it.
+  static const double _railMargin = 4;
+
+  // the last of the list's positions: while the boards' pages move, the list can be drawn twice for a frame
+  double get _railDown => math.max(
+    8,
+    _railTop - (_scroll.hasClients ? _scroll.positions.last.pixels : 0),
+  );
 
   void _measureToolbar() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -677,26 +688,23 @@ class _WorksViewState extends State<WorksView> {
     required T value,
     required String Function(T) label,
     required ValueChanged<T> onPicked,
+    required ButtonStyle style,
     Key? key,
   }) {
     return PopupMenuButton<T>(
       key: key,
-      tooltip: title,
+      // the choice made is said in full here: the button is an icon
+      tooltip: context.tr('app.works_view.title_x', {
+        'title': title,
+        'x': label(value),
+      }),
+      style: style,
+      icon: Icon(icon),
       onSelected: onPicked,
       itemBuilder: (_) => [
         for (final v in values)
           CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
       ],
-      child: Chip(
-        avatar: Icon(icon, size: IconSizes.inline),
-        label: Text(
-          context.tr('app.works_view.title_x', {
-            'title': title,
-            'x': label(value),
-          }),
-        ),
-        visualDensity: VisualDensity.compact,
-      ),
     );
   }
 
@@ -753,82 +761,91 @@ class _WorksViewState extends State<WorksView> {
     final shelf = _arranged();
     final rows = _rowsOf(shelf);
 
+    // how the shelf is arranged, at the end of the count's line: sorting, grouping, piling and the wall of covers are
+    // set now and then, and a row of their own was a row of books
+    final outlined = IconButton.styleFrom(
+      foregroundColor: theme.colorScheme.onSurface,
+      backgroundColor: Colors.transparent,
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    );
+    final filled = IconButton.styleFrom(
+      foregroundColor: theme.colorScheme.onSurface,
+    );
+    final arrange = Row(
+      mainAxisSize: MainAxisSize.min,
+      // large text grows a button to its whole box, and two would touch
+      spacing: 4,
+      children: [
+        _menu<WorkSort>(
+          key: const ValueKey('works-sort'),
+          title: context.tr('common.filters.sort.aria'),
+          icon: Ti.arrowsSort,
+          values: WorkSort.values,
+          value: _sort,
+          label: (v) => context.tr(v.label),
+          style: outlined,
+          onPicked: (v) {
+            setState(() => _sort = v);
+            _keep('sort', v);
+          },
+        ),
+        _menu<WorkGroup>(
+          key: const ValueKey('works-group'),
+          title: context.tr('app.board.group'),
+          icon: Ti.layoutRows,
+          values: WorkGroup.values,
+          value: _group,
+          label: (v) => context.tr(v.label),
+          // filled while the shelf is grouped, as the stacking button is while it piles
+          style: _group == WorkGroup.none
+              ? outlined
+              : IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurface,
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                ),
+          onPicked: (v) {
+            _reflow(() {
+              _group = v;
+              _folded.clear();
+            });
+            _keep('group', v);
+          },
+        ),
+        IconButton.filledTonal(
+          key: const ValueKey('works-stack'),
+          tooltip: context.tr('app.works_view.stack_series'),
+          isSelected: _stackSeries,
+          icon: const Icon(Ti.stack2),
+          selectedIcon: const Icon(Ti.stack2),
+          // the icon wears the same colour as every other glyph on the line, on or off
+          style: _stackSeries ? filled : outlined,
+          onPressed: () {
+            setState(() => _stackSeries = !_stackSeries);
+            _keep('stack', _stackSeries);
+          },
+        ),
+        IconButton.filledTonal(
+          key: const ValueKey('works-view'),
+          tooltip: _grid
+              ? context.tr('app.works_view.show_as_a_list')
+              : context.tr('app.works_view.show_as_covers'),
+          icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
+          style: filled,
+          onPressed: () {
+            _reflow(() => _grid = !_grid);
+            _keep('grid', _grid);
+          },
+        ),
+      ],
+    );
+
     final toolbar = Padding(
       key: _toolbarBox,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      // the same edge as the cards under it and the search box over it
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          EdgeFadeRow(
-            padding: Elevation.room,
-            children: [
-              _menu<WorkSort>(
-                key: const ValueKey('works-sort'),
-                title: context.tr('common.filters.sort.aria'),
-                icon: Ti.arrowsSort,
-                values: WorkSort.values,
-                value: _sort,
-                label: (v) => context.tr(v.label),
-                onPicked: (v) {
-                  setState(() => _sort = v);
-                  _keep('sort', v);
-                },
-              ),
-              _menu<WorkGroup>(
-                key: const ValueKey('works-group'),
-                title: context.tr('app.board.group'),
-                icon: Ti.layoutRows,
-                values: WorkGroup.values,
-                value: _group,
-                label: (v) => context.tr(v.label),
-                onPicked: (v) {
-                  _reflow(() {
-                    _group = v;
-                    _folded.clear();
-                  });
-                  _keep('group', v);
-                },
-              ),
-              IconButton.filledTonal(
-                key: const ValueKey('works-stack'),
-                tooltip: context.tr('app.works_view.stack_series'),
-                isSelected: _stackSeries,
-                icon: const Icon(Ti.stack2),
-                selectedIcon: const Icon(Ti.stack2),
-                // the icon wears the same colour as every other glyph on the row, on or off
-                style: _stackSeries
-                    ? IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                      )
-                    : IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                        backgroundColor: Colors.transparent,
-                        side: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                onPressed: () {
-                  setState(() => _stackSeries = !_stackSeries);
-                  _keep('stack', _stackSeries);
-                },
-              ),
-              IconButton.filledTonal(
-                key: const ValueKey('works-view'),
-                tooltip: _grid
-                    ? context.tr('app.works_view.show_as_a_list')
-                    : context.tr('app.works_view.show_as_covers'),
-                icon: Icon(_grid ? Ti.list : Ti.layoutGrid),
-                style: IconButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurface,
-                ),
-                onPressed: () {
-                  _reflow(() => _grid = !_grid);
-                  _keep('grid', _grid);
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
           WorkLensRow(
             catalogue: _catalogue,
             filters: _filters,
@@ -840,7 +857,15 @@ class _WorksViewState extends State<WorksView> {
             filters: _filters,
             onOpen: _openSheet,
           ),
-          const SizedBox(height: 4),
+          WorkFilterStrip(
+            catalogue: _catalogue,
+            filters: _filters,
+            shown: shelf.kept,
+            total: widget.works.length,
+            onChanged: _setFilters,
+            noun: widget.noun,
+            trailing: arrange,
+          ),
           if (_grid)
             Row(
               children: [
@@ -863,14 +888,6 @@ class _WorksViewState extends State<WorksView> {
                 ),
               ],
             ),
-          WorkFilterStrip(
-            catalogue: _catalogue,
-            filters: _filters,
-            shown: shelf.kept,
-            total: widget.works.length,
-            onChanged: _setFilters,
-            noun: widget.noun,
-          ),
         ],
       ),
     );
@@ -984,14 +1001,33 @@ class _WorksViewState extends State<WorksView> {
     );
     if (!_railed || empty) return list;
     _measureToolbar();
+    // the round button is its box (48, more where large text has grown it) at 16 from the foot: the rail stops above
+    // it, not where a wide button would have started
+    final railFoot = widget.underButton
+        ? MediaQuery.paddingOf(context).bottom +
+              16 +
+              math.max(48, FloatingButton.sideOf(context))
+        : foot;
     return Stack(
       children: [
         list,
         Positioned(
-          right: 0,
-          top: head + _railTop,
-          bottom: foot,
-          child: AlphabetRail(present: _stops.keys.toSet(), onJump: _jumpTo),
+          right: _railMargin,
+          top: head,
+          bottom: railFoot,
+          child: AnimatedBuilder(
+            animation: _scroll,
+            builder: (context, rail) => Padding(
+              padding: EdgeInsets.only(top: _railHeld ?? _railDown),
+              child: rail,
+            ),
+            child: AlphabetRail(
+              present: _stops.keys.toSet(),
+              onJump: _jumpTo,
+              onHold: (held) =>
+                  setState(() => _railHeld = held ? _railDown : null),
+            ),
+          ),
         ),
       ],
     );

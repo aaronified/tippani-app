@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/chip_wrap.dart';
 
 /// A work's quotes as one document to read straight through, by chapter, in reading order. The reader sets
 /// the text size and whether translations and their own notes show, and can send the whole thing as text.
@@ -146,8 +147,7 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                       const Icon(Ti.textIncrease, size: IconSizes.dense),
                     ],
                   ),
-                  Wrap(
-                    spacing: 8,
+                  ChipWrap(
                     children: [
                       FilterChip(
                         label: Text(context.tr('app.work_read.translations')),

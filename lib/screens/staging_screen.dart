@@ -20,6 +20,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -1182,8 +1183,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
+      ChipWrap(
         children: [
           for (final c in quoteColors)
             ChoiceChip(
@@ -1452,8 +1452,7 @@ class _ShiftSheetState extends State<_ShiftSheet> {
           onSelectionChanged: (s) => setState(() => _field = s.single),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
+        ChipWrap(
           children: [
             for (final o in const [
               'add',

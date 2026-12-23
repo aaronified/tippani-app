@@ -81,7 +81,7 @@ void main() {
   testWidgets('Series order puts a series in its numbered order, not by '
       'title, and books in no series last', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('Sort'));
+    await t.tap(find.byKey(const ValueKey('works-sort')));
     await t.pumpAndSettle();
     await t.tap(find.text('Series order'));
     await t.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
   testWidgets('merging a series moves its books into the other, keeping '
       'their numbers', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('Group'));
+    await t.tap(find.byKey(const ValueKey('works-group')));
     await t.pumpAndSettle();
     await t.tap(find.text('Series').last);
     await t.pumpAndSettle();
