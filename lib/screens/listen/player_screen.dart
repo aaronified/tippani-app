@@ -28,10 +28,10 @@ Future<void> openPlayer(BuildContext context, ListenKit kit) =>
       ),
     );
 
-/// The full-screen player, laid out and sized as the Audiobookshelf app's, in its black theme: a black screen, the
-/// square cover above the middle with the title and author under it, the whole-book bar when both bars are on, the
-/// chapter bar with its times above it, the five controls (the play button takes the cover's average colour) and the
-/// row of bookmark, speed, sleep timer and chapters.
+/// The full-screen player, after the Audiobookshelf app's, in its black theme: a black screen, the square cover with
+/// the title and author under it (and what went wrong, when something did), the whole-book bar when both bars are on,
+/// the chapter bar with its times above it, the five controls (the play button takes the cover's average colour) and
+/// the row of bookmark, speed, sleep timer and chapters on the same five columns (ADR-0130).
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.kit});
 
@@ -157,267 +157,303 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// A screen shorter than this has to choose between the size of its buttons and its cover.
+  static const double _short = 720, _mostOnShort = 1.5;
+
+  /// The screen as one flow from the top row down, so nothing sits on anything else at any text size: the cover takes
+  /// the room the words and controls below it leave. A landscape screen puts the cover on the left and the rest on the
+  /// right, drawn smaller where it would not fit.
   Widget _screen(BuildContext context, PlayerState s) {
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
         final h = box.maxHeight;
         final landscape = w > h;
-        // the cover: that app's fullscreenBookCoverWidth for a square cover; audiobook covers are square here,
-        // while the library and the work pages keep the book's own shape
-        double coverW;
-        if (!landscape) {
-          coverW = w - 20;
-          if (coverW > h - 400) coverW = h - 400;
-        } else {
-          coverW = 260 * ((h - 200) / 651);
-        }
-        coverW = math.max(coverW, 60);
-        final coverH = coverW;
-        final x0 = landscape ? w / 2 : 0.0;
-        final colW = landscape ? w / 2 : w;
-        final prefs = widget.kit.prefs;
-        final local = s.playMethod == 'local';
-
-        final pad = math.max(0.0, (260 - coverH) / 260 * 40);
+        // the title and author are sized as that app sizes them, by the cover it would draw on this screen
+        final theirs = math.max(math.min(w - 20, h - 400), 60.0);
         final titleSize = landscape
             ? 19.2
-            : (coverH / 260 * 20).clamp(12.8, 20.8);
+            : (theirs / 260 * 20).clamp(12.8, 20.8);
         final authorSize = landscape
             ? 16.0
-            : (coverH / 260 * 16).clamp(9.6, 16.0);
-        final pos = widget.kit.player.position;
-
-        return Stack(
-          children: [
-            // collapse, method, more: one row, each on its middle line
-            Positioned(
-              top: 16,
-              left: 16,
-              right: 16,
-              height: 48,
-              child: Row(
-                children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Tooltip(
-                      message: context.tr('app.listen.collapse'),
-                      child: const SizedBox(
-                        key: ValueKey('player-collapse'),
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: Icon(
-                            Ti.chevronDown,
-                            size: IconSizes.feature,
-                            color: absFg,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _methodLabel(context, s.playMethod).toUpperCase(),
-                      key: const ValueKey('player-method'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 1.5,
-                        color: absFg.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ),
-                  if (_work case final workId?
-                      when ListenScope.of(context)?.openWork != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _openWork(workId),
-                      child: Tooltip(
-                        message: context.tr('app.listen.open_work'),
-                        child: const SizedBox(
-                          key: ValueKey('player-work'),
-                          width: 48,
-                          height: 48,
-                          child: Center(
-                            child: Icon(
-                              Ti.book,
-                              size: IconSizes.feature,
-                              color: absFg,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  // closing the player is a thing a reader does after every listen, so it sits on the player, not
-                  // in its settings; it stops and unloads the book, as the mini player's cross does
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: widget.kit.player.close,
-                    child: Tooltip(
-                      message: context.tr('app.listen.close_player'),
-                      child: const SizedBox(
-                        key: ValueKey('player-close'),
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: Icon(
-                            Ti.x,
-                            size: IconSizes.feature,
-                            color: absFg,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => showPlayerSettingsSheet(context, widget.kit),
-                    child: Tooltip(
-                      message: context.tr('app.listen.player_settings'),
-                      child: const SizedBox(
-                        key: ValueKey('player-more'),
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: Icon(
-                            Ti.dotsVertical,
-                            size: IconSizes.feature,
-                            color: absFg,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // the cover
-            if (landscape)
-              Positioned(
-                left: 25,
-                top: 50,
-                width: w / 2 - 25,
-                height: h - 85,
-                child: _CoverBox(url: s.coverUrl, radius: 16, contain: true),
-              )
-            else
-              Positioned(
-                left: (w - coverW) / 2,
-                top: h / 2 - 120 - coverH / 2,
-                width: coverW,
-                height: coverH,
-                child: _CoverBox(url: s.coverUrl, radius: 16),
-              ),
-            // the book's title and author, under the cover; the title scrolls when it is too long
-            Positioned(
-              left: landscape ? x0 : w * 0.1,
-              width: landscape ? colW : w * 0.8,
-              bottom: h / 2 - coverH / 2 + 50 + pad,
-              child: Column(
+            : (theirs / 260 * 16).clamp(9.6, 16.0);
+        final title = _title(context, s, titleSize);
+        final author = _author(s, authorSize);
+        final prefs = widget.kit.prefs;
+        final lower = <Widget>[
+          // the whole-book bar, when both bars are on
+          if (prefs.totalTrack && prefs.chapterTrack && s.duration > 0)
+            _totalBar(s),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: _chapterBar(context, s),
+          ),
+          const SizedBox(height: 4),
+          // on a short screen the two rows of buttons stop growing at [_mostOnShort], as the tab bar's do (ADR-0127):
+          // at twice the size they left the cover no room
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: h < _short ? _mostOnShort : double.infinity,
+            child: Builder(
+              builder: (context) => Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    // as tall as the line at the reader's text size, so a larger size is not cut at the top
-                    height:
-                        MediaQuery.textScalerOf(context).scale(titleSize) * 1.5,
-                    child: AbsMarquee(
-                      key: const ValueKey('player-title'),
-                      // the book is what the reader came to; the chapter is named over its own bar
-                      text: s.title,
-                      style: TextStyle(
-                        color: absFg,
-                        fontSize: titleSize,
-                        height: 1.5,
-                      ),
-                    ),
-                  ),
-                  if (_problem(context, s) case final problem?)
-                    problem
-                  else if (s.author.isNotEmpty)
-                    Text(
-                      s.author,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: absFg.withValues(alpha: 0.75),
-                        fontSize: authorSize,
-                        height: 1.2,
-                      ),
-                    ),
+                  _controls(context, s),
+                  const SizedBox(height: 8),
+                  _bottomRow(context, s),
                 ],
               ),
             ),
-            // the whole-book bar, when both bars are on
-            if (prefs.totalTrack && prefs.chapterTrack && s.duration > 0)
-              Positioned(
-                left: x0,
-                width: colW,
-                bottom: 215,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            clock(
-                              atSpeed(pos, s.speed, scale: prefs.scaleBySpeed),
-                            ),
-                            style: absTime,
-                          ),
-                          Text(
-                            '-${clock(atSpeed(s.duration - pos, s.speed, scale: prefs.scaleBySpeed))}',
-                            style: absTime,
-                          ),
-                        ],
+          ),
+        ];
+        final problem = _problem(context, s);
+
+        if (landscape) {
+          return Column(
+            children: [
+              _topRow(context, s),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(25, 0, 0, 16),
+                        child: _CoverBox(
+                          url: s.coverUrl,
+                          radius: 16,
+                          contain: true,
+                        ),
                       ),
-                      AbsBar(
-                        played: (pos / s.duration).clamp(0.0, 1.0),
-                        ready: local ? 1 : 0,
-                        height: 4,
+                    ),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          width: w / 2,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                ),
+                                child: title,
+                              ),
+                              author,
+                              ?problem,
+                              const SizedBox(height: 8),
+                              ...lower,
+                              const SizedBox(height: 8),
+                            ],
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            // the lower block: the chapter bar at its top
-            Positioned(
-              left: x0,
-              width: colW,
-              bottom: 0,
-              height: 200,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: _chapterBar(context, s, local),
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            _topRow(context, s),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, room) {
+                  final scaler = MediaQuery.textScalerOf(context);
+                  // room for what went wrong is kept whether or not anything has, so the cover and the title do not
+                  // move when an error comes or goes
+                  final kept = scaler.scale(14) * 1.2 + 48;
+                  final words =
+                      12 +
+                      scaler.scale(titleSize) * 1.5 +
+                      (s.author.isEmpty ? 0 : scaler.scale(authorSize) * 1.2);
+                  final free = room.maxHeight - words - kept;
+                  final side = math.max(0.0, math.min(w - 20, free - 8));
+                  return Column(
+                    children: [
+                      SizedBox(height: math.max(0.0, (free - side) / 2)),
+                      SizedBox.square(
+                        key: const ValueKey('player-cover'),
+                        dimension: side,
+                        child: _CoverBox(url: s.coverUrl, radius: 16),
+                      ),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: w * 0.1),
+                        child: title,
+                      ),
+                      author,
+                      Expanded(
+                        child: problem == null
+                            ? const SizedBox.shrink()
+                            : LayoutBuilder(
+                                // drawn smaller only where its lines are more than the room under the author holds
+                                builder: (context, left) => FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.topCenter,
+                                  child: SizedBox(
+                                    width: left.maxWidth,
+                                    child: problem,
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
-            Positioned(
-              left: x0,
-              width: colW,
-              bottom: 78,
-              child: _controls(context, s),
-            ),
-            Positioned(
-              left: x0,
-              width: colW,
-              bottom: 32,
-              child: _bottomRow(context, s),
-            ),
+            ...lower,
+            SizedBox(height: h < _short ? 8 : 16),
           ],
         );
       },
     );
   }
 
-  /// What went wrong, said in words in the author's place under the title, where the eye already is: the player's
-  /// own error with a way to try again, or progress the server has not taken with its reason a tap away. A red mark on
-  /// the cover said neither, and on a yellow cover it could hardly be seen.
+  /// Collapse, method, more: one row, each on its middle line. There is as much on the left of the method's name as on
+  /// its right, so it stands in the middle of the screen, over the cover and the play button.
+  Widget _topRow(BuildContext context, PlayerState s) {
+    final glyph = MediaQuery.textScalerOf(context).scale(IconSizes.feature);
+    final width = math.max(48.0, glyph - 8);
+    final height = math.max(48.0, glyph);
+    Widget button(String key, IconData icon, String tip, VoidCallback onTap) =>
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Tooltip(
+            message: tip,
+            child: SizedBox(
+              key: ValueKey(key),
+              width: width,
+              height: height,
+              child: Center(
+                child: Icon(icon, size: IconSizes.feature, color: absFg),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Row(
+        children: [
+          button(
+            'player-collapse',
+            Ti.chevronDown,
+            context.tr('app.listen.collapse'),
+            () => Navigator.of(context).pop(),
+          ),
+          if (_work case final workId?
+              when ListenScope.of(context)?.openWork != null)
+            button(
+              'player-work',
+              Ti.book,
+              context.tr('app.listen.open_work'),
+              () => _openWork(workId),
+            )
+          else
+            SizedBox(width: width),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _methodLabel(context, s.playMethod).toUpperCase(),
+                key: const ValueKey('player-method'),
+                style: TextStyle(
+                  fontSize: 10,
+                  letterSpacing: 1.5,
+                  color: absFg.withValues(alpha: 0.75),
+                ),
+              ),
+            ),
+          ),
+          // closing the player is a thing a reader does after every listen, so it sits on the player, not in its
+          // settings; it stops and unloads the book, as the mini player's cross does
+          button(
+            'player-close',
+            Ti.x,
+            context.tr('app.listen.close_player'),
+            widget.kit.player.close,
+          ),
+          button(
+            'player-more',
+            Ti.dotsVertical,
+            context.tr('app.listen.player_settings'),
+            () => showPlayerSettingsSheet(context, widget.kit),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The book's title, under the cover; it scrolls when it is too long.
+  Widget _title(BuildContext context, PlayerState s, double size) => SizedBox(
+    // as tall as the line at the reader's text size, so a larger size is not cut at the top
+    height: MediaQuery.textScalerOf(context).scale(size) * 1.5,
+    child: AbsMarquee(
+      key: const ValueKey('player-title'),
+      // the book is what the reader came to; the chapter is named over its own bar
+      text: s.title,
+      style: TextStyle(color: absFg, fontSize: size, height: 1.5),
+    ),
+  );
+
+  Widget _author(PlayerState s, double size) => s.author.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            s.author,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: absFg.withValues(alpha: 0.75),
+              fontSize: size,
+              height: 1.2,
+            ),
+          ),
+        );
+
+  /// The whole book's times over its own thin bar.
+  Widget _totalBar(PlayerState s) {
+    final pos = widget.kit.player.position;
+    final scale = widget.kit.prefs.scaleBySpeed;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(clock(atSpeed(pos, s.speed, scale: scale)), style: absTime),
+              Text(
+                remainingClock(
+                  atSpeed(s.duration - pos, s.speed, scale: scale),
+                ),
+                style: absTime,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          AbsBar(
+            played: (pos / s.duration).clamp(0.0, 1.0),
+            ready: s.playMethod == 'local' ? 1 : 0,
+            height: 4,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// What went wrong, said in words under the author, across the screen: the player's own error with a way to try
+  /// again, or progress the server has not taken with its reason a tap away. A red mark on the cover said neither, and
+  /// on a yellow cover it could hardly be seen.
   Widget? _problem(BuildContext context, PlayerState s) {
     final error = s.error;
     if (error == null && !s.syncFailed) return null;
@@ -430,33 +466,51 @@ class _PlayerScreenState extends State<PlayerScreen> {
     };
     // signing in again is done in Settings; trying again cannot mend it
     final retry = error != null && error != PlayerError.unauthorised;
-    final line = Row(
+    final line = Padding(
       key: const ValueKey('player-problem'),
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Ti.alertCircle, size: IconSizes.inline, color: absError),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            words,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: absFg, fontSize: 14, height: 1.2),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      // the words are whole: they take the lines they need, and Try again goes under them where it does not fit beside
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Ti.alertCircle,
+                size: IconSizes.inline,
+                color: absError,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  words,
+                  textAlign: TextAlign.center,
+                  // as wide as its longest line, so the mark stays beside words that wrap
+                  textWidthBasis: TextWidthBasis.longestLine,
+                  style: const TextStyle(
+                    color: absFg,
+                    fontSize: 14,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        if (retry) ...[
-          const SizedBox(width: 4),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: absFg,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+          if (retry)
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: absFg,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: widget.kit.player.resume,
+              child: Text(context.tr('app.listen.try_again')),
             ),
-            onPressed: widget.kit.player.resume,
-            child: Text(context.tr('app.listen.try_again')),
-          ),
         ],
-      ],
+      ),
     );
     if (error != null) return line;
     return Tooltip(
@@ -476,14 +530,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ],
           ),
         ),
-        child: SizedBox(height: 40, child: line),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: line,
+        ),
       ),
     );
   }
 
-  Widget _chapterBar(BuildContext context, PlayerState s, bool local) {
+  Widget _chapterBar(BuildContext context, PlayerState s) {
     final kit = widget.kit;
     final prefs = kit.prefs;
+    final local = s.playMethod == 'local';
     final pos = kit.player.position;
     final ch = s.chapter;
     final useChapter = prefs.chapterTrack && ch != null;
@@ -494,88 +552,128 @@ class _PlayerScreenState extends State<PlayerScreen> {
       barLength <= 0 ? 1.0 : barLength,
     );
     final scale = prefs.scaleBySpeed;
-    final elapsed = atSpeed(inBar, s.speed, scale: scale);
-    final remaining = atSpeed(barLength - inBar, s.speed, scale: scale);
+    final elapsed = clock(atSpeed(inBar, s.speed, scale: scale));
+    final remaining = remainingClock(
+      atSpeed(barLength - inBar, s.speed, scale: scale),
+    );
     final fraction = barLength <= 0 ? 0.0 : (inBar / barLength).clamp(0.0, 1.0);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          double toSeconds(double dx) =>
-              (dx / box.maxWidth).clamp(0.0, 1.0) * barLength;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                spacing: 12,
-                children: [
-                  Text(clock(elapsed), style: absTime),
-                  // the chapter playing, between its two times; it scrolls when it is too long for the room
-                  if (ch != null && ch.title.isNotEmpty)
-                    Expanded(
-                      child: AbsMarquee(
-                        key: const ValueKey('player-chapter'),
-                        text: ch.title,
-                        style: TextStyle(
-                          color: absFg.withValues(alpha: 0.75),
-                          fontSize: absTime.fontSize,
-                        ),
-                      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        double toSeconds(double dx) =>
+            (dx / box.maxWidth).clamp(0.0, 1.0) * barLength;
+        final scaler = MediaQuery.textScalerOf(context);
+        double widthOf(String text) => (TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(absTime),
+          ),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout()).width.ceilToDouble();
+        // both times are given the wider one's room, so the chapter's name is in the middle of the bar; never more
+        // than half the line each, and a time wider than that is drawn smaller
+        final side = math.min(
+          math.max(widthOf(elapsed), widthOf(remaining)),
+          (box.maxWidth - 16) / 2,
+        );
+        Widget time(String words, Alignment to) => SizedBox(
+          width: side,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: to,
+            child: Text(words, maxLines: 1, style: absTime),
+          ),
+        );
+        final named = ch != null && ch.title.isNotEmpty;
+        // where the times leave the name no room to be read, it has a line of its own over them
+        final over = named && box.maxWidth - side * 2 - 16 < scaler.scale(80);
+        final name = named
+            ? SizedBox(
+                height: scaler.scale(absTime.fontSize!) * 1.5,
+                child: AbsMarquee(
+                  key: const ValueKey('player-chapter'),
+                  text: ch.title,
+                  style: absTime.copyWith(color: absFg.withValues(alpha: 0.75)),
+                ),
+              )
+            : null;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (over) name!,
+            Row(
+              children: [
+                time(elapsed, Alignment.centerLeft),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: over
+                      ? const SizedBox.shrink()
+                      : name ?? const SizedBox.shrink(),
+                ),
+                const SizedBox(width: 8),
+                time(remaining, Alignment.centerRight),
+              ],
+            ),
+            // the bar is 6 high in the middle of a touch target of 28, which keeps it and its thumb clear of the times
+            GestureDetector(
+              key: const ValueKey('player-bar'),
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: barLength <= 0
+                  ? null
+                  : (d) =>
+                        setState(() => _drag = toSeconds(d.localPosition.dx)),
+              onHorizontalDragUpdate: barLength <= 0
+                  ? null
+                  : (d) =>
+                        setState(() => _drag = toSeconds(d.localPosition.dx)),
+              // the book moves on release, not while dragging
+              onHorizontalDragEnd: barLength <= 0
+                  ? null
+                  : (_) {
+                      final to = _drag ?? inBar;
+                      setState(() => _drag = null);
+                      kit.player.seek(barStart + to);
+                    },
+              onTapUp: barLength <= 0
+                  ? null
+                  : (d) => kit.player.seek(
+                      barStart + toSeconds(d.localPosition.dx),
                     ),
-                  Text('-${clock(remaining)}', style: absTime),
-                ],
-              ),
-              // the bar is 6 high and sits right under the times; its touch target is the 28 the thumb has in
-              // that app, which reaches 11 above and below it
-              Transform.translate(
-                offset: const Offset(0, -11),
-                child: GestureDetector(
-                  key: const ValueKey('player-bar'),
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: barLength <= 0
-                      ? null
-                      : (d) => setState(
-                          () => _drag = toSeconds(d.localPosition.dx),
-                        ),
-                  onHorizontalDragUpdate: barLength <= 0
-                      ? null
-                      : (d) => setState(
-                          () => _drag = toSeconds(d.localPosition.dx),
-                        ),
-                  // the book moves on release, not while dragging
-                  onHorizontalDragEnd: barLength <= 0
-                      ? null
-                      : (_) {
-                          final to = _drag ?? inBar;
-                          setState(() => _drag = null);
-                          kit.player.seek(barStart + to);
-                        },
-                  onTapUp: barLength <= 0
-                      ? null
-                      : (d) => kit.player.seek(
-                          barStart + toSeconds(d.localPosition.dx),
-                        ),
-                  child: SizedBox(
-                    height: 28,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      child: AbsBar(
-                        played: fraction,
-                        ready: local ? 1 : 0,
-                        thumb: true,
-                      ),
-                    ),
+              child: SizedBox(
+                height: 28,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: AbsBar(
+                    played: fraction,
+                    ready: local ? 1 : 0,
+                    thumb: true,
                   ),
                 ),
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
+
+  /// The five columns the transport and the row under it share; the middle one is wider, for the play disc.
+  static const _side = 10, _middle = 13;
+
+  Widget _grid(List<Widget> cells) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 414),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: cells,
+        ),
+      ),
+    ),
+  );
 
   Widget _controls(BuildContext context, PlayerState s) {
     final kit = widget.kit;
@@ -583,215 +681,227 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final hasCh = s.hasChapters;
     final hasNext = hasCh && (s.chapterIndex + 1 < s.chapters.length);
     final busy = s.buffering;
+    final scaler = MediaQuery.textScalerOf(context);
+    final glyph = scaler.scale(IconSizes.feature);
+    final label = scaler.scale(10) * 1.25;
+    final disc = math.max(65.0, glyph + 16);
     // Every control sits in a box as tall as the play disc, its glyph on the box's middle line, so all five share one
     // centre line. The jump amount is written under the glyph without moving it.
-    const rowHeight = 65.0;
-    Widget jump(Widget icon, int seconds, VoidCallback onTap, String tip) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
+    final rowHeight = math.max(disc, glyph + label * 2);
+    // a column narrower than its control at very large text draws it smaller rather than over its neighbour
+    Widget slot(String tip, VoidCallback? onTap, Widget child, [int? flex]) =>
+        Expanded(
+          flex: flex ?? _side,
           child: Tooltip(
             message: tip,
-            child: Opacity(
-              opacity: busy ? 0.1 : 0.75,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
               child: SizedBox(
-                width: 48,
                 height: rowHeight,
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    icon,
-                    Positioned(
-                      top: rowHeight / 2 + IconSizes.feature / 2,
-                      child: Text(
-                        jumpLabel(context.tr, seconds),
-                        style: const TextStyle(
-                          color: absFg,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          height: 1.25,
-                        ),
+                child: FittedBox(fit: BoxFit.scaleDown, child: child),
+              ),
+            ),
+          ),
+        );
+    Widget jump(Widget icon, int seconds, VoidCallback onTap, String tip) =>
+        slot(
+          tip,
+          onTap,
+          Opacity(
+            opacity: busy ? 0.1 : 0.75,
+            child: SizedBox(
+              width: math.max(48.0, glyph),
+              height: rowHeight,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  icon,
+                  Positioned(
+                    top: rowHeight / 2 + glyph / 2,
+                    child: Text(
+                      jumpLabel(context.tr, seconds),
+                      style: const TextStyle(
+                        color: absFg,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         );
     Widget chapterButton(IconData icon, String tip, bool on, VoidCallback f) =>
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: on ? f : null,
-          child: Tooltip(
-            message: tip,
-            child: Opacity(
-              opacity: on && !busy ? 0.75 : 0.1,
-              child: SizedBox(
-                width: 40,
-                height: rowHeight,
-                child: Center(
-                  child: Icon(icon, size: IconSizes.feature, color: absFg),
-                ),
-              ),
-            ),
+        slot(
+          tip,
+          on ? f : null,
+          Opacity(
+            opacity: on && !busy ? 0.75 : 0.1,
+            child: Icon(icon, size: IconSizes.feature, color: absFg),
           ),
         );
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 414),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              chapterButton(
-                Ti.playerTrackPrev,
-                context.tr('app.listen.previous_chapter'),
-                hasCh,
-                () => kit.player.skipChapter(-1),
-              ),
-              jump(
-                const Icon(Ti.rotate, size: IconSizes.feature, color: absFg),
-                prefs.jumpBack,
-                () => kit.player.jump(-prefs.jumpBack.toDouble()),
-                context.tr('app.listen.jump_back'),
-              ),
-              Tooltip(
-                message: s.playing
-                    ? context.tr('app.listen.pause')
-                    : context.tr('app.listen.play'),
-                child: GestureDetector(
-                  onTap: kit.player.toggle,
-                  child: PlayDisc(
-                    colour: _cover,
-                    size: 65,
-                    icon: s.playing
-                        ? Ti.playerPauseFilled
-                        : Ti.playerPlayFilled,
-                    iconSize: IconSizes.feature,
-                    loading: s.buffering,
-                    margin: 16,
-                  ),
-                ),
-              ),
-              jump(
-                Transform.flip(
-                  flipX: true,
-                  child: const Icon(
-                    Ti.rotate,
-                    size: IconSizes.feature,
-                    color: absFg,
-                  ),
-                ),
-                prefs.jumpForward,
-                () => kit.player.jump(prefs.jumpForward.toDouble()),
-                context.tr('app.listen.jump_forward'),
-              ),
-              chapterButton(
-                Ti.playerTrackNext,
-                context.tr('app.listen.next_chapter'),
-                hasNext,
-                () => kit.player.skipChapter(1),
-              ),
-            ],
-          ),
-        ),
+    return _grid([
+      chapterButton(
+        Ti.playerTrackPrev,
+        context.tr('app.listen.previous_chapter'),
+        hasCh,
+        () => kit.player.skipChapter(-1),
       ),
-    );
+      jump(
+        const Icon(Ti.rotate, size: IconSizes.feature, color: absFg),
+        prefs.jumpBack,
+        () => kit.player.jump(-prefs.jumpBack.toDouble()),
+        context.tr('app.listen.jump_back'),
+      ),
+      slot(
+        s.playing
+            ? context.tr('app.listen.pause')
+            : context.tr('app.listen.play'),
+        kit.player.toggle,
+        PlayDisc(
+          colour: _cover,
+          size: disc,
+          icon: s.playing ? Ti.playerPauseFilled : Ti.playerPlayFilled,
+          iconSize: IconSizes.feature,
+          loading: s.buffering,
+        ),
+        _middle,
+      ),
+      jump(
+        Transform.flip(
+          flipX: true,
+          child: const Icon(Ti.rotate, size: IconSizes.feature, color: absFg),
+        ),
+        prefs.jumpForward,
+        () => kit.player.jump(prefs.jumpForward.toDouble()),
+        context.tr('app.listen.jump_forward'),
+      ),
+      chapterButton(
+        Ti.playerTrackNext,
+        context.tr('app.listen.next_chapter'),
+        hasNext,
+        () => kit.player.skipChapter(1),
+      ),
+    ]);
   }
 
+  /// Bookmarks, speed, sleep timer and chapters, each under a column of the transport; the play button's is left empty.
+  /// A running timer says what is left under its moon, in the accent.
   Widget _bottomRow(BuildContext context, PlayerState s) {
     final kit = widget.kit;
     final sleep = s.sleepRemaining;
     final sleeping = sleep != null || s.sleepEndOfChapter;
-    Widget cell(Widget child, String tip, VoidCallback onTap) => Tooltip(
-      message: tip,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        // at least 32 high, and taller when the reader's text size makes the speed taller
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 32),
-          child: Center(heightFactor: 1, child: child),
-        ),
-      ),
+    final scaler = MediaQuery.textScalerOf(context);
+    final icon = scaler.scale(IconSizes.standard);
+    // tall enough for the speed, which is the widest thing here, at the reader's text size
+    final height = math.max(32.0, math.max(icon, scaler.scale(20) * 1.3));
+    final labelHeight = scaler.scale(10) * 1.3;
+    final ink = absFg.withValues(alpha: 0.85);
+    final accent = absAccent(context);
+    // whole minutes left, so 59:59 does not read as an hour that has not started
+    String left(int seconds) => spanWords(
+      context.tr,
+      (seconds < 120 ? seconds : seconds - seconds % 60).toDouble(),
     );
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 414),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    Widget cell(
+      Widget child,
+      String tip,
+      VoidCallback onTap, {
+      String? label,
+    }) => Expanded(
+      flex: _side,
+      child: Tooltip(
+        message: tip,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              cell(
-                Icon(
-                  !kit.player.bookmarks.any(
-                        (b) => b.itemId == s.itemId && b.covers(s.position),
-                      )
-                      ? Ti.bookmark
-                      : Ti.bookmarkFilled,
-                  size: IconSizes.standard,
-                  color: absFgMuted,
+              SizedBox(
+                height: height,
+                child: Center(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: child),
                 ),
-                context.tr('app.listen.your_bookmarks'),
-                () => showBookmarksSheet(context, kit),
               ),
-              cell(
-                Text(
-                  speedLabel(s.speed),
-                  style: const TextStyle(
-                    fontFamily: absMono,
-                    fontSize: 21.6,
-                    color: absFgMuted,
-                  ),
-                ),
-                context.tr('app.listen.speed_title'),
-                () => showSpeedSheet(context, kit),
-              ),
-              cell(
-                sleeping
-                    ? SizedBox(
-                        height: IconSizes.standard,
-                        child: Center(
-                          child: Text(
-                            s.sleepEndOfChapter && sleep == null
-                                ? context.tr('app.listen.sleep_chapter_short')
-                                : spanWords(context.tr, sleep!.toDouble()),
-                            style: const TextStyle(
-                              fontFamily: absMono,
-                              fontSize: 20,
-                              color: absSuccess,
-                            ),
+              // the room is kept with no timer running, so nothing moves when one starts
+              SizedBox(
+                height: labelHeight,
+                child: label == null
+                    ? null
+                    // the columns beside it have nothing this low, so long words run into them
+                    : OverflowBox(
+                        maxWidth: double.infinity,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
                           ),
                         ),
-                      )
-                    : const CustomPaint(
-                        size: Size(IconSizes.standard, IconSizes.standard),
-                        painter: _Moon(),
                       ),
-                context.tr('app.listen.sleep_title'),
-                () => showSleepSheet(context, kit),
-              ),
-              cell(
-                Opacity(
-                  opacity: s.hasChapters ? 1 : 0.2,
-                  child: const Icon(
-                    Ti.list,
-                    size: IconSizes.standard,
-                    color: absFgMuted,
-                  ),
-                ),
-                context.tr('app.listen.chapters'),
-                s.hasChapters ? () => showChaptersSheet(context, kit) : () {},
               ),
             ],
           ),
         ),
       ),
     );
+    return _grid([
+      cell(
+        Icon(
+          !kit.player.bookmarks.any(
+                (b) => b.itemId == s.itemId && b.covers(s.position),
+              )
+              ? Ti.bookmark
+              : Ti.bookmarkFilled,
+          size: IconSizes.standard,
+          color: ink,
+        ),
+        context.tr('app.listen.your_bookmarks'),
+        () => showBookmarksSheet(context, kit),
+      ),
+      cell(
+        Text(
+          speedLabel(s.speed),
+          style: TextStyle(
+            fontSize: 20,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: ink,
+          ),
+        ),
+        context.tr('app.listen.speed_title'),
+        () => showSpeedSheet(context, kit),
+      ),
+      const Spacer(flex: _middle),
+      cell(
+        CustomPaint(
+          size: Size.square(icon),
+          painter: _Moon(sleeping ? accent : ink),
+        ),
+        context.tr('app.listen.sleep_title'),
+        () => showSleepSheet(context, kit),
+        label: !sleeping
+            ? null
+            : sleep == null
+            ? context.tr('app.listen.sleep_chapter')
+            : left(sleep),
+      ),
+      cell(
+        Opacity(
+          opacity: s.hasChapters ? 1 : 0.2,
+          child: Icon(Ti.list, size: IconSizes.standard, color: ink),
+        ),
+        context.tr('app.listen.chapters'),
+        s.hasChapters ? () => showChaptersSheet(context, kit) : () {},
+      ),
+    ]);
   }
 }
 
@@ -880,7 +990,9 @@ class _CoverBox extends StatelessWidget {
 
 /// The moon of the sleep timer: the outline icon that app uses (heroicons "moon"), 2 wide on a 24 grid.
 class _Moon extends CustomPainter {
-  const _Moon();
+  const _Moon(this.color);
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -906,10 +1018,10 @@ class _Moon extends CustomPainter {
         ..strokeWidth = 2 * k
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = absFgMuted,
+        ..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_Moon old) => false;
+  bool shouldRepaint(_Moon old) => old.color != color;
 }

@@ -11,6 +11,12 @@ String clock(double seconds) {
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
 }
 
+/// The time left, as the players write it: `-12:04`, and `0:00` at the end, where `-0:00` would be no time at all.
+String remainingClock(double seconds) {
+  final left = clock(seconds);
+  return left == clock(0) ? left : '-$left';
+}
+
 /// Time as the player shows it at [speed]: the same stretch of the book takes less time at 2x, and the
 /// official app shows the time it will take.
 double atSpeed(double seconds, double speed, {bool scale = true}) =>
