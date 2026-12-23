@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.27.2] - 2026-12-23
+
 ### Fixed
 
 - A work's page is a sheet like the others: it has the same rounded corners and handle, no hard line under its header, and a very long title scrolls in its place instead of pushing the page off the screen.
