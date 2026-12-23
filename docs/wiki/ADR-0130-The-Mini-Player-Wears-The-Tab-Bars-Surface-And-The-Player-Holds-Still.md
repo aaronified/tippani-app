@@ -11,7 +11,7 @@ Source of truth: this wiki page.
 1. **The mini player is one of the app's bars.** It has the tab bar's material, edge, shadow and side margins (`FloatingControl`), the
    app's type, and the cover's colour as a faint glow. It had its own plum glass and a typewriter face.
 2. **The close button is inside the card,** beside the slider. ADR-0081 put a small round × across the card's top edge. It still has its
-   label for a screen reader and a press area of at least 42 by 40 dp.
+   label for a screen reader and the same press area of at least 44 by 40 dp.
 3. **The page still ends above the player** (ADR-0081, point 6), and its last 16 dp fade there, so a row being scrolled past is not cut
    in a hard line. Passing content behind the player, as it passes behind the tab bar, was not taken: the owner asked for the content to
    scroll till above it.

@@ -970,7 +970,7 @@ void main() {
       expect(find.byKey(const ValueKey('mini-close')), findsNothing);
     });
 
-    testWidgets('it is named for a screen reader and is at least 40 by 40', (
+    testWidgets('it is named for a screen reader and is at least 44 by 40', (
       t,
     ) async {
       final handle = t.ensureSemantics();
@@ -978,7 +978,7 @@ void main() {
       await loaded(t);
       expect(find.bySemanticsLabel('Close the player'), findsOneWidget);
       final size = t.getSize(find.byKey(const ValueKey('mini-close')));
-      expect(size.width, greaterThanOrEqualTo(40));
+      expect(size.width, greaterThanOrEqualTo(44));
       expect(size.height, greaterThanOrEqualTo(40));
       handle.dispose();
     });

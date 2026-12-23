@@ -121,7 +121,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
         // its glyph needs at large text, which the bar beside it pays for
         final closeGlyph = scaler.scale(IconSizes.dense);
         final closeBox = Size(
-          math.max(42, closeGlyph + 8),
+          math.max(44, closeGlyph + 8),
           math.max(40, closeGlyph + 8),
         );
         Widget jump(Widget icon, String tip, VoidCallback onTap) => Tooltip(
