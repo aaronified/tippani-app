@@ -9,6 +9,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Quiz answers are cards in dark themes too: every answer not yet marked has an edge of its own.
+- Quiz answers come first: a long quote takes only the room the answers leave, so four short answers are on the screen at once, and where they cannot all fit the page fades at the edge to say there is more.
+- Settings cards have one margin: rows, sliders, fields and buttons start on the same line in Daily review, Text and quotes, Account, Read aloud and Materials.
+- Daily review says it plainly: shorter descriptions, "A new quote counts as" New to you or Already known, "Wait longer for quotes you see" reads Off when it does nothing, and Statistics says the average time between reviews.
 - Era bars can be read: in Filters every era name is one size and never cut, the bars stand on one line, and where they do not fit the row scrolls sideways; the button that says how many to show grows with large text.
 - More books, fewer rows: a shelf's sort, group, stack and covers buttons sit on the line with the count, each ready-made filter is one line as tall as the filter buttons under it, and they all start on the same edge as the books.
 - Every letter is on the A–Z strip: where a short screen cannot print them all, dots stand for the rest and a finger still reaches them; the strip climbs as the page scrolls; # is at the top for numbers and at the bottom for other scripts; and a title is listed by its first letter, not by a quote mark or a bracket in front of it.

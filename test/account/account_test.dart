@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +18,7 @@ import 'package:tippani/screens/prefs_screens.dart';
 import 'package:tippani/screens/prefs_widgets.dart';
 import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/app_theme.dart';
 
 import '../support/fake_server.dart';
 import '../support/fake_tools.dart';
@@ -711,23 +714,120 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the seeing multiplier reads 1.0× at rest, the number the note under it names',
-      (tester) async {
-        tester.view.physicalSize = const Size(800, 5000);
+    testWidgets('the longer wait for a seen quote reads Off at rest, then its '
+        'multiplier', (tester) async {
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (r, widget) = await app(tester, const ReviewPrefsScreen());
+      await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('1.0×'), findsNothing);
+      await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+      await tester.pumpAndSettle();
+      expect(find.text('1.05×'), findsOneWidget);
+    });
+
+    testWidgets('daily review is worded without the scheduler\'s terms', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (_, widget) = await app(tester, const ReviewPrefsScreen());
+      await tester.pumpWidget(widget);
+      await tester.pumpAndSettle();
+      for (final jargon in ['half-life', 'interval', 'deck', 'Off: ']) {
+        expect(find.textContaining(jargon), findsNothing, reason: jargon);
+      }
+      expect(find.text('Questions in the daily review'), findsOneWidget);
+      expect(find.text('Questions in Practice'), findsOneWidget);
+      expect(find.text('A new quote counts as'), findsOneWidget);
+      expect(find.text('New to you'), findsOneWidget);
+      // a token built from the kind of question has no scan to catch a missing one
+      expect(find.textContaining('app.prefs.'), findsNothing);
+      for (final file in ['app.en.txt', 'app.bn.txt']) {
+        final keys = parseLocale(File('assets/l10n/$file').readAsStringSync())
+            .keys;
+        for (final kind in ServerPrefs.questionKinds) {
+          expect(keys, contains('app.prefs.hint_$kind'), reason: file);
+        }
+      }
+    });
+
+    // the left edge of a slider's track, as it is painted
+    double trackLeft(WidgetTester tester, Finder slider) {
+      var left = double.infinity;
+      expect(
+        tester.renderObject(slider),
+        paints..everything((method, args) {
+          if (method == #drawRRect) {
+            left = math.min(left, (args.first as RRect).left);
+          }
+          return true;
+        }),
+      );
+      return tester.getTopLeft(slider).dx + left;
+    }
+
+    for (final size in const [Size(412, 860), Size(360, 640)]) {
+      testWidgets('a settings card has one inner margin, at ${size.width}', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(size.width, 5000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final (r, widget) = await app(tester, const ReviewPrefsScreen());
-        await tester.runAsync(() => r.prefs.save({'srSeen': 1.0}));
-        await tester.pumpWidget(widget);
+        final r = (await tester.runAsync(rig))!;
+        Widget under(Widget screen) => PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            theme: buildTheme(
+              ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D)),
+            ),
+            home: screen,
+          ),
+        );
+        double left(String text) => tester.getTopLeft(find.text(text)).dx;
+
+        await tester.pumpWidget(under(const ReviewPrefsScreen()));
         await tester.pumpAndSettle();
-        expect(find.text('1.0×'), findsOneWidget);
-        expect(find.textContaining('1.0× turns this off'), findsOneWidget);
-        await tester.runAsync(() => r.prefs.save({'srSeen': 1.05}));
+        final margin = left('How hard the questions are');
+        for (final row in [
+          'Cards a day',
+          'Drawn from',
+          'Wait longer for quotes you see',
+        ]) {
+          expect(left(row), margin, reason: row);
+        }
+        for (var i = 0; i < 2; i++) {
+          expect(
+            trackLeft(tester, find.byType(Slider).at(i)),
+            moreOrLessEquals(margin, epsilon: 0.5),
+          );
+        }
+
+        await tester.pumpWidget(under(const ReadingScreen()));
         await tester.pumpAndSettle();
-        expect(find.text('1.05×'), findsOneWidget);
-      },
-    );
+        expect(
+          trackLeft(tester, find.byType(Slider).first),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
+
+        await tester.pumpWidget(
+          under(AccountScreen(account: PairedAccount(r.controller))),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byType(TextField).first).dx,
+          left('Daily review is ready'),
+        );
+      });
+    }
 
     testWidgets(
       'switching a question off sends the whole srQuestions document and leaves the other deck alone',

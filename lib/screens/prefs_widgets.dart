@@ -25,6 +25,33 @@ TextStyle? settingTitleStyle(BuildContext context) =>
     Theme.of(context).listTileTheme.titleTextStyle ??
     Theme.of(context).textTheme.titleMedium;
 
+/// The inner margin of a settings card: a list tile's own (the theme's `listTileTheme`), which every row built by hand
+/// keeps too, so the words, fields, chips and slider tracks of a card start on one line.
+const prefInset = 20.0;
+
+/// Sliders on a settings card: the track ends [prefInset] in from the card's edges, under the words above it, where
+/// Material's own stops 24 in. The row keeps its 48 of height for the finger.
+class CardSliders extends StatelessWidget {
+  const CardSliders({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliderTheme(
+    data: SliderTheme.of(context).copyWith(overlayShape: const _CardOverlay()),
+    child: child,
+  );
+}
+
+/// Material insets a slider's track by half the width it says its halo takes: said here as the card's margin.
+class _CardOverlay extends RoundSliderOverlayShape {
+  const _CardOverlay() : super(overlayRadius: prefInset + 2);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size(prefInset * 2, 48);
+}
+
 /// A titled group of settings in a rounded card, the way Settings draws its own.
 class PrefGroup extends StatelessWidget {
   const PrefGroup({super.key, this.title, this.footer, required this.children});
@@ -181,31 +208,36 @@ class StepTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final i = steps.contains(value) ? steps.indexOf(value) : steps.indexOf(100);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
-              Expanded(child: Text(title, style: settingTitleStyle(context))),
-              Text(
-                '${steps[i]}%',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: prefInset),
+            child: Row(
+              children: [
+                if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
+                Expanded(child: Text(title, style: settingTitleStyle(context))),
+                Text(
+                  '${steps[i]}%',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ],
+            ),
           ),
-          Slider(
-            value: i.toDouble(),
-            min: 0,
-            max: (steps.length - 1).toDouble(),
-            divisions: steps.length - 1,
-            label: '${steps[i]}%',
-            semanticFormatterCallback: (_) => '${steps[i]}%',
-            onChanged: (v) {
-              final next = steps[v.round()];
-              if (next != steps[i]) onChanged(next);
-            },
+          CardSliders(
+            child: Slider(
+              value: i.toDouble(),
+              min: 0,
+              max: (steps.length - 1).toDouble(),
+              divisions: steps.length - 1,
+              label: '${steps[i]}%',
+              semanticFormatterCallback: (_) => '${steps[i]}%',
+              onChanged: (v) {
+                final next = steps[v.round()];
+                if (next != steps[i]) onChanged(next);
+              },
+            ),
           ),
         ],
       ),

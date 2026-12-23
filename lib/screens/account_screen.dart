@@ -281,7 +281,7 @@ class _AccountScreenState extends State<AccountScreen> {
             footer: context.tr('app.account.pushover_sends_a_note_to_your'),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
                 child: TextField(
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
@@ -292,7 +292,12 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               if (!_notify!.serverAppToken)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    prefInset,
+                    8,
+                    prefInset,
+                    4,
+                  ),
                   child: TextField(
                     textCapitalization: TextCapitalization.none,
                     controller: _appToken,
@@ -328,14 +333,18 @@ class _AccountScreenState extends State<AccountScreen> {
                 onChanged: (v) => setState(() => _onBackup = v),
               ),
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: prefInset,
+                  vertical: 16,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     FilledButton(
                       onPressed: _busy ? null : _saveNotify,
                       child: Text(context.tr('common.action.save.label')),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton(
                       onPressed: _busy
                           ? null

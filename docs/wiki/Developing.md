@@ -357,7 +357,8 @@ last row, or as a top of its own on Home (ADR-0122).
 **A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
 heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under
 its name and opens a sheet of choices; a dropdown at the end of a settings row is not used. The name above a slider takes `settingTitleStyle`, the
-style of a row's title, so a slider and a row on one card read alike. A form's pick-one field (a quote's Kind, From and Board) is a
+style of a row's title, so a slider and a row on one card read alike. Every row built by hand on a card keeps a list tile's inner margin (`prefInset`), and a
+slider there is wrapped in `CardSliders`, so its track ends on that margin too. A form's pick-one field (a quote's Kind, From and Board) is a
 `DropdownButtonFormField` with its label; the buttons of a screen are one filled button for the press it is for and outlined ones beside it.
 Where a row is filed follows what it is about: Look holds App colours and Materials; how long the Bin keeps things is chosen on the Bin.
 
