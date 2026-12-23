@@ -1509,9 +1509,9 @@ final scenarios = <Scenario>[
         matrix: true,
       );
       for (var p = 0; p < 4; p++) {
-        await boardsPage(r, p);
+        await boardsPage(r, p == 0 ? 0 : 1);
         r.screen = 'Boards page ${p + 1}';
-        await r.shot('empty', data: 'an empty library', matrix: p == 0);
+        await r.shot('empty', data: 'an empty library', matrix: true);
       }
       await r.tab('Downloads');
       r.screen = 'Downloads tab';

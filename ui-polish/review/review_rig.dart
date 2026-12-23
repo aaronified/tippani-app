@@ -260,6 +260,7 @@ class Rig {
       if (world.readsFail) server.refuseReadsWith = 500;
       final l10n = L10n(deviceLanguage: variant.bn ? 'bn' : 'en')
         ..use(variant.bn ? 'bn' : 'en');
+      Tr.current = l10n;
       harness = Harness.fake(
         store,
         controller: controller,
