@@ -45,6 +45,28 @@ class NotSaid extends StatelessWidget {
   }
 }
 
+/// Whether [words] need more than the one line a labelled row of width [rowWidth] has beside its label: such a value
+/// goes under the label, across the card.
+bool _wrapsBesideLabel(
+  BuildContext context,
+  String words,
+  TextStyle? style,
+  double rowWidth,
+) {
+  final measure =
+      TextPainter(
+        text: TextSpan(text: words, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout(
+        maxWidth: (rowWidth - 32 - 112 - _keyHeight).clamp(0, double.infinity),
+      );
+  final wraps = measure.didExceedMaxLines;
+  measure.dispose();
+  return wraps;
+}
+
 /// The pair that ends an edit: a tick that confirms and a cross that discards.
 ///
 /// The tick takes the accent fill only when [armed], meaning the value now differs from what is stored, so a control
@@ -324,29 +346,17 @@ class _InlineTextState extends State<InlineText> {
       return _layout(context, widget.stacked);
     }
     return LayoutBuilder(
-      builder: (context, box) {
-        final theme = Theme.of(context);
-        final measure =
-            TextPainter(
-              text: TextSpan(
-                text: widget.quoted
-                    ? inQuoteMarks(widget.value, _direction(widget.value))
-                    : widget.value,
-                style: widget.style ?? theme.textTheme.bodyLarge,
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: 1,
-            )..layout(
-              maxWidth: (box.maxWidth - 32 - 112 - _keyHeight).clamp(
-                0,
-                double.infinity,
-              ),
-            );
-        final wraps = measure.didExceedMaxLines;
-        measure.dispose();
-        return _layout(context, wraps);
-      },
+      builder: (context, box) => _layout(
+        context,
+        _wrapsBesideLabel(
+          context,
+          widget.quoted
+              ? inQuoteMarks(widget.value, _direction(widget.value))
+              : widget.value,
+          widget.style ?? Theme.of(context).textTheme.bodyLarge,
+          box.maxWidth,
+        ),
+      ),
     );
   }
 
@@ -571,6 +581,7 @@ class InlineDraft<T> extends StatefulWidget {
     this.limitedWhy,
     this.lockedReason,
     this.stacked = false,
+    this.words,
   });
 
   /// Set where Grimmory holds only a nearest form of this value: a dot beside the label says why.
@@ -583,6 +594,10 @@ class InlineDraft<T> extends StatefulWidget {
   /// The label and its pencil sit on a line of their own and the value takes the card's whole width under them, for a
   /// value that runs to several lines (a set of chips), as [InlineText.stacked] does for long text.
   final bool stacked;
+
+  /// The value as one line of words, where it is drawn as words: one too long to stand beside its label then goes
+  /// under it, as [InlineText]'s does.
+  final String Function(T value)? words;
 
   /// False where the value says what it is by itself (a person's chip under its own caption): no label column, and the
   /// value starts at the edge.
@@ -650,6 +665,25 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final words = widget.words;
+    if (words == null || widget.stacked || !widget.showLabel) {
+      return _row(context, widget.stacked && widget.showLabel);
+    }
+    // measured on what is stored, so the row does not move under the reader while they are choosing
+    return LayoutBuilder(
+      builder: (context, box) => _row(
+        context,
+        _wrapsBesideLabel(
+          context,
+          words(widget.saved),
+          Theme.of(context).textTheme.bodyLarge,
+          box.maxWidth,
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, bool stacked) {
     final theme = Theme.of(context);
     final view = widget.view(context, _value, _editing);
     final label = LimitedLabel(
@@ -671,7 +705,6 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
             onPressed: _begin,
             whyNot: widget.lockedReason,
           );
-    final stacked = widget.stacked && widget.showLabel;
     final value = KeyedSubtree(
       key: _anchor,
       child: _editing

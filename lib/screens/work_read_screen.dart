@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../library/quote_text.dart' show placeWords;
 import '../text/text_direction.dart';
 import '../theme/app_theme.dart';
 import '../share/share_subject.dart';
@@ -206,7 +207,10 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
-                                      q.location.trim(),
+                                      placeWords(
+                                        q.location,
+                                        book: widget.work.kind == WorkKind.book,
+                                      ),
                                       style: theme.textTheme.labelMedium
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,

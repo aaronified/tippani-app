@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'quote_text.dart' show placeWords;
 import '../l10n/l10n.dart';
 import '../text/text_direction.dart';
 
@@ -61,7 +62,11 @@ List<ShareField> shareFieldsOf(Quote q, Work? w) {
     );
   }
   add('chapter', tx('board.sort.chapter.label'), q.chapter);
-  add('location', tx('common.field.location.label'), q.location);
+  add(
+    'location',
+    tx('common.field.location.label'),
+    placeWords(q.location, book: w?.kind == WorkKind.book),
+  );
   add('noted', tx('share.field.noted.label'), _date(q.notedAt));
   add(
     'tags',

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../library/quote_text.dart' show placeWords;
 import '../account/preferences.dart';
 import '../people/file_art.dart';
 import '../people/people_directory.dart';
@@ -819,7 +820,8 @@ class _QuizScreenState extends State<QuizScreen> {
       else if (c.speaker.isNotEmpty)
         c.speaker,
       if (c.chapter.isNotEmpty) c.chapter,
-      if (c.location.isNotEmpty) c.location,
+      // the server sends a location for a book's card only
+      if (c.location.isNotEmpty) placeWords(c.location, book: true),
       if (c.timestamp.isNotEmpty) c.timestamp,
       if (c.occasionDate.isNotEmpty) c.occasionDate,
     ];

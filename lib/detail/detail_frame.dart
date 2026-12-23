@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
-import '../widgets/edge_fade_row.dart' show EdgeMask;
+import '../widgets/edge_fade_row.dart' show EdgeMask, VerticalEdgeFade;
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
 /// wide one. The page stays on the screen it was opened from, so closing it puts the reader back where they were.
@@ -39,7 +39,10 @@ Future<T?> showDetailSheet<T>(
     routeSettings: settings,
     isScrollControlled: true,
     useSafeArea: true,
+    // the page draws the handle itself, inside its tinted header (ADR-0066); clipped, so that header takes the
+    // sheet's rounded corners instead of squaring them off
     showDragHandle: false,
+    clipBehavior: Clip.antiAlias,
     builder: (ctx) =>
         FractionallySizedBox(heightFactor: 0.94, child: builder(ctx)),
   );
@@ -113,7 +116,7 @@ class _DetailFrameState extends State<DetailFrame> {
     super.dispose();
   }
 
-  Widget _header(BuildContext context, double t) {
+  Widget _header(BuildContext context, double t, double titleRoom) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final leading = widget.leading;
@@ -134,33 +137,35 @@ class _DetailFrameState extends State<DetailFrame> {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: leading == null ? 0 : 4 * (1 - t)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.title,
-                    // open, a work's page says its whole name; squeezed to a bar, one line
-                    maxLines: leading == null || t > 0.5 ? 1 : null,
-                    overflow: leading == null || t > 0.5
-                        ? TextOverflow.ellipsis
-                        : null,
-                    style: leading == null
-                        ? theme.textTheme.titleMedium
-                        : theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                  ),
-                  if (subtitle != null && subtitle.isNotEmpty)
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: titleRoom),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (leading == null || t > 0.5)
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _titleStyle(theme),
+                      )
+                    else
+                      // open, a work's page says its whole name, however long
+                      Flexible(
+                        child: _WholeTitle(widget.title, _titleStyle(theme)),
                       ),
-                    ),
-                ],
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -175,58 +180,128 @@ class _DetailFrameState extends State<DetailFrame> {
     );
   }
 
+  TextStyle? _titleStyle(ThemeData theme) => widget.leading == null
+      ? theme.textTheme.titleMedium
+      : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final sheet = theme.bottomSheetTheme;
     final bar = widget.bar;
+    // the mockup's header is the accent tint at 28% over the sheet, so it reads as one block with the grip
+    final tint = Color.alphaBlend(
+      scheme.primaryContainer.withValues(alpha: 0.28),
+      sheet.backgroundColor ?? scheme.surfaceContainerLow,
+    );
+    final grip = sheet.dragHandleSize ?? const Size(32, 4);
     // A Scaffold, not a bare Material: a message shown from inside the popup (a play error, "Copied") has to land in the
     // popup, and the page behind it would draw it underneath.
     return Scaffold(
-      backgroundColor: scheme.surface,
-      body: Column(
-        children: [
-          if (bar != null)
-            bar
-          else
-            ColoredBox(
-              // the mockup's header is the accent tint at 28% over the sheet, so it reads as one block with the grip
-              color: Color.alphaBlend(
-                scheme.primaryContainer.withValues(alpha: 0.28),
-                scheme.surface,
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
+      // the sheet's own ground, or the card's on a wide screen, as every other sheet's content stands on
+      backgroundColor: Colors.transparent,
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            if (bar != null)
+              bar
+            else
+              ColoredBox(
+                color: tint,
+                child: Column(
+                  children: [
+                    // the size, colour and place of the handle every other sheet draws
+                    Padding(
+                      padding: EdgeInsets.only(top: 24 - grip.height / 2),
+                      child: Container(
+                        key: const ValueKey('sheet-grip'),
+                        width: grip.width,
+                        height: grip.height,
+                        decoration: BoxDecoration(
+                          color:
+                              sheet.dragHandleColor ?? scheme.onSurfaceVariant,
+                          borderRadius: BorderRadius.circular(grip.height / 2),
+                        ),
                       ),
                     ),
+                    ValueListenableBuilder<double>(
+                      valueListenable: _squeeze,
+                      builder: (context, t, _) =>
+                          _header(context, t, box.maxHeight * 0.45),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _FadedList(
+                    controller: _scroll,
+                    itemCount: widget.itemCount,
+                    itemBuilder: widget.itemBuilder,
+                    children: widget.children,
                   ),
-                  ValueListenableBuilder<double>(
-                    valueListenable: _squeeze,
-                    builder: (context, t, _) => _header(context, t),
-                  ),
+                  // the header's tint runs out into the page, so the two meet without a hard line
+                  if (bar == null)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 16,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [tint, tint.withValues(alpha: 0)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-          Expanded(
-            child: _FadedList(
-              controller: _scroll,
-              itemCount: widget.itemCount,
-              itemBuilder: widget.itemBuilder,
-              children: widget.children,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// A title said in full. One too long for the room the header leaves it scrolls there, under a fade, instead of
+/// pushing the page off the screen. One that fits is plain words, with nothing to scroll.
+class _WholeTitle extends StatelessWidget {
+  const _WholeTitle(this.title, this.style);
+
+  final String title;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: title,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: box.maxWidth);
+      final fits = painter.height <= box.maxHeight;
+      painter.dispose();
+      final words = Text(title, style: style);
+      return fits
+          ? words
+          : VerticalEdgeFade(
+              share: 0.12,
+              child: SingleChildScrollView(child: words),
+            );
+    },
+  );
 }
 
 class _FadedList extends StatefulWidget {

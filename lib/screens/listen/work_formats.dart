@@ -45,7 +45,6 @@ class _Format {
     this.name,
     this.status,
     this.offline, {
-    this.count = 0,
     this.busy = false,
     this.failed = false,
     this.onTap,
@@ -63,9 +62,6 @@ class _Format {
 
   /// True when it is on this phone (a tick in the corner); otherwise a cloud.
   final bool offline;
-
-  /// A number shown beside the icon; 0 shows none.
-  final int count;
 
   /// True while it is being downloaded.
   final bool busy;
@@ -201,8 +197,8 @@ List<_Format> _formatsOf(
       ),
     );
   }
-  // the quotes are kept on this phone, so they are there offline. None yet is no tile: a quote mark with a tick and no
-  // number said "on this phone" about nothing, beside the page's own Add a quote (F-055).
+  // the quotes are kept on this phone, so they are there offline. None yet is no tile: it said "on this phone" about
+  // nothing, beside the page's own Add a quote (F-055). Their number is on "Read 37 quotes", and on the tile's press.
   if (quotes == 0) return out;
   final quotesOnly = work.kind != WorkKind.book && video == null;
   out.add(
@@ -213,7 +209,6 @@ List<_Format> _formatsOf(
           : countWords('quote', quotes),
       context.tr('app.work.fmt_offline'),
       true,
-      count: quotes,
     ),
   );
   return out;
@@ -435,13 +430,6 @@ class _Tile extends StatelessWidget {
                         size: IconSizes.dense,
                         color: scheme.onSurface,
                       ),
-                    if (f.count > 0) ...[
-                      const SizedBox(width: 5),
-                      Text(
-                        '${f.count}',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
                   ],
                 ),
               ),

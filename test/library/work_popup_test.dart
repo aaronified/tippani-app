@@ -157,6 +157,7 @@ void main() {
 
   testWidgets('the year is typed in a box that takes any era', (tester) async {
     final rig = await WorkPageRig.open(tester, record: book);
+    await WorkPageRig.showEmptyFields(tester);
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsNothing);

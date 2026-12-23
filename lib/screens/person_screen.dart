@@ -108,7 +108,7 @@ class _Parts {
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: Icon(
-                                Ti.starFilled,
+                                Ti.heartFilled,
                                 size: IconSizes.inline,
                                 color: scheme.primary,
                               ),

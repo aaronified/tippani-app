@@ -96,7 +96,7 @@ class QuoteBulkActions {
         tooltip: allFav
             ? context.tr('app.bulk_bar.take_them_off_favourites')
             : context.tr('app.bulk_bar.favourite_them'),
-        icon: Icon(allFav ? Ti.starFilled : Ti.star),
+        icon: Icon(allFav ? Ti.heartFilled : Ti.heart),
         onPressed: () async {
           final r = await _ops.favourite(quotes, !allFav);
           if (!context.mounted) return;

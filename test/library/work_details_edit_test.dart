@@ -42,6 +42,7 @@ void main() {
       final rig = await WorkPageRig.open(tester, record: book);
       expect(find.text('Old words.'), findsOneWidget);
       expect(find.text('https://example.org/walden'), findsOneWidget);
+      await WorkPageRig.showEmptyFields(tester);
       await change(tester, 'Description', 'New words.');
       await tick(tester, 'Description');
       await change(tester, 'Series', 'Walden cycle');

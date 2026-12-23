@@ -161,3 +161,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0128](ADR-0128-The-Add-Button-Is-A-Small-Round-One-And-A-List-With-Row-Menus-Adds-From-Its-Top-Bar.md): The add button is a small round one, and a list with row menus adds from its top bar
 - [ADR-0129](ADR-0129-A-Shelfs-Arranging-Buttons-Sit-With-The-Count-And-The-Rail-Says-What-The-List-Does.md): A shelf's arranging buttons sit with the count, and the A–Z rail says what the list does
 - [ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md): The mini player wears the tab bar's surface, and the player holds still
+- [ADR-0131](ADR-0131-A-Works-Page-Folds-Its-Empty-Details-Counts-Once-And-Ends-With-Delete.md): A work's page folds its empty details, counts once and ends with Delete

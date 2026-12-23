@@ -9,6 +9,15 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A work's page is a sheet like the others: it has the same rounded corners and handle, no hard line under its header, and a very long title scrolls in its place instead of pushing the page off the screen.
+- Empty details are folded away: where several of a work's details are empty they stand behind "Show empty fields".
+- Delete this work is last: it is at the end of the page, after the quotes, instead of between you and them.
+- Quotes are counted once: the number is on "Read 37 quotes"; the tile and the list's heading no longer repeat it.
+- A favourite is a heart everywhere: quotes wear the heart that works and the web wear, and the star is for ratings.
+- Long details read one way: a long list of genres, or a long chapter and page, goes under its label as a long title does.
+- Sort and group say what they are: "Sort: Position" and "Group: Chapter", two chips of one height that move to two lines when the text is large.
+- A page number says it is one: a bare "999" under a book's quote reads "p. 999".
+- The status chip is easier to read and press: it is as tall as the chips beside it with stronger words, and a status the app does not know is written as words.
 - An empty library welcomes you: Home shows how to start, with Add a quote and Import a file, in place of zero counts and an empty quiz.
 - Home's headings match: Continue listening is headed and spaced like On this day and Favourites.
 - One banner for waiting imports: Import and checks shows the same card as Home, and the number on its tab is written 1,234, as in the card.

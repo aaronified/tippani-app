@@ -170,7 +170,9 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      expect(find.text('2 quotes · 2 chapters · 1 favourite'), findsOneWidget);
+      expect(find.text('Read 2 quotes'), findsOneWidget);
+      expect(find.text('2 chapters'), findsOneWidget);
+      expect(find.text('1 favourite'), findsOneWidget);
     });
 
     testWidgets('quotes show under chapter headings in reading order', (
@@ -201,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Saved').last);
       await tester.pumpAndSettle();
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.text('Sort: Saved'), findsOneWidget);
     });
 
     testWidgets('a chapter heading folds its quotes shut and open again', (

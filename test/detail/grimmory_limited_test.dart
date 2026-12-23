@@ -39,6 +39,7 @@ void main() {
 
   testWidgets('a work Grimmory holds as it is shows no dot', (t) async {
     await WorkPageRig.open(t, record: {'grimmory_limited': []});
+    await WorkPageRig.showEmptyFields(t);
     await reveal(t, find.byTooltip('Edit Year'));
     expect(find.byTooltip(RegExp(r' in Grimmory$')), findsNothing);
   });

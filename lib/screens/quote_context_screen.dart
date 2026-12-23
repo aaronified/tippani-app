@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../library/quote_text.dart' show placeWords;
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
@@ -227,9 +228,14 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     }
   }
 
+  String get _place => placeWords(
+    widget.quote.location,
+    book: widget.work?.kind == WorkKind.book,
+  );
+
   String get _locator => [
     if (widget.quote.chapter.isNotEmpty) widget.quote.chapter,
-    if (widget.quote.location.isNotEmpty) widget.quote.location,
+    if (_place.isNotEmpty) _place,
   ].join(' · ');
 
   void _showLocator() {
@@ -483,7 +489,11 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     final mark = quoteColour(widget.quote.color);
     final ref = [
       context.tr('app.context.your_quote'),
-      if (widget.quote.location.isNotEmpty) widget.quote.location,
+      if (widget.quote.location.isNotEmpty)
+        placeWords(
+          widget.quote.location,
+          book: widget.work?.kind == WorkKind.book,
+        ),
     ].join(' · ');
 
     return NotificationListener<ScrollMetricsNotification>(
