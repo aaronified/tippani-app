@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../anthologies/anthologies.dart';
 import '../api/cached_read.dart';
@@ -14,11 +17,15 @@ import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
 const _red = Color(0xFFD2685B);
+
+/// The shortest a bar that is compared with others may be.
+const double _minBar = 80;
 
 /// The numbers the server keeps about the library, as the web's Statistics page shows them and a little more
 /// at home on a phone: the totals, an activity calendar, where the library stands on the forgetting curve, the
@@ -91,23 +98,48 @@ class _StatsScreenState extends State<StatsScreen> {
     final s = _stats;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // The value is held to part of the row: a work's whole title can be the value, and an unbounded trailing takes
-    // the tile's whole width, which ListTile refuses by throwing (F-063). It wraps rather than clips; the title is
-    // what the row is there to show.
-    Widget row(String label, Object value) => ListTile(
-      dense: true,
-      title: BreakableText(label),
-      trailing: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.55,
+    // The value stands beside its label while it is one line in its share of the row, and under it, across the whole
+    // row, where it is not: a work's whole title can be the value (F-063), and at large text the label alone can want
+    // most of the row. It wraps rather than clips; the title is what the row is there to show.
+    Widget row(String label, Object value) {
+      final said = context.tr('app.prefs.value', {'value': value});
+      return ListTile(
+        dense: true,
+        title: LayoutBuilder(
+          builder: (context, box) {
+            // the label is drawn in the tile's own style, which the context under the tile carries
+            final labelWord = _measured(context, softBreaks(label), null).word;
+            final wide = _measured(
+              context,
+              said,
+              theme.textTheme.titleMedium,
+            ).line;
+            final beside =
+                wide <= box.maxWidth * 0.55 &&
+                labelWord + 16 + wide <= box.maxWidth;
+            final shown = Text(
+              said,
+              textAlign: beside ? TextAlign.end : TextAlign.start,
+              style: theme.textTheme.titleMedium,
+            );
+            if (!beside) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [BreakableText(label), shown],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: BreakableText(label)),
+                const SizedBox(width: 16),
+                shown,
+              ],
+            );
+          },
         ),
-        child: Text(
-          context.tr('app.prefs.value', {'value': value}),
-          textAlign: TextAlign.end,
-          style: theme.textTheme.titleMedium,
-        ),
-      ),
-    );
+      );
+    }
+
     Widget big(String label, Object value) => SurfaceCard(
       color: scheme.secondaryContainer,
       child: Padding(
@@ -163,7 +195,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       children: [
                         // Two to a row, each row as tall as its text needs: a ratio of the width made a 147 dp wide
                         // card 70 tall, 4.8 dp too short for its number and label.
-                        _Pairs(
+                        _Tiles(
                           children: [
                             big(context.tr('nav.tab.quotes.label'), s.quotes),
                             big(
@@ -324,18 +356,25 @@ class _Titled extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            // the title at one end and what goes with it at the other, on a line of its own where they do not both fit:
+            // beside each other, a long one left the title a column one letter wide
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(
                     title,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                ?trailing,
-              ],
+                  ?trailing,
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             child,
@@ -349,35 +388,116 @@ class _Titled extends StatelessWidget {
 // ---- activity calendar ------------------------------------------------------------------------------------
 
 /// [children] two to a row with 10 dp between, the two of a row the same height, each row as tall as the taller needs.
-/// An odd one out takes the whole last row: half a row left empty beside it read as a tile that had failed to load
-/// (F-063).
-class _Pairs extends StatelessWidget {
-  const _Pairs({required this.children});
+/// With [minTile], a wider screen takes as many to a row as are that wide. A tile whose longest word does not fit its
+/// share of the row takes a wider one, up to the whole row. An odd one out takes the whole last row: half a row left
+/// empty beside it read as a tile that had failed to load (F-063).
+class _Tiles extends MultiChildRenderObjectWidget {
+  const _Tiles({this.minTile, required super.children});
 
-  final List<Widget> children;
+  final double? minTile;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < children.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: children[i]),
-                if (i + 1 < children.length) ...[
-                  const SizedBox(width: 10),
-                  Expanded(child: children[i + 1]),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
+  _RenderTiles createRenderObject(BuildContext context) =>
+      _RenderTiles(minTile);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTiles renderObject) =>
+      renderObject.minTile = minTile;
+}
+
+class _TileData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderTiles extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _TileData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _TileData> {
+  _RenderTiles(this._minTile);
+
+  static const gap = 10.0;
+
+  double? _minTile;
+  set minTile(double? v) {
+    if (v == _minTile) return;
+    _minTile = v;
+    markNeedsLayout();
   }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _TileData) child.parentData = _TileData();
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final most = _minTile == null
+        ? 2
+        : math.max(2, (width + gap) ~/ (_minTile! + gap));
+    double share(int n) => (width - gap * (n - 1)) / n;
+    final tiles = getChildrenAsList();
+    // every tile is asked, even one that has the row to itself: a render object that has been asked its narrowest tells
+    // its parent when that may have changed, so figures that arrive later are measured again
+    final narrowest = [
+      for (final c in tiles) c.getMinIntrinsicWidth(double.infinity),
+    ];
+    var y = 0.0;
+    var i = 0;
+    while (i < tiles.length) {
+      var n = math.min(most, tiles.length - i);
+      while (n > 1 && narrowest.sublist(i, i + n).any((w) => w > share(n))) {
+        n--;
+      }
+      final row = tiles.sublist(i, i + n);
+      final w = share(n);
+      var tallest = 0.0;
+      for (final c in row) {
+        c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
+        tallest = math.max(tallest, c.size.height);
+      }
+      if (i > 0) y += gap;
+      for (var k = 0; k < row.length; k++) {
+        row[k].layout(BoxConstraints.tightFor(width: w, height: tallest));
+        (row[k].parentData! as _TileData).offset = Offset(k * (w + gap), y);
+      }
+      y += tallest;
+      i += n;
+    }
+    size = constraints.constrain(Size(width, y));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+/// How wide [text] is drawn here in [style]: on one [line], and its longest [word], which is as narrow as it can be
+/// set without breaking one. A word here ends at a space, or at a break [softBreaks] offers.
+({double line, double word}) _measured(
+  BuildContext context,
+  String text,
+  TextStyle? style,
+) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  final drawn = DefaultTextStyle.of(context).style.merge(style);
+  double width(String s) {
+    painter.text = TextSpan(text: s, style: drawn);
+    painter.layout();
+    return painter.width;
+  }
+
+  final wide = (
+    line: width(text),
+    word: text.split(RegExp(r'[\s\u200B]+')).map(width).fold(0.0, math.max),
+  );
+  painter.dispose();
+  return wide;
 }
 
 enum _Stream { saves, quiz, practice }
@@ -421,23 +541,19 @@ class _ActivityState extends State<_Activity> {
       title: context.tr('app.stats.activity'),
       trailing: streams.length < 2
           ? null
-          : SegmentedButton<_Stream>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: [
-                for (final k in streams)
-                  ButtonSegment(
-                    value: k,
-                    label: Text(switch (k) {
-                      _Stream.saves => context.tr('settings.keys.saved.tip'),
-                      _Stream.quiz => context.tr('stats.activity.quiz.label'),
-                      _Stream.practice => context.tr('quiz.practice.label'),
-                    }),
-                  ),
-              ],
-              selected: {_stream},
-              onSelectionChanged: (v) => setState(() {
-                _stream = v.single;
+          : FittingSegments<_Stream>(
+              buttonStyle: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+              ),
+              values: streams,
+              label: (k) => switch (k) {
+                _Stream.saves => context.tr('settings.keys.saved.tip'),
+                _Stream.quiz => context.tr('stats.activity.quiz.label'),
+                _Stream.practice => context.tr('quiz.practice.label'),
+              },
+              selected: _stream,
+              onChanged: (v) => setState(() {
+                _stream = v;
                 _day = null;
               }),
             ),
@@ -619,7 +735,6 @@ class _Memory extends StatelessWidget {
       Color dot, [
       String? sub,
     ]) => Container(
-      width: 150,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
@@ -666,9 +781,8 @@ class _Memory extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
+      child: _Tiles(
+        minTile: 150,
         children: [
           tile(
             context.tr('common.status.remembered.label'),
@@ -717,13 +831,18 @@ class _Superlatives extends StatelessWidget {
   final ValueChanged<String>? onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _card(context, box.maxWidth - 32),
+  );
+
+  Widget _card(BuildContext context, double room) {
     final s = stats;
     final people = s.breakdown['people'];
     final top = people == null || people.top.isEmpty ? null : people.top.first;
     final tiles = <Widget>[
       if (s.mostAnnotated != null)
         _SuperTile(
+          room: room,
           label: context.tr('app.stats.most_annotated'),
           title: s.mostAnnotated!.title,
           detail: '${s.mostAnnotated!.count} quotes',
@@ -732,6 +851,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (s.mostQuotedWork != null)
         _SuperTile(
+          room: room,
           label: context.tr('app.stats.most_quoted_work'),
           title: s.mostQuotedWork!.title,
           detail: '${s.mostQuotedWork!.count} quotes',
@@ -740,6 +860,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (top != null)
         _SuperTile(
+          room: room,
           label: context.tr('stats.super.most-quoted-person.label'),
           title: top.name,
           detail: '${top.quotes} quotes',
@@ -748,6 +869,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (s.favouritePerson != null)
         _SuperTile(
+          room: room,
           label: context.tr('stats.super.most-favourited-person.label'),
           title: s.favouritePerson!.title,
           detail: '${s.favouritePerson!.count} favourites',
@@ -756,6 +878,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (people?.mostRemembered != null)
         _SuperTile(
+          room: room,
           label: context.tr('stats.super.best-remembered.label'),
           title: people!.mostRemembered!.name,
           detail:
@@ -765,6 +888,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (people?.mostForgotten != null)
         _SuperTile(
+          room: room,
           label: context.tr('stats.super.most-forgotten.label'),
           title: people!.mostForgotten!.name,
           detail:
@@ -774,6 +898,7 @@ class _Superlatives extends StatelessWidget {
         ),
       if (s.busiestMonth.isNotEmpty)
         _SuperTile(
+          room: room,
           label: context.tr('stats.super.busiest-month.label'),
           title: s.busiestMonth,
           detail: '${s.busiestMonthCount} saved',
@@ -782,16 +907,7 @@ class _Superlatives extends StatelessWidget {
     if (tiles.isEmpty) return const SizedBox.shrink();
     return _Titled(
       title: context.tr('bin.kind.annotation.plural'),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final w = (box.maxWidth - 10) / 2;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [for (final t in tiles) SizedBox(width: w, child: t)],
-          );
-        },
-      ),
+      child: _Tiles(children: tiles),
     );
   }
 }
@@ -813,10 +929,14 @@ class _SuperTile extends StatelessWidget {
     required this.label,
     required this.title,
     required this.detail,
+    required this.room,
     this.cover = '',
     this.face = false,
     this.onOpen,
   });
+
+  /// How wide a whole row of tiles is.
+  final double room;
 
   final String label, title, detail, cover;
   final bool face;
@@ -840,6 +960,32 @@ class _SuperTile extends StatelessWidget {
             fallback: const SizedBox(width: 40, height: 56),
           )
         : null;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(title, style: theme.textTheme.titleSmall),
+        Text(
+          detail,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    // beside the picture a name has the row less the picture, its gap and the tile's padding
+    final artAbove =
+        art != null &&
+        _measured(context, title, theme.textTheme.titleSmall).word >
+            room - 24 - 40 - 10;
     return Material(
       elevation: Elevation.of(context),
       shadowColor: Elevation.shadowOf(context),
@@ -850,36 +996,15 @@ class _SuperTile extends StatelessWidget {
         onTap: onOpen == null ? null : () => onOpen!(title),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(
+          child: Flex(
+            direction: artAbove ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: artAbove
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
-              if (art != null) ...[art, const SizedBox(width: 10)],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      detail,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              if (art != null) ...[art, const SizedBox(width: 10, height: 8)],
+              if (artAbove) words else Expanded(child: words),
             ],
           ),
         ),
@@ -939,11 +1064,12 @@ class _Timeline extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      child: SizedBox(
-        height: 170,
-        child: EdgeFade(
-          child: ListView(
-            scrollDirection: Axis.horizontal,
+      // as tall as its figures and years need at this text size, and each column as wide as its own
+      child: EdgeFade(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (final k in keys)
                 Tooltip(
@@ -954,32 +1080,30 @@ class _Timeline extends StatelessWidget {
                   }),
                   child: Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: SizedBox(
-                      width: 38,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            countText(buckets[k]!.$2),
-                            style: theme.textTheme.labelSmall,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          countText(buckets[k]!.$2),
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          width: 38,
+                          height: 8 + 80 * buckets[k]!.$2 / peak,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: BorderRadius.circular(5),
                           ),
-                          const SizedBox(height: 2),
-                          Container(
-                            height: 8 + 80 * buckets[k]!.$2 / peak,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          name(k),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            name(k),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1126,85 +1250,106 @@ class _BreakdownRow extends StatelessWidget {
             flex: n,
             child: Container(color: c),
           );
+    final rankStyle = theme.textTheme.labelMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final quotes = countWords('quote', t.quotes);
+    final works = spansWorks && t.works > 0
+        ? countWords('work', t.works)
+        : null;
+    final worksStyle = theme.textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final counts = [
+      Text(quotes, style: theme.textTheme.labelMedium),
+      if (works != null) Text(works, style: worksStyle),
+    ];
+    final scaler = MediaQuery.textScalerOf(context);
+    final rankWidth = scaler.scale(22);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onOpen == null ? null : () => onOpen!(t.name),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 22,
-              child: Text(
-                context.tr('app.stats.rank', {'rank': rank}),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            art,
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // The counts stand at the end of the row while the name beside them keeps room to be read; at large text
+            // or with large counts they go under the bar instead.
+            final countsWidth = math.max(
+              _measured(context, quotes, theme.textTheme.labelMedium).line,
+              works == null ? 0.0 : _measured(context, works, worksStyle).line,
+            );
+            final name = _measured(context, t.name, theme.textTheme.titleSmall);
+            final beside =
+                box.maxWidth -
+                    rankWidth -
+                    (isWork ? 28 : 36) -
+                    20 -
+                    countsWidth >=
+                math.max(
+                  math.max(name.word, _minBar),
+                  math.min(name.line, scaler.scale(120)),
+                );
+            return Row(
+              children: [
+                SizedBox(
+                  width: rankWidth,
+                  child: Text(
+                    context.tr('app.stats.rank', {'rank': rank}),
+                    style: rankStyle,
                   ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: SizedBox(
-                      height: 6,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: t.quotes,
-                            child: recalled == 0
-                                ? Container(color: scheme.primary)
-                                : Row(
-                                    children: [
-                                      seg(t.remembered, _green),
-                                      seg(t.forgetting, _amber),
-                                      seg(t.probablyForgotten, _red),
-                                      seg(t.unseen, scheme.outlineVariant),
-                                    ],
-                                  ),
+                ),
+                art,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.name, style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: SizedBox(
+                          height: 6,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: t.quotes,
+                                child: recalled == 0
+                                    ? Container(color: scheme.primary)
+                                    : Row(
+                                        children: [
+                                          seg(t.remembered, _green),
+                                          seg(t.forgetting, _amber),
+                                          seg(t.probablyForgotten, _red),
+                                          seg(t.unseen, scheme.outlineVariant),
+                                        ],
+                                      ),
+                              ),
+                              Expanded(
+                                flex: (peak - t.quotes).clamp(0, peak),
+                                child: Container(
+                                  color: scheme.surfaceContainerHighest,
+                                ),
+                              ),
+                            ],
                           ),
-                          Expanded(
-                            flex: (peak - t.quotes).clamp(0, peak),
-                            child: Container(
-                              color: scheme.surfaceContainerHighest,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      if (!beside) Wrap(spacing: 8, children: counts),
+                    ],
+                  ),
+                ),
+                if (beside) ...[
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: counts,
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  countWords('quote', t.quotes),
-                  style: theme.textTheme.labelMedium,
-                ),
-                if (spansWorks && t.works > 0)
-                  Text(
-                    countWords('work', t.works),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -1231,52 +1376,93 @@ class _Colours extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      child: Column(
-        children: [
-          for (final c in quoteColors)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: quoteColour(c),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 64,
-                    child: Text(
-                      c[0].toUpperCase() + c.substring(1),
-                      style: theme.textTheme.labelLarge,
-                    ),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: (colours[c] ?? 0) / peak,
-                        minHeight: 8,
-                        color: quoteColour(c),
-                        backgroundColor: scheme.surfaceContainerHighest,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 40,
-                    child: Text(
-                      '${colours[c] ?? 0}',
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.labelLarge,
-                    ),
-                  ),
-                ],
-              ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final style = theme.textTheme.labelLarge;
+          String name(String c) => c[0].toUpperCase() + c.substring(1);
+          double widest(Iterable<String> words) => words
+              .map((w) => _measured(context, w, style).line)
+              .fold(0.0, math.max);
+          // One line each while that leaves the bars room to be compared; at large text or with large counts the
+          // bar goes under its name and count.
+          final inLine =
+              box.maxWidth -
+                  22 -
+                  widest(quoteColors.map(name)) -
+                  24 -
+                  widest(quoteColors.map((c) => '${colours[c] ?? 0}')) >=
+              _minBar;
+          Widget dot(String c) => Container(
+            width: 12,
+            height: 12,
+            margin: const EdgeInsets.only(right: 10),
+            decoration: BoxDecoration(
+              color: quoteColour(c),
+              shape: BoxShape.circle,
             ),
-        ],
+          );
+          Widget bar(String c) => ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (colours[c] ?? 0) / peak,
+              minHeight: 8,
+              color: quoteColour(c),
+              backgroundColor: scheme.surfaceContainerHighest,
+            ),
+          );
+          Widget count(String c) => Text(
+            '${colours[c] ?? 0}',
+            textAlign: TextAlign.end,
+            style: style,
+          );
+          if (!inLine) {
+            return Column(
+              children: [
+                for (final c in quoteColors)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            dot(c),
+                            Expanded(child: Text(name(c), style: style)),
+                            count(c),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        bar(c),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          }
+          // the names and counts are as wide as the widest of each; the bars take what is left
+          return Table(
+            columnWidths: const {2: FlexColumnWidth()},
+            defaultColumnWidth: const IntrinsicColumnWidth(),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (final c in quoteColors)
+                TableRow(
+                  children: [
+                    dot(c),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 4, 12, 4),
+                      child: Text(name(c), style: style),
+                    ),
+                    bar(c),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: count(c),
+                    ),
+                  ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }

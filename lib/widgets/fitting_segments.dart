@@ -12,12 +12,16 @@ class FittingSegments<T> extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onChanged,
+    this.buttonStyle,
   });
 
   final List<T> values;
   final String Function(T) label;
   final T selected;
   final ValueChanged<T> onChanged;
+
+  /// For the segmented form only.
+  final ButtonStyle? buttonStyle;
 
   /// A segment's padding and border either side of its label.
   static const double _segmentChrome = 12 * 2 + 2;
@@ -42,6 +46,7 @@ class FittingSegments<T> extends StatelessWidget {
       builder: (context, box) {
         if (box.maxWidth / values.length >= widest + _segmentChrome) {
           return SegmentedButton<T>(
+            style: buttonStyle,
             segments: [
               for (final v in values)
                 ButtonSegment(value: v, label: Text(label(v))),
