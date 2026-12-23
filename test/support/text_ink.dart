@@ -1,3 +1,5 @@
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,4 +121,45 @@ List<String> drawnLines(WidgetTester t, Finder f) {
   }
   final tops = lines.keys.toList()..sort();
   return [for (final top in tops) lines[top].toString()];
+}
+
+/// Every word on screen under [f] that a line break cuts in two, as "the text / what starts the next line". A break
+/// is a place to break at a space, at a zero-width space, or after `-`, `/`, `.` or `_`.
+List<String> brokenWords(WidgetTester t, Finder f) {
+  final out = <String>[];
+  bool breakable(String c) =>
+      c.trim().isEmpty || c == '\u200B' || '-/._'.contains(c);
+  void walk(RenderObject o) {
+    if (o is RenderParagraph) {
+      final text = o.text.toPlainText();
+      var at = 0;
+      double? line;
+      var before = '';
+      for (final c in text.characters) {
+        final boxes = o.getBoxesForSelection(
+          TextSelection(baseOffset: at, extentOffset: at + c.length),
+          boxHeightStyle: BoxHeightStyle.max,
+        );
+        at += c.length;
+        if (boxes.isEmpty) {
+          if (breakable(c)) before = c;
+          continue;
+        }
+        final top = boxes.first.top;
+        if (line != null &&
+            top > line + 4 &&
+            !breakable(before) &&
+            !breakable(c) &&
+            !'@#('.contains(c)) {
+          out.add('$text / $c');
+        }
+        line = top;
+        before = c;
+      }
+    }
+    o.visitChildren(walk);
+  }
+
+  walk(t.renderObject(f));
+  return out;
 }
