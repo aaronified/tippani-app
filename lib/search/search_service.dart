@@ -1,3 +1,4 @@
+import '../library/quote_text.dart' show placeWords;
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/quote_chips.dart' show ChipKind, QuoteChip, creditNames;
@@ -172,7 +173,9 @@ class LocalSearch {
           speaker: qu.speaker,
           workTitle: w?.title ?? '',
           credit: w?.creator ?? '',
-          place: qu.chapter.isNotEmpty ? qu.chapter : qu.location,
+          place: qu.chapter.isNotEmpty
+              ? qu.chapter
+              : placeWords(qu.location, book: w?.kind == WorkKind.book),
           kind: kind,
         );
         final score = quoteScore(qu, w, terms) ?? 0;

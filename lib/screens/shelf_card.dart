@@ -26,18 +26,21 @@ String activeStatusOf(WorkKind kind) => switch (kind) {
 };
 
 /// What a shelf status is called, in the reader's language.
-String shelfStatusLabel(BuildContext context, String status) =>
-    switch (status) {
-      'reading' => context.tr('common.shelf.reading.book.label'),
-      'watching' => context.tr('common.shelf.reading.film.label'),
-      'playing' => context.tr('common.shelf.playing.book.label'),
-      'paused' => context.tr('common.shelf.paused.book.label'),
-      'abandoned' => context.tr('common.shelf.abandoned.book.label'),
-      'completed' => context.tr('common.field.finished.label'),
-      '' => context.tr('app.shelf.not_started'),
-      // a status this app has no word for is the server's own word, never a claim that the work is not started
-      _ => status,
-    };
+String shelfStatusLabel(
+  BuildContext context,
+  String status,
+) => switch (status) {
+  'reading' => context.tr('common.shelf.reading.book.label'),
+  'watching' => context.tr('common.shelf.reading.film.label'),
+  'playing' => context.tr('common.shelf.playing.book.label'),
+  'paused' => context.tr('common.shelf.paused.book.label'),
+  'abandoned' => context.tr('common.shelf.abandoned.book.label'),
+  'completed' => context.tr('common.field.finished.label'),
+  '' => context.tr('app.shelf.not_started'),
+  // a status this app has no word for is the server's own word, never a claim that the work is not started; its
+  // key is written out as words ("want-to-read-later" is "Want to read later")
+  _ => _cap(status.replaceAll(RegExp(r'[-_]+'), ' ').trim()),
+};
 
 /// Where the reader is with a work: not started, in progress, paused, abandoned or finished, how far along, and
 /// every time it was finished. The server owns the shelf (the same one the web shows), so a change goes there
@@ -351,34 +354,60 @@ class ShelfButton extends StatelessWidget {
       // status wears its own colour, the one its strip under a cover wears, so Finished and Paused are not alike.
       final state = workStateOf(status);
       final tone = status.isEmpty ? null : workStateColor(context, state);
+      // the word is the state's colour taken most of the way to the page's ink: amber on its own pale wash was too
+      // faint to read
       final ink = status.isEmpty
           ? scheme.onSurfaceVariant
-          : tone ?? scheme.onSecondaryContainer;
-      return Material(
-        elevation: status.isEmpty ? 0 : Elevation.of(context),
-        shadowColor: Elevation.shadowOf(context),
-        key: const ValueKey('shelf-button'),
-        color: status.isEmpty
-            ? Colors.transparent
-            : tone == null
-            ? scheme.secondaryContainer
-            : Color.alphaBlend(tone.withValues(alpha: 0.16), scheme.surface),
-        shape: StadiumBorder(
-          side: status.isEmpty
-              ? BorderSide(color: scheme.outline)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: open,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+          : tone == null
+          ? scheme.onSecondaryContainer
+          : Color.alphaBlend(scheme.onSurface.withValues(alpha: 0.4), tone);
+      // as tall as the format tiles beside it, with a further 6 above and below that is its to press
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Material(
+            elevation: status.isEmpty ? 0 : Elevation.of(context),
+            shadowColor: Elevation.shadowOf(context),
+            key: const ValueKey('shelf-button'),
+            color: status.isEmpty
+                ? Colors.transparent
+                : tone == null
+                ? scheme.secondaryContainer
+                : Color.alphaBlend(
+                    tone.withValues(alpha: 0.16),
+                    scheme.surface,
+                  ),
+            shape: StadiumBorder(
+              side: status.isEmpty
+                  ? BorderSide(color: scheme.outline)
+                  : BorderSide.none,
+            ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: open,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

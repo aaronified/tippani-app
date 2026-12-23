@@ -1,5 +1,22 @@
-import 'models.dart';
+import '../l10n/l10n.dart';
 import '../text/text_direction.dart';
+import 'models.dart';
+
+/// Where in its work a quote stands, as it is shown. A book's bare number ("999", "xii", "12–14") does not say what it
+/// is, so it reads "p. 999", as the web's card does; what says so itself ("p. 157", "loc. 2041", a time) is left as
+/// typed. [book] is false for a quote of anything else.
+String placeWords(String location, {required bool book}) {
+  final at = location.trim();
+  return book && _barePage.hasMatch(at)
+      ? tx('app.quote.page_n', {'n': at})
+      : at;
+}
+
+/// A page number, or a range of them: digits, or the small roman numerals of a book's front pages.
+final _barePage = RegExp(
+  r'^(?:' + _page + r')(?:\s*[-–]\s*(?:' + _page + r'))?$',
+);
+const _page = r'\d[\d,]*|(?=[ivxl])(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})';
 
 /// Who and what a quote is from, on one line: "Thoreau, Walden (Henry David Thoreau), Economy, p. 8". Parts
 /// that are empty are left out, and nothing is invented for them.
@@ -11,7 +28,7 @@ String quoteAttribution(Quote q, Work? w) {
     q.speaker,
     from,
     q.chapter,
-    q.location,
+    placeWords(q.location, book: w?.kind == WorkKind.book),
   ].map((s) => s.trim()).where((s) => s.isNotEmpty).join(', ');
 }
 
@@ -53,7 +70,7 @@ String workShareText(
     }
     out.write('\n\n${_quoted(q)}');
     if (locations && q.location.trim().isNotEmpty) {
-      out.write(' (${q.location.trim()})');
+      out.write(' (${placeWords(q.location, book: w.kind == WorkKind.book)})');
     }
     if (translations && q.translation.trim().isNotEmpty) {
       out.write('\n${q.translation.trim()}');

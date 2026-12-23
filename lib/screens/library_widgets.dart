@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../library/quote_text.dart' show placeWords;
 import '../detail/year_dialog.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
@@ -113,20 +114,21 @@ class QuoteTile extends StatelessWidget {
       if (quote.speaker.isNotEmpty && !chips && !speakerHead) quote.speaker,
       if (work != null && work!.creator.isNotEmpty) work!.creator,
       if (quote.chapter.isNotEmpty) quote.chapter,
-      if (quote.location.isNotEmpty) quote.location,
+      if (quote.location.isNotEmpty)
+        placeWords(quote.location, book: _source?.kind == WorkKind.book),
       if (work == null && chipWork == null)
         context.tr('app.quote_card.noted_on', {
           'date': humanDay(quote.notedAt.toLocal()),
         }),
     ].join(' · ');
 
-    final star = IconButton(
+    final heart = IconButton(
       tooltip: quote.favorite
           ? context.tr('common.action.favourite.off.label')
           : context.tr('common.field.favourite.label'),
       visualDensity: VisualDensity.compact,
       icon: Icon(
-        quote.favorite ? Ti.starFilled : Ti.star,
+        quote.favorite ? Ti.heartFilled : Ti.heart,
         size: IconSizes.dense,
         color: quote.favorite ? scheme.primary : scheme.onSurfaceVariant,
       ),
@@ -286,7 +288,7 @@ class QuoteTile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      star,
+                      heart,
                     ],
                   ),
                 if (header)
@@ -304,7 +306,7 @@ class QuoteTile extends StatelessWidget {
                           child: words,
                         ),
                       ),
-                      star,
+                      heart,
                     ],
                   ),
                 if (hiddenQuoteMatch(quote, work, highlight) case final line?)
@@ -413,7 +415,7 @@ class _CardActions extends StatelessWidget {
           Ti.share2,
           QuoteAction.share,
         ),
-        // the star is the card's own button too, so the menu leaves Favourite out
+        // the heart is the card's own button too, so the menu leaves Favourite out
         QuoteMenuButton(
           menu: menu,
           onCard: quoteCardButtons,

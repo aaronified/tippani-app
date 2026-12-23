@@ -14,6 +14,7 @@ void main() {
   testWidgets('an empty year reads "not said" in the same size as an empty '
       'language', (tester) async {
     await WorkPageRig.open(tester);
+    await WorkPageRig.showEmptyFields(tester);
     final year = tester.getSize(inRow('work-year', 'not said'));
     final language = tester.getSize(inRow('work-language', 'not said'));
     expect(year.height, language.height);

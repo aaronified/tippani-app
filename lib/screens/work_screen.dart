@@ -25,6 +25,7 @@ import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
 import '../text/language_names.dart';
+import '../text/text_direction.dart' show listComma;
 import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -72,7 +73,6 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
-import '../widgets/edge_fade_row.dart';
 
 /// The name a work page's route carries, so the player can tell that the page under it is already this work.
 String workRouteName(int workId) => 'work/$workId';
@@ -96,6 +96,9 @@ Future<T?> showWorkSheet<T>(
   ),
   routeName: workRouteName(workId),
 );
+
+/// The one row of the page's lazy tail that is neither a heading nor a quote.
+enum _PageEnd { delete }
 
 /// One work: its details, the quotes taken from it, and what can be done with it (edit, export, delete).
 class WorkScreen extends StatefulWidget {
@@ -134,6 +137,9 @@ class _WorkScreenState extends State<WorkScreen> {
   // Position (the order in the work) or Saved (the date taken), and which way. The arrow flips it.
   bool _byPosition = true;
   bool _reverse = false;
+  // the empty rows of Details: whether they are unfolded, and which rows are never folded again on this page
+  bool _showEmptyDetails = false;
+  final _detailsKept = <Key>{};
   QuoteGroup _group = QuoteGroup.chapter;
 
   /// The quote groups folded shut, by heading key; cleared when the grouping changes.
@@ -535,9 +541,10 @@ class _WorkScreenState extends State<WorkScreen> {
         lockedReason: _canWrite
             ? null
             : context.tr('app.work.server_keeps_this'),
+        words: (v) => v.join(', '),
         view: (ctx, v, editing) => v.isEmpty
             ? const NotSaid(textAlign: TextAlign.end)
-            : Text(v.join(', '), textAlign: TextAlign.end),
+            : Text(v.join(', ')),
         open: (anchor, draft, set) async {
           await pickMany(
             anchor,
@@ -551,13 +558,100 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
     ];
     final scheme = Theme.of(context).colorScheme;
+    // a row with a reason on it (Grimmory's dot) has something to say, empty or not
+    bool blank(Widget row) => switch (row) {
+      InlineText(:final value, :final limitedWhy) =>
+        value.trim().isEmpty && limitedWhy == null,
+      InlineDraft(:final limitedWhy) =>
+        limitedWhy == null &&
+            (row.key == const ValueKey('work-year')
+                ? w.year == null
+                : d.genres.isEmpty),
+      _ => false,
+    };
+    // a row that has had a value while the page was open stays: clearing a field does not make it vanish
+    _detailsKept.addAll([
+      for (final r in rows)
+        if (!blank(r)) r.key!,
+    ]);
+    final empty = [
+      for (final r in rows)
+        if (!_detailsKept.contains(r.key)) r,
+    ];
+    // one or two are not worth a press; more are a column of "not said" with nothing in it
+    final folds = empty.length > 2;
+    final shown = [
+      for (final r in rows)
+        if (!folds || _showEmptyDetails || !empty.contains(r)) r,
+    ];
+    final names = [
+      for (final r in empty)
+        switch (r) {
+          InlineText(:final label) => label,
+          InlineDraft(:final label) => label,
+          _ => '',
+        },
+    ];
     return [
-      for (var i = 0; i < rows.length; i++) ...[
+      for (var i = 0; i < shown.length; i++) ...[
         if (i > 0)
           Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-        rows[i],
+        shown[i],
+      ],
+      if (folds) ...[
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+        _emptyFieldsRow(context, names),
       ],
     ];
+  }
+
+  /// The last row of Details while several fields are empty: it shows them, and names the ones it is holding.
+  Widget _emptyFieldsRow(BuildContext context, List<String> names) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      key: const ValueKey('work-empty-fields'),
+      onTap: () => setState(() => _showEmptyDetails = !_showEmptyDetails),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr(
+                      _showEmptyDetails
+                          ? 'app.work_page.hide_empty_fields'
+                          : 'app.work_page.show_empty_fields',
+                    ),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  if (!_showEmptyDetails)
+                    Text(
+                      names.join(listComma(names)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            // as wide as a pencil, so the chevron stands in the pencils' column
+            SizedBox(
+              width: 40,
+              child: Icon(
+                _showEmptyDetails ? Ti.chevronUp : Ti.chevronDown,
+                size: IconSizes.inline,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _addQuote() async {
@@ -949,77 +1043,112 @@ class _WorkScreenState extends State<WorkScreen> {
     }
   }
 
-  Widget _menuChip<T extends Enum>({
-    required Key key,
-    required String title,
-    required List<T> values,
-    required T value,
-    required String Function(T) label,
-    required ValueChanged<T> onPicked,
-  }) => PopupMenuButton<T>(
-    key: key,
-    tooltip: title,
-    onSelected: onPicked,
-    itemBuilder: (_) => [
-      for (final v in values)
-        CheckItem<T>(value: v, checked: v == value, child: Text(label(v))),
-    ],
-    child: Chip(
-      label: Text(label(value)),
+  /// The sort: what it sorts by (a menu) and an arrow that flips the direction.
+  Widget _sortPill(BuildContext context) => _arrangeChip<bool>(
+    context,
+    key: const ValueKey('work-sort-chip'),
+    menuKey: const ValueKey('work-order'),
+    tooltip: context.tr('app.work.order'),
+    title: context.tr('common.filters.sort.aria'),
+    choices: {
+      true: context.tr('app.work.sort_position'),
+      false: context.tr('app.work.sort_saved'),
+    },
+    value: _byPosition,
+    onPicked: (v) => setState(() {
+      _byPosition = v;
+      _reverse = false;
+    }),
+    trailing: IconButton(
+      key: const ValueKey('work-reverse'),
+      tooltip: context.tr('app.work.reverse_order'),
       visualDensity: VisualDensity.compact,
+      iconSize: IconSizes.dense,
+      onPressed: () => setState(() => _reverse = !_reverse),
+      icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
     ),
   );
 
-  /// The sort: its word (Position or Saved, a menu) and an arrow that flips the direction. No icon: the word and
-  /// the arrow say it.
-  Widget _sortPill(BuildContext context) {
+  Widget _groupPill(BuildContext context) => _arrangeChip<QuoteGroup>(
+    context,
+    key: const ValueKey('work-group-chip'),
+    menuKey: const ValueKey('work-group'),
+    tooltip: context.tr('app.board.group'),
+    title: context.tr('app.board.group'),
+    choices: {for (final v in QuoteGroup.values) v: context.tr(v.label)},
+    value: _group,
+    onPicked: (v) => setState(() {
+      _group = v;
+      _folded.clear();
+    }),
+  );
+
+  /// How the list is arranged, one chip for each way: the sort and the group are drawn by this one function, so they
+  /// are one height and each says what it is ("Sort: Position", as the Library says it).
+  Widget _arrangeChip<T>(
+    BuildContext context, {
+    required Key key,
+    required Key menuKey,
+    required String tooltip,
+    required String title,
+    required Map<T, String> choices,
+    required T value,
+    required ValueChanged<T> onPicked,
+    Widget? trailing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
+    const height = BoxConstraints(minHeight: 40);
     return Material(
+      key: key,
       elevation: Elevation.of(context),
       shadowColor: Elevation.shadowOf(context),
       color: scheme.surfaceContainerHigh,
       shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopupMenuButton<bool>(
-            key: const ValueKey('work-order'),
-            tooltip: context.tr('app.work.order'),
-            onSelected: (v) => setState(() {
-              _byPosition = v;
-              _reverse = false;
-            }),
-            itemBuilder: (_) => [
-              CheckItem(
-                value: true,
-                checked: _byPosition,
-                child: Text(context.tr('app.work.sort_position')),
-              ),
-              CheckItem(
-                value: false,
-                checked: !_byPosition,
-                child: Text(context.tr('app.work.sort_saved')),
-              ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.only(left: 14, right: 6),
-              child: Text(
-                _byPosition
-                    ? context.tr('app.work.sort_position')
-                    : context.tr('app.work.sort_saved'),
-                style: Theme.of(context).textTheme.labelLarge,
+      child: ConstrainedBox(
+        constraints: height,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: PopupMenuButton<T>(
+                key: menuKey,
+                tooltip: tooltip,
+                onSelected: onPicked,
+                itemBuilder: (_) => [
+                  for (final c in choices.entries)
+                    CheckItem<T>(
+                      value: c.key,
+                      checked: c.key == value,
+                      child: Text(c.value),
+                    ),
+                ],
+                child: ConstrainedBox(
+                  constraints: height,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      14,
+                      8,
+                      trailing == null ? 14 : 6,
+                      8,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        context.tr('app.works_view.title_x', {
+                          'title': title,
+                          'x': choices[value],
+                        }),
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          IconButton(
-            key: const ValueKey('work-reverse'),
-            tooltip: context.tr('app.work.reverse_order'),
-            visualDensity: VisualDensity.compact,
-            iconSize: IconSizes.dense,
-            onPressed: () => setState(() => _reverse = !_reverse),
-            icon: Icon(_reverse ? Ti.arrowUp : Ti.arrowDown),
-          ),
-        ],
+            ?trailing,
+          ],
+        ),
       ),
     );
   }
@@ -1104,26 +1233,30 @@ class _WorkScreenState extends State<WorkScreen> {
 
   Widget _pill(
     BuildContext context, {
-    Key? key,
     required String label,
     IconData? icon,
     required VoidCallback onPressed,
-    bool danger = false,
-  }) {
-    final color = danger ? dangerColor(context) : null;
-    return OutlinedButton.icon(
-      key: key,
-      onPressed: onPressed,
-      icon: icon == null ? null : Icon(icon, size: IconSizes.inline),
-      label: Text(label),
-      style: danger
-          ? OutlinedButton.styleFrom(
-              foregroundColor: color,
-              side: BorderSide(color: color!),
-            )
-          : null,
-    );
-  }
+  }) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: icon == null ? null : Icon(icon, size: IconSizes.inline),
+    label: Text(label),
+  );
+
+  /// "Delete this work", the last thing on the page, after the quotes: what cannot be taken back is not in the path
+  /// of a reader on the way to them.
+  Widget _deleteRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: OutlinedButton.icon(
+        key: const ValueKey('work-delete'),
+        onPressed: _delete,
+        style: dangerOutlinedStyle(context),
+        icon: const Icon(Ti.trash, size: IconSizes.inline),
+        label: Text(context.tr('app.work_page.delete_this')),
+      ),
+    ),
+  );
 
   /// What is done to the work as a whole, as buttons on the page where it used to be a menu.
   /// Links: the pages the record's own ids address, then what was pasted, as chips; the pencil edits the pasted ones and
@@ -1236,14 +1369,6 @@ class _WorkScreenState extends State<WorkScreen> {
               onPressed: () => showWorkContextRule(context, rules!, w),
             ),
           if (_koreaderOffered(context, w)) _koreaderPill(context, w),
-          OpenInKoreaderPill(
-            workId: w.id,
-            files: ListenScope.of(context)?.bookFiles,
-            formats: [
-              for (final f in w.details.formats ?? const <FileFormat>[])
-                if (!f.isAudio) f.name,
-            ],
-          ),
           _pill(
             context,
             label: context.tr('common.action.share.label'),
@@ -1255,13 +1380,14 @@ class _WorkScreenState extends State<WorkScreen> {
               work: w,
             ),
           ),
-          _pill(
-            context,
-            key: const ValueKey('work-delete'),
-            label: context.tr('app.work_page.delete_this'),
-            icon: Ti.trash,
-            danger: true,
-            onPressed: _delete,
+          // last, since it draws nothing for most books: in the middle of the row it left a double gap
+          OpenInKoreaderPill(
+            workId: w.id,
+            files: ListenScope.of(context)?.bookFiles,
+            formats: [
+              for (final f in w.details.formats ?? const <FileFormat>[])
+                if (!f.isAudio) f.name,
+            ],
           ),
         ],
       ),
@@ -1367,7 +1493,7 @@ class _WorkScreenState extends State<WorkScreen> {
         // a filter that would show nothing is not offered until there is a favourite to show
         if (n > 0 && (favourites > 0 || _onlyFavourites))
           Padding(
-            // a text button keeps 12 inside its edge, so its star lines up with the page's 16
+            // a text button keeps 12 inside its edge, so its heart lines up with the page's 16
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
             child: TextButton.icon(
               key: const ValueKey('work-favourites'),
@@ -1378,7 +1504,10 @@ class _WorkScreenState extends State<WorkScreen> {
                     ? scheme.primary
                     : scheme.onSurfaceVariant,
               ),
-              icon: Icon(Ti.star, size: IconSizes.inline),
+              icon: Icon(
+                _onlyFavourites ? Ti.heartFilled : Ti.heart,
+                size: IconSizes.inline,
+              ),
               label: Text(countWords('favourite', favourites)),
             ),
           ),
@@ -1421,6 +1550,7 @@ class _WorkScreenState extends State<WorkScreen> {
           if (!(_heading(s.key).isNotEmpty && _folded.contains(s.key)))
             ...s.quotes,
         ],
+      if (_loaded && !_selecting) _PageEnd.delete,
     ];
     final chosen = [
       for (final q in _quotes)
@@ -1468,6 +1598,7 @@ class _WorkScreenState extends State<WorkScreen> {
       itemBuilder: (context, i) => switch (rows[i]) {
         final QuoteSection s => _groupHeader(s),
         final Quote q => _tile(q),
+        _PageEnd.delete => _deleteRow(context),
         _ => const SizedBox.shrink(),
       },
       children: !_loaded
@@ -1549,56 +1680,33 @@ class _WorkScreenState extends State<WorkScreen> {
               _pageActions(context, w),
               ImportsWaiting.forWork(w.serverId),
               WorkBookmarks(workId: w.id, onAdded: _load),
+              // how many quotes is on "Read 37 quotes" above, and the favourites on their button: said once each
               if (_quotes.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        [
-                          countWords('quote', _quotes.length),
-                          if (chapters > 0) countWords('chapter', chapters),
-                          if (favourites > 0)
-                            countWords('favourite', favourites),
-                        ].join(' · '),
-                        style: text.titleSmall,
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                  ),
-                ),
-              if (_quotes.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  // measured, as every sideways row is: a fade that was always on said "more" over a row that fitted
-                  child: EdgeFade(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          _sortPill(context),
-                          const SizedBox(width: 8),
-                          _menuChip<QuoteGroup>(
-                            key: const ValueKey('work-group'),
-                            title: context.tr('app.board.group'),
-                            values: QuoteGroup.values,
-                            value: _group,
-                            label: (v) => context.tr(v.label),
-                            onPicked: (v) => setState(() {
-                              _group = v;
-                              _folded.clear();
-                            }),
+                DetailLabel(
+                  context.tr('search.section.quotes.title'),
+                  trailing: chapters > 0
+                      ? Text(
+                          countWords('chapter', chapters),
+                          style: text.labelSmall?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
-                          const SizedBox(width: 16),
-                        ],
-                      ),
-                    ),
+                        )
+                      : null,
+                ),
+              // a chip that does not fit beside the other goes under it, so both are read whole at any text size
+              if (_quotes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [_sortPill(context), _groupPill(context)],
                   ),
                 ),
-              // where the count of quotes heads the list, and in its type: in body text straight under the page's
-              // actions it read as a note on the red Delete beside them (F-055)
+              // where the list's heading stands, and in a heading's type: in body text straight under the page's
+              // actions it read as a note on the buttons above it (F-055)
               if (_quotes.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),

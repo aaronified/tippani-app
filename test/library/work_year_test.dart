@@ -8,6 +8,7 @@ import '../support/work_page_rig.dart';
 void main() {
   testWidgets('a year of 400 BCE can be set and is shown as such', (t) async {
     final rig = await WorkPageRig.open(t);
+    await WorkPageRig.showEmptyFields(t);
     final year = find.byTooltip('Edit Year');
     await t.scrollUntilVisible(
       year,
@@ -35,6 +36,7 @@ void main() {
 
   testWidgets('a year of 0 is refused with a sentence', (t) async {
     await WorkPageRig.open(t);
+    await WorkPageRig.showEmptyFields(t);
     final year = find.byTooltip('Edit Year');
     await t.scrollUntilVisible(
       year,
@@ -79,6 +81,7 @@ void main() {
     'a circa year reads "c. 300 BCE" and turning Circa off drops it',
     (t) async {
       final rig = await WorkPageRig.open(t);
+      await WorkPageRig.showEmptyFields(t);
       await setYear(t, '300', bce: true, circa: true);
       expect(find.text('c. 300 BCE'), findsOneWidget);
       expect(find.textContaining('· c. 300 BCE'), findsWidgets);
@@ -108,6 +111,7 @@ void main() {
 
   testWidgets('a circa CE year reads "c. 1558"', (t) async {
     await WorkPageRig.open(t);
+    await WorkPageRig.showEmptyFields(t);
     await setYear(t, '1558', circa: true);
     expect(find.text('c. 1558'), findsOneWidget);
   });

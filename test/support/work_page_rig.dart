@@ -103,6 +103,16 @@ class WorkPageRig {
       )
       .first;
 
+  /// Presses "Show empty fields" at the foot of Details, where several of them are folded behind it.
+  static Future<void> showEmptyFields(WidgetTester t) async {
+    final row = find.byKey(const ValueKey('work-empty-fields'));
+    await t.scrollUntilVisible(row, 200, scrollable: pageScroll);
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    await t.tap(row);
+    await t.pumpAndSettle();
+  }
+
   static const _cover = 'Choose a cover';
 
   /// Whether the button named [item] is built after scrolling the page down to it. The cover is not a button: it is

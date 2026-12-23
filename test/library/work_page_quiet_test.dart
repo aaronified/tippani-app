@@ -38,6 +38,8 @@ void main() {
   ) async {
     await open(tester, const WorkDraft(title: 'The Year Zero Book', year: 0));
     expect(find.text('Book · 0'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('work-empty-fields')));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('work-year')),
@@ -47,21 +49,21 @@ void main() {
     );
   });
 
-  testWidgets('a status the app has no word for is shown as the server '
-      'says it, not as Not started', (tester) async {
+  testWidgets('a status the app has no word for is written out as words, '
+      'not as Not started', (tester) async {
     await open(
       tester,
       const WorkDraft(title: 'Walden'),
       details: const WorkDetails(status: 'want-to-read-later'),
     );
-    expect(find.text('want-to-read-later'), findsOneWidget);
+    expect(find.text('Want to read later'), findsOneWidget);
     expect(find.text('Not started'), findsNothing);
   });
 
   testWidgets('a work with quotes and no favourites does not count "0 '
       'favourites"', (tester) async {
     await open(tester, const WorkDraft(title: 'Walden'), quotes: 2);
-    expect(find.text('2 quotes'), findsOneWidget);
+    expect(find.text('Read 2 quotes'), findsOneWidget);
     expect(find.textContaining('0 favourites'), findsNothing);
   });
 

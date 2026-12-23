@@ -11,6 +11,7 @@ import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/kind_fields.dart';
 import '../library/models.dart';
+import '../library/quote_text.dart' show placeWords;
 import '../library/share_format.dart';
 import '../listen/listen_scope.dart';
 import '../listen/player/play_from_here.dart';
@@ -406,7 +407,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           tooltip: q.favorite
               ? context.tr('common.action.favourite.off.label')
               : context.tr('common.field.favourite.label'),
-          icon: Icon(q.favorite ? Ti.starFilled : Ti.star),
+          icon: Icon(q.favorite ? Ti.heartFilled : Ti.heart),
           onPressed: _favourite,
         ),
       ],
@@ -677,8 +678,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   label: context.tr('app.detail.position'),
                   saved: [q.chapter, q.location],
                   same: listEquals,
+                  words: _position,
                   view: (ctx, v, editing) {
-                    final t = v.where((s) => s.trim().isNotEmpty).join(' · ');
+                    final t = _position(v);
                     return t.isEmpty ? const NotSaid() : Text(t);
                   },
                   open: (anchor, draft, set) => editParts(
@@ -770,6 +772,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
       ],
     );
   }
+
+  /// A quote's chapter and place in it, as the Position row reads them.
+  String _position(List<String> v) => [
+    v[0],
+    placeWords(v[1], book: _work?.kind == WorkKind.book),
+  ].where((s) => s.trim().isNotEmpty).join(' · ');
 
   static String _date(DateTime t) {
     return humanDay(t.toLocal());
