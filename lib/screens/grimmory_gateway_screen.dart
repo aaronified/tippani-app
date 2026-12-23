@@ -10,6 +10,7 @@ import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
+import '../widgets/dialogs.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
@@ -523,19 +524,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           labelText: context.tr('app.grimmory_gateway.username'),
         ),
       ),
-      const SizedBox(height: 8),
-      TextField(
+      const SizedBox(height: 16),
+      PasswordField(
         controller: _password,
-        obscureText: true,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        enableSuggestions: false,
+        label: context.tr('app.grimmory_gateway.password'),
+        errorText: _formProblem,
         onSubmitted: (_) => _connect(),
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.password'),
-          errorText: _formProblem,
-          errorMaxLines: 6,
-        ),
       ),
       const SizedBox(height: 16),
       Align(
@@ -753,19 +747,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           labelText: context.tr('app.grimmory_gateway.db_admin_user'),
         ),
       ),
-      const SizedBox(height: 8),
-      TextField(
+      const SizedBox(height: 16),
+      PasswordField(
         controller: _dbAdminPassword,
-        obscureText: true,
-        textCapitalization: TextCapitalization.none,
-        autocorrect: false,
-        enableSuggestions: false,
+        label: context.tr('app.grimmory_gateway.db_admin_password'),
+        errorText: _dbProblem,
         onSubmitted: (_) => _setUpDatabase(),
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_admin_password'),
-          errorText: _dbProblem,
-          errorMaxLines: 6,
-        ),
       ),
       const SizedBox(height: 12),
       Wrap(
@@ -971,18 +958,10 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
                   labelText: context.tr('app.grimmory_gateway.db_admin_user'),
                 ),
               ),
-              const SizedBox(height: 8),
-              TextField(
+              const SizedBox(height: 16),
+              PasswordField(
                 controller: _password,
-                obscureText: true,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: context.tr(
-                    'app.grimmory_gateway.db_admin_password',
-                  ),
-                ),
+                label: context.tr('app.grimmory_gateway.db_admin_password'),
               ),
             ],
             const SizedBox(height: 16),

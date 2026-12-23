@@ -293,22 +293,19 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               if (!_notify!.serverAppToken)
                 Padding(
+                  // 16 below the user key: the token's label stands on its border
                   padding: const EdgeInsets.fromLTRB(
                     prefInset,
-                    8,
+                    12,
                     prefInset,
                     4,
                   ),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
+                  child: PasswordField(
                     controller: _appToken,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: context.tr('app.account.pushover_app_token'),
-                      helperText: _notify!.hasAppToken
-                          ? context.tr('app.account.one_is_saved_type_a_new')
-                          : null,
-                    ),
+                    label: context.tr('app.account.pushover_app_token'),
+                    helperText: _notify!.hasAppToken
+                        ? context.tr('app.account.one_is_saved_type_a_new')
+                        : null,
                   ),
                 ),
               SwitchListTile(

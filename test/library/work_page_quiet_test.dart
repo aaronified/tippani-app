@@ -38,7 +38,7 @@ void main() {
   ) async {
     await open(tester, const WorkDraft(title: 'The Year Zero Book', year: 0));
     expect(find.text('Book · 0'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('work-empty-fields')));
+    await tester.tap(find.byKey(const ValueKey('empty-fields')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(

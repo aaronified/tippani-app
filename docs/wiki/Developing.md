@@ -360,7 +360,14 @@ last row, or as a top of its own on Home (ADR-0122).
 
 **A dialog is drawn one way** (ADR-0132). `buildTheme` sets every dialog's width and title; stacked fields go in `DialogFields` and a password or
 key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes
-`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act.
+`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
+the same `PasswordField` for a password or a key.
+
+**Chips that wrap go in `ChipWrap`** (`lib/widgets/chip_wrap.dart`), which keeps the rows as far apart as the chips in a row. A pill the app
+draws itself goes in it as a `BarePill`, so it gets the air a Material chip already has; without that the rows overlap.
+
+**A details card folds its empty rows with `EmptyFold`** (`lib/detail/empty_fold.dart`), on a work's, a person's and a character's page alike
+(ADR-0131).
 
 **A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
 heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under

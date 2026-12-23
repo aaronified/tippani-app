@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
 import '../detail/year_dialog.dart' show livedYear, yearText;
@@ -246,6 +247,8 @@ class PersonScreen extends StatefulWidget {
 }
 
 class _PersonScreenState extends State<PersonScreen> {
+  final _emptyDetails = EmptyFold();
+
   /// The record's id: the page's own, until the reader makes a record for a name the server did not hold.
   late int _id = widget.id;
   PersonDetail? _p;
@@ -504,69 +507,72 @@ class _PersonScreenState extends State<PersonScreen> {
     return [
       if (lock || console == null)
         ServerKeptNote(context.tr('app.person.kept_on_server')),
-      InlineText(
-        key: const ValueKey('person-name'),
-        label: context.tr('common.field.name.label'),
-        value: p.name,
-        caps: TextCapitalization.words,
-        locked: lock,
-        onSave: (v) =>
-            v.isEmpty ? Future<void>.value() : _saveField(PersonEdit(name: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-sort'),
-        label: context.tr('app.person.sort_name'),
-        value: p.sortName,
-        caps: TextCapitalization.words,
-        locked: lock,
-        onSave: (v) => _saveField(PersonEdit(sortName: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-born'),
-        label: context.tr('common.field.born.label'),
-        value: p.born,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        locked: lock,
-        onSave: (v) => _saveField(PersonEdit(born: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-died'),
-        label: context.tr('common.field.died.label'),
-        value: p.died,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        locked: lock,
-        onSave: (v) => _saveField(PersonEdit(died: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-about'),
-        label: context.tr('app.person.about'),
-        value: p.bio,
-        multiline: true,
-        stacked: true,
-        locked: lock,
-        onSave: (v) => _saveField(PersonEdit(bio: v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-aliases'),
-        label: context.tr('app.person.also_written_as'),
-        value: joinAliases(p.aliases),
-        caps: TextCapitalization.words,
-        locked: console == null,
-        onSave: (v) => _saveAliases(splitAliases(v)),
-      ),
-      InlineText(
-        key: const ValueKey('person-note'),
-        label: context.tr('identity.field.note'),
-        value: p.note,
-        multiline: true,
-        stacked: true,
-        locked: lock,
-        onSave: (v) => _saveField(PersonEdit(note: v)),
-      ),
+      ..._emptyDetails.apply(context, [
+        InlineText(
+          key: const ValueKey('person-name'),
+          label: context.tr('common.field.name.label'),
+          value: p.name,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => v.isEmpty
+              ? Future<void>.value()
+              : _saveField(PersonEdit(name: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-sort'),
+          label: context.tr('app.person.sort_name'),
+          value: p.sortName,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(sortName: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-born'),
+          label: context.tr('common.field.born.label'),
+          value: p.born,
+          caps: TextCapitalization.none,
+          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+          shown: (v) => livedYear(context, v),
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(born: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-died'),
+          label: context.tr('common.field.died.label'),
+          value: p.died,
+          caps: TextCapitalization.none,
+          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+          shown: (v) => livedYear(context, v),
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(died: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-about'),
+          label: context.tr('app.person.about'),
+          value: p.bio,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(bio: v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-aliases'),
+          label: context.tr('app.person.also_written_as'),
+          value: joinAliases(p.aliases),
+          caps: TextCapitalization.words,
+          locked: console == null,
+          onSave: (v) => _saveAliases(splitAliases(v)),
+        ),
+        InlineText(
+          key: const ValueKey('person-note'),
+          label: context.tr('identity.field.note'),
+          value: p.note,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(PersonEdit(note: v)),
+        ),
+      ], onChanged: () => setState(() {})),
     ];
   }
 
@@ -900,6 +906,7 @@ class CharacterScreen extends StatefulWidget {
 }
 
 class _CharacterScreenState extends State<CharacterScreen> {
+  final _emptyDetails = EmptyFold();
   late int _id = widget.id;
   CharacterDetail? _c;
 
@@ -984,60 +991,62 @@ class _CharacterScreenState extends State<CharacterScreen> {
     final lock = _console == null;
     return [
       if (lock) ServerKeptNote(context.tr('app.person.kept_on_server')),
-      InlineText(
-        key: const ValueKey('character-name'),
-        label: context.tr('common.field.name.label'),
-        value: ch.name,
-        caps: TextCapitalization.words,
-        locked: lock,
-        onSave: (v) => v.isEmpty
-            ? Future<void>.value()
-            : _saveField(CharacterEdit(name: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-sort'),
-        label: context.tr('app.person.sort_name'),
-        value: ch.sortName,
-        caps: TextCapitalization.words,
-        locked: lock,
-        onSave: (v) => _saveField(CharacterEdit(sortName: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-born'),
-        label: context.tr('common.field.born.label'),
-        value: ch.born,
-        caps: TextCapitalization.none,
-        // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-        shown: (v) => livedYear(context, v),
-        locked: lock,
-        onSave: (v) => _saveField(CharacterEdit(born: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-about'),
-        label: context.tr('app.person.about'),
-        value: ch.description,
-        multiline: true,
-        stacked: true,
-        locked: lock,
-        onSave: (v) => _saveField(CharacterEdit(description: v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-aliases'),
-        label: context.tr('app.person.also_written_as'),
-        value: joinAliases(ch.aliases),
-        caps: TextCapitalization.words,
-        locked: lock,
-        onSave: (v) => _saveAliases(splitAliases(v)),
-      ),
-      InlineText(
-        key: const ValueKey('character-note'),
-        label: context.tr('identity.field.note'),
-        value: ch.note,
-        multiline: true,
-        stacked: true,
-        locked: lock,
-        onSave: (v) => _saveField(CharacterEdit(note: v)),
-      ),
+      ..._emptyDetails.apply(context, [
+        InlineText(
+          key: const ValueKey('character-name'),
+          label: context.tr('common.field.name.label'),
+          value: ch.name,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => v.isEmpty
+              ? Future<void>.value()
+              : _saveField(CharacterEdit(name: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-sort'),
+          label: context.tr('app.person.sort_name'),
+          value: ch.sortName,
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(sortName: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-born'),
+          label: context.tr('common.field.born.label'),
+          value: ch.born,
+          caps: TextCapitalization.none,
+          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
+          shown: (v) => livedYear(context, v),
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(born: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-about'),
+          label: context.tr('app.person.about'),
+          value: ch.description,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(description: v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-aliases'),
+          label: context.tr('app.person.also_written_as'),
+          value: joinAliases(ch.aliases),
+          caps: TextCapitalization.words,
+          locked: lock,
+          onSave: (v) => _saveAliases(splitAliases(v)),
+        ),
+        InlineText(
+          key: const ValueKey('character-note'),
+          label: context.tr('identity.field.note'),
+          value: ch.note,
+          multiline: true,
+          stacked: true,
+          locked: lock,
+          onSave: (v) => _saveField(CharacterEdit(note: v)),
+        ),
+      ], onChanged: () => setState(() {})),
     ];
   }
 

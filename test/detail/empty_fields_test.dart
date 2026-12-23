@@ -28,6 +28,19 @@ void main() {
     expect(inRow('work-creator', 'not said'), findsOneWidget);
   });
 
+  testWidgets('an empty description being edited is bare: no "not said" to '
+      'type over', (tester) async {
+    await WorkPageRig.open(tester);
+    await tester.tap(find.byTooltip('Edit Description'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('work-description'));
+    expect(
+      find.descendant(of: row, matching: find.byType(TextField)),
+      findsOneWidget,
+    );
+    expect(inRow('work-description', 'not said'), findsNothing);
+  });
+
   testWidgets('a work with no status shows Status as an outline, not a filled '
       'value', (tester) async {
     await WorkPageRig.open(tester);

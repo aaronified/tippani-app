@@ -3,6 +3,17 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+/// A pill the app draws itself, in a [ChipWrap]: it is as high as what is seen, with none of the air a Material chip
+/// keeps round its pill, so the wrap gives it that air and its rows stand as far apart as the others'.
+class BarePill extends StatelessWidget {
+  const BarePill({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Chips that wrap, with the rows as far apart as the chips in a row are ([gap]).
 ///
 /// A Material chip keeps a box for the finger round its pill (48dp round 32dp, or 40 round 28 where it is compact),
@@ -60,7 +71,8 @@ class ChipWrap extends StatelessWidget {
       runSpacing: gap - air,
       crossAxisAlignment: crossAxisAlignment,
       children: [
-        for (final child in children) _Aired(box: box, air: air, child: child),
+        for (final child in children)
+          _Aired(box: box, air: air, bare: child is BarePill, child: child),
       ],
     );
     if (!tall) return wrap;
@@ -76,33 +88,41 @@ class ChipWrap extends StatelessWidget {
   }
 }
 
-/// Gives a chip taller than [box] (a label of two lines) the air a chip of one line keeps round its pill; it has none
-/// of its own, and would touch the rows above and under it.
+/// Gives a chip with no air of its own the air a chip of one line keeps round its pill: a chip taller than [box] (a
+/// label of two lines) and a [BarePill] of any height. Without it they would overlap the rows above and under them.
 class _Aired extends SingleChildRenderObjectWidget {
-  const _Aired({required this.box, required this.air, super.child});
+  const _Aired({
+    required this.box,
+    required this.air,
+    required this.bare,
+    super.child,
+  });
 
   final double box, air;
+  final bool bare;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderAired(box, air);
+      _RenderAired(box, air, bare);
 
   @override
   void updateRenderObject(BuildContext context, _RenderAired renderObject) {
     renderObject
       ..box = box
       ..air = air
+      ..bare = bare
       ..markNeedsLayout();
   }
 }
 
 class _RenderAired extends RenderShiftedBox {
-  _RenderAired(this.box, this.air) : super(null);
+  _RenderAired(this.box, this.air, this.bare) : super(null);
 
   double box, air;
+  bool bare;
 
   /// What is added above and under a child that is [height] high.
-  double _pad(double height) => height > box + 0.5 ? air / 2 : 0;
+  double _pad(double height) => bare || height > box + 0.5 ? air / 2 : 0;
 
   Size _around(Size child) => constraints.constrain(
     Size(child.width, child.height + 2 * _pad(child.height)),

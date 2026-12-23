@@ -892,6 +892,7 @@ app.people_console.creators = স্রষ্টা
 
 # --- people_console_actions ---
 app.people_console_actions.a_record_needs_at_least_one = একটা তথ্য-পাতায় অন্তত একটা নাম লাগে।
+app.people_console_actions.a_name_is_needed = চরিত্রের একটা নাম লাগবে।
 app.people_console_actions.born_in_the_story = জন্ম (গল্পে)
 app.people_console_actions.edit_the_character = চরিত্র সম্পাদনা
 app.people_console_actions.everything_that_points_at_one_points = যা কিছু একটার দিকে নির্দেশ করে তা অন্যটার দিকে নির্দেশ করবে। কোন নামটা থাকবে?
@@ -2230,6 +2231,7 @@ app.detail.date_shape = তারিখটা 2024, 2024-05 বা 2024-05-17 �
 app.detail.no_one = কেউ না
 app.detail.who = কে বলেছেন
 app.work.server_keeps_this = এটা সার্ভারে থাকে। বদলাতে ফোনটা জোড়া দিন।
+app.work.not_on_server_yet = এই উৎসটা এখনও সার্ভারে নেই। সিঙ্ক করে আবার চেষ্টা করুন।
 app.work.grimmory_limited_title = গ্রিমরিতে {x}
 app.work.grimmory_limited_range = গ্রিমরি এই মান রাখতে পারে না, তাই সবচেয়ে কাছেরটা রাখে। টিপ্পনী আসল মানটা রাখে, সিঙ্ক তা বদলাবে না।
 app.work.grimmory_limited_length = গ্রিমরিতে এর চেয়ে কম জায়গা, তাই শুরুর অংশটুকু রাখে। টিপ্পনী পুরোটাই রাখে, সিঙ্ক তা কাটবে না।

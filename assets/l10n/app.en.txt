@@ -895,6 +895,7 @@ app.people_console.creators = Creators
 
 # --- people_console_actions ---
 app.people_console_actions.a_record_needs_at_least_one = A record needs at least one name.
+app.people_console_actions.a_name_is_needed = A character needs a name.
 app.people_console_actions.born_in_the_story = Born (in the story)
 app.people_console_actions.edit_the_character = Edit the character
 app.people_console_actions.everything_that_points_at_one_points = Everything that points at one points at the other. Which name stays?
@@ -2233,6 +2234,7 @@ app.detail.date_shape = Write the date as 2024, 2024-05 or 2024-05-17.
 app.detail.no_one = No one
 app.detail.who = Who said it
 app.work.server_keeps_this = The server keeps this. Pair the phone to change it.
+app.work.not_on_server_yet = This work is not on the server yet. Sync, then try again.
 app.work.grimmory_limited_title = {x} in Grimmory
 app.work.grimmory_limited_range = Grimmory cannot hold this value, so it keeps the nearest one it can. Tippani keeps the true value, and a sync will not replace it.
 app.work.grimmory_limited_length = Grimmory has room for less than this, so it keeps the start of it. Tippani keeps all of it, and a sync will not cut it.

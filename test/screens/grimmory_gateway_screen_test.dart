@@ -643,6 +643,49 @@ void main() {
     expect(server.seen.where((s) => s.contains('libraries')), isEmpty);
   });
 
+  group('each password has an eye', () {
+    bool hidden(WidgetTester t, String label) => t
+        .widget<EditableText>(
+          find.descendant(
+            of: field(label),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .obscureText;
+
+    Future<void> showIt(WidgetTester t, String label) async {
+      await t.enterText(field(label), 'hunter2');
+      expect(hidden(t, label), isTrue);
+      await t.tap(
+        find.descendant(
+          of: field(label),
+          matching: find.byTooltip('Show password'),
+        ),
+      );
+      await t.pump();
+      expect(hidden(t, label), isFalse);
+    }
+
+    testWidgets('on the sign-in', (t) async {
+      await show(t);
+      await showIt(t, 'Password');
+    });
+
+    testWidgets('on the database setup', (t) async {
+      server.status = dbNotSetUp();
+      await show(t);
+      await showIt(t, 'Admin password');
+    });
+
+    testWidgets('on the sheet that removes the database login', (t) async {
+      server.status = dbReadyStatus();
+      await show(t);
+      await t.tap(find.text('Turn off'));
+      await t.pumpAndSettle();
+      await showIt(t, 'Admin password');
+    });
+  });
+
   group('the database setup', () {
     Future<void> fillAndSetUp(
       WidgetTester t, {

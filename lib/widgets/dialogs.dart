@@ -31,6 +31,7 @@ class PasswordField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.errorText,
+    this.helperText,
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
@@ -38,7 +39,7 @@ class PasswordField extends StatefulWidget {
 
   final TextEditingController controller;
   final String label;
-  final String? errorText;
+  final String? errorText, helperText;
   final bool autofocus;
   final ValueChanged<String>? onChanged, onSubmitted;
 
@@ -64,7 +65,10 @@ class _PasswordFieldState extends State<PasswordField> {
       // on the border from the start: resting inside the box beside the eye, a long label was cut short at large text
       floatingLabelBehavior: FloatingLabelBehavior.always,
       errorText: widget.errorText,
-      errorMaxLines: 3,
+      // a server's refusal can run to several lines at large text
+      errorMaxLines: 6,
+      helperText: widget.helperText,
+      helperMaxLines: 3,
       suffixIcon: IconButton(
         tooltip: context.tr(
           _shown ? 'app.common.hide_password' : 'app.common.show_password',

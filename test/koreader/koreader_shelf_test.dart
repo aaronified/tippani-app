@@ -106,13 +106,15 @@ void main() {
     expect(rig.server.paths.where((p) => p.contains('/koreader/')), isEmpty);
   });
 
-  testWidgets('a book the server does not hold yet says the same', (t) async {
+  testWidgets('on a paired phone, a book that has not synced says to sync '
+      'it', (t) async {
     final rig = await open(t, synced: false);
     await WorkPageRig.press(t, 'Shelf');
     expect(
-      find.text('The server keeps this. Pair the phone to change it.'),
+      find.text('This work is not on the server yet. Sync, then try again.'),
       findsOneWidget,
     );
+    expect(find.textContaining('Pair the phone'), findsNothing);
     expect(rig.server.paths.where((p) => p.contains('/koreader/')), isEmpty);
   });
 

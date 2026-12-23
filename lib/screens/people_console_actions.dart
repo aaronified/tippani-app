@@ -349,12 +349,20 @@ Future<CharacterEdit?> characterForm(
       title: Text(context.tr(title)),
       content: DialogFields(
         children: [
-          TextField(
-            textCapitalization: TextCapitalization.words,
-            controller: n,
-            autofocus: name.isEmpty,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.name.label'),
+          ValueListenableBuilder(
+            valueListenable: n,
+            builder: (context, typed, _) => TextField(
+              textCapitalization: TextCapitalization.words,
+              controller: n,
+              autofocus: name.isEmpty,
+              decoration: InputDecoration(
+                labelText: context.tr('common.field.name.label'),
+                // why the button under the form is off (ADR-0132)
+                helperText: typed.text.trim().isEmpty
+                    ? context.tr('app.people_console_actions.a_name_is_needed')
+                    : null,
+                helperMaxLines: 3,
+              ),
             ),
           ),
           TextField(
@@ -404,21 +412,23 @@ Future<CharacterEdit?> characterForm(
           onPressed: () => Navigator.pop(context),
           child: Text(context.tr('common.action.cancel.label')),
         ),
-        FilledButton(
-          onPressed: () {
-            if (n.text.trim().isEmpty) return;
-            Navigator.pop(
-              context,
-              CharacterEdit(
-                name: n.text.trim(),
-                description: d.text.trim(),
-                born: b.text.trim(),
-                links: l.text.trim(),
-                note: o.text.trim(),
-              ),
-            );
-          },
-          child: Text(yes),
+        ValueListenableBuilder(
+          valueListenable: n,
+          builder: (context, typed, _) => FilledButton(
+            onPressed: typed.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                    context,
+                    CharacterEdit(
+                      name: n.text.trim(),
+                      description: d.text.trim(),
+                      born: b.text.trim(),
+                      links: l.text.trim(),
+                      note: o.text.trim(),
+                    ),
+                  ),
+            child: Text(yes),
+          ),
         ),
       ],
     ),

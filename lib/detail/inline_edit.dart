@@ -269,8 +269,8 @@ class InlineText extends StatefulWidget {
   /// What an empty field says; defaults to "not said".
   final String? placeholder;
 
-  /// What the open editor shows before anything is typed (the shape a value takes); defaults to [placeholder]. It
-  /// is never shown as the field's value.
+  /// What the open editor shows before anything is typed (the shape a value takes); without it the editor is bare,
+  /// since "not said" is no help to someone saying it. It is never shown as the field's value.
   final String? hint;
 
   @override
@@ -449,13 +449,8 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration:
-                        InputDecoration.collapsed(
-                          hintText:
-                              widget.hint ??
-                              widget.placeholder ??
-                              context.tr('app.detail.not_said'),
-                        ).copyWith(
+                    decoration: InputDecoration.collapsed(hintText: widget.hint)
+                        .copyWith(
                           // the theme's outlined boxes are for forms: in place the words keep only the line under them
                           filled: false,
                           enabledBorder: InputBorder.none,

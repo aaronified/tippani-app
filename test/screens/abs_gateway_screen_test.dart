@@ -148,6 +148,23 @@ void main() {
     expect(find.text('Sync now'), findsNothing);
   });
 
+  testWidgets('the password can be shown as it is typed', (t) async {
+    await show(t);
+    await t.enterText(field('Password'), 'hunter2');
+    bool hidden() => t
+        .widget<EditableText>(
+          find.descendant(
+            of: field('Password'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .obscureText;
+    expect(hidden(), isTrue);
+    await t.tap(find.byTooltip('Show password'));
+    await t.pump();
+    expect(hidden(), isFalse);
+  });
+
   testWidgets('Connect sends address, username and password, then forgets '
       'the password and shows the connection', (t) async {
     await show(t);
