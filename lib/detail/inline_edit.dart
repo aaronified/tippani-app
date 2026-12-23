@@ -134,8 +134,36 @@ class EditKeys extends StatelessWidget {
   }
 }
 
-/// The pencil beside a value. [enabled] false greys it and, when pressed, says why in [whyNot] instead of doing
-/// nothing in silence.
+/// A pencil's room with no pencil in it: a value the server keeps, with no server to write to, offers nothing to press
+/// (ADR-0132), and keeps its place in the column of values above and below it.
+const Widget _noKey = SizedBox(width: _keyHeight, height: _keyHeight);
+
+/// The one line at the top of a card with rows that cannot be changed from here, saying why.
+class ServerKeptNote extends StatelessWidget {
+  const ServerKeptNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          text,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The pencil beside a value. [whyNot] greys it and, when pressed, says why instead of doing nothing in silence: for a
+/// value edited somewhere else (a quote's author, which is its work's).
 class PencilKey extends StatelessWidget {
   const PencilKey({
     super.key,
@@ -193,7 +221,8 @@ class InlineText extends StatefulWidget {
     this.hint,
     this.quoted = false,
     this.rich = false,
-    this.lockedReason,
+    this.locked = false,
+    this.view,
     this.keyboard,
     this.caps = TextCapitalization.sentences,
     this.limitedWhy,
@@ -215,8 +244,12 @@ class InlineText extends StatefulWidget {
   final String value;
   final Future<void> Function(String value) onSave;
 
-  /// When set the pencil is greyed and says this instead of editing (a field the server owns, with no server to write to).
-  final String? lockedReason;
+  /// A field the server keeps, with no server to write to: it is read, and draws no pencil.
+  final bool locked;
+
+  /// How a value that is there reads at rest, where it is more than words (an author's chips); the field still edits
+  /// the value as typed text.
+  final Widget Function(BuildContext context, String value)? view;
   final TextInputType? keyboard;
   final TextCapitalization caps;
 
@@ -400,7 +433,8 @@ class _InlineTextState extends State<InlineText> {
                     focusNode: _focus,
                     // the words turn as they are typed: the first Arabic letter sets an empty field right to left
                     textDirection: typed,
-                    textAlign: TextAlign.start,
+                    // where the value stood: at the row's end beside its label, at the start under it
+                    textAlign: startAligned ? TextAlign.start : rowEnd,
                     textCapitalization: widget.caps,
                     keyboardType: widget.keyboard,
                     style: style,
@@ -415,16 +449,27 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration: InputDecoration.collapsed(
-                      hintText:
-                          widget.hint ??
-                          widget.placeholder ??
-                          context.tr('app.detail.not_said'),
-                    ),
+                    decoration:
+                        InputDecoration.collapsed(
+                          hintText:
+                              widget.hint ??
+                              widget.placeholder ??
+                              context.tr('app.detail.not_said'),
+                        ).copyWith(
+                          // the theme's outlined boxes are for forms: in place the words keep only the line under them
+                          filled: false,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
                   ),
                 ),
               ),
             ),
+          )
+        : widget.view != null && !empty
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: widget.view!(context, widget.value),
           )
         : _fold(
             context,
@@ -499,11 +544,9 @@ class _InlineTextState extends State<InlineText> {
               onDiscard: _discard,
             ),
           )
-        : PencilKey(
-            label: widget.label,
-            onPressed: _begin,
-            whyNot: widget.lockedReason,
-          );
+        : widget.locked
+        ? _noKey
+        : PencilKey(label: widget.label, onPressed: _begin);
     final label = widget.showLabel
         ? LimitedLabel(
             label: widget.label,
@@ -532,9 +575,14 @@ class _InlineTextState extends State<InlineText> {
               text
             else
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                // a chip stands by itself, so its pencil follows it and stands level with it
+                crossAxisAlignment: widget.view == null
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
                 children: [
-                  Expanded(child: text),
+                  (_editing || widget.view == null
+                      ? Expanded.new
+                      : Flexible.new)(child: text),
                   keys,
                 ],
               ),
@@ -564,7 +612,7 @@ class _InlineTextState extends State<InlineText> {
 
 /// A field whose value is chosen from a picker rather than typed. The pencil opens the picker straight away; what is
 /// chosen shows in the row at once, with the tick and cross beside it, and nothing is stored until the tick. Touching
-/// the value reopens the picker.
+/// the value reopens the picker. A picker that saves by itself ([pickerSaves]) has no tick or cross.
 ///
 /// [open] gets the anchor to float the picker beside, the current draft, and a function that records a new one, so a
 /// picker that chooses as you tap (tags) and one that closes on a choice (colour) both fit.
@@ -579,7 +627,8 @@ class InlineDraft<T> extends StatefulWidget {
     this.same,
     this.showLabel = true,
     this.limitedWhy,
-    this.lockedReason,
+    this.locked = false,
+    this.pickerSaves = false,
     this.stacked = false,
     this.words,
   });
@@ -588,8 +637,12 @@ class InlineDraft<T> extends StatefulWidget {
   final String? limitedWhy;
   final String label;
 
-  /// When set the pencil is greyed and says this instead of opening, as [InlineText]'s does.
-  final String? lockedReason;
+  /// As [InlineText.locked]: read only, with no pencil.
+  final bool locked;
+
+  /// The picker is a dialog with a Save of its own: what it gives back is stored then, and the row shows no tick and
+  /// cross of its own, which would ask for the same change twice (ADR-0132).
+  final bool pickerSaves;
 
   /// The label and its pencil sit on a line of their own and the value takes the card's whole width under them, for a
   /// value that runs to several lines (a set of chips), as [InlineText.stacked] does for long text.
@@ -628,11 +681,17 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
     final at = _anchor.currentContext;
     if (at == null) return;
     await widget.open(at, _value, (v) {
-      if (mounted) setState(() => _draft = v);
+      if (!mounted) return;
+      if (!widget.pickerSaves) return setState(() => _draft = v);
+      if (!_same(v, widget.saved)) _store(v);
     });
   }
 
   void _begin() {
+    if (widget.pickerSaves) {
+      _open();
+      return;
+    }
     setState(() {
       _editing = true;
       _draft = widget.saved;
@@ -645,12 +704,16 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
   void _discard() => setState(() => _editing = false);
 
   Future<void> _save() async {
-    if (_busy) return;
     if (_same(_value, widget.saved)) return _discard();
+    await _store(_value);
+  }
+
+  Future<void> _store(T value) async {
+    if (_busy) return;
     setState(() => _busy = true);
     var keep = false;
     try {
-      await widget.onSave(_value);
+      await widget.onSave(value);
     } on KeepOpen {
       keep = true;
     } finally {
@@ -700,11 +763,9 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
             onSave: _save,
             onDiscard: _discard,
           )
-        : PencilKey(
-            label: widget.label,
-            onPressed: _begin,
-            whyNot: widget.lockedReason,
-          );
+        : widget.locked
+        ? _noKey
+        : PencilKey(label: widget.label, onPressed: _begin);
     final value = KeyedSubtree(
       key: _anchor,
       child: _editing

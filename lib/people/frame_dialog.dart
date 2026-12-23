@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../detail/image_viewer.dart' show paintChecks;
 import '../detail/inline_edit.dart' show EditKeys;
 import 'framing.dart';
+import '../widgets/dialogs.dart';
 
 /// Opens the frame editor for a picture of a person or a character and answers the framed PNG, or null when the
 /// reader backs out. A reframe left unmoved also answers null: keeping it would re-encode a picture for no change.
@@ -130,6 +131,7 @@ class _FrameDialogState extends State<FrameDialog> {
     final img = _img, p = _place;
     final range = img == null ? null : sizes(img.width, img.height);
     return Dialog(
+      constraints: ownWidthDialog,
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),

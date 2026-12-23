@@ -133,7 +133,7 @@ Future<void> showWhatsNewDialog(BuildContext context, ChangelogEntry entry) {
       ),
       content: SingleChildScrollView(child: ChangelogBody(entry: entry)),
       actions: [
-        TextButton(
+        FilledButton(
           onPressed: () => Navigator.pop(context),
           child: Text(context.tr('app.common.ok')),
         ),
@@ -234,7 +234,7 @@ class _UpdateDialog extends StatelessWidget {
                 context.tr('app.update_ui.android_is_asking_you_to_install'),
               ),
               actions: [
-                TextButton(
+                FilledButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(context.tr('app.common.ok')),
                 ),
@@ -294,11 +294,12 @@ class _UpdateDialog extends StatelessWidget {
           default:
             // Nothing on offer any more (a check since found none): the dialog has nothing to say.
             return AlertDialog(
+              title: Text(context.tr('settings.updates.title')),
               content: Text(
                 context.tr('app.update_ui.there_is_no_update_to_install'),
               ),
               actions: [
-                TextButton(
+                FilledButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(context.tr('app.common.ok')),
                 ),

@@ -97,6 +97,25 @@ void main() {
     }
   });
 
+  testWidgets('the name is changed in a dialog that ends in Cancel and Save', (
+    t,
+  ) async {
+    await show(t);
+    await t.tap(find.text('Rename'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    // an empty name cannot be saved
+    await t.enterText(find.byType(TextField), '');
+    await t.pump();
+    expect(t.widget<FilledButton>(save).enabled, isFalse);
+    await t.enterText(find.byType(TextField), 'The Earthsea Cycle');
+    await t.pump();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(find.text('The Earthsea Cycle'), findsOneWidget);
+  });
+
   testWidgets('Not a series removes it and it does not come back', (t) async {
     await show(t);
     await t.tap(find.text('Not a series'));

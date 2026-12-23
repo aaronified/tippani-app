@@ -50,6 +50,8 @@ devices
 dots-vertical
 download
 external-link
+eye
+eye-off
 file-import
 file-text
 file-upload

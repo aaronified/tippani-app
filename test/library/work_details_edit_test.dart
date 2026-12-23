@@ -126,11 +126,13 @@ void main() {
     'a work that is not on the server keeps its server fields locked',
     (tester) async {
       await WorkPageRig.open(tester, synced: false);
-      const why = 'The server keeps this. Pair the phone to change it.';
       expect(find.byTooltip('Edit Series'), findsNothing);
-      await tester.tap(find.byTooltip(why).first);
-      await tester.pumpAndSettle();
-      expect(find.text(why), findsOneWidget);
+      expect(
+        find.textContaining('Anything without a pencil is kept on your server'),
+        findsOneWidget,
+      );
+      // what the phone holds is still its to change
+      expect(find.byTooltip('Edit Title'), findsOneWidget);
     },
   );
 

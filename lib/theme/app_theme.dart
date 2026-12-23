@@ -20,6 +20,9 @@ const String quoteFont = 'SourceSerif4';
 /// The face for everything else: Inter (SIL OFL, bundled).
 const String uiFont = 'Inter';
 
+/// How wide every dialog is, where the screen leaves the room for it (ADR-0132).
+const double dialogWidth = 400;
+
 /// A text button that stands on its own line under a page's text ("Try again", "Advanced"): its words start on the
 /// page's left edge, like the text above them, rather than 12 in, where a text button's own padding puts them. It
 /// keeps the 48 height a finger needs.
@@ -287,7 +290,18 @@ ThemeData buildTheme(
       backgroundColor: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: text.headlineSmall?.copyWith(color: scheme.onSurface),
+      // the text theme here carries weights and no sizes, so a title style taken from it drew at the fallback 14 sp,
+      // smaller than the headings inside the dialog
+      titleTextStyle: text.headlineSmall?.copyWith(
+        color: scheme.onSurface,
+        fontSize: 20,
+        height: 1.3,
+      ),
+      // one width for every dialog, held inside the screen less its margins (ADR-0132)
+      constraints: const BoxConstraints(
+        minWidth: dialogWidth,
+        maxWidth: dialogWidth,
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       elevation: overlay,

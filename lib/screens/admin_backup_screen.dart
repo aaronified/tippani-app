@@ -11,6 +11,7 @@ import '../text/human_date.dart';
 import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/dialogs.dart';
 
 /// What the reader typed to open or seal a backup: the account's password, or a passphrase.
 typedef BackupSecret = ({String password, String passphrase});
@@ -33,12 +34,9 @@ Future<BackupSecret?> askBackupSecret(
       return StatefulBuilder(
         builder: (context, set) => AlertDialog(
           title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          content: DialogFields(
             children: [
               Text(body),
-              const SizedBox(height: 12),
               if (mode == null)
                 SegmentedButton<bool>(
                   segments: [
@@ -55,20 +53,16 @@ Future<BackupSecret?> askBackupSecret(
                   showSelectedIcon: false,
                   onSelectionChanged: (s) => set(() => passphrase = s.single),
                 ),
-              TextField(
-                textCapitalization: TextCapitalization.none,
+              PasswordField(
                 controller: c,
                 autofocus: true,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: passphrase
-                      ? context.tr('common.field.passphrase.label')
-                      : account.isEmpty
-                      ? context.tr('settings.restore.password.label')
-                      : tx('app.admin_backup.password_of_account', {
-                          'account': account,
-                        }),
-                ),
+                label: passphrase
+                    ? context.tr('common.field.passphrase.label')
+                    : account.isEmpty
+                    ? context.tr('settings.restore.password.label')
+                    : tx('app.admin_backup.password_of_account', {
+                        'account': account,
+                      }),
               ),
             ],
           ),

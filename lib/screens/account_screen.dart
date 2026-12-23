@@ -14,6 +14,7 @@ import '../library/cover_cache.dart';
 import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/dialogs.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -516,42 +517,26 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(context.tr('account.password.label')),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-current'),
-            controller: _current,
-            obscureText: true,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.current_password'),
-            ),
-          ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-new'),
-            controller: _next,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.new_password'),
-            ),
-          ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
-            key: const ValueKey('password-again'),
-            controller: _again,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: context.tr('app.account.new_password_again'),
-              errorText: _error,
-              errorMaxLines: 3,
-            ),
-          ),
-        ],
-      ),
+    content: DialogFields(
+      children: [
+        PasswordField(
+          key: const ValueKey('password-current'),
+          controller: _current,
+          autofocus: true,
+          label: context.tr('app.account.current_password'),
+        ),
+        PasswordField(
+          key: const ValueKey('password-new'),
+          controller: _next,
+          label: context.tr('app.account.new_password'),
+        ),
+        PasswordField(
+          key: const ValueKey('password-again'),
+          controller: _again,
+          label: context.tr('app.account.new_password_again'),
+          errorText: _error,
+        ),
+      ],
     ),
     actions: [
       TextButton(

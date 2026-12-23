@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
+import '../widgets/dialogs.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -196,14 +197,20 @@ Future<String?> askText(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        textCapitalization: TextCapitalization.none,
-        controller: c,
-        autofocus: true,
-        obscureText: secret,
-        decoration: InputDecoration(labelText: label),
-        onSubmitted: (v) => Navigator.pop(context, v),
-      ),
+      content: secret
+          ? PasswordField(
+              controller: c,
+              autofocus: true,
+              label: label,
+              onSubmitted: (v) => Navigator.pop(context, v),
+            )
+          : TextField(
+              textCapitalization: TextCapitalization.none,
+              controller: c,
+              autofocus: true,
+              decoration: InputDecoration(labelText: label),
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

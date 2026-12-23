@@ -640,7 +640,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             title: Text(context.tr('app.listen.sync_failed_title')),
             content: Text(context.tr('app.listen.sync_failed')),
             actions: [
-              TextButton(
+              FilledButton(
                 onPressed: () => Navigator.pop(context),
                 child: Text(context.tr('app.common.ok')),
               ),

@@ -17,6 +17,7 @@ import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/dialogs.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -137,6 +138,15 @@ class _ShelfCardState extends State<ShelfCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // why nothing here can be changed comes first, in the body's own size; the choices are not drawn at all
+          if (!canSet)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                context.tr('app.shelf.the_shelf_is_kept_on_your'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           if (_twoForms) ...[
             SizedBox(
               width: double.infinity,
@@ -170,9 +180,13 @@ class _ShelfCardState extends State<ShelfCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  status.isEmpty
-                      ? context.tr('app.status.label')
-                      : '${context.tr('app.status.label')} · ${_label(status)}',
+                  [
+                    context.tr('app.status.label'),
+                    if (status.isNotEmpty) _label(status),
+                    // where there is no bar to show it
+                    if (!canSet && inProgress && _progressNow > 0)
+                      context.tr('app.shelf.round', {'round': _progressNow}),
+                  ].join(' · '),
                   style: theme.textTheme.titleSmall,
                 ),
               ),
@@ -183,66 +197,58 @@ class _ShelfCardState extends State<ShelfCard> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          ChipWrap(
-            children: [
-              for (final o in options)
-                ChoiceChip(
-                  key: ValueKey('shelf-$o'),
-                  label: Text(_label(o)),
-                  selected: status == o,
-                  onSelected: canSet && !_busy
-                      ? (_) => _set(
-                          o,
-                          progress: o == 'completed' ? 100 : _progressNow,
-                        )
-                      : null,
-                ),
-            ],
-          ),
-          if (inProgress) ...[
+          if (canSet) ...[
             const SizedBox(height: 8),
-            Row(
+            ChipWrap(
               children: [
-                Expanded(
-                  child: Slider(
-                    value: (_dragging ?? _progressNow).toDouble(),
-                    max: 100,
-                    divisions: 20,
-                    label: context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _progressNow).round(),
-                    }),
-                    onChanged: canSet && !_busy
-                        ? (v) => setState(() => _dragging = v)
-                        : null,
-                    onChangeEnd: canSet && !_busy
-                        ? (v) => _set(status, progress: v.round())
+                for (final o in options)
+                  ChoiceChip(
+                    key: ValueKey('shelf-$o'),
+                    label: Text(_label(o)),
+                    selected: status == o,
+                    onSelected: !_busy
+                        ? (_) => _set(
+                            o,
+                            progress: o == 'completed' ? 100 : _progressNow,
+                          )
                         : null,
                   ),
-                ),
-                SizedBox(
-                  width: 44,
-                  child: Text(
-                    context.tr('app.shelf.round', {
-                      'round': (_dragging ?? _progressNow).round(),
-                    }),
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                ),
               ],
             ),
-          ],
-          if (!canSet)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                context.tr('app.shelf.the_shelf_is_kept_on_your'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            if (inProgress) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: (_dragging ?? _progressNow).toDouble(),
+                      max: 100,
+                      divisions: 20,
+                      label: context.tr('app.shelf.round', {
+                        'round': (_dragging ?? _progressNow).round(),
+                      }),
+                      onChanged: !_busy
+                          ? (v) => setState(() => _dragging = v)
+                          : null,
+                      onChangeEnd: !_busy
+                          ? (v) => _set(status, progress: v.round())
+                          : null,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      context.tr('app.shelf.round', {
+                        'round': (_dragging ?? _progressNow).round(),
+                      }),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                ],
               ),
-            ),
+            ],
+          ],
           if (times > 0) ...[
             const SizedBox(height: 8),
             Text(
@@ -505,6 +511,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
 
   Future<String?> _pick(String current) => showDatePicker(
     context: context,
+    builder: ownDialogWidth,
     initialDate: _parse(current) ?? DateTime.now(),
     firstDate: DateTime(1900),
     lastDate: DateTime.now().add(const Duration(days: 1)),
@@ -651,33 +658,40 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                                   color: theme.colorScheme.tertiary,
                                 ),
                               ),
-                              const Icon(Ti.chevronDown, size: IconSizes.dense),
+                              if (canEdit)
+                                const Icon(
+                                  Ti.chevronDown,
+                                  size: IconSizes.dense,
+                                ),
                             ],
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: context.tr('common.action.delete.label'),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          Ti.trash,
-                          size: IconSizes.dense,
-                          color: dangerColor(context),
-                        ),
-                        onPressed: canEdit && r.id > 0 && !_busy
-                            ? () async {
-                                if (await confirmDialog(
-                                  context,
-                                  title: context.tr('app.read.delete_title'),
-                                  body: context.tr('app.read.delete_body'),
-                                  yes: context.tr('common.action.delete.label'),
-                                  danger: true,
-                                )) {
-                                  await _do((s) => s.deleteRead(r.id));
+                      if (canEdit)
+                        IconButton(
+                          tooltip: context.tr('common.action.delete.label'),
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Ti.trash,
+                            size: IconSizes.dense,
+                            color: dangerColor(context),
+                          ),
+                          onPressed: r.id > 0 && !_busy
+                              ? () async {
+                                  if (await confirmDialog(
+                                    context,
+                                    title: context.tr('app.read.delete_title'),
+                                    body: context.tr('app.read.delete_body'),
+                                    yes: context.tr(
+                                      'common.action.delete.label',
+                                    ),
+                                    danger: true,
+                                  )) {
+                                    await _do((s) => s.deleteRead(r.id));
+                                  }
                                 }
-                              }
-                            : null,
-                      ),
+                              : null,
+                        ),
                     ],
                   ),
                 ),

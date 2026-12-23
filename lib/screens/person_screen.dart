@@ -499,15 +499,17 @@ class _PersonScreenState extends State<PersonScreen> {
   }
 
   List<Widget> _rows(BuildContext context, PersonDetail p, bool canEdit) {
-    final lock = canEdit ? null : context.tr('app.work.server_keeps_this');
+    final lock = !canEdit;
     final console = _console;
     return [
+      if (lock || console == null)
+        ServerKeptNote(context.tr('app.person.kept_on_server')),
       InlineText(
         key: const ValueKey('person-name'),
         label: context.tr('common.field.name.label'),
         value: p.name,
         caps: TextCapitalization.words,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) =>
             v.isEmpty ? Future<void>.value() : _saveField(PersonEdit(name: v)),
       ),
@@ -516,7 +518,7 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('app.person.sort_name'),
         value: p.sortName,
         caps: TextCapitalization.words,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(PersonEdit(sortName: v)),
       ),
       InlineText(
@@ -526,7 +528,7 @@ class _PersonScreenState extends State<PersonScreen> {
         caps: TextCapitalization.none,
         // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
         shown: (v) => livedYear(context, v),
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(PersonEdit(born: v)),
       ),
       InlineText(
@@ -536,7 +538,7 @@ class _PersonScreenState extends State<PersonScreen> {
         caps: TextCapitalization.none,
         // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
         shown: (v) => livedYear(context, v),
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(PersonEdit(died: v)),
       ),
       InlineText(
@@ -545,7 +547,7 @@ class _PersonScreenState extends State<PersonScreen> {
         value: p.bio,
         multiline: true,
         stacked: true,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(PersonEdit(bio: v)),
       ),
       InlineText(
@@ -553,9 +555,7 @@ class _PersonScreenState extends State<PersonScreen> {
         label: context.tr('app.person.also_written_as'),
         value: joinAliases(p.aliases),
         caps: TextCapitalization.words,
-        lockedReason: console == null
-            ? context.tr('app.work.server_keeps_this')
-            : null,
+        locked: console == null,
         onSave: (v) => _saveAliases(splitAliases(v)),
       ),
       InlineText(
@@ -564,7 +564,7 @@ class _PersonScreenState extends State<PersonScreen> {
         value: p.note,
         multiline: true,
         stacked: true,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(PersonEdit(note: v)),
       ),
     ];
@@ -852,9 +852,7 @@ class _PersonScreenState extends State<PersonScreen> {
               if (p != null)
                 LinksSection(
                   value: p.links,
-                  lockedReason: canEdit
-                      ? null
-                      : context.tr('app.work.server_keeps_this'),
+                  locked: !canEdit,
                   onSave: (v) => _saveField(PersonEdit(links: v)),
                 ),
               if (p != null && p.signature.isNotEmpty) ...[
@@ -983,16 +981,15 @@ class _CharacterScreenState extends State<CharacterScreen> {
   }
 
   List<Widget> _rows(BuildContext context, CharacterDetail ch) {
-    final lock = _console == null
-        ? context.tr('app.work.server_keeps_this')
-        : null;
+    final lock = _console == null;
     return [
+      if (lock) ServerKeptNote(context.tr('app.person.kept_on_server')),
       InlineText(
         key: const ValueKey('character-name'),
         label: context.tr('common.field.name.label'),
         value: ch.name,
         caps: TextCapitalization.words,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => v.isEmpty
             ? Future<void>.value()
             : _saveField(CharacterEdit(name: v)),
@@ -1002,7 +999,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         label: context.tr('app.person.sort_name'),
         value: ch.sortName,
         caps: TextCapitalization.words,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(CharacterEdit(sortName: v)),
       ),
       InlineText(
@@ -1012,7 +1009,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         caps: TextCapitalization.none,
         // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
         shown: (v) => livedYear(context, v),
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(CharacterEdit(born: v)),
       ),
       InlineText(
@@ -1021,7 +1018,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         value: ch.description,
         multiline: true,
         stacked: true,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(CharacterEdit(description: v)),
       ),
       InlineText(
@@ -1029,7 +1026,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         label: context.tr('app.person.also_written_as'),
         value: joinAliases(ch.aliases),
         caps: TextCapitalization.words,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveAliases(splitAliases(v)),
       ),
       InlineText(
@@ -1038,7 +1035,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         value: ch.note,
         multiline: true,
         stacked: true,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveField(CharacterEdit(note: v)),
       ),
     ];
@@ -1517,9 +1514,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               if (c != null && c.links.isNotEmpty)
                 LinksSection(
                   value: c.links,
-                  lockedReason: _console == null
-                      ? context.tr('app.work.server_keeps_this')
-                      : null,
+                  locked: _console == null,
                   onSave: (v) => _saveField(CharacterEdit(links: v)),
                 ),
               if (c != null)

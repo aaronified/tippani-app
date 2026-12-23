@@ -12,6 +12,7 @@ import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/dialogs.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -154,33 +155,30 @@ Future<({String title, String prose})?> askSection(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text(heading),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                textCapitalization: TextCapitalization.words,
-                controller: t,
-                autofocus: true,
-                maxLength: 200,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.section.heading.label'),
+        content: DialogFields(
+          children: [
+            TextField(
+              textCapitalization: TextCapitalization.words,
+              controller: t,
+              autofocus: true,
+              maxLength: 200,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.tr('anthologies.section.heading.label'),
+              ),
+            ),
+            TextField(
+              textCapitalization: TextCapitalization.sentences,
+              controller: p,
+              minLines: 2,
+              maxLines: 6,
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'app.anthology_tools.words_under_it_optional',
                 ),
               ),
-              TextField(
-                textCapitalization: TextCapitalization.sentences,
-                controller: p,
-                minLines: 2,
-                maxLines: 6,
-                decoration: InputDecoration(
-                  labelText: context.tr(
-                    'app.anthology_tools.words_under_it_optional',
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -1011,6 +1009,7 @@ class _FillScreenState extends State<FillScreen> {
     final now = DateTime.now();
     final d = await showDatePicker(
       context: context,
+      builder: ownDialogWidth,
       firstDate: DateTime(2000),
       lastDate: now,
       initialDate: now,

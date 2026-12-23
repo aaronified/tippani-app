@@ -148,8 +148,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'H. D. Thoreau');
     await tester.pump();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save Author'));
     await tester.pumpAndSettle();
     expect((await rig.library.work(rig.workId))!.creator, 'H. D. Thoreau');
@@ -162,9 +160,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('year-digits')), '2024');
-    await tester.tap(find.byTooltip('Save'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Save Year'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     expect((await rig.library.work(rig.workId))!.year, 2024);
   });

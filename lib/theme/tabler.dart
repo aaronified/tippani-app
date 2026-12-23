@@ -170,6 +170,12 @@ abstract final class Ti {
   /// ti-external-link
   static const IconData externalLink = IconData(0xea99, fontFamily: _o);
 
+  /// ti-eye
+  static const IconData eye = IconData(0xea9a, fontFamily: _o);
+
+  /// ti-eye-off
+  static const IconData eyeOff = IconData(0xecf0, fontFamily: _o);
+
   /// ti-file-import
   static const IconData fileImport = IconData(0xedea, fontFamily: _o);
 
