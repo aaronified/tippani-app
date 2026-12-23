@@ -34,6 +34,10 @@ abstract final class PageHead {
   /// The room a list leaves above its first row: [bar] and [air].
   static double of(BuildContext context) => bar(context) + air;
 
+  /// [child], a part of a page that already starts under the bar: nothing in it leaves the bar's room again.
+  static Widget taken({required Widget child}) =>
+      _PageHeadScope(top: 0, child: child);
+
   /// [padding] with its top moved down by [bar]: a list's own top, or [air] where it kept less.
   static EdgeInsets under(
     BuildContext context, [

@@ -32,7 +32,7 @@ void main() {
     expectEmptyState(
       t,
       'No anthologies yet.',
-      hint: 'Press New anthology to start one.',
+      hint: 'Add one with the button below.',
     );
   });
 

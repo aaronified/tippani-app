@@ -280,7 +280,13 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       child: Column(
         children: [
           _WaitingNote(widget.service),
-          Expanded(child: _state(context, all)),
+          // the room for the bar is left above: the state must not leave it a second time, or it sits lower than
+          // every other board's
+          Expanded(
+            child: PageHead.taken(
+              child: Builder(builder: (_) => _state(context, all)),
+            ),
+          ),
         ],
       ),
     );
@@ -311,7 +317,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         ? EmptyState(
             icon: Ti.books,
             title: context.tr('app.anthologies.no_anthologies_yet'),
-            hint: context.tr('app.anthologies.press_new_anthology_to_start'),
+            hint: context.tr('app.library.add_one_with_the_button_below'),
             foot: PageFoot.of(context, withButton: true),
           )
         : EmptyState(

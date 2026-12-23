@@ -13,6 +13,7 @@ import '../listen/listen_scope.dart';
 import 'checks_tabs.dart';
 import 'listen/bookmarks_screen.dart';
 import 'duplicates_tab.dart';
+import 'imports_waiting_card.dart';
 import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
@@ -100,7 +101,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label),
-        if (n > 0) ...[const SizedBox(width: 6), Badge(label: Text('$n'))],
+        if (n > 0) ...[
+          const SizedBox(width: 6),
+          Badge(label: Text(countText(n))),
+        ],
       ],
     ),
   );
@@ -303,25 +307,16 @@ class _ImportsTabState extends State<ImportsTab> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: _spaced([
         if (_server && pending > 0)
-          SurfaceCard(
-            color: scheme.primaryContainer,
-            child: ListTile(
-              leading: Icon(Ti.inbox, color: scheme.onPrimaryContainer),
-              title: Text(
-                trn('app.dashboard.imports_waiting', pending),
-                style: TextStyle(color: scheme.onPrimaryContainer),
-              ),
-              trailing: FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => StagingScreen(
-                      service: widget.imports!,
-                      onApproved: widget.onApproved,
-                      onChanged: widget.onPending,
-                    ),
-                  ),
+          ImportsWaitingCard(
+            count: pending,
+            padding: EdgeInsets.zero,
+            onReview: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StagingScreen(
+                  service: widget.imports!,
+                  onApproved: widget.onApproved,
+                  onChanged: widget.onPending,
                 ),
-                child: Text(context.tr('settings.section.review.label')),
               ),
             ),
           ),

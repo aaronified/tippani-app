@@ -121,7 +121,14 @@ void main() {
     (t) async {
       await open(t, const Size(412, 860), 1);
       expect(find.byTooltip('Add a quote'), findsOneWidget);
-      expect(find.text('Add a quote'), findsNothing);
+      // no words on the button itself (an empty library's first steps word their own)
+      expect(
+        find.descendant(
+          of: find.byType(FloatingActionButton),
+          matching: find.text('Add a quote'),
+        ),
+        findsNothing,
+      );
       expect(circle(t).width, circle(t).height);
       expect(circle(t).width, lessThanOrEqualTo(48));
       // a finger still has 48 to press

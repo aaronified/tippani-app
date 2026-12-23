@@ -1196,8 +1196,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                   context.tr('app.library.try_fewer_words'),
                 if (filtered) context.tr('app.library.clear_a_filter'),
               ].join(' ')
-            : _mode == _Mode.quotes
-            ? context.tr('app.library.add_the_first_one_with_the')
             : context.tr('app.library.add_one_with_the_button_below'),
         actions: words.isEmpty ? const [] : _waysOn(context),
       );

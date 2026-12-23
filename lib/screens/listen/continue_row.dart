@@ -11,6 +11,7 @@ import 'play_item.dart';
 import 'progress_actions.dart';
 import '../../theme/tabler.dart';
 import '../../widgets/edge_fade_row.dart';
+import '../../widgets/section_heading.dart';
 
 /// Home's "Continue listening": the books the listener is partway through, as a row of covers. It is there only
 /// while an Audiobookshelf sign-in exists, and says nothing when the server cannot be reached or nothing is
@@ -135,17 +136,12 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: Text(
-            context.tr('app.listen.continue_listening'),
-            style: theme.textTheme.titleMedium,
-          ),
-        ),
+        SectionHeading(context.tr('app.listen.continue_listening')),
         EdgeFade(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            // the same air under the heading as a quote card leaves under its own
+            padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
             // as tall as its tallest title at the reader's text size
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,7 +184,6 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }

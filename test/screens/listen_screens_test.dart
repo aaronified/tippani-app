@@ -4,10 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/theme/tabler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/app_controller.dart';
 import 'package:tippani/l10n/l10n.dart';
+import 'package:tippani/library/models.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
+import 'package:tippani/harness/harness.dart' show SystemBackupPicker;
+import 'package:tippani/screens/dashboard_screen.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/abs_cover.dart';
@@ -18,6 +22,7 @@ import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/mini_player.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/app_theme.dart';
 import 'package:tippani/theme/material_surface.dart';
 import 'package:tippani/widgets/edge_fade_row.dart';
@@ -26,6 +31,8 @@ import '../support/empty_state.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
 import '../support/fake_listen.dart';
+import '../support/fake_quiz.dart';
+import '../support/memory_library.dart';
 
 void main() {
   late FakeAbs server;
@@ -1521,7 +1528,7 @@ void main() {
     ) async {
       await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
       await t.pumpAndSettle();
-      expect(find.text('Continue listening'), findsOneWidget);
+      expect(find.text('CONTINUE LISTENING'), findsOneWidget);
       expect(find.text('Sapiens'), findsOneWidget);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
@@ -1545,8 +1552,82 @@ void main() {
       await disconnectAbs(tippani, kit.abs);
       await show(t, Scaffold(body: ContinueListeningRow(kit: kit)));
       await t.pumpAndSettle();
-      expect(find.text('Continue listening'), findsNothing);
+      expect(find.text('CONTINUE LISTENING'), findsNothing);
     });
+
+    testWidgets(
+      'its heading is drawn and spaced as the other headings on Home',
+      (t) async {
+        t.view.physicalSize = const Size(412, 1600);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        SharedPreferences.setMockInitialValues({});
+        final controller = AppController(
+          SettingsStore(
+            await SharedPreferences.getInstance(),
+            MemoryTokenVault(),
+          ),
+        );
+        final lib = MemoryLibrary();
+        await lib.addQuote(const QuoteDraft(text: 'Kept.', favorite: true));
+        await show(
+          t,
+          Theme(
+            // the app's own theme: its cards have no margin of their own
+            data: buildTheme(const ColorScheme.light()),
+            child: Scaffold(
+              body: DashboardScreen(
+                store: lib,
+                quiz: FakeQuiz(),
+                controller: controller,
+                picker: const SystemBackupPicker(),
+                listen: kit,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        TextStyle style(String words) =>
+            t.widget<Text>(find.text(words)).style!;
+        expect(style('CONTINUE LISTENING'), style('FAVOURITES'));
+        // the same room over each heading: under the count tiles, and under the Shuffle button
+        double above(String words, Finder over) =>
+            t.getRect(find.text(words)).top - t.getRect(over).bottom;
+        Finder around(Finder of, Type type) =>
+            find.ancestor(of: of, matching: find.byType(type)).first;
+        expect(
+          above(
+            'CONTINUE LISTENING',
+            around(find.text('books · 0 quotes'), SurfaceCard),
+          ),
+          closeTo(22, 2),
+        );
+        expect(
+          above(
+            'FAVOURITES',
+            find.ancestor(
+              of: find.text('Shuffle'),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          ),
+          closeTo(22, 2),
+        );
+        // and the same room under each, down to what it heads
+        double under(String words, Finder what) =>
+            t.getRect(what).top - t.getRect(find.text(words)).bottom;
+        final card = find
+            .descendant(
+              of: around(find.text('Kept.'), SurfaceCard),
+              matching: find.byType(Material),
+            )
+            .first;
+        expect(
+          under('CONTINUE LISTENING', find.byType(AbsCover)),
+          closeTo(under('FAVOURITES', card), 1),
+        );
+      },
+    );
   });
 
   group('browsing the library', () {
