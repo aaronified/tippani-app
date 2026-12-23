@@ -22,6 +22,7 @@ import 'tools/quote_context.dart';
 import 'tools/work_details_source.dart';
 import 'tools/work_edit_service.dart';
 import 'harness/update_ui.dart';
+import 'library/library_store.dart';
 import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
 import 'screens/work_screen.dart' show showWorkSheet;
 import 'screens/add_quote_sheet.dart';
@@ -368,6 +369,13 @@ class _ShellState extends State<Shell> {
   Future<void> _openImports(BuildContext context) =>
       openImports(context, widget.harness);
 
+  /// The add sheet: what Home's add button opens, and the Add of an empty library's first steps.
+  void _add(BuildContext context, LibraryStore library) => showAddQuoteSheet(
+    context,
+    store: library,
+    onImport: () => _openImports(context),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -424,11 +432,7 @@ class _ShellState extends State<Shell> {
             floatingActionButton: FloatingButton(
               key: _tourKeys.add,
               heroTag: 'add-anything',
-              onPressed: () => showAddQuoteSheet(
-                context,
-                store: library,
-                onImport: () => _openImports(context),
-              ),
+              onPressed: () => _add(context, library),
               icon: const Icon(Ti.plus),
               tooltip: context.tr('app.add.title'),
             ),
@@ -452,6 +456,7 @@ class _ShellState extends State<Shell> {
                 onOpenCatalogue: () => _goTo(LibrarySection.catalogue),
                 imports: widget.harness.imports,
                 onOpenImports: () => _openImports(context),
+                onAdd: () => _add(context, library),
                 listen: widget.harness.listen,
               ),
             ),

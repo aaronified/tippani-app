@@ -327,13 +327,9 @@ class QuoteTile extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
+                      // a card with no tags says nothing of them
                       child: quote.tags.isEmpty
-                          ? Text(
-                              context.tr('app.quote_card.no_tags'),
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            )
+                          ? const SizedBox.shrink()
                           : EdgeFadeRow(
                               gap: 6,
                               children: [

@@ -5,15 +5,19 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 
-/// The card that says imported quotes wait for approval, with the button that opens them. ONE card for Home and for a
-/// work's page, so the two say it the same way.
+/// The card that says imported quotes wait for approval, with the button that opens them. ONE card for Home, Import
+/// and checks, and a work's page, so they all say it the same way.
 class ImportsWaitingCard extends StatelessWidget {
   const ImportsWaitingCard({
     super.key,
     required this.count,
     required this.onReview,
     this.forWork = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
+
+  /// The room around the card; a page that has its own margins passes none.
+  final EdgeInsetsGeometry padding;
 
   final int count;
 
@@ -25,7 +29,7 @@ class ImportsWaitingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: padding,
       child: SurfaceCard(
         color: scheme.secondaryContainer,
         child: LayoutBuilder(

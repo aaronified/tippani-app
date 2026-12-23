@@ -28,6 +28,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/section_heading.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -89,6 +90,7 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenCatalogue,
     this.imports,
     this.onOpenImports,
+    this.onAdd,
     this.listen,
     this.clock,
     this.random,
@@ -111,6 +113,9 @@ class DashboardScreen extends StatefulWidget {
   /// Where imported quotes wait for approval, and the way to look at them; null leaves the card out.
   final ImportService? imports;
   final VoidCallback? onOpenImports;
+
+  /// What the Add button does, for the first steps an empty library is offered; null leaves that button out.
+  final VoidCallback? onAdd;
 
   /// The listening player and Audiobookshelf sign-in, for the Continue listening row; null leaves the row out.
   final ListenKit? listen;
@@ -154,6 +159,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.initState();
     widget.quiz.addListener(_rebuild);
     widget.controller.addListener(_pairingChanged);
+    // a sync brings the server's library in: while it runs, the phone's is not yet known to be empty
+    widget.auto?.addListener(_rebuild);
     _loadLibrary();
     _loadScores();
     _loadImports();
@@ -202,6 +209,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void dispose() {
     widget.quiz.removeListener(_rebuild);
     widget.controller.removeListener(_pairingChanged);
+    widget.auto?.removeListener(_rebuild);
     _searchBox.dispose();
     super.dispose();
   }
@@ -354,11 +362,22 @@ class _DashboardScreenState extends State<DashboardScreen>
     ),
   );
 
+  /// A library with nothing in it: no work and no quote on the phone, none the server has a quiz for, and no sync
+  /// still bringing one in.
+  bool get _empty =>
+      _loaded &&
+      _total == 0 &&
+      _kinds.values.every((n) => n.works == 0) &&
+      (_scores?.states.total ?? 0) == 0 &&
+      (_scores?.remaining ?? 0) == 0 &&
+      !(widget.auto?.syncing ?? false);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = _now;
+    final empty = _empty;
     final today = _today;
     final shownFavourites = _allFavourites
         ? _favourites
@@ -416,7 +435,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               onSubmitted: (text) => widget.onSearch?.call(text),
             ),
           ),
-          _tiles(context),
+          // nothing to count, quiz or shuffle yet: how to start stands where they would
+          if (empty) _firstSteps(context) else _tiles(context),
           if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
           if (_pendingImports > 0 && widget.onOpenImports != null)
             ImportsWaitingCard(
@@ -424,23 +444,21 @@ class _DashboardScreenState extends State<DashboardScreen>
               onReview: () => widget.onOpenImports?.call(),
             ),
           if (widget.quiz.waiting > 0) _waitingBanner(context),
-          _quizCard(context),
+          if (!empty) _quizCard(context),
           if (_scores != null && _scores!.states.total > 0)
             _states(context, _scores!),
-          _shuffleSection(context),
+          if (!empty) _shuffleSection(context),
           if (today.isNotEmpty) ...[
-            _heading(
-              context,
+            SectionHeading(
               context.tr('app.dashboard.on_this_day'),
-              countText(_todayCount),
+              count: countText(_todayCount),
             ),
             for (final q in today.take(_todayShown)) _quoteTile(q),
           ],
           if (_favourites.isNotEmpty) ...[
-            _heading(
-              context,
+            SectionHeading(
               context.tr('stats.overview.favourites.label'),
-              '★ $_favouriteCount',
+              count: '★ ${countText(_favouriteCount)}',
             ),
             for (final q in shownFavourites) _quoteTile(q),
             if (_favouriteCount > _favouritesShown)
@@ -465,44 +483,56 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
           ],
-          if (_loaded && _total == 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 32, 32, 0),
-              child: Text(
-                context.tr('app.dashboard.nothing_saved_yet_add_a_quote'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _heading(BuildContext context, String title, String trailing) {
+  /// What an empty library is offered: how to put the first words in it.
+  Widget _firstSteps(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
-      child: Row(
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SurfaceCard(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.tr('app.dashboard.start_your_library'),
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                context.tr('app.dashboard.add_a_quote_or_import_a_file'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              // side by side, or one under the other where the two do not fit (large text, a narrow phone)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (widget.onAdd != null)
+                    FilledButton.icon(
+                      onPressed: widget.onAdd,
+                      icon: const Icon(Ti.plus),
+                      label: Text(context.tr('app.add.title')),
+                    ),
+                  if (widget.onOpenImports != null)
+                    OutlinedButton.icon(
+                      onPressed: widget.onOpenImports,
+                      icon: const Icon(Ti.fileImport),
+                      label: Text(context.tr('app.add.file')),
+                    ),
+                ],
+              ),
+            ],
           ),
-          const Spacer(),
-          Text(
-            trailing,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -793,16 +823,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(icon, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                title,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
+            Flexible(child: Text(title, style: headingStyle(context))),
           ],
         ),
         ?trailing,
@@ -912,11 +933,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 context.tr('app.dashboard.where_you_stand'),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                ),
+                style: headingStyle(context),
               ),
               const SizedBox(height: 12),
               ClipRRect(
