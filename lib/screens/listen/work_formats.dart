@@ -494,12 +494,12 @@ class WorkPlayButton extends StatelessWidget {
       if (kit == null || !kit.abs.available) return const SizedBox.shrink();
       for (final e in editions) {
         if (e.type == EditionType.audio && e.state != EditionState.missing) {
-          return FloatingButton(
+          return FloatingButton.worded(
             key: const ValueKey('work-play'),
             heroTag: 'work-play',
             onPressed: () => playItem(context, kit, e.remoteId),
             icon: const Icon(Ti.headphones),
-            label: Text(context.tr('app.listen.edition_listen')),
+            words: Text(context.tr('app.listen.edition_listen')),
           );
         }
       }

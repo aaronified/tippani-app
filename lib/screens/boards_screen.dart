@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
 
 import '../theme/danger.dart';
 
@@ -529,11 +528,16 @@ class _BoardsScreenState extends State<BoardsScreen> {
     final canOrder = _service != null && (boards?.length ?? 0) > 1;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('tour.step.boards.name'))),
-      floatingActionButton: FloatingButton(
-        onPressed: () => _edit(),
-        icon: const Icon(Ti.plus),
-        label: Text(context.tr('quotes.board.new.label')),
+      appBar: ShellAppBar(
+        title: Text(context.tr('tour.step.boards.name')),
+        // in the top bar: a floating button lay on the boards' own menus (ADR-0128)
+        actions: [
+          IconButton(
+            tooltip: context.tr('quotes.board.new.label'),
+            icon: const Icon(Ti.plus),
+            onPressed: () => _edit(),
+          ),
+        ],
       ),
       body: UnderTheBar(
         builder: (context) => boards == null
@@ -552,10 +556,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
             ? ReorderableListView.builder(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.only(
-                    top: 8,
-                    bottom: PageFoot.of(context, withButton: true),
-                  ),
+                  EdgeInsets.only(top: 8, bottom: PageFoot.of(context)),
                 ),
                 itemCount: boards.length,
                 onReorderItem: (from, to) {
@@ -568,10 +569,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
             : ListView(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.only(
-                    top: 8,
-                    bottom: PageFoot.of(context, withButton: true),
-                  ),
+                  EdgeInsets.only(top: 8, bottom: PageFoot.of(context)),
                 ),
                 children: [
                   for (var i = 0; i < boards.length; i++)

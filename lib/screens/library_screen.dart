@@ -841,19 +841,17 @@ class _LibraryScreenState extends State<LibraryScreen>
               heroTag: 'add-${widget.section.name}',
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),
-              label: Text(
-                _mode == _Mode.quotes
-                    ? context.tr('app.work.add_a_quote')
-                    : switch (widget.section) {
-                        LibrarySection.books => context.tr(
-                          'app.library.add_a_book',
-                        ),
-                        LibrarySection.catalogue => context.tr(
-                          'app.library.add_a_film_show_or_game',
-                        ),
-                        _ => context.tr('identity.works.add.label'),
-                      },
-              ),
+              tooltip: _mode == _Mode.quotes
+                  ? context.tr('app.work.add_a_quote')
+                  : switch (widget.section) {
+                      LibrarySection.books => context.tr(
+                        'app.library.add_a_book',
+                      ),
+                      LibrarySection.catalogue => context.tr(
+                        'app.library.add_a_film_show_or_game',
+                      ),
+                      _ => context.tr('identity.works.add.label'),
+                    },
             ),
       body: widget.embedded
           ? UnderTheBar(builder: _list)

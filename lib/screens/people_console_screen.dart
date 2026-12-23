@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
 
 import '../detail/detail_frame.dart';
 
@@ -522,9 +521,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                     ],
                   )
                 : ListView(
-                    padding: EdgeInsets.only(
-                      bottom: PageFoot.of(context, withButton: _picked.isEmpty),
-                    ),
+                    padding: EdgeInsets.only(bottom: PageFoot.of(context)),
                     children: [
                       for (final c in shown)
                         _row(
@@ -580,6 +577,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
               onPressed: _merge,
               icon: const Icon(Ti.arrowsJoin),
               label: Text(context.tr('staging.move.merge.button.label')),
+            ),
+          // in the top bar: a floating button lay on the characters' own menus (ADR-0128)
+          if (_onCharacters && !selecting)
+            IconButton(
+              tooltip: context.tr('cast.add.aria'),
+              icon: const Icon(Ti.plus),
+              onPressed: _addCharacter,
             ),
           if (!selecting)
             PopupMenuButton<String>(
@@ -652,14 +656,6 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           ),
         ),
       ),
-      floatingActionButton: _onCharacters && !selecting
-          ? FloatingButton(
-              heroTag: 'add-character',
-              onPressed: _addCharacter,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('cast.add.aria')),
-            )
-          : null,
       body: Column(
         children: [
           Expanded(

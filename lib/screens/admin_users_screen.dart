@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
@@ -23,38 +21,37 @@ class AdminUsersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.admin_users.users'))),
-      body: UnderTheBar(
-        builder: (context) => Loader<List<AdminUser>>(
-          load: service.users,
-          builder: (context, users, reload) => _Users(
-            service: service,
-            users: users,
-            reload: reload,
-            myName: myName,
-          ),
+    return Loader<List<AdminUser>>(
+      load: service.users,
+      frame: (context, body, users, reload) => Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: ShellAppBar(
+          title: Text(context.tr('app.admin_users.users')),
+          // in the top bar: a floating button lay on the users' own menus (ADR-0128)
+          actions: [
+            if (users != null)
+              IconButton(
+                tooltip: context.tr('app.admin_users.add_a_user'),
+                icon: const Icon(Ti.userPlus),
+                onPressed: () => _add(context, reload),
+              ),
+          ],
         ),
+        body: UnderTheBar(builder: (context) => body),
+      ),
+      builder: (context, users, reload) => _Users(
+        service: service,
+        users: users,
+        reload: reload,
+        myName: myName,
       ),
     );
   }
-}
 
-class _Users extends StatelessWidget {
-  const _Users({
-    required this.service,
-    required this.users,
-    required this.reload,
-    required this.myName,
-  });
-
-  final AdminService service;
-  final List<AdminUser> users;
-  final Future<void> Function() reload;
-  final String myName;
-
-  Future<void> _add(BuildContext context) async {
+  Future<void> _add(
+    BuildContext context,
+    Future<void> Function() reload,
+  ) async {
     final name = await askText(
       context,
       title: context.tr('app.admin_users.new_user'),
@@ -81,6 +78,20 @@ class _Users extends StatelessWidget {
       await reload();
     }
   }
+}
+
+class _Users extends StatelessWidget {
+  const _Users({
+    required this.service,
+    required this.users,
+    required this.reload,
+    required this.myName,
+  });
+
+  final AdminService service;
+  final List<AdminUser> users;
+  final Future<void> Function() reload;
+  final String myName;
 
   Future<void> _toggleAdmin(BuildContext context, AdminUser u) async {
     final make = !u.isAdmin;
@@ -127,9 +138,7 @@ class _Users extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      children: [
-        RefreshIndicator(
+    return RefreshIndicator(
           edgeOffset: PageHead.bar(context),
           onRefresh: reload,
           child: ListView(
@@ -139,7 +148,7 @@ class _Users extends StatelessWidget {
                 16,
                 8,
                 16,
-                PageFoot.of(context, withButton: true),
+                PageFoot.of(context),
               ),
             ),
             children: [
@@ -208,19 +217,6 @@ class _Users extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-        Positioned(
-          right: 16,
-          // above the phone's gesture bar, as a Scaffold places its own button
-          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingButton(
-            heroTag: 'add-user',
-            onPressed: () => _add(context),
-            icon: const Icon(Ti.userPlus),
-            label: Text(context.tr('app.admin_users.add_a_user')),
-          ),
-        ),
-      ],
-    );
+        );
   }
 }

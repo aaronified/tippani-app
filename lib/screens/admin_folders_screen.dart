@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../widgets/problem_note.dart';
 
 import '../admin/admin_service.dart';
@@ -36,33 +34,33 @@ class AdminFoldersScreen extends StatelessWidget {
   final AdminService service;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    extendBodyBehindAppBar: true,
-    appBar: ShellAppBar(
-      title: Text(context.tr('settings.library.folders.label')),
-    ),
-    body: UnderTheBar(
-      builder: (context) => Loader<LibraryFolders>(
-        load: service.folders,
-        builder: (context, folders, reload) =>
-            _Folders(service: service, folders: folders, reload: reload),
+  Widget build(BuildContext context) => Loader<LibraryFolders>(
+    load: service.folders,
+    frame: (context, body, folders, reload) => Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: ShellAppBar(
+        title: Text(context.tr('settings.library.folders.label')),
+        // in the top bar: a floating button lay on the Tidy card (ADR-0128)
+        actions: [
+          if (folders != null)
+            IconButton(
+              tooltip: context.tr('settings.library.add.label'),
+              icon: const Icon(Ti.folderPlus),
+              onPressed: () => _add(context, folders, reload),
+            ),
+        ],
       ),
+      body: UnderTheBar(builder: (context) => body),
     ),
+    builder: (context, folders, reload) =>
+        _Folders(service: service, folders: folders, reload: reload),
   );
-}
 
-class _Folders extends StatelessWidget {
-  const _Folders({
-    required this.service,
-    required this.folders,
-    required this.reload,
-  });
-
-  final AdminService service;
-  final LibraryFolders folders;
-  final Future<void> Function() reload;
-
-  Future<void> _add(BuildContext context) async {
+  Future<void> _add(
+    BuildContext context,
+    LibraryFolders folders,
+    Future<void> Function() reload,
+  ) async {
     final path = await askText(
       context,
       title: context.tr('app.admin_folders.a_folder_on_the_server'),
@@ -94,6 +92,18 @@ class _Folders extends StatelessWidget {
     );
     if (ok) await reload();
   }
+}
+
+class _Folders extends StatelessWidget {
+  const _Folders({
+    required this.service,
+    required this.folders,
+    required this.reload,
+  });
+
+  final AdminService service;
+  final LibraryFolders folders;
+  final Future<void> Function() reload;
 
   Future<void> _remove(BuildContext context, MountInfo m) async {
     final ok = await confirmDialog(
@@ -135,9 +145,7 @@ class _Folders extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Stack(
-      children: [
-        RefreshIndicator(
+    return RefreshIndicator(
           edgeOffset: PageHead.bar(context),
           onRefresh: reload,
           child: ListView(
@@ -147,7 +155,7 @@ class _Folders extends StatelessWidget {
                 16,
                 8,
                 16,
-                PageFoot.of(context, withButton: true),
+                PageFoot.of(context),
               ),
             ),
             children: [
@@ -254,19 +262,6 @@ class _Folders extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        Positioned(
-          right: 16,
-          // above the phone's gesture bar, as a Scaffold places its own button
-          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingButton(
-            heroTag: 'add-folder',
-            onPressed: () => _add(context),
-            icon: const Icon(Ti.folderPlus),
-            label: Text(context.tr('settings.library.add.label')),
-          ),
-        ),
-      ],
-    );
+        );
   }
 }

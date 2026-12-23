@@ -813,7 +813,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingButton(
+      floatingActionButton: FloatingButton.worded(
         heroTag: 'apply-checks',
         onPressed: _count == 0 || _saving ? null : _apply,
         icon: _saving
@@ -823,7 +823,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             : const Icon(Ti.check),
-        label: Text(
+        words: Text(
           _count == 0
               ? context.tr('app.metadata_tools.nothing_ticked')
               : context.tr('app.metadata_tools.apply_n', {'n': _count}),

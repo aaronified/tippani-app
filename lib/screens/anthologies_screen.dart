@@ -263,7 +263,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
         heroTag: 'add-anthology',
         onPressed: _create,
         icon: const Icon(Ti.plus),
-        label: Text(context.tr('anthologies.list.new.label')),
+        tooltip: context.tr('anthologies.list.new.label'),
       ),
       body: UnderTheBar(builder: (context) => _list(context, all)),
     );
