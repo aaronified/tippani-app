@@ -31,7 +31,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The add button is small and round: it shows its plus alone and sits at the edge of the page, so it no longer covers Home's words or Review on the waiting imports, with or without the mini player.
 - Add is in the top bar on lists: Users, Library folders, Tags, Manage boards and Characters add from the top, and nothing floats over the rows' menus.
 - Messages have a soft shadow all round: the grey edge under the message at the foot of the screen is gone.
-- The player holds still when something goes wrong: the cover and title no longer move or touch, the error is written whole under the author, and Try again sits with it.
+- The player holds still when something goes wrong: the cover and title no longer touch, the error is written whole with Try again, and only a small phone at large text gives up cover to make room for it.
+- The player works lying down at large text: nothing is drawn smaller than your text size, and what does not fit scrolls.
 - The mini player looks like the app: it wears the tab bar's surface and type, its close button is inside the card, and a list fades out above it instead of being cut off.
 - The player lines up: the chapter and how the book is playing are in the middle, the times sit clear of the slider, the lower buttons stand under the ones above, the end reads 0:00, and at very large text nothing overlaps.
 - The sleep timer wears the app's colours: under the moon it says how much is left, or End of chapter.

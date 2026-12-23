@@ -20,6 +20,7 @@ import 'package:tippani/screens/listen/player_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/theme/app_theme.dart';
 import 'package:tippani/theme/material_surface.dart';
+import 'package:tippani/widgets/edge_fade_row.dart';
 
 import '../support/empty_state.dart';
 import '../support/fake_abs.dart';
@@ -706,12 +707,29 @@ void main() {
     final cover = find.byKey(const ValueKey('player-cover'));
     final title = find.byKey(const ValueKey('player-title'));
 
+    // every thing that can go wrong, as the player reports it and as it is said
+    const errors = [
+      ('unauthorised', 'Audiobookshelf did not accept the sign-in'),
+      ('network', 'The server could not be reached'),
+      ('server', 'The server would not send the audio'),
+      ('other', 'The audio could not be played'),
+    ];
+
+    /// Drawn at the size it was laid out at: a box that scales its child down leaves the two apart.
+    void atReadersSize(WidgetTester t, Finder f) {
+      expect(
+        t.getRect(f).height,
+        closeTo(t.getSize(f).height, 0.01),
+        reason: '$f is drawn smaller',
+      );
+      expect(t.getRect(f).width, closeTo(t.getSize(f).width, 0.01));
+    }
+
+    // screens where the cover is still a picture with the room for an error kept beside it
     for (final (size, scale) in [
       (const Size(412, 860), 1.0),
       (const Size(412, 860), 1.5),
       (const Size(360, 640), 1.0),
-      (const Size(360, 640), 1.5),
-      (const Size(360, 640), 2.0),
     ]) {
       final at =
           '${(scale * 100).round()}% on ${size.width.round()}x'
@@ -726,26 +744,91 @@ void main() {
         );
         await loaded(t);
         final before = (t.getRect(cover), t.getRect(title));
+        expect(before.$1.width, greaterThanOrEqualTo(120));
         expect(before.$2.top, greaterThanOrEqualTo(before.$1.bottom + 8));
-        await loaded(
-          t,
-          snapshot: {...snapshotOf(playing: false), 'error': 'server'},
-        );
-        expect(t.takeException(), isNull);
-        expect((t.getRect(cover), t.getRect(title)), before);
-        final words = find.text('The server would not send the audio');
-        final author = t.getRect(find.text('Yuval Noah Harari'));
-        expect(t.getRect(words).top, greaterThanOrEqualTo(author.bottom));
-        expect(t.renderObject<RenderParagraph>(words).didExceedMaxLines, false);
-        expect(t.widget<Text>(words).overflow, isNull);
-        expect(
-          t.getRect(find.text('Try again')).bottom,
-          lessThanOrEqualTo(
-            t.getRect(find.byKey(const ValueKey('player-bar'))).top,
-          ),
-        );
+        for (final (error, said) in errors) {
+          await loaded(
+            t,
+            snapshot: {...snapshotOf(playing: false), 'error': error},
+          );
+          expect(t.takeException(), isNull);
+          expect((t.getRect(cover), t.getRect(title)), before, reason: error);
+          final words = find.text(said);
+          atReadersSize(t, words);
+          expect(
+            t.getRect(words).top,
+            greaterThanOrEqualTo(
+              t.getRect(find.text('Yuval Noah Harari')).bottom,
+            ),
+          );
+          expect(
+            t.getRect(find.byKey(const ValueKey('player-problem'))).bottom,
+            lessThanOrEqualTo(
+              t.getRect(find.byKey(const ValueKey('player-bar'))).top,
+            ),
+          );
+        }
       });
+    }
 
+    // large text on a small phone, where keeping that room would shrink the cover to a thumbnail
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('the cover has the room until something goes wrong, and '
+          'then nothing overlaps, at ${(scale * 100).round()}% on 360x640', (
+        t,
+      ) async {
+        await phone(
+          t,
+          PlayerScreen(kit: kit),
+          size: const Size(360, 640),
+          scale: scale,
+        );
+        await loaded(t);
+        expect(t.getSize(cover).width, greaterThanOrEqualTo(120));
+        for (final (error, said) in errors) {
+          await loaded(
+            t,
+            snapshot: {...snapshotOf(playing: false), 'error': error},
+          );
+          expect(t.takeException(), isNull);
+          final words = find.text(said);
+          atReadersSize(t, words);
+          // the cover, the title, the author, the words and the bar, each under the one before
+          final author = t.getRect(find.text('Yuval Noah Harari'));
+          final side = t.getSize(cover).width;
+          if (side > 0) {
+            expect(side, greaterThanOrEqualTo(40), reason: 'a speck');
+            expect(
+              t.getRect(title).top,
+              greaterThanOrEqualTo(t.getRect(cover).bottom),
+            );
+          }
+          expect(author.top, greaterThanOrEqualTo(t.getRect(title).bottom - 1));
+          expect(t.getRect(words).top, greaterThanOrEqualTo(author.bottom));
+          final problem = t.getRect(
+            find.byKey(const ValueKey('player-problem')),
+          );
+          expect(
+            problem.bottom,
+            lessThanOrEqualTo(
+              t.getRect(find.byKey(const ValueKey('player-bar'))).top + 0.5,
+            ),
+            reason: error,
+          );
+        }
+      });
+    }
+
+    for (final (size, scale) in [
+      (const Size(412, 860), 1.0),
+      (const Size(412, 860), 1.5),
+      (const Size(360, 640), 1.0),
+      (const Size(360, 640), 1.5),
+      (const Size(360, 640), 2.0),
+    ]) {
+      final at =
+          '${(scale * 100).round()}% on ${size.width.round()}x'
+          '${size.height.round()}';
       testWidgets('nothing on the player sits on anything else, at $at', (
         t,
       ) async {
@@ -758,7 +841,7 @@ void main() {
         await loaded(t, snapshot: {...snapshotOf(), 'sleepEndOfChapter': true});
         expect(t.takeException(), isNull);
         // the cover is a picture still, not a dot
-        expect(t.getSize(cover).width, greaterThan(48));
+        expect(t.getSize(cover).width, greaterThanOrEqualTo(120));
         final bar = t.getRect(find.byKey(const ValueKey('player-bar')));
         // the times are clear of the track and its thumb
         final times = t.getRect(find.textContaining('-').first);
@@ -790,6 +873,113 @@ void main() {
           t.getRect(find.text('End of chapter')).bottom,
           lessThanOrEqualTo(size.height),
         );
+      });
+    }
+
+    for (final (size, scale) in [
+      (const Size(640, 360), 1.0),
+      (const Size(640, 360), 1.5),
+      (const Size(640, 360), 2.0),
+      (const Size(860, 412), 2.0),
+    ]) {
+      final at =
+          '${(scale * 100).round()}% on ${size.width.round()}x'
+          '${size.height.round()}';
+      testWidgets('lying down nothing is drawn smaller than the reader\'s '
+          'text, and every button can be pressed, at $at', (t) async {
+        await phone(
+          t,
+          PlayerScreen(kit: kit),
+          size: size,
+          scale: scale,
+        );
+        await loaded(t);
+        expect(t.takeException(), isNull);
+        for (final f in [
+          find.text('10 s').first,
+          find.text('10 s').last,
+          find.text('1x'),
+          find.text('Yuval Noah Harari', skipOffstage: false),
+        ]) {
+          atReadersSize(t, f);
+        }
+        // the speed and the jump amounts are as large as the reader asked
+        expect(
+          t.getSize(find.text('10 s').first).height,
+          closeTo(10 * 1.25 * scale, 1),
+        );
+        for (final tip in [
+          'Previous chapter',
+          'Jump back',
+          'Pause',
+          'Jump forward',
+          'Next chapter',
+          'Your bookmarks',
+          'Playback speed',
+          'Sleep timer',
+          'Chapters',
+        ]) {
+          final area = t.getRect(find.byTooltip(tip));
+          expect(area.width, greaterThanOrEqualTo(44), reason: tip);
+          expect(area.height, greaterThanOrEqualTo(44), reason: tip);
+          expect(area.bottom, lessThanOrEqualTo(size.height), reason: tip);
+        }
+        // what does not fit is a drag away
+        await t.drag(find.byTooltip('Pause'), const Offset(0, 400));
+        await t.pumpAndSettle();
+        expect(title.hitTestable(), findsOneWidget);
+        expect(t.getRect(title).top, greaterThanOrEqualTo(48));
+        await loaded(
+          t,
+          snapshot: {...snapshotOf(playing: false), 'error': 'server'},
+        );
+        expect(t.takeException(), isNull);
+        final words = find.text('The server would not send the audio');
+        atReadersSize(t, words);
+        expect(words.hitTestable(), findsOneWidget);
+      });
+    }
+
+    testWidgets('lying down, the fade is on the side there is more', (t) async {
+      await phone(
+        t,
+        PlayerScreen(kit: kit),
+        size: const Size(640, 360),
+        scale: 2,
+      );
+      await loaded(t);
+      await t.pumpAndSettle();
+      EdgeMask mask() => t.widget<EdgeMask>(
+        find.ancestor(of: title, matching: find.byType(EdgeMask)),
+      );
+      // shown from the foot: the buttons, with the rest above
+      expect((mask().before, mask().after), (true, false));
+      await t.drag(find.byTooltip('Pause'), const Offset(0, 400));
+      await t.pumpAndSettle();
+      expect((mask().before, mask().after), (false, true));
+    });
+
+    for (final size in [const Size(360, 640), const Size(640, 360)]) {
+      testWidgets('a swipe down still closes the player where everything fits, '
+          'on ${size.width.round()}x${size.height.round()}', (t) async {
+        await phone(
+          t,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => PlayerScreen(kit: kit)),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+          size: size,
+        );
+        await t.tap(find.text('open'));
+        await loaded(t);
+        await t.pumpAndSettle();
+        await t.fling(find.byTooltip('Pause'), const Offset(0, 200), 2000);
+        await t.pumpAndSettle();
+        expect(find.byType(PlayerScreen), findsNothing);
       });
     }
 

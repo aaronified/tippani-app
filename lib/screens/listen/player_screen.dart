@@ -17,6 +17,7 @@ import 'listen_format.dart';
 import 'player_sheets.dart';
 import '../../theme/tabler.dart';
 import '../../theme/icon_sizes.dart';
+import '../../widgets/edge_fade_row.dart';
 import '../../theme/elevation.dart';
 
 /// Opens the full-screen player over whatever is showing.
@@ -157,12 +158,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// A screen shorter than this has to choose between the size of its buttons and its cover.
+  /// A portrait screen shorter than this has to choose between the size of its buttons and its cover.
   static const double _short = 720, _mostOnShort = 1.5;
 
+  /// The room for an error is kept while the cover still comes out this large beside it, and under [_noCover] a cover is
+  /// a speck and is left out.
+  static const double _leastCover = 120, _noCover = 40;
+
   /// The screen as one flow from the top row down, so nothing sits on anything else at any text size: the cover takes
-  /// the room the words and controls below it leave. A landscape screen puts the cover on the left and the rest on the
-  /// right, drawn smaller where it would not fit.
+  /// the room the words and controls below it leave. A landscape screen puts the cover on the left, what went wrong under
+  /// it, and the rest on the right. Nothing is drawn smaller than the reader's text size; what does not fit scrolls.
   Widget _screen(BuildContext context, PlayerState s) {
     return LayoutBuilder(
       builder: (context, box) {
@@ -189,10 +194,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: _chapterBar(context, s),
           ),
           const SizedBox(height: 4),
-          // on a short screen the two rows of buttons stop growing at [_mostOnShort], as the tab bar's do (ADR-0127):
-          // at twice the size they left the cover no room
+          // on a short portrait screen the two rows of buttons stop growing at [_mostOnShort], as the tab bar's do
+          // (ADR-0127): at twice the size they left the cover no room
           MediaQuery.withClampedTextScaling(
-            maxScaleFactor: h < _short ? _mostOnShort : double.infinity,
+            maxScaleFactor: !landscape && h < _short
+                ? _mostOnShort
+                : double.infinity,
             child: Builder(
               builder: (context) => Column(
                 mainAxisSize: MainAxisSize.min,
@@ -208,43 +215,77 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final problem = _problem(context, s);
 
         if (landscape) {
+          // halves, unless the five buttons need more than half to be drawn at the reader's size
+          final glyph = MediaQuery.textScalerOf(context)
+              .scale(IconSizes.feature);
+          final needed = math.max(48.0, glyph) * (4 * _side + _middle) / _side;
+          final right = math.max(w / 2, math.min(needed + 34, w * 0.6));
           return Column(
             children: [
-              _topRow(context, s),
+              _topRow(context, s, above: 4),
               Expanded(
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(25, 0, 0, 16),
-                        child: _CoverBox(
-                          url: s.coverUrl,
-                          radius: 16,
-                          contain: true,
+                        padding: const EdgeInsets.only(bottom: 16),
+                        // what went wrong stays in sight here, where the right side may be scrolled
+                        child: LayoutBuilder(
+                          builder: (context, half) => Column(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 25),
+                                  child: LayoutBuilder(
+                                    builder: (context, left) =>
+                                        left.biggest.shortestSide < _noCover
+                                        ? const SizedBox.shrink()
+                                        : _CoverBox(
+                                            url: s.coverUrl,
+                                            radius: 16,
+                                            contain: true,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              // it has its own margins, and no more: a long word needs the width
+                              if (problem != null)
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxHeight: half.maxHeight,
+                                  ),
+                                  child: _scrolling(problem),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.bottomCenter,
-                        child: SizedBox(
-                          width: w / 2,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 24,
+                    SizedBox(
+                      width: right,
+                      // held by its foot: the buttons are on the screen, and the title is a scroll above them
+                      child: LayoutBuilder(
+                        builder: (context, room) => _scrolling(
+                          fromFoot: true,
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: room.maxHeight,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                  ),
+                                  child: title,
                                 ),
-                                child: title,
-                              ),
-                              author,
-                              ?problem,
-                              const SizedBox(height: 8),
-                              ...lower,
-                              const SizedBox(height: 8),
-                            ],
+                                author,
+                                const SizedBox(height: 4),
+                                ...lower,
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -263,45 +304,56 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: LayoutBuilder(
                 builder: (context, room) {
                   final scaler = MediaQuery.textScalerOf(context);
-                  // room for what went wrong is kept whether or not anything has, so the cover and the title do not
-                  // move when an error comes or goes
-                  final kept = scaler.scale(14) * 1.2 + 48;
                   final words =
                       12 +
                       scaler.scale(titleSize) * 1.5 +
                       (s.author.isEmpty ? 0 : scaler.scale(authorSize) * 1.2);
-                  final free = room.maxHeight - words - kept;
-                  final side = math.max(0.0, math.min(w - 20, free - 8));
-                  return Column(
-                    children: [
-                      SizedBox(height: math.max(0.0, (free - side) / 2)),
-                      SizedBox.square(
-                        key: const ValueKey('player-cover'),
-                        dimension: side,
-                        child: _CoverBox(url: s.coverUrl, radius: 16),
+                  double sideBeside(double slot) => math.max(
+                    0.0,
+                    math.min(w - 20, room.maxHeight - words - slot - 8),
+                  );
+                  // room for the tallest thing that can go wrong is kept whether or not anything has, so the cover and
+                  // the title do not move when an error comes or goes; where that would cost the cover too much, the
+                  // room is taken only while there is something to say
+                  final tallest = [
+                    null,
+                    ...PlayerError.values,
+                  ].map((e) => _problemHeight(context, w, e)).reduce(math.max);
+                  final slot = sideBeside(tallest) >= _leastCover
+                      ? tallest
+                      : problem == null
+                      ? 0.0
+                      : _problemHeight(context, w, s.error);
+                  var side = sideBeside(slot);
+                  if (side < _noCover) side = 0;
+                  final top = math.max(
+                    0.0,
+                    (room.maxHeight - words - slot - side) / 2,
+                  );
+                  // it scrolls only where the words alone are taller than the room, and then shows their end, which is
+                  // what went wrong and Try again
+                  return _scrolling(
+                    fromFoot: true,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: room.maxHeight),
+                      child: Column(
+                        children: [
+                          SizedBox(height: top),
+                          SizedBox.square(
+                            key: const ValueKey('player-cover'),
+                            dimension: side,
+                            child: _CoverBox(url: s.coverUrl, radius: 16),
+                          ),
+                          if (side > 0) const SizedBox(height: 12),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: w * 0.1),
+                            child: title,
+                          ),
+                          author,
+                          ?problem,
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: w * 0.1),
-                        child: title,
-                      ),
-                      author,
-                      Expanded(
-                        child: problem == null
-                            ? const SizedBox.shrink()
-                            : LayoutBuilder(
-                                // drawn smaller only where its lines are more than the room under the author holds
-                                builder: (context, left) => FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.topCenter,
-                                  child: SizedBox(
-                                    width: left.maxWidth,
-                                    child: problem,
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ],
+                    ),
                   );
                 },
               ),
@@ -314,9 +366,74 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// [child] scrolling up and down where it is taller than its room, with the app's fade where there is more. A child
+  /// that fits takes no drag, so a swipe down still closes the player.
+  Widget _scrolling(Widget child, {bool fromFoot = false}) => VerticalEdgeFade(
+    child: SingleChildScrollView(
+      primary: false,
+      reverse: fromFoot,
+      child: child,
+    ),
+  );
+
+  TextPainter _problemPainter(BuildContext context, String words) =>
+      TextPainter(
+        text: TextSpan(
+          text: words,
+          style: DefaultTextStyle.of(context).style.merge(_problemStyle),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+
+  /// Whether the longest of [words] fits a line beside the mark in [width].
+  bool _wordsFitBeside(BuildContext context, double width, String words) {
+    final icon = MediaQuery.textScalerOf(context).scale(IconSizes.inline);
+    final painter = _problemPainter(context, words)..layout();
+    return painter.minIntrinsicWidth <= width - icon - 6;
+  }
+
+  /// The height [_problem] takes for [error] (none: the sync that failed) across [width] at the reader's text size: its
+  /// words on as many lines as they need, and Try again on a line of its own.
+  double _problemHeight(
+    BuildContext context,
+    double width,
+    PlayerError? error,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final icon = scaler.scale(IconSizes.inline);
+    final words = _problemWords(context, error);
+    final beside = _wordsFitBeside(context, width - 32, words);
+    final text =
+        (_problemPainter(context, words)..layout(
+              maxWidth: math.max(0, width - 32 - (beside ? icon + 6 : 0)),
+            ))
+            .height
+            .ceilToDouble();
+    final line = (beside ? math.max(text, icon) : text + icon + 4) + 8;
+    if (error == null) return math.max(48.0, line);
+    if (error == PlayerError.unauthorised) return line;
+    return line + math.max(48.0, scaler.scale(14) * 1.5 + 12);
+  }
+
+  String _problemWords(BuildContext context, PlayerError? error) =>
+      switch (error) {
+        PlayerError.unauthorised => context.tr('app.listen.error_unauthorised'),
+        PlayerError.network => context.tr('app.listen.error_network'),
+        PlayerError.server => context.tr('app.listen.error_server'),
+        PlayerError.other => context.tr('app.listen.error_other'),
+        null => context.tr('app.listen.sync_failed_title'),
+      };
+
+  static const _problemStyle = TextStyle(
+    color: absFg,
+    fontSize: 14,
+    height: 1.2,
+  );
+
   /// Collapse, method, more: one row, each on its middle line. There is as much on the left of the method's name as on
   /// its right, so it stands in the middle of the screen, over the cover and the play button.
-  Widget _topRow(BuildContext context, PlayerState s) {
+  Widget _topRow(BuildContext context, PlayerState s, {double above = 16}) {
     final glyph = MediaQuery.textScalerOf(context).scale(IconSizes.feature);
     final width = math.max(48.0, glyph - 8);
     final height = math.max(48.0, glyph);
@@ -337,7 +454,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: EdgeInsets.fromLTRB(16, above, 16, 0),
       child: Row(
         children: [
           button(
@@ -457,13 +574,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget? _problem(BuildContext context, PlayerState s) {
     final error = s.error;
     if (error == null && !s.syncFailed) return null;
-    final words = switch (error) {
-      PlayerError.unauthorised => context.tr('app.listen.error_unauthorised'),
-      PlayerError.network => context.tr('app.listen.error_network'),
-      PlayerError.server => context.tr('app.listen.error_server'),
-      PlayerError.other => context.tr('app.listen.error_other'),
-      null => context.tr('app.listen.sync_failed_title'),
-    };
+    final words = _problemWords(context, error);
     // signing in again is done in Settings; trying again cannot mend it
     final retry = error != null && error != PlayerError.unauthorised;
     final line = Padding(
@@ -475,29 +586,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
+          LayoutBuilder(
+            builder: (context, box) {
+              const mark = Icon(
                 Ti.alertCircle,
                 size: IconSizes.inline,
                 color: absError,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  words,
-                  textAlign: TextAlign.center,
-                  // as wide as its longest line, so the mark stays beside words that wrap
-                  textWidthBasis: TextWidthBasis.longestLine,
-                  style: const TextStyle(
-                    color: absFg,
-                    fontSize: 14,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ],
+              );
+              final text = Text(
+                words,
+                textAlign: TextAlign.center,
+                // as wide as its longest line, so the mark stays beside words that wrap
+                textWidthBasis: TextWidthBasis.longestLine,
+                style: _problemStyle,
+              );
+              // beside the words, unless that would break one of them in two
+              return _wordsFitBeside(context, box.maxWidth, words)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        mark,
+                        const SizedBox(width: 6),
+                        Flexible(child: text),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [mark, const SizedBox(height: 4), text],
+                    );
+            },
           ),
           if (retry)
             TextButton(
@@ -822,11 +939,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // a speed wider than its column runs into the air beside it rather than being drawn smaller
               SizedBox(
                 height: height,
-                child: Center(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: child),
-                ),
+                child: OverflowBox(maxWidth: double.infinity, child: child),
               ),
               // the room is kept with no timer running, so nothing moves when one starts
               SizedBox(
@@ -872,6 +988,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           speedLabel(s.speed),
           style: TextStyle(
             fontSize: 20,
+            height: 1.3,
             fontFeatures: const [FontFeature.tabularFigures()],
             color: ink,
           ),

@@ -16,13 +16,20 @@ Source of truth: this wiki page.
    in a hard line. Passing content behind the player, as it passes behind the tab bar, was not taken: the owner asked for the content to
    scroll till above it.
 4. **The full player stays black and is laid out as one column** (two beside each other when wide). The cover takes what the title,
-   author, room for an error and the controls leave, so an error moves nothing. The error is written under the author, who stays.
-5. **On a screen under 720 dp tall the two rows of buttons stop growing at 1.5 times,** as the tab bar does
-   ([ADR-0127](ADR-0127-Icons-Grow-With-The-Readers-Text-By-The-Same-Factor.md)). At twice the size they left the cover no room and ran
-   into each other. All other text on the player keeps growing.
+   author and controls leave. Room for the tallest error is kept while the cover still comes out at 120 dp or more beside it, so an
+   error moves nothing. Where keeping it would leave less (a short screen at large text), the room is taken only while there is an
+   error: the cover shrinks then, and under 40 dp it is left out. The error is written under the author, who stays. When wide, it is
+   written under the cover, on the side that does not scroll.
+5. **Nothing on the player is drawn smaller than the reader's text size; what does not fit scrolls.** When wide, the right side is
+   shown from its foot, so the buttons are on the screen and the title is a drag above them, and it takes more than half the width
+   where five buttons need it. Scaling that side down to fit was not taken: at 150% it drew the text and the buttons smaller than at
+   100%. On a portrait screen under 720 dp tall the two rows of buttons stop growing at 1.5 times, as the tab bar does
+   ([ADR-0127](ADR-0127-Icons-Grow-With-The-Readers-Text-By-The-Same-Factor.md)): at twice the size they left the cover no room.
 6. **The lower buttons stand in the columns of the five above them,** and a running sleep timer writes what is left under its moon in
    whole minutes ([ADR-0124](ADR-0124-The-Player-Names-The-Book-And-Closes-From-Its-Own-Row-And-An-Amount-Of-Time-Is-Written-One-Way.md)),
    or "End of chapter".
 7. **Every player sheet's title starts at the same edge,** and the settings sheet has one.
 
-**What it costs.** The cover is a little smaller than it was when nothing is wrong, because the room for an error is kept.
+**What it costs.** Where the room for an error is kept, the cover is a little smaller than it could be when nothing is wrong. On a
+small phone at large text an error shrinks the cover or takes its place. Lying down at twice the text size, the title and the chapter
+are out of sight until the side is dragged.
