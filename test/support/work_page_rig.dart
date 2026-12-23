@@ -45,6 +45,7 @@ class WorkPageRig {
     List<String> features = const [],
     bool koreader = false,
     String title = 'Walden',
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
@@ -77,6 +78,7 @@ class WorkPageRig {
     if (synced) await lib.setWorkServerId(w.id, serverId);
     if (cover.isNotEmpty) await lib.setWorkCover(w.id, cover);
     Widget page = MaterialApp(
+      theme: theme,
       home: WorkScreen(store: lib, workId: w.id, picker: NoPicker()),
     );
     page = WorkEditScope(service: PairedWorkEdit(controller), child: page);

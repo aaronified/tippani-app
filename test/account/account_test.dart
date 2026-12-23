@@ -19,6 +19,7 @@ import 'package:tippani/screens/prefs_widgets.dart';
 import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/theme/theme_choice.dart';
 
 import '../support/fake_server.dart';
 import '../support/fake_tools.dart';
@@ -494,6 +495,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(r.server.prefWrites.last, {'catName2': 'Doubt'});
       expect(find.text('Doubt'), findsOneWidget);
+    });
+
+    testWidgets('a colour name over 15 letters is refused in words, with Save '
+        'off', (tester) async {
+      final (r, widget) = await app(tester, const ColoursScreen());
+      await tester.pumpWidget(widget);
+      // the first colour's line says when it is used, not its name again
+      expect(find.text('Used when none is picked'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('slot-blue')));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(AlertDialog);
+      // the colour being named is shown, and the empty field names it as it was built
+      expect(
+        find.descendant(of: dialog, matching: find.byType(CircleAvatar)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Fact')),
+        findsOneWidget,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.enterText(find.byType(TextField), 'Things to doubt!');
+      await tester.pump();
+      expect(find.text('At most 15 letters'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(dialog, findsOneWidget, reason: 'Enter does not get past it');
+      expect(r.server.prefWrites, isEmpty);
+      await tester.enterText(find.byType(TextField), 'Things to doubt');
+      await tester.pumpAndSettle();
+      expect(find.text('At most 15 letters'), findsNothing);
+      expect(find.text('15/15'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).enabled, isTrue);
+    });
+
+    testWidgets('the password fields stand apart, and each can be shown', (
+      tester,
+    ) async {
+      final r = (await tester.runAsync(rig))!;
+      await tester.runAsync(r.controller.refresh);
+      await tester.pumpWidget(
+        PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            theme: buildTheme(ColorScheme.fromSeed(seedColor: tippaniSeed)),
+            home: AccountScreen(account: PairedAccount(r.controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
+      final boxes = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(InputDecorator),
+      );
+      expect(boxes, findsNWidgets(3));
+      for (var i = 1; i < 3; i++) {
+        expect(
+          tester.getRect(boxes.at(i)).top -
+              tester.getRect(boxes.at(i - 1)).bottom,
+          greaterThanOrEqualTo(12),
+        );
+      }
+      bool hidden(int i) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: boxes.at(i),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .obscureText;
+      expect([hidden(0), hidden(1), hidden(2)], [true, true, true]);
+      await tester.tap(find.byTooltip('Show password').at(1));
+      await tester.pump();
+      expect([hidden(0), hidden(1), hidden(2)], [true, false, true]);
+      await tester.tap(find.byTooltip('Hide password'));
+      await tester.pump();
+      expect(hidden(1), isTrue);
     });
 
     testWidgets('the account page shows who you are and changes the password', (

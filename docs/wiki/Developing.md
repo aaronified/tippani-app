@@ -358,6 +358,10 @@ placed with `FloatingButton.location`, while a list whose rows carry buttons at 
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
 last row, or as a top of its own on Home (ADR-0122).
 
+**A dialog is drawn one way** (ADR-0132). `buildTheme` sets every dialog's width and title; stacked fields go in `DialogFields` and a password or
+key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes
+`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act.
+
 **A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
 heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under
 its name and opens a sheet of choices; a dropdown at the end of a settings row is not used. The name above a slider takes `settingTitleStyle`, the

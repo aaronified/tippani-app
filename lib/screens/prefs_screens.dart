@@ -10,7 +10,8 @@ import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../theme/app_theme.dart';
 import 'prefs_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour, quoteColourName;
+import 'quote_form_screen.dart'
+    show builtInColourName, quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -283,7 +284,7 @@ class ColoursScreen extends StatelessWidget {
       title: Text(quoteColourName(token)),
       subtitle: Text(
         i == 0
-            ? context.tr('settings.colours.fixed.tip')
+            ? context.tr('app.prefs.used_when_none_is_picked')
             : (p.colourHidden(token)
                   ? context.tr('app.prefs.hidden_from_the_pickers')
                   : context.tr('app.prefs.shown_in_the_pickers')),
@@ -368,7 +369,8 @@ class ColoursScreen extends StatelessWidget {
       context,
       title: context.tr('app.prefs.name_this_colour'),
       initial: p.colourName(token),
-      hint: token,
+      hint: builtInColourName(token),
+      leading: CircleAvatar(radius: 10, backgroundColor: quoteColour(token)),
       helper: context.tr('app.prefs.leave_it_empty_for_the_built'),
       maxLength: 15,
     );

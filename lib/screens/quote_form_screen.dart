@@ -45,7 +45,11 @@ Color quoteColour(String name) {
 /// What a colour is called: the name the reader gave it in Settings, or its own.
 String quoteColourName(String token) {
   final own = PrefsEffects.current.colourName(token);
-  if (own.isNotEmpty) return own;
+  return own.isNotEmpty ? own : builtInColourName(token);
+}
+
+/// The colour's own word, before any name the reader gave it.
+String builtInColourName(String token) {
   // an account that never named a colour holds no name: the web's own word for the slot, never the stored token
   // ("yellow"), which is a key and not a word
   final slot = token == quoteColors.first ? 'unset' : token;

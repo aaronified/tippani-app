@@ -143,13 +143,13 @@ Future<_Rig> _rig() async {
 }
 
 /// The scopes wrap the navigator, as in the app, so a page pushed from [child] can reach them too.
-Widget _scoped(_Rig r, Widget child) => MaterialApp(
+Widget _scoped(_Rig r, Widget child, {bool console = true}) => MaterialApp(
   builder: (context, page) => PeopleDirectoryScope(
     directory: r.directory,
     child: PeopleServiceScope(
       service: r.service,
       child: PeopleConsoleScope(
-        console: PairedPeopleConsole(r.controller),
+        console: console ? PairedPeopleConsole(r.controller) : null,
         child: page!,
       ),
     ),
@@ -657,6 +657,38 @@ void main() {
           reason: 'the actor\'s own page',
         );
       },
+    );
+  });
+
+  testWidgets('a character page that cannot be changed from the phone draws no '
+      'pencil, and says why once', (tester) async {
+    _tall(tester);
+    final r = (await tester.runAsync(_rig))!;
+    await tester.pumpWidget(
+      _scoped(
+        r,
+        console: false,
+        QuoteChipsRow(
+          quote: _quote(speaker: 'Ishmael'),
+          work: _work(WorkKind.film),
+          onTap: (_) {},
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ishmael'));
+    await tester.pumpAndSettle();
+    await _until(tester, find.text('The narrator.'));
+    expect(find.byTooltip('Edit Name'), findsNothing);
+    expect(
+      find.byTooltip('The server keeps this. Pair the phone to change it.'),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        'Anything without a pencil is kept on your server. Pair this phone '
+        'to change it.',
+      ),
+      findsOneWidget,
     );
   });
 

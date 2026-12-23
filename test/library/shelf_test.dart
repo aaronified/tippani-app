@@ -344,10 +344,16 @@ void main() {
       'with no server the card reads and explains, and does not send',
       (tester) async {
         await open(tester, paired: false);
-        await tester.tap(find.byKey(const ValueKey('shelf-reading')));
-        await tester.pumpAndSettle();
+        // nothing to press that could not work: the reason stands first, with the status under it
+        expect(find.byType(ChoiceChip), findsNothing);
+        expect(find.byType(Slider), findsNothing);
+        final why = find.textContaining('kept on your server');
+        expect(why, findsOneWidget);
+        expect(
+          tester.getBottomLeft(why).dy,
+          lessThan(tester.getTopLeft(find.textContaining('Status')).dy),
+        );
         expect(shelf.puts, isEmpty);
-        expect(find.textContaining('kept on your server'), findsOneWidget);
       },
     );
 

@@ -342,12 +342,14 @@ class LinksSection extends StatefulWidget {
     super.key,
     required this.value,
     required this.onSave,
-    this.lockedReason,
+    this.locked = false,
   });
 
   final String value;
   final Future<void> Function(String value) onSave;
-  final String? lockedReason;
+
+  /// Kept on the server with no server to write to: the links are read, and draw no pencil.
+  final bool locked;
 
   @override
   State<LinksSection> createState() => _LinksSectionState();
@@ -405,9 +407,10 @@ class _LinksSectionState extends State<LinksSection> {
                     }),
                   ),
                 )
+              : widget.locked
+              ? null
               : PencilKey(
                   label: label,
-                  whyNot: widget.lockedReason,
                   onPressed: () => setState(() => _editing = true),
                 ),
         ),

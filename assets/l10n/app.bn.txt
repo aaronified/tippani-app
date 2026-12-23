@@ -559,7 +559,9 @@ app.checks_tabs.no_location = জায়গা নেই
 app.checks_tabs.no_time = সময় নেই
 
 # --- common ---
+app.common.hide_password = পাসওয়ার্ড লুকান
 app.common.ok = ঠিক আছে
+app.common.show_password = পাসওয়ার্ড দেখান
 
 # --- conflicts ---
 app.conflicts.changed_on_both_sides = দুই দিকেই বদলেছে
@@ -918,6 +920,7 @@ app.person.discard = বাদ দিন
 app.person.edit_details = তথ্য সম্পাদনা
 app.person.from_a_link = একটা লিংক থেকে
 app.person.from_this_phone = এই ফোন থেকে
+app.person.kept_on_server = যেগুলোতে পেনসিল নেই, সেগুলো আপনার সার্ভারে রাখা। বদলাতে এই ফোনটা যুক্ত করুন।
 app.person.kind_book = বই
 app.person.link_to_a_picture = একটা ছবির লিংক
 app.person.look_up_a_signature = একটা স্বাক্ষর খুঁজুন
@@ -953,6 +956,7 @@ app.prefs.after = পরে
 app.prefs.already_known = আগে থেকে জানা
 app.prefs.asked_often_at_first = শুরুতে ঘন ঘন আসে, ঠিক উত্তর দিতে থাকলে কম।
 app.prefs.at_least_one_of_these_three = এই তিনটের অন্তত একটা চালু থাকে।
+app.prefs.at_most_n_letters = সর্বোচ্চ {n}টা অক্ষর
 app.prefs.back_to_the_built_in_shade = অন্তর্নির্মিত রঙে ফিরুন
 app.prefs.back_to_the_defaults = ডিফল্টে ফিরুন
 app.prefs.before = আগে
@@ -1020,6 +1024,7 @@ app.prefs.the_word_and = "and" শব্দটা
 app.prefs.typeface = হরফ
 app.prefs.typeface_by_language = ভাষা অনুযায়ী হরফ
 app.prefs.typeface_for_a_language = একটা ভাষার জন্য হরফ
+app.prefs.used_when_none_is_picked = কিছু না বাছলে এই রং
 app.prefs.value = {value}
 app.prefs.wait_longer_for_quotes_you_see = চোখে পড়া উদ্ধৃতির অপেক্ষা বাড়ান
 app.prefs.what_shows_at_the_bottom_and = নিচে কী দেখায়
@@ -1524,6 +1529,7 @@ app.work.find_one_online = অনলাইনে একটা খুঁজুন
 app.work.from_my_photos = আমার ছবি থেকে
 app.work.in_reading_order = পড়ার ক্রমে
 app.work.it_is_removed_from_this_phone = এটা এই ফোন থেকে সরানো হবে।
+app.work.kept_on_server = যেগুলোতে পেনসিল নেই, সেগুলো আপনার সার্ভারে রাখা। বদলাতে এই ফোনটা যুক্ত করুন এবং এই উৎসটা সিঙ্ক করুন।
 app.work.no_favourites_in_this_work_yet = এই উৎসে এখনও কোনও প্রিয় নেই।
 app.work.no_tag = ট্যাগ নেই
 app.work.order = ক্রম

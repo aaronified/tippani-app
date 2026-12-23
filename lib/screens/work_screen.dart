@@ -401,13 +401,13 @@ class _WorkScreenState extends State<WorkScreen> {
   }
 
   /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
-  /// holds saves on the phone; what the server holds is written to the server, and its pencil is greyed (saying
-  /// why) when there is no server to write to. The creator is the chip under the title, and the description and the
-  /// links have sections of their own.
+  /// holds saves on the phone; what the server holds is written to the server, and draws no pencil when there is no
+  /// server to write to: the card says why once, at its top. The creator is the chip under the title, and the
+  /// description and the links have sections of their own.
   List<Widget> _detailRows(BuildContext context, Work w) {
     final d = w.details;
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-    final lock = _canWrite ? null : context.tr('app.work.server_keeps_this');
+    final lock = !_canWrite;
     final rows = <Widget>[
       InlineText(
         key: const ValueKey('work-title'),
@@ -423,7 +423,7 @@ class _WorkScreenState extends State<WorkScreen> {
           limitedWhy: w.details.limitedWhy('subtitle'),
           label: context.tr('common.field.subtitle.label'),
           value: d.subtitle,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
       InlineDraft<({int? year, bool circa})>(
@@ -438,11 +438,12 @@ class _WorkScreenState extends State<WorkScreen> {
                 textAlign: TextAlign.end,
               ),
         // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
+        pickerSaves: true,
         open: (anchor, draft, set) async {
           final got = await askYear(anchor, draft.year, circa: draft.circa);
           if (got != null) set((year: got.year, circa: got.circa));
         },
-        // the year and its flag are one edit: one tick, one write
+        // the year and its flag are one edit: one Save, one write
         onSave: (y) => _saveLocal(
           (w) => w.toDraft(
             year: y.year,
@@ -463,7 +464,7 @@ class _WorkScreenState extends State<WorkScreen> {
         limitedWhy: w.details.limitedWhy('series'),
         label: context.tr('common.field.series.label'),
         value: seriesNameOf(w),
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) => _saveDetail(series: v),
       ),
       InlineText(
@@ -473,7 +474,7 @@ class _WorkScreenState extends State<WorkScreen> {
         value: _numberText(seriesNumberOf(w)),
         keyboard: TextInputType.number,
         caps: TextCapitalization.none,
-        lockedReason: lock,
+        locked: lock,
         onSave: (v) async {
           final n = v.isEmpty ? 0.0 : double.tryParse(v);
           if (n == null) {
@@ -495,7 +496,7 @@ class _WorkScreenState extends State<WorkScreen> {
           limitedWhy: w.details.limitedWhy('publisher'),
           label: context.tr('common.field.publisher.label'),
           value: d.publisher,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(publisher: v),
         ),
       if (isBook) ...[
@@ -506,7 +507,7 @@ class _WorkScreenState extends State<WorkScreen> {
           value: d.pages > 0 ? '${d.pages}' : '',
           keyboard: TextInputType.number,
           caps: TextCapitalization.none,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) async {
             final n = v.isEmpty ? 0 : int.tryParse(v);
             if (n == null) {
@@ -528,7 +529,7 @@ class _WorkScreenState extends State<WorkScreen> {
           label: context.tr('common.field.isbn.label'),
           value: d.isbn,
           caps: TextCapitalization.none,
-          lockedReason: lock,
+          locked: lock,
           onSave: (v) => _saveDetail(isbn: v),
         ),
       ],
@@ -538,9 +539,7 @@ class _WorkScreenState extends State<WorkScreen> {
         label: context.tr('common.field.genres.label'),
         saved: d.genres,
         same: listEquals,
-        lockedReason: _canWrite
-            ? null
-            : context.tr('app.work.server_keeps_this'),
+        locked: lock,
         words: (v) => v.join(', '),
         view: (ctx, v, editing) => v.isEmpty
             ? const NotSaid(textAlign: TextAlign.end)
@@ -593,6 +592,10 @@ class _WorkScreenState extends State<WorkScreen> {
         },
     ];
     return [
+      if (lock) ...[
+        ServerKeptNote(context.tr('app.work.kept_on_server')),
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+      ],
       for (var i = 0; i < shown.length; i++) ...[
         if (i > 0)
           Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
@@ -1288,9 +1291,7 @@ class _WorkScreenState extends State<WorkScreen> {
           multiline: true,
           stacked: true,
           caps: TextCapitalization.none,
-          lockedReason: _canWrite
-              ? null
-              : context.tr('app.work.server_keeps_this'),
+          locked: !_canWrite,
           onSave: (v) => _saveDetail(links: v),
         ),
       ),
@@ -1614,29 +1615,21 @@ class _WorkScreenState extends State<WorkScreen> {
               // further in than the stars and buttons above and below them
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: InlineDraft<String>(
+                child: InlineText(
                   key: const ValueKey('work-creator'),
                   label: creatorLabel(w.kind),
                   // with no one named the row says what is missing, as every other empty row on the page does
                   showLabel: w.creator.trim().isEmpty,
-                  saved: w.creator,
-                  view: (ctx, v, editing) => v.trim().isEmpty
-                      ? const NotSaid()
-                      : CreatorPills(
-                          names: creditNames(v),
-                          onTap: (f) => Navigator.of(context).pop(f),
-                        ),
-                  open: (anchor, draft, set) async {
-                    final got = await askText(
-                      context,
-                      title: creatorLabel(w.kind),
-                      label: creatorLabel(w.kind),
-                      action: context.tr('common.action.save.label'),
-                      initial: draft,
-                    );
-                    if (got != null) set(got.trim());
-                  },
-                  onSave: (v) => _saveLocal((w) => w.toDraft(creator: v)),
+                  value: w.creator,
+                  caps: TextCapitalization.words,
+                  view: (ctx, v) => CreatorPills(
+                    names: creditNames(v),
+                    onTap: (f) => Navigator.of(context).pop(f),
+                  ),
+                  // an emptied field keeps the name it had, as the title does
+                  onSave: (v) => _saveLocal(
+                    (w) => w.toDraft(creator: v.isEmpty ? w.creator : v),
+                  ),
                 ),
               ),
               _primary(context, w, favourites),
@@ -1650,9 +1643,7 @@ class _WorkScreenState extends State<WorkScreen> {
                   value: w.details.description,
                   multiline: true,
                   stacked: true,
-                  lockedReason: _canWrite
-                      ? null
-                      : context.tr('app.work.server_keeps_this'),
+                  locked: !_canWrite,
                   onSave: (v) => _saveDetail(description: v),
                 ),
               ),

@@ -7,6 +7,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Editing in place looks right: a detail being changed has one line under it, not a box, and its words stay at the end of their row.
+- Dialogs end the same way: Year and Series name have Cancel and Save like the rest, a lone OK is a button, and every dialog is one width with a title larger than its words.
+- One change is confirmed once: the author is typed in its own row, and the Year dialog's Save stores the year.
+- No pencil where nothing can change: details kept on your server are shown without one, the card says why once, and the status sheet says why instead of showing greyed choices.
+- Password boxes have room and an eye: the fields no longer touch, and each password or key can be shown.
+- A colour name that is too long says so: the dialog reads "At most 15 letters" with Save off, shows the colour you are naming, and suggests its built-in name.
+- The update dialog has a title: "There is no update to install." now sits under "Updates" like any other dialog.
+
 ## [0.27.2] - 2026-12-23
 
 ### Fixed

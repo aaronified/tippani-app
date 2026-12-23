@@ -8,6 +8,7 @@ import '../people/people_console.dart';
 import '../people/people_service.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/dialogs.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -346,62 +347,57 @@ Future<CharacterEdit?> characterForm(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr(title)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              textCapitalization: TextCapitalization.words,
-              controller: n,
-              autofocus: name.isEmpty,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.name.label'),
+      content: DialogFields(
+        children: [
+          TextField(
+            textCapitalization: TextCapitalization.words,
+            controller: n,
+            autofocus: name.isEmpty,
+            decoration: InputDecoration(
+              labelText: context.tr('common.field.name.label'),
+            ),
+          ),
+          TextField(
+            textCapitalization: TextCapitalization.sentences,
+            controller: d,
+            minLines: 2,
+            maxLines: 6,
+            decoration: InputDecoration(
+              labelText: context.tr('app.people_console_actions.who_they_are'),
+            ),
+          ),
+          TextField(
+            textCapitalization: TextCapitalization.none,
+            controller: b,
+            decoration: InputDecoration(
+              labelText: context.tr(
+                'app.people_console_actions.born_in_the_story',
               ),
             ),
-            TextField(
-              textCapitalization: TextCapitalization.sentences,
-              controller: d,
-              minLines: 2,
-              maxLines: 6,
-              decoration: InputDecoration(
-                labelText: context.tr(
-                  'app.people_console_actions.who_they_are',
-                ),
+          ),
+          TextField(
+            textCapitalization: TextCapitalization.none,
+            controller: l,
+            minLines: 1,
+            maxLines: 4,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: context.tr('common.field.links.label'),
+              helperText: context.tr(
+                'app.people_console_actions.one_address_per_line',
               ),
             ),
-            TextField(
-              textCapitalization: TextCapitalization.none,
-              controller: b,
-              decoration: InputDecoration(
-                labelText: context.tr(
-                  'app.people_console_actions.born_in_the_story',
-                ),
-              ),
+          ),
+          TextField(
+            textCapitalization: TextCapitalization.sentences,
+            controller: o,
+            minLines: 1,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: context.tr('identity.field.note'),
             ),
-            TextField(
-              textCapitalization: TextCapitalization.none,
-              controller: l,
-              minLines: 1,
-              maxLines: 4,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.links.label'),
-                helperText: context.tr(
-                  'app.people_console_actions.one_address_per_line',
-                ),
-              ),
-            ),
-            TextField(
-              textCapitalization: TextCapitalization.sentences,
-              controller: o,
-              minLines: 1,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: context.tr('identity.field.note'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

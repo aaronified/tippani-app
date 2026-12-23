@@ -7,9 +7,10 @@ import '../l10n/l10n.dart';
 Future<String?> askText(
   BuildContext context, {
   required String title,
-  required String label,
+  String? label,
   required String action,
   TextInputType? keyboard,
+  TextCapitalization caps = TextCapitalization.none,
   String initial = '',
 }) => showDialog<String>(
   context: context,
@@ -18,6 +19,7 @@ Future<String?> askText(
     label: label,
     action: action,
     keyboard: keyboard,
+    caps: caps,
     initial: initial,
   ),
 );
@@ -27,12 +29,15 @@ class _TextPrompt extends StatefulWidget {
     required this.title,
     required this.label,
     required this.action,
+    required this.caps,
     this.keyboard,
     this.initial = '',
   });
 
-  final String title, label, action, initial;
+  final String title, action, initial;
+  final String? label;
   final TextInputType? keyboard;
+  final TextCapitalization caps;
 
   @override
   State<_TextPrompt> createState() => _TextPromptState();
@@ -55,9 +60,12 @@ class _TextPromptState extends State<_TextPrompt> {
         controller: _text,
         autofocus: true,
         keyboardType: widget.keyboard,
-        textCapitalization: TextCapitalization.none,
+        textCapitalization: widget.caps,
         decoration: InputDecoration(labelText: widget.label),
         onChanged: (_) => setState(() {}),
+        onSubmitted: (v) {
+          if (v.trim().isNotEmpty) Navigator.of(context).pop(v.trim());
+        },
       ),
       actions: [
         TextButton(

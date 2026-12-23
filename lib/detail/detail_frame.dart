@@ -4,6 +4,7 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart' show EdgeMask, VerticalEdgeFade;
+import '../widgets/dialogs.dart';
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
 /// wide one. The page stays on the screen it was opened from, so closing it puts the reader back where they were.
@@ -24,6 +25,8 @@ Future<T?> showDetailSheet<T>(
       builder: (ctx) => Dialog(
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.all(24),
+        // a page, not a question: it takes its own width
+        constraints: ownWidthDialog,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: 560,

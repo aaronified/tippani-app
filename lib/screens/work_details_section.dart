@@ -17,6 +17,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/dialogs.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -605,8 +606,7 @@ class _CastRowDialogState extends State<_CastRowDialog> {
           widget.row == null ? 'app.cast.add_title' : 'app.cast.edit_title',
         ),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      content: DialogFields(
         children: [
           TextField(
             controller: _character,

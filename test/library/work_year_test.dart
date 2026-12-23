@@ -20,10 +20,7 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('year-digits')), '400');
     await t.tap(find.byKey(const ValueKey('year-bce')));
     await t.pump();
-    await t.tap(find.byTooltip('Save'));
-    await t.pumpAndSettle();
-    // the edit row's own tick confirms the draft
-    await t.tap(find.byTooltip('Save Year'));
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
     await t.pumpAndSettle();
     expect(find.text('400 BCE'), findsOneWidget);
     expect(
@@ -46,12 +43,15 @@ void main() {
     await t.tap(year);
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('year-digits')), '0');
-    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     expect(find.textContaining('A year from 1 to 3000 CE'), findsOneWidget);
+    expect(
+      t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).enabled,
+      isFalse,
+    );
   });
 
-  /// Presses Year's pencil, types [digits], picks the era, optionally flips Circa, and confirms both ticks.
+  /// Presses Year's pencil, types [digits], picks the era, optionally flips Circa, and presses the dialog's Save.
   Future<void> setYear(
     WidgetTester t,
     String digits, {
@@ -71,9 +71,7 @@ void main() {
     if (bce) await t.tap(find.byKey(const ValueKey('year-bce')));
     if (circa) await t.tap(find.byKey(const ValueKey('year-circa')));
     await t.pump();
-    await t.tap(find.byTooltip('Save'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Save Year'));
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
     await t.pumpAndSettle();
   }
 
@@ -99,9 +97,7 @@ void main() {
       );
       await t.tap(find.byKey(const ValueKey('year-circa')));
       await t.pump();
-      await t.tap(find.byTooltip('Save'));
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Save Year'));
+      await t.tap(find.widgetWithText(FilledButton, 'Save'));
       await t.pumpAndSettle();
       expect(find.text('300 BCE'), findsOneWidget);
       expect(find.textContaining('c. 300'), findsNothing);

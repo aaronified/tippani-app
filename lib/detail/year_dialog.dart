@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
-import '../theme/tabler.dart';
 
 /// A year as the reader says it: "400 BCE" for -400, and a plain number for the rest. The server keeps BCE years as
 /// negative numbers (-4000 to 3000, no year 0).
@@ -53,7 +52,18 @@ class _YearDialogState extends State<_YearDialog> {
     text: widget.current == null ? '' : '${widget.current!.abs()}',
   );
   late bool _circa = widget.circa;
-  String? _error;
+
+  /// The year typed, in the chosen era, or null while it cannot be one (the server keeps -4000 to 3000, no year 0).
+  int? get _year {
+    final n = int.tryParse(_digits.text.trim());
+    if (n == null || n <= 0 || n > (_bce ? 4000 : 3000)) return null;
+    return _bce ? -n : n;
+  }
+
+  void _done() {
+    final y = _year;
+    if (y != null) Navigator.pop(context, (year: y, circa: _circa));
+  }
 
   @override
   void dispose() {
@@ -74,7 +84,14 @@ class _YearDialogState extends State<_YearDialog> {
           autofocus: true,
           keyboardType: TextInputType.number,
           textCapitalization: TextCapitalization.none,
-          decoration: InputDecoration(errorText: _error),
+          decoration: InputDecoration(
+            errorText: _year == null && _digits.text.trim().isNotEmpty
+                ? context.tr('app.year.range')
+                : null,
+            errorMaxLines: 3,
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _done(),
         ),
         const SizedBox(height: 12),
         Row(
@@ -105,22 +122,13 @@ class _YearDialogState extends State<_YearDialog> {
       ],
     ),
     actions: [
-      IconButton(
-        tooltip: context.tr('app.reader.cancel'),
-        icon: const Icon(Ti.x, color: Colors.red),
+      TextButton(
         onPressed: () => Navigator.pop(context),
+        child: Text(context.tr('common.action.cancel.label')),
       ),
-      IconButton(
-        tooltip: context.tr('app.reader.save'),
-        icon: const Icon(Ti.check),
-        onPressed: () {
-          final n = int.tryParse(_digits.text.trim());
-          if (n == null || n <= 0 || n > (_bce ? 4000 : 3000)) {
-            setState(() => _error = context.tr('app.year.range'));
-            return;
-          }
-          Navigator.pop(context, (year: _bce ? -n : n, circa: _circa));
-        },
+      FilledButton(
+        onPressed: _year == null ? null : _done,
+        child: Text(context.tr('common.action.save.label')),
       ),
     ],
   );

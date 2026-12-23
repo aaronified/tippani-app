@@ -293,7 +293,9 @@ String languageLabel(BuildContext context, String code) {
   return hit?.name ?? code;
 }
 
-/// Asks for one line of text. The dialog owns its field, so it can close without the field being used after.
+/// Asks for one line of text. The dialog owns its field, so it can close without the field being used after. Past
+/// [maxLength] (counted as the server counts, by code point) the field says so and Save is off. An empty field is
+/// an answer too: it is what puts a built-in name back.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -301,6 +303,7 @@ Future<String?> askText(
   String? hint,
   String? helper,
   int? maxLength,
+  Widget? leading,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _TextDialog(
@@ -309,6 +312,7 @@ Future<String?> askText(
     hint: hint,
     helper: helper,
     maxLength: maxLength,
+    leading: leading,
   ),
 );
 
@@ -319,11 +323,15 @@ class _TextDialog extends StatefulWidget {
     this.hint,
     this.helper,
     this.maxLength,
+    this.leading,
   });
 
   final String title, initial;
   final String? hint, helper;
   final int? maxLength;
+
+  /// Drawn before the title: what is being named (a colour's own swatch).
+  final Widget? leading;
 
   @override
   State<_TextDialog> createState() => _TextDialogState();
@@ -338,19 +346,43 @@ class _TextDialogState extends State<_TextDialog> {
     super.dispose();
   }
 
+  int get _length => _c.text.trim().runes.length;
+  bool get _tooLong => widget.maxLength != null && _length > widget.maxLength!;
+
+  void _done() {
+    if (!_tooLong) Navigator.pop(context, _c.text.trim());
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: widget.leading == null
+        ? Text(widget.title)
+        : Row(
+            spacing: 12,
+            children: [
+              widget.leading!,
+              Expanded(child: Text(widget.title)),
+            ],
+          ),
     content: TextField(
       textCapitalization: TextCapitalization.words,
       controller: _c,
       autofocus: true,
-      maxLength: widget.maxLength,
       decoration: InputDecoration(
         hintText: widget.hint,
         helperText: widget.helper,
+        helperMaxLines: 3,
+        // past the limit the field says it in words, and the count gives its room to them
+        counterText: widget.maxLength == null || _tooLong
+            ? null
+            : '$_length/${widget.maxLength}',
+        errorText: _tooLong
+            ? context.tr('app.prefs.at_most_n_letters', {'n': widget.maxLength})
+            : null,
+        errorMaxLines: 3,
       ),
-      onSubmitted: (v) => Navigator.pop(context, v.trim()),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _done(),
     ),
     actions: [
       TextButton(
@@ -358,7 +390,7 @@ class _TextDialogState extends State<_TextDialog> {
         child: Text(context.tr('common.action.cancel.label')),
       ),
       FilledButton(
-        onPressed: () => Navigator.pop(context, _c.text.trim()),
+        onPressed: _tooLong ? null : _done,
         child: Text(context.tr('common.action.save.label')),
       ),
     ],
