@@ -255,7 +255,7 @@ void main() {
       final console = await open(tester, start: 1);
       expect(find.text('Rick Blaine'), findsOneWidget);
       expect(find.textContaining('Casablanca'), findsOneWidget);
-      await tester.tap(find.text('Add a character'));
+      await tester.tap(find.byTooltip('Add a character'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Name'),

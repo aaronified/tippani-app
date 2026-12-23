@@ -414,6 +414,7 @@ class _ShellState extends State<Shell> {
         (
           screen: Scaffold(
             backgroundColor: Colors.transparent,
+            floatingActionButtonLocation: FloatingButton.location,
             floatingActionButton: FloatingButton(
               key: _tourKeys.add,
               heroTag: 'add-anything',

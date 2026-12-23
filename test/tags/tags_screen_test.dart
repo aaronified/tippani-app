@@ -199,7 +199,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('#life'), findsOneWidget);
-    expect(find.text('New tag'), findsNothing);
+    expect(find.byTooltip('New tag'), findsNothing);
   });
 
   testWidgets('renaming changes the server first, then every quote', (
@@ -356,7 +356,7 @@ void main() {
 
   testWidgets('a new tag is made on the server', (tester) async {
     await open(tester);
-    await tester.tap(find.text('New tag'));
+    await tester.tap(find.byTooltip('New tag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '#fresh');
     await tester.tap(find.text('Add'));

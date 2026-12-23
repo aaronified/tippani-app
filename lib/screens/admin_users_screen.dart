@@ -139,84 +139,76 @@ class _Users extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
-          edgeOffset: PageHead.bar(context),
-          onRefresh: reload,
-          child: ListView(
-            padding: PageHead.under(
-              context,
-              EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                PageFoot.of(context),
-              ),
-            ),
-            children: [
-              for (final u in users)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: SurfaceCard(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: u.isAdmin
-                            ? scheme.primaryContainer
-                            : scheme.secondaryContainer,
-                        child: Text(u.username.characters.first.toUpperCase()),
-                      ),
-                      title: BreakableText(u.username),
-                      // A user with nothing to say under the name has no second line, so the name sits in the
-                      // middle of the row rather than over an empty one (F-063).
-                      subtitle: switch ([
-                        if (u.isAdmin) context.tr('app.admin_users.admin'),
-                        if (u.username == myName)
-                          context.tr('app.admin_users.you'),
-                        if (humanStamp(u.createdAt) case final day?)
-                          context.tr('app.admin_users.joined', {'date': day}),
-                      ]) {
-                        [] => null,
-                        final facts => Text(facts.join(' · ')),
-                      },
-                      // The server's own rules: only an admin can step themselves down, and an admin is removed only
-                      // after they have. So another admin has nothing to offer here.
-                      trailing: u.isAdmin && u.username != myName
-                          ? null
-                          : PopupMenuButton<String>(
-                              icon: const Icon(Ti.dotsVertical),
-                              tooltip: context.tr(
-                                'settings.appearance.contrast.more.label',
+      edgeOffset: PageHead.bar(context),
+      onRefresh: reload,
+      child: ListView(
+        padding: PageHead.under(
+          context,
+          EdgeInsets.fromLTRB(16, 8, 16, PageFoot.of(context)),
+        ),
+        children: [
+          for (final u in users)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: SurfaceCard(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: u.isAdmin
+                        ? scheme.primaryContainer
+                        : scheme.secondaryContainer,
+                    child: Text(u.username.characters.first.toUpperCase()),
+                  ),
+                  title: BreakableText(u.username),
+                  // A user with nothing to say under the name has no second line, so the name sits in the
+                  // middle of the row rather than over an empty one (F-063).
+                  subtitle: switch ([
+                    if (u.isAdmin) context.tr('app.admin_users.admin'),
+                    if (u.username == myName) context.tr('app.admin_users.you'),
+                    if (humanStamp(u.createdAt) case final day?)
+                      context.tr('app.admin_users.joined', {'date': day}),
+                  ]) {
+                    [] => null,
+                    final facts => Text(facts.join(' · ')),
+                  },
+                  // The server's own rules: only an admin can step themselves down, and an admin is removed only
+                  // after they have. So another admin has nothing to offer here.
+                  trailing: u.isAdmin && u.username != myName
+                      ? null
+                      : PopupMenuButton<String>(
+                          icon: const Icon(Ti.dotsVertical),
+                          tooltip: context.tr(
+                            'settings.appearance.contrast.more.label',
+                          ),
+                          onSelected: (v) => v == 'admin'
+                              ? _toggleAdmin(context, u)
+                              : _delete(context, u),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'admin',
+                              child: Text(
+                                u.isAdmin
+                                    ? context.tr(
+                                        'app.admin_users.step_down_from_admin',
+                                      )
+                                    : context.tr('account.users.make-admin'),
                               ),
-                              onSelected: (v) => v == 'admin'
-                                  ? _toggleAdmin(context, u)
-                                  : _delete(context, u),
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'admin',
-                                  child: Text(
-                                    u.isAdmin
-                                        ? context.tr(
-                                            'app.admin_users.step_down_from_admin',
-                                          )
-                                        : context.tr(
-                                            'account.users.make-admin',
-                                          ),
+                            ),
+                            if (!u.isAdmin)
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  context.tr(
+                                    'app.admin_users.remove_this_user',
                                   ),
                                 ),
-                                if (!u.isAdmin)
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text(
-                                      context.tr(
-                                        'app.admin_users.remove_this_user',
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ),
+                              ),
+                          ],
+                        ),
                 ),
-            ],
-          ),
-        );
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 /// - [raised]: a surface with its own fill and edge that sits on the page or on a card — a card, a chip or pill, the
 ///   search field, a filled button, a tile, the slider's thumb.
 /// - [floating]: something that stays put while the page moves under it — the tab bar, the mini-player, a floating
-///   action button, a snack bar, a bar pinned to the bottom.
+///   action button, a bar pinned to the bottom. The message bar (a snack bar) floats too but takes the [raised] shadow:
+///   Flutter cuts its shadow at the margin round it, where a floating one has not faded out (ADR-0128).
 /// - [overlay]: something opened over the page — a dialog, a sheet, a menu, a popup, the tour's card.
 ///
 /// A row inside a card, an outlined or text button and a divider are flat: they are part of the surface they sit on, not

@@ -8,6 +8,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/elevation.dart';
+import 'package:tippani/widgets/floating_button.dart';
 
 import '../support/fake_quiz.dart';
 import '../support/memory_library.dart';
@@ -148,8 +149,11 @@ void main() {
   testWidgets('Add a book stands on the floating shadow', (t) async {
     await open(t);
     final shadows = find
-        .ancestor(
-          of: find.text('Add a book'),
+        .descendant(
+          of: find.ancestor(
+            of: find.byTooltip('Add a book'),
+            matching: find.byType(FloatingButton),
+          ),
           matching: find.byType(DecoratedBox),
         )
         .evaluate()

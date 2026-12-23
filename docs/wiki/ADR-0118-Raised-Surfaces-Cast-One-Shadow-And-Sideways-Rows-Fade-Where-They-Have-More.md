@@ -11,7 +11,8 @@
    - **raised**: a surface with its own fill and edge that sits on the page or on a card: a card (`SurfaceCard`, `DetailCard`, any `Card`),
      a chip or pill (Material chips, the person pills, the filter buttons and lenses, the shelf pill, the sort pill), the page's search bar,
      a filled button, a tile (the person tiles, the stats rows, the quote screen's action tiles, a quiz answer), the slider's thumb;
-   - **floating**: the tab bar, the mini-player, the add button, a snack bar, a bar pinned to the bottom (staging, checks);
+   - **floating**: the tab bar, the mini-player, the add button, a snack bar (raised since
+     [ADR-0128](ADR-0128-The-Add-Button-Is-A-Small-Round-One-And-A-List-With-Row-Menus-Adds-From-Its-Top-Bar.md)), a bar pinned to the bottom (staging, checks);
    - **overlay**: a dialog, a sheet, a menu, a popup (the anchored popup, the filter dropdown, the search suggestions, the combo list), the tour.
 
    **Flat** is a row inside a card, an outlined or text button, an outline chip with nothing in it, a label such as a quote's tags, a well

@@ -117,7 +117,7 @@ void main() {
       tester,
     ) async {
       await openList(tester);
-      await tester.tap(find.text('New anthology'));
+      await tester.tap(find.byTooltip('New anthology'));
       await tester.pumpAndSettle();
       expect(
         tester

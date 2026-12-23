@@ -68,8 +68,9 @@ class ImportsWaitingCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         words,
+                        // at the words' start: the page's add button floats at the end
                         Align(
-                          alignment: AlignmentDirectional.centerEnd,
+                          alignment: AlignmentDirectional.centerStart,
                           child: review,
                         ),
                       ],

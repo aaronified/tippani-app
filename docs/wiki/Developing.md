@@ -347,8 +347,9 @@ from the top of the screen; the page fades out under the unit's foot by `Elevati
 A screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home,
 the boards) floats it over its page with `UnderTopBar`. The Boards tab's header is one `TopBarUnit` holding the board's name, the search all
 boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`). Either way the list starts at `PageHead.of(context)` (or
-`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every add button is a
-`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to. While the server cannot be
+`PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every floating add button is a
+`FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to: a small round one,
+placed with `FloatingButton.location`, while a list whose rows carry buttons at their end adds from its top bar (ADR-0128). While the server cannot be
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
 last row, or as a top of its own on Home (ADR-0122).
 

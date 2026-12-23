@@ -80,9 +80,7 @@ class _LoaderState<T> extends State<Loader<T>> {
     if (_have) {
       return Column(
         children: [
-          Expanded(
-            child: widget.builder(context, _data as T, _again),
-          ),
+          Expanded(child: widget.builder(context, _data as T, _again)),
         ],
       );
     }

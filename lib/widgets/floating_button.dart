@@ -42,8 +42,12 @@ class FloatingButton extends StatelessWidget {
   /// (ADR-0127) past the room in it.
   static double sideOf(BuildContext context) => math.max(
     40,
-    MediaQuery.textScalerOf(context).scale(IconSizes.standard) + 12,
+    MediaQuery.textScalerOf(context).scale(IconSizes.standard) + 8,
   );
+
+  /// Where a page's Scaffold puts the round button: Material's place at the foot's end, but in the page's margin
+  /// rather than 16 in from it, so it stays clear of a card's own button (Review on the waiting imports).
+  static const FloatingActionButtonLocation location = _InTheMargin();
 
   @override
   Widget build(BuildContext context) =>
@@ -123,6 +127,26 @@ class FloatingButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [FloatingActionButtonLocation.endFloat] with 4 beside the button's box instead of 16. The box is 48 where the
+/// circle in it is smaller, so the circle itself is 4 to 8 from the screen's edge.
+class _InTheMargin extends FloatingActionButtonLocation {
+  const _InTheMargin();
+
+  static const double _further = kFloatingActionButtonMargin - 4;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
+    final at = FloatingActionButtonLocation.endFloat.getOffset(
+      scaffoldGeometry,
+    );
+    final rtl = scaffoldGeometry.textDirection == TextDirection.rtl;
+    return at.translate(rtl ? -_further : _further, 0);
+  }
+
+  @override
+  String toString() => 'FloatingButton.location';
 }
 
 /// The hero tag a [FloatingButton] carries when it is given none, as [FloatingActionButton]'s own default does.

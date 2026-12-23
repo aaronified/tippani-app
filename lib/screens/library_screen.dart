@@ -835,6 +835,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       // the page runs under its top (ADR-0119), which is one floating surface (ADR-0121): on a board the boards'
       // header, which holds this screen's search; on its own, its bar with the search and the choices under it
       extendBodyBehindAppBar: true,
+      floatingActionButtonLocation: FloatingButton.location,
       floatingActionButton: _selecting
           ? null
           : FloatingButton(

@@ -68,7 +68,7 @@ void main() {
     await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('3 selected'), findsNothing);
-    expect(find.text('Add a quote'), findsOneWidget);
+    expect(find.byTooltip('Add a quote'), findsOneWidget);
   });
 
   testWidgets('recolouring the selected changes only those', (tester) async {

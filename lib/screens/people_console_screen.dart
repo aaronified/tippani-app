@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import '../detail/detail_frame.dart';
 
 import '../theme/danger.dart';
