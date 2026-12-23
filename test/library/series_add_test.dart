@@ -67,7 +67,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Group'));
+    await t.tap(find.byKey(const ValueKey('works-group')));
     await t.pumpAndSettle();
     await t.tap(find.text('Series').last);
     await t.pumpAndSettle();

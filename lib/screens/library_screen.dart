@@ -24,6 +24,7 @@ import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'board_top.dart';
 import 'bulk_bar.dart';
 import 'quote_menu.dart';
+import 'filtered_quotes_screen.dart';
 import 'library_widgets.dart';
 import '../tags/tag_service.dart';
 import 'quote_form_screen.dart';
@@ -81,7 +82,11 @@ class LibraryScreen extends StatefulWidget {
     this.searchTo,
     this.query,
     this.top,
+    this.elsewhere = const {},
   });
+
+  /// The other shelves a search that found nothing here can be taken to, each with what brings it on screen.
+  final Map<LibrarySection, VoidCallback> elsewhere;
 
   /// The box's words, when they are shared with other boards (the Boards tab's one search); null: its own.
   final TextEditingController? query;
@@ -180,6 +185,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// The people and the tags the words name, offered as buttons under the box: one box finds them as well as titles
   /// and lines.
   List<QuoteChip> _people = const [];
+
+  /// The words last searched for, and what they found elsewhere where they found nothing here.
+  String _asked = '';
+  int _quotesElsewhere = 0;
+  Map<LibrarySection, int> _worksElsewhere = const {};
   List<String> _tagHits = const [];
 
   /// The text the reader asked to have searched exactly as typed ("Search instead for"); typing more ends it.
@@ -400,11 +410,33 @@ class _LibraryScreenState extends State<LibraryScreen>
         : want == null || quotes.length < want
         ? quotes.length
         : await countQuotes(shown);
+    // words that found nothing here: what they find on the other shelves and among the quotes, to offer as a way on
+    var quotesElsewhere = 0;
+    final worksElsewhere = <LibrarySection, int>{};
+    final nothing = mode == _Mode.quotes ? quotes.isEmpty : works.isEmpty;
+    if (nothing && byWord.isNotEmpty) {
+      quotesElsewhere = await widget.store.countQuotes(query: byWord);
+      if (widget.elsewhere.isNotEmpty) {
+        for (final w in await widget.store.works(query: byWord)) {
+          final screen =
+              w.kind == WorkKind.film ||
+              w.kind == WorkKind.show ||
+              w.kind == WorkKind.game;
+          final at = screen ? LibrarySection.catalogue : LibrarySection.books;
+          if (widget.elsewhere.containsKey(at)) {
+            worksElsewhere[at] = (worksElsewhere[at] ?? 0) + 1;
+          }
+        }
+      }
+    }
     final named = await LocalSearch(widget.store).lookups(byWord);
     // a newer ask is waiting (a key, a change): what this read is already out of date
     if (!mounted || me != _request || reloadPending) return;
     setState(() {
       _people = named.people;
+      _asked = byWord;
+      _quotesElsewhere = quotesElsewhere;
+      _worksElsewhere = worksElsewhere;
       _tagHits = named.tags;
       _shelf = shelf;
       _total = total;
@@ -1128,11 +1160,9 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _list(BuildContext context) {
     if (!_loaded) return const Center(child: CircularProgressIndicator());
-    final searching =
-        _search.text.trim().isNotEmpty ||
-        _favourites ||
-        _tag != null ||
-        _boardFilter != null;
+    final filtered = _favourites || _tag != null || _boardFilter != null;
+    final words = _search.text.trim();
+    final searching = words.isNotEmpty || filtered;
     final empty = _mode == _Mode.quotes ? _quotes.isEmpty : _works.isEmpty;
     if (empty) {
       return EmptyState(
@@ -1144,7 +1174,9 @@ class _LibraryScreenState extends State<LibraryScreen>
             : widget.section == LibrarySection.catalogue
             ? Ti.movie
             : Ti.book2,
-        title: searching
+        title: words.isNotEmpty
+            ? context.tr('app.library.nothing_matches_q', {'q': words})
+            : filtered
             ? context.tr('app.search.nothing_matches')
             : _mode == _Mode.quotes
             ? context.tr('app.library.no_quotes_yet')
@@ -1155,19 +1187,81 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
                 _ => context.tr('app.library.no_works_yet'),
               },
-        // a filter is offered as a way out only when one is on
+        // where the words were looked for; advice to use fewer only where there is more than one; a filter is offered
+        // as a way out only when one is on
         hint: searching
-            ? context.tr(
-                _favourites || _tag != null || _boardFilter != null
-                    ? 'app.library.try_fewer_words_or_clear_a'
-                    : 'app.library.try_fewer_words',
-              )
+            ? [
+                if (words.isNotEmpty) _searched(context),
+                if (words.contains(RegExp(r'\s')))
+                  context.tr('app.library.try_fewer_words'),
+                if (filtered) context.tr('app.library.clear_a_filter'),
+              ].join(' ')
             : _mode == _Mode.quotes
             ? context.tr('app.library.add_the_first_one_with_the')
             : context.tr('app.library.add_one_with_the_button_below'),
+        actions: words.isEmpty ? const [] : _waysOn(context),
       );
     }
     return _resultList(context);
+  }
+
+  /// Which shelf the box searches, in words.
+  String _searched(BuildContext context) => _mode == _Mode.quotes
+      ? widget.section == LibrarySection.quotes
+            ? context.tr('app.library.searched_quotes')
+            : context.tr('app.library.searched_all_quotes')
+      : switch (widget.section) {
+          LibrarySection.books => context.tr('app.library.searched_books'),
+          LibrarySection.catalogue => context.tr(
+            'app.library.searched_catalogue',
+          ),
+          _ => context.tr('app.library.searched_works'),
+        };
+
+  /// Where else the words are found: the quotes that match, the other shelves; where there is nothing, a way back to
+  /// everything.
+  List<Widget> _waysOn(BuildContext context) {
+    final found = [
+      if (_quotesElsewhere > 0)
+        FilledButton.tonal(
+          key: const ValueKey('search-see-quotes'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => FilteredQuotesScreen(
+                store: widget.store,
+                picker: widget.picker,
+                anthologies: widget.anthologies,
+                title: '“$_asked”',
+                query: _asked,
+              ),
+            ),
+          ),
+          child: Text(
+            trn('app.library.see_quotes', _quotesElsewhere),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      for (final MapEntry(key: at, value: n) in _worksElsewhere.entries)
+        FilledButton.tonal(
+          key: ValueKey('search-see-${at.name}'),
+          onPressed: widget.elsewhere[at],
+          child: Text(
+            at == LibrarySection.catalogue
+                ? trn('app.library.see_titles', n)
+                : trn('app.library.see_books', n),
+            textAlign: TextAlign.center,
+          ),
+        ),
+    ];
+    return [
+      ...found,
+      if (found.isEmpty)
+        OutlinedButton(
+          key: const ValueKey('search-clear'),
+          onPressed: _search.clear,
+          child: Text(context.tr('app.library.clear_the_search')),
+        ),
+    ];
   }
 
   Widget _resultList(BuildContext context) {

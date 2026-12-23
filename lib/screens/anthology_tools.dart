@@ -11,6 +11,7 @@ import 'library_widgets.dart' show EmptyState;
 import 'prefs_widgets.dart' show Choice, ChoiceTile;
 import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -1053,9 +1054,7 @@ class _FillScreenState extends State<FillScreen> {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
+              ChipWrap(
                 children: [
                   for (final s in FillSource.values)
                     ChoiceChip(

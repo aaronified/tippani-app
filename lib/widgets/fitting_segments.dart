@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'chip_wrap.dart';
+
 /// One choice of a few, drawn as a segmented button where every label fits its segment whole, and as a row of chips
 /// that wraps where one would not: a segment narrower than its word breaks it mid-word ("Sho / w", "Gam / e"), which
 /// at large text on a phone is every segment.
@@ -49,9 +51,7 @@ class FittingSegments<T> extends StatelessWidget {
             onSelectionChanged: (s) => onChanged(s.single),
           );
         }
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        return ChipWrap(
           children: [
             for (final v in values)
               ChoiceChip(

@@ -247,7 +247,7 @@ void main() {
           const Duration(milliseconds: 300),
         ); // the box searches once the reader pauses
         await tester.pumpAndSettle();
-        expect(find.text('Nothing matches.'), findsOneWidget);
+        expect(find.text('Nothing matches “gamma”.'), findsOneWidget);
         await tester.tap(find.byTooltip('Clear'));
         await tester.pumpAndSettle();
         expect(find.text('alpha words'), findsOneWidget);

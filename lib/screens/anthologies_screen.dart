@@ -316,8 +316,17 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
           )
         : EmptyState(
             icon: Ti.searchOff,
-            title: context.tr('app.search.nothing_matches'),
-            hint: context.tr('app.library.try_fewer_words'),
+            title: context.tr('app.library.nothing_matches_q', {
+              'q': widget.query?.text.trim() ?? '',
+            }),
+            hint: context.tr('app.library.searched_anthologies'),
+            actions: [
+              OutlinedButton(
+                key: const ValueKey('search-clear'),
+                onPressed: widget.query?.clear,
+                child: Text(context.tr('app.library.clear_the_search')),
+              ),
+            ],
             foot: PageFoot.of(context, withButton: true),
           );
   }

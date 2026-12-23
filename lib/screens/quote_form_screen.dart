@@ -23,6 +23,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../widgets/field_pair.dart';
 import '../text/text_direction.dart';
+import '../widgets/chip_wrap.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -758,8 +759,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               options: () => _knownTags,
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
+            ChipWrap(
               children: [
                 for (final c in quoteColors)
                   if (c == _color || !PrefsEffects.current.colourHidden(c))

@@ -16,6 +16,7 @@ import 'person_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
+import '../widgets/chip_wrap.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -430,9 +431,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: ChipWrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final c in cast) _castChip(context, c),
@@ -520,9 +519,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
           ],
           if (widget.showOverview && d.genres.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            ChipWrap(
               children: [for (final g in d.genres) Chip(label: Text(g))],
             ),
           ],

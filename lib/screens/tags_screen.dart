@@ -21,6 +21,7 @@ import 'background_queue.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/chip_wrap.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -315,8 +316,7 @@ class _TagsScreenState extends State<TagsScreen> {
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
+                ChipWrap(
                   children: [
                     for (final s in tagStyles)
                       ChoiceChip(

@@ -14,6 +14,7 @@ import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/chip_wrap.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -125,9 +126,7 @@ class ReadingScreen extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: ChipWrap(
                 children: [
                   for (final (token, label) in [
                     ('comma', context.tr('app.prefs.commas')),
@@ -523,8 +522,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                     style: settingTitleStyle(context),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
+                  ChipWrap(
                     children: [
                       for (final (m, label) in [
                         ('books', context.tr('nav.tab.library.label')),

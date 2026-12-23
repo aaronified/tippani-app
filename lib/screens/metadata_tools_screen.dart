@@ -13,6 +13,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/chip_wrap.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -784,8 +785,8 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (d.alts.length > 1)
-                            Wrap(
-                              spacing: 6,
+                            ChipWrap(
+                              compact: true,
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
                                   ChoiceChip(

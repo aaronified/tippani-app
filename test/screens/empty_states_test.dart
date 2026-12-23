@@ -100,8 +100,22 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).first, 'zzzzqqq');
       await t.pumpAndSettle();
-      expect(find.text('Try fewer words.'), findsOneWidget);
-      expect(find.textContaining('clear a filter'), findsNothing);
+      // the search is named, and the shelf it looked on; one word cannot be made fewer
+      expect(find.text('Nothing matches “zzzzqqq”.'), findsOneWidget);
+      expect(find.text('Searched your books only.'), findsOneWidget);
+      expect(find.textContaining('fewer words'), findsNothing);
+      expect(find.textContaining('lear a filter'), findsNothing);
+      // nothing anywhere: the way on is back to everything
+      await t.tap(find.text('Clear the search'));
+      await t.pumpAndSettle();
+      expect(find.text('Walden'), findsOneWidget);
+      await t.enterText(find.byType(TextField).first, 'zzzz qqqq');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Searched your books only. Try fewer words.'),
+        findsOneWidget,
+      );
     },
   );
 }

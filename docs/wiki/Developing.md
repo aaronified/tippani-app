@@ -339,7 +339,8 @@ popups). A `Material` takes `Elevation.of(context, lift)` and `Elevation.shadowO
 `Elevation.boxShadowsOf`. A row that scrolls sideways is an `EdgeFadeRow` (or a lazy list inside an `EdgeFade`), from
 `lib/widgets/edge_fade_row.dart`, which fades measured, side-aware and 26 px wide as the server's `useEdgeScroll` does; give it
 `padding: Elevation.room` when its children are raised pills shorter than a chip. `test/widgets/edge_fade_rule_test.dart` fails on a bare
-sideways scroller.
+sideways scroller. Chips that wrap onto rows are a `ChipWrap` (`lib/widgets/chip_wrap.dart`), not a `Wrap`: a chip keeps air round its pill
+for the finger, and a plain `Wrap` stands the rows 16 or more apart where the chips in a row are 8 apart.
 
 **The top of a page floats, as one surface** (ADR-0119, after Lexodle's; ADR-0121). The bar has no background: `ShellAppBar` puts its back
 button, its title, its actions and its tab row in one `TopBarUnit` in the tab bar's dress, and casts `TopEdgeShadow` (`Elevation.topEdge`)

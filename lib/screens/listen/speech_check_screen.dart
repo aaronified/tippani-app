@@ -9,6 +9,7 @@ import '../../theme/material_surface.dart';
 import '../../theme/tabler.dart';
 import 'listen_format.dart';
 import '../../api/server_standing.dart';
+import '../../widgets/chip_wrap.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -476,9 +477,8 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
                       ),
                     ),
                     if (o.installed)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                      ChipWrap(
+                        compact: true,
                         children: [
                           if (o.features.wordTimes)
                             Chip(

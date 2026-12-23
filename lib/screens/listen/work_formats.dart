@@ -210,7 +210,7 @@ List<_Format> _formatsOf(
       Ti.quote,
       quotesOnly
           ? context.tr('app.library.form_quotes_only_n', {'n': quotes})
-          : context.tr('app.library.form_quotes_n', {'n': quotes}),
+          : countWords('quote', quotes),
       context.tr('app.work.fmt_offline'),
       true,
       count: quotes,

@@ -42,7 +42,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, quotes: 2);
-    final tile = find.byTooltip('Quotes 2 · Offline');
+    final tile = find.byTooltip('2 quotes · Offline');
     final tick = find.descendant(of: tile, matching: find.byIcon(Ti.check));
     final badge = find.ancestor(of: tick, matching: find.byType(Container));
     final ring = tester.getSize(badge.first);
@@ -53,11 +53,11 @@ void main() {
     expect(ring.width, ring.height);
     await tester.tap(tile);
     await tester.pumpAndSettle();
-    expect(find.text('Quotes 2 · Offline'), findsOneWidget);
+    expect(find.text('2 quotes · Offline'), findsOneWidget);
   });
 
   testWidgets('a work with quotes counts them on its tile', (tester) async {
     await open(tester, quotes: 2);
-    expect(find.byTooltip('Quotes 2 · Offline'), findsOneWidget);
+    expect(find.byTooltip('2 quotes · Offline'), findsOneWidget);
   });
 }

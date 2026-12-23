@@ -141,6 +141,12 @@ class _BoardsTabState extends State<BoardsTab> {
       searchTo: k == BoardKind.library ? widget.searchTo : null,
       query: _query,
       top: _slots[k],
+      // a search that finds nothing here can be taken to another shelf, with the words still in the box
+      elsewhere: {
+        for (final o in widget.boards)
+          if (o != k && (o == BoardKind.library || o == BoardKind.catalogue))
+            o.section!: () => widget.goTo.value = o,
+      },
     ),
   };
 
