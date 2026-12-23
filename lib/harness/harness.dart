@@ -50,6 +50,7 @@ import '../sources/sources_service.dart';
 import '../people/people_service.dart';
 import '../quiz/quiz.dart';
 import '../share/share_people.dart';
+import '../share/share_seen.dart';
 import '../anthologies/anthologies.dart';
 import '../anthologies/offline_anthologies.dart';
 import '../boards/board_service.dart';
@@ -174,6 +175,7 @@ class Harness {
     this.anthologies,
     this.tools,
     this.tags,
+    this.tellShared,
     this.lookup,
     this.boards,
     this.tour,
@@ -319,6 +321,9 @@ class Harness {
 
   /// The server's tags (their colours and styles) for the Tags page. Null in a test about something else.
   final TagService? tags;
+
+  /// Tells the server a quote was shared, so it counts as seen. Null in a test about something else.
+  final TellShared? tellShared;
 
   /// Finds a work's details through the paired server. Null in a test that is about something else.
   final WorkLookup? lookup;
@@ -635,6 +640,7 @@ class Harness {
       anthologies: anthologies,
       tools: PairedServerTools(controller, writes: writes),
       tags: PairedTagService(controller, writes: writes),
+      tellShared: tellSharedThrough(writes),
       lookup: PairedWorkLookup(controller),
       boards: library == null ? null : ServerBoards(controller, library),
     );

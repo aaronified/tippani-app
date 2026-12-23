@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Sharing a quote counts as seeing it: a quote you share, copy or save from the Share screen is now noted on your server, as it is on the web, so "Wait longer for quotes you see" applies to it; with no server it is noted when the server answers again.
 - Statistics reads well at large text and in Bengali: what stands beside a section's heading moves under it instead of squeezing the heading to a letter a line, Memory and Highlights tiles share the card two to a row and widen for a long word, the timeline bars no longer run off the bottom, and colour names, counts and years are never broken in two.
 - Confirm each answer now works: with the switch off, which is how every account starts, tapping an answer in the quiz answers it, with no Submit to press; turn it on in Settings, Daily review, to choose first and then press Submit. Fill in the blank and flip cards work as before.
 - Quiz answers are cards in dark themes too: every answer not yet marked has an edge of its own.

@@ -44,6 +44,7 @@ import 'tools/cover_search.dart';
 import 'people/people_service.dart';
 import 'tags/tag_service.dart';
 import 'share/share_people.dart';
+import 'share/share_seen.dart';
 import 'theme/app_theme.dart';
 import 'theme/material_surface.dart';
 import 'theme/materials.dart';
@@ -225,7 +226,12 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                       .koreader,
                                                                   opener: harness
                                                                       .koreaderOpener,
-                                                                  child: child!,
+                                                                  child: ShareSeenScope(
+                                                                    tell: harness
+                                                                        .tellShared,
+                                                                    child:
+                                                                        child!,
+                                                                  ),
                                                                 ),
                                                               ),
                                                             ),

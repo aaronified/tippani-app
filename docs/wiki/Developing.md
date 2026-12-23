@@ -161,6 +161,10 @@ text, regenerated on every change.
 - **One sender.** `Sharer` has `text`, `image` and `file`; `SheetSharer` is the only code that calls `SharePlus`, and a test puts
   `FakeSharer` (`test/support/fake_sharer.dart`) in a `ShareScope` above the screen. No screen takes a `share:` function.
 - **The logs are not a share of a quote, a work or an anthology** and keep their own sheet call (`harness/log_screen.dart`).
+- **A quote shared is a quote seen.** As the web dialog does, the screen sends `POST /review/seen` (`book`, `screen` or `utterance`, and the
+  server's id) once each time it is opened, after the first share, copy or save that went: a sheet closed without choosing, a save backed out
+  of and a failed copy do not count, nor do several quotes, an anthology, a quote not yet on the server, or the copy button on a quote.
+  `ShareSeenScope` (`lib/share/share_seen.dart`) carries it from the harness; with no server it waits in `OfflineWrites`.
 
 ## Reading aloud
 
