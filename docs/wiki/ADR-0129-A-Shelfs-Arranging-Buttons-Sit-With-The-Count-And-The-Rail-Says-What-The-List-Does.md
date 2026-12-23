@@ -11,7 +11,8 @@
 1. **Two rows of pills, 40 dp each:** the lenses (one line; what a lens means is its tooltip) and the filter dock.
 2. **Sort, group, stack and covers are icon buttons at the end of the count's line.** The choice made is in each menu, and in the button's
    tooltip. The group button is filled while the shelf is grouped, as the stack button is while it piles. The filter chips and Clear all
-   are under the count, only while a filter is on.
+   are under the count, only while a filter is on. Where the count and the buttons do not fit on one line (large text on a small phone),
+   the buttons take a line of their own.
 3. **A name files by its first letter or digit**, with a Latin letter's accent taken off (`lib/library/filing.dart`). The sort by title or
    maker and the rail use the same function, so a title in quotes is listed where the rail says it is.
 4. **# stands where its titles are:** at the head for digits and marks, which sort before A, and at the foot for other scripts, which sort

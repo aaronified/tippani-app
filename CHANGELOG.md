@@ -15,6 +15,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A search that finds nothing says where it looked: it names your words and the shelf searched, and offers the quotes that match, the other shelf, or clearing the search.
 - Cards count quotes as you would say it: "1 quote" and "12 quotes", not "Quotes 1".
 - Chips wrap evenly: rows of chips are now as far apart as the chips in a row.
+- Filter counts stay in their circles: at large text the number on Filters and File type no longer drops out below its disc.
 - Checks says location like the web app: the button on a book's proposed place reads Use this location.
 - Long top tags break where you would split them: on Statistics a long one-word tag now breaks at / . - _ @ and #.
 - The mini player holds its buttons at large text: the jump and play buttons grow with their glyphs and never overlap, and move to a line of their own where the title would be squeezed.

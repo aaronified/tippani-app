@@ -250,6 +250,90 @@ void main() {
     });
   }
 
+  for (final (size, scale) in [
+    (const Size(360, 640), 1.0),
+    (const Size(360, 640), 1.5),
+    (const Size(360, 640), 2.0),
+    (const Size(412, 860), 1.5),
+    (const Size(412, 860), 2.0),
+  ]) {
+    testWidgets('the arranging buttons stand apart at $scale text, '
+        '${size.width} wide', (tester) async {
+      await open(tester, _shelfOf, size: size, text: scale);
+
+      void look(String when) {
+        final buttons = [
+          for (final k in [
+            'works-sort',
+            'works-group',
+            'works-stack',
+            'works-view',
+          ])
+            pill(tester, key(k)),
+        ];
+        for (var i = 1; i < buttons.length; i++) {
+          expect(
+            buttons[i].left - buttons[i - 1].right,
+            greaterThanOrEqualTo(4),
+            reason: '$when: $i',
+          );
+        }
+        expect(buttons.last.right, lessThanOrEqualTo(size.width), reason: when);
+        final count = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: key('works-count'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          count.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(count.size.width + 0.01),
+          reason: '$when: a word of the count is broken',
+        );
+        final said = tester.getRect(key('works-count'));
+        for (final b in buttons) {
+          expect(b.overlaps(said), isFalse, reason: when);
+        }
+        expect(tester.takeException(), isNull, reason: when);
+      }
+
+      look('every book');
+      await tester.tap(key('works-lens-readingNow'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' of '), findsOneWidget);
+      look('filtered');
+    });
+  }
+
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets('the number on a filter button is inside its disc at $scale '
+        'text', (tester) async {
+      await open(tester, _shelfOf, size: const Size(412, 860), text: scale);
+      await tester.tap(key('works-lens-readingNow'));
+      await tester.pumpAndSettle();
+      final badges = key('dock-badge');
+      expect(badges, findsWidgets);
+      for (var i = 0; i < badges.evaluate().length; i++) {
+        final disc = tester.getRect(badges.at(i));
+        final digits = find.descendant(
+          of: badges.at(i),
+          matching: find.byType(RichText),
+        );
+        final number = tester.renderObject<RenderParagraph>(digits);
+        // the height the number needs, which a shorter disc would squash it out of
+        expect(
+          number.getMaxIntrinsicHeight(double.infinity),
+          lessThanOrEqualTo(disc.height),
+        );
+        final drawn = tester.getRect(digits);
+        expect(drawn.top, greaterThanOrEqualTo(disc.top));
+        expect(drawn.bottom, lessThanOrEqualTo(disc.bottom));
+        expect((drawn.center.dy - disc.center.dy).abs(), lessThan(1));
+        expect(disc.width, greaterThanOrEqualTo(disc.height - 0.01));
+      }
+    });
+  }
+
   testWidgets('wrapped chips are as far apart down as across', (tester) async {
     tester.view.physicalSize = const Size(360, 1600);
     tester.view.devicePixelRatio = 1;

@@ -341,28 +341,49 @@ class _DockButton extends StatelessWidget {
                     ),
                   ),
                   if (on)
-                    Container(
-                      key: const ValueKey('dock-badge'),
-                      constraints: const BoxConstraints(minWidth: 18),
-                      height: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$count',
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onPrimary),
-                      ),
-                    )
+                    _CountBadge(count)
                   else if (icon == null)
                     const Icon(Ti.chevronDown, size: IconSizes.inline),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many choices a filter's button holds, in a disc that is as tall as the number at the reader's text size.
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall;
+    final side = math.max(
+      18.0,
+      MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 11) *
+              (style?.height ?? 16 / 11) +
+          2,
+    );
+    return Container(
+      key: const ValueKey('dock-badge'),
+      constraints: BoxConstraints(minWidth: side, minHeight: side),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: ShapeDecoration(
+        color: theme.colorScheme.primary,
+        shape: const StadiumBorder(),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          '$count',
+          style: style?.copyWith(color: theme.colorScheme.onPrimary),
         ),
       ),
     );
@@ -465,10 +486,16 @@ class WorkFilterStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
+        // the buttons take a line of their own where the count would be squeezed beside them
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
                 filters.isEmpty && shown == total
                     ? noun.count(shown)
                     : noun.ofTotal(shown, total),
@@ -477,9 +504,9 @@ class WorkFilterStrip extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ),
-            ?trailing,
-          ],
+              ?trailing,
+            ],
+          ),
         ),
         if (!filters.isEmpty)
           ChipWrap(

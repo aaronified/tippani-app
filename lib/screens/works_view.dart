@@ -773,6 +773,8 @@ class _WorksViewState extends State<WorksView> {
     );
     final arrange = Row(
       mainAxisSize: MainAxisSize.min,
+      // large text grows a button to its whole box, and two would touch
+      spacing: 4,
       children: [
         _menu<WorkSort>(
           key: const ValueKey('works-sort'),
