@@ -49,6 +49,7 @@ void main() {
       find.widgetWithText(TextField, 'The words'),
       'I went to the woods.',
     );
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Choose the work this line is from.'), findsOneWidget);
