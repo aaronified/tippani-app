@@ -328,14 +328,16 @@ class _InlineTextState extends State<InlineText> {
     }
   }
 
-  /// A long note, description or About is read a few lines at a time on a page that has more below it: past
+  /// A long quote, note, description or About is read a few lines at a time on a page that has more below it: past
   /// [_foldedLines] lines it folds, with Show more, so what follows the field is not pushed out of reach.
   Widget _fold(
     BuildContext context,
     TextStyle style,
     Widget Function(int? maxLines) view,
   ) {
-    if (!widget.multiline || !widget.stacked || widget.value.trim().isEmpty) {
+    if (!widget.multiline ||
+        !(widget.stacked || widget.quoted) ||
+        widget.value.trim().isEmpty) {
       return view(null);
     }
     return LayoutBuilder(

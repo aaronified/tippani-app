@@ -19,6 +19,31 @@ import '../widgets/chip_wrap.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
+/// The line heights and lengths offered, tight to loose and narrow to wide; 0 is the app's own and the full width.
+const _leadings = [0, 130, 145, 155, 170, 190];
+const _measures = [45, 55, 66, 80, 0];
+
+/// The offered step closest to [value], for one the account holds that is not among them.
+int _nearest(List<int> steps, int value) =>
+    steps.reduce((a, b) => (a - value).abs() <= (b - value).abs() ? a : b);
+
+String _leadingWords(BuildContext context, int v) => context.tr(switch (v) {
+  130 => 'settings.appearance.quote-leading.tight',
+  145 => 'settings.appearance.quote-leading.snug',
+  155 => 'settings.appearance.quote-leading.normal',
+  170 => 'settings.appearance.quote-leading.relaxed',
+  190 => 'settings.appearance.quote-leading.loose',
+  _ => 'app.prefs.the_app_s_own',
+});
+
+String _measureWords(BuildContext context, int v) => context.tr(switch (v) {
+  45 => 'app.prefs.length_narrow',
+  55 => 'app.prefs.length_medium',
+  66 => 'app.prefs.length_wide',
+  80 => 'app.prefs.length_wider',
+  _ => 'app.prefs.the_full_width',
+});
+
 /// Text size, how quotes are set, and how credits are split into names.
 class ReadingScreen extends StatelessWidget {
   const ReadingScreen({super.key});
@@ -31,25 +56,6 @@ class ReadingScreen extends StatelessWidget {
     return PrefPage(
       title: context.tr('app.prefs.text_and_quotes'),
       children: [
-        // what the choices below do, as they are chosen
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SurfaceCard(
-            color: theme.colorScheme.surfaceContainerHigh,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: quoteMeasure(
-                context,
-                17,
-                Text(
-                  context.tr('app.prefs.the_only_thing_that_makes_life'),
-                  key: const ValueKey('reading-sample'),
-                  style: quoteStyle(context, size: 17),
-                ),
-              ),
-            ),
-          ),
-        ),
         PrefGroup(
           title: context.tr('app.prefs.size'),
           children: [
@@ -69,54 +75,43 @@ class ReadingScreen extends StatelessWidget {
             ),
           ],
         ),
+        // what the choices above and below do, as they are chosen: between the two, so it is in sight from either
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SurfaceCard(
+            color: theme.colorScheme.surfaceContainerHigh,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: quoteMeasure(
+                context,
+                17,
+                Text(
+                  context.tr('app.prefs.the_only_thing_that_makes_life'),
+                  key: const ValueKey('reading-sample'),
+                  style: quoteStyle(context, size: 17),
+                ),
+              ),
+            ),
+          ),
+        ),
         PrefGroup(
           title: context.tr('app.prefs.setting_a_quote'),
           children: [
-            ChoiceTile<int>(
+            // sliders in words, as the sizes are sliders: nothing opens over the sample while one is chosen
+            StepTile(
               title: context.tr('app.prefs.line_height'),
               icon: Ti.lineHeight,
-              value: p.quoteLeading,
-              choices: [
-                Choice(0, context.tr('app.prefs.the_app_s_own')),
-                const Choice(130, '130%'),
-                const Choice(145, '145%'),
-                const Choice(155, '155%'),
-                const Choice(170, '170%'),
-                const Choice(190, '190%'),
-              ],
+              steps: _leadings,
+              value: _nearest(_leadings, p.quoteLeading),
+              words: (v) => _leadingWords(context, v),
               onChanged: (v) => savePrefs(context, {'quoteLeading': v}),
             ),
-            ChoiceTile<int>(
+            StepTile(
               title: context.tr('app.prefs.line_length'),
               icon: Ti.viewportWide,
-              value: p.quoteMeasure,
-              choices: [
-                Choice(0, context.tr('app.prefs.the_full_width')),
-                Choice(
-                  45,
-                  context.tr('metadata.prune.confirm.characters.other', {
-                    'n': 45,
-                  }),
-                ),
-                Choice(
-                  55,
-                  context.tr('metadata.prune.confirm.characters.other', {
-                    'n': 55,
-                  }),
-                ),
-                Choice(
-                  66,
-                  context.tr('metadata.prune.confirm.characters.other', {
-                    'n': 66,
-                  }),
-                ),
-                Choice(
-                  80,
-                  context.tr('metadata.prune.confirm.characters.other', {
-                    'n': 80,
-                  }),
-                ),
-              ],
+              steps: _measures,
+              value: _nearest(_measures, p.quoteMeasure),
+              words: (v) => _measureWords(context, v),
               onChanged: (v) => savePrefs(context, {'quoteMeasure': v}),
             ),
           ],

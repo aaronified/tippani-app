@@ -101,6 +101,7 @@ class PersonChip extends StatelessWidget {
     required this.onTap,
     this.dense = false,
     this.whole = false,
+    this.what,
   });
 
   final QuoteChip chip;
@@ -111,16 +112,22 @@ class PersonChip extends StatelessWidget {
   /// own page, F-056). A row of chips that scrolls sideways under a card keeps one line and an honest ellipsis.
   final bool whole;
 
+  /// What a screen reader calls this person, where the page names the field itself (a quote's "Speaker"); else the
+  /// chip's own kind says it.
+  final String? what;
+
   String get _initial {
     final t = chip.name.trim();
     return t.isEmpty ? '?' : t.characters.first.toUpperCase();
   }
 
-  String get _what => switch (chip.kind) {
-    ChipKind.author => tx('common.field.author.label'),
-    ChipKind.character => tx('common.field.character.label'),
-    ChipKind.speaker => tx('app.search.said_by'),
-  };
+  String get _what =>
+      what ??
+      switch (chip.kind) {
+        ChipKind.author => tx('common.field.author.label'),
+        ChipKind.character => tx('common.field.character.label'),
+        ChipKind.speaker => tx('app.search.said_by'),
+      };
 
   @override
   Widget build(BuildContext context) {
