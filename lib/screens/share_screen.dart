@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -12,8 +13,10 @@ import '../library/models.dart';
 import '../settings/preference_scope.dart';
 import '../library/quote_text.dart' show workShareText;
 import '../library/share_format.dart';
+import '../sync/fingerprint.dart' show realmOfQuote;
 import '../share/share_people.dart';
 import '../share/share_picture.dart';
+import '../share/share_seen.dart';
 import '../share/share_subject.dart';
 import '../share/sharer.dart';
 import 'quote_card.dart' show captureCard;
@@ -126,6 +129,8 @@ class _ShareScreenState extends State<ShareScreen> {
   bool _characters = false;
   SharePeople _people = SharePeople.none;
   bool _asked = false;
+  TellShared? _tellShared;
+  bool _told = false;
   late final _text = TextEditingController(text: _build());
   bool _busy = false;
   // the picture's height in the file, known once it has been laid out (its width is fixed)
@@ -149,6 +154,7 @@ class _ShareScreenState extends State<ShareScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tellShared = ShareSeenScope.of(context);
     if (_asked) return;
     _asked = true;
     final source = PeopleScope.of(context);
@@ -321,10 +327,24 @@ class _ShareScreenState extends State<ShareScreen> {
 
   String get _fileName => '${_subject.fileStem}.png';
 
+  /// A quote shared is a quote seen, as in the web's share dialog: told once each time this screen is opened, on the
+  /// first share, copy or save that went. Only for one quote the server has: several quotes and an anthology say
+  /// nothing, and a quote not yet sent has no schedule there to lengthen.
+  void _wentOut() {
+    final tell = _tellShared;
+    final quote = _quote;
+    final id = quote?.serverId;
+    if (_told || tell == null || quote == null || id == null) return;
+    // without its work, a work's quote would be named in the standalone quotes' table
+    if (quote.workId != null && _work == null) return;
+    _told = true;
+    unawaited(tell(entryKindOf(realmOfQuote(_work)), id));
+  }
+
   Future<void> _shareText() async {
     final sender = ShareScope.of(context);
     try {
-      await sender.text(_text.text, _subject.title);
+      if (await sender.text(_text.text, _subject.title)) _wentOut();
     } on Object {
       if (mounted) _say(context.tr('app.share.the_quote_could_not_be_shared'));
     }
@@ -333,6 +353,7 @@ class _ShareScreenState extends State<ShareScreen> {
   Future<void> _copy() async {
     try {
       await widget.copy(_text.text);
+      _wentOut();
       if (mounted) _say(context.tr('app.share.copied'));
     } on Object {
       if (mounted) _say(context.tr('app.share.the_quote_could_not_be_copied'));
@@ -348,6 +369,7 @@ class _ShareScreenState extends State<ShareScreen> {
         name,
         Uint8List.fromList(utf8.encode(_text.text)),
       );
+      if (saved) _wentOut();
       if (mounted) {
         _say(
           saved
@@ -407,11 +429,12 @@ class _ShareScreenState extends State<ShareScreen> {
     try {
       final png = await _picture();
       if (png == null) return;
-      await sender.image(
+      final went = await sender.image(
         png,
         _fileName,
         buildShareText(quote, _work, _on, ShareFormat.plain),
       );
+      if (went) _wentOut();
     } on Object {
       if (mounted) {
         _say(context.tr('app.share.the_picture_could_not_be_shared'));
@@ -428,6 +451,7 @@ class _ShareScreenState extends State<ShareScreen> {
       final png = await _picture();
       if (png == null) return;
       final ok = await widget.copyImage(png, _fileName);
+      if (ok) _wentOut();
       if (mounted) {
         _say(
           ok
@@ -451,6 +475,7 @@ class _ShareScreenState extends State<ShareScreen> {
       final png = await _picture();
       if (png == null) return;
       final saved = await widget.picker.save(_fileName, png);
+      if (saved) _wentOut();
       if (mounted) {
         _say(
           saved
