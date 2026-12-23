@@ -119,10 +119,7 @@ Future<void> quotePage(
 Future<void> boardsPage(Rig r, int page) async {
   await r.tab('Boards');
   for (var i = 0; i < page; i++) {
-    final arrow = find.descendant(
-      of: find.byType(BoardsTab),
-      matching: find.byIcon(Ti.chevronRight),
-    );
+    final arrow = find.byKey(const ValueKey('board-next'));
     if (arrow.evaluate().isEmpty) return r.note('no next-page arrow on Boards');
     await r.t.tap(arrow.first, warnIfMissed: false);
     await r.settle();
