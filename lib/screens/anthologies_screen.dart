@@ -479,6 +479,9 @@ enum _Menu {
 }
 
 class _AnthologyScreenState extends State<AnthologyScreen> {
+  /// Whether the bar had to cut the anthology's name short.
+  bool _nameCut = false;
+
   AnthologyDetail? _detail;
   String? _problem;
 
@@ -973,16 +976,32 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
   Widget _front(BuildContext context, AnthologyDetail d) {
     final theme = Theme.of(context);
     final a = d.anthology;
+    // the pictures' corners are the passage cards'
+    final card = theme.cardTheme.shape;
+    final corners = card is RoundedRectangleBorder
+        ? card.borderRadius
+        : BorderRadius.circular(20);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: AnthologyPoster(name: a.posterPath, title: a.title),
+        // The bar names the anthology, so there is no block to say it again: only a picture the reader gave, or, for
+        // a name the bar cuts short, the name in full.
+        if (a.posterPath.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: ClipRRect(
+              borderRadius: corners,
+              child: AnthologyPoster(name: a.posterPath, title: a.title),
+            ),
+          )
+        else if (_nameCut)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text(
+              anthologyName(context, a.title),
+              style: theme.textTheme.titleLarge,
+            ),
           ),
-        ),
         if (a.description.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -993,7 +1012,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: corners,
                 child: AnthologyCover(
                   name: a.coverPath,
                   width: 180,
@@ -1054,6 +1073,9 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
               ? context.tr('common.field.anthology.label')
               : anthologyName(context, d.anthology.title),
         ),
+        onTitleCut: (cut) {
+          if (mounted && cut != _nameCut) setState(() => _nameCut = cut);
+        },
         actions: [
           if (d != null) ...[
             IconButton(

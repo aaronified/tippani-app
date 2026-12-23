@@ -47,7 +47,7 @@ void main() {
     );
   });
 
-  testWidgets('an empty board says so and how to put a quote on it', (t) async {
+  testWidgets('an empty board says so and offers to add a quote', (t) async {
     final lib = MemoryLibrary();
     final board = await lib.adoptBoard('Favourites', 'yellow', 1, 'h', {
       'id': 1,
@@ -62,11 +62,8 @@ void main() {
       'text_order': '',
     });
     await show(t, BoardScreen(store: lib, boardId: board.id));
-    expectEmptyState(
-      t,
-      'No quotes on this board yet.',
-      hint: 'File a standalone quote on it from the quote form.',
-    );
+    expectEmptyState(t, 'No quotes on this board yet.');
+    expect(find.widgetWithText(FilledButton, 'Add a quote'), findsOneWidget);
   });
 
   testWidgets(

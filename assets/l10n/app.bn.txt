@@ -361,7 +361,6 @@ app.board.hidden = লুকানো
 app.board.newest_first = নতুন আগে
 app.board.no_groups = ভাগ ছাড়া
 app.board.no_quotes_on_this_board_yet = এই বোর্ডে এখনও কোনও উক্তি নেই।
-app.board.file_a_standalone_quote_on_it = উক্তির ফর্ম থেকে একটা একক উক্তি এতে রাখুন।
 app.board.nobody_named = কারও নাম নেই
 app.board.oldest_first = পুরনো আগে
 app.board.this_board_is_gone = এই বোর্ডটা আর নেই।

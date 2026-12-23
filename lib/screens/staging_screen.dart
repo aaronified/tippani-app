@@ -21,6 +21,7 @@ import '../widgets/edge_fade_row.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => 'book',
@@ -1183,15 +1184,14 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
-      ChipWrap(
+      Wrap(
         children: [
           for (final c in quoteColors)
-            ChoiceChip(
-              label: const SizedBox(width: 4),
-              avatar: CircleAvatar(radius: 9, backgroundColor: quoteColour(c)),
-              tooltip: c,
+            ColourSwatch(
+              colour: quoteColour(c),
+              label: c,
               selected: _color == c,
-              onSelected: (_) => setState(() => _color = c),
+              onTap: () => setState(() => _color = c),
             ),
         ],
       ),

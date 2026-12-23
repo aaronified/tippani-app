@@ -20,8 +20,11 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/check_item.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
+import '../widgets/tag_mark.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -282,31 +285,13 @@ class _TagsScreenState extends State<TagsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 10,
                   children: [
                     for (final c in quoteColors)
-                      Semantics(
-                        button: true,
-                        selected: c == colour,
+                      ColourSwatch(
+                        colour: quoteColour(c),
                         label: c,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => setSheet(() => colour = c),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: quoteColour(c),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                width: c == colour ? 3 : 1,
-                                color: c == colour
-                                    ? Theme.of(context).colorScheme.onSurface
-                                    : Theme.of(context).colorScheme.outline,
-                              ),
-                            ),
-                          ),
-                        ),
+                        selected: c == colour,
+                        onTap: () => setSheet(() => colour = c),
                       ),
                   ],
                 ),
@@ -539,15 +524,16 @@ class _TagsScreenState extends State<TagsScreen> {
             PopupMenuButton<_Sort>(
               tooltip: context.tr('common.filters.sort.aria'),
               icon: const Icon(Ti.arrowsSort),
-              initialValue: _sort,
               onSelected: (s) => setState(() => _sort = s),
               itemBuilder: (_) => [
-                PopupMenuItem(
+                CheckItem(
                   value: _Sort.name,
+                  checked: _sort == _Sort.name,
                   child: Text(context.tr('app.tags.by_name')),
                 ),
-                PopupMenuItem(
+                CheckItem(
                   value: _Sort.used,
+                  checked: _sort == _Sort.used,
                   child: Text(context.tr('app.tags.most_used')),
                 ),
               ],
@@ -624,21 +610,9 @@ class _TagsScreenState extends State<TagsScreen> {
         child: ListTile(
           leading: selecting
               ? Checkbox(value: on, onChanged: (_) => _toggle(r))
-              : Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: colour,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+              : TagMark(colour: colour, style: r.server?.style ?? ''),
           title: BreakableText(context.tr('app.search.name', {'name': r.name})),
-          subtitle: Text(
-            [
-              _count(r.count),
-              if (r.server != null) r.server!.style,
-            ].join(' · '),
-          ),
+          subtitle: Text(_count(r.count)),
           onTap: selecting ? () => _toggle(r) : () => _open(r),
           onLongPress: () => _toggle(r),
           trailing: selecting

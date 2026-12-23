@@ -630,10 +630,14 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.bottom,
     this.leading,
     this.titleSpacing,
+    this.onTitleCut,
   });
 
   final Widget? title;
   final List<Widget>? actions;
+
+  /// See [BarTitle.onCut].
+  final ValueChanged<bool>? onTitleCut;
 
   /// Under the title, inside the same surface: a [TabBar], or a search and tabs. It draws no surface of its own.
   final PreferredSizeWidget? bottom;
@@ -664,6 +668,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
                 title: title,
                 actions: actions,
                 titleSpacing: titleSpacing,
+                onTitleCut: onTitleCut,
               ),
               // as tall as it says it is, as an AppBar holds its bottom
               if (b != null) SizedBox(height: b.preferredSize.height, child: b),
@@ -707,12 +712,14 @@ class ShellBarRow extends StatelessWidget {
     this.title,
     this.actions,
     this.titleSpacing,
+    this.onTitleCut,
   });
 
   final Widget? leading;
   final Widget? title;
   final List<Widget>? actions;
   final double? titleSpacing;
+  final ValueChanged<bool>? onTitleCut;
 
   @override
   Widget build(BuildContext context) {
@@ -760,7 +767,11 @@ class ShellBarRow extends StatelessWidget {
                             widthFactor: 1,
                             alignment: AlignmentDirectional.centerStart,
                             child: t is Text && t.data != null
-                                ? BarTitle(t.data!, style: t.style)
+                                ? BarTitle(
+                                    t.data!,
+                                    style: t.style,
+                                    onCut: onTitleCut,
+                                  )
                                 : _FitTheBar(child: t),
                           ),
                         ),
@@ -803,10 +814,19 @@ class _FitTheBar extends StatelessWidget {
 /// smaller type on two lines when it does not, so a long work or board keeps most of its name in the bar instead of
 /// fourteen letters and an ellipsis.
 class BarTitle extends StatelessWidget {
-  const BarTitle(this.text, {super.key, this.style});
+  const BarTitle(this.text, {super.key, this.style, this.onCut});
 
   final String text;
   final TextStyle? style;
+
+  /// Told, after each layout, whether the bar holds less than the whole name, for a page to print it in full.
+  final ValueChanged<bool>? onCut;
+
+  void _tell(bool cut) {
+    final say = onCut;
+    if (say == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => say(cut));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -825,7 +845,10 @@ class BarTitle extends StatelessWidget {
         final one = laid(base, 1);
         final fits = !one.didExceedMaxLines;
         one.dispose();
-        if (fits) return Text(text, style: style);
+        if (fits) {
+          _tell(false);
+          return Text(text, style: style);
+        }
         final small = base
             .merge(Theme.of(context).textTheme.titleMedium)
             .copyWith(height: 1.2, fontWeight: base.fontWeight);
@@ -835,6 +858,11 @@ class BarTitle extends StatelessWidget {
             ? 2
             : 1;
         two.dispose();
+        if (onCut != null) {
+          final drawn = laid(small, lines);
+          _tell(drawn.didExceedMaxLines);
+          drawn.dispose();
+        }
         return Text(
           text,
           style: small,

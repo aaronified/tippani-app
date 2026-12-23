@@ -19,6 +19,7 @@ import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../speech/quote_speech.dart';
+import '../tags/tag_ops.dart' show foldTag;
 import '../widgets/edge_fade_row.dart';
 import '../library/cover_cache.dart' show WorkCover;
 import '../theme/app_theme.dart';
@@ -54,7 +55,11 @@ class QuoteTile extends StatelessWidget {
     this.onLongPress,
     this.selected = false,
     this.highlight = '',
+    this.leadTag,
   });
+
+  /// The tag this list is of: shown first among the card's tags, so it is seen without scrolling the row.
+  final String? leadTag;
 
   /// What the reader searched for; marked in the words, the work's title and the line under it, with a line of
   /// its own for a match in a place the card does not show (the note, the translation, who said it, a tag).
@@ -84,6 +89,14 @@ class QuoteTile extends StatelessWidget {
   final bool selected;
 
   Work? get _source => chipWork ?? work;
+
+  /// The card's tags, [leadTag] first.
+  List<String> get _tags {
+    final lead = leadTag;
+    if (lead == null) return quote.tags;
+    bool led(String t) => foldTag(t) == foldTag(lead);
+    return [...quote.tags.where(led), ...quote.tags.where((t) => !led(t))];
+  }
 
   static Widget _maybeTap(VoidCallback? onTap, Widget child) =>
       onTap == null ? child : InkWell(onTap: onTap, child: child);
@@ -335,7 +348,7 @@ class QuoteTile extends StatelessWidget {
                           : EdgeFadeRow(
                               gap: 6,
                               children: [
-                                for (final t in quote.tags)
+                                for (final t in _tags)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,

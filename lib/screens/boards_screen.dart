@@ -19,6 +19,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/colour_swatch.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -180,7 +181,8 @@ class _BoardsScreenState extends State<BoardsScreen> {
                 const SizedBox(height: 16),
                 Text(context.tr('common.field.colour.label')),
                 const SizedBox(height: 8),
-                ChipWrap(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ChoiceChip(
                       label: Text(context.tr('common.group.none.label')),
@@ -188,15 +190,11 @@ class _BoardsScreenState extends State<BoardsScreen> {
                       onSelected: (_) => setState(() => colour = ''),
                     ),
                     for (final c in quoteColors)
-                      ChoiceChip(
-                        label: const SizedBox(width: 4),
-                        avatar: CircleAvatar(
-                          radius: 9,
-                          backgroundColor: quoteColour(c),
-                        ),
-                        tooltip: c,
+                      ColourSwatch(
+                        colour: quoteColour(c),
+                        label: c,
                         selected: colour == c,
-                        onSelected: (_) => setState(() => colour = c),
+                        onTap: () => setState(() => colour = c),
                       ),
                   ],
                 ),

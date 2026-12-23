@@ -23,6 +23,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Every password and key has an eye: the Pushover token and the Audiobookshelf and Grimmory passwords can be shown, as in dialogs.
 - Shelf says to sync: on a paired phone, a book that is not on the server yet asks you to sync instead of to pair.
 - An empty field being edited is bare: it no longer shows "not said" where you are about to type.
+- An empty board has an Add a quote button: the quote is filed on that board, and Sort, Group and "0 quotes" are left off.
+- Menus open under what you pressed: the bar and its buttons stay in sight, and the chosen line has a rounded tint.
+- Colours are round swatches: a chosen one gets a ring and a tick and keeps its own colour.
+- A board's Group button has the shelves' grouping picture: it no longer looks like a second menu button.
+- An anthology without a poster no longer says its title twice: the tall block is gone, and a title too long for the bar is printed in full under it.
+- A tag's page says what it is: the heading reads like "#Love · 1 quote", and that tag stands first on each quote.
+- Tags show their style as a small mark: the words "sticker", "banner" and the rest are gone from the rows.
 
 ## [0.27.2] - 2026-12-23
 

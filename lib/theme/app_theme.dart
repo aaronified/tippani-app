@@ -327,6 +327,8 @@ ThemeData buildTheme(
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      // a menu opens below what was pressed, so it does not cover the button or the bar's title
+      position: PopupMenuPosition.under,
       elevation: overlay,
       shadowColor: shadow,
       color: scheme.surfaceContainerHigh,
