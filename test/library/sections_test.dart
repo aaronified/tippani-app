@@ -137,7 +137,7 @@ void main() {
       expect(find.text('Walden'), findsOneWidget);
       expect(find.text('Casablanca'), findsNothing);
       expect(find.text('Dark'), findsNothing);
-      expect(find.text('Add a book'), findsOneWidget);
+      expect(find.byTooltip('Add a book'), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is SegmentedButton), findsNothing);
     },
   );
@@ -150,7 +150,7 @@ void main() {
     expect(find.text('Casablanca'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(find.text('Hades'), findsOneWidget);
-    expect(find.text('Add a film, show or game'), findsOneWidget);
+    expect(find.byTooltip('Add a film, show or game'), findsOneWidget);
   });
 
   testWidgets(
@@ -158,7 +158,7 @@ void main() {
     (tester) async {
       await open(tester);
       await go(tester, 'Catalogue');
-      await tester.tap(find.text('Add a film, show or game'));
+      await tester.tap(find.byTooltip('Add a film, show or game'));
       await tester.pumpAndSettle();
       final film = tester.widget<SegmentedButton<WorkKind>>(
         find.byType(SegmentedButton<WorkKind>),
@@ -167,7 +167,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await go(tester, 'Library');
-      await tester.tap(find.text('Add a book'));
+      await tester.tap(find.byTooltip('Add a book'));
       await tester.pumpAndSettle();
       final book = tester.widget<SegmentedButton<WorkKind>>(
         find.byType(SegmentedButton<WorkKind>),
@@ -182,7 +182,7 @@ void main() {
     await open(tester);
     await go(tester, 'Quotes');
     expect(find.text('A stitch in time.'), findsOneWidget);
-    expect(find.text('Add a quote'), findsOneWidget);
+    expect(find.byTooltip('Add a quote'), findsOneWidget);
     expect(find.widgetWithText(ActionChip, 'Manage boards'), findsOneWidget);
     expect(find.text('Group by board'), findsOneWidget);
   });

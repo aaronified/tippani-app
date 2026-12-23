@@ -17,6 +17,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Stars and badges keep their place at large text: a work's rating stars no longer overlap, and the tick on a tile's corner stays inside its badge; tapping the quotes tile says what the tick means.
 - Home reads well at large text: Continue listening tiles widen so a title breaks between words, and the Pending import card gives its words the whole width with Review under them.
 - The tick beside a cross stays round: on Frame a picture and on details edited in place it no longer stretches into a pill at large text.
+- The add button is small and round: it shows its plus alone and sits at the edge of the page, so it no longer covers Home's words or Review on the waiting imports, with or without the mini player.
+- Add is in the top bar on lists: Users, Library folders, Tags, Manage boards and Characters add from the top, and nothing floats over the rows' menus.
+- Messages have a soft shadow all round: the grey edge under the message at the foot of the screen is gone.
 
 ## [0.27.1] - 2026-12-21
 

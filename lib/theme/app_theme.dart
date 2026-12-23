@@ -300,8 +300,11 @@ ThemeData buildTheme(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
+    // Flutter cuts a message bar's shadow at the edge of the margin round it, so the shadow is the small one and the
+    // margin under it is wide enough for it to fade out: with the floating lift's it ended in a straight grey edge.
     snackBarTheme: SnackBarThemeData(
-      elevation: floating,
+      elevation: raised,
+      insetPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: scheme.inverseSurface,

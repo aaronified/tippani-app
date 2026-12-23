@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -530,7 +528,14 @@ class _TagsScreenState extends State<TagsScreen> {
               icon: Icon(Ti.trash, color: dangerColor(context)),
               onPressed: () => _delete(picked),
             ),
-          ] else
+          ] else ...[
+            // in the top bar: a floating button lay on the rows' own menus (ADR-0128)
+            if (_svc != null)
+              IconButton(
+                tooltip: context.tr('tags.new.title'),
+                icon: const Icon(Ti.plus),
+                onPressed: _create,
+              ),
             PopupMenuButton<_Sort>(
               tooltip: context.tr('common.filters.sort.aria'),
               icon: const Icon(Ti.arrowsSort),
@@ -547,21 +552,14 @@ class _TagsScreenState extends State<TagsScreen> {
                 ),
               ],
             ),
+          ],
         ],
       ),
-      floatingActionButton: _svc == null || selecting
-          ? null
-          : FloatingButton(
-              heroTag: 'add-tag',
-              onPressed: _create,
-              icon: const Icon(Ti.plus),
-              label: Text(context.tr('tags.new.title')),
-            ),
       body: rows == null
           ? const Center(child: CircularProgressIndicator())
           : rows.isEmpty
           ? EmptyState(
-              foot: PageFoot.of(context, withButton: _svc != null),
+              foot: PageFoot.of(context),
               icon: Ti.tag,
               title: context.tr('app.library.no_tags_yet'),
               hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
@@ -602,12 +600,7 @@ class _TagsScreenState extends State<TagsScreen> {
                   ),
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.only(
-                      bottom: PageFoot.of(
-                        context,
-                        withButton: _svc != null && !selecting,
-                      ),
-                    ),
+                    padding: EdgeInsets.only(bottom: PageFoot.of(context)),
                     children: [
                       for (final r in _shown) _tile(context, r, selecting),
                     ],

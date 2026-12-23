@@ -158,3 +158,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0125](ADR-0125-A-Share-Picture-Prints-About-1200-Letters-Of-A-Passage-And-Says-It-Continues.md): A share picture prints about 1,200 letters of a passage and says it continues
 - [ADR-0126](ADR-0126-A-Long-Unbroken-Word-Breaks-At-Its-Separators-On-Screen-Only.md): A long unbroken word breaks at its separators, on screen only
 - [ADR-0127](ADR-0127-Icons-Grow-With-The-Readers-Text-By-The-Same-Factor.md): Icons grow with the reader's text, by the same factor
+- [ADR-0128](ADR-0128-The-Add-Button-Is-A-Small-Round-One-And-A-List-With-Row-Menus-Adds-From-Its-Top-Bar.md): The add button is a small round one, and a list with row menus adds from its top bar

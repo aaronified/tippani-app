@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../widgets/problem_note.dart';
 
 import '../admin/admin_service.dart';
@@ -36,33 +34,33 @@ class AdminFoldersScreen extends StatelessWidget {
   final AdminService service;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    extendBodyBehindAppBar: true,
-    appBar: ShellAppBar(
-      title: Text(context.tr('settings.library.folders.label')),
-    ),
-    body: UnderTheBar(
-      builder: (context) => Loader<LibraryFolders>(
-        load: service.folders,
-        builder: (context, folders, reload) =>
-            _Folders(service: service, folders: folders, reload: reload),
+  Widget build(BuildContext context) => Loader<LibraryFolders>(
+    load: service.folders,
+    frame: (context, body, folders, reload) => Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: ShellAppBar(
+        title: Text(context.tr('settings.library.folders.label')),
+        // in the top bar: a floating button lay on the Tidy card (ADR-0128)
+        actions: [
+          if (folders != null)
+            IconButton(
+              tooltip: context.tr('settings.library.add.label'),
+              icon: const Icon(Ti.folderPlus),
+              onPressed: () => _add(context, folders, reload),
+            ),
+        ],
       ),
+      body: UnderTheBar(builder: (context) => body),
     ),
+    builder: (context, folders, reload) =>
+        _Folders(service: service, folders: folders, reload: reload),
   );
-}
 
-class _Folders extends StatelessWidget {
-  const _Folders({
-    required this.service,
-    required this.folders,
-    required this.reload,
-  });
-
-  final AdminService service;
-  final LibraryFolders folders;
-  final Future<void> Function() reload;
-
-  Future<void> _add(BuildContext context) async {
+  Future<void> _add(
+    BuildContext context,
+    LibraryFolders folders,
+    Future<void> Function() reload,
+  ) async {
     final path = await askText(
       context,
       title: context.tr('app.admin_folders.a_folder_on_the_server'),
@@ -94,6 +92,18 @@ class _Folders extends StatelessWidget {
     );
     if (ok) await reload();
   }
+}
+
+class _Folders extends StatelessWidget {
+  const _Folders({
+    required this.service,
+    required this.folders,
+    required this.reload,
+  });
+
+  final AdminService service;
+  final LibraryFolders folders;
+  final Future<void> Function() reload;
 
   Future<void> _remove(BuildContext context, MountInfo m) async {
     final ok = await confirmDialog(
@@ -135,138 +145,112 @@ class _Folders extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Stack(
-      children: [
-        RefreshIndicator(
-          edgeOffset: PageHead.bar(context),
-          onRefresh: reload,
-          child: ListView(
-            padding: PageHead.under(
-              context,
-              EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                PageFoot.of(context, withButton: true),
+    return RefreshIndicator(
+      edgeOffset: PageHead.bar(context),
+      onRefresh: reload,
+      child: ListView(
+        padding: PageHead.under(
+          context,
+          EdgeInsets.fromLTRB(16, 8, 16, PageFoot.of(context)),
+        ),
+        children: [
+          if (folders.mounts.isEmpty)
+            Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                context.tr(
+                  'app.admin_folders.no_folder_is_shared_with_tippani',
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
-            children: [
-              if (folders.mounts.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr(
-                      'app.admin_folders.no_folder_is_shared_with_tippani',
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              for (final m in folders.mounts)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: SurfaceCard(
-                    child: ListTile(
-                      leading: Icon(
-                        m.ok ? Ti.folder : Ti.folderOff,
-                        color: m.ok ? scheme.primary : scheme.error,
-                      ),
-                      title: Text(m.label),
-                      // a folder the server cannot read says so in a sentence; the system's own words ("permission
-                      // denied") wait behind Details for whoever fixes the mount
-                      subtitle: m.ok
-                          ? Text(m.path)
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m.path),
-                                const SizedBox(height: 4),
-                                ProblemNote(
-                                  message: context.tr(
-                                    'app.admin_folders.cannot_read_folder',
-                                  ),
-                                  detail: m.error,
-                                ),
-                              ],
-                            ),
-                      trailing: IconButton(
-                        tooltip: context.tr('common.action.remove.label'),
-                        icon: const Icon(Ti.x),
-                        onPressed: () => _remove(context, m),
-                      ),
-                    ),
-                  ),
-                ),
-              AdminHeading(context.tr('account.notify.event.backup.title')),
-              SurfaceCard(
-                child: SwitchListTile(
-                  title: Text(
-                    context.tr(
-                      'app.admin_folders.put_the_saved_files_in_backups',
-                    ),
-                  ),
-                  subtitle: Text(
-                    context.tr(
-                      'app.admin_folders.the_files_attached_to_works_are',
-                    ),
-                  ),
-                  value: folders.backupWithSources,
-                  onChanged: (v) async {
-                    final ok = await attempt(
-                      context,
-                      () async => service.setBackupSources(v),
-                    );
-                    if (ok) await reload();
-                  },
-                ),
-              ),
-              AdminHeading(context.tr('app.admin_folders.tidy_up')),
-              SurfaceCard(
+          for (final m in folders.mounts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: SurfaceCard(
                 child: ListTile(
-                  title: Text(
-                    folders.orphanFiles == 0
-                        ? context.tr(
-                            'app.admin_folders.no_saved_file_is_unused',
-                          )
-                        : trn(
-                            'app.admin_folders.unused_files',
-                            folders.orphanFiles,
-                            {'size': _size(folders.orphanBytes)},
-                          ),
+                  leading: Icon(
+                    m.ok ? Ti.folder : Ti.folderOff,
+                    color: m.ok ? scheme.primary : scheme.error,
                   ),
-                  subtitle: Text(
-                    folders.missingFiles == 0
-                        ? context.tr(
-                            'app.admin_folders.every_attached_file_is_where_it',
-                          )
-                        : trn(
-                            'app.admin_folders.missing_files',
-                            folders.missingFiles,
-                          ),
-                    style: text.bodySmall,
-                  ),
-                  trailing: FilledButton.tonal(
-                    onPressed: folders.orphanFiles == 0
-                        ? null
-                        : () => _tidy(context),
-                    child: Text(context.tr('app.admin_folders.tidy')),
+                  title: Text(m.label),
+                  // a folder the server cannot read says so in a sentence; the system's own words ("permission
+                  // denied") wait behind Details for whoever fixes the mount
+                  subtitle: m.ok
+                      ? Text(m.path)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.path),
+                            const SizedBox(height: 4),
+                            ProblemNote(
+                              message: context.tr(
+                                'app.admin_folders.cannot_read_folder',
+                              ),
+                              detail: m.error,
+                            ),
+                          ],
+                        ),
+                  trailing: IconButton(
+                    tooltip: context.tr('common.action.remove.label'),
+                    icon: const Icon(Ti.x),
+                    onPressed: () => _remove(context, m),
                   ),
                 ),
               ),
-            ],
+            ),
+          AdminHeading(context.tr('account.notify.event.backup.title')),
+          SurfaceCard(
+            child: SwitchListTile(
+              title: Text(
+                context.tr('app.admin_folders.put_the_saved_files_in_backups'),
+              ),
+              subtitle: Text(
+                context.tr('app.admin_folders.the_files_attached_to_works_are'),
+              ),
+              value: folders.backupWithSources,
+              onChanged: (v) async {
+                final ok = await attempt(
+                  context,
+                  () async => service.setBackupSources(v),
+                );
+                if (ok) await reload();
+              },
+            ),
           ),
-        ),
-        Positioned(
-          right: 16,
-          // above the phone's gesture bar, as a Scaffold places its own button
-          bottom: 16 + MediaQuery.paddingOf(context).bottom,
-          child: FloatingButton(
-            heroTag: 'add-folder',
-            onPressed: () => _add(context),
-            icon: const Icon(Ti.folderPlus),
-            label: Text(context.tr('settings.library.add.label')),
+          AdminHeading(context.tr('app.admin_folders.tidy_up')),
+          SurfaceCard(
+            child: ListTile(
+              title: Text(
+                folders.orphanFiles == 0
+                    ? context.tr('app.admin_folders.no_saved_file_is_unused')
+                    : trn(
+                        'app.admin_folders.unused_files',
+                        folders.orphanFiles,
+                        {'size': _size(folders.orphanBytes)},
+                      ),
+              ),
+              subtitle: Text(
+                folders.missingFiles == 0
+                    ? context.tr(
+                        'app.admin_folders.every_attached_file_is_where_it',
+                      )
+                    : trn(
+                        'app.admin_folders.missing_files',
+                        folders.missingFiles,
+                      ),
+                style: text.bodySmall,
+              ),
+              trailing: FilledButton.tonal(
+                onPressed: folders.orphanFiles == 0
+                    ? null
+                    : () => _tidy(context),
+                child: Text(context.tr('app.admin_folders.tidy')),
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

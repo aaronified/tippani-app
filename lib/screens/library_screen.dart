@@ -835,25 +835,24 @@ class _LibraryScreenState extends State<LibraryScreen>
       // the page runs under its top (ADR-0119), which is one floating surface (ADR-0121): on a board the boards'
       // header, which holds this screen's search; on its own, its bar with the search and the choices under it
       extendBodyBehindAppBar: true,
+      floatingActionButtonLocation: FloatingButton.location,
       floatingActionButton: _selecting
           ? null
           : FloatingButton(
               heroTag: 'add-${widget.section.name}',
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),
-              label: Text(
-                _mode == _Mode.quotes
-                    ? context.tr('app.work.add_a_quote')
-                    : switch (widget.section) {
-                        LibrarySection.books => context.tr(
-                          'app.library.add_a_book',
-                        ),
-                        LibrarySection.catalogue => context.tr(
-                          'app.library.add_a_film_show_or_game',
-                        ),
-                        _ => context.tr('identity.works.add.label'),
-                      },
-              ),
+              tooltip: _mode == _Mode.quotes
+                  ? context.tr('app.work.add_a_quote')
+                  : switch (widget.section) {
+                      LibrarySection.books => context.tr(
+                        'app.library.add_a_book',
+                      ),
+                      LibrarySection.catalogue => context.tr(
+                        'app.library.add_a_film_show_or_game',
+                      ),
+                      _ => context.tr('identity.works.add.label'),
+                    },
             ),
       body: widget.embedded
           ? UnderTheBar(builder: _list)

@@ -414,6 +414,7 @@ class _ShellState extends State<Shell> {
         (
           screen: Scaffold(
             backgroundColor: Colors.transparent,
+            floatingActionButtonLocation: FloatingButton.location,
             floatingActionButton: FloatingButton(
               key: _tourKeys.add,
               heroTag: 'add-anything',
@@ -423,7 +424,7 @@ class _ShellState extends State<Shell> {
                 onImport: () => _openImports(context),
               ),
               icon: const Icon(Ti.plus),
-              label: Text(context.tr('app.add.title')),
+              tooltip: context.tr('app.add.title'),
             ),
             // no bar: the page runs up under the status bar, and the shadow at the top of the screen keeps its icons
             // readable over what scrolls there (ADR-0119)

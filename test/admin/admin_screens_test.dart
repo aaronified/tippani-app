@@ -57,7 +57,7 @@ void main() {
       expect(find.textContaining('You'), findsOneWidget);
       expect(find.text('bob'), findsOneWidget);
 
-      await tester.tap(find.text('Add a user'));
+      await tester.tap(find.byTooltip('Add a user'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, 'carol');
       await tapButton(tester, 'Next');
@@ -385,7 +385,7 @@ void main() {
     ) async {
       final admin = FakeAdmin();
       await open(tester, AdminFoldersScreen(service: admin));
-      await tester.tap(find.text('Add a folder'));
+      await tester.tap(find.byTooltip('Add a folder'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, '/data/My Books');
       await tapButton(tester, 'Next');
@@ -488,14 +488,14 @@ void main() {
       tester,
       AdminScreen(service: admin, files: FakeServerFiles(), myName: 'alice'),
     );
-    for (final (row, title) in [
-      ('Users', 'Add a user'),
-      ('Server backup', 'Back up now'),
-      ('Library folders', 'Add a folder'),
+    for (final (row, shows) in [
+      ('Users', find.byTooltip('Add a user')),
+      ('Server backup', find.text('Back up now')),
+      ('Library folders', find.byTooltip('Add a folder')),
     ]) {
       await tester.tap(find.text(row));
       await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget, reason: row);
+      expect(shows, findsOneWidget, reason: row);
       await tester.pageBack();
       await tester.pumpAndSettle();
     }

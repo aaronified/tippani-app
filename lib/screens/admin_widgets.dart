@@ -7,9 +7,24 @@ import '../l10n/l10n.dart';
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
 class Loader<T> extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder});
+  const Loader({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.frame,
+  });
 
   final Future<T> Function() load;
+
+  /// What stands round the page, for a page whose top bar acts on what was read: [body] is the page or what is shown
+  /// until then, and [data] is null until it has been read.
+  final Widget Function(
+    BuildContext context,
+    Widget body,
+    T? data,
+    Future<void> Function() reload,
+  )?
+  frame;
   final Widget Function(
     BuildContext context,
     T data,
@@ -52,14 +67,20 @@ class _LoaderState<T> extends State<Loader<T>> {
     ),
   );
 
+  Future<void> _again() => _read(live: true);
+
   @override
   Widget build(BuildContext context) {
+    final body = _body(context);
+    return widget.frame?.call(context, body, _have ? _data : null, _again) ??
+        body;
+  }
+
+  Widget _body(BuildContext context) {
     if (_have) {
       return Column(
         children: [
-          Expanded(
-            child: widget.builder(context, _data as T, () => _read(live: true)),
-          ),
+          Expanded(child: widget.builder(context, _data as T, _again)),
         ],
       );
     }

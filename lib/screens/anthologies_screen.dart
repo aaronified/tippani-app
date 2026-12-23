@@ -259,11 +259,12 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       appBar: widget.embedded
           ? null
           : ShellAppBar(title: Text(context.tr('nav.tab.anthologies.label'))),
+      floatingActionButtonLocation: FloatingButton.location,
       floatingActionButton: FloatingButton(
         heroTag: 'add-anthology',
         onPressed: _create,
         icon: const Icon(Ti.plus),
-        label: Text(context.tr('anthologies.list.new.label')),
+        tooltip: context.tr('anthologies.list.new.label'),
       ),
       body: UnderTheBar(builder: (context) => _list(context, all)),
     );
