@@ -141,8 +141,10 @@ void main() {
   testWidgets('lists every tag with how many quotes wear it', (tester) async {
     await open(tester);
     expect(find.text('#life'), findsOneWidget);
-    expect(find.text('2 quotes · sticker'), findsOneWidget);
-    expect(find.text('1 quote · sticker'), findsOneWidget);
+    expect(find.text('2 quotes'), findsOneWidget);
+    expect(find.text('1 quote'), findsOneWidget);
+    // the style is drawn, and said to a screen reader
+    expect(find.bySemanticsLabel(RegExp('sticker')), findsNWidgets(2));
   });
 
   testWidgets('numbered tags are listed in counting order: 2 before 10', (
@@ -351,7 +353,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(svc.calls, ['save 1  green tape']);
     expect(svc.rows.first.color, 'green');
-    expect(find.text('2 quotes · tape'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('tape')), findsOneWidget);
   });
 
   testWidgets('a new tag is made on the server', (tester) async {

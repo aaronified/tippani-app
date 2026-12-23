@@ -748,7 +748,6 @@ const Map<String, String> englishTokens = {
   'app.backup.the_backup_could_not_be_written': 'The backup could not be written.',
   'app.board.a_to_z': 'A to Z',
   'app.board.favourites_first': 'Favourites first',
-  'app.board.file_a_standalone_quote_on_it': 'File a standalone quote on it from the quote form.',
   'app.board.group': 'Group',
   'app.board.hidden': 'Hidden',
   'app.board.newest_first': 'Newest first',

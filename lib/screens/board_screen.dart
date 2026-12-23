@@ -10,7 +10,9 @@ import '../library/models.dart';
 import 'boards_screen.dart' show BoardPicture;
 import 'quote_menu.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour, quoteColourName;
+import 'add_kind.dart';
+import 'quote_form_screen.dart'
+    show QuoteFormScreen, quoteColour, quoteColourName;
 import '../text/language_names.dart';
 import 'quote_screen.dart';
 import '../l10n/l10n.dart';
@@ -151,6 +153,20 @@ class _BoardScreenState extends State<BoardScreen> {
     await _load();
   }
 
+  /// A new quote of its own, already filed on this board.
+  Future<void> _addQuote() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => QuoteFormScreen(
+          store: widget.store,
+          kind: AddKind.loose,
+          boardId: widget.boardId,
+        ),
+      ),
+    );
+    await _load();
+  }
+
   Widget _tile(Quote q) => QuoteTile(
     quote: q,
     work: _works[q.workId],
@@ -238,34 +254,36 @@ class _BoardScreenState extends State<BoardScreen> {
       appBar: ShellAppBar(
         title: Text(b?.name ?? context.tr('common.field.board.label')),
         actions: [
-          PopupMenuButton<BoardSort>(
-            tooltip: context.tr('common.filters.sort.aria'),
-            icon: const Icon(Ti.arrowsSort),
-            initialValue: _sort,
-            onSelected: (s) => setState(() => _sort = s),
-            itemBuilder: (_) => [
-              for (final s in BoardSort.values)
-                CheckItem(
-                  value: s,
-                  checked: s == _sort,
-                  child: Text(context.tr(s.label)),
-                ),
-            ],
-          ),
-          PopupMenuButton<BoardGroup>(
-            tooltip: context.tr('app.board.group'),
-            icon: const Icon(Ti.alignLeft),
-            initialValue: _group,
-            onSelected: (g) => setState(() => _group = g),
-            itemBuilder: (_) => [
-              for (final g in BoardGroup.values)
-                CheckItem(
-                  value: g,
-                  checked: g == _group,
-                  child: Text(context.tr(g.label)),
-                ),
-            ],
-          ),
+          // nothing to put in order or in groups on a board with no quotes
+          if (_quotes.isNotEmpty) ...[
+            PopupMenuButton<BoardSort>(
+              tooltip: context.tr('common.filters.sort.aria'),
+              icon: const Icon(Ti.arrowsSort),
+              onSelected: (s) => setState(() => _sort = s),
+              itemBuilder: (_) => [
+                for (final s in BoardSort.values)
+                  CheckItem(
+                    value: s,
+                    checked: s == _sort,
+                    child: Text(context.tr(s.label)),
+                  ),
+              ],
+            ),
+            PopupMenuButton<BoardGroup>(
+              tooltip: context.tr('app.board.group'),
+              // the glyph a work's page and the shelves group by
+              icon: const Icon(Ti.layoutRows),
+              onSelected: (g) => setState(() => _group = g),
+              itemBuilder: (_) => [
+                for (final g in BoardGroup.values)
+                  CheckItem(
+                    value: g,
+                    checked: g == _group,
+                    child: Text(context.tr(g.label)),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
       body: UnderTheBar(
@@ -293,10 +311,12 @@ class _BoardScreenState extends State<BoardScreen> {
                     compact: true,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        countWords('quote', _quotes.length),
-                        style: theme.textTheme.labelLarge,
-                      ),
+                      // an empty board says so below; "0 quotes" would say it twice
+                      if (_quotes.isNotEmpty)
+                        Text(
+                          countWords('quote', _quotes.length),
+                          style: theme.textTheme.labelLarge,
+                        ),
                       if (b.kind != 'plain')
                         Chip(
                           label: Text(boardKindLabel(b.kind)),
@@ -327,7 +347,13 @@ class _BoardScreenState extends State<BoardScreen> {
                   EmptyState(
                     icon: Ti.quote,
                     title: context.tr('app.board.no_quotes_on_this_board_yet'),
-                    hint: context.tr('app.board.file_a_standalone_quote_on_it'),
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: _addQuote,
+                        icon: const Icon(Ti.plus),
+                        label: Text(context.tr('app.work.add_a_quote')),
+                      ),
+                    ],
                   ),
               ], _body(context)),
       ),

@@ -363,6 +363,10 @@ key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself o
 `ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
 the same `PasswordField` for a password or a key.
 
+**A colour is chosen with `ColourSwatch`** (`lib/widgets/colour_swatch.dart`), a round dot that gets a ring and a tick, and a tag's colour and
+style are drawn as one small `TagMark` (`lib/widgets/tag_mark.dart`). Every popup menu opens under what was pressed (`popupMenuTheme` in
+`buildTheme`), and a menu of choices is made of `CheckItem`s with no `initialValue`, so the tint on the chosen row is the only mark.
+
 **Chips that wrap go in `ChipWrap`** (`lib/widgets/chip_wrap.dart`), which keeps the rows as far apart as the chips in a row. A pill the app
 draws itself goes in it as a `BarePill`, so it gets the air a Material chip already has; without that the rows overlap.
 

@@ -29,7 +29,7 @@ class FilteredQuotesScreen extends StatefulWidget {
   final LibraryStore store;
   final BackupPicker picker;
 
-  /// The heading.
+  /// The heading of a search. A tag's page writes its own: the tag and how many quotes wear it.
   final String title;
 
   /// Keeps only quotes with this tag.
@@ -110,12 +110,21 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
     }
   }
 
+  String _heading(BuildContext context) {
+    final tag = widget.tag;
+    if (tag == null) return widget.title;
+    return [
+      context.tr('app.search.name', {'name': tag}),
+      if (_quotes != null) countWords('quote', _total),
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final quotes = _quotes;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(widget.title)),
+      appBar: ShellAppBar(title: Text(_heading(context))),
       body: UnderTheBar(
         builder: (context) => quotes == null
             ? const Center(child: CircularProgressIndicator())
@@ -146,6 +155,7 @@ class _FilteredQuotesScreenState extends State<FilteredQuotesScreen> {
                   final q = quotes[i];
                   return QuoteTile(
                     quote: q,
+                    leadTag: widget.tag,
                     work: _works[q.workId],
                     onChip: (_) {},
                     onFavourite: () async {

@@ -364,7 +364,6 @@ app.board.hidden = Hidden
 app.board.newest_first = Newest first
 app.board.no_groups = No groups
 app.board.no_quotes_on_this_board_yet = No quotes on this board yet.
-app.board.file_a_standalone_quote_on_it = File a standalone quote on it from the quote form.
 app.board.nobody_named = Nobody named
 app.board.oldest_first = Oldest first
 app.board.this_board_is_gone = This board is gone.

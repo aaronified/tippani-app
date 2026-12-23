@@ -64,6 +64,7 @@ class QuoteFormScreen extends StatefulWidget {
     required this.store,
     this.quote,
     this.workId,
+    this.boardId,
     this.initialText = '',
     this.source = 'manual',
     this.photos,
@@ -99,6 +100,9 @@ class QuoteFormScreen extends StatefulWidget {
 
   /// The work a new quote starts in (opened from a work's page).
   final int? workId;
+
+  /// The board a new standalone quote starts on (opened from a board's page).
+  final int? boardId;
 
   /// The words a new quote starts with (read from a photographed page).
   final String initialText;
@@ -148,7 +152,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   /// The quotes of every work in the chosen work's series (or of the work alone, with no series): who has spoken there.
   List<Quote> _inSeries = const [];
   List<String> _knownTags = const [];
-  late int? _boardId = widget.quote?.boardId;
+  late int? _boardId = widget.quote?.boardId ?? widget.boardId;
   String? _error;
   bool _saving = false;
 

@@ -473,8 +473,8 @@ void main() {
       'Sayings gathered over a decade.',
     );
     expect(find.text('Sayings gathered over a decade.'), findsOneWidget);
-    // with no poster the page draws one from the title
-    expect(find.byType(AnthologyPoster), findsOneWidget);
+    // with no poster there is no block repeating the name the bar already says
+    expect(find.byType(AnthologyPoster), findsNothing);
   });
 
   testWidgets(
