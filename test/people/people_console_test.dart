@@ -261,6 +261,8 @@ void main() {
         find.widgetWithText(TextField, 'Name'),
         'Ilsa Lund',
       );
+      // the frame that lights Add, as one passes for a reader
+      await tester.pump();
       await _tapText(tester, 'Add');
       expect(console.calls, ['createCharacter Ilsa Lund']);
       expect(find.text('Ilsa Lund'), findsOneWidget);
@@ -272,6 +274,28 @@ void main() {
       expect(find.textContaining('1 person and 2 characters'), findsOneWidget);
       await _tapText(tester, 'Remove');
       expect(console.calls.last, 'prune');
+    });
+
+    testWidgets('a new character cannot be added without a name, and the form '
+        'says why', (tester) async {
+      final console = await open(tester, start: 1);
+      await tester.tap(find.byTooltip('Add a character'));
+      await tester.pumpAndSettle();
+      final add = find.widgetWithText(FilledButton, 'Add');
+      expect(tester.widget<FilledButton>(add).enabled, isFalse);
+      expect(find.text('A character needs a name.'), findsOneWidget);
+
+      // spaces are no name
+      final name = find.widgetWithText(TextField, 'Name');
+      await tester.enterText(name, '   ');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(add).enabled, isFalse);
+
+      await tester.enterText(name, 'Ilsa Lund');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(add).enabled, isTrue);
+      expect(find.text('A character needs a name.'), findsNothing);
+      expect(console.calls, isEmpty);
     });
 
     testWidgets('asks the server to fetch what is missing', (tester) async {

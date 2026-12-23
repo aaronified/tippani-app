@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/inline_edit.dart';
 import '../detail/image_viewer.dart';
@@ -25,7 +26,6 @@ import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
 import '../text/language_names.dart';
-import '../text/text_direction.dart' show listComma;
 import 'group_header.dart';
 import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
@@ -138,8 +138,7 @@ class _WorkScreenState extends State<WorkScreen> {
   bool _byPosition = true;
   bool _reverse = false;
   // the empty rows of Details: whether they are unfolded, and which rows are never folded again on this page
-  bool _showEmptyDetails = false;
-  final _detailsKept = <Key>{};
+  final _emptyDetails = EmptyFold();
   QuoteGroup _group = QuoteGroup.chapter;
 
   /// The quote groups folded shut, by heading key; cleared when the grouping changes.
@@ -557,40 +556,20 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
     ];
     final scheme = Theme.of(context).colorScheme;
-    // a row with a reason on it (Grimmory's dot) has something to say, empty or not
     bool blank(Widget row) => switch (row) {
-      InlineText(:final value, :final limitedWhy) =>
-        value.trim().isEmpty && limitedWhy == null,
       InlineDraft(:final limitedWhy) =>
         limitedWhy == null &&
             (row.key == const ValueKey('work-year')
                 ? w.year == null
                 : d.genres.isEmpty),
-      _ => false,
+      _ => emptyText(row),
     };
-    // a row that has had a value while the page was open stays: clearing a field does not make it vanish
-    _detailsKept.addAll([
-      for (final r in rows)
-        if (!blank(r)) r.key!,
-    ]);
-    final empty = [
-      for (final r in rows)
-        if (!_detailsKept.contains(r.key)) r,
-    ];
-    // one or two are not worth a press; more are a column of "not said" with nothing in it
-    final folds = empty.length > 2;
-    final shown = [
-      for (final r in rows)
-        if (!folds || _showEmptyDetails || !empty.contains(r)) r,
-    ];
-    final names = [
-      for (final r in empty)
-        switch (r) {
-          InlineText(:final label) => label,
-          InlineDraft(:final label) => label,
-          _ => '',
-        },
-    ];
+    final shown = _emptyDetails.apply(
+      context,
+      rows,
+      blank: blank,
+      onChanged: () => setState(() {}),
+    );
     return [
       if (lock) ...[
         ServerKeptNote(context.tr('app.work.kept_on_server')),
@@ -601,60 +580,7 @@ class _WorkScreenState extends State<WorkScreen> {
           Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
         shown[i],
       ],
-      if (folds) ...[
-        Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-        _emptyFieldsRow(context, names),
-      ],
     ];
-  }
-
-  /// The last row of Details while several fields are empty: it shows them, and names the ones it is holding.
-  Widget _emptyFieldsRow(BuildContext context, List<String> names) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return InkWell(
-      key: const ValueKey('work-empty-fields'),
-      onTap: () => setState(() => _showEmptyDetails = !_showEmptyDetails),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.tr(
-                      _showEmptyDetails
-                          ? 'app.work_page.hide_empty_fields'
-                          : 'app.work_page.show_empty_fields',
-                    ),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.primary,
-                    ),
-                  ),
-                  if (!_showEmptyDetails)
-                    Text(
-                      names.join(listComma(names)),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            // as wide as a pencil, so the chevron stands in the pencils' column
-            SizedBox(
-              width: 40,
-              child: Icon(
-                _showEmptyDetails ? Ti.chevronUp : Ti.chevronDown,
-                size: IconSizes.inline,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _addQuote() async {
@@ -1333,13 +1259,13 @@ class _WorkScreenState extends State<WorkScreen> {
           if (usable) {
             offerKoreaderShelf(anchor, k, bookId: id);
           } else {
+            // a paired phone's book that has not synced is missing from the server, not kept from the reader
+            final why = k.shelfAvailable
+                ? 'app.work.not_on_server_yet'
+                : 'app.work.server_keeps_this';
             ScaffoldMessenger.of(anchor)
               ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.server_keeps_this')),
-                ),
-              );
+              ..showSnackBar(SnackBar(content: Text(context.tr(why))));
           }
         },
         icon: Icon(Ti.bookmark, size: IconSizes.inline),

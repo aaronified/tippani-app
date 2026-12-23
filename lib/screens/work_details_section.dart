@@ -435,7 +435,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
           child: ChipWrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final c in cast) _castChip(context, c),
+              for (final c in cast) BarePill(child: _castChip(context, c)),
               if (d.cast.length > castShown)
                 ActionChip(
                   label: Text(

@@ -518,22 +518,28 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   label: context.tr('app.detail.author'),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    // one chip per person credited, as the work's own page draws them
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    // one chip per person credited, as the work's own page draws them; the pencil stands beside them
+                    // however many rows they take, as it does beside the speakers above
+                    child: Row(
                       children: [
-                        for (final name in creditNames(_work!.creator))
-                          PersonChip(
-                            whole: true,
-                            chip: QuoteChip(ChipKind.author, name),
-                            onTap: () => pressChip(
-                              context,
-                              QuoteChip(ChipKind.author, name),
-                              (f) => Navigator.of(context).pop(f),
-                            ),
+                        Flexible(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final name in creditNames(_work!.creator))
+                                PersonChip(
+                                  whole: true,
+                                  chip: QuoteChip(ChipKind.author, name),
+                                  onTap: () => pressChip(
+                                    context,
+                                    QuoteChip(ChipKind.author, name),
+                                    (f) => Navigator.of(context).pop(f),
+                                  ),
+                                ),
+                            ],
                           ),
+                        ),
                         PencilKey(
                           label: context.tr('app.detail.author'),
                           onPressed: () {},

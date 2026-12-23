@@ -286,6 +286,50 @@ void main() {
       expect(find.text('-428'), findsNothing);
     });
 
+    testWidgets('a person with little written has their empty details folded '
+        'away, as a work has', (tester) async {
+      await openMelville(tester, (d) {
+        for (final k in ['bio', 'died', 'note', 'links']) {
+          d[k] = '';
+        }
+        d['aliases'] = <String>[];
+      });
+      expect(find.text('Born'), findsOneWidget);
+      expect(find.text('Died'), findsNothing);
+      expect(find.text('Also written as'), findsNothing);
+      // the one left is the Links section, which is not a row of the card
+      expect(find.text('not said'), findsOneWidget);
+      expect(
+        find.text('Sort name, Died, About, Also written as, Your note'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Show empty fields'));
+      await tester.pumpAndSettle();
+      expect(find.text('Died'), findsOneWidget);
+      expect(find.text('Also written as'), findsOneWidget);
+      await tester.tap(find.text('Hide empty fields'));
+      await tester.pumpAndSettle();
+      expect(find.text('Died'), findsNothing);
+    });
+
+    testWidgets('a character\'s empty details are folded away too', (
+      tester,
+    ) async {
+      _tall(tester);
+      final r = (await tester.runAsync(_rig))!;
+      await tester.pumpWidget(
+        _scoped(r, CharacterScreen(id: 7, name: 'Ishmael', onFilter: (_) {})),
+      );
+      await _until(tester, find.text('Show empty fields'));
+      expect(find.text('About'), findsOneWidget);
+      expect(find.text('Born'), findsNothing);
+      expect(find.text('not said'), findsNothing);
+      expect(find.text('Sort name, Born, Your note'), findsOneWidget);
+      await tester.tap(find.text('Show empty fields'));
+      await tester.pumpAndSettle();
+      expect(find.text('Born'), findsOneWidget);
+    });
+
     testWidgets('at the largest text the name at the top grows no further '
         'than at 130%, while the line under it still grows', (tester) async {
       // the name at the top is the one printed straight over its years

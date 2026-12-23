@@ -107,7 +107,7 @@ class WorkPageRig {
 
   /// Presses "Show empty fields" at the foot of Details, where several of them are folded behind it.
   static Future<void> showEmptyFields(WidgetTester t) async {
-    final row = find.byKey(const ValueKey('work-empty-fields'));
+    final row = find.byKey(const ValueKey('empty-fields'));
     await t.scrollUntilVisible(row, 200, scrollable: pageScroll);
     await t.ensureVisible(row);
     await t.pumpAndSettle();

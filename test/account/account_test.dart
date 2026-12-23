@@ -569,12 +569,48 @@ void main() {
           )
           .obscureText;
       expect([hidden(0), hidden(1), hidden(2)], [true, true, true]);
-      await tester.tap(find.byTooltip('Show password').at(1));
+      // the dialog's own eyes: the page under it has one for the Pushover token
+      Finder eyes(String tooltip) => find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byTooltip(tooltip),
+      );
+      await tester.tap(eyes('Show password').at(1));
       await tester.pump();
       expect([hidden(0), hidden(1), hidden(2)], [true, false, true]);
-      await tester.tap(find.byTooltip('Hide password'));
+      await tester.tap(eyes('Hide password'));
       await tester.pump();
       expect(hidden(1), isTrue);
+    });
+
+    testWidgets('the Pushover app token can be shown, and says one is saved', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = (await tester.runAsync(rig))!;
+      r.server.hasAppToken = true;
+      await tester.pumpWidget(
+        PrefsScope(
+          source: r.prefs,
+          child: MaterialApp(
+            home: AccountScreen(account: PairedAccount(r.controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final token = find.widgetWithText(TextField, 'Pushover app token');
+      expect(find.textContaining('One is saved'), findsOneWidget);
+      await tester.enterText(token, 'abc123');
+      bool hidden() => tester
+          .widget<EditableText>(
+            find.descendant(of: token, matching: find.byType(EditableText)),
+          )
+          .obscureText;
+      expect(hidden(), isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(hidden(), isFalse);
     });
 
     testWidgets('the account page shows who you are and changes the password', (

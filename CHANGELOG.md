@@ -16,6 +16,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Password boxes have room and an eye: the fields no longer touch, and each password or key can be shown.
 - A colour name that is too long says so: the dialog reads "At most 15 letters" with Save off, shows the colour you are naming, and suggests its built-in name.
 - The update dialog has a title: "There is no update to install." now sits under "Updates" like any other dialog.
+- Character chips stand apart: on a work with several characters the rows of chips no longer run into each other.
+- People and characters fold empty details: where several are empty they stand behind "Show empty fields", as on a work's page.
+- The author's pencil stays put: on a quote by many authors it stands beside their chips instead of on a line of its own.
+- A new character needs a name: Add stays off until there is one, and the form says so.
+- Every password and key has an eye: the Pushover token and the Audiobookshelf and Grimmory passwords can be shown, as in dialogs.
+- Shelf says to sync: on a paired phone, a book that is not on the server yet asks you to sync instead of to pair.
+- An empty field being edited is bare: it no longer shows "not said" where you are about to type.
 
 ## [0.27.2] - 2026-12-23
 
