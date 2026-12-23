@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
+import '../library/cover_cache.dart' show WorkCover;
 import '../library/library_store.dart';
 import '../library/kind_fields.dart';
 import '../library/models.dart';
@@ -25,6 +26,7 @@ import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import 'quote_menu.dart' show deleteQuoteWithUndo;
 import '../share/share_subject.dart';
 import 'share_screen.dart';
+import 'library_widgets.dart' show MonogramCover;
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
@@ -395,9 +397,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     }
     final scheme = theme.colorScheme;
     final inWork = _work != null;
-    final who = inWork
-        ? context.tr('app.detail.character')
-        : context.tr('app.detail.speaker');
+    // one name for the field here and on the form, whoever said it: a character or a real person
+    final who = context.tr('common.field.speaker.label');
     final names = _names(q.speaker);
     return DetailFrame(
       title: context.tr('common.field.quote.label'),
@@ -412,21 +413,32 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
       ],
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 0, 0),
-          // the bar runs the whole height of the quote, as in the design
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        // the block reads the way its words do, so the bar stands where an Arabic or Hebrew quote starts and the
+        // pencil where it ends
+        OwnDirection(
+          direction: textDirectionOf(q.text, language: q.language),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            // the bar runs the whole height of the quote, pinned behind it: a folded quote measures itself, so the
+            // bar cannot ask for its height first
+            child: Stack(
               children: [
-                Container(
+                PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  bottom: 0,
                   width: 4,
-                  decoration: BoxDecoration(
-                    color: quoteColour(q.color),
-                    borderRadius: BorderRadius.circular(2),
+                  child: DecoratedBox(
+                    key: const ValueKey('quote-bar'),
+                    decoration: BoxDecoration(
+                      color: quoteColour(q.color),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-                Expanded(
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsetsDirectional.only(start: 4),
                   child: InlineText(
                     key: const ValueKey('quote-words'),
                     label: context.tr('app.quote_form.the_words'),
@@ -467,11 +479,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     saved: names,
                     same: listEquals,
                     view: (ctx, v, editing) => v.isEmpty
-                        ? NotSaid(
-                            text: editing
-                                ? ctx.tr('app.detail.who')
-                                : ctx.tr('app.detail.no_one'),
-                          )
+                        ? const NotSaid()
                         : Wrap(
                             spacing: 8,
                             runSpacing: 4,
@@ -479,6 +487,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                               for (final n in v)
                                 PersonChip(
                                   whole: true,
+                                  what: who,
                                   chip: QuoteChip(
                                     inWork
                                         ? ChipKind.character
@@ -517,27 +526,34 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 _Labelled(
                   label: context.tr('app.detail.author'),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     // one chip per person credited, as the work's own page draws them; the pencil stands beside them
-                    // however many rows they take, as it does beside the speakers above
+                    // however many rows they take, as it does beside the speakers above, and the chips stand as far
+                    // under their caption as the speakers' do under theirs
                     child: Row(
                       children: [
                         Flexible(
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final name in creditNames(_work!.creator))
-                                PersonChip(
-                                  whole: true,
-                                  chip: QuoteChip(ChipKind.author, name),
-                                  onTap: () => pressChip(
-                                    context,
-                                    QuoteChip(ChipKind.author, name),
-                                    (f) => Navigator.of(context).pop(f),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                for (final name in creditNames(_work!.creator))
+                                  PersonChip(
+                                    whole: true,
+                                    chip: QuoteChip(ChipKind.author, name),
+                                    onTap: () => pressChip(
+                                      context,
+                                      QuoteChip(ChipKind.author, name),
+                                      (f) => Navigator.of(context).pop(f),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         PencilKey(
@@ -629,7 +645,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        DetailLabel(context.tr('identity.field.note')),
         DetailCard(
           child: InlineText(
             key: const ValueKey('quote-note'),
@@ -650,7 +665,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
           DetailLabel(context.tr('app.quote.from')),
           DetailCard(
             child: ListTile(
-              leading: const Icon(Ti.book2),
+              leading: WorkCover(
+                work: _work!,
+                width: 36,
+                height: 52,
+                fallback: MonogramCover(work: _work!, width: 36, height: 52),
+              ),
               title: LibraryText(_work!.title),
               subtitle: LibraryText(_work!.creator),
               trailing: const Icon(Ti.chevronRight),

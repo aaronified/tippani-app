@@ -258,7 +258,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     }
   }
 
-  /// The characters (or, for a book, the speakers already used) the chosen work offers for "who said it".
+  /// The characters (or, for a book, the speakers already used) the chosen work offers for Speaker.
   List<String> get _speakerHints {
     final w = _works.where((w) => w.id == _workId).firstOrNull;
     final seen = <String>{};
@@ -442,13 +442,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
-  /// Who said it, then the chapter and page, for a quote that belongs to a work.
+  /// The speaker, then the chapter and page, for a quote that belongs to a work.
   List<Widget> _workFieldWidgets(BuildContext context) => [
-    // who said it: the characters of this work and of the rest of its series, and who has spoken there before
+    // the speaker: the characters of this work and of the rest of its series, and who has spoken there before
     ComboField(
       controller: _speaker,
       multi: true,
-      labelText: context.tr('anthologies.form.fields.credit.label'),
+      labelText: context.tr('common.field.speaker.label'),
       options: () => _speakerHints,
     ),
     const SizedBox(height: 12),
@@ -518,7 +518,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             child: ComboField(
               controller: _speaker,
               multi: true,
-              labelText: context.tr('anthologies.form.fields.credit.label'),
+              labelText: context.tr('common.field.speaker.label'),
               options: () => _speakerHints,
             ),
           ),

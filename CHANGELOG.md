@@ -30,6 +30,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - An anthology without a poster no longer says its title twice: the tall block is gone, and a title too long for the bar is printed in full under it.
 - A tag's page says what it is: the heading reads like "#Love · 1 quote", and that tag stands first on each quote.
 - Tags show their style as a small mark: the words "sticker", "banner" and the rest are gone from the rows.
+- Reading controls are part of the bar: the text size and the switches float with the title, and the quotes pass under them instead of being cut off at a flat edge.
+- A long quote folds: it shows its first lines with "Show more", so Copy, Share and Read aloud stay in reach.
+- "Speaker" is one name: the quote sheet and the quote form no longer also say "Character" or "Who said it", and an empty one reads "not said".
+- The quote sheet is tidier: Author stands as far above its name as Speaker does, and the note is headed once.
+- A quote's work shows its picture: the From row no longer draws a book for a film.
+- Right-to-left quotes turn their colour bar: it stands on the side the words start, on the sheet, on cards and in anthologies.
+- "Where this is" says what each line is: "Book" or "Film" and "Author" or "Director" label the title and name.
+- Line height and length are sliders: they read in words such as Tight and Narrow, and the sample stays in view while you choose.
 
 ## [0.27.2] - 2026-12-23
 

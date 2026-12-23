@@ -187,7 +187,7 @@ class ChoiceTile<T> extends StatelessWidget {
   }
 }
 
-/// A percentage dial that moves through fixed steps (75, 100, 125...).
+/// A dial that moves through fixed steps: percentages (75, 100, 125...), or values named by [words].
 class StepTile extends StatelessWidget {
   const StepTile({
     super.key,
@@ -196,6 +196,7 @@ class StepTile extends StatelessWidget {
     required this.steps,
     required this.value,
     required this.onChanged,
+    this.words,
   });
 
   final String title;
@@ -204,9 +205,13 @@ class StepTile extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
 
+  /// What a step is called; null draws it as a percentage.
+  final String Function(int step)? words;
+
   @override
   Widget build(BuildContext context) {
     final i = steps.contains(value) ? steps.indexOf(value) : steps.indexOf(100);
+    String named(int step) => words?.call(step) ?? '$step%';
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Column(
@@ -219,7 +224,7 @@ class StepTile extends StatelessWidget {
                 if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
                 Expanded(child: Text(title, style: settingTitleStyle(context))),
                 Text(
-                  '${steps[i]}%',
+                  named(steps[i]),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ],
@@ -231,8 +236,8 @@ class StepTile extends StatelessWidget {
               min: 0,
               max: (steps.length - 1).toDouble(),
               divisions: steps.length - 1,
-              label: '${steps[i]}%',
-              semanticFormatterCallback: (_) => '${steps[i]}%',
+              label: named(steps[i]),
+              semanticFormatterCallback: (_) => named(steps[i]),
               onChanged: (v) {
                 final next = steps[v.round()];
                 if (next != steps[i]) onChanged(next);

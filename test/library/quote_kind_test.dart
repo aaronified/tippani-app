@@ -89,7 +89,7 @@ void main() {
       reason: 'a proverb has no addressee',
     );
     // the speaker is dropped from a proverb's page as well, and kept
-    expect(find.byTooltip('Edit Who said it'), findsNothing);
+    expect(find.byTooltip('Edit Speaker'), findsNothing);
     final kept = (await lib.quote(quote.id))!;
     expect(kept.kindFields.recipient, 'Theo');
     expect(kept.speaker, 'Thoreau');

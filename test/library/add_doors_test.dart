@@ -27,7 +27,7 @@ void main() {
     (tester) async {
       await open(tester, AddKind.book);
       expect(find.text('No work (a standalone quote)'), findsNothing);
-      expect(find.widgetWithText(TextField, 'Who said it'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Speaker'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Occasion'), findsNothing);
       expect(find.widgetWithText(TextField, 'Region'), findsNothing);
     },

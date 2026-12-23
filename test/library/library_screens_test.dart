@@ -114,7 +114,7 @@ Future<void> addQuote(
 }) async {
   await tapAdd(tester, 'Add a quote');
   await tester.enterText(field('The words'), words);
-  if (speaker != null) await tester.enterText(field('Who said it'), speaker);
+  if (speaker != null) await tester.enterText(field('Speaker'), speaker);
   if (tags != null) await tester.enterText(field('Tags'), tags);
   await tapText(tester, 'Save');
 }

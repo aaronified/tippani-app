@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../text/text_direction.dart';
 import '../library/quote_text.dart' show placeWords;
 import '../detail/year_dialog.dart';
 import 'match_text.dart';
@@ -149,14 +150,20 @@ class QuoteTile extends StatelessWidget {
     );
     // The bar in the quote's colour runs the height of the words. It stands behind them, pinned to their top and
     // bottom, rather than being measured first: a card measured twice was every card in a long list laid out twice.
+    // It stands on the side the words start at.
+    final rtl =
+        textDirectionOf(quote.text, language: quote.language) ==
+        TextDirection.rtl;
     final words = Stack(
       children: [
-        PositionedDirectional(
-          start: 0,
+        Positioned(
+          left: rtl ? null : 0,
+          right: rtl ? 0 : null,
           top: 0,
           bottom: 0,
           width: 5,
           child: DecoratedBox(
+            key: const ValueKey('quote-bar'),
             decoration: BoxDecoration(
               color: quoteColour(quote.color),
               borderRadius: BorderRadius.circular(3),
@@ -166,7 +173,7 @@ class QuoteTile extends StatelessWidget {
         // as wide as the card gives, as the row it replaces was
         Container(
           width: double.infinity,
-          padding: const EdgeInsetsDirectional.only(start: 17),
+          padding: EdgeInsets.only(left: rtl ? 0 : 17, right: rtl ? 17 : 0),
           child: matchText(
             context,
             quote.text,

@@ -144,7 +144,7 @@ void main() {
       await t.pumpAndSettle();
       expectReadsRightToLeft(t, paragraphWith(lastWord));
       // the page around it stays the app's own way round: its labels still start on the left
-      expect(t.getRect(find.text('YOUR NOTE')).left, lessThan(100));
+      expect(t.getRect(find.text('Note')).left, lessThan(100));
       await t.pumpWidget(const SizedBox());
     },
   );

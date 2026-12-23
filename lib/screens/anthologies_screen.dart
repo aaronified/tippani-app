@@ -864,6 +864,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     ].join(' · ');
     final workLine = line('work', e.work);
     final personLine = line('person', e.person);
+    // the card's bar stands on the side its words start at, and the menu on the side they end at
+    final rtl =
+        textDirectionOf(e.quote, language: e.language) == TextDirection.rtl;
+    final bar = BorderSide(color: quoteColour(e.color), width: 6);
     Widget quiet(String text, {bool italic = false}) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: LibraryText(
@@ -906,11 +910,15 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                 ? null
                 : BoxDecoration(
                     border: Border(
-                      left: BorderSide(color: quoteColour(e.color), width: 6),
+                      left: rtl ? BorderSide.none : bar,
+                      right: rtl ? bar : BorderSide.none,
                     ),
                   ),
-            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+            padding: rtl
+                ? const EdgeInsets.fromLTRB(4, 12, 12, 12)
+                : const EdgeInsets.fromLTRB(12, 12, 4, 12),
             child: Row(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(

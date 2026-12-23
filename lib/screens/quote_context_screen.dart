@@ -16,6 +16,7 @@ import '../tools/work_details_source.dart';
 import '../widgets/edge_fade_row.dart';
 import 'person_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
+import 'work_form_screen.dart' show creatorLabel, workKindLabel;
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
@@ -256,7 +257,11 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
-              if (w != null) _row(context, w.title, w.creator),
+              if (w != null) ...[
+                _row(context, workKindLabel(w.kind), w.title),
+                if (w.creator.isNotEmpty)
+                  _row(context, creatorLabel(w.kind), w.creator),
+              ],
               if (q.chapter.isNotEmpty)
                 _row(
                   context,
