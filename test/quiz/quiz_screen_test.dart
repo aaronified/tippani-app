@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/quiz/quiz.dart';
 import 'package:tippani/screens/quiz_screen.dart';
 import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/widgets/edge_fade_row.dart';
 
 import '../support/fake_quiz.dart';
 
@@ -153,6 +154,130 @@ void main() {
       expect(hue('Emma'), isNot(inInclusiveRange(60, 190)), reason: 'wrong');
     });
   }
+
+  ThemeData themed(Brightness b) => buildTheme(
+    ColorScheme.fromSeed(seedColor: const Color(0xFFB4482D), brightness: b),
+  );
+
+  Future<void> openOn(
+    WidgetTester tester,
+    Size size,
+    double textScale,
+    QuizCard card, {
+    Brightness brightness = Brightness.dark,
+    QuizMode mode = QuizMode.daily,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    // the phone's status and gesture bars take their share of the height
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 34);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themed(brightness),
+        home: QuizScreen(
+          service: FakeQuiz(
+            deck: QuizDeck(items: [card]),
+            practiceCards: [card],
+          ),
+          mode: mode,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  QuizCard longCard() => QuizCard(
+    kind: 'book',
+    id: 7,
+    direction: 'source',
+    quote: 'It was a bright cold day in April. ' * 40,
+    title: 'Walden',
+    // short, so each is one line in the test font too
+    options: const ['Dorian Gray', 'Walden', 'Middlemarch', 'Karamazov'],
+    answer: 1,
+  );
+
+  Material tile(WidgetTester tester, String option) => tester.widget<Material>(
+    find.ancestor(of: find.text(option), matching: find.byType(Material)).first,
+  );
+
+  for (final b in Brightness.values) {
+    testWidgets('an answer has an edge that shows against the page, in $b', (
+      tester,
+    ) async {
+      await openOn(tester, const Size(412, 860), 1, _choice(), brightness: b);
+      final side = (tile(tester, 'Emma').shape! as RoundedRectangleBorder).side;
+      expect(side.style, BorderStyle.solid);
+      expect(side.color, themed(b).colorScheme.outlineVariant);
+    });
+  }
+
+  for (final size in const [Size(412, 860), Size(360, 640)]) {
+    testWidgets('a long quote leaves all four answers above the button, at '
+        '${size.width}', (tester) async {
+      await openOn(tester, size, 1, longCard());
+      final bar = tester.getRect(find.byType(FilledButton)).top;
+      for (final option in longCard().options) {
+        expect(
+          tester.getRect(find.text(option)).bottom,
+          lessThan(bar - 8),
+          reason: option,
+        );
+      }
+    });
+  }
+
+  testWidgets('answers that cannot all fit fade out where the page goes on', (
+    tester,
+  ) async {
+    await openOn(tester, const Size(360, 640), 1.5, longCard());
+    final mask = tester.widget<EdgeMask>(
+      find
+          .ancestor(
+            of: find.text('Dorian Gray'),
+            matching: find.byType(EdgeMask),
+          )
+          .first,
+    );
+    expect(mask.after, isTrue);
+    await tester.ensureVisible(find.text('Karamazov'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Karamazov'));
+    await tester.pump();
+    expect(find.text('Submit'), findsOneWidget);
+  });
+
+  testWidgets('the quote does not move when a turned card shows its source', (
+    tester,
+  ) async {
+    await openOn(
+      tester,
+      const Size(412, 860),
+      1,
+      QuizCard(
+        kind: 'book',
+        id: 7,
+        direction: 'flip',
+        quote: 'It was a bright cold day in April. ' * 40,
+        title: 'Walden',
+      ),
+      mode: QuizMode.practice,
+    );
+    final words = find.textContaining('bright cold day');
+    Rect box() => tester.getRect(
+      find
+          .ancestor(of: words, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    final before = box();
+    await tester.tap(find.text('Show me'));
+    await tester.pumpAndSettle();
+    expect(find.text('Got it'), findsOneWidget);
+    expect(box(), before);
+  });
 
   testWidgets('the right choice is sent as got', (tester) async {
     final quiz = FakeQuiz(deck: QuizDeck(items: [_choice()]));

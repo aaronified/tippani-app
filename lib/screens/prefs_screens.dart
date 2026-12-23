@@ -125,7 +125,10 @@ class ReadingScreen extends StatelessWidget {
           footer: context.tr('app.prefs.a_credit_such_as_pratchett_gaiman'),
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: prefInset,
+                vertical: 16,
+              ),
               child: ChipWrap(
                 children: [
                   for (final (token, label) in [
@@ -467,6 +470,10 @@ class ReviewPrefsScreen extends StatelessWidget {
           ];
   }
 
+  /// What seeing a quote does to its wait: nothing at 1.0, else so many times as long.
+  static String _seenLabel(BuildContext context, double times) =>
+      times <= 1 ? context.tr('app.prefs.seen_off') : timesLabel(times);
+
   @override
   Widget build(BuildContext context) {
     final p = PrefsScope.of(context);
@@ -478,42 +485,47 @@ class ReviewPrefsScreen extends StatelessWidget {
           title: context.tr('app.prefs.each_day'),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.tr('app.prefs.cards_a_day'),
-                          style: settingTitleStyle(context),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.tr('app.prefs.cards_a_day'),
+                            style: settingTitleStyle(context),
+                          ),
                         ),
-                      ),
-                      Text(
-                        context.tr('app.prefs.sr_daily', {
-                          'sr_daily': p.srDaily,
-                        }),
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
+                        Text(
+                          context.tr('app.prefs.sr_daily', {
+                            'sr_daily': p.srDaily,
+                          }),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ],
+                    ),
                   ),
-                  Slider(
-                    value: p.srDaily.clamp(5, 20).toDouble(),
-                    min: 5,
-                    max: 20,
-                    divisions: 15,
-                    label: context.tr('app.prefs.sr_daily', {
-                      'sr_daily': p.srDaily,
-                    }),
-                    onChanged: (v) =>
-                        savePrefs(context, {'srDaily': v.round()}),
+                  CardSliders(
+                    child: Slider(
+                      value: p.srDaily.clamp(5, 20).toDouble(),
+                      min: 5,
+                      max: 20,
+                      divisions: 15,
+                      label: context.tr('app.prefs.sr_daily', {
+                        'sr_daily': p.srDaily,
+                      }),
+                      onChanged: (v) =>
+                          savePrefs(context, {'srDaily': v.round()}),
+                    ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(prefInset, 4, prefInset, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -585,25 +597,25 @@ class ReviewPrefsScreen extends StatelessWidget {
               onChanged: (v) => savePrefs(context, {'srTier': v}),
             ),
             ChoiceTile<String>(
-              title: context.tr('settings.quiz.start.title'),
+              title: context.tr('app.prefs.a_new_quote_counts_as'),
               value: p.srStart,
               choices: [
                 Choice(
                   'unseen',
-                  context.tr('settings.quiz.start.unseen.label'),
-                  context.tr('app.prefs.asked_soon_and_often'),
+                  context.tr('app.prefs.new_to_you'),
+                  context.tr('app.prefs.asked_often_at_first'),
                 ),
                 Choice(
                   'mastered',
-                  context.tr('settings.quiz.start.mastered.label'),
-                  context.tr('app.prefs.asked_rarely_for_a_library_you'),
+                  context.tr('app.prefs.already_known'),
+                  context.tr('app.prefs.for_quotes_you_know_already'),
                 ),
               ],
               onChanged: (v) => savePrefs(context, {'srStart': v}),
             ),
             SwitchListTile(
               title: Text(context.tr('settings.quiz.submit.aria')),
-              subtitle: Text(context.tr('app.prefs.off_a_tap_answers_on_a')),
+              subtitle: Text(context.tr('app.prefs.tap_to_choose_then_submit')),
               value: p.srSubmit,
               onChanged: (v) => savePrefs(context, {'srSubmit': v}),
             ),
@@ -613,50 +625,58 @@ class ReviewPrefsScreen extends StatelessWidget {
           title: context.tr('settings.quiz.group.schedule.title'),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              padding: const EdgeInsets.only(top: 8, bottom: 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.tr('settings.quiz.seen.label'),
-                          style: settingTitleStyle(context),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.tr(
+                              'app.prefs.wait_longer_for_quotes_you_see',
+                            ),
+                            style: settingTitleStyle(context),
+                          ),
                         ),
-                      ),
-                      Text(
-                        timesLabel(p.srSeen),
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: p.srSeen.clamp(1.0, 1.5),
-                    min: 1.0,
-                    max: 1.5,
-                    divisions: 10,
-                    label: timesLabel(p.srSeen),
-                    onChanged: (v) => savePrefs(context, {
-                      'srSeen': double.parse(v.toStringAsFixed(2)),
-                    }),
-                  ),
-                  Text(
-                    context.tr(
-                      'app.prefs.sharing_favouriting_or_seeing_a_quote',
-                    ),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 12),
+                        Text(
+                          _seenLabel(context, p.srSeen),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  CardSliders(
+                    child: Slider(
+                      value: p.srSeen.clamp(1.0, 1.5),
+                      min: 1.0,
+                      max: 1.5,
+                      divisions: 10,
+                      label: _seenLabel(context, p.srSeen),
+                      onChanged: (v) => savePrefs(context, {
+                        'srSeen': double.parse(v.toStringAsFixed(2)),
+                      }),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
+                    child: Text(
+                      context.tr('app.prefs.a_quote_you_share_or_favourite'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
             SwitchListTile(
               title: Text(context.tr('settings.quiz.practice-counts.title')),
               subtitle: Text(
-                context.tr('app.prefs.off_practice_is_study_only_on'),
+                context.tr('app.prefs.practice_answers_count_too'),
               ),
               value: p.srPracticeCounts,
               onChanged: (v) => savePrefs(context, {'srPracticeCounts': v}),
@@ -665,11 +685,11 @@ class ReviewPrefsScreen extends StatelessWidget {
         ),
         for (final deck in const ['daily', 'practice'])
           PrefGroup(
-            title: context.tr('settings.quiz.deck.title', {
-              'name': deck == 'daily'
-                  ? context.tr('settings.quiz.per-day.label')
-                  : context.tr('settings.quiz.group.practice.title'),
-            }),
+            title: context.tr(
+              deck == 'daily'
+                  ? 'app.prefs.questions_in_the_daily_review'
+                  : 'app.prefs.questions_in_practice',
+            ),
             children: [
               for (final kind in ServerPrefs.questionKinds)
                 if (!(deck == 'daily' && kind == 'flip'))
@@ -805,13 +825,15 @@ class _ContextRulesScreenState extends State<ContextRulesScreen> {
         onChanged: (on) => onChanged(on ? 3 : null),
       ),
       if (value != null)
-        Slider(
-          value: value.toDouble(),
-          min: 0,
-          max: ContextRules.max.toDouble(),
-          divisions: ContextRules.max,
-          label: context.tr('app.prefs.value', {'value': value}),
-          onChanged: (v) => onChanged(v.round()),
+        CardSliders(
+          child: Slider(
+            value: value.toDouble(),
+            min: 0,
+            max: ContextRules.max.toDouble(),
+            divisions: ContextRules.max,
+            label: context.tr('app.prefs.value', {'value': value}),
+            onChanged: (v) => onChanged(v.round()),
+          ),
         ),
     ],
   );
@@ -857,13 +879,15 @@ Future<void> showWorkContextRule(
               onChanged: (b) => set(() => on(b ? 3 : null)),
             ),
             if (v != null)
-              Slider(
-                value: v.toDouble(),
-                min: 0,
-                max: ContextRules.max.toDouble(),
-                divisions: ContextRules.max,
-                label: '$v',
-                onChanged: (x) => set(() => on(x.round())),
+              CardSliders(
+                child: Slider(
+                  value: v.toDouble(),
+                  min: 0,
+                  max: ContextRules.max.toDouble(),
+                  divisions: ContextRules.max,
+                  label: '$v',
+                  onChanged: (x) => set(() => on(x.round())),
+                ),
               ),
           ],
         );
@@ -907,7 +931,10 @@ Future<void> showWorkContextRule(
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: prefInset,
+                    vertical: 16,
+                  ),
                   child: FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
                     child: Text(ctx.tr('common.action.save.label')),
@@ -1035,7 +1062,7 @@ class _QuestionSwitch extends StatelessWidget {
     final leavesNothing = !ordered.any(ServerPrefs.universalQuestions.contains);
     return SwitchListTile(
       title: Text(context.tr('quiz.question.$kind.label')),
-      subtitle: Text(context.tr('quiz.question.$kind.hint')),
+      subtitle: Text(context.tr('app.prefs.hint_$kind')),
       value: asked,
       onChanged: asked && leavesNothing
           ? null

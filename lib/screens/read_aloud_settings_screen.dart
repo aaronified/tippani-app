@@ -130,7 +130,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
         PrefGroup(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -138,49 +138,61 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                     context.tr('app.read_aloud_settings.speed'),
                     _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
                   ),
-                  Slider(
-                    value: _prefs.rate.clamp(0.1, 1.0),
-                    min: 0.1,
-                    max: 1.0,
-                    divisions: 9,
-                    label: _prefs.rate.toStringAsFixed(1),
-                    onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+                  CardSliders(
+                    child: Slider(
+                      value: _prefs.rate.clamp(0.1, 1.0),
+                      min: 0.1,
+                      max: 1.0,
+                      divisions: 9,
+                      label: _prefs.rate.toStringAsFixed(1),
+                      onChanged: (v) => _save(_prefs.copyWith(rate: v)),
+                    ),
                   ),
                   _Heading(
                     context.tr('app.read_aloud_settings.pitch'),
                     _prefs.pitch.clamp(0.5, 2.0).toStringAsFixed(1),
                   ),
-                  Slider(
-                    value: _prefs.pitch.clamp(0.5, 2.0),
-                    min: 0.5,
-                    max: 2.0,
-                    divisions: 15,
-                    label: _prefs.pitch.toStringAsFixed(1),
-                    onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+                  CardSliders(
+                    child: Slider(
+                      value: _prefs.pitch.clamp(0.5, 2.0),
+                      min: 0.5,
+                      max: 2.0,
+                      divisions: 15,
+                      label: _prefs.pitch.toStringAsFixed(1),
+                      onChanged: (v) => _save(_prefs.copyWith(pitch: v)),
+                    ),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    // greyed while the voices load and where the phone has none to try: "this voice" names nothing
-                    child: FilledButton.tonalIcon(
-                      onPressed: voices == null || voices.isEmpty
-                          ? null
-                          : _test,
-                      icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
-                      label: Text(
-                        _testing
-                            ? context.tr('settings.jobs.current.stop.label')
-                            : context.tr(
-                                'app.read_aloud_settings.try_this_voice',
-                              ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      // greyed while the voices load and where the phone has none to try: "this voice" names nothing
+                      child: FilledButton.tonalIcon(
+                        onPressed: voices == null || voices.isEmpty
+                            ? null
+                            : _test,
+                        icon: Icon(_testing ? Ti.playerStopFilled : Ti.volume),
+                        label: Text(
+                          _testing
+                              ? context.tr('settings.jobs.current.stop.label')
+                              : context.tr(
+                                  'app.read_aloud_settings.try_this_voice',
+                                ),
+                        ),
                       ),
                     ),
                   ),
                   if (_problem != null) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      _problem!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: prefInset,
+                      ),
+                      child: Text(
+                        _problem!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                   ],
@@ -235,7 +247,10 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                     )
                   else if (voices.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: prefInset,
+                        vertical: 8,
+                      ),
                       child: Text(
                         context.tr(
                           _listFailed
@@ -296,16 +311,19 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     // the name of a setting reads as every row's title does, and its value as a value beside it (F-048)
     final style = settingTitleStyle(context);
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: style)),
-        Text(
-          value,
-          style: style?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: prefInset),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(
+            value,
+            style: style?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
