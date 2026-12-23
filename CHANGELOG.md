@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Confirm each answer now works: with the switch off, which is how every account starts, tapping an answer in the quiz answers it, with no Submit to press; turn it on in Settings, Daily review, to choose first and then press Submit. Fill in the blank and flip cards work as before.
 - Quiz answers are cards in dark themes too: every answer not yet marked has an edge of its own.
 - Quiz answers come first: a long quote takes only the room the answers leave, so four short answers are on the screen at once, and where they cannot all fit the page fades at the edge to say there is more.
 - Settings cards have one margin: rows, sliders, fields and buttons start on the same line in Daily review, Text and quotes, Account, Read aloud and Materials.

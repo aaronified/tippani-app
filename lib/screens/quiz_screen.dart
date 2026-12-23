@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../account/preferences.dart';
 import '../people/file_art.dart';
 import '../people/people_directory.dart';
 import '../quiz/quiz.dart';
@@ -172,6 +173,30 @@ class _QuizScreenState extends State<QuizScreen> {
       _index++;
       _reset();
     });
+  }
+
+  /// The account's "Confirm each answer" (`srSubmit`, off unless the reader turns it on). Off, a tap on a choice is
+  /// the answer; on, the tap only selects and Submit records it. The phone's copy, so it holds with no network.
+  bool _confirms(BuildContext context) => PrefsScope.of(context).srSubmit;
+
+  void _choose(QuizCard c, int i, {required bool confirm}) {
+    if (_graded || _sending) return;
+    setState(() => _picked = i);
+    if (!confirm) _answerChoice(c);
+  }
+
+  void _answerChoice(QuizCard c) {
+    if (_graded || _sending || _picked == null) return;
+    final right = _picked == c.answer;
+    _submit(
+      QuizAnswer(
+        kind: c.kind,
+        id: c.id,
+        result: right ? 'got' : 'forgot',
+        mode: widget.mode.name,
+      ),
+      localCorrect: right,
+    );
   }
 
   Future<void> _skip() => _submit(
@@ -646,6 +671,7 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
     final quoteOption = c.direction == 'quote' || c.direction == 'cloze-mcq';
+    final confirm = _confirms(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -666,7 +692,9 @@ class _QuizScreenState extends State<QuizScreen> {
           customBorder: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          onTap: _graded || _sending ? null : () => setState(() => _picked = i),
+          onTap: _graded || _sending
+              ? null
+              : () => _choose(c, i, confirm: confirm),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -991,22 +1019,18 @@ class _QuizScreenState extends State<QuizScreen> {
           _sending ? 'checking…' : context.tr('quiz.cloze.check.label'),
         ),
       );
+    } else if (!_confirms(context)) {
+      // the tap is the answer, so there is no button; its room is kept, so nothing moves when Next arrives
+      primary = const Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: FilledButton(onPressed: null, child: Text('')),
+      );
     } else {
       primary = FilledButton(
-        onPressed: _picked == null || _sending
-            ? null
-            : () {
-                final right = _picked == c.answer;
-                _submit(
-                  QuizAnswer(
-                    kind: c.kind,
-                    id: c.id,
-                    result: right ? 'got' : 'forgot',
-                    mode: widget.mode.name,
-                  ),
-                  localCorrect: right,
-                );
-              },
+        onPressed: _picked == null || _sending ? null : () => _answerChoice(c),
         child: Text(
           context.tr(
             _picked == null ? 'app.quiz.choose_an_answer' : 'app.quiz.submit',
