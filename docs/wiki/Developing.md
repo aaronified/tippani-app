@@ -380,6 +380,10 @@ A language is shown in a form by its name (`languageName`) and stored through `l
 **A details card folds its empty rows with `EmptyFold`** (`lib/detail/empty_fold.dart`), on a work's, a person's and a character's page alike
 (ADR-0131).
 
+**A page with its own large name hands `DetailFrame` its key as `bigTitle`**, as a person's and a character's page do: the header stays
+blank until that name has scrolled away, so it is not printed twice. On those pages Reframe is offered only once `canReframe`
+(`lib/people/frame_dialog.dart`) has drawn the kept picture.
+
 **A settings page is drawn one way** (`lib/screens/prefs_widgets.dart`). `PrefPage` is the page, `PrefGroup` a titled card of rows (its
 heading is the one heading style on a settings page), and a setting with a few named values is a `ChoiceTile`, which says the value in force under
 its name and opens a sheet of choices; a dropdown at the end of a settings row is not used. The name above a slider takes `settingTitleStyle`, the

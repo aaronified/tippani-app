@@ -849,11 +849,22 @@ class BarTitle extends StatelessWidget {
           _tell(false);
           return Text(text, style: style);
         }
-        final small = base
+        var small = base
             .merge(Theme.of(context).textTheme.titleMedium)
             .copyWith(height: 1.2, fontWeight: base.fontWeight);
-        // two lines while the bar is tall enough for them at the reader's text size, else one
-        final two = laid(small, 2);
+        // two lines while the bar is tall enough for them at the reader's text size. Where they are a little too tall
+        // (a small phone at 150% text), the type gives up that little and the name stays whole; else one line.
+        var two = laid(small, 2);
+        if (box.maxHeight.isFinite && two.height > box.maxHeight) {
+          final fit = box.maxHeight / two.height;
+          if (fit >= 0.85) {
+            small = small.copyWith(
+              fontSize: (small.fontSize ?? 16) * (fit - 0.01),
+            );
+            two.dispose();
+            two = laid(small, 2);
+          }
+        }
         final lines = !box.maxHeight.isFinite || two.height <= box.maxHeight
             ? 2
             : 1;

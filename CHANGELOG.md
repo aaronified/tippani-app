@@ -50,6 +50,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Quote colour is a switch: it shows whether it is on and says what it adds to the picture.
 - Share's title has room: its second line no longer sits on the edge of the bar.
 - A quote with no lines around it says what to do: which file to attach, with a button to Source files.
+- A name is said once: on a person's or character's page the header fills in only after the large name has scrolled away.
+- A name not in your library says so first: the button under it reads "Search your quotes for this name" instead of promising quotes.
+- Page buttons are even: "Choose a portrait" and the rest have their words in the middle and in the accent colour.
+- Reframe needs a picture: it is offered only where there is a portrait the phone can draw.
+- Work titles keep their words whole: a tile widens for a long word, and the block on "All works" is no longer off to one side.
+- Roles are capitalised: "Author · Actor", and beside About it reads "applies to every work".
+- A screen's name stays whole at large text: "People and characters" takes two lines beside the add button on a small phone.
 
 ## [0.27.2] - 2026-12-23
 

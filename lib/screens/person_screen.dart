@@ -256,6 +256,10 @@ class _PersonScreenState extends State<PersonScreen> {
   /// The work chosen on the strip, an index into the credits; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
+  final _bigName = GlobalKey();
+
+  /// The portrait Reframe can work on: the record's, once the phone has shown it can draw it ('' until then).
+  String _framable = '';
   ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
@@ -284,6 +288,7 @@ class _PersonScreenState extends State<PersonScreen> {
         _error = null;
         _loaded = true;
       });
+      _lookAtPortrait(p?.image ?? '');
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -291,6 +296,12 @@ class _PersonScreenState extends State<PersonScreen> {
         _loaded = true;
       });
     }
+  }
+
+  Future<void> _lookAtPortrait(String image) async {
+    if (image.isEmpty) return;
+    final ok = await canReframe(await _dir?.file(image));
+    if (mounted) setState(() => _framable = ok ? image : '');
   }
 
   Future<void> _run(Future<void> Function(PeopleService s) job) async {
@@ -652,7 +663,7 @@ class _PersonScreenState extends State<PersonScreen> {
           label: context.tr('app.person.choose_a_portrait'),
           onPressed: () => _choose(signature: false),
         ),
-        if (p.image.isNotEmpty)
+        if (p.image.isNotEmpty && p.image == _framable)
           ToolPill(
             label: context.tr('frame.reframe.label'),
             onPressed: () => _reframe(p.image),
@@ -704,8 +715,11 @@ class _PersonScreenState extends State<PersonScreen> {
           ),
       ],
     ];
+    // no record: the server has none, or there is no server to ask
+    final noRecord = p == null && (_id == 0 || _error?.status == 404);
     return DetailFrame(
       title: name,
+      bigTitle: _loaded ? _bigName : null,
       subtitle: context.tr('app.person.kind_person'),
       children: !_loaded
           ? const [
@@ -718,6 +732,7 @@ class _PersonScreenState extends State<PersonScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                nameKey: _bigName,
                 viewerActions: [
                   if (canEdit) ...[
                     ViewerAction(
@@ -725,7 +740,7 @@ class _PersonScreenState extends State<PersonScreen> {
                       () => _choose(signature: false),
                       icon: Ti.photo,
                     ),
-                    if (p.image.isNotEmpty)
+                    if (p.image.isNotEmpty && p.image == _framable)
                       ViewerAction(
                         context.tr('frame.reframe.label'),
                         () => _reframe(p.image),
@@ -733,10 +748,24 @@ class _PersonScreenState extends State<PersonScreen> {
                   ],
                 ],
                 lines: [
-                  if (p != null && p.kinds.isNotEmpty) p.kinds.join(' · '),
+                  if (p != null && p.kinds.isNotEmpty)
+                    p.kinds.map(_Parts.cap).join(' · '),
                   if (lived.isNotEmpty) lived,
                 ],
               ),
+              // what is missing is said before what can still be done about it
+              if (p == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
+                ),
               // nothing to show is not offered: a button that opens an empty list is a dead end
               if (p == null || p.quotes + p.sharedLines > 0)
                 Padding(
@@ -748,9 +777,11 @@ class _PersonScreenState extends State<PersonScreen> {
                         widget.onFilter(ChipFilter(widget.name));
                         Navigator.of(context).pop();
                       },
-                      icon: const Icon(Ti.quote),
+                      icon: Icon(noRecord ? Ti.search : Ti.quote),
                       label: Text(
-                        p == null
+                        noRecord
+                            ? context.tr('app.person.search_your_quotes')
+                            : p == null
                             ? context.tr('app.person.show_their_quotes')
                             : trn(
                                 'app.person.show_n_quotes',
@@ -789,21 +820,9 @@ class _PersonScreenState extends State<PersonScreen> {
                     },
                   ),
               ],
-              if (p == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(
-                    context,
-                    _error,
-                    _id,
-                    name,
-                    _load,
-                    paired: _service?.available ?? false,
-                  ),
-                ),
               if (p == null && _id == 0 && (_service?.available ?? false))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -913,6 +932,10 @@ class _CharacterScreenState extends State<CharacterScreen> {
   /// The work chosen on the strip, an index into the appearances; -1 is every work.
   int _scope = -1;
   bool _loaded = false;
+  final _bigName = GlobalKey();
+
+  /// The picture Reframe can work on, once the phone has shown it can draw it ('' until then).
+  String _framable = '';
   ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
@@ -940,6 +963,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _c = c;
         _loaded = true;
       });
+      _lookAtPicture(c?.image ?? '');
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -947,6 +971,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _loaded = true;
       });
     }
+  }
+
+  Future<void> _lookAtPicture(String image) async {
+    if (image.isEmpty) return;
+    final ok = await canReframe(await _dir?.file(image));
+    if (mounted) setState(() => _framable = ok ? image : '');
   }
 
   PeopleConsole? get _console {
@@ -1359,8 +1389,10 @@ class _CharacterScreenState extends State<CharacterScreen> {
     final apps = c?.appearances ?? const <CastAppearance>[];
     final scope = _scope >= 0 && _scope < apps.length ? _scope : -1;
     final canTool = c != null && _console != null;
+    final noRecord = c == null && (_id == 0 || _error?.status == 404);
     return DetailFrame(
       title: name,
+      bigTitle: _loaded ? _bigName : null,
       subtitle: context.tr('app.person.kind_character'),
       children: !_loaded
           ? const [
@@ -1373,6 +1405,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               PersonHero(
                 image: image,
                 name: name,
+                nameKey: _bigName,
                 viewerActions: [
                   if (canTool) ...[
                     ViewerAction(
@@ -1380,7 +1413,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                       _picture,
                       icon: Ti.photo,
                     ),
-                    if (c.image.isNotEmpty)
+                    if (c.image.isNotEmpty && c.image == _framable)
                       ViewerAction(context.tr('frame.reframe.label'), _reframe),
                   ],
                 ],
@@ -1391,6 +1424,18 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     context.tr('app.person.kind_character'),
                 ],
               ),
+              if (c == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: _missing(
+                    context,
+                    _error,
+                    _id,
+                    name,
+                    _load,
+                    paired: _service?.available ?? false,
+                  ),
+                ),
               // nothing to show is not offered: a button that opens an empty list is a dead end
               if (c == null || c.quotes + c.sharedLines > 0)
                 Padding(
@@ -1402,9 +1447,11 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         widget.onFilter(ChipFilter(widget.name));
                         Navigator.of(context).pop();
                       },
-                      icon: const Icon(Ti.quote),
+                      icon: Icon(noRecord ? Ti.search : Ti.quote),
                       label: Text(
-                        c == null
+                        noRecord
+                            ? context.tr('app.person.search_your_quotes')
+                            : c == null
                             ? context.tr('app.person.show_their_quotes')
                             : trn(
                                 'app.person.show_n_quotes',
@@ -1453,21 +1500,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
                     ),
                 ],
               ],
-              if (c == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _missing(
-                    context,
-                    _error,
-                    _id,
-                    name,
-                    _load,
-                    paired: _service?.available ?? false,
-                  ),
-                ),
               if (c == null && _id == 0 && _console != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -1535,7 +1570,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                       label: context.tr('app.person.choose_a_picture'),
                       onPressed: _picture,
                     ),
-                    if (c.image.isNotEmpty)
+                    if (c.image.isNotEmpty && c.image == _framable)
                       ToolPill(
                         label: context.tr('frame.reframe.label'),
                         onPressed: _reframe,
