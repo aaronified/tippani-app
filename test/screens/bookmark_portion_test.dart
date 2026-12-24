@@ -737,6 +737,40 @@ void main() {
       },
     );
 
+    // a small phone, with the wider phones for large text (the test font's glyphs are squares)
+    for (final (scale, width) in [(1.0, 360.0), (1.5, 412.0), (2.0, 520.0)]) {
+      testWidgets(
+        'on a short phone at ${(scale * 100).round()}% why Add is off '
+        'is in the first view, once',
+        (t) async {
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          await show(t, portionScreen(), [waiting(error: 'no_speech')]);
+          await phone(t, Size(width, 640));
+          final why = find.text('No words yet.');
+          expect(why, findsOneWidget);
+          expect(why.hitTestable(), findsOneWidget);
+          expect(
+            t.getRect(why).bottom,
+            lessThanOrEqualTo(
+              t.getRect(find.byKey(const Key('add-portion'))).top,
+            ),
+          );
+
+          // while typing, the keyboard takes the room and nothing overflows
+          await t.ensureVisible(find.byKey(const Key('type-words')));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const Key('type-words')));
+          await t.pump();
+          t.view.viewInsets = const FakeViewPadding(bottom: 300);
+          t.view.padding = const FakeViewPadding(top: 24);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+          expect(why, findsOneWidget);
+        },
+      );
+    }
+
     testWidgets('a clip whose words failed offers to type them, and Add comes '
         'on once there are some', (t) async {
       await show(t, portionScreen(), [waiting(error: 'no_speech')]);

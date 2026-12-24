@@ -522,19 +522,21 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
         ],
       ),
     );
-    final hint = Padding(
+    Widget hint({required bool inFooter}) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              sentences.isNotEmpty
-                  ? context.tr('app.listen.portion_tap_hint')
-                  : wordless
-                  ? _noWordsLine(context, b)
-                  : context.tr('app.listen.portion_whole_words'),
-              style: text.bodySmall,
-            ),
+            child: inFooter
+                ? const SizedBox.shrink()
+                : Text(
+                    sentences.isNotEmpty
+                        ? context.tr('app.listen.portion_tap_hint')
+                        : wordless
+                        ? _noWordsLine(context, b)
+                        : context.tr('app.listen.portion_whole_words'),
+                    style: text.bodySmall,
+                  ),
           ),
           if (b.hasClip)
             TextButton.icon(
@@ -658,7 +660,22 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
         ],
       ),
     );
-    final footer = SafeArea(
+    final add = Align(
+      alignment: Alignment.centerRight,
+      child: FilledButton(
+        key: Key(editing ? 'save-portion' : 'add-portion'),
+        // nothing to add until the clip has words
+        onPressed: _working || BookmarkPipeline.wordsOf(b, p).trim().isEmpty
+            ? null
+            : () => _add(b, p),
+        child: Text(
+          context.tr(
+            editing ? 'app.listen.portion_update' : 'app.listen.portion_add',
+          ),
+        ),
+      ),
+    );
+    Widget footer({required bool withLine}) => SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -671,24 +688,17 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                 ),
                 style: text.bodyMedium,
               )
-            : Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  key: Key(editing ? 'save-portion' : 'add-portion'),
-                  // nothing to add until the clip has words
-                  onPressed:
-                      _working || BookmarkPipeline.wordsOf(b, p).trim().isEmpty
-                      ? null
-                      : () => _add(b, p),
-                  child: Text(
-                    context.tr(
-                      editing
-                          ? 'app.listen.portion_update'
-                          : 'app.listen.portion_add',
-                    ),
-                  ),
-                ),
-              ),
+            : withLine
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(_noWordsLine(context, b), style: text.bodySmall),
+                  const SizedBox(height: 4),
+                  add,
+                ],
+              )
+            : add,
       ),
     );
     return Scaffold(
@@ -699,6 +709,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
           _short =
               box.maxHeight - MediaQuery.paddingOf(context).bottom <
               _roomForBoth * textSize;
+          // on a short screen the words' place is below the fold, so why Add is off is said beside it instead; not
+          // while they are being typed, when the keyboard leaves no room and the field says it
+          final lineInFooter =
+              _short && wordless && !queued && _editing == null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -714,7 +728,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                         children: [
                           controls,
                           const Divider(height: 1),
-                          hint,
+                          hint(inFooter: lineInFooter),
                           words,
                         ],
                       ),
@@ -734,7 +748,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                   ),
                 ),
                 const Divider(height: 1),
-                hint,
+                hint(inFooter: false),
                 Expanded(
                   child: VerticalEdgeFade(
                     child: SingleChildScrollView(
@@ -745,7 +759,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                   ),
                 ),
               ],
-              footer,
+              footer(withLine: lineInFooter),
             ],
           );
         },
