@@ -9,6 +9,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Speech check shows its cards in the dark: they are raised as settings cards are, and a route with no model to try has no Test button.
+- The bookmark tuner fits small phones: with little height, large text or the keyboard up, the whole page scrolls, so no words are squeezed out.
+- Chosen sentences are one panel: in the bookmark tuner they no longer notch into each other, and the list fades where it goes on.
+- A bookmark with no words says so: it offers "Type them yourself", and Add to annotations waits until there are words.
+- The "Filed under" card is always full width: it no longer shrinks when the portion stays in one chapter.
 - Editing in place looks right: a detail being changed has one line under it, not a box, and its words stay at the end of their row.
 - Forms name the language: "Bengali" where the work and quote forms showed "bn", and a name you pick or type is kept as its code.
 - Save waits for something to save: on the quote form it stays off until a new quote has words, and until a changed one differs.

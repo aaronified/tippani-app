@@ -31,3 +31,10 @@
 ## Amendment: following the handles, listening and correcting (11 December 2026)
 
 The screen keeps its controls fixed at the top and scrolls only the sentences, so the words stay in view while a handle is dragged; moving a handle, or pressing its one-second buttons, scrolls the sentence at that time into view. The clip can be heard (`playClip`, the portion or one sentence; the book is paused first), and a sentence is corrected where it stands (`setTranscript`: the new text of each sentence, the engine's times unchanged), because the engine mishears and the reader is the judge. The player's bookmark mark is lit across the whole bookmark (the chosen portion, else the clip, else the second pressed), on the same rule in Dart and in the engine.
+
+## Amendment: short screens, and a clip with no words (24 December 2026)
+
+**The controls stay put only where there is room.** Under about 600 logical pixels of height at normal text (more as the text grows), which is a small phone, large text or the keyboard up, the screen is one scroll: controls, then words, with Add pinned below. There the words no longer follow a handle, because that would scroll the handle from under the finger. Rejected: a smaller share of the height for the controls, which cuts them and still leaves the words a line or two.
+
+**A clip with no words says so.** It offers **Type them yourself** where the words would be, and says when the clip is still being recorded. Add to annotations is off until there are words. On the one-scroll screen the words' place is below the fold, so "No words yet" stands above Add instead; it goes back to the words' place while they are typed, because the keyboard leaves no room. A row the reader typed words into reads as ready, though the native row has not moved on.
+

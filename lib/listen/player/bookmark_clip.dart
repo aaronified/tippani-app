@@ -166,6 +166,18 @@ class BookmarkClip {
           ),
   ];
 
+  /// The row's stage. Words typed by hand do not move a row on natively, and a row that has words is not waiting for
+  /// them, whoever wrote them: it reads as ready.
+  static BookmarkStage _stage(String state, String transcript) =>
+      switch (state) {
+        'transcribed' => BookmarkStage.transcribed,
+        'queued' => BookmarkStage.queued,
+        'titled' => BookmarkStage.titled,
+        _ when transcript.trim().isNotEmpty => BookmarkStage.transcribed,
+        'clipped' => BookmarkStage.clipped,
+        _ => BookmarkStage.pending,
+      };
+
   static BookmarkClip? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _s(raw['uuid']);
@@ -187,13 +199,7 @@ class BookmarkClip {
       createdAt: at is num
           ? DateTime.fromMillisecondsSinceEpoch(at.toInt())
           : null,
-      stage: switch (_s(raw['state'])) {
-        'clipped' => BookmarkStage.clipped,
-        'transcribed' => BookmarkStage.transcribed,
-        'queued' => BookmarkStage.queued,
-        'titled' => BookmarkStage.titled,
-        _ => BookmarkStage.pending,
-      },
+      stage: _stage(_s(raw['state']), _s(raw['transcript'])),
       transcript: _s(raw['transcript']),
       hasClip: raw['hasClip'] == true,
       transcribeError: err.isEmpty ? null : err,
