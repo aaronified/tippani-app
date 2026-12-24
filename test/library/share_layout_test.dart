@@ -422,7 +422,7 @@ void main() {
       'include live on the words formats', (tester) async {
     await open(tester, const Size(390, 780));
     expect(find.text('Include'), findsNothing);
-    expect(find.widgetWithText(FilterChip, 'Quote colour'), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, 'Quote colour'), findsOneWidget);
     await tester.tap(find.text('Plain text'));
     await tester.pumpAndSettle();
     expect(find.text('Include'), findsOneWidget);
