@@ -1119,9 +1119,12 @@ app.quote_chips.what_name_actor = {what} {name}, অভিনয়ে {actor}
 
 # --- quote_context ---
 app.quote_context.context = প্রসঙ্গ
+app.quote_context.no_lines_book = সার্ভারের কোনও ফাইলে এই উদ্ধৃতি নেই। “সূত্র ফাইল”-এ এর ই-বই বা লেখার ফাইল যুক্ত করুন, তাহলে আশপাশের লাইন এখানে দেখা যাবে।
+app.quote_context.no_lines_no_file = সার্ভারের কোনও ফাইলে এই উদ্ধৃতি নেই। শুধু বই, সিনেমা বা শোয়েরই সূত্র ফাইল থাকতে পারে।
+app.quote_context.no_lines_screen = সার্ভারের কোনও ফাইলে এই উদ্ধৃতি নেই। “সূত্র ফাইল”-এ এর সাবটাইটেল যুক্ত করুন, তাহলে আশপাশের লাইন এখানে দেখা যাবে।
+app.quote_context.no_lines_title = এই উদ্ধৃতির আশপাশের কোনও লাইন নেই
 app.quote_context.show_where_it_comes_from = কোথা থেকে এসেছে দেখান
 app.quote_context.the_end_of_the_chapter_scene = অধ্যায়, দৃশ্য বা উৎসের শেষ।
-app.quote_context.the_server_has_no_context_for = সার্ভারের কোনও ফাইলে এই উদ্ধৃতি নেই, তাই এর আশপাশের লাইন দেখানোর কিছু নেই।
 app.quote_context.the_start_of_the_chapter_or = অধ্যায় বা দৃশ্যের শুরু।
 
 # --- quote_form ---

@@ -108,7 +108,7 @@ void main() {
     expect(find.widgetWithText(FilterChip, 'Portrait backdrop'), findsNothing);
     expect(find.widgetWithText(FilterChip, 'Swap sides'), findsNothing);
     expect(find.widgetWithText(FilterChip, 'Signature'), findsNothing);
-    expect(find.widgetWithText(FilterChip, 'Quote colour'), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, 'Quote colour'), findsOneWidget);
   });
 
   testWidgets('with no people source the picture still opens', (tester) async {

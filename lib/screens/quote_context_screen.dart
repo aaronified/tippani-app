@@ -8,14 +8,17 @@ import '../library/models.dart';
 import '../library/quote_chips.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
+import '../sources/sources_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/tabler.dart';
 import '../tools/context_names.dart';
 import '../tools/quote_context.dart';
 import '../tools/work_details_source.dart';
 import '../widgets/edge_fade_row.dart';
+import 'library_widgets.dart' show EmptyState;
 import 'person_screen.dart';
 import 'quote_form_screen.dart' show quoteColour;
+import 'source_files_screen.dart' show sourceSubjectOf;
 import 'work_form_screen.dart' show creatorLabel, workKindLabel;
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -401,6 +404,33 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     );
   }
 
+  /// Nothing stored for this quote: the app's empty state, saying which file would hold its lines and, where one can
+  /// be attached, going there. Back from there the server is asked again.
+  Widget _noLines(BuildContext context) {
+    final w = widget.work;
+    final subject = w == null ? null : sourceSubjectOf(w);
+    final open = subject == null ? null : SourcesScope.of(context);
+    return EmptyState(
+      icon: Ti.article,
+      title: context.tr('app.quote_context.no_lines_title'),
+      hint: context.tr(switch (subject) {
+        'book' => 'app.quote_context.no_lines_book',
+        'screen' => 'app.quote_context.no_lines_screen',
+        _ => 'app.quote_context.no_lines_no_file',
+      }),
+      actions: [
+        if (open != null)
+          FilledButton(
+            onPressed: () async {
+              await open(context);
+              if (mounted) await _load();
+            },
+            child: Text(context.tr('metadata.section.files.label')),
+          ),
+      ],
+    );
+  }
+
   Widget _scroller(
     BuildContext context,
     QuoteContext? c,
@@ -431,17 +461,7 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
           ),
         );
       }
-      if (_asked) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              context.tr('app.quote_context.the_server_has_no_context_for'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        );
-      }
+      if (_asked) return _noLines(context);
       return const Center(child: CircularProgressIndicator());
     }
 

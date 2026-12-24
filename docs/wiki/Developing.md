@@ -158,6 +158,9 @@ formats are, what the parts are and how each format is written; the screen is th
 Keep the two in step when one changes. The picture is the card with only the switched-on parts drawn; the text formats are the same parts as
 text, regenerated on every change.
 
+The **context viewer** (`lib/screens/quote_context_screen.dart`) with nothing stored for a quote draws `EmptyState` with a way to Source
+files, which reaches it through `SourcesScope` (`lib/sources/sources_service.dart`), filled in by the app from the harness.
+
 - **One sender.** `Sharer` has `text`, `image` and `file`; `SheetSharer` is the only code that calls `SharePlus`, and a test puts
   `FakeSharer` (`test/support/fake_sharer.dart`) in a `ShareScope` above the screen. No screen takes a `share:` function.
 - **The logs are not a share of a quote, a work or an anthology** and keep their own sheet call (`harness/log_screen.dart`).

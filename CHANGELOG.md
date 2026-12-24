@@ -46,6 +46,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Right-to-left quotes turn their colour bar: it stands on the side the words start, on the sheet, on cards and in anthologies.
 - "Where this is" says what each line is: "Book" or "Film" and "Author" or "Director" label the title and name.
 - Line height and length are sliders: they read in words such as Tight and Narrow, and the sample stays in view while you choose.
+- Share looks like the rest of the app: its chips are the usual pills, and Share, Copy and Save float in a bar like the tabs.
+- Quote colour is a switch: it shows whether it is on and says what it adds to the picture.
+- Share's title has room: its second line no longer sits on the edge of the bar.
+- A quote with no lines around it says what to do: which file to attach, with a button to Source files.
 
 ## [0.27.2] - 2026-12-23
 

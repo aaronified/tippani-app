@@ -26,6 +26,8 @@ import 'library/library_store.dart';
 import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
 import 'screens/work_screen.dart' show showWorkSheet;
 import 'screens/add_quote_sheet.dart';
+import 'screens/source_files_screen.dart';
+import 'sources/sources_service.dart' show SourcesScope;
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/server_link.dart';
@@ -230,8 +232,13 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                   child: ShareSeenScope(
                                                                     tell: harness
                                                                         .tellShared,
-                                                                    child:
-                                                                        child!,
+                                                                    child: SourcesScope(
+                                                                      open: sourceFilesOpener(
+                                                                        harness,
+                                                                      ),
+                                                                      child:
+                                                                          child!,
+                                                                    ),
                                                                   ),
                                                                 ),
                                                               ),
@@ -695,6 +702,22 @@ TextScaler? _labelScale(
 
 /// The largest text scale Material's navigation bar draws a label at, however large the reader's text is.
 const _barLabelMostScale = 1.3;
+
+/// The way to Source files for the screens far from the harness; null where there is no server to attach a file on.
+Future<void> Function(BuildContext context)? sourceFilesOpener(Harness h) {
+  final sources = h.sources;
+  final library = h.library;
+  if (sources == null || library == null) return null;
+  return (context) => Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => SourceFilesScreen(
+        service: sources,
+        library: library,
+        picker: h.sourcePicker,
+      ),
+    ),
+  );
+}
 
 /// The pending imports, on the screen where they are looked over.
 Future<void> openImports(

@@ -9,6 +9,11 @@
 - **Book:** an anthology's EPUB shows its file row; Share and Save are the same pinned pair.
 - **Buttons:** Copy is a labelled button; Save is a glyph with the tooltip "Save picture" (or "Save"). Copy for the picture says Copy and keeps "Copy picture" as its tooltip.
 
+**Changed after the screenshot review in issue #327.** The screen wears the app's own parts rather than the mockup's. The formats and
+parts are the app's chips; Share, Copy and Save float in one of the app's bars, as the tabs and the mini player do
+([ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md)), and the body fades above it where it has
+more; Quote colour is a switch with a line saying what it adds, so whether it is on can be read. The face toggles stay chips.
+
 **Why.** The old screen put format, look and material above the picture and the buttons below it, so on a phone the reader scrolled past the controls to see what they were making, then scrolled again to send it. What is used most (the picture, and sending it) is now in front.
 
 **Instead of.** Tabs for picture and words (a second level of navigation for five formats that fit one row); keeping the buttons at the end of the scroll.
