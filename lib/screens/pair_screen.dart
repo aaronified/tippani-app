@@ -73,47 +73,19 @@ class _PairScreenState extends State<PairScreen> {
     {'pairing_code_length': pairingCodeLength},
   );
 
-  /// Unlit, and said to be unavailable, until a code is typed. Built that way rather than with no `onPressed`, so that
-  /// a press reads the field as it is at that moment and never as it was at the last frame.
+  /// Disabled until a code is typed, and while the server is being asked.
   Widget _pairButton(BuildContext context) => ValueListenableBuilder(
     valueListenable: _code,
-    builder: (context, code, _) {
-      final typed = code.text.trim().isNotEmpty;
-      final scheme = Theme.of(context).colorScheme;
-      void press() {
-        if (_code.text.trim().isNotEmpty) _pair();
-      }
-
-      return Semantics(
-        container: true,
-        button: true,
-        enabled: !_busy && typed,
-        label: context.tr('app.pair.pair'),
-        onTap: !_busy && typed ? press : null,
-        excludeSemantics: true,
-        child: FilledButton(
-          style: typed
-              ? null
-              : FilledButton.styleFrom(
-                  backgroundColor: scheme.onSurface.withValues(alpha: 0.12),
-                  foregroundColor: scheme.onSurface.withValues(alpha: 0.38),
-                  shadowColor: Colors.transparent,
-                  overlayColor: Colors.transparent,
-                  splashFactory: NoSplash.splashFactory,
-                  enabledMouseCursor: SystemMouseCursors.basic,
-                  enableFeedback: false,
-                ),
-          onPressed: _busy ? null : press,
-          child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(context.tr('app.pair.pair')),
-        ),
-      );
-    },
+    builder: (context, code, _) => FilledButton(
+      onPressed: _busy || code.text.trim().isEmpty ? null : _pair,
+      child: _busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(context.tr('app.pair.pair')),
+    ),
   );
 
   @override

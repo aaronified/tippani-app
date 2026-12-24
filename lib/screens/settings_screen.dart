@@ -653,7 +653,6 @@ class SettingsScreen extends StatelessWidget {
           icon: Ti.history,
           title: context.tr('settings.section.jobs.label'),
           subtitle: context.tr('app.admin.what_is_running_and_waiting_what'),
-
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>
@@ -670,7 +669,6 @@ class SettingsScreen extends StatelessWidget {
           subtitle: context.tr(
             'app.settings.the_ebooks_and_subtitles_your_quotes',
           ),
-
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => SourceFilesScreen(
@@ -690,7 +688,6 @@ class SettingsScreen extends StatelessWidget {
           subtitle: context.tr(
             'app.settings.authors_actors_speakers_and_characters_spellings',
           ),
-
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (context) => PeopleConsoleScreen(
@@ -717,7 +714,6 @@ class SettingsScreen extends StatelessWidget {
           icon: Ti.worldSearch,
           title: context.tr('app.settings.details_and_duplicates'),
           subtitle: context.tr('app.settings.works_that_lack_a_cover_or'),
-
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => MetadataToolsScreen(
@@ -736,7 +732,6 @@ class SettingsScreen extends StatelessWidget {
         icon: Ti.chartBar,
         title: context.tr('app.settings.statistics'),
         subtitle: context.tr('app.settings.the_numbers_the_server_keeps_about'),
-
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => StatsScreen(
@@ -754,7 +749,6 @@ class SettingsScreen extends StatelessWidget {
         icon: Ti.trash,
         title: context.tr('bin.title'),
         subtitle: context.tr('app.settings.what_you_deleted_lately_to_bring'),
-
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => BinScreen(tools: harness.tools!),

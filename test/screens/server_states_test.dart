@@ -428,5 +428,26 @@ void main() {
         handle.dispose();
       },
     );
+
+    testWidgets('a code of the wrong form is refused on the field itself, '
+        'and the server is not asked', (t) async {
+      final handle = t.ensureSemantics();
+      await open(t);
+      await tab(t, 'Settings');
+      await press(t, find.text('Pair this phone'));
+      // the same sentence stands under the field as the sample; refused, it is also what a screen reader says of the
+      // field itself
+      const said = 'A code is 8 letters and numbers, like 7K2M9QXD.';
+      final field = find.widgetWithText(TextField, 'Pairing code');
+      expect(t.getSemantics(field), isSemantics(isTextField: true, hint: ''));
+
+      await t.enterText(find.widgetWithText(TextField, 'Pairing code'), 'nope');
+      await t.pumpAndSettle();
+      final asked = server.requests.length;
+      await press(t, find.text('Pair'));
+      expect(server.requests.length, asked);
+      expect(t.getSemantics(field), isSemantics(hint: said));
+      handle.dispose();
+    });
   });
 }

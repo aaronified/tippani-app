@@ -355,6 +355,7 @@ void main() {
           find.widgetWithText(TextField, 'Pairing code'),
           'abcd-2345',
         );
+        await tester.pump();
         await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
         await tester.pumpAndSettle();
         expect(r.controller.paired, isTrue);
@@ -376,6 +377,7 @@ void main() {
           find.widgetWithText(TextField, 'Pairing code'),
           'nope',
         );
+        await tester.pump();
         await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
         await tester.pumpAndSettle();
         expect(s.requests.length, before);
@@ -394,6 +396,7 @@ void main() {
         find.widgetWithText(TextField, 'Pairing code'),
         'ZZZZ2345',
       );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
       await tester.pumpAndSettle();
       expect(

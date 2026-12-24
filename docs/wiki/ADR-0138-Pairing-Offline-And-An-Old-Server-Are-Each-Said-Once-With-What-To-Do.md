@@ -24,11 +24,9 @@
    failure rather than asking for an update. The subtitle of a greyed row keeps the ordinary subtitle colour.
 6. **The offline note** says "Offline. Showing what is saved on this phone." (or that the server answers with errors), in body text, with
    Try again, and the popups (a quote, a work, a person) carry it too, since they cover the page's own.
-7. **The pairing form** keeps Pair unlit until a code is typed, shows the form of a code under the field, and counts no characters.
+7. **The pairing form** keeps Pair disabled until a code is typed, shows the form of a code under the field, and counts no characters.
 
 ## Why not
 
 - **Hiding what needs pairing.** As ADR-0123 has it for an old server: a row that disappears teaches nothing.
 - **A version per feature.** The owner of an old server updates once; four numbers read as four updates.
-- **A Pair button with no `onPressed` until typed.** It would read the field as of the last frame. The button is drawn and announced as
-  unavailable, and the press reads the field itself.
