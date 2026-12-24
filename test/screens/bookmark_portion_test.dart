@@ -496,6 +496,57 @@ void main() {
       expect(snap.onPressed, isNull);
     });
 
+    // #402: the phone writes `titled` once a clip's words have reached its Audiobookshelf bookmark. Only `queued`
+    // says the clip has been added.
+    testWidgets(
+      'a synced clip the phone has titled can still be tuned and added, '
+      'once',
+      (t) async {
+        await show(t, portionScreen(), [row(state: 'titled')]);
+        expect(find.textContaining('Already in'), findsNothing);
+        await t.tap(find.byTooltip('Forward 1 second').first);
+        await t.pumpAndSettle();
+        expect(backend.methods, contains('setPortion'));
+        await t.tap(find.byKey(const Key('add-portion')));
+        await t.pumpAndSettle();
+        expect(backend.methods, contains('markQueued'));
+        expect(await library.quotes(workId: work.id), hasLength(1));
+        // the phone answers with the row added: opening it again offers no second Add
+        backend.pushBookmarks([row(state: 'queued')]);
+        await t.pump();
+        await t.tap(find.text('open'));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('add-portion')), findsNothing);
+        expect(
+          find.textContaining('Already in your annotations'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a clip with no known place that the phone has titled can be '
+        'corrected and added whole', (t) async {
+      await show(t, portionScreen(), [
+        row(state: 'titled', bounds: false, sentences: false),
+      ]);
+      expect(find.textContaining('Already in'), findsNothing);
+      expect(find.byKey(const Key('edit-whole')), findsOneWidget);
+      await t.tap(find.byKey(const Key('add-portion')));
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('markQueued'));
+      expect(await library.quotes(workId: work.id), hasLength(1));
+    });
+
+    testWidgets('a clip with no known place that was added shows no Add', (
+      t,
+    ) async {
+      await show(t, portionScreen(), [
+        row(state: 'queued', bounds: false, sentences: false),
+      ]);
+      expect(find.byKey(const Key('add-portion')), findsNothing);
+      expect(find.byKey(const Key('edit-whole')), findsNothing);
+    });
+
     testWidgets('a clip whose words could not be made says why', (t) async {
       await show(t, portionScreen(), [
         {

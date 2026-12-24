@@ -1513,7 +1513,6 @@ const Map<String, String> englishTokens = {
   'app.listen.bm_none': 'No audiobook bookmarks yet. Press the bookmark button while a book plays.',
   'app.listen.bm_pending': 'Saved. Recording its clip.',
   'app.listen.bm_queued': 'Added as a quote.',
-  'app.listen.bm_titled': 'Done. The bookmark on the server carries the words.',
   'app.listen.bm_transcribed': 'Words ready to add to annotations.',
   'app.listen.book_files': 'Book files',
   'app.listen.bookmark_added': 'Bookmark added.',

@@ -9,8 +9,10 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.floor
 
-/// Where a bookmark has got to. The order is the pipeline: pending, clipped, transcribed, queued (Dart wrote
-/// the one-quote file), titled (the ABS title is the transcript's first words).
+/// Where a bookmark has got to: pending, clipped, transcribed, queued (Dart added it to the annotations, or sent its
+/// one-quote file to Pending imports before ADR-0113). Titled is not after queued: it is a transcribed row whose ABS title
+/// is now the transcript's first words ([BookmarkRow.titleSent]), and it has not been added. Only queued is added, and no
+/// step leaves queued.
 enum class BookmarkState(val code: String) {
     PENDING("pending"),
     CLIPPED("clipped"),
