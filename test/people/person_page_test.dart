@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
@@ -17,6 +18,7 @@ import 'package:tippani/screens/work_details_section.dart';
 import 'package:tippani/screens/person_screen.dart';
 import 'package:tippani/screens/quote_chips_row.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/theme/tabler.dart';
 
 import '../support/fake_server.dart';
 
@@ -358,6 +360,165 @@ void main() {
       );
     });
 
+    testWidgets('the name is printed at the head of the page only once the '
+        'large one has scrolled away', (tester) async {
+      tester.view.physicalSize = const Size(412, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = (await tester.runAsync(_rig))!;
+      await tester.pumpWidget(
+        _scoped(
+          r,
+          PersonScreen(id: 3, name: 'Herman Melville', onFilter: (_) {}),
+        ),
+      );
+      await _until(tester, find.text('1819 – 1891'));
+      final years = tester.getRect(find.text('1819 – 1891'));
+      final close = tester.getRect(find.byTooltip('Close'));
+      // how many times the name stands level with the close button, in the page's head
+      int inTheHead() => find
+          .text('Herman Melville')
+          .hitTestable()
+          .evaluate()
+          .where(
+            (e) => tester.getRect(find.byWidget(e.widget)).top < close.bottom,
+          )
+          .length;
+      expect(inTheHead(), 0);
+      expect(find.text('Person').hitTestable(), findsNothing);
+      expect(find.text('Author'), findsOneWidget, reason: 'capitalised');
+      expect(find.text('applies to every work'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(inTheHead(), 1);
+      expect(find.text('Person').hitTestable(), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('1819 – 1891')), years);
+      expect(inTheHead(), 0);
+
+      // a window made tall enough for the whole page brings the large name back without a scroll
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(find.text('Person').hitTestable(), findsOneWidget);
+      tester.view.physicalSize = const Size(412, 3000);
+      await tester.pumpAndSettle();
+      expect(find.text('1819 – 1891'), findsOneWidget);
+      expect(find.text('Person').hitTestable(), findsNothing);
+    });
+
+    testWidgets('the tools stand with their words in the middle and in the '
+        'accent, and Reframe only where there is a portrait to move', (
+      tester,
+    ) async {
+      await openMelville(tester, (d) {});
+      await _until(tester, find.text('Reframe'));
+      for (final words in ['Choose a portrait', 'Reframe']) {
+        final pill = find.ancestor(
+          of: find.text(words),
+          matching: find.bySubtype<OutlinedButton>(),
+        );
+        final p = tester.getRect(pill), w = tester.getRect(find.text(words));
+        expect(
+          w.left - p.left,
+          moreOrLessEquals(p.right - w.right),
+          reason: words,
+        );
+        final drawn = tester.widget<RichText>(
+          find.descendant(of: pill, matching: find.byType(RichText)),
+        );
+        expect(
+          drawn.text.style!.color,
+          Theme.of(tester.element(pill)).colorScheme.primary,
+          reason: words,
+        );
+      }
+    });
+
+    testWidgets('a portrait the phone cannot draw is not offered to be '
+        'reframed, only replaced or removed', (tester) async {
+      _tall(tester);
+      final r = (await tester.runAsync(_rig))!;
+      const lost = '00000000000000bb.png';
+      r.server.personDetails[3]!['image_path'] = lost;
+      await tester.pumpWidget(
+        _scoped(
+          r,
+          PersonScreen(id: 3, name: 'Herman Melville', onFilter: (_) {}),
+        ),
+      );
+      await _until(tester, find.text('Choose a portrait'));
+      for (var i = 0; i < 5; i++) {
+        await _settle(tester);
+      }
+      expect(find.text('Remove the portrait'), findsOneWidget);
+      expect(find.text('Reframe'), findsNothing);
+    });
+
+    testWidgets('a character\'s picture that cannot be drawn is not offered to '
+        'be reframed either, and one that can is', (tester) async {
+      _tall(tester);
+      final r = (await tester.runAsync(_rig))!;
+      Future<void> open(String picture) async {
+        r.server.characterDetails[7]!['image_path'] = picture;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _scoped(r, CharacterScreen(id: 7, name: 'Ishmael', onFilter: (_) {})),
+        );
+        await _until(tester, find.text('Choose a picture'));
+        for (var i = 0; i < 5; i++) {
+          await _settle(tester);
+        }
+      }
+
+      await open(_ishmael);
+      await _until(tester, find.text('Reframe'));
+      expect(find.text('Reframe'), findsOneWidget);
+      await open('00000000000000bb.png');
+      expect(find.text('Choose a picture'), findsOneWidget);
+      expect(find.text('Reframe'), findsNothing);
+    });
+
+    testWidgets('a long word in a work\'s title stays whole on the strip, and '
+        'the pale block of All works sits in the middle of its tile', (
+      tester,
+    ) async {
+      // long enough to run past the two lines, so the word stands where the closing mark goes
+      const title = 'The Chronicles of everything that happened at sea';
+      await openMelville(tester, (d) {
+        (d['credits'] as List).first['title'] = title;
+      });
+      final drawn = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(title).first,
+          matching: find.byType(RichText),
+        ),
+      );
+      List<TextBox> letter(int i) => drawn.getBoxesForSelection(
+        TextSelection(baseOffset: i, extentOffset: i + 1),
+      );
+      // "Chronicles" is letters 4 to 13: all drawn, and on one line
+      expect(letter(13), isNotEmpty, reason: 'the word is not cut short');
+      expect(
+        {for (var i = 4; i <= 13; i++) letter(i).single.top},
+        hasLength(1),
+        reason: 'the word is not broken over two lines',
+      );
+      final tile = find.ancestor(
+        of: find.text('All works'),
+        matching: find.byType(InkWell),
+      );
+      final block = find
+          .ancestor(of: find.byIcon(Ti.books), matching: find.byType(Container))
+          .first;
+      expect(
+        tester.getCenter(block).dx,
+        moreOrLessEquals(tester.getCenter(tile.first).dx),
+      );
+    });
+
     testWidgets(
       'a pill opens the person\'s page, and its button filters the library',
       (tester) async {
@@ -436,27 +597,39 @@ void main() {
       },
     );
 
-    testWidgets('a name the server has no record of still gets a page', (
-      tester,
-    ) async {
+    testWidgets('a name the server has no record of is said to be missing, and '
+        'then offered a search of the quotes for it', (tester) async {
       final r = (await tester.runAsync(_rig))!;
+      ChipFilter? got;
       await tester.pumpWidget(
         _scoped(
           r,
           QuoteChipsRow(
             quote: _quote(speaker: 'Nobody Known'),
             work: null,
-            onTap: (_) {},
+            onTap: (f) => got = f,
           ),
         ),
       );
       await tester.tap(find.text('Nobody Known'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Nobody Known is not in your library yet.'),
-        findsOneWidget,
+      final said = find.text('Nobody Known is not in your library yet.');
+      final search = find.ancestor(
+        of: find.text('Search your quotes for this name'),
+        matching: find.bySubtype<FilledButton>(),
       );
-      expect(find.text('Show their quotes'), findsOneWidget);
+      expect(said, findsOneWidget);
+      // it promises a search, not quotes the page cannot know are there
+      expect(find.text('Show their quotes'), findsNothing);
+      expect(
+        tester.getRect(said).bottom,
+        lessThanOrEqualTo(tester.getRect(search).top),
+        reason: 'the page says what is missing before what can be done',
+      );
+      expect(tester.getRect(said).left, tester.getRect(search).left);
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      expect(got!.name, 'Nobody Known');
     });
 
     testWidgets('a name with no record can be added, and then has the tools', (
@@ -643,6 +816,8 @@ void main() {
       await tester.tap(find.text('Queequeg'));
       await tester.pumpAndSettle();
       expect(find.text('Choose a picture'), findsNothing);
+      expect(find.text('Search your quotes for this name'), findsOneWidget);
+      expect(find.text('Show their quotes'), findsNothing);
       await tester.tap(find.text('Add Queequeg to your library'));
       await _until(tester, find.text('Choose a picture'));
       expect(find.text('Choose a picture'), findsOneWidget);
@@ -696,7 +871,7 @@ void main() {
         await tester.pumpAndSettle();
         await _settle(tester);
         expect(
-          find.text('actor'),
+          find.text('Actor'),
           findsOneWidget,
           reason: 'the actor\'s own page',
         );

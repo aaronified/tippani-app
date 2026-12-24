@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/capture/photo_source.dart';
 import 'package:tippani/people/people_console.dart';
@@ -247,6 +248,28 @@ void main() {
       await _tapText(tester, 'Remove');
       expect(console.calls, ['deletePerson 3']);
       expect(find.text('Humphrey Bogart'), findsNothing);
+    });
+
+    testWidgets('at 150% text the screen\'s whole name is in the bar, beside '
+        'the button that adds a character', (tester) async {
+      tester.view.physicalSize = const Size(412, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final console = FakeConsole();
+      await tester.pumpWidget(
+        _app(
+          console,
+          PeopleConsoleScreen(console: console, onFilter: (_) {}, start: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add a character'), findsOneWidget);
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('People and characters'),
+      );
+      expect(title.didExceedMaxLines, isFalse);
     });
 
     testWidgets('characters: add one, and the unused are tidied away', (

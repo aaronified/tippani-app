@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart' show SurfaceCard;
@@ -66,6 +67,7 @@ class DetailFrame extends StatefulWidget {
     this.squeezedSubtitle,
     this.itemCount = 0,
     this.itemBuilder,
+    this.bigTitle,
   }) : assert(itemCount == 0 || itemBuilder != null);
 
   /// What the subtitle says once the header has squeezed (a work's author and year); [subtitle] while it is open.
@@ -78,6 +80,10 @@ class DetailFrame extends StatefulWidget {
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+
+  /// The page's own large title, somewhere in [children]. While it is on screen the header says nothing, so a name is
+  /// not printed twice; the header fills in once it has scrolled away.
+  final GlobalKey? bigTitle;
 
   /// The page's top: its sections, built at once.
   final List<Widget> children;
@@ -99,6 +105,9 @@ class _DetailFrameState extends State<DetailFrame> {
   final _scroll = ScrollController();
   final _squeeze = ValueNotifier<double>(0);
 
+  /// Whether [DetailFrame.bigTitle] has scrolled off the top.
+  final _bigTitleGone = ValueNotifier<bool>(false);
+
   /// How far the page scrolls before the header has finished squeezing.
   static const _distance = 90.0;
 
@@ -108,18 +117,38 @@ class _DetailFrameState extends State<DetailFrame> {
     _scroll.addListener(() {
       if (_scroll.hasClients) {
         _squeeze.value = (_scroll.offset / _distance).clamp(0.0, 1.0);
+        _lookForBigTitle();
       }
     });
+  }
+
+  void _lookForBigTitle() {
+    final key = widget.bigTitle;
+    if (key == null) return;
+    final box = key.currentContext?.findRenderObject();
+    // the list drops what is far off screen, so a title that is not there was scrolled past
+    if (box is! RenderBox || !box.hasSize) {
+      _bigTitleGone.value = _scroll.offset > 0;
+      return;
+    }
+    final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    _bigTitleGone.value = _scroll.offset >= top + box.size.height;
   }
 
   @override
   void dispose() {
     _scroll.dispose();
     _squeeze.dispose();
+    _bigTitleGone.dispose();
     super.dispose();
   }
 
-  Widget _header(BuildContext context, double t, double titleRoom) {
+  Widget _header(
+    BuildContext context,
+    double t,
+    double titleRoom, {
+    required bool titled,
+  }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final leading = widget.leading;
@@ -142,32 +171,39 @@ class _DetailFrameState extends State<DetailFrame> {
               padding: EdgeInsets.only(top: leading == null ? 0 : 4 * (1 - t)),
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: titleRoom),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (leading == null || t > 0.5)
-                      Text(
-                        widget.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _titleStyle(theme),
-                      )
-                    else
-                      // open, a work's page says its whole name, however long
-                      Flexible(
-                        child: _WholeTitle(widget.title, _titleStyle(theme)),
-                      ),
-                    if (subtitle != null && subtitle.isNotEmpty)
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                // kept in the layout while unsaid, so the header does not change height as it fills in
+                child: Visibility(
+                  visible: titled,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (leading == null || t > 0.5)
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _titleStyle(theme),
+                        )
+                      else
+                        // open, a work's page says its whole name, however long
+                        Flexible(
+                          child: _WholeTitle(widget.title, _titleStyle(theme)),
                         ),
-                      ),
-                  ],
+                      if (subtitle != null && subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -228,10 +264,14 @@ class _DetailFrameState extends State<DetailFrame> {
                         ),
                       ),
                     ),
-                    ValueListenableBuilder<double>(
-                      valueListenable: _squeeze,
-                      builder: (context, t, _) =>
-                          _header(context, t, box.maxHeight * 0.45),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([_squeeze, _bigTitleGone]),
+                      builder: (context, _) => _header(
+                        context,
+                        _squeeze.value,
+                        box.maxHeight * 0.45,
+                        titled: widget.bigTitle == null || _bigTitleGone.value,
+                      ),
                     ),
                   ],
                 ),
@@ -240,11 +280,20 @@ class _DetailFrameState extends State<DetailFrame> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _FadedList(
-                    controller: _scroll,
-                    itemCount: widget.itemCount,
-                    itemBuilder: widget.itemBuilder,
-                    children: widget.children,
+                  // a page that shrinks, or a window that grows, moves the list without scrolling it
+                  NotificationListener<ScrollMetricsNotification>(
+                    onNotification: (_) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && _scroll.hasClients) _lookForBigTitle();
+                      });
+                      return false;
+                    },
+                    child: _FadedList(
+                      controller: _scroll,
+                      itemCount: widget.itemCount,
+                      itemBuilder: widget.itemBuilder,
+                      children: widget.children,
+                    ),
                   ),
                   // the header's tint runs out into the page, so the two meet without a hard line
                   if (bar == null)

@@ -4,6 +4,8 @@
 
 **Decided.** A quote opens in a popup: a bottom sheet on a phone, a card in the middle of the screen from 700 px wide (`showDetailSheet`, `lib/detail/detail_frame.dart`). It has one tinted header, the grip included, and a body that fades at the top and bottom where more lies past the edge. The popup replaces the page and its Edit button. Nothing on it opens a separate form.
 
+A person's or a character's popup draws the name large at the top of its body, so its header says nothing until that name has scrolled away (`DetailFrame.bigTitle`, issue #328: the name stood twice, one just above the other).
+
 Every field has its own pencil. Pressing it turns the text where it stands into a text box with no box around it (`InlineText`), or opens a picker beside the field (`InlineDraft`), and puts the tick and the cross where the pencil was. The tick takes the accent fill only when the value now differs from what is stored; the cross is the danger colour always. Enter saves a one-line field, Escape discards. Nothing is stored until the tick, and each tick saves one field.
 
 Pickers float over the popup next to their field (`showAnchoredPopup`) and close on a tap outside or Escape. There is no Done button: the row's tick is the one confirm. Colour is a list of the named categories; tags and who said it are a searchable list where several can be ticked and a new name made; position is two short boxes (chapter, and place in it).

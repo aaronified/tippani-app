@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart';
@@ -46,7 +48,11 @@ class PersonHero extends StatelessWidget {
     required this.name,
     required this.lines,
     this.viewerActions = const [],
+    this.nameKey,
   });
+
+  /// Marks the large name, so the sheet's header can wait until it has scrolled away before saying it again.
+  final Key? nameKey;
 
   final String image, name;
   final List<String> lines;
@@ -124,6 +130,7 @@ class PersonHero extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  key: nameKey,
                   textScaler: heading,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -182,7 +189,38 @@ class WorksRail extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final scale = MediaQuery.textScalerOf(context);
-    final w = scale.scale(105);
+    final base = scale.scale(105);
+    final titleStyle = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+    );
+    final lineStyle = theme.textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    // A TILE IS AS WIDE AS ITS LONGEST WORD NEEDS, so words are not cut in the middle. It stops at 1.6 times the
+    // usual width: a word longer than that still breaks, as there is nowhere else for it to go.
+    double widthOf(RailTile t) {
+      var word = 0.0;
+      for (final (text, style) in [
+        // a title that runs past its two lines ends in a mark, which needs room after its last word
+        (
+          t.title.split(RegExp(r'\s+')).map((w) => '$w\u00a0…').join(' '),
+          titleStyle,
+        ),
+        (t.line, lineStyle),
+      ]) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: scale,
+        )..layout();
+        word = math.max(word, painter.minIntrinsicWidth);
+        painter.dispose();
+      }
+      // the tile's own 8 each side
+      return (word.ceilToDouble() + 16).clamp(base, base * 1.6);
+    }
+
     return EdgeFade(
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -197,7 +235,7 @@ class WorksRail extends StatelessWidget {
                     right: i == tiles.length - 1 ? 0 : 6,
                   ),
                   child: SizedBox(
-                    width: w,
+                    width: widthOf(tiles[i]),
                     child: Semantics(
                       button: true,
                       selected: i == selected,
@@ -233,18 +271,10 @@ class WorksRail extends StatelessWidget {
                                   tiles[i].title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
-                                  ),
+                                  style: titleStyle,
                                 ),
                                 if (tiles[i].line.isNotEmpty)
-                                  Text(
-                                    tiles[i].line,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
+                                  Text(tiles[i].line, style: lineStyle),
                               ],
                             ),
                           ),
@@ -265,8 +295,9 @@ class WorksRail extends StatelessWidget {
     final s = MediaQuery.textScalerOf(context);
     final w = s.scale(51), h = s.scale(77);
     if (t.all) {
+      // the whole tile's width: at a cover's width it read as a pale block pushed to one side
       return Container(
-        width: w,
+        width: double.infinity,
         height: h,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
@@ -305,20 +336,27 @@ class ToolPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = danger ? dangerColor(context) : scheme.onSurface;
+    // no colour of its own: the words wear the accent, as every other outlined button's do
+    final color = danger ? dangerColor(context) : null;
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: color,
+      shape: const StadiumBorder(),
+      side: BorderSide(color: color ?? scheme.outlineVariant),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+    );
+    // a pill with no icon leaves no room for one, or its words sit off to the right
+    if (icon == null) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: style,
+        child: Text(label),
+      );
+    }
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: icon == null
-          ? const SizedBox.shrink()
-          : Icon(icon, size: IconSizes.inline),
+      icon: Icon(icon, size: IconSizes.inline),
       label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        shape: const StadiumBorder(),
-        side: BorderSide(color: danger ? color : scheme.outlineVariant),
-        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        iconAlignment: IconAlignment.start,
-      ),
+      style: style,
     );
   }
 }

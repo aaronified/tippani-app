@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -22,6 +23,19 @@ Future<Uint8List?> showFrame(
   barrierDismissible: false,
   builder: (_) => FrameDialog(bytes: bytes, name: name, reframing: reframing),
 );
+
+/// Whether there is a kept picture here to reframe: [file] is on the phone and can be drawn. A record can name a
+/// picture the server has since lost, or a vector drawing, and a frame cannot be moved over either.
+Future<bool> canReframe(File? file) async {
+  if (file == null) return false;
+  try {
+    final img = await decodePicture(await file.readAsBytes());
+    img?.dispose();
+    return img != null;
+  } on FileSystemException {
+    return false;
+  }
+}
 
 /// What a chosen picture becomes: left as it is when it already fits the circle, framed in the editor when it would
 /// be cut, and null when the reader backed out of the editor. A picture the phone cannot draw (a vector drawing) goes
