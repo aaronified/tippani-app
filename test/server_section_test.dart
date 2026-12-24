@@ -73,7 +73,7 @@ void main() {
     (tester) async {
       await open(tester);
       expect(find.text('Connect to your server'), findsOneWidget);
-      expect(find.text('Not connected to a server yet.'), findsOneWidget);
+      expect(find.text('Not connected to a server yet'), findsOneWidget);
       for (final group in ['Look', 'About and updates']) {
         expect(find.text(group), findsOneWidget, reason: group);
       }

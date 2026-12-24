@@ -18,7 +18,8 @@ double fieldWidthFor(BuildContext context, String label) {
           ?.resolve(direction)
           .horizontal ??
       24;
-  final width = painter.width + padding + 4;
+  // an outlined field also keeps a gap either side of its label (4 each), which counts against the label's room
+  final width = painter.width + padding + 8;
   painter.dispose();
   return width;
 }
@@ -35,6 +36,7 @@ class FieldPair extends StatelessWidget {
     required this.end,
     required this.endLabel,
     this.endWidth,
+    this.startWidth,
     this.gap = 12,
   });
 
@@ -43,6 +45,9 @@ class FieldPair extends StatelessWidget {
   final Widget end;
   final String endLabel;
   final double? endWidth;
+
+  /// The start field's least width, where what is typed in it needs more room than its label does.
+  final double? startWidth;
   final double gap;
 
   @override
@@ -56,7 +61,7 @@ class FieldPair extends StatelessWidget {
         final endAt = least == null ? room / 2 : math.max(least, endNeeds);
         final fits =
             endAt >= endNeeds &&
-            room - endAt >= startNeeds &&
+            room - endAt >= math.max(startNeeds, startWidth ?? 0) &&
             (least == null || endAt <= room / 2);
         if (!fits) {
           return Column(

@@ -31,6 +31,21 @@ TextStyle? settingTitleStyle(BuildContext context) =>
 /// keeps too, so the words, fields, chips and slider tracks of a card start on one line.
 const prefInset = 20.0;
 
+/// The room above and below the words of a row on a settings card.
+const prefRowPadding = 16.0;
+
+/// The rows of a settings card: each keeps the same room above and below, however many lines it runs to, where a
+/// list tile left to itself crowds a long row against the card's edges and floats a short one (#335).
+class CardRows extends StatelessWidget {
+  const CardRows({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ListTileTheme.merge(minVerticalPadding: prefRowPadding, child: child);
+}
+
 /// Sliders on a settings card: the track ends [prefInset] in from the card's edges, under the words above it, where
 /// Material's own stops 24 in. The row keeps its 48 of height for the finger.
 class CardSliders extends StatelessWidget {
@@ -80,9 +95,11 @@ class PrefGroup extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 16),
             clipBehavior: Clip.antiAlias,
             // every row starts at the card's edge, a row that is not a list tile too
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+            child: CardRows(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
             ),
           ),
           if (footer != null)

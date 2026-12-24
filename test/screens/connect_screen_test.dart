@@ -8,7 +8,7 @@ import 'package:tippani/settings/settings_store.dart';
 
 import '../support/fake_server.dart';
 
-/// THE TIPPANI SERVER'S ADDRESS FORM (ADR-0078): Host, Port (optional), Use HTTPS, as the arr apps ask. What the app asks the
+/// THE TIPPANI SERVER'S ADDRESS FORM (ADR-0078): Host, Port, Use HTTPS, as the arr apps ask. What the app asks the
 /// server is the same address it has always built, so each test reads the address the server was asked at.
 void main() {
   late FakeServer server;
@@ -70,7 +70,7 @@ void main() {
       'be pasted, in the form itself', (t) async {
     await show(t);
     expect(field('Host'), findsOneWidget);
-    expect(field('Port (optional)'), findsOneWidget);
+    expect(field('Port'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     expect(
       find.text('Paste a whole address to fill the port and switch.'),
@@ -92,7 +92,7 @@ void main() {
   testWidgets('plain HTTP with a port asks http://host:port', (t) async {
     await show(t);
     await t.enterText(field('Host'), '192.168.0.75');
-    await t.enterText(field('Port (optional)'), '3015');
+    await t.enterText(field('Port'), '3015');
     await t.tap(find.byType(SwitchListTile));
     await t.pump();
     await t.tap(find.text('Check and connect'));
@@ -103,7 +103,7 @@ void main() {
   testWidgets('HTTPS can have a port too', (t) async {
     await show(t);
     await t.enterText(field('Host'), 'nas');
-    await t.enterText(field('Port (optional)'), '8443');
+    await t.enterText(field('Port'), '8443');
     await t.tap(find.text('Check and connect'));
     await t.pumpAndSettle();
     expect(asked.first.toString(), 'https://nas:8443/api');
@@ -116,14 +116,14 @@ void main() {
     await t.enterText(field('Host'), 'http://192.168.0.75:3015');
     await t.pump();
     expect(text(t, 'Host'), '192.168.0.75');
-    expect(text(t, 'Port (optional)'), '3015');
+    expect(text(t, 'Port'), '3015');
     expect(secure(t), isFalse);
   });
 
   testWidgets('a saved server shows split into its fields', (t) async {
     await show(t, saved: 'http://192.168.0.75:3015');
     expect(text(t, 'Host'), '192.168.0.75');
-    expect(text(t, 'Port (optional)'), '3015');
+    expect(text(t, 'Port'), '3015');
     expect(secure(t), isFalse);
   });
 
@@ -132,7 +132,7 @@ void main() {
   ) async {
     await show(t, saved: 'https://quotes.example.org');
     expect(text(t, 'Host'), 'quotes.example.org');
-    expect(text(t, 'Port (optional)'), '');
+    expect(text(t, 'Port'), '');
     expect(secure(t), isTrue);
   });
 

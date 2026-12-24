@@ -305,7 +305,14 @@ void main() {
         check.result = const UpdateAvailable(info);
         await tester.tap(find.text('Check for updates'));
         await tester.pumpAndSettle();
-        expect(find.text('Version 0.2.0 is available'), findsOneWidget);
+        // the dialog's title; the row under it says the same words
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text('Version 0.2.0 is available'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.text('A better thing.'),
           findsOneWidget,

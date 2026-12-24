@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/l10n.dart';
 import '../settings/address_parts.dart';
 import '../theme/app_theme.dart' show flushTextButton;
+import '../theme/tabler.dart';
 import 'field_pair.dart';
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
@@ -75,7 +76,7 @@ class AddressFieldsController extends ChangeNotifier {
   }
 }
 
-/// The arr-style address questions: Host, Port (optional), Use HTTPS, and, under Advanced, the URL base. The line under the
+/// The arr-style address questions: Host, Port (which may be left empty), Use HTTPS, and, under Advanced, the URL base. The line under the
 /// fields says that a whole address can be pasted, because the owner asked that it be written in the form itself. An empty port
 /// adds nothing to the address, so behind a proxy only the host is typed.
 class AddressFields extends StatefulWidget {
@@ -164,7 +165,9 @@ class _AddressFieldsState extends State<AddressFields> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FieldPair(
-          endWidth: 128,
+          // room for five digits, and the rest for the host; at large text the two stand one above the other
+          endWidth: MediaQuery.textScalerOf(context).scale(104),
+          startWidth: MediaQuery.textScalerOf(context).scale(200),
           startLabel: context.tr('app.address.host'),
           endLabel: context.tr('app.address.port'),
           start: TextField(
@@ -176,6 +179,10 @@ class _AddressFieldsState extends State<AddressFields> {
             textCapitalization: TextCapitalization.none,
             autocorrect: false,
             enableSuggestions: false,
+            // a long host wraps, so none of it is out of sight; it is still one line of text
+            minLines: 1,
+            maxLines: 3,
+            inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
             textInputAction: TextInputAction.next,
             onChanged: _hostTyped,
             onSubmitted: (_) => _tidy(),
@@ -198,7 +205,9 @@ class _AddressFieldsState extends State<AddressFields> {
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: context.tr('app.address.port'),
-              errorText: portBad ? context.tr('app.address.bad_port') : null,
+              errorText: portBad
+                  ? context.tr('app.address.bad_port_short')
+                  : null,
               errorMaxLines: 3,
             ),
           ),
@@ -237,11 +246,14 @@ class _AddressFieldsState extends State<AddressFields> {
           ] else
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: TextButton.icon(
                 key: const Key('address-advanced'),
                 style: flushTextButton,
                 onPressed: () => setState(() => _advanced = true),
-                child: Text(context.tr('app.address.advanced')),
+                // the chevron says it opens something under it
+                icon: const Icon(Ti.chevronDown),
+                iconAlignment: IconAlignment.end,
+                label: Text(context.tr('app.address.advanced')),
               ),
             ),
       ],

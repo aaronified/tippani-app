@@ -76,7 +76,7 @@ void main() {
   ) async {
     final c = ThemeChoice(await _store());
     await tester.pumpWidget(MaterialApp(home: ThemeColoursScreen(choice: c)));
-    expect(find.text('Material You'), findsOneWidget);
+    expect(find.text('Your wallpaper'), findsOneWidget);
     expect(find.text('From a photo'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Forest'), 200);
     await tester.tap(find.text('Forest'));

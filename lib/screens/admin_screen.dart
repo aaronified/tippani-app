@@ -11,6 +11,7 @@ import 'admin_users_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import 'prefs_widgets.dart';
 
 /// Running the server: its users, jobs, backups, updates, library folders and metadata sources. Only an admin
 /// account is offered this (Settings hides it for anyone else), and the server checks again on every call.
@@ -33,19 +34,14 @@ class AdminScreen extends StatelessWidget {
       String title,
       String hint,
       Widget Function() to,
-    ) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      child: SurfaceCard(
-        child: ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: Text(hint),
-          trailing: const Icon(Ti.chevronRight),
-          onTap: () =>
-              Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => to())),
-        ),
-      ),
+    ) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(hint),
+      trailing: const Icon(Ti.chevronRight),
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => to())),
     );
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -59,41 +55,46 @@ class AdminScreen extends StatelessWidget {
             const EdgeInsets.only(top: 8, bottom: 24),
           ),
           children: [
-            row(
-              Ti.users,
-              context.tr('app.admin.users'),
-              context.tr('app.admin.add_a_reader_make_an_admin'),
-              () => AdminUsersScreen(service: service, myName: myName),
-            ),
-            row(
-              Ti.history,
-              context.tr('settings.section.jobs.label'),
-              context.tr('app.admin.what_is_running_and_waiting_what'),
-              () => AdminJobsScreen(service: service),
-            ),
-            row(
-              Ti.databaseExport,
-              context.tr('app.admin_backup.server_backup'),
-              context.tr('app.admin.make_a_backup_keep_it_on'),
-              () => AdminBackupScreen(service: service, files: files),
-            ),
-            row(
-              Ti.circleArrowDown,
-              context.tr('app.admin_update.server_updates'),
-              context.tr('app.admin.the_version_it_runs_and_updating'),
-              () => AdminUpdateScreen(service: service),
-            ),
-            row(
-              Ti.folderOpen,
-              context.tr('settings.library.folders.label'),
-              context.tr('app.admin.folders_on_the_server_that_quotes'),
-              () => AdminFoldersScreen(service: service),
-            ),
-            row(
-              Ti.worldSearch,
-              context.tr('metadata.help.metadata-sources.term'),
-              context.tr('app.admin.who_the_server_asks_for_details'),
-              () => AdminSourcesScreen(service: service),
+            // one card of rows, as the page that leads here and every other settings page draws them
+            PrefGroup(
+              children: [
+                row(
+                  Ti.users,
+                  context.tr('app.admin.users'),
+                  context.tr('app.admin.add_a_reader_make_an_admin'),
+                  () => AdminUsersScreen(service: service, myName: myName),
+                ),
+                row(
+                  Ti.history,
+                  context.tr('settings.section.jobs.label'),
+                  context.tr('app.admin.what_is_running_and_waiting_what'),
+                  () => AdminJobsScreen(service: service),
+                ),
+                row(
+                  Ti.databaseExport,
+                  context.tr('app.admin_backup.server_backup'),
+                  context.tr('app.admin.make_a_backup_keep_it_on'),
+                  () => AdminBackupScreen(service: service, files: files),
+                ),
+                row(
+                  Ti.circleArrowDown,
+                  context.tr('app.admin_update.server_updates'),
+                  context.tr('app.admin.the_version_it_runs_and_updating'),
+                  () => AdminUpdateScreen(service: service),
+                ),
+                row(
+                  Ti.folderOpen,
+                  context.tr('settings.library.folders.label'),
+                  context.tr('app.admin.folders_on_the_server_that_quotes'),
+                  () => AdminFoldersScreen(service: service),
+                ),
+                row(
+                  Ti.worldSearch,
+                  context.tr('metadata.help.metadata-sources.term'),
+                  context.tr('app.admin.who_the_server_asks_for_details'),
+                  () => AdminSourcesScreen(service: service),
+                ),
+              ],
             ),
           ],
         ),

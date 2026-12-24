@@ -63,10 +63,7 @@ void main() {
     await _open(tester, imports: imports, checks: FakeChecks());
 
     expect(find.text('Import and checks'), findsOneWidget);
-    expect(
-      find.text('5 imported quotes wait for your approval'),
-      findsOneWidget,
-    );
+    expect(find.text('Quotes to approve'), findsOneWidget);
     expect(find.widgetWithText(Badge, '5'), findsOneWidget);
   });
 

@@ -5,6 +5,7 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/quote_form_screen.dart';
 import 'package:tippani/screens/work_form_screen.dart';
 import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/theme/tabler.dart';
 import 'package:tippani/widgets/address_fields.dart';
 
 import '../support/memory_library.dart';
@@ -37,8 +38,25 @@ void main() {
     );
   }
 
+  testWidgets('on a phone the server address form shows the Port label whole', (
+    t,
+  ) async {
+    final c = AddressFieldsController();
+    addTearDown(c.dispose);
+    await show(
+      t,
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: AddressFields(controller: c),
+        ),
+      ),
+    );
+    whole(t, 'Port');
+  });
+
   testWidgets(
-    'on a phone the server address form shows Port (optional) whole',
+    'on a small phone a long server address is all in sight, and Advanced looks as if it opens',
     (t) async {
       final c = AddressFieldsController();
       addTearDown(c.dispose);
@@ -51,7 +69,23 @@ void main() {
           ),
         ),
       );
-      whole(t, 'Port (optional)');
+      final host = find.byKey(const Key('address-host'));
+      await t.enterText(host, 'tippani.example.org');
+      await t.pumpAndSettle();
+      // nothing of it is scrolled out of the field, sideways or up
+      final scrolls = t.stateList<ScrollableState>(
+        find.descendant(of: host, matching: find.byType(Scrollable)),
+      );
+      for (final s in scrolls) {
+        expect(s.position.maxScrollExtent, 0);
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('address-advanced')),
+          matching: find.byIcon(Ti.chevronDown),
+        ),
+        findsOneWidget,
+      );
     },
   );
 

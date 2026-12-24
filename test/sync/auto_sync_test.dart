@@ -767,7 +767,9 @@ void main() {
 
         expect(find.byTooltip('2 sync conflicts'), findsOneWidget);
         await openSettingsGroup(tester, 'Servers and sync');
-        expect(find.text('2 waiting for you'), findsOneWidget);
+        // the row says it once: the words, and the count in its badge (#335)
+        expect(find.text('Waiting for you'), findsOneWidget);
+        expect(find.widgetWithText(Badge, '2'), findsOneWidget);
       },
     );
 

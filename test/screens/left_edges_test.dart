@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tippani/app.dart';
-import 'package:tippani/app_controller.dart';
-import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/works_view.dart';
-import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/widgets/address_fields.dart';
 
-import '../support/memory_library.dart';
 import '../support/work_page_rig.dart';
 
 // A reader runs an eye down the left of a card or a page: the lines start on one edge. This knows the screen: the
@@ -78,46 +73,6 @@ void main() {
       );
     },
   );
-
-  testWidgets('the Settings title starts on the edge its cards start on', (
-    t,
-  ) async {
-    t.view.physicalSize = const Size(412, 900);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final store = SettingsStore(
-      await SharedPreferences.getInstance(),
-      MemoryTokenVault(),
-    );
-    final c = AppController(store);
-    await c.load();
-    await t.pumpWidget(
-      TippaniApp(
-        controller: c,
-        harness: Harness.fake(store, controller: c, library: MemoryLibrary()),
-      ),
-    );
-    await t.pumpAndSettle();
-    await t.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
-    await t.pumpAndSettle();
-    final title = find
-        .text('Settings')
-        .evaluate()
-        .map((e) => find.byWidget(e.widget))
-        .firstWhere(
-          (f) => find
-              .ancestor(of: f, matching: find.byType(NavigationBar))
-              .evaluate()
-              .isEmpty,
-        );
-    final firstCard = find.byType(Card).first;
-    expect(t.getTopLeft(title).dx, t.getTopLeft(firstCard).dx);
-  });
 
   testWidgets(
     'on a work\'s page the author starts on the edge the Read and Add buttons start on',

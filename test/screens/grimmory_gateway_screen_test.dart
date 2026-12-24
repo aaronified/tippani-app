@@ -244,7 +244,7 @@ void main() {
     await show(t);
     expect(find.textContaining('Your server signs in once'), findsOneWidget);
     expect(field('Host'), findsOneWidget);
-    expect(field('Port (optional)'), findsOneWidget);
+    expect(field('Port'), findsOneWidget);
     expect(find.text('Use HTTPS'), findsOneWidget);
     // the line that says a whole address can be pasted is in the form itself
     expect(find.textContaining('Paste a whole address'), findsOneWidget);
@@ -528,7 +528,7 @@ void main() {
       'the app has always sent', (t) async {
     await show(t);
     await t.enterText(field('Host'), '192.168.0.75');
-    await t.enterText(field('Port (optional)'), '3014');
+    await t.enterText(field('Port'), '3014');
     await t.tap(find.byType(SwitchListTile).first);
     await t.enterText(field('Username'), 'aro');
     await t.enterText(field('Password'), 'pw');
@@ -568,10 +568,7 @@ void main() {
     await t.enterText(field('Host'), 'http://192.168.0.75:3014');
     await t.pump();
     expect(t.widget<TextField>(field('Host')).controller!.text, '192.168.0.75');
-    expect(
-      t.widget<TextField>(field('Port (optional)')).controller!.text,
-      '3014',
-    );
+    expect(t.widget<TextField>(field('Port')).controller!.text, '3014');
     expect(
       t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
       isFalse,
@@ -588,7 +585,7 @@ void main() {
       t.widget<TextField>(field('Host')).controller!.text,
       'grimmory.example.org',
     );
-    expect(t.widget<TextField>(field('Port (optional)')).controller!.text, '');
+    expect(t.widget<TextField>(field('Port')).controller!.text, '');
     expect(
       t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
       isTrue,
