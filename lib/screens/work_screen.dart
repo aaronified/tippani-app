@@ -25,6 +25,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../text/language_names.dart';
 import 'group_header.dart';
 import '../api/server_call.dart';
@@ -966,9 +967,8 @@ class _WorkScreenState extends State<WorkScreen> {
       case QuoteGroup.speaker:
         return key.isEmpty ? context.tr('app.board.nobody_named') : key;
       case QuoteGroup.month:
-        return MaterialLocalizations.of(context).formatMonthYear(
-          DateTime(int.parse(key.substring(0, 4)), int.parse(key.substring(5))),
-        );
+        // not MaterialLocalizations: the app loads none but the English one
+        return humanPartialDate(key);
     }
   }
 
@@ -1600,7 +1600,7 @@ class _WorkScreenState extends State<WorkScreen> {
               // how many quotes is on "Read 37 quotes" above, and the favourites on their button: said once each
               if (_quotes.isNotEmpty)
                 DetailLabel(
-                  context.tr('search.section.quotes.title'),
+                  context.tr('account.widget.field.quotes'),
                   trailing: chapters > 0
                       ? Text(
                           countWords('chapter', chapters),

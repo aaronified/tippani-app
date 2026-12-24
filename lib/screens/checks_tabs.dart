@@ -654,9 +654,13 @@ class _FindingRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final words = cleanupRuleWords[finding.rule];
-    final field = finding.field.isEmpty
-        ? ''
-        : '${finding.field[0].toUpperCase()}${finding.field.substring(1)}';
+    final field = switch (finding.field) {
+      'quote' => context.tr('common.field.quote.label'),
+      'note' => context.tr('common.field.note.label'),
+      'translation' => context.tr('common.field.translation.label'),
+      final other when other.isEmpty => '',
+      final other => '${other[0].toUpperCase()}${other.substring(1)}',
+    };
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Row(

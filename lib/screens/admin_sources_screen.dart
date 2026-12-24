@@ -23,6 +23,16 @@ String sourceName(String s) =>
     }[s] ??
     s;
 
+/// What a source supplies, in the web's words for its four areas; an area the app has no word for is the server's own.
+String _areaWords(String a) => switch (a) {
+  'books' ||
+  'films' ||
+  'games' ||
+  'pictures' ||
+  'people' => tx('settings.metadata.area.$a.label'),
+  _ => a,
+};
+
 String _stateWords(String s) => switch (s) {
   'needed' => tx('app.admin_sources.needs_a_key'),
   'optional' => tx('app.admin_sources.works_without_a_key'),
@@ -203,7 +213,8 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                                 subtitle: Text(
                                   [
                                     _stateWords(s.state),
-                                    if (s.areas.isNotEmpty) s.areas.join(', '),
+                                    if (s.areas.isNotEmpty)
+                                      s.areas.map(_areaWords).join(', '),
                                     if (s.works > 0 || s.people > 0)
                                       tx('app.admin_sources.supplied', {
                                         'works': countWords('work', s.works),

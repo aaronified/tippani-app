@@ -410,7 +410,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
           : quoteColour(b.color),
     );
     final facts = [
-      countWords('quote', b.quotes),
+      countWords('standalone_quote', b.quotes),
       if (b.kind != 'plain') boardKindLabel(b.kind),
       if (b.hidden) tx('app.board.hidden'),
     ].join(' · ');

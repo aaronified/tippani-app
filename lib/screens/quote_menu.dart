@@ -315,6 +315,12 @@ class QuoteMenuButton extends StatelessWidget {
   );
 }
 
+/// The token that asks before [quote] goes. A quote on its own and a work's quote read the same in English, and have
+/// a word each in Bengali.
+String deleteQuoteQuestion(Quote quote) => quote.workId == null
+    ? 'quotes.delete.confirm'
+    : 'app.quote.delete_this_quote';
+
 /// Asks, deletes, and offers Undo for a moment: the one deletion of a single quote, for its page and its menu.
 /// True when it was deleted.
 Future<bool> deleteQuoteWithUndo(
@@ -330,7 +336,7 @@ Future<bool> deleteQuoteWithUndo(
   final sure = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(context.tr('quotes.delete.confirm')),
+      title: Text(context.tr(deleteQuoteQuestion(gone))),
       content: Text(context.tr('app.quote_form.it_is_removed_from_this_phone')),
       actions: [
         TextButton(

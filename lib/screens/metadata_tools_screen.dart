@@ -68,7 +68,8 @@ String valueText(Object? v) {
   return '$v';
 }
 
-bool _isEmpty(Object? v) => valueText(v) == '(empty)';
+// against the words for nothing in the app's language, not the English ones
+bool _isEmpty(Object? v) => valueText(v) == valueText(null);
 
 /// Looking after the library's details: the works that still lack something (a cover, an author, a year, a
 /// synopsis) with the server's checks against the web for their changes to approve, and the works saved twice, to
