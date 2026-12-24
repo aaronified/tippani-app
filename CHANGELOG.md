@@ -9,6 +9,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Bengali speaks Bengali in more places: roles, kinds of work, job counts, decades and months are no longer English.
+- One Bengali word for a quote: উদ্ধৃতি, with উক্তি kept for quotes on their own, on their tab and boards.
+- What the web says ticks empty fields in Bengali too: in Bengali they started unticked.
 - The tour rings what it names: each stop shows its own page, Downloads has one, and Take the tour works from Settings.
 - The tour's buttons stay put: Skip on the left, Back and Next on the right, with the stop's number beside its title.
 - Find a cover online has room: the fields stand apart, Search is a button, and "No cover found" comes with a picture.

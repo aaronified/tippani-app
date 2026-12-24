@@ -67,6 +67,29 @@ String commonJobName(String id) =>
     }[id] ??
     jobKindName(id);
 
+/// The counts a finished job reports that the app has words for; any other is written as the server names it.
+const _counted = {
+  'staged',
+  'added',
+  'scanned',
+  'found',
+  'fields',
+  'fetched',
+  'enriched',
+  'ok',
+  'items',
+  'changes',
+  'applied',
+  'unpinned',
+  'skipped',
+  'failed',
+};
+
+/// "300 added", "40 skipped".
+String _countLine(String key, int value) => _counted.contains(key)
+    ? trn('settings.jobs.count.$key', value)
+    : tx('app.admin_jobs.value_key', {'value': value, 'key': key});
+
 String _stateName(String s) => switch (s) {
   'queued' => tx('settings.jobs.state.queued'),
   'running' => tx('settings.jobs.state.running'),
@@ -340,10 +363,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                           children: [
                             for (final e in counts)
                               Text(
-                                context.tr('app.admin_jobs.value_key', {
-                                  'value': e.value,
-                                  'key': e.key,
-                                }),
+                                _countLine(e.key, e.value),
                                 style: text.labelSmall,
                               ),
                           ],

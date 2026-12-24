@@ -314,7 +314,8 @@ class _BoardScreenState extends State<BoardScreen> {
                       // an empty board says so below; "0 quotes" would say it twice
                       if (_quotes.isNotEmpty)
                         Text(
-                          countWords('quote', _quotes.length),
+                          // a board holds quotes on their own
+                          countWords('standalone_quote', _quotes.length),
                           style: theme.textTheme.labelLarge,
                         ),
                       if (b.kind != 'plain')
@@ -324,7 +325,7 @@ class _BoardScreenState extends State<BoardScreen> {
                         ),
                       for (final l in b.languages)
                         Chip(
-                          label: Text(l),
+                          label: Text(languageName(l)),
                           visualDensity: VisualDensity.compact,
                         ),
                       if (b.hidden)
@@ -351,7 +352,7 @@ class _BoardScreenState extends State<BoardScreen> {
                       FilledButton.icon(
                         onPressed: _addQuote,
                         icon: const Icon(Ti.plus),
-                        label: Text(context.tr('app.work.add_a_quote')),
+                        label: Text(context.tr('app.add.standalone_quote')),
                       ),
                     ],
                   ),

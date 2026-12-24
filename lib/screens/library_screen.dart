@@ -875,7 +875,11 @@ class _LibraryScreenState extends State<LibraryScreen>
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),
               tooltip: _mode == _Mode.quotes
-                  ? context.tr('app.work.add_a_quote')
+                  ? context.tr(
+                      widget.section == LibrarySection.quotes
+                          ? 'app.add.standalone_quote'
+                          : 'app.work.add_a_quote',
+                    )
                   : switch (widget.section) {
                       LibrarySection.books => context.tr(
                         'app.library.add_a_book',
@@ -951,7 +955,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     value: _Mode.quotes,
                     label: Text(
                       counts == null
-                          ? context.tr('nav.tab.quotes.label')
+                          ? context.tr('account.widget.field.quotes')
                           : context.tr('app.library.quotes_n', {
                               'n': counts.quotes,
                             }),

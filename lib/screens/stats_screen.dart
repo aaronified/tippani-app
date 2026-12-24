@@ -199,7 +199,11 @@ class _StatsScreenState extends State<StatsScreen> {
                         // card 70 tall, 4.8 dp too short for its number and label.
                         _Tiles(
                           children: [
-                            big(context.tr('nav.tab.quotes.label'), s.quotes),
+                            // every quote of every kind, not only the ones on the Quotes tab
+                            big(
+                              context.tr('account.widget.field.quotes'),
+                              s.quotes,
+                            ),
                             big(
                               context.tr('stats.overview.favourites.label'),
                               s.favourites,
@@ -1111,8 +1115,13 @@ class _Timeline extends StatelessWidget {
       final bce = k < 0;
       final decade = bce ? -k - 1 : k;
       // there is no "0s": the first decade is said by its years
-      final said = decade == 0 ? '1–9' : '${decade}s';
-      return bce ? context.tr('app.year.bce', {'n': said}) : said;
+      if (decade == 0) {
+        return bce ? context.tr('app.year.bce', {'n': '1–9'}) : '1–9';
+      }
+      return context.tr(
+        bce ? 'common.year.decade.bce.label' : 'common.year.decade.label',
+        {'year': decade},
+      );
     }
 
     Widget column(int k, double width) => Tooltip(

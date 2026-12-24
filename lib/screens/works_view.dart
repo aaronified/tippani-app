@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../settings/preference_scope.dart';
 
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import 'group_header.dart';
 import '../library/cover_cache.dart';
 import '../library/models.dart';
@@ -663,7 +664,7 @@ class _WorksViewState extends State<WorksView> {
       case WorkGroup.decade:
         return key.isEmpty
             ? context.tr('app.works_view.year_unknown')
-            : '${key}s';
+            : context.tr('common.group.decade.label', {'year': key});
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
       case WorkGroup.era:
@@ -675,7 +676,7 @@ class _WorksViewState extends State<WorksView> {
       case WorkGroup.language:
         return key.isEmpty
             ? context.tr('app.works_view.language_unknown')
-            : key;
+            : languageName(key);
       case WorkGroup.none:
         return '';
     }

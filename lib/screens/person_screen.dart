@@ -21,6 +21,7 @@ import '../people/frame_dialog.dart';
 import '../people/picture.dart';
 import '../theme/app_theme.dart';
 import 'people_console_actions.dart';
+import 'role_name.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -85,7 +86,7 @@ class _Parts {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DetailLabel(context.tr('nav.tab.quotes.label')),
+        DetailLabel(context.tr('account.widget.field.quotes')),
         for (final l in lines)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -209,9 +210,6 @@ class _Parts {
       ],
     ],
   );
-
-  static String cap(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 /// A person: portrait, dates, bio, links, signature, other spellings, the works they are credited on, the parts
@@ -648,7 +646,7 @@ class _PersonScreenState extends State<PersonScreen> {
       });
     final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
     String creditLine(PersonCredit c) => [
-      if (c.role.isNotEmpty) _Parts.cap(c.role),
+      if (c.role.isNotEmpty) roleName(context, c.role),
       if (c.year != 0) yearText(context, c.year),
     ].join(' · ');
     final lived = p == null
@@ -749,7 +747,7 @@ class _PersonScreenState extends State<PersonScreen> {
                 ],
                 lines: [
                   if (p != null && p.kinds.isNotEmpty)
-                    p.kinds.map(_Parts.cap).join(' · '),
+                    p.kinds.map((k) => roleName(context, k)).join(' · '),
                   if (lived.isNotEmpty) lived,
                 ],
               ),

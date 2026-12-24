@@ -320,9 +320,10 @@ ones a reader meets most, one word each, and `test/l10n/bengali_words_test.dart`
 | --- | --- | --- |
 | a number | Western digits, `12`, `3.12` | ০-৯ |
 | a count | `12টা`, people `3 জন` | `12টি` |
+| a file's size | `12 MB` | এমবি |
 | work (what a quote came from) | উৎস | রচনা, কাজ |
 | quote (all kinds) / book line | উদ্ধৃতি | হাইলাইট, টীকা |
-| standalone quote, the Quotes tab | উক্তি | |
+| a quote on its own, the Quotes tab, a board | উক্তি | উক্তি for a quote of any kind |
 | film, show or game line | সংলাপ | |
 | show / game / cover | শো / গেম / কভার | ধারাবাহিক / খেলা / প্রচ্ছদ |
 | Library (the tab) / the whole collection | গ্রন্থাগার / লাইব্রেরি | |

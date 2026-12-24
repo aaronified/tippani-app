@@ -12,6 +12,7 @@ import '../people/people_directory.dart';
 import '../people/picture.dart';
 import 'people_console_actions.dart';
 import 'person_screen.dart';
+import 'role_name.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -463,7 +464,9 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                           image: p.image,
                           sub: [
                             if (p.kinds.isNotEmpty)
-                              p.kinds.map(_kindOfOne).join(', '),
+                              p.kinds
+                                  .map((k) => roleName(context, k))
+                                  .join(', '),
                             countsHint(p.works, p.quotes),
                           ].where((s) => s.isNotEmpty).join('\u00A0· '),
                           spellings: p.spellings,
@@ -548,19 +551,8 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'director' => context.tr('stats.breakdown.directors.label'),
     'speaker' => context.tr('stats.breakdown.speakers.label'),
     'creator' => context.tr('app.people_console.creators'),
-    _ => k.isEmpty ? k : '${k[0].toUpperCase()}${k.substring(1)}',
-  };
-
-  /// What one person is, on their own row ("Author"); [_kindName] is the plural the filters read.
-  String _kindOfOne(String k) => switch (k) {
-    'author' => context.tr('common.field.author.label'),
-    'actor' => context.tr('common.field.actor.label'),
-    'director' => context.tr('common.field.director.label'),
-    'speaker' => context.tr('common.field.speaker.label'),
-    'creator' => context.tr('common.field.creator.label'),
-    'translator' => context.tr('common.field.translator.label'),
-    'editor' => context.tr('common.field.editor.label'),
-    _ => _kindName(k),
+    // the rest have no plural of their own; Bengali writes one word for both
+    _ => roleName(context, k),
   };
 
   @override

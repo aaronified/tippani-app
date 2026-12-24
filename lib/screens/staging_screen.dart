@@ -22,11 +22,11 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 
 String _kindWord(String kind) => switch (kind) {
-  'book' => 'book',
-  'movie' => 'film',
-  'show' => 'show',
-  'game' => 'game',
-  _ => 'title',
+  'book' => tx('unit.book.one'),
+  'movie' => tx('unit.film.one'),
+  'show' => tx('unit.show.one'),
+  'game' => tx('unit.game.one'),
+  _ => tx('unit.title.one'),
 };
 
 /// What importing from [source] is called.
@@ -1370,6 +1370,15 @@ class _TrimSheetState extends State<_TrimSheet> {
   }
 }
 
+/// The label of each box in the sheet that edits the picked quotes.
+const _fieldLabels = {
+  'chapter': 'app.quote_form.chapter',
+  'location': 'common.field.location.label',
+  'character': 'common.field.character.label',
+  'actor': 'common.field.actor.label',
+  'timestamp': 'common.field.timestamp.label',
+};
+
 /// Sets fields and tags on every selected quote. A field left alone is not touched; a field emptied is cleared.
 class _FieldsSheet extends StatefulWidget {
   const _FieldsSheet({required this.count});
@@ -1423,10 +1432,7 @@ class _FieldsSheetState extends State<_FieldsSheet> {
               controller: e.value,
               onChanged: (_) => _touched.add(e.key),
               decoration: InputDecoration(
-                labelText: context.tr('app.staging.to_upper_casex', {
-                  'to_upper_case': e.key[0].toUpperCase(),
-                  'x': e.key.substring(1),
-                }),
+                labelText: context.tr(_fieldLabels[e.key]!),
                 border: const OutlineInputBorder(),
               ),
             ),

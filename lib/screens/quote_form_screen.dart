@@ -21,6 +21,7 @@ import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
 import 'capture_screen.dart';
 import 'voice_screen.dart';
+import 'quote_menu.dart' show deleteQuoteQuestion;
 import 'work_form_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
@@ -489,7 +490,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(context.tr('quotes.delete.confirm')),
+        title: Text(context.tr(deleteQuoteQuestion(widget.quote!))),
         content: Text(
           context.tr('app.quote_form.it_is_removed_from_this_phone'),
         ),
