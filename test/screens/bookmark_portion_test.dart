@@ -535,25 +535,14 @@ void main() {
 
   group('the bookmarks list', () {
     testWidgets(
-      'a clip that knows its place says, in the accent, to choose its portion, and that line opens the portion screen',
+      'a clip that knows its place has a button to choose its words, which opens the portion screen',
       (t) async {
         await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
           row(),
         ]);
-        final line = find.text('Choose the words to keep, then add them');
-        expect(line, findsOneWidget);
-        // drawn as the press it is, in the accent, not as one more grey line of status
-        expect(
-          t
-              .widget<RichText>(
-                find.descendant(of: line, matching: find.byType(RichText)),
-              )
-              .text
-              .style
-              ?.color,
-          Theme.of(t.element(line)).colorScheme.primary,
-        );
-        await t.tap(line);
+        final press = find.widgetWithText(FilledButton, 'Choose words');
+        expect(press, findsOneWidget);
+        await t.tap(press);
         await t.pumpAndSettle();
         expect(find.byType(BookmarkPortionScreen), findsOneWidget);
       },
@@ -565,10 +554,7 @@ void main() {
       await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
         row(bounds: false),
       ]);
-      expect(
-        find.text('Choose the words to keep, then add them'),
-        findsNothing,
-      );
+      expect(find.text('Choose words'), findsNothing);
       await t.tap(find.text('Sapiens'));
       await t.pumpAndSettle();
       await t.tap(find.text('Add to annotations'));

@@ -16,6 +16,8 @@ import 'package:tippani/screens/listen/work_bookmarks.dart'
     show transcribeRefusalToken;
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/theme/material_surface.dart';
+import 'package:tippani/theme/tabler.dart';
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
@@ -159,7 +161,9 @@ void main() {
     testWidgets('deleting the clip and words asks first', (t) async {
       await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'transcribed', transcript: 'Words')]);
-      await t.tap(find.byTooltip('Delete clip and words'));
+      await t.tap(find.byTooltip('More actions'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete clip and words'));
       await t.pumpAndSettle();
       expect(find.textContaining('The bookmark itself stays'), findsOneWidget);
       await t.tap(find.text('Remove'));
@@ -174,13 +178,37 @@ void main() {
       await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
       await push(t, [bm(state: 'pending', hasClip: false)]);
       expect(find.text('Saved. Recording its clip.'), findsOneWidget);
-      await t.tap(find.byTooltip('Delete clip and words'));
+      await t.tap(find.byTooltip('More actions'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete clip and words'));
       await t.pumpAndSettle();
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
       expect(backend.calls.last.$1, 'deleteClip');
       expect(backend.calls.last.$2, {'uuid': 'u1'});
     });
+
+    testWidgets(
+      'each is a card with its glyph, book and menu on one line, and no bin on show',
+      (t) async {
+        await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
+        await push(t, [
+          bm(state: 'transcribed', transcript: 'Words'),
+          bm(uuid: 'b', state: 'queued', transcript: 'More words'),
+        ]);
+        expect(find.byType(SurfaceCard), findsNWidgets(2));
+        final title = t.getCenter(find.text('Sapiens').first).dy;
+        expect(
+          t.getCenter(find.byIcon(Ti.bookmark).first).dy,
+          moreOrLessEquals(title, epsilon: 2),
+        );
+        expect(
+          t.getCenter(find.byTooltip('More actions').first).dy,
+          moreOrLessEquals(title, epsilon: 2),
+        );
+        expect(find.byIcon(Ti.trash), findsNothing);
+      },
+    );
 
     testWidgets('are a tab of Import and checks, right after Pending import', (
       t,

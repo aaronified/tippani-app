@@ -372,6 +372,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     final r = await showModalBottomSheet<_TurnOffResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) =>
           _TurnOffSheet(dbUser: s.dbUser, adminUser: _dbAdminUser.text),
     );

@@ -36,6 +36,7 @@ Future<void> showQuoteLookup(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   showDragHandle: true,
   builder: (ctx) => FractionallySizedBox(
     heightFactor: 0.78,
@@ -61,6 +62,7 @@ Future<void> showQuoteLookup(
                     onPressed: () => showModalBottomSheet<void>(
                       context: ctx,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       showDragHandle: true,
                       builder: (_) => FractionallySizedBox(
                         heightFactor: 0.78,

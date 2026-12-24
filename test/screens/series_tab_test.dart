@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/library/models.dart';
+import 'package:tippani/screens/library_widgets.dart' show MonogramCover;
 import 'package:tippani/screens/series_tab.dart';
 import 'package:tippani/tools/work_edit_service.dart';
 
@@ -70,6 +71,27 @@ void main() {
       expect(kept.firstWhere((w) => w.title == 'Unrelated').details.series, '');
     },
   );
+
+  testWidgets('each book in a suggestion shows its cover, year and kind', (
+    t,
+  ) async {
+    await lib.addWork(
+      const WorkDraft(title: 'Mort One', creator: 'P', year: 1987),
+    );
+    await lib.addWork(
+      const WorkDraft(title: 'Mort Two', creator: 'P', year: 1991),
+    );
+    await lib.addWork(
+      const WorkDraft(title: 'Mort Three', creator: 'P', year: 1996),
+    );
+    t.view.physicalSize = const Size(412, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await show(t);
+    expect(find.text('1987 · Book'), findsOneWidget);
+    expect(find.text('1991 · Book'), findsOneWidget);
+    expect(find.byType(MonogramCover), findsNWidgets(6));
+  });
 
   testWidgets('at 150% text on a small phone the three answers stay on the '
       'card and can still be pressed', (t) async {

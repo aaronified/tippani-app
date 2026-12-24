@@ -209,6 +209,7 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     final act = await showModalBottomSheet<_SheetAction>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _CharacterSheet(
         who: w,

@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../widgets/floating_button.dart';
-
 import '../theme/danger.dart';
 
 import '../api/server_call.dart';
@@ -288,6 +286,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final choice = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _MoveSheet(service: widget.service, groups: others),
     );
@@ -307,6 +306,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<_QuoteResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) =>
           _QuoteSheet(quote: q, canEditText: widget.service.canEditText),
@@ -335,6 +335,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<StagedEdit>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _FieldsSheet(count: n),
     );
@@ -345,6 +346,7 @@ class _StagingScreenState extends State<StagingScreen> {
     final r = await showModalBottomSheet<StagedEdit>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _ShiftSheet(count: n),
     );
@@ -452,12 +454,7 @@ class _StagingScreenState extends State<StagingScreen> {
             : ListView(
                 padding: PageHead.under(
                   context,
-                  EdgeInsets.fromLTRB(
-                    16,
-                    8,
-                    16,
-                    hasSelection || pending > 0 ? 96 : 32,
-                  ),
+                  EdgeInsets.fromLTRB(16, 8, 16, 32),
                 ),
                 children: [
                   if (batches.length > 1)
@@ -559,25 +556,8 @@ class _StagingScreenState extends State<StagingScreen> {
       ),
       // Approving is what the screen is for, so with nothing ticked the whole queue's (or the chosen file's) approve
       // stands in front rather than only behind the menu; ticking rows swaps it for the selection's own bar (F-032).
-      floatingActionButton: !hasSelection && pending > 0
-          ? FloatingButton.worded(
-              key: const ValueKey('staging-approve-all'),
-              icon: const Icon(Ti.check),
-              words: Text(
-                _batch > 0
-                    ? context.tr('app.staging.approve_this_file')
-                    : tx('app.staging.approve_all_pending', {
-                        'pending': pending,
-                      }),
-              ),
-              onPressed: () => _approve(
-                _batch > 0
-                    ? StagedSelector.batch(_batch)
-                    : const StagedSelector.everything(),
-              ),
-            )
-          : null,
-      bottomSheet: hasSelection
+      // Both are bars under the list, never over it, so no quote is read round a button (ADR-0133).
+      bottomNavigationBar: hasSelection
           ? _SelectionBar(
               count: _picked.length,
               onClear: () => setState(_picked.clear),
@@ -599,9 +579,76 @@ class _StagingScreenState extends State<StagingScreen> {
               onShift: () => _shift(_selection, _picked.length),
               onMove: () => _move(_selection),
             )
+          : pending > 0
+          ? _ApproveBar(
+              words: _batch > 0
+                  ? context.tr('app.staging.approve_this_file')
+                  : tx('app.staging.approve_all_pending', {'pending': pending}),
+              onPressed: () => _approve(
+                _batch > 0
+                    ? StagedSelector.batch(_batch)
+                    : const StagedSelector.everything(),
+              ),
+            )
           : null,
     );
   }
+}
+
+/// The bar a choice about the queue stands in, under the list: the selection's, or approving everything.
+class _QueueBar extends StatelessWidget {
+  const _QueueBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    elevation: Elevation.of(context, Lift.floating),
+    shadowColor: Elevation.shadowOf(context),
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// With nothing ticked: how to approve only some, and the press that approves all of them.
+class _ApproveBar extends StatelessWidget {
+  const _ApproveBar({required this.words, required this.onPressed});
+
+  final String words;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => _QueueBar(
+    child: SizedBox(
+      width: double.infinity,
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
+        spacing: 8,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              context.tr('app.staging.tick_for_some'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('staging-approve-all'),
+            icon: const Icon(Ti.check),
+            label: Text(words),
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _GroupCard extends StatelessWidget {
@@ -803,10 +850,14 @@ class _QuoteRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(
-              value: selected,
-              onChanged: (_) => onToggle(),
-              visualDensity: VisualDensity.compact,
+            // as wide as the group's own box, so the two ticks and the two columns of words line up
+            SizedBox(
+              width: 48,
+              child: Checkbox(
+                value: selected,
+                onChanged: (_) => onToggle(),
+                visualDensity: VisualDensity.compact,
+              ),
             ),
             Expanded(
               child: Padding(
@@ -901,115 +952,136 @@ class _SelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      elevation: Elevation.of(context, Lift.floating),
-      shadowColor: Elevation.shadowOf(context),
-      color: scheme.surfaceContainerHigh,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return _QueueBar(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: context.tr('common.selection.clear.aria'),
-                    icon: const Icon(Ti.x),
-                    onPressed: onClear,
-                  ),
-                  Expanded(
-                    child: Text(
-                      context.tr('app.staging.count_selected', {
-                        'count': count,
-                      }),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onDiscard,
-                    child: Text(context.tr('common.unsaved.discard.label')),
-                  ),
-                  FilledButton(
-                    onPressed: onApprove,
-                    child: Text(
-                      context.tr('app.staging.approve_count', {'count': count}),
-                    ),
-                  ),
-                ],
+              IconButton(
+                tooltip: context.tr('common.selection.clear.aria'),
+                icon: const Icon(Ti.x),
+                onPressed: onClear,
               ),
-              EdgeFade(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final c in quoteColors)
-                        IconButton(
-                          tooltip: context.tr('app.staging.make_it_c', {
-                            'c': c,
-                          }),
-                          icon: CircleAvatar(
-                            radius: 9,
-                            backgroundColor: quoteColour(c),
-                          ),
-                          onPressed: () => onColour(c),
-                        ),
-                      IconButton(
-                        tooltip: context.tr('common.field.favourite.label'),
-                        icon: const Icon(Ti.heart),
-                        onPressed: () => onFavourite(true),
-                      ),
-                      IconButton(
-                        tooltip: context.tr('staging.bulk.unfavourite.tip'),
-                        icon: const Icon(Ti.heartBroken),
-                        onPressed: () => onFavourite(false),
-                      ),
-                      TextButton.icon(
-                        onPressed: onFields,
-                        icon: const Icon(Ti.pencil),
-                        label: Text(context.tr('app.staging.edit_fields')),
-                      ),
-                      TextButton.icon(
-                        onPressed: onShift,
-                        icon: const Icon(Ti.arrowsUpDown),
-                        label: Text(context.tr('app.staging.locations')),
-                      ),
-                      TextButton.icon(
-                        onPressed: onMove,
-                        icon: const Icon(Ti.folderShare),
-                        label: Text(context.tr('staging.bulk.move.label')),
-                      ),
-                    ],
-                  ),
+              Expanded(
+                child: Text(
+                  context.tr('app.staging.count_selected', {'count': count}),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              TextButton(
+                onPressed: onDiscard,
+                child: Text(context.tr('common.unsaved.discard.label')),
+              ),
+              FilledButton(
+                onPressed: onApprove,
+                child: Text(
+                  context.tr('app.staging.approve_count', {'count': count}),
                 ),
               ),
             ],
           ),
-        ),
+          EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final c in quoteColors)
+                    IconButton(
+                      tooltip: context.tr('app.staging.make_it_c', {'c': c}),
+                      icon: CircleAvatar(
+                        radius: 9,
+                        backgroundColor: quoteColour(c),
+                      ),
+                      onPressed: () => onColour(c),
+                    ),
+                  IconButton(
+                    tooltip: context.tr('common.field.favourite.label'),
+                    icon: const Icon(Ti.heart),
+                    onPressed: () => onFavourite(true),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('staging.bulk.unfavourite.tip'),
+                    icon: const Icon(Ti.heartBroken),
+                    onPressed: () => onFavourite(false),
+                  ),
+                  TextButton.icon(
+                    onPressed: onFields,
+                    icon: const Icon(Ti.pencil),
+                    label: Text(context.tr('app.staging.edit_fields')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onShift,
+                    icon: const Icon(Ti.arrowsUpDown),
+                    label: Text(context.tr('app.staging.locations')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onMove,
+                    icon: const Icon(Ti.folderShare),
+                    label: Text(context.tr('staging.bulk.move.label')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A sheet's frame: scrolls and rides above the keyboard.
-Widget _sheet(BuildContext context, String title, List<Widget> children) =>
-    Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...children,
-          ],
+/// A sheet's frame: its name, the fields scrolling under it, and, where it has one, the press that does the thing
+/// held at the foot beside Cancel, so neither is at the end of a long form (ADR-0133). Rides above the keyboard.
+Widget _sheet(
+  BuildContext context,
+  String title,
+  List<Widget> children, {
+  Widget? action,
+}) => Padding(
+  padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+      ),
+      Flexible(
+        child: VerticalEdgeFade(
+          child: SingleChildScrollView(
+            // a field's floating label stands above its box, and the scroll view would cut the first one's off
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
         ),
       ),
-    );
+      if (action != null)
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.tr('common.action.cancel.label')),
+                ),
+                action,
+              ],
+            ),
+          ),
+        ),
+    ],
+  ),
+);
 
 /// What the quote sheet hands back: the fields of the bulk door, and the words when they were changed.
 class _QuoteResult {
@@ -1065,6 +1137,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final kept = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) => _TrimSheet(sentences: sentencesOf(_words.text)),
     );
@@ -1141,87 +1214,92 @@ class _QuoteSheetState extends State<_QuoteSheet> {
             ),
           ),
         );
-    return _sheet(context, context.tr('staging.form.title'), [
-      if (widget.canEditText) ...[
-        words(context.tr('common.field.quote.label'), _words, min: 3),
-        if (sentencesOf(_words.text).length > 1)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: _trim,
-              icon: const Icon(Ti.textDecrease),
-              label: Text(context.tr('app.staging.trim_to_sentences')),
-            ),
-          ),
-        words(context.tr('common.field.note.label'), _note),
-        words(context.tr('common.field.translation.label'), _translation),
-        if (_problem != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _problem!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
+    return _sheet(
+      context,
+      context.tr('app.staging.edit_imported'),
+      [
+        if (widget.canEditText) ...[
+          words(context.tr('common.field.quote.label'), _words, min: 3),
+          if (sentencesOf(_words.text).length > 1)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _trim,
+                icon: const Icon(Ti.textDecrease),
+                label: Text(context.tr('app.staging.trim_to_sentences')),
               ),
             ),
+          words(context.tr('common.field.note.label'), _note),
+          words(context.tr('common.field.translation.label'), _translation),
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _problem!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+        ] else ...[
+          Text(
+            context.tr('staging.form.quoted', {'text': q.text}),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
           ),
-      ] else ...[
+          const SizedBox(height: 8),
+          Text(
+            context.tr('app.staging.words_need_a_newer_server'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+        const SizedBox(height: 12),
         Text(
-          context.tr('staging.form.quoted', {'text': q.text}),
-          maxLines: 4,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.tr('app.staging.words_need_a_newer_server'),
+          context.tr('app.staging.a_staged_quote_keeps_both_kinds'),
           style: theme.textTheme.bodySmall,
         ),
-      ],
-      const SizedBox(height: 12),
-      Text(
-        context.tr('app.staging.a_staged_quote_keeps_both_kinds'),
-        style: theme.textTheme.bodySmall,
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        children: [
-          for (final c in quoteColors)
-            ColourSwatch(
-              colour: quoteColour(c),
-              label: c,
-              selected: _color == c,
-              onTap: () => setState(() => _color = c),
-            ),
-        ],
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(context.tr('common.field.favourite.label')),
-        value: _fav,
-        onChanged: (v) => setState(() => _fav = v),
-      ),
-      field(context.tr('board.sort.chapter.label'), _chapter, 'optional'),
-      field(context.tr('common.field.location.label'), _location, 'p.142'),
-      field(
-        context.tr('common.field.character.label'),
-        _character,
-        context.tr('staging.form.character.placeholder'),
-      ),
-      field(
-        context.tr('common.field.actor.label'),
-        _actor,
-        context.tr('staging.form.actor.placeholder'),
-      ),
-      field(context.tr('common.field.timestamp.label'), _timestamp, '01:02:03'),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(
-          onPressed: _save,
-          child: Text(context.tr('common.action.save.label')),
+        const SizedBox(height: 12),
+        Wrap(
+          children: [
+            for (final c in quoteColors)
+              ColourSwatch(
+                colour: quoteColour(c),
+                label: c,
+                selected: _color == c,
+                onTap: () => setState(() => _color = c),
+              ),
+          ],
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.tr('common.field.favourite.label')),
+          value: _fav,
+          onChanged: (v) => setState(() => _fav = v),
+        ),
+        field(context.tr('board.sort.chapter.label'), _chapter, 'optional'),
+        field(context.tr('common.field.location.label'), _location, 'p.142'),
+        field(
+          context.tr('common.field.character.label'),
+          _character,
+          context.tr('staging.form.character.placeholder'),
+        ),
+        field(
+          context.tr('common.field.actor.label'),
+          _actor,
+          context.tr('staging.form.actor.placeholder'),
+        ),
+        field(
+          context.tr('common.field.timestamp.label'),
+          _timestamp,
+          '01:02:03',
+        ),
+      ],
+      action: FilledButton(
+        onPressed: _save,
+        child: Text(context.tr('common.action.save.label')),
       ),
-    ]);
+    );
   }
 }
 
@@ -1258,35 +1336,37 @@ class _TrimSheetState extends State<_TrimSheet> {
   Widget build(BuildContext context) {
     final s = widget.sentences;
     final scheme = Theme.of(context).colorScheme;
-    return _sheet(context, context.tr('app.staging.trim_title'), [
-      Text(
-        tx('app.staging.trim_from_to', {
-          'from': _from + 1,
-          'to': _to + 1,
-          'total': s.length,
-        }),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
-      for (var i = 0; i < s.length; i++)
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          selected: i >= _from && i <= _to,
-          selectedTileColor: scheme.secondaryContainer,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          title: Text(s[i]),
-          onTap: () => _tap(i),
+    return _sheet(
+      context,
+      context.tr('app.staging.trim_title'),
+      [
+        Text(
+          tx('app.staging.trim_from_to', {
+            'from': _from + 1,
+            'to': _to + 1,
+            'total': s.length,
+          }),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton(
-          onPressed: () =>
-              Navigator.of(context).pop(keepSentences(s, _from, _to)),
-          child: Text(context.tr('app.staging.use_these_sentences')),
-        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < s.length; i++)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            selected: i >= _from && i <= _to,
+            selectedTileColor: scheme.secondaryContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            title: Text(s[i]),
+            onTap: () => _tap(i),
+          ),
+      ],
+      action: FilledButton(
+        onPressed: () =>
+            Navigator.of(context).pop(keepSentences(s, _from, _to)),
+        child: Text(context.tr('app.staging.use_these_sentences')),
       ),
-    ]);
+    );
   }
 }
 
@@ -1374,26 +1454,23 @@ class _FieldsSheetState extends State<_FieldsSheet> {
             ),
           ),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(
-              StagedEdit(
-                chapter: v('chapter'),
-                location: v('location'),
-                character: v('character'),
-                actor: v('actor'),
-                timestamp: v('timestamp'),
-                addTags: _tags(_add),
-                removeTags: _tags(_remove),
-              ),
-            ),
-            child: Text(
-              context.tr('app.staging.apply_to_count', {'count': widget.count}),
-            ),
+      ],
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(
+          StagedEdit(
+            chapter: v('chapter'),
+            location: v('location'),
+            character: v('character'),
+            actor: v('actor'),
+            timestamp: v('timestamp'),
+            addTags: _tags(_add),
+            removeTags: _tags(_remove),
           ),
         ),
-      ],
+        child: Text(
+          context.tr('app.staging.apply_to_count', {'count': widget.count}),
+        ),
+      ),
     );
   }
 }
@@ -1492,24 +1569,20 @@ class _ShiftSheetState extends State<_ShiftSheet> {
           context.tr('app.staging.only_the_numbers_in_the_text'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: !ready
-                ? null
-                : () => Navigator.of(context).pop(
-                    StagedEdit(
-                      shiftField: _field,
-                      shiftOp: _op,
-                      shiftValue: needsNumber ? number : null,
-                      shiftText: _op == 'set' ? _by.text.trim() : null,
-                    ),
-                  ),
-            child: Text(context.tr('common.action.apply.label')),
-          ),
-        ),
       ],
+      action: FilledButton(
+        onPressed: !ready
+            ? null
+            : () => Navigator.of(context).pop(
+                StagedEdit(
+                  shiftField: _field,
+                  shiftOp: _op,
+                  shiftValue: needsNumber ? number : null,
+                  shiftText: _op == 'set' ? _by.text.trim() : null,
+                ),
+              ),
+        child: Text(context.tr('common.action.apply.label')),
+      ),
     );
   }
 }
@@ -1620,9 +1693,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                   ? context.tr('app.staging.quotes_of_their_own')
                   : g.title,
             ),
-            subtitle: Text(
-              context.tr('app.staging.quotes_quotes', {'quotes': g.quotes}),
-            ),
+            subtitle: Text(countWords('quote', g.quotes)),
             onTap: () => Navigator.of(context).pop(g),
           ),
       ],

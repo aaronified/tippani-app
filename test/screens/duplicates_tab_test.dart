@@ -6,6 +6,8 @@ import 'package:tippani/library/models.dart';
 import 'package:tippani/listen/listen_scope.dart';
 import 'package:tippani/listen/mirror/edition_store.dart';
 import 'package:tippani/screens/checks_screen.dart';
+import 'package:tippani/screens/library_widgets.dart' show MonogramCover;
+import 'package:tippani/theme/material_surface.dart';
 
 import '../support/memory_library.dart';
 
@@ -66,7 +68,7 @@ void main() {
     await t.tap(find.textContaining('Duplicates'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    final merge = t.getRect(find.text('Merge into the chosen one'));
+    final merge = t.getRect(find.widgetWithText(OutlinedButton, 'Merge'));
     expect(merge.right, lessThanOrEqualTo(360));
   });
 
@@ -82,12 +84,55 @@ void main() {
     final a = await library.addWork(const WorkDraft(title: 'Walden'));
     final b = await library.addWork(const WorkDraft(title: 'Walden'));
     await open(t);
-    expect(find.text('Merge into the chosen one'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Merge'), findsOneWidget);
     await t.tap(find.text('Not duplicates').last);
     await t.pumpAndSettle();
     expect(find.text('No duplicates'), findsOneWidget);
     expect(await library.work(a.id), isNotNull);
     expect(await library.work(b.id), isNotNull);
+  });
+
+  testWidgets(
+    'two works with one name are told apart by cover, year, kind and count',
+    (t) async {
+      final old = await library.addWork(
+        const WorkDraft(title: 'Walden', creator: 'Thoreau', year: 1854),
+      );
+      await library.addWork(
+        const WorkDraft(title: 'Walden', creator: 'Thoreau', year: 1997),
+      );
+      await library.addQuote(QuoteDraft(text: 'simplify', workId: old.id));
+      await open(t);
+      expect(find.text('1854 · Book · 1 quote'), findsOneWidget);
+      expect(find.text('1997 · Book · 0 quotes'), findsOneWidget);
+      final covers = find.byType(MonogramCover);
+      expect(covers, findsNWidgets(2));
+      final size = t.getSize(covers.first);
+      expect(
+        size.height,
+        greaterThan(size.width),
+        reason: 'a work is not round',
+      );
+    },
+  );
+
+  testWidgets('both answers share one row at the foot of a textured card', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(412, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await library.addWork(const WorkDraft(title: 'Walden'));
+    await library.addWork(const WorkDraft(title: 'Walden'));
+    await open(t);
+    final no = find.widgetWithText(TextButton, 'Not duplicates');
+    final yes = find.widgetWithText(OutlinedButton, 'Merge');
+    expect(t.getCenter(no).dy, t.getCenter(yes).dy);
+    expect(t.getRect(no).right, lessThan(t.getRect(yes).left));
+    expect(
+      find.ancestor(of: yes, matching: find.byType(SurfaceCard)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('lists a pair, and merging keeps the chosen one', (t) async {
@@ -112,7 +157,7 @@ void main() {
     // the one with a quote is suggested; choose the audiobook one instead
     await t.tap(find.byType(RadioListTile<int>).last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Merge into the chosen one'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Merge'));
     await t.pumpAndSettle();
     expect(await library.work(plain.id), isNotNull, reason: 'asked first');
     await t.tap(find.widgetWithText(FilledButton, 'Merge'));

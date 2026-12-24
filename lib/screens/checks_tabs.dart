@@ -289,6 +289,8 @@ class _StrayMarksTabState extends State<StrayMarksTab>
       for (final r in scan.rules)
         if (hits.containsKey(r)) r,
     ];
+    final listed = hits.values.fold<int>(0, (a, b) => a + b);
+    final total = _ignored ? ignoredCount : open;
     final rule = chips.contains(_rule) ? _rule : 'all';
     final items = [
       for (final it in scan.items)
@@ -363,6 +365,10 @@ class _StrayMarksTabState extends State<StrayMarksTab>
       for (final t in targets)
         if (_picked.contains(t.key)) t,
     ];
+    final unfixable = [
+      for (final t in targets)
+        if (!t.finding.fixable && !t.finding.ignored) t,
+    ].length;
 
     return Stack(
       children: [
@@ -378,7 +384,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                         value: false,
                         label: Text(
                           context.tr('app.checks_tabs.to_look_at_open', {
-                            'open': open,
+                            'open': countText(open),
                           }),
                         ),
                       ),
@@ -386,7 +392,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                         value: true,
                         label: Text(
                           context.tr('app.checks_tabs.ignored_ignored', {
-                            'ignored': ignoredCount,
+                            'ignored': countText(ignoredCount),
                           }),
                         ),
                       ),
@@ -409,11 +415,19 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                 color: scheme.onSurfaceVariant,
               ),
             ),
-            if (scan.truncated)
+            // the tab and the switch count everything waiting; this says how much of it is on the screen
+            if (listed < total || scan.truncated)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  context.tr('app.checks_tabs.your_library_is_large_so_only'),
+                  listed < total
+                      ? context.tr('app.checks_tabs.shown_of_total', {
+                          'shown': listed,
+                          'total': total,
+                        })
+                      : context.tr(
+                          'app.checks_tabs.your_library_is_large_so_only',
+                        ),
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -430,7 +444,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                         child: ChoiceChip(
                           label: Text(
                             context.tr('app.checks_tabs.all_x', {
-                              'x': hits.values.fold<int>(0, (a, b) => a + b),
+                              'x': countText(listed),
                             }),
                           ),
                           selected: rule == 'all',
@@ -442,7 +456,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
                             label: Text(
-                              '${cleanupRuleWords[r]?.$1 ?? r} (${hits[r]})',
+                              '${cleanupRuleWords[r]?.$1 ?? r} (${countText(hits[r]!)})',
                             ),
                             selected: rule == r,
                             onSelected: (_) => setState(() => _rule = r),
@@ -479,6 +493,16 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                         'n': fixable.length,
                       }),
                     ),
+                  ),
+                ),
+              ),
+            if (!_ignored && fixable.isNotEmpty && unfixable > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  trn('app.checks_tabs.no_auto_fix_count', unfixable),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -692,6 +716,17 @@ class _FindingRow extends StatelessWidget {
                     ],
                   ),
                 ],
+                if (!finding.fixable && !finding.ignored)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      context.tr('app.checks_tabs.no_auto_fix'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
                 Row(
                   children: [
                     if (finding.fixable && !finding.ignored)
@@ -841,19 +876,18 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                         color: scheme.onErrorContainer,
                       ),
                       title: Text(
-                        context.tr(
-                          'app.checks_tabs.work_title_differing_of_total_quotes',
-                          {
-                            'work_title': w.workTitle,
-                            'differing': w.differing,
-                            'total': w.total,
-                          },
-                        ),
+                        trn('app.checks_tabs.work_title_differing', w.total, {
+                          'work_title': w.workTitle,
+                          'differing': w.differing,
+                          'total': w.total,
+                        }),
                         style: TextStyle(color: scheme.onErrorContainer),
                       ),
                       subtitle: Text(
                         context.tr(
-                          'app.checks_tabs.the_attached_file_is_probably_not',
+                          w.kind == 'book'
+                              ? 'app.checks_tabs.the_attached_file_is_probably_not'
+                              : 'app.checks_tabs.wrong_file_screen',
                         ),
                         style: TextStyle(color: scheme.onErrorContainer),
                       ),
@@ -994,8 +1028,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                                   ),
                                 ),
                               ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            CheckCardActions(
                               children: [
                                 TextButton(
                                   onPressed: () => _answer([p], accept: false),
@@ -1247,8 +1280,7 @@ class _LocatorsTabState extends State<LocatorsTab>
                               ),
                             ),
                           ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                        CheckCardActions(
                           children: [
                             TextButton(
                               onPressed: () => _answer([p], accept: false),

@@ -861,6 +861,7 @@ Future<void> showWorkContextRule(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
         Widget half(String label, int? v, ValueChanged<int?> on) => Column(

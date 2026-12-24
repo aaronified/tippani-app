@@ -227,6 +227,7 @@ Future<PickRow?> pickRecord(
   return showModalBottomSheet<PickRow>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) {
       var query = '';

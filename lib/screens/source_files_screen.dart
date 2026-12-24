@@ -280,6 +280,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
     final work = await showModalBottomSheet<Work>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (context) {
         var q = '';

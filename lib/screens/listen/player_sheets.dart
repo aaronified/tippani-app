@@ -16,6 +16,7 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       // every sheet spans the screen: one sized to its content stood inset while the next spanned it
       builder: (context) =>

@@ -163,3 +163,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0130](ADR-0130-The-Mini-Player-Wears-The-Tab-Bars-Surface-And-The-Player-Holds-Still.md): The mini player wears the tab bar's surface, and the player holds still
 - [ADR-0131](ADR-0131-A-Works-Page-Folds-Its-Empty-Details-Counts-Once-And-Ends-With-Delete.md): A work's page folds its empty details, counts once and ends with Delete
 - [ADR-0132](ADR-0132-Dialogs-End-In-Words-One-Change-Is-Confirmed-Once-And-No-Pencil-Is-Drawn-Where-Nothing-Can-Change.md): Dialogs end in words, one change is confirmed once, and no pencil is drawn where nothing can change
+- [ADR-0133](ADR-0133-Pending-Imports-Bars-Stand-Under-The-List-And-A-Long-Sheets-Answers-Stay-At-Its-Foot.md): Pending import's bars stand under the list, and a long sheet's answers stay at its foot

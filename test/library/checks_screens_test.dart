@@ -522,7 +522,7 @@ void main() {
       final (imports, _) = await open(tester);
       await tester.tap(find.text('Simplify, simplify.'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit staged quote'), findsOneWidget);
+      expect(find.text('Edit imported quote'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextField, 'Chapter'),
         'Economy',
@@ -533,6 +533,64 @@ void main() {
       expect(imports.edits.single.$1.ids, [11]);
       expect(imports.edits.single.$2.chapter, 'Economy');
       expect(imports.edits.single.$2.location, isNull);
+    });
+
+    testWidgets(
+      'on a small phone the edit sheet stays under the status bar, with Save and Cancel on the screen',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(top: 80);
+        tester.view.viewPadding = const FakeViewPadding(top: 80);
+        addTearDown(tester.view.reset);
+        final (imports, _) = await open(tester);
+        await tester.tap(find.text('Simplify, simplify.'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text('Edit imported quote')).top,
+          greaterThanOrEqualTo(80),
+        );
+        for (final word in ['Save', 'Cancel']) {
+          expect(
+            tester.getRect(find.text(word)).bottom,
+            lessThanOrEqualTo(640),
+          );
+        }
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit imported quote'), findsNothing);
+        expect(imports.edits, isEmpty);
+      },
+    );
+
+    testWidgets('the two ticks and the two columns of words line up', (
+      tester,
+    ) async {
+      await open(tester);
+      final boxes = find.byType(Checkbox);
+      expect(
+        tester.getCenter(boxes.at(1)).dx,
+        tester.getCenter(boxes.at(0)).dx,
+      );
+      expect(
+        tester.getTopLeft(find.text('Simplify, simplify.')).dx,
+        tester.getTopLeft(find.text('Walden')).dx,
+      );
+    });
+
+    testWidgets('approving everything stands under the list, never over it', (
+      tester,
+    ) async {
+      await open(tester);
+      final list = find.ancestor(
+        of: find.text('Walden'),
+        matching: find.byType(ListView),
+      );
+      expect(
+        tester.getRect(find.text('Approve all 2')).top,
+        greaterThanOrEqualTo(tester.getRect(list).bottom),
+      );
+      expect(find.text('Tick quotes to approve only some.'), findsOneWidget);
     });
 
     // A queue of one quote whose words are long enough to trim.
@@ -689,7 +747,7 @@ void main() {
         findsOneWidget,
       );
       expect(imports.textEdits, isEmpty);
-      expect(find.text('Edit staged quote'), findsOneWidget);
+      expect(find.text('Edit imported quote'), findsOneWidget);
     });
 
     testWidgets('a refused change is said, and the other fields are not sent', (
@@ -798,6 +856,54 @@ void main() {
       expect(checks.ignoredTargets.single.$2, isTrue);
       expect(find.text('Ignored 1'), findsOneWidget);
     });
+
+    testWidgets(
+      'says how many of the waiting marks are shown, and why one is not in Fix all',
+      (tester) async {
+        CleanupFinding finding(String hash, {bool fixable = true}) =>
+            CleanupFinding(
+              rule: 'double-space',
+              field: 'quote',
+              snippet: 'Simplify,«  »simplify.',
+              afterSnippet: fixable ? 'Simplify,« »simplify.' : '',
+              count: 1,
+              hash: hash,
+              ignored: false,
+            );
+        final checks = FakeChecks()
+          ..scan = CleanupScan(
+            rules: const ['double-space'],
+            open: 1000,
+            ignored: 0,
+            truncated: false,
+            items: [
+              CleanupItem(
+                kind: 'book',
+                id: 5,
+                workId: 2,
+                workTitle: 'Walden',
+                findings: [
+                  finding('a'),
+                  finding('b'),
+                  finding('c', fixable: false),
+                ],
+              ),
+            ],
+          );
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _open(tester, checks: checks, imports: FakeImports());
+        await tester.tap(find.text('Stray marks'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('To look at (1,000)'), findsOneWidget);
+        expect(find.textContaining('3 of 1,000 shown'), findsOneWidget);
+        expect(find.text('Fix all 2'), findsOneWidget);
+        expect(find.textContaining('1 has no automatic fix'), findsOneWidget);
+        expect(find.textContaining('No automatic fix:'), findsOneWidget);
+      },
+    );
 
     testWidgets('nothing found says so', (tester) async {
       await _open(tester, checks: FakeChecks(), imports: FakeImports());
@@ -956,6 +1062,42 @@ void main() {
       await tester.tap(find.text('Corrections'));
       await tester.pumpAndSettle();
       expect(find.textContaining('9 of 10 quotes differ'), findsOneWidget);
+      expect(find.textContaining('this book’s'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a film’s wrong file is not called a book’s, and one quote differs',
+      (tester) async {
+        final checks = FakeChecks()
+          ..corrected = CorrectionsScan(
+            proposals: const [],
+            wrongFile: const [WrongFile('screen', 2, 'The General', 1, 1)],
+          );
+        await _open(tester, checks: checks, imports: FakeImports());
+        await tester.tap(find.text('Corrections'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1 of 1 quote differs'), findsOneWidget);
+        expect(find.textContaining('book'), findsNothing);
+        expect(find.textContaining('this film or show'), findsOneWidget);
+      },
+    );
+
+    testWidgets('the answers stand a gap below the words', (tester) async {
+      final checks = FakeChecks()
+        ..corrected = CorrectionsScan(
+          proposals: [_correction()],
+          wrongFile: const [],
+        );
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Corrections'));
+      await tester.pumpAndSettle();
+      final words = tester.getRect(
+        find.textContaining('I went to the woods,').last,
+      );
+      final button = tester.getRect(
+        find.widgetWithText(FilledButton, 'Use the file’s'),
+      );
+      expect(button.top - words.bottom, greaterThanOrEqualTo(8));
     });
   });
 
@@ -1002,6 +1144,18 @@ void main() {
       await tester.tap(find.text('Use this location'));
       await tester.pumpAndSettle();
       expect(checks.locatorsAccepted.single.$2.single.proposed, '12');
+    });
+
+    testWidgets('the answers stand a gap below the words', (tester) async {
+      final checks = FakeChecks()..located = [_locator(bucket: 'review')];
+      await _open(tester, checks: checks, imports: FakeImports());
+      await tester.tap(find.text('Times and places'));
+      await tester.pumpAndSettle();
+      final words = tester.getRect(find.textContaining('Play it, Sam.'));
+      final button = tester.getRect(
+        find.widgetWithText(FilledButton, 'Use this time'),
+      );
+      expect(button.top - words.bottom, greaterThanOrEqualTo(8));
     });
 
     testWidgets('a near match shows what the file said', (tester) async {

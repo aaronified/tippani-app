@@ -4,9 +4,11 @@ import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/series_suggestions.dart';
+import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
+import 'library_widgets.dart' show CheckCardActions, WorkRowCover, workYearKind;
 
 /// How many series the phone can suggest, for the tab's badge.
 Future<int> countSeriesSuggestions(LibraryStore store) async =>
@@ -136,7 +138,7 @@ class _SeriesTabState extends State<SeriesTab> {
             ),
           ),
         for (final s in list)
-          Card(
+          SurfaceCard(
             key: ValueKey('series-${s.key}'),
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Padding(
@@ -168,7 +170,20 @@ class _SeriesTabState extends State<SeriesTab> {
                               style: theme.textTheme.labelSmall,
                             ),
                           ),
-                          Expanded(child: Text(w.title)),
+                          WorkRowCover(work: w),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(w.title),
+                                Text(
+                                  workYearKind(context, w),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
                           if (!s.already.contains(w.id))
                             IconButton(
                               key: ValueKey('series-drop-${w.id}'),
@@ -194,10 +209,8 @@ class _SeriesTabState extends State<SeriesTab> {
                       style: theme.textTheme.bodySmall,
                     ),
                   // the three answers wrap to a second line rather than run past the card at large text
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 4,
+                  CheckCardActions(
+                    gap: 6,
                     children: [
                       TextButton(
                         key: ValueKey('series-no-${s.key}'),

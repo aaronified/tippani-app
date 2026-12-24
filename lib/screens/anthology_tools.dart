@@ -286,6 +286,7 @@ Future<Map<String, bool>?> askSwitches(
   return showModalBottomSheet<Map<String, bool>>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => SafeArea(
