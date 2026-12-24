@@ -97,16 +97,13 @@ class BookmarksList extends StatelessWidget {
                   for (final b in list)
                     _BookmarkCard(
                       clip: b,
-                      onOpen: b.canChoosePortion || b.hasWords
-                          ? () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => BookmarkPortionScreen(
-                                  kit: kit,
-                                  uuid: b.uuid,
-                                ),
-                              ),
-                            )
-                          : null,
+                      // Every row opens, the one with no words and no audio too: that screen is where they are typed.
+                      onOpen: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              BookmarkPortionScreen(kit: kit, uuid: b.uuid),
+                        ),
+                      ),
                       // Every row can be deleted, the one still recording too: the phone stops the recording and
                       // drops the row, so a bookmark that will never be wanted is not left waiting (F-032).
                       onDelete: () => _delete(context, b),
@@ -128,7 +125,7 @@ class _BookmarkCard extends StatelessWidget {
   });
 
   final BookmarkClip clip;
-  final VoidCallback? onOpen;
+  final VoidCallback onOpen;
   final VoidCallback onDelete;
 
   @override
@@ -208,13 +205,16 @@ class _BookmarkCard extends StatelessWidget {
                         style: TextStyle(color: scheme.error),
                       ),
                     // the card opens the portion screen too; the button says so, and what it is for (F-032)
-                    if (b.canChoosePortion)
+                    if (b.canChoosePortion || b.waitingForWords)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: FilledButton.tonal(
                           onPressed: onOpen,
                           child: Text(
-                            b.portionStart != null && b.portionEnd != null
+                            // with no words there are none to choose from: the screen is for typing them
+                            b.waitingForWords
+                                ? context.tr('app.listen.portion_type')
+                                : b.portionStart != null && b.portionEnd != null
                                 ? context.tr('app.listen.portion_row', {
                                     'range': portionRange(
                                       Portion(b.portionStart!, b.portionEnd!),

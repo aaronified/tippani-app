@@ -24,7 +24,8 @@ pending -> clipped -> transcribed -> queued (Dart) -> titled (ABS)
 
 ## Rules
 
-- **The row is written first.** A press writes the row, then queues the ABS bookmark, then starts the clip. Two presses less than a second apart on one book share a row; further apart they are separate rows. Every later step is idempotent by uuid and only moves a row forward.
+- **The row is written first.** A press writes the row, then queues the ABS bookmark, then starts the clip. Two presses less than a second apart on one book share a row; further apart they are separate rows. Every later step is idempotent by uuid and only moves a row forward, but for a reader clearing its words.
+- **The reader's words.** `setWords` keeps them, and `TranscriptionRunner` writes nothing over them. Cleared to nothing they are stored as none (`withoutWords`), never as an empty text, so the clip is heard again: a row not yet added goes back to `clipped` or `pending`, and a `queued` one stays `queued` and is heard too. A title already sent is not sent again.
 - **Clips** are `filesDir/listen/clips/<uuid>.m4a`. They are excluded from Android's backup with the bookmark rows (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`). A clip is never deleted by a failure; a failed transcription leaves the row `clipped` with `transcribeError`.
 - **Window:** 90 s before and 30 s after by default (`bookmarkWindowBeforeSeconds` and `bookmarkWindowAfterSeconds`, 10 to 180). The capture copies samples out of the ring as they arrive, so before plus after may exceed the ring's 180 s.
 - **File fallback.** When the ring holds clearly less lead-in than wanted (just after a seek) and the book is downloaded, the clip is sliced from the downloaded files instead. A row pressed on a streamed book with nothing in the ring stays `pending` and is marked `no_audio` when a run cannot make a clip.

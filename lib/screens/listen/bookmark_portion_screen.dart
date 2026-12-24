@@ -68,6 +68,9 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   int? _editing;
   final _edit = TextEditingController();
 
+  /// What the box held when it opened: only a change to it is written.
+  String _was = '';
+
   /// Whether a clip is playing, and the timer that says it has finished.
   bool _listening = false;
   Timer? _listenTimer;
@@ -167,6 +170,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   }
 
   void _startEdit(int i, String words) {
+    _was = words;
     _edit.text = words;
     setState(() => _editing = i);
   }
@@ -184,8 +188,8 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   Future<void> _saveWhole(BookmarkClip b) async {
     final t = _edit.text.trim();
     setState(() => _editing = null);
-    // an empty box ticked over no words writes nothing: an empty transcript would stop the phone from ever making one
-    if (t.isEmpty && !b.hasWords) return;
+    // an unchanged box writes nothing: an empty one opened over no words would take away any made while it was open
+    if (t == _was.trim()) return;
     await widget.kit.player.setTranscript(b.uuid, transcript: t);
   }
 
@@ -560,7 +564,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (sentences.isNotEmpty)
+          // what is being typed stays, though the phone may make words for the clip meanwhile
+          if (_editing == -1 || wordless)
+            ..._noWords(context, b, canType: !queued)
+          else if (sentences.isNotEmpty)
             for (var i = 0; i < sentences.length; i++) ...[
               if (_startsChapter(sentences, i) case final c?)
                 Padding(
@@ -630,14 +637,6 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                       ),
               ),
             ]
-          else if (_editing == -1 && !wordless)
-            _EditBox(
-              controller: _edit,
-              onSave: () => _saveWhole(b),
-              onCancel: () => setState(() => _editing = null),
-            )
-          else if (wordless)
-            ..._noWords(context, b, canType: !queued)
           else ...[
             ?_failure(context, b),
             Text(b.transcript),
@@ -646,16 +645,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
               context.tr('app.listen.portion_whole_note'),
               style: text.bodySmall,
             ),
-            if (!queued)
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  key: const Key('edit-whole'),
-                  tooltip: context.tr('app.listen.portion_edit'),
-                  icon: const Icon(Ti.pencil),
-                  onPressed: () => _startEdit(-1, b.transcript),
-                ),
-              ),
+            if (!queued) _editWhole(context, b),
           ],
         ],
       ),
@@ -664,8 +654,11 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       alignment: Alignment.centerRight,
       child: FilledButton(
         key: Key(editing ? 'save-portion' : 'add-portion'),
-        // nothing to add until the clip has words
-        onPressed: _working || BookmarkPipeline.wordsOf(b, p).trim().isEmpty
+        // nothing to add until the clip has words, nor while the first ones are still in the box
+        onPressed:
+            _working ||
+                (_editing == -1 && _was.isEmpty) ||
+                BookmarkPipeline.wordsOf(b, p).trim().isEmpty
             ? null
             : () => _add(b, p),
         child: Text(
@@ -794,12 +787,15 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                     style: text.bodySmall,
                   ),
                   const SizedBox(height: 12),
-                  if (b.hasWords) ...[
+                  if (b.hasWords && _editing != -1) ...[
                     ?_failure(context, b),
                     Text(b.transcript),
+                    if (!added) _editWhole(context, b),
                   ] else ...[
-                    Text(_noWordsLine(context, b), style: text.bodySmall),
-                    const SizedBox(height: 6),
+                    if (!b.hasWords) ...[
+                      Text(_noWordsLine(context, b), style: text.bodySmall),
+                      const SizedBox(height: 6),
+                    ],
                     ..._noWords(context, b, canType: !added),
                   ],
                 ],
@@ -819,7 +815,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                       alignment: Alignment.centerRight,
                       child: FilledButton(
                         key: const Key('add-portion'),
-                        onPressed: _working || !b.hasWords
+                        onPressed: _working || !b.hasWords || _editing == -1
                             ? null
                             : () => _add(b, null),
                         child: Text(context.tr('app.listen.portion_add')),
@@ -838,6 +834,17 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     !b.hasClip && b.stage == BookmarkStage.pending && b.transcribeError == null
         ? 'app.listen.portion_words_recording'
         : 'app.listen.portion_words_none',
+  );
+
+  /// The pencil over the words of a clip shown whole.
+  Widget _editWhole(BuildContext context, BookmarkClip b) => Align(
+    alignment: Alignment.centerRight,
+    child: IconButton(
+      key: const Key('edit-whole'),
+      tooltip: context.tr('app.listen.portion_edit'),
+      icon: const Icon(Ti.pencil),
+      onPressed: () => _startEdit(-1, b.transcript),
+    ),
   );
 
   /// In place of the words a clip does not have: why the phone could not make them, and the way to write them.

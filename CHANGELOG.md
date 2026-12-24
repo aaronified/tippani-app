@@ -9,6 +9,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A bookmark with no words opens: type them from Bookmarks or a work's page, even while it records or with no clip.
+- Cleared bookmark words can be made again: the phone hears the clip once more, also for bookmarks left empty before.
+- Words you type on a bookmark stay: the phone no longer writes over them when it finishes hearing the clip.
 - The shared picture keeps its own text size: your text size and bold text no longer change the preview or the file.
 - Bengali speaks Bengali in more places: roles, kinds of work, job counts, decades and months are no longer English.
 - One Bengali word for a quote: উদ্ধৃতি, with উক্তি kept for quotes on their own, on their tab and boards.

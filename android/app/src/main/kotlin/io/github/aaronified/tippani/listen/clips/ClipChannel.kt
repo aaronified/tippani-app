@@ -147,18 +147,11 @@ object ClipChannel {
                 if (uuid.isNullOrBlank()) return result.error("bad_args", "uuid is required", null).let { true }
                 val texts = call.argument<List<String>>("texts")
                 val whole = call.argument<String>("transcript")
-                val row = rows.get(uuid) ?: return result.error("not_found", "no such bookmark", null).let { true }
+                if (rows.get(uuid) == null) return result.error("not_found", "no such bookmark", null).let { true }
                 if (texts == null && whole == null) return result.error("bad_args", "texts or transcript is required", null).let { true }
-                // The words a reader corrected, sentence by sentence; the times stay where the engine put them.
-                rows.update(uuid) {
-                    val sentences = if (texts != null && texts.size == it.sentences.size) {
-                        it.sentences.mapIndexed { i, sentence -> if (sentence.text == texts[i]) sentence else WordTimes.retext(sentence, texts[i]) }
-                    } else {
-                        it.sentences
-                    }
-                    it.copy(transcript = whole ?: texts!!.joinToString(" "), sentences = sentences)
-                }
-                result.success(row.uuid.isNotEmpty())
+                // With no words left the clip waits for the phone to make them again, so the job is asked for.
+                if (rows.setWords(uuid, texts, whole)?.transcript == null) TranscriptionJobs.schedule(app)
+                result.success(true)
             }
             "setSpeakerName" -> {
                 val uuid = call.argument<String>("uuid")

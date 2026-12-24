@@ -82,6 +82,19 @@ data class BookmarkRow(
         return position >= from && position < to
     }
 
+    /// The row with no words, which is how a reader's clearing them is kept: an empty text is not stored, because it is not
+    /// null and the phone would never make words again. A row not yet added goes back to waiting; a queued one stays queued,
+    /// so it cannot be added twice. What was sent to Audiobookshelf stays sent.
+    fun withoutWords(): BookmarkRow = copy(
+        transcript = null,
+        sentences = emptyList(),
+        transcribeError = null,
+        state = when (state) {
+            BookmarkState.TRANSCRIBED, BookmarkState.TITLED -> if (clipPath != null) BookmarkState.CLIPPED else BookmarkState.PENDING
+            else -> state
+        },
+    )
+
     fun toMap(): Map<String, Any?> = mapOf(
         "uuid" to uuid, "itemId" to itemId, "bookTitle" to bookTitle, "author" to author,
         "isbn" to isbn.ifEmpty { null }, "asin" to asin.ifEmpty { null }, "language" to language.ifEmpty { null },
@@ -153,7 +166,10 @@ data class BookmarkRow(
             speaker = j.str("speaker"), cutStart = j.optBoolean("cutStart"), cutEnd = j.optBoolean("cutEnd"),
         )
 
-        fun fromJson(j: JSONObject): BookmarkRow = BookmarkRow(
+        /// A row an earlier release saved with its words cleared to an empty text is read as one with none.
+        fun fromJson(j: JSONObject): BookmarkRow = read(j).let { if (it.transcript?.isBlank() == true) it.withoutWords() else it }
+
+        private fun read(j: JSONObject): BookmarkRow = BookmarkRow(
             uuid = j.optString("uuid"), itemId = j.optString("itemId"), bookTitle = j.optString("bookTitle"),
             author = j.optString("author"), isbn = j.optString("isbn"), asin = j.optString("asin"),
             language = j.optString("language"), positionSeconds = j.optDouble("positionSeconds", 0.0),
@@ -287,6 +303,20 @@ class BookmarkStore(private val kv: KeyValue, private val newId: () -> String = 
         }
         listener?.invoke()
         return out
+    }
+
+    /// The words as the reader has them: [texts], the new text of each sentence (the times stay where the engine put them), or
+    /// [whole] for a clip shown without sentences, which then has none, though the engine may have made some since the screen
+    /// was drawn. Nothing but space is no words ([BookmarkRow.withoutWords]).
+    fun setWords(uuid: String, texts: List<String>?, whole: String?): BookmarkRow? = update(uuid) {
+        val words = whole ?: texts?.joinToString(" ") ?: return@update it
+        val sentences = when {
+            texts == null -> emptyList()
+            texts.size == it.sentences.size ->
+                it.sentences.mapIndexed { i, sentence -> if (sentence.text == texts[i]) sentence else WordTimes.retext(sentence, texts[i]) }
+            else -> it.sentences
+        }
+        if (words.isBlank()) it.withoutWords() else it.copy(transcript = words, sentences = sentences, transcribeError = null)
     }
 
     fun remove(uuid: String): BookmarkRow? {

@@ -116,9 +116,9 @@ class BookmarkClip {
   /// The portion the reader chose, in seconds in the whole book; null until they have.
   final double? portionStart, portionEnd;
 
-  /// Whether the portion screen can work on this row: it knows where its clip lies.
-  bool get canChoosePortion =>
-      clipStart != null && (clipSeconds ?? 0) > 0 && hasWords;
+  /// Whether the portion screen can work on this row: it knows where its clip lies. A clip with no words still opens, so
+  /// the reader can type them (ADR-0055).
+  bool get canChoosePortion => clipStart != null && (clipSeconds ?? 0) > 0;
 
   /// Whether [seconds] in the book is within what this bookmark stands for: the portion chosen, else the clip taken around
   /// the press, else the second pressed. The player's mark is lit for all of it (the same rule the engine applies).

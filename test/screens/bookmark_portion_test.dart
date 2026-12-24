@@ -866,6 +866,157 @@ void main() {
     });
   });
 
+  group('a clip with no words, from the Bookmarks tab (#382)', () {
+    Map<String, Object?> wordless({
+      String state = 'clipped',
+      bool bounds = true,
+      String? error,
+    }) => {
+      ...row(state: state, sentences: false, bounds: bounds),
+      'transcript': null,
+      'hasClip': bounds,
+      'transcribeError': ?error,
+    };
+
+    /// The row as the phone sends it back once it has the words of the last setTranscript.
+    Map<String, Object?> kept(Map<String, Object?> was) => {
+      ...was,
+      'transcript': backend.calls
+          .lastWhere((c) => c.$1 == 'setTranscript')
+          .$2!['transcript'],
+      'transcribeError': null,
+    };
+
+    Future<void> openRow(WidgetTester t, Map<String, Object?> r) async {
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [r]);
+      // the card itself, not a button on it
+      await t.tap(find.text('Sapiens'));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester t, String words) async {
+      await t.enterText(find.byKey(const Key('edit-words')), words);
+      await t.tap(find.byKey(const Key('save-words')));
+      await t.pump();
+    }
+
+    for (final (what, r) in [
+      ('still being recorded', wordless(state: 'pending', bounds: false)),
+      (
+        'with no audio to make a clip from',
+        wordless(state: 'pending', bounds: false, error: 'no_audio'),
+      ),
+      ('whose words failed', wordless(error: 'no_speech')),
+    ]) {
+      testWidgets('a clip $what opens, takes words and shows them', (t) async {
+        await openRow(t, r);
+        await t.tap(find.text('Type them yourself'));
+        await t.pump();
+        await type(t, 'My own words.');
+        backend.pushBookmarks([kept(r)]);
+        await t.pumpAndSettle();
+        expect(find.text('My own words.'), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(find.byType(BookmarkPortionScreen), findsNothing);
+        expect(find.text('My own words.'), findsOneWidget);
+        expect(find.text('Words ready to add to annotations.'), findsOneWidget);
+      });
+    }
+
+    for (final bounds in [true, false]) {
+      testWidgets('the card of a clip with no words has a button to type them, '
+          'not to choose them (${bounds ? 'with' : 'without'} times)', (
+        t,
+      ) async {
+        await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+          wordless(bounds: bounds),
+        ]);
+        expect(find.text('Choose words'), findsNothing);
+        await t.tap(find.widgetWithText(FilledButton, 'Type them yourself'));
+        await t.pumpAndSettle();
+        expect(find.byType(BookmarkPortionScreen), findsOneWidget);
+      });
+    }
+
+    testWidgets('words typed into a clip with no audio can be corrected, and '
+        'cleared again', (t) async {
+      final r = {
+        ...wordless(state: 'pending', bounds: false),
+        'transcript': 'Typed wrnog.',
+      };
+      await openRow(t, r);
+      await t.tap(find.byKey(const Key('edit-whole')));
+      await t.pump();
+      await type(t, 'Typed wrong.');
+      expect(backend.calls.last.$2!['transcript'], 'Typed wrong.');
+      backend.pushBookmarks([kept(r)]);
+      await t.pump();
+      await t.pump();
+      await t.tap(find.byKey(const Key('edit-whole')));
+      await t.pump();
+      await type(t, '');
+      expect(backend.calls.last.$2!['transcript'], '');
+    });
+
+    for (final bounds in [true, false]) {
+      testWidgets(
+        'words the phone makes while the reader types do not take the '
+        'box away (${bounds ? 'a clip with' : 'a clip without'} times)',
+        (t) async {
+          final r = wordless(bounds: bounds);
+          await openRow(t, r);
+          await t.tap(find.text('Type them yourself'));
+          await t.pump();
+          await t.enterText(find.byKey(const Key('edit-words')), 'Half typ');
+          backend.pushBookmarks([
+            {
+              ...r,
+              'state': 'transcribed',
+              'transcript': 'Heard by the phone.',
+              'sentences': [
+                {'text': 'Heard by the phone.', 'start': 31, 'end': 42},
+              ],
+            },
+          ]);
+          await t.pump();
+          await t.pump();
+          expect(find.text('Half typ'), findsOneWidget);
+          expect(find.text('No words yet.'), findsNothing);
+          // the phone's words are not added from under the box
+          expect(
+            t
+                .widget<FilledButton>(find.byKey(const Key('add-portion')))
+                .onPressed,
+            isNull,
+          );
+          await type(t, 'Half typed, now whole.');
+          expect(
+            backend.calls.last.$2!['transcript'],
+            'Half typed, now whole.',
+          );
+        },
+      );
+
+      testWidgets('an empty box ticked after the phone made words leaves them '
+          '(${bounds ? 'a clip with' : 'a clip without'} times)', (t) async {
+        final r = wordless(bounds: bounds);
+        await openRow(t, r);
+        await t.tap(find.text('Type them yourself'));
+        await t.pump();
+        backend.pushBookmarks([
+          {...r, 'state': 'transcribed', 'transcript': 'Heard by the phone.'},
+        ]);
+        await t.pump();
+        await t.pump();
+        await t.tap(find.byKey(const Key('save-words')));
+        await t.pump();
+        expect(backend.methods, isNot(contains('setTranscript')));
+        expect(find.text('Heard by the phone.'), findsOneWidget);
+      });
+    }
+  });
+
   group('adding a portion', () {
     BookmarkClip clip([Map<String, Object?>? r]) =>
         BookmarkClip.fromMap(r ?? row())!;
