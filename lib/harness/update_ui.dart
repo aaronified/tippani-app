@@ -161,9 +161,16 @@ class ChangelogBody extends StatelessWidget {
               child: Text(s.key, style: text.titleSmall),
             ),
           for (final b in s.value)
+            // the bullet in a column of its own, so a long change wraps under its words and not under the bullet
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• ${changeHeader(b)}'),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(width: 16, child: Text('•')),
+                  Expanded(child: Text(changeHeader(b))),
+                ],
+              ),
             ),
         ],
       ],

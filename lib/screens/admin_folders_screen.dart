@@ -151,7 +151,7 @@ class _Folders extends StatelessWidget {
       child: ListView(
         padding: PageHead.under(
           context,
-          EdgeInsets.fromLTRB(16, 8, 16, PageFoot.of(context)),
+          EdgeInsets.only(top: 8, bottom: PageFoot.of(context)),
         ),
         children: [
           if (folders.mounts.isEmpty)
@@ -166,41 +166,59 @@ class _Folders extends StatelessWidget {
             ),
           for (final m in folders.mounts)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
               child: SurfaceCard(
-                child: ListTile(
-                  leading: Icon(
-                    m.ok ? Ti.folder : Ti.folderOff,
-                    color: m.ok ? scheme.primary : scheme.error,
-                  ),
-                  title: Text(m.label),
-                  // a folder the server cannot read says so in a sentence; the system's own words ("permission
-                  // denied") wait behind Details for whoever fixes the mount
-                  subtitle: m.ok
-                      ? Text(m.path)
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(m.path),
-                            const SizedBox(height: 4),
-                            ProblemNote(
-                              message: context.tr(
-                                'app.admin_folders.cannot_read_folder',
-                              ),
-                              detail: m.error,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      leading: Icon(
+                        m.ok ? Ti.folder : Ti.folderOff,
+                        color: m.ok ? scheme.primary : scheme.error,
+                      ),
+                      title: Text(m.label),
+                      // a folder the server cannot read says so in a sentence; the system's own words ("permission
+                      // denied") wait behind Details for whoever fixes the mount
+                      subtitle: m.ok
+                          ? Text(m.path)
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.path),
+                                const SizedBox(height: 4),
+                                ProblemNote(
+                                  message: context.tr(
+                                    'app.admin_folders.cannot_read_folder',
+                                  ),
+                                  detail: m.error,
+                                ),
+                              ],
                             ),
-                          ],
+                    ),
+                    // in words: a bare cross took a folder off without saying it would. Under the row, so large
+                    // text does not squeeze the path into a column
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Tooltip(
+                          message: context.tr('common.action.remove.label'),
+                          child: TextButton(
+                            onPressed: () => _remove(context, m),
+                            child: Text(
+                              context.tr('common.action.remove.label'),
+                            ),
+                          ),
                         ),
-                  trailing: IconButton(
-                    tooltip: context.tr('common.action.remove.label'),
-                    icon: const Icon(Ti.x),
-                    onPressed: () => _remove(context, m),
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           AdminHeading(context.tr('account.notify.event.backup.title')),
           SurfaceCard(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
             child: SwitchListTile(
               title: Text(
                 context.tr('app.admin_folders.put_the_saved_files_in_backups'),
@@ -220,6 +238,7 @@ class _Folders extends StatelessWidget {
           ),
           AdminHeading(context.tr('app.admin_folders.tidy_up')),
           SurfaceCard(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
             child: ListTile(
               title: Text(
                 folders.orphanFiles == 0

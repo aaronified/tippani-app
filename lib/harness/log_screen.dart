@@ -9,6 +9,7 @@ import 'app_log.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../screens/prefs_widgets.dart' show prefInset;
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -81,7 +82,8 @@ class _LogScreenState extends State<LogScreen> {
     final text = _text;
     return Scaffold(
       appBar: ShellAppBar(
-        title: Text(context.tr('app.log.log')),
+        // the name of the row that opens it
+        title: Text(context.tr('app.settings.app_log')),
         actions: [
           IconButton(
             tooltip: context.tr('common.action.copy.label'),
@@ -90,17 +92,14 @@ class _LogScreenState extends State<LogScreen> {
           ),
           IconButton(
             tooltip: context.tr('common.action.share.label'),
-            icon: const Icon(Ti.share),
+            icon: const Icon(Ti.share2),
             onPressed: text.isEmpty ? null : _share,
-          ),
-          IconButton(
-            tooltip: context.tr('common.selection.shelf.clear.label'),
-            icon: Icon(Ti.trash, color: dangerColor(context)),
-            onPressed: _clear,
           ),
         ],
       ),
       body: Column(
+        // a short log starts at the margin too, rather than standing in the middle
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SwitchListTile(
             title: Text(context.tr('app.log.include_earlier_runs')),
@@ -112,7 +111,11 @@ class _LogScreenState extends State<LogScreen> {
             child: text.isEmpty
                 ? Center(child: Text(context.tr('app.log.the_log_is_empty')))
                 : SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
+                    // the margin of the switch row above, on both sides
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: prefInset,
+                      vertical: 12,
+                    ),
                     child: SelectableText(
                       text,
                       style: const TextStyle(
@@ -121,6 +124,26 @@ class _LogScreenState extends State<LogScreen> {
                       ),
                     ),
                   ),
+          ),
+          // at the foot, in words, well away from Share
+          const Divider(height: 1),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Tooltip(
+                  message: context.tr('common.selection.shelf.clear.label'),
+                  child: TextButton.icon(
+                    style: dangerTextStyle(context),
+                    onPressed: _clear,
+                    icon: const Icon(Ti.trash),
+                    label: Text(context.tr('app.log.clear')),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),

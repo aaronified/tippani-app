@@ -8,6 +8,7 @@ import 'admin_jobs_screen.dart';
 import 'admin_sources_screen.dart';
 import 'admin_update_screen.dart';
 import 'admin_users_screen.dart';
+import 'admin_widgets.dart' show attempt, say;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -93,6 +94,50 @@ class AdminScreen extends StatelessWidget {
                   context.tr('metadata.help.metadata-sources.term'),
                   context.tr('app.admin.who_the_server_asks_for_details'),
                   () => AdminSourcesScreen(service: service),
+                ),
+              ],
+            ),
+            // the server's search, kept here rather than under Metadata sources, which have nothing to do with it
+            PrefGroup(
+              title: context.tr('common.help.topbar.search.term'),
+              children: [
+                // an action done here, not a page to open, so not drawn as the rows above are
+                Padding(
+                  padding: const EdgeInsets.all(prefInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        context.tr(
+                          'app.admin_sources.rebuild_the_search_index',
+                        ),
+                        style: settingTitleStyle(context),
+                      ),
+                      Text(
+                        context.tr(
+                          'app.admin_sources.if_a_quote_does_not_turn',
+                        ),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: () async {
+                          final ok = await attempt(
+                            context,
+                            service.reindexSearch,
+                          );
+                          if (ok && context.mounted) {
+                            say(
+                              context,
+                              context.tr(
+                                'app.admin_sources.the_search_index_is_rebuilt',
+                              ),
+                            );
+                          }
+                        },
+                        child: Text(context.tr('account.reindex.action')),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

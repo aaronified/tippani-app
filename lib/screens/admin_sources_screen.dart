@@ -143,16 +143,21 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('metadata.help.metadata-sources.term')),
         actions: [
-          IconButton(
-            tooltip: context.tr('app.admin_sources.test_every_source'),
-            icon: _asking == 'all'
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
+          Tooltip(
+            message: context.tr('app.admin_sources.test_every_source'),
+            child: _asking == 'all'
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
                   )
-                : const Icon(Ti.wifi),
-            onPressed: _asking == null ? () => _test() : null,
+                : TextButton(
+                    onPressed: _asking == null ? () => _test() : null,
+                    child: Text(context.tr('settings.sources.test-all.label')),
+                  ),
           ),
         ],
       ),
@@ -217,15 +222,21 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                                           strokeWidth: 2.5,
                                         ),
                                       )
-                                    : IconButton(
-                                        tooltip: context.tr(
+                                    : Tooltip(
+                                        message: context.tr(
                                           'app.admin_sources.test_x',
                                           {'x': sourceName(s.source)},
                                         ),
-                                        icon: const Icon(Ti.playerPlayFilled),
-                                        onPressed: _asking == null
-                                            ? () => _test(s.source)
-                                            : null,
+                                        child: TextButton(
+                                          onPressed: _asking == null
+                                              ? () => _test(s.source)
+                                              : null,
+                                          child: Text(
+                                            context.tr(
+                                              'app.admin_sources.test',
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                 leading: Icon(
                                   s.state == 'needed'
@@ -298,48 +309,6 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                                 });
                                 if (ok) await _read(live: true);
                               },
-                            ),
-                          ),
-                        ),
-                        AdminHeading(
-                          context.tr('common.help.topbar.search.term'),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: SurfaceCard(
-                            child: ListTile(
-                              title: Text(
-                                context.tr(
-                                  'app.admin_sources.rebuild_the_search_index',
-                                ),
-                              ),
-                              subtitle: Text(
-                                context.tr(
-                                  'app.admin_sources.if_a_quote_does_not_turn',
-                                ),
-                              ),
-                              trailing: FilledButton.tonal(
-                                onPressed: () async {
-                                  final ok = await attempt(
-                                    context,
-                                    widget.service.reindexSearch,
-                                  );
-                                  if (ok && context.mounted) {
-                                    say(
-                                      context,
-                                      context.tr(
-                                        'app.admin_sources.the_search_index_is_rebuilt',
-                                      ),
-                                    );
-                                  }
-                                },
-                                child: Text(
-                                  context.tr('account.reindex.action'),
-                                ),
-                              ),
                             ),
                           ),
                         ),

@@ -182,4 +182,36 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('KOReader and Readest'), findsNothing);
   });
+
+  testWidgets('the setup is numbered steps in cards, and a step not heard of '
+      'says Not yet', (t) async {
+    final server = await open(
+      t,
+      features: ['koreader-setup', 'koreader-shelf', 'kosync'],
+    );
+    await openSettingsEntry(t, 'KOReader and Readest');
+    for (final heading in [
+      'KOREADER SETUP',
+      'WHAT THE SERVER HAS HEARD',
+      'YOUR KOREADER DEVICES',
+      'READEST',
+    ]) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    for (final n in ['1', '2', '3']) {
+      expect(find.text(n), findsOneWidget, reason: 'step $n');
+    }
+    expect(find.text('Not yet'), findsNWidgets(4));
+    expect(find.text('Done'), findsNothing);
+    expect(
+      t.getTopLeft(find.byIcon(Ti.refresh)).dx,
+      t.getTopLeft(find.byIcon(Ti.clock).first).dx,
+      reason: 'Check again starts where the steps do',
+    );
+    server.koreaderSteps['paired'] = true;
+    await t.tap(find.text('Check again'));
+    await t.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Not yet'), findsNWidgets(3));
+  });
 }

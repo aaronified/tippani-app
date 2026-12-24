@@ -6,6 +6,7 @@ import 'harness.dart';
 import 'update_ui.dart';
 import 'version.dart';
 import '../l10n/l10n.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 
@@ -40,7 +41,11 @@ class ChangelogScreen extends StatelessWidget {
             if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final entries = snap.data!;
+            // a released build's "not released yet" heading stands over nothing, so it is left out
+            final entries = [
+              for (final e in snap.data!)
+                if (!e.isUnreleased || e.sections.isNotEmpty) e,
+            ];
             if (entries.isEmpty) {
               return Center(
                 child: Text(
@@ -51,20 +56,7 @@ class ChangelogScreen extends StatelessWidget {
             return ListView(
               padding: PageHead.under(context),
               children: [
-                for (final e in entries)
-                  ExpansionTile(
-                    trailing: const Icon(Ti.chevronDown),
-                    initiallyExpanded: e.version == appVersion,
-                    title: Text(
-                      e.isUnreleased
-                          ? context.tr('app.changelog.unreleased')
-                          : e.version,
-                    ),
-                    subtitle: e.date == null ? null : Text(e.date!),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    children: [ChangelogBody(entry: e)],
-                  ),
+                for (final e in entries) _Version(entry: e),
                 ListTile(
                   leading: const Icon(Ti.externalLink),
                   title: Text(
@@ -92,6 +84,54 @@ class ChangelogScreen extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// One version: a card that opens on its changes, its arrow turned up while it is open.
+class _Version extends StatefulWidget {
+  const _Version({required this.entry});
+
+  final ChangelogEntry entry;
+
+  @override
+  State<_Version> createState() => _VersionState();
+}
+
+class _VersionState extends State<_Version> with AutomaticKeepAliveClientMixin {
+  late bool _open = widget.entry.version == appVersion;
+
+  /// An opened version stays open when it is scrolled off and back.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final scheme = Theme.of(context).colorScheme;
+    final e = widget.entry;
+    return SurfaceCard(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        // the card is the divider: no lines of its own, and no accent colour for being open
+        shape: const Border(),
+        collapsedShape: const Border(),
+        textColor: scheme.onSurface,
+        iconColor: scheme.onSurfaceVariant,
+        collapsedIconColor: scheme.onSurfaceVariant,
+        trailing: Icon(_open ? Ti.chevronUp : Ti.chevronDown),
+        initiallyExpanded: _open,
+        onExpansionChanged: (open) => setState(() => _open = open),
+        title: Text(
+          e.isUnreleased ? context.tr('app.changelog.unreleased') : e.version,
+        ),
+        subtitle: e.date == null ? null : Text(humanPartialDate(e.date!)),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        // the full width, so a short entry starts where a long one does
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [ChangelogBody(entry: e)],
       ),
     );
   }
