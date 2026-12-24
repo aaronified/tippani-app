@@ -66,6 +66,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Editing an imported quote is in plain words: it is titled "Edit imported quote", and Cancel and Save stay at the foot of the screen.
 - Tall sheets stop below the status bar: their titles and handles are no longer under the clock.
 - Pending import keeps its button off the quotes: "Approve all" is in a bar under the list, and the tick boxes and words are in one column.
+- Waiting for Wi-Fi is no longer an error: it reads as a wait, with a cross to stop it and a link to the setting it names.
+- A failed download offers what to do: "Try again", and on a full phone "Listening settings", which opens at the storage limit.
+- Downloaded is said, delete is a button: on an audiobook's page how the download stands is plain text, with "Delete download" or "Stop the download" apart from it in red.
+- An audiobook's page names the book: the title fades into the top bar once the big one has scrolled away.
+- The browser's tabs are in the top bar: Continue, All books and Series sit under the library's name, as on Import and checks.
+- Listening lists are cards: Downloads, Listening history and the browser share one row, both Downloads screens are headed "Downloads", and history writes "14 November 2023".
+- Settings headings are spaced capitals: they look like Home's, and "Seek bar" shows what is chosen first, with the note about the other choice under it.
 
 ## [0.27.2] - 2026-12-23
 

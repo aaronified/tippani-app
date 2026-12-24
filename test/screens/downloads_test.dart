@@ -222,10 +222,10 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 200));
         });
         await t.pump();
-        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('BOOK FILES'), findsOneWidget);
         expect(find.text('Dune'), findsOneWidget);
         expect(find.textContaining('EPUB · '), findsOneWidget);
-        expect(find.text('Downloads (1)'), findsOneWidget);
+        expect(find.text('Downloads'), findsOneWidget);
       },
     );
 
@@ -268,7 +268,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 200));
         });
         await t.pump();
-        expect(find.text('Book files'), findsOneWidget);
+        expect(find.text('BOOK FILES'), findsOneWidget);
         expect(find.text('The Rise and Fall'), findsOneWidget);
         expect(find.textContaining('AZW3 · '), findsOneWidget);
         expect(find.textContaining('No books on this phone yet'), findsNothing);
@@ -339,14 +339,14 @@ void main() {
 
     testWidgets('says so when there is nothing', (t) async {
       await show(t, DownloadsScreen(kit: kit));
-      expect(find.text('Downloads (0)'), findsOneWidget);
+      expect(find.text('Downloads'), findsOneWidget);
       expect(find.textContaining('No books on this phone yet'), findsOneWidget);
     });
 
     testWidgets('lists a finished book with its size and the total', (t) async {
       await show(t, DownloadsScreen(kit: kit));
       await pushDownloads(t, [dl()]);
-      expect(find.text('Downloads (1)'), findsOneWidget);
+      expect(find.text('Downloads'), findsOneWidget);
       expect(find.text('Sapiens'), findsOneWidget);
       expect(find.text('1 files, 9.0 MB'), findsOneWidget);
       expect(find.text('Total on this phone: 9.0 MB'), findsOneWidget);
@@ -472,7 +472,11 @@ void main() {
       await openBook(t);
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
       expect(find.textContaining('Downloading... 50%'), findsOneWidget);
+      // the words only report; the button beside them stops it
       await t.tap(find.textContaining('Downloading... 50%'));
+      await t.pumpAndSettle();
+      expect(find.text('Stop and remove'), findsNothing);
+      await t.tap(find.text('Stop the download'));
       await t.pumpAndSettle();
       expect(backend.methods, isEmpty);
       await t.tap(find.text('Stop and remove'));
@@ -486,33 +490,40 @@ void main() {
       expect(find.textContaining('Downloaded (9.0 MB)'), findsOneWidget);
       await t.tap(find.textContaining('Downloaded (9.0 MB)'));
       await t.pumpAndSettle();
+      expect(find.text('Remove'), findsNothing);
+      await t.tap(find.text('Delete download'));
+      await t.pumpAndSettle();
       expect(backend.methods, isEmpty);
       await t.tap(find.text('Remove'));
       await t.pumpAndSettle();
       expect(backend.methods.last, 'deleteDownload');
     });
 
-    testWidgets('a download that is running or finished is not drawn in the '
-        'danger red: only the question that deletes it is', (t) async {
+    testWidgets('how a download stands is said in plain words, and only the '
+        'button that stops or deletes it is red', (t) async {
       await openBook(t);
-      Color? colourOf(String words) {
-        final text = find.textContaining(words);
-        final button = t.widget<ButtonStyleButton>(
-          find.ancestor(
-            of: text,
-            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-          ),
-        );
-        return button.style?.foregroundColor?.resolve({});
-      }
+      Color? colourOfWords(String words) =>
+          t.widget<Text>(find.textContaining(words)).style?.color;
+      Color? colourOfButton(String words) => t
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text(words),
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .style
+          ?.foregroundColor
+          ?.resolve({});
 
       final red = Theme.of(t.element(find.byType(AbsBookScreen)))
           .colorScheme
           .error;
       await pushDownloads(t, [dl(state: 'downloading', done: 50, total: 100)]);
-      expect(colourOf('Downloading... 50%'), isNot(red));
+      expect(colourOfWords('Downloading... 50%'), isNot(red));
+      expect(colourOfButton('Stop the download'), red);
       await pushDownloads(t, [dl()]);
-      expect(colourOf('Downloaded (9.0 MB)'), isNot(red));
+      expect(colourOfWords('Downloaded (9.0 MB)'), isNot(red));
+      expect(colourOfButton('Delete download'), red);
     });
 
     testWidgets('offers the place the server holds when it is well ahead', (

@@ -12,10 +12,12 @@ import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../theme/material_surface.dart';
 import '../../theme/danger.dart';
+import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
 import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'download_actions.dart';
+import 'downloads_screen.dart';
 import 'listen_format.dart';
 import 'play_item.dart';
 import 'progress_actions.dart';
@@ -48,6 +50,10 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
   bool _loading = true;
   bool _wholeDescription = false;
   bool _canDownload = true;
+
+  /// The page's own heading, and whether it has scrolled up behind the bar, which then names the book.
+  final _heading = GlobalKey();
+  bool _titleInBar = false;
 
   @override
   void initState() {
@@ -108,6 +114,28 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
 
   AbsBook? get _book => _detail?.book ?? widget.known;
 
+  /// Looks, once the frame is laid out, at where the heading has got to. A heading scrolled so far that the list no
+  /// longer builds it is gone too.
+  bool _onScroll(int depth) {
+    if (depth != 0) return false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final heading = _heading.currentContext?.findRenderObject() as RenderBox?;
+      final gone =
+          heading == null ||
+          !heading.attached ||
+          heading
+                  .localToGlobal(
+                    Offset(0, heading.size.height),
+                    ancestor: context.findRenderObject(),
+                  )
+                  .dy <=
+              MediaQuery.paddingOf(context).top + kToolbarHeight;
+      if (gone != _titleInBar) setState(() => _titleInBar = gone);
+    });
+    return false;
+  }
+
   Future<void> _unlink(AbsBook b) async {
     final work = _sharedWork;
     if (work == null) return;
@@ -141,8 +169,10 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final c = _client;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      // the title is the page's own heading under the cover, in full; the bar does not say it a second time, cut short
+      // the title is the page's own heading under the cover, in full; the bar says it only once that heading has
+      // scrolled out of sight, so deep in the chapters the reader still sees which book this is (#332)
       appBar: ShellAppBar(
+        title: b == null ? null : _BarName(b.title, shown: _titleInBar),
         actions: [
           if (b != null &&
               c != null &&
@@ -194,70 +224,74 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
             ? AbsProblem(error: _error!, onRetry: _load)
             : b == null || c == null
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: PageHead.under(
-                  context,
-                  const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                ),
-                children: [
-                  Center(
-                    child: AbsCover(
-                      uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
-                      size: 220,
-                      radius: 12,
-                    ),
+            : NotificationListener<ScrollNotification>(
+                onNotification: (n) => _onScroll(n.depth),
+                child: ListView(
+                  padding: PageHead.under(
+                    context,
+                    const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    b.title,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  if (b.subtitle.isNotEmpty)
-                    Text(
-                      b.subtitle,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  if (b.author.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        b.author,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleMedium,
+                  children: [
+                    Center(
+                      child: AbsCover(
+                        uri: c.coverUri(b.id, width: 600, stamp: b.updatedAt),
+                        size: 220,
+                        radius: 12,
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  _facts(context, b),
-                  const SizedBox(height: 16),
-                  ListenableBuilder(
-                    listenable: widget.kit.player,
-                    builder: (context, _) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _playButton(context, b),
-                        ..._elsewhere(context, b),
-                      ],
+                    const SizedBox(height: 16),
+                    Text(
+                      b.title,
+                      key: _heading,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                  if (_canDownload) ...[
-                    const SizedBox(height: 8),
+                    if (b.subtitle.isNotEmpty)
+                      Text(
+                        b.subtitle,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    if (b.author.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          b.author,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    _facts(context, b),
+                    const SizedBox(height: 16),
                     ListenableBuilder(
                       listenable: widget.kit.player,
-                      builder: (context, _) => _downloadButton(context, b),
+                      builder: (context, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _playButton(context, b),
+                          ..._elsewhere(context, b),
+                        ],
+                      ),
                     ),
+                    if (_canDownload) ...[
+                      const SizedBox(height: 8),
+                      ListenableBuilder(
+                        listenable: widget.kit.player,
+                        builder: (context, _) => _download(context, b),
+                      ),
+                    ],
+                    if (_loading) ...[
+                      const SizedBox(height: 24),
+                      const Center(child: CircularProgressIndicator()),
+                    ],
+                    if (_error != null && _detail == null) ...[
+                      const SizedBox(height: 16),
+                      AbsProblem(error: _error!, onRetry: _load),
+                    ],
+                    if (_detail != null) ..._more(context, _detail!),
                   ],
-                  if (_loading) ...[
-                    const SizedBox(height: 24),
-                    const Center(child: CircularProgressIndicator()),
-                  ],
-                  if (_error != null && _detail == null) ...[
-                    const SizedBox(height: 16),
-                    AbsProblem(error: _error!, onRetry: _load),
-                  ],
-                  if (_detail != null) ..._more(context, _detail!),
-                ],
+                ),
               ),
       ),
     );
@@ -349,10 +383,12 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     );
   }
 
-  Widget _downloadButton(BuildContext context, AbsBook b) {
+  /// The book's copy on this phone: a button to fetch it while there is none, else what it is in words, with what
+  /// can be done to it apart from them, so a line that reports never deletes (#332).
+  Widget _download(BuildContext context, AbsBook b) {
     final player = widget.kit.player;
     final d = player.downloadOf(b.id);
-    if (d == null || d.stage == DownloadStage.failed) {
+    if (d == null || (d.stage == DownloadStage.failed && !d.isWaitingForWifi)) {
       return OutlinedButton.icon(
         onPressed: () => player.download(b.id),
         icon: const Icon(Ti.download),
@@ -363,26 +399,61 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
         ),
       );
     }
-    if (d.isDone) {
-      // a finished download is a state, not a warning: the button is plain, and the delete it offers asks in red first
-      return OutlinedButton.icon(
-        onPressed: () => deleteDownloadAsking(context, widget.kit, d),
-        icon: const Icon(Ti.circleCheck),
-        label: Text(
-          context.tr('app.listen.downloaded_remove', {
-            'size': bytesLabel(d.bytesTotal),
-          }),
+    final status = Text(
+      d.isDone
+          ? context.tr('app.listen.downloaded', {
+              'size': bytesLabel(d.bytesTotal),
+            })
+          : downloadStatusText(context, d),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
+    final act = TextButton.icon(
+      // no side padding, so it starts on the status line's edge when it falls under it on a narrow phone
+      style: dangerTextStyle(context)
+          .copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.zero)),
+      onPressed: () => d.isDone
+          ? deleteDownloadAsking(context, widget.kit, d)
+          : stopDownloadAsking(context, widget.kit, d),
+      icon: Icon(d.isDone ? Ti.trash : Ti.x),
+      label: Text(
+        context.tr(
+          d.isDone ? 'app.listen.delete_download' : 'app.listen.dl_cancel',
         ),
+      ),
+    );
+    if (d.isDone) {
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Ti.circleCheck, size: IconSizes.dense),
+              const SizedBox(width: 8),
+              Flexible(child: status),
+            ],
+          ),
+          act,
+        ],
       );
     }
-    return OutlinedButton.icon(
-      onPressed: () => stopDownloadAsking(context, widget.kit, d),
-      icon: const Icon(Ti.x),
-      label: Text(
-        context.tr('app.listen.dl_progress_cancel', {
-          'percent': (d.fraction * 100).round(),
-        }),
-      ),
+    final remedies = downloadRemedies(context, widget.kit, d);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        status,
+        if (d.isActive) ...[const SizedBox(height: 8), downloadProgressBar(d)],
+        Wrap(
+          // what stops it stays at the far side, where a finished one's delete is
+          alignment: remedies.isEmpty
+              ? WrapAlignment.end
+              : WrapAlignment.spaceBetween,
+          spacing: 16,
+          children: [...remedies, act],
+        ),
+      ],
     );
   }
 
@@ -441,4 +512,23 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       ],
     ];
   }
+}
+
+/// The book's name in the bar, faded in once the page's own heading is out of sight. Not built at all before that, so
+/// the name is on the screen once.
+class _BarName extends StatelessWidget {
+  const _BarName(this.title, {required this.shown});
+
+  final String title;
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 200),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: AlignmentDirectional.centerStart,
+      children: [...previous, ?current],
+    ),
+    child: shown ? BarTitle(title) : const SizedBox.shrink(),
+  );
 }

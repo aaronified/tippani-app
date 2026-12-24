@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/section_heading.dart';
 
 /// Saves [patch] to the account's preferences and tells the reader when the server refused it, in its words.
 Future<void> savePrefs(BuildContext context, Map<String, Object?> patch) async {
@@ -71,13 +73,8 @@ class PrefGroup extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
-              child: Text(
-                title!,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              // spaced capitals, as the headings on Home are: one heading style (#332)
+              child: Text(title!.toUpperCase(), style: headingStyle(context)),
             ),
           SurfaceCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -138,7 +135,24 @@ class ChoiceTile<T> extends StatelessWidget {
     return ListTile(
       leading: icon == null ? null : Icon(icon),
       title: Text(title),
-      subtitle: Text([?current?.label, ?subtitle].join(' · ')),
+      // the value in force first, on a line of its own; what helps choose stands apart under it, smaller
+      subtitle: current == null || subtitle == null
+          ? Text(current?.label ?? subtitle ?? '')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(current.label),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
       trailing: const Icon(Ti.chevronDown),
       onTap: () async {
         final picked = await showModalBottomSheet<T>(
@@ -270,10 +284,18 @@ class PrefNote extends StatelessWidget {
 
 /// A page of settings: the title, and the children in a list that keeps clear of the system bars.
 class PrefPage extends StatelessWidget {
-  const PrefPage({super.key, required this.title, required this.children});
+  const PrefPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.buildAll = false,
+  });
 
   final String title;
   final List<Widget> children;
+
+  /// Lays out the whole page at once, so a group far down can be brought into view as the page opens ([Revealed]).
+  final bool buildAll;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -285,10 +307,37 @@ class PrefPage extends StatelessWidget {
           context,
           const EdgeInsets.only(top: 4, bottom: 32),
         ),
+        scrollCacheExtent: buildAll
+            ? const ScrollCacheExtent.pixels(10000)
+            : null,
         children: children,
       ),
     ),
   );
+}
+
+/// [child] scrolled into view as its page opens: where a link leads to one group of a long page.
+class Revealed extends StatefulWidget {
+  const Revealed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<Revealed> createState() => _RevealedState();
+}
+
+class _RevealedState extends State<Revealed> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // a little down from the top, clear of the bar over the page
+      if (mounted) Scrollable.ensureVisible(context, alignment: 0.2);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// How a language switch reads in the pickers ("English", "বাংলা").
