@@ -9,6 +9,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- The tour rings what it names: each stop shows its own page, Downloads has one, and Take the tour works from Settings.
+- The tour's buttons stay put: Skip on the left, Back and Next on the right, with the stop's number beside its title.
+- Find a cover online has room: the fields stand apart, Search is a button, and "No cover found" comes with a picture.
+- A search with no match can be tried again: Find it online keeps the title and author for you to change.
+- A button that cannot be pressed looks it: "Nothing ticked" is greyed and lies flat.
 - Jobs are easier to scan: even spacing, a colour for each state, one Stop glyph, and Stop every job only on Now.
 - Server backup is in plain words: "encrypted", one date form, "Restore" throughout, and buttons of one width.
 - KOReader setup is numbered steps: each part is on its own card, and what the server has not heard says "Not yet".
