@@ -15,6 +15,7 @@ import 'package:tippani/listen/portion/quote_audio.dart';
 import 'package:tippani/screens/listen/bookmark_portion_screen.dart';
 import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/widgets/edge_fade_row.dart' show EdgeMask;
 
 import '../support/fake_abs.dart';
 import '../support/fake_tippani.dart';
@@ -526,14 +527,272 @@ void main() {
       },
     );
 
-    testWidgets('Add is never greyed', (t) async {
+    testWidgets('Add is live while there are words', (t) async {
       await show(t, portionScreen(), [row()]);
       final b = t.widget<FilledButton>(find.byKey(const Key('add-portion')));
       expect(b.onPressed, isNotNull);
     });
   });
 
+  // issue #333: the tuner on a phone, and a clip with no words
+  group('the portion screen on a phone', () {
+    Future<void> phone(WidgetTester t, Size size) async {
+      await t.binding.setSurfaceSize(null);
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      // Android's status bar and gesture bar
+      const bars = FakeViewPadding(top: 24, bottom: 48);
+      t.view.padding = bars;
+      t.view.viewPadding = bars;
+      addTearDown(t.view.reset);
+      await t.pumpAndSettle();
+    }
+
+    Map<String, Object?> long() => {
+      ...row(),
+      'sentences': [
+        for (var i = 0; i < 40; i++)
+          {'text': 'Sentence $i here.', 'start': i * 3, 'end': i * 3 + 3},
+      ],
+    };
+
+    /// The sentences wholly on screen, between the top bar and the Add button.
+    int inSight(WidgetTester t) {
+      final top = t.getRect(find.byType(AppBar)).bottom;
+      final foot = t.getRect(find.byKey(const Key('add-portion'))).top;
+      var n = 0;
+      for (var i = 0; i < 40; i++) {
+        final tile = find.byKey(Key('sentence-$i'));
+        if (tile.evaluate().isEmpty) continue;
+        final at = t.getRect(tile);
+        if (at.top >= top && at.bottom <= foot) n++;
+      }
+      return n;
+    }
+
+    // issue #333 and its comment. The heights are a small phone's; the test font's glyphs are squares, far wider
+    // than the app's, so the large-text widths are the wider phones
+    for (final (scale, width) in [(1.0, 360.0), (1.5, 412.0), (2.0, 520.0)]) {
+      testWidgets('on a short phone at ${(scale * 100).round()}% nothing '
+          'overflows and the sentences get the whole page', (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await show(t, portionScreen(), [long()]);
+        await phone(t, Size(width, 640));
+        await Scrollable.ensureVisible(
+          t.element(find.byKey(const Key('sentence-20'))),
+        );
+        await t.pumpAndSettle();
+        expect(inSight(t), greaterThanOrEqualTo(scale < 2 ? 3 : 2));
+      });
+    }
+
+    testWidgets('correcting a sentence with the keyboard up keeps the field on '
+        'screen, with its words, and comes back to that sentence', (t) async {
+      await show(t, portionScreen(), [long()]);
+      await phone(t, const Size(412, 860));
+      final tile = find.byKey(const Key('sentence-30'));
+      await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
+      await t.pumpAndSettle();
+      await t.tap(
+        find.descendant(
+          of: tile,
+          matching: find.byTooltip('Correct the words'),
+        ),
+      );
+      await t.pump();
+      Future<void> keyboard(List<double> heights) async {
+        for (final h in heights) {
+          t.view.viewInsets = FakeViewPadding(bottom: h);
+          t.view.padding = FakeViewPadding(top: 24, bottom: h > 0 ? 0 : 48);
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        await t.pumpAndSettle();
+      }
+
+      double top() => t.getRect(find.byType(AppBar)).bottom;
+      double foot() => t.getRect(find.byKey(const Key('add-portion'))).top;
+      final field = find.byKey(const Key('edit-words'));
+      // the keyboard slides up
+      await keyboard([100, 220, 340]);
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(t.getRect(field).top, greaterThanOrEqualTo(top()));
+      expect(t.getRect(field).bottom, lessThanOrEqualTo(foot()));
+      t.testTextInput.enterText('A corrected line.');
+      await t.pump();
+      // and down again: the field keeps what was typed
+      await keyboard([200, 0]);
+      expect(find.text('A corrected line.'), findsOneWidget);
+      expect(t.testTextInput.isVisible, isTrue);
+      await keyboard([340]);
+      expect(t.getRect(field).top, greaterThanOrEqualTo(top()));
+      expect(t.getRect(field).bottom, lessThanOrEqualTo(foot()));
+      await t.ensureVisible(find.byKey(const Key('save-words')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('save-words')));
+      await t.pump();
+      await keyboard([200, 0]);
+      final set = backend.calls.where((c) => c.$1 == 'setTranscript').last;
+      expect((set.$2!['texts'] as List)[30], 'A corrected line.');
+      expect(t.getRect(tile).top, greaterThanOrEqualTo(top()));
+      expect(t.getRect(tile).bottom, lessThanOrEqualTo(foot()));
+    });
+
+    testWidgets(
+      'a run of chosen sentences is one panel, round only at its ends',
+      (t) async {
+        await show(t, portionScreen(const []), [row()]);
+        BorderRadius shape(int i) =>
+            t
+                    .widget<Material>(
+                      find
+                          .descendant(
+                            of: find.byKey(Key('sentence-$i')),
+                            matching: find.byType(Material),
+                          )
+                          .first,
+                    )
+                    .borderRadius!
+                as BorderRadius;
+        // the whole clip is chosen: square where one sentence meets the next
+        expect(shape(0).topLeft, isNot(Radius.zero));
+        expect(shape(0).bottomLeft, Radius.zero);
+        expect(shape(2).topLeft, Radius.zero);
+        expect(shape(2).bottomRight, Radius.zero);
+        expect(shape(5).bottomLeft, isNot(Radius.zero));
+      },
+    );
+
+    testWidgets('the sentences fade where there are more below', (t) async {
+      await show(t, portionScreen(), [long()]);
+      await phone(t, const Size(412, 860));
+      final mask = find.ancestor(
+        of: find.byKey(const Key('sentence-0')),
+        matching: find.byType(EdgeMask),
+      );
+      expect(mask, findsOneWidget);
+      expect(t.widget<EdgeMask>(mask).after, isTrue);
+    });
+
+    for (final (what, book) in [
+      ('crosses a chapter', chapters),
+      ('stays in one', const <BookChapter>[]),
+    ]) {
+      testWidgets(
+        'the Filed under card is as wide as the page when the portion '
+        '$what',
+        (t) async {
+          await show(t, portionScreen(book), [row()]);
+          await phone(t, const Size(412, 860));
+          expect(
+            t.getSize(find.byKey(const Key('filed-under'))).width,
+            412 - 32,
+          );
+        },
+      );
+    }
+
+    testWidgets('the chapter button stands clear of the warning above it', (
+      t,
+    ) async {
+      await show(t, portionScreen(), [row()]);
+      final words = t.getRect(find.textContaining('The start is'));
+      final button = t.getRect(find.byKey(const Key('snap-start')));
+      expect(button.top - words.bottom, greaterThanOrEqualTo(8));
+    });
+
+    Map<String, Object?> waiting({
+      String state = 'clipped',
+      bool clip = true,
+      String? error,
+    }) => {
+      ...row(state: state, sentences: false, bounds: clip),
+      'transcript': '',
+      'hasClip': clip,
+      'transcribeError': ?error,
+    };
+
+    bool addIsOn(WidgetTester t) =>
+        t
+            .widget<FilledButton>(find.byKey(const Key('add-portion')))
+            .onPressed !=
+        null;
+
+    testWidgets(
+      'a clip still being recorded says so, offers to type the words, '
+      'and has nothing to add',
+      (t) async {
+        // as the phone holds it: no clip yet, so no times either
+        await show(t, portionScreen(), [
+          waiting(state: 'pending', clip: false),
+        ]);
+        expect(
+          find.text('No words yet. The clip is still being recorded.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('No audiobook bookmarks'), findsNothing);
+        expect(find.text('Type them yourself'), findsOneWidget);
+        expect(find.byTooltip('Correct the words'), findsNothing);
+        expect(addIsOn(t), isFalse);
+      },
+    );
+
+    testWidgets('a clip whose words failed offers to type them, and Add comes '
+        'on once there are some', (t) async {
+      await show(t, portionScreen(), [waiting(error: 'no_speech')]);
+      expect(find.text('No words yet.'), findsOneWidget);
+      expect(find.text('No speech was heard in the clip.'), findsOneWidget);
+      expect(find.text('Words for the whole clip (no times)'), findsNothing);
+      expect(find.byTooltip('Correct the words'), findsNothing);
+      expect(find.text('Listen'), findsOneWidget);
+      expect(addIsOn(t), isFalse);
+
+      // ticking an empty box writes nothing: the phone may still make the words
+      await t.tap(find.text('Type them yourself'));
+      await t.pump();
+      await t.tap(find.byKey(const Key('save-words')));
+      await t.pump();
+      expect(backend.methods, isNot(contains('setTranscript')));
+
+      await t.tap(find.text('Type them yourself'));
+      await t.pump();
+      await t.enterText(find.byKey(const Key('edit-words')), 'My own words.');
+      await t.tap(find.byKey(const Key('save-words')));
+      await t.pump();
+      expect(
+        backend.calls
+            .where((c) => c.$1 == 'setTranscript')
+            .single
+            .$2!['transcript'],
+        'My own words.',
+      );
+      // the phone answers with the row as it now is
+      backend.pushBookmarks([
+        {...waiting(error: 'no_speech'), 'transcript': 'My own words.'},
+      ]);
+      await t.pump();
+      await t.pump();
+      expect(find.text('My own words.'), findsOneWidget);
+      expect(addIsOn(t), isTrue);
+      await t.tap(find.byKey(const Key('add-portion')));
+      await t.pumpAndSettle();
+      expect(
+        (await library.quotes(workId: work.id)).single.text,
+        'My own words.',
+      );
+    });
+  });
+
   group('the bookmarks list', () {
+    testWidgets('a clip whose words were typed by hand reads as ready', (
+      t,
+    ) async {
+      await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks), [
+        {...row(state: 'clipped', sentences: false), 'transcript': 'typed'},
+      ]);
+      expect(find.text('Words ready to add to annotations.'), findsOneWidget);
+    });
+
     testWidgets(
       'a clip that knows its place has a button to choose its words, which opens the portion screen',
       (t) async {

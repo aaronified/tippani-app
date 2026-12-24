@@ -18,7 +18,8 @@ enum _Tone { good, warn, bad, quiet }
 /// bookmark clip (this phone's speech service, the same service online, Tippani's own model), each with a status pill,
 /// words, one fix button and its own Test button. A test runs the saved speech sample through that route and the
 /// result stays on the screen, and is kept for the next time. Nothing greys out and nothing locks: a test in
-/// progress says so in its row while the others stay usable ([ADR-0041]).
+/// progress says so in its row while the others stay usable ([ADR-0041]). A route that cannot be tested has no
+/// Test button.
 class SpeechCheckScreen extends StatefulWidget {
   const SpeechCheckScreen({super.key, required this.kit, this.engine});
 
@@ -710,7 +711,7 @@ class _RouteCard extends StatelessWidget {
   final Widget? result;
   final String testLabel;
 
-  /// Null where the test cannot run at all (a version with no model of its own): the button is drawn greyed, so a
+  /// Null where the test cannot run at all (a version with no model of its own): there is no Test button, so a
   /// row that says it is not here yet does not offer to try it.
   final VoidCallback? onTest;
   final String? fixLabel;
@@ -730,7 +731,8 @@ class _RouteCard extends StatelessWidget {
       _Tone.bad => (scheme.errorContainer, scheme.onErrorContainer),
       _Tone.quiet => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
     };
-    return Card(
+    // the app's card, as every settings group is drawn: a plain one was nearly the page's own colour in the dark
+    return SurfaceCard(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -780,16 +782,18 @@ class _RouteCard extends StatelessWidget {
                   child: result!,
                 ),
               ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (fixLabel != null)
-                  OutlinedButton(onPressed: onFix, child: Text(fixLabel!)),
-                ...actions,
-                FilledButton(onPressed: onTest, child: Text(testLabel)),
-              ],
-            ),
+            if (fixLabel != null || actions.isNotEmpty || onTest != null)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (fixLabel != null)
+                    OutlinedButton(onPressed: onFix, child: Text(fixLabel!)),
+                  ...actions,
+                  if (onTest != null)
+                    FilledButton(onPressed: onTest, child: Text(testLabel)),
+                ],
+              ),
           ],
         ),
       ),

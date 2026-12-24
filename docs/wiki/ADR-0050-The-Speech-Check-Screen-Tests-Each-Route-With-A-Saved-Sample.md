@@ -25,3 +25,7 @@
 - The "Will use" line is a reading of the last tests. The bookmark pipeline today still tries the phone's on-device recogniser first and online only when allowed, and has no own model, so the line and the pipeline agree only while no own model exists. Making the pipeline pick by the same rule is a later change.
 - The online test sends a recording of a synthesized sentence, not of a book, to the phone's online service, and only when online speech is allowed.
 - Native code was written without a JDK on the build machine: the Kotlin (`SpeechCheck.kt`, the `forceOnline` option of `PhoneSpeechTranscriber`, the `speechStatus` and `speechTest` calls) and its small JVM test are built and run by CI, not run by hand. Nothing was tried on a phone. The Bengali strings are not reviewed.
+
+## Amendment: a card that stands off the page, and no button that cannot be pressed (24 December 2026)
+
+The three rows are drawn on the app's own card (`SurfaceCard`, [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md)), as settings groups are: on a plain card they were nearly the page's colour in the dark. A route that cannot be tested at all (the own model when this version has none, or the server cannot give one) has no Test button, where it had a greyed one. Its status pill and its sentence say why.
