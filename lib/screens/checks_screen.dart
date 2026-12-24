@@ -17,9 +17,9 @@ import 'imports_waiting_card.dart';
 import 'series_tab.dart';
 import 'staging_screen.dart';
 import '../l10n/l10n.dart';
-import '../widgets/edge_fade_row.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/fading_tabs.dart';
 
 /// The tab Import and checks opens on.
 enum ChecksTab { imports, bookmarks }
@@ -171,7 +171,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),
           bottom: tabs.length > 1
-              ? _FadingTabs([for (final t in tabs) t.$1])
+              ? FadingTabs([for (final t in tabs) t.$1])
               : null,
         ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
@@ -620,21 +620,3 @@ List<Widget> _spaced(List<Widget> children) => [
     children[i],
   ],
 ];
-
-/// The tabs scroll sideways when they do not fit, so the edge they can still scroll toward fades, as every other
-/// sideways row does (ADR-0118); a tab and its count cut off hard at the screen's edge read as broken (F-053).
-class _FadingTabs extends StatelessWidget implements PreferredSizeWidget {
-  const _FadingTabs(this.tabs);
-
-  final List<Widget> tabs;
-
-  TabBar get _bar =>
-      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs);
-
-  @override
-  Size get preferredSize => _bar.preferredSize;
-
-  // under the title, on the bar's one surface, as a bar's tabs are (ADR-0121)
-  @override
-  Widget build(BuildContext context) => EdgeFade(child: _bar);
-}

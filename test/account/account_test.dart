@@ -859,8 +859,8 @@ void main() {
       for (final jargon in ['half-life', 'interval', 'deck', 'Off: ']) {
         expect(find.textContaining(jargon), findsNothing, reason: jargon);
       }
-      expect(find.text('Questions in the daily review'), findsOneWidget);
-      expect(find.text('Questions in Practice'), findsOneWidget);
+      expect(find.text('QUESTIONS IN THE DAILY REVIEW'), findsOneWidget);
+      expect(find.text('QUESTIONS IN PRACTICE'), findsOneWidget);
       expect(find.text('A new quote counts as'), findsOneWidget);
       expect(find.text('New to you'), findsOneWidget);
       // a token built from the kind of question has no scan to catch a missing one

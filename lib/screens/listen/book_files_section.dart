@@ -7,7 +7,9 @@ import '../../library/cover_cache.dart' show WorkCover;
 import '../../listen/listen_scope.dart';
 import '../../tools/koreader_service.dart';
 import '../../theme/danger.dart';
+import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
+import '../../widgets/row_card.dart';
 import '../admin_widgets.dart' show confirmDialog;
 import 'listen_format.dart';
 import '../../api/server_standing.dart';
@@ -99,72 +101,77 @@ List<Widget> bookFileRows(
   }
 
   return [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        context.tr('app.listen.book_files'),
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-    ),
+    RowGroupHeading(context.tr('app.listen.book_files')),
     for (final (id, format, st) in flying)
-      ListTile(
-        leading: const Icon(Ti.book2),
-        title: Text('$format · #$id'),
-        subtitle: Text(
-          st.stage == BookFileStage.failed
-              ? (st.error == null || st.error!.isEmpty
-                    ? context.tr('app.work.dl_no_ticket', {
-                        'version': ServerFeature.grimmoryFiles.since,
-                      })
-                    : context.tr('app.work.dl_failed_why', {'why': st.error!}))
-              : context.tr('app.listen.dl_progress', {
-                  'percent': (st.fraction * 100).round(),
-                }),
+      RowCard(
+        child: ListTile(
+          leading: const Icon(Ti.book2),
+          title: Text('$format · #$id'),
+          subtitle: Text(
+            st.stage == BookFileStage.failed
+                ? (st.error == null || st.error!.isEmpty
+                      ? context.tr('app.work.dl_no_ticket', {
+                          'version': ServerFeature.grimmoryFiles.since,
+                        })
+                      : context.tr('app.work.dl_failed_why', {
+                          'why': st.error!,
+                        }))
+                : context.tr('app.listen.dl_progress', {
+                    'percent': (st.fraction * 100).round(),
+                  }),
+          ),
         ),
       ),
     for (final e in files)
-      ListTile(
-        key: ValueKey('bookfile-${e.workId}-${e.format}'),
-        // the book's own cover, as the audiobooks above have theirs; the plain glyph only while it has none
-        leading: SizedBox(
-          width: 48,
-          height: 72,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: e.work == null
-                ? const Center(child: Icon(Ti.book2))
-                : WorkCover(
-                    work: e.work!,
-                    width: 48,
-                    height: 72,
-                    fallback: const Center(child: Icon(Ti.book2)),
-                  ),
-          ),
-        ),
-        title: Text(
-          e.work?.title ?? '#${e.workId}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        // the author on its own line, as an audiobook's credit is, then what the file is
-        subtitle: Text(
-          [
-            if ((e.work?.creator ?? '').trim().isNotEmpty)
-              e.work!.creator.trim(),
-            '${e.format} · ${bytesLabel(e.bytes)}',
-          ].join('\n'),
-        ),
-        onTap: () => open(e),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (koreaderReads(e.format)) OpenInKoreaderIcon(path: e.path),
-            IconButton(
-              tooltip: context.tr('app.listen.delete_download'),
-              icon: Icon(Ti.trash, color: dangerColor(context)),
-              onPressed: () => remove(e),
+      RowCard(
+        buttonAtEnd: true,
+        child: ListTile(
+          key: ValueKey('bookfile-${e.workId}-${e.format}'),
+          // the book's own cover, as the audiobooks above have theirs; the plain glyph only while it has none
+          leading: SizedBox(
+            width: 48,
+            height: 72,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: e.work == null
+                  ? const Center(child: Icon(Ti.book2))
+                  : WorkCover(
+                      work: e.work!,
+                      width: 48,
+                      height: 72,
+                      fallback: const Center(child: Icon(Ti.book2)),
+                    ),
             ),
-          ],
+          ),
+          title: Text(
+            e.work?.title ?? '#${e.workId}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          // the author on its own line, as an audiobook's credit is, then what the file is
+          subtitle: Text(
+            [
+              if ((e.work?.creator ?? '').trim().isNotEmpty)
+                e.work!.creator.trim(),
+              '${e.format} · ${bytesLabel(e.bytes)}',
+            ].join('\n'),
+          ),
+          onTap: () => open(e),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (koreaderReads(e.format)) OpenInKoreaderIcon(path: e.path),
+              IconButton(
+                tooltip: context.tr('app.listen.delete_download'),
+                icon: Icon(
+                  Ti.trash,
+                  size: IconSizes.dense,
+                  color: dangerColor(context),
+                ),
+                onPressed: () => remove(e),
+              ),
+            ],
+          ),
         ),
       ),
   ];

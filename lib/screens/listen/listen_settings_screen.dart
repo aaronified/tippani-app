@@ -15,9 +15,16 @@ import '../../theme/tabler.dart';
 /// [ChoiceTile] that says the value in force under its name, not a dropdown at the row's end whose width follows the
 /// longest word (F-047, F-048).
 class ListenSettingsScreen extends StatelessWidget {
-  const ListenSettingsScreen({super.key, required this.kit});
+  const ListenSettingsScreen({
+    super.key,
+    required this.kit,
+    this.atDownloads = false,
+  });
 
   final ListenKit kit;
+
+  /// Opened from a download that names a setting here: the page starts at the Downloads group.
+  final bool atDownloads;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +34,7 @@ class ListenSettingsScreen extends StatelessWidget {
       listenable: p,
       builder: (context, _) => PrefPage(
         title: context.tr('app.listen.settings_title'),
+        buildAll: atDownloads,
         children: [
           PrefGroup(
             title: context.tr('app.listen.settings_playing'),
@@ -152,39 +160,44 @@ class ListenSettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          PrefGroup(
-            title: context.tr('app.listen.settings_downloads'),
-            children: [
-              SwitchListTile(
-                title: Text(context.tr('app.listen.wifi_only')),
-                subtitle: Text(context.tr('app.listen.wifi_only_note')),
-                value: p.wifiOnly,
-                onChanged: p.setWifiOnly,
-              ),
-              _choice(
-                context,
-                title: context.tr('app.listen.storage_limit'),
-                subtitle: context.tr('app.listen.storage_limit_note'),
-                value: p.storageGb,
-                values: ListenPrefs.storageChoices,
-                fallback: 5,
-                label: (g) => bytesLabel(g * 1024 * 1024 * 1024),
-                onChanged: p.setStorageGb,
-              ),
-              SwitchListTile(
-                title: Text(context.tr('app.listen.delete_after_finishing')),
-                subtitle: Text(
-                  context.tr('app.listen.delete_after_finishing_note'),
+          _atDownloads(
+            PrefGroup(
+              title: context.tr('app.listen.settings_downloads'),
+              children: [
+                SwitchListTile(
+                  title: Text(context.tr('app.listen.wifi_only')),
+                  subtitle: Text(context.tr('app.listen.wifi_only_note')),
+                  value: p.wifiOnly,
+                  onChanged: p.setWifiOnly,
                 ),
-                value: p.deleteAfterFinishing,
-                onChanged: p.setDeleteAfterFinishing,
-              ),
-            ],
+                _choice(
+                  context,
+                  title: context.tr('app.listen.storage_limit'),
+                  subtitle: context.tr('app.listen.storage_limit_note'),
+                  value: p.storageGb,
+                  values: ListenPrefs.storageChoices,
+                  fallback: 5,
+                  label: (g) => bytesLabel(g * 1024 * 1024 * 1024),
+                  onChanged: p.setStorageGb,
+                ),
+                SwitchListTile(
+                  title: Text(context.tr('app.listen.delete_after_finishing')),
+                  subtitle: Text(
+                    context.tr('app.listen.delete_after_finishing_note'),
+                  ),
+                  value: p.deleteAfterFinishing,
+                  onChanged: p.setDeleteAfterFinishing,
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _atDownloads(Widget group) =>
+      atDownloads ? Revealed(child: group) : group;
 
   /// One of a few values, as Settings offers every such choice. A stored value no longer offered reads as [fallback].
   static Widget _choice<T>(
