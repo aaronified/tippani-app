@@ -9,6 +9,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Settings has a title bar: the hub wears the bar the other pages have, so its cards no longer run under the status bar.
+- Settings rows are even: every row on a settings card has the same room above and below, whether it runs to one line or three.
+- Settings rows are short: each has one brief line, a waiting count is shown once, and "Admins only" is no longer repeated.
+- The server address fits: the box is just "Port", a long host wraps instead of being cut off, and "Advanced" shows it opens.
+- Read aloud speaks the player's language: speed reads 1x, a voice list that failed has Try again, and a greyed Try this voice says why.
+- App colours are cards: each choice shows whether it is the one in use, and "Material You" is now "Your wallpaper".
+- Materials are easier to read: larger previews with edges, the dials explained above them, and their values kept off the card's edge.
+- Server administration is one list, not six separate cards.
+- About and updates rows match: each has a line under it and a chevron, and the licence notes are on the licences page.
+- The widget key row fits small phones: at large text its words are no longer squeezed to one word a line.
 - Speech check shows its cards in the dark: they are raised as settings cards are, and a route with no model to try has no Test button.
 - The bookmark tuner fits small phones: with little height, large text or the keyboard up, the whole page scrolls, so no words are squeezed out.
 - Chosen sentences are one panel: in the bookmark tuner they no longer notch into each other, and the list fades where it goes on.

@@ -177,10 +177,7 @@ void main() {
           t.getTopLeft(settings).dy,
           lessThan(t.getTopLeft(find.text('Browse audiobooks')).dy),
         );
-        expect(
-          find.textContaining('Connected through your Tippani server'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Via your Tippani server'), findsOneWidget);
         await t.tap(settings);
         expect(opened, 1);
       },

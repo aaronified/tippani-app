@@ -659,6 +659,35 @@ void main() {
     });
 
     testWidgets(
+      'on a small phone at large text the widget key line is not squeezed into a column beside its button',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final r = (await tester.runAsync(rig))!;
+        await tester.pumpWidget(
+          PrefsScope(
+            source: r.prefs,
+            child: MaterialApp(
+              home: AccountScreen(account: PairedAccount(r.controller)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('No key yet'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        // one line of 16pt text at 150% is well under 48 high
+        expect(tester.getSize(find.text('No key yet')).height, lessThan(48));
+        expect(find.text('Make a key'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'the account page with the server out of reach says so and can try again, instead of staying blank',
       (tester) async {
         final r = (await tester.runAsync(rig))!;

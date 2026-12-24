@@ -166,3 +166,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0133](ADR-0133-Pending-Imports-Bars-Stand-Under-The-List-And-A-Long-Sheets-Answers-Stay-At-Its-Foot.md): Pending import's bars stand under the list, and a long sheet's answers stay at its foot
 - [ADR-0134](ADR-0134-A-Download-Says-How-It-Stands-In-Words-Apart-From-What-Deletes-It-And-The-Listening-Lists-Are-Cards.md): A download says how it stands in words, apart from what deletes it, and the listening lists are cards
 - [ADR-0135](ADR-0135-A-Word-Not-Found-Says-Where-Else-To-Look-And-Its-Script-Can-Say-Its-Language.md): A word not found says where else to look, and its script can say its language
+- [ADR-0136](ADR-0136-A-Settings-Row-Is-One-Short-Line-With-The-Same-Room-Round-It-On-A-Card.md): A settings row is one short line, with the same room round it, on a card

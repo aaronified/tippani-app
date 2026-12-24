@@ -14,6 +14,7 @@ import 'listen/history_screen.dart';
 import 'listen/listen_settings_screen.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import 'prefs_widgets.dart' show CardRows;
 import '../text/soft_breaks.dart';
 
 /// The Audiobookshelf tab of the Server screen: the address and the sign-in (or who is signed in, and the mirror),
@@ -61,7 +62,7 @@ class AbsEntries extends StatelessWidget {
               title: Text(context.tr('app.listen.open_server_settings')),
               subtitle: Text(
                 [
-                  context.tr('app.listen.via_server'),
+                  context.tr('app.listen.via_server_row'),
                   ?kit.abs.gateway.address,
                 ].join('\n'),
               ),
@@ -139,7 +140,9 @@ class AbsEntries extends StatelessWidget {
             ],
             if (carded)
               SurfaceCard(
-                child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+                child: CardRows(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+                ),
               )
             else
               ...rows,

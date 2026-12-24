@@ -370,6 +370,10 @@ the same `PasswordField` for a password or a key.
 total and the rows' pictures share one edge; **how a download stands is text, and what stops or deletes it is a red button apart from it**
 (ADR-0134).
 
+**A settings page is groups of rows on cards**: `PrefPage` and `PrefGroup` (`lib/screens/prefs_widgets.dart`); a card built some other
+way wraps its rows in `CardRows`, so each keeps the same room above and below. A row carries one short line, with no full stop, and
+a status or a count is said once (ADR-0136).
+
 **A colour is chosen with `ColourSwatch`** (`lib/widgets/colour_swatch.dart`), a round dot that gets a ring and a tick, and a tag's colour and
 style are drawn as one small `TagMark` (`lib/widgets/tag_mark.dart`). Every popup menu opens under what was pressed (`popupMenuTheme` in
 `buildTheme`), and a menu of choices is made of `CheckItem`s with no `initialValue`, so the tint on the chosen row is the only mark.

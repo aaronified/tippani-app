@@ -364,55 +364,65 @@ class _AccountScreenState extends State<AccountScreen> {
             children: [
               ListTile(
                 leading: const Icon(Ti.key),
-                title: Text(
-                  _hasWidgetKey
-                      ? context.tr('app.account.made_when', {
-                          'when': _widgetKey ?? '',
-                        })
-                      : context.tr('app.account.no_key_yet'),
-                ),
-                trailing: Wrap(
-                  spacing: 4,
+                // the buttons stand beside the words where both fit, and go under them where they would leave the
+                // words a column one word wide (a small phone at large text)
+                title: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
-                    OutlinedButton(
-                      onPressed: _busy ? null : _makeKey,
-                      child: Text(
-                        _hasWidgetKey
-                            ? context.tr('app.account.replace')
-                            : context.tr('account.widget.make.action'),
-                      ),
+                    Text(
+                      _hasWidgetKey
+                          ? context.tr('app.account.made_when', {
+                              'when': _widgetKey ?? '',
+                            })
+                          : context.tr('app.account.no_key_yet'),
                     ),
-                    if (_hasWidgetKey)
-                      IconButton(
-                        tooltip: context.tr('common.action.remove.label'),
-                        icon: Icon(Ti.trash, color: dangerColor(context)),
-                        onPressed: _busy
-                            ? null
-                            : () async {
-                                final done = context.tr(
-                                  'app.account.key_removed',
-                                );
-                                if (await confirmDialog(
-                                      context,
-                                      title: context.tr(
-                                        'app.account.remove_key',
-                                      ),
-                                      body: context.tr(
-                                        'app.account.remove_key_body',
-                                      ),
-                                      yes: context.tr(
-                                        'common.action.remove.label',
-                                      ),
-                                      danger: true,
-                                    ) &&
-                                    mounted) {
-                                  await _run(
-                                    widget.account.removeWidgetKey,
-                                    done,
-                                  );
-                                }
-                              },
-                      ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _busy ? null : _makeKey,
+                          child: Text(
+                            _hasWidgetKey
+                                ? context.tr('app.account.replace')
+                                : context.tr('account.widget.make.action'),
+                          ),
+                        ),
+                        if (_hasWidgetKey)
+                          IconButton(
+                            tooltip: context.tr('common.action.remove.label'),
+                            icon: Icon(Ti.trash, color: dangerColor(context)),
+                            onPressed: _busy
+                                ? null
+                                : () async {
+                                    final done = context.tr(
+                                      'app.account.key_removed',
+                                    );
+                                    if (await confirmDialog(
+                                          context,
+                                          title: context.tr(
+                                            'app.account.remove_key',
+                                          ),
+                                          body: context.tr(
+                                            'app.account.remove_key_body',
+                                          ),
+                                          yes: context.tr(
+                                            'common.action.remove.label',
+                                          ),
+                                          danger: true,
+                                        ) &&
+                                        mounted) {
+                                      await _run(
+                                        widget.account.removeWidgetKey,
+                                        done,
+                                      );
+                                    }
+                                  },
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

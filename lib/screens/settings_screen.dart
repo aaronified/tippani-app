@@ -29,6 +29,7 @@ import 'translate_admin_screen.dart';
 import 'devices_screen.dart';
 import 'libraries_screen.dart' show AbsEntries;
 import 'prefs_entries.dart';
+import 'prefs_widgets.dart' show CardRows;
 import 'materials_screen.dart';
 import 'tags_screen.dart';
 import 'pair_screen.dart';
@@ -106,90 +107,96 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // a tab with no bar: the page runs up under the status bar, under the shadow at the top of the screen (ADR-0119)
-    return UnderTopBar(
-      bar: const SizedBox.shrink(),
-      child: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final url = controller.serverUrl;
-          return ListView(
-            padding: EdgeInsets.only(
-              top: PageHead.of(context),
-              bottom: 24 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              _Title(context.tr('nav.tab.settings.label')),
-              // what a reader needs first and most: is the phone connected to its server
-              const SizedBox(height: 8),
-              _Group(children: _connection(context, url)),
-              const SizedBox(height: 16),
-              _Group(
-                children: [
-                  if (harness.library != null || harness.imports != null)
-                    _category(
-                      context,
-                      icon: Ti.books,
-                      title: context.tr('app.settings.cat_library'),
-                      note: context.tr('app.settings.cat_library_note'),
-                      page: (c) => _library(c, url),
-                    ),
-                  if (url != null)
-                    _category(
-                      context,
-                      icon: Ti.cloud,
-                      title: context.tr('app.settings.cat_sync'),
-                      note: context.tr('app.settings.cat_sync_note'),
-                      page: (c) => _serversAndSync(c, url),
-                      plain: true,
-                    ),
-                  if (harness.prefs != null)
-                    _category(
-                      context,
-                      icon: Ti.settings,
-                      title: context.tr('app.settings.cat_prefs'),
-                      note: context.tr('app.settings.cat_prefs_note'),
-                      page: (c) => [
-                        PrefsEntries(controller: controller, harness: harness),
-                      ],
-                      plain: true,
-                    ),
-                  if (harness.listen != null)
-                    _category(
-                      context,
-                      icon: Ti.headphones,
-                      title: context.tr('app.settings.cat_audio'),
-                      note: context.tr('app.settings.cat_audio_note'),
-                      page: _audio,
-                      plain: true,
-                    ),
-                  _category(
-                    context,
-                    icon: Ti.palette,
-                    title: context.tr('app.settings.cat_look'),
-                    note: context.tr('app.settings.cat_look_note'),
-                    page: _look,
-                  ),
-                  if (controller.isAdmin)
-                    _category(
-                      context,
-                      icon: Ti.shieldLock,
-                      title: context.tr('app.settings.cat_admin'),
-                      note: context.tr('app.settings.cat_admin_note'),
-                      page: _admin,
-                    ),
-                  _category(
-                    context,
-                    icon: Ti.infoCircle,
-                    title: context.tr('app.settings.cat_about'),
-                    note: context.tr('app.settings.cat_about_note'),
-                    page: _about,
-                  ),
-                ],
+    // a tab with the bar the other pages have, so the title is not run over by what scrolls under it (ADR-0119)
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: ShellAppBar(title: Text(context.tr('nav.tab.settings.label'))),
+      body: UnderTheBar(
+        builder: (context) => ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            final url = controller.serverUrl;
+            return ListView(
+              padding: PageHead.under(
+                context,
+                EdgeInsets.only(
+                  bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                ),
               ),
-            ],
-          );
-        },
+              children: [
+                // what a reader needs first and most: is the phone connected to its server
+                _Group(children: _connection(context, url)),
+                const SizedBox(height: 16),
+                _Group(
+                  children: [
+                    if (harness.library != null || harness.imports != null)
+                      _category(
+                        context,
+                        icon: Ti.books,
+                        title: context.tr('app.settings.cat_library'),
+                        note: context.tr('app.settings.cat_library_note'),
+                        page: (c) => _library(c, url),
+                      ),
+                    if (url != null)
+                      _category(
+                        context,
+                        icon: Ti.cloud,
+                        title: context.tr('app.settings.cat_sync'),
+                        note: context.tr('app.settings.cat_sync_note'),
+                        page: (c) => _serversAndSync(c, url),
+                        plain: true,
+                      ),
+                    if (harness.prefs != null)
+                      _category(
+                        context,
+                        icon: Ti.settings,
+                        title: context.tr('app.settings.cat_prefs'),
+                        note: context.tr('app.settings.cat_prefs_note'),
+                        page: (c) => [
+                          PrefsEntries(
+                            controller: controller,
+                            harness: harness,
+                          ),
+                        ],
+                        plain: true,
+                      ),
+                    if (harness.listen != null)
+                      _category(
+                        context,
+                        icon: Ti.headphones,
+                        title: context.tr('app.settings.cat_audio'),
+                        note: context.tr('app.settings.cat_audio_note'),
+                        page: _audio,
+                        plain: true,
+                      ),
+                    _category(
+                      context,
+                      icon: Ti.palette,
+                      title: context.tr('app.settings.cat_look'),
+                      note: context.tr('app.settings.cat_look_note'),
+                      page: _look,
+                    ),
+                    if (controller.isAdmin)
+                      _category(
+                        context,
+                        icon: Ti.shieldLock,
+                        title: context.tr('app.settings.cat_admin'),
+                        note: context.tr('app.settings.cat_admin_note'),
+                        page: _admin,
+                      ),
+                    _category(
+                      context,
+                      icon: Ti.infoCircle,
+                      title: context.tr('app.settings.cat_about'),
+                      note: context.tr('app.settings.cat_about_note'),
+                      page: _about,
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -426,7 +433,7 @@ class SettingsScreen extends StatelessWidget {
       feature: ServerFeature.speechModels,
       icon: Ti.microphone,
       title: context.tr('app.speech_admin.title'),
-      subtitle: context.tr('app.speech_admin.intro'),
+      subtitle: context.tr('app.speech_admin.row_subtitle'),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SpeechModelsAdminScreen(
@@ -828,6 +835,7 @@ class SettingsScreen extends StatelessWidget {
                 : context.tr('settings.updates.check.label'),
           ),
           subtitle: Text(checkResultText(u)),
+          trailing: const Icon(Ti.chevronRight),
           onTap: u.stage == UpdateStage.checking
               ? null
               : waiting
@@ -848,11 +856,13 @@ class SettingsScreen extends StatelessWidget {
         leading: const Icon(Ti.mapPin),
         title: Text(context.tr('app.tour.take')),
         subtitle: Text(context.tr('app.tour.take_note')),
+        trailing: const Icon(Ti.chevronRight),
         onTap: onTakeTour,
       ),
     ListTile(
       leading: const Icon(Ti.sparkles),
       title: Text(context.tr('app.changelog.what_s_new')),
+      subtitle: Text(context.tr('app.settings.whats_new_note')),
       trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -863,6 +873,7 @@ class SettingsScreen extends StatelessWidget {
     ListTile(
       leading: const Icon(Ti.databaseExport),
       title: Text(context.tr('app.backup.backup_and_restore')),
+      subtitle: Text(context.tr('app.settings.backup_note')),
       trailing: const Icon(Ti.chevronRight),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => BackupScreen(harness: harness)),
@@ -886,15 +897,15 @@ class SettingsScreen extends StatelessWidget {
           'app_version': appVersion,
         }),
       ),
-      subtitle: Text(
-        '${context.tr('app.settings.free_software_gpl_3_0_source')}\n${context.tr('app.settings.icons_by_tabler')}',
-      ),
-      isThreeLine: true,
+      subtitle: Text(context.tr('app.settings.licences_note')),
       trailing: const Icon(Ti.chevronRight),
       onTap: () => showLicensePage(
         context: context,
         applicationName: 'Tippani',
         applicationVersion: appVersion,
+        // the licence, where the source is and whose the icons are, said on the page the row opens
+        applicationLegalese:
+            '${context.tr('app.settings.free_software_gpl_3_0_source')}\n${context.tr('app.settings.icons_by_tabler')}',
       ),
     ),
   ];
@@ -911,24 +922,15 @@ class _Group extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SurfaceCard(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [...children]),
+        child: CardRows(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [...children],
+          ),
+        ),
       ),
     );
   }
-}
-
-/// The name of the tab, in line with the section headings and the icons below it.
-class _Title extends StatelessWidget {
-  const _Title(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    // the page's edge, where every other tab's title starts (an app bar's title spacing is 16)
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-    child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
-  );
 }
 
 /// A group's own page: its rows, redrawn when the connection changes. [plain] puts the children on the page as they are

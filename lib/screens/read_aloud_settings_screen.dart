@@ -4,6 +4,8 @@ import '../speech/speaker.dart';
 import '../speech/speech_settings.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/problem_note.dart';
+import 'listen/listen_format.dart' show speedLabel;
 import 'prefs_widgets.dart';
 
 /// Chooses how the app reads aloud: which voice, how fast, how high. The voices are the ones Android's speech
@@ -66,6 +68,15 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
           ? 'en'
           : (languages.isEmpty ? null : languages.first);
     });
+  }
+
+  /// Asks the phone for its voices again, after it would not list them.
+  Future<void> _retry() async {
+    setState(() {
+      _voices = null;
+      _listFailed = false;
+    });
+    await _load();
   }
 
   Future<void> _save(SpeechPrefs next) async {
@@ -136,7 +147,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                 children: [
                   _Heading(
                     context.tr('app.read_aloud_settings.speed'),
-                    _prefs.rate.clamp(0.1, 1.0).toStringAsFixed(1),
+                    _speed(_prefs.rate),
                   ),
                   CardSliders(
                     child: Slider(
@@ -144,7 +155,8 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                       min: 0.1,
                       max: 1.0,
                       divisions: 9,
-                      label: _prefs.rate.toStringAsFixed(1),
+                      label: _speed(_prefs.rate),
+                      semanticFormatterCallback: _speed,
                       onChanged: (v) => _save(_prefs.copyWith(rate: v)),
                     ),
                   ),
@@ -182,6 +194,22 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                       ),
                     ),
                   ),
+                  // why the button is greyed, where the phone has answered and there is nothing to try
+                  if (voices != null && voices.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        prefInset,
+                        8,
+                        prefInset,
+                        0,
+                      ),
+                      child: Text(
+                        context.tr('app.read_aloud_settings.no_voice_to_try'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   if (_problem != null) ...[
                     const SizedBox(height: 8),
                     Padding(
@@ -247,22 +275,24 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                     )
                   else if (voices.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: prefInset,
-                        vertical: 8,
+                      padding: const EdgeInsets.fromLTRB(
+                        prefInset,
+                        4,
+                        prefInset,
+                        8,
                       ),
-                      child: Text(
-                        context.tr(
-                          _listFailed
-                              ? 'app.read_aloud_settings.the_phone_would_not_list_its'
-                              : 'app.read_aloud_settings.the_phone_lists_no_voices',
-                        ),
-                        style: _listFailed
-                            ? TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              )
-                            : null,
-                      ),
+                      child: _listFailed
+                          ? ProblemNote(
+                              message: context.tr(
+                                'app.read_aloud_settings.the_phone_would_not_list_its',
+                              ),
+                              onRetry: _retry,
+                            )
+                          : Text(
+                              context.tr(
+                                'app.read_aloud_settings.the_phone_lists_no_voices',
+                              ),
+                            ),
                     )
                   else ...[
                     DropdownButtonFormField<String>(
@@ -300,6 +330,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
 }
 
 String _key(String locale, String name) => '$locale|$name';
+
+/// The speed as the player writes it. The speech plugin's scale puts normal at 0.5, so it is doubled: 1x.
+String _speed(double rate) => speedLabel(rate.clamp(0.1, 1.0) * 2);
 
 /// A setting's name with its value at the other end of the line, so a slider says where it stands without being moved.
 class _Heading extends StatelessWidget {

@@ -144,7 +144,7 @@ void main() {
       server.upToDate();
       await t.tap(find.text('Check again'));
       await t.pumpAndSettle();
-      expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+      expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
       expect(find.textContaining('or newer'), findsNothing);
     });
 
@@ -168,7 +168,7 @@ void main() {
         server.minAppVersion = fine;
         await askAgain(t);
         expect(
-          find.text('Connected (version 3.22.0).'),
+          find.text('Connected (version 3.22.0)'),
           findsOneWidget,
           reason: '$fine',
         );

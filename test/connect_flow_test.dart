@@ -60,7 +60,7 @@ void main() {
   testWidgets('with no server it offers to connect', (tester) async {
     final c = await controllerAnswering((r) async => caps());
     await start(tester, c);
-    expect(find.text('Not connected to a server yet.'), findsOneWidget);
+    expect(find.text('Not connected to a server yet'), findsOneWidget);
     expect(find.text('Connect to your server'), findsOneWidget);
   });
 

@@ -4,7 +4,7 @@ import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/theme_choice.dart';
-import '../theme/material_surface.dart';
+import 'prefs_widgets.dart';
 
 /// Chooses where the app's colours come from: the phone's own (Material You, which follows the wallpaper), the colours of a
 /// photo, or one of the app's palettes. The change shows at once, and stays on this phone.
@@ -61,32 +61,41 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.theme.title'))),
-      body: UnderTheBar(
-        builder: (context) => ListenableBuilder(
-          listenable: widget.choice,
-          builder: (context, _) {
-            final c = widget.choice;
-            Widget tile({
-              required String id,
-              required String title,
-              required String note,
-              required Widget lead,
-              VoidCallback? onTap,
-            }) => ListTile(
+    return ListenableBuilder(
+      listenable: widget.choice,
+      builder: (context, _) {
+        final c = widget.choice;
+        Widget tile({
+          required String id,
+          required String title,
+          required String note,
+          required Widget lead,
+          VoidCallback? onTap,
+        }) {
+          final chosen = c.source == id;
+          // every row says whether it is the one in force, so a row not chosen does not read as a plain link
+          return Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: chosen,
+            child: ListTile(
               key: ValueKey('theme-$id'),
               leading: lead,
               title: Text(title),
               subtitle: note.isEmpty ? null : Text(note),
-              trailing: c.source == id
-                  ? Icon(Ti.circleCheckFilled, color: scheme.primary)
-                  : null,
+              trailing: Icon(
+                chosen ? Ti.circleCheckFilled : Ti.circle,
+                color: chosen ? scheme.primary : scheme.outline,
+              ),
               onTap: onTap ?? () => c.choose(id),
-            );
-            return ListView(
-              padding: PageHead.under(context),
+            ),
+          );
+        }
+
+        // drawn as every settings page is: groups on cards under the one heading style
+        return PrefPage(
+          title: context.tr('app.theme.title'),
+          children: [
+            PrefGroup(
               children: [
                 tile(
                   id: 'system',
@@ -107,19 +116,22 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                 ),
                 if (_problem != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(
+                      prefInset,
+                      0,
+                      prefInset,
+                      12,
+                    ),
                     child: Text(
                       _problem!,
                       style: TextStyle(color: scheme.error),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                  child: Text(
-                    context.tr('app.theme.palettes'),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
+              ],
+            ),
+            PrefGroup(
+              title: context.tr('app.theme.palettes'),
+              children: [
                 for (final e in ThemeChoice.palettes.entries)
                   tile(
                     id: e.key,
@@ -128,10 +140,10 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                     lead: _swatch(e.value),
                   ),
               ],
-            );
-          },
-        ),
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

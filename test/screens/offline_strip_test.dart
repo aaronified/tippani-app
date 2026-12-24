@@ -128,7 +128,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsNothing);
 
@@ -186,7 +186,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text(_back), findsOneWidget);
-    expect(find.text('Connected (version 3.22.0).'), findsOneWidget);
+    expect(find.text('Connected (version 3.22.0)'), findsOneWidget);
     expect(find.text(_failing), findsNothing);
   });
 }
