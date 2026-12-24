@@ -81,6 +81,28 @@ class Work {
     details: d,
   );
 
+  /// This work as a catalogue is to be asked about it: other words and year to search by, nothing of them saved.
+  Work askingAs({
+    required String title,
+    required String creator,
+    required String isbn,
+    required int? year,
+  }) => Work(
+    id: id,
+    kind: kind,
+    title: title,
+    creator: creator,
+    year: year,
+    yearCirca: yearCirca,
+    language: language,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    serverId: serverId,
+    syncedHash: syncedHash,
+    cover: cover,
+    details: details.copyWith(isbn: isbn),
+  );
+
   Work withCover(String name) => Work(
     id: id,
     kind: kind,

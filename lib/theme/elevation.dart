@@ -120,7 +120,11 @@ class Raised extends StatelessWidget {
     this.lift = Lift.raised,
     this.shape,
     this.borderRadius = BorderRadius.zero,
+    this.flat = false,
   });
+
+  /// No shadow for now, for what cannot be pressed: kept in the tree, so the child is not rebuilt when it can.
+  final bool flat;
 
   final Widget child;
   final Lift lift;
@@ -137,7 +141,7 @@ class Raised extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: outline,
-        shadows: Elevation.boxShadowsOf(context, lift),
+        shadows: flat ? const [] : Elevation.boxShadowsOf(context, lift),
       ),
       child: child,
     );

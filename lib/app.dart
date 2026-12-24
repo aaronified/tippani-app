@@ -305,6 +305,9 @@ class _ShellState extends State<Shell> {
   TourRun? _tour;
   bool _hasAnthologies = false;
 
+  /// The Boards page last shown, so the tour can put the reader back on it.
+  BoardKind? _board;
+
   void _openTabOf(GlobalKey tab) {
     final i = _tabsNow.indexWhere((t) => t.destination.key == tab);
     if (i >= 0 && i != _index) setState(() => _index = i);
@@ -316,13 +319,18 @@ class _ShellState extends State<Shell> {
     final startedOn = _index < _tabsNow.length
         ? _tabsNow[_index].screen.runtimeType
         : null;
+    final boardWas = _board;
     final run = startTour(
       context,
       store: widget.harness.tour,
+      restAbove: [_tourKeys.add, _tourKeys.bar],
       steps: tourSteps(
         context,
         keys: _tourKeys,
         openTabOf: _openTabOf,
+        openBoard: ({required anthologies}) => _boardsGoTo.value = anthologies
+            ? BoardKind.anthologies
+            : BoardKind.library,
         hasAnthologies: _hasAnthologies,
         canSync: widget.controller.paired && widget.harness.auto != null,
       ),
@@ -330,6 +338,9 @@ class _ShellState extends State<Shell> {
     _tour = run;
     run.done.then((_) {
       _tour = null;
+      if (mounted && boardWas != _board) {
+        _boardsGoTo.value = boardWas ?? BoardKind.library;
+      }
       // the stops open the tabs they point at; the reader goes back to where they were
       final back = _tabsNow.indexWhere(
         (t) => t.screen.runtimeType == startedOn,
@@ -483,6 +494,8 @@ class _ShellState extends State<Shell> {
             picker: widget.harness.picker,
             boards: boardKinds,
             goTo: _boardsGoTo,
+            onBoard: (k) => _board = k,
+            nameKey: _tourKeys.boardName,
             searchTo: _searchTo,
             anthologies: widget.harness.anthologies,
             lookup: widget.harness.lookup,
@@ -501,6 +514,7 @@ class _ShellState extends State<Shell> {
         (
           screen: DownloadsTab(kit: widget.harness.listen!),
           destination: NavigationDestination(
+            key: _tourKeys.downloads,
             icon: const Icon(Ti.cloudDownload),
             label: context.tr('app.nav.downloads'),
           ),
@@ -521,7 +535,15 @@ class _ShellState extends State<Shell> {
         screen: SettingsScreen(
           controller: widget.controller,
           harness: widget.harness,
-          onTakeTour: widget.harness.tour == null ? null : _startTour,
+          onTakeTour: widget.harness.tour == null
+              ? null
+              : () {
+                  // asked for from a page over the tabs, which would cover everything the stops point at
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  _startTour();
+                },
+          serverKey: _tourKeys.server,
+          syncKey: _tourKeys.sync,
         ),
         destination: NavigationDestination(
           key: _tourKeys.settings,
@@ -579,6 +601,7 @@ class _ShellState extends State<Shell> {
                 ),
               ),
               child: ClipRRect(
+                key: _tourKeys.bar,
                 borderRadius: BorderRadius.circular(28),
                 child: MaterialSurface(
                   slot: 'shell',

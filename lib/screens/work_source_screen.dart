@@ -4,11 +4,17 @@ import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../theme/material_surface.dart';
+import '../theme/tabler.dart';
 import '../tools/cover_search.dart' show coverSourceName;
 import '../tools/work_edit_service.dart';
+import '../widgets/lookup_form.dart';
+import '../widgets/page_foot.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart' show EmptyState;
 
 /// Lists what the server's catalogues say a work might be, and links the one the reader picks. Pops true once the
-/// server has taken the link.
+/// server has taken the link. Where nothing is found, the words searched by are there to be changed and searched
+/// again; they are only searched by, never saved to the work.
 class WorkSourceScreen extends StatefulWidget {
   const WorkSourceScreen({
     super.key,
@@ -27,9 +33,20 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
   List<SourceCandidate>? _found;
   String? _error;
   bool _linking = false;
+  bool _busy = false;
+
+  /// Set once a search has come back with nothing, and kept: the fields stay while the reader tries other words.
+  bool _form = false;
 
   bool get _isBook =>
       widget.work.kind == WorkKind.book || widget.work.kind == WorkKind.other;
+
+  late final _title = TextEditingController(text: widget.work.title);
+  late final _creator = TextEditingController(text: widget.work.creator);
+  late final _isbn = TextEditingController(text: widget.work.details.isbn);
+  late final _year = TextEditingController(
+    text: widget.work.year?.toString() ?? '',
+  );
 
   @override
   void initState() {
@@ -37,12 +54,46 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
     _search();
   }
 
+  @override
+  void dispose() {
+    _title.dispose();
+    _creator.dispose();
+    _isbn.dispose();
+    _year.dispose();
+    super.dispose();
+  }
+
   Future<void> _search() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _found = null;
+    });
+    final asked = !_form
+        ? widget.work
+        : widget.work.askingAs(
+            title: _title.text.trim(),
+            creator: _isBook ? _creator.text.trim() : widget.work.creator,
+            isbn: _isBook ? _isbn.text.trim() : widget.work.details.isbn,
+            year: _isBook ? widget.work.year : int.tryParse(_year.text.trim()),
+          );
     try {
-      final found = await widget.service.findSources(widget.work);
-      if (mounted) setState(() => _found = found);
+      final found = await widget.service.findSources(asked);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _found = found;
+          _form = _form || found.isEmpty;
+        });
+      }
     } on ServerException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _form = true;
+          _error = e.message;
+        });
+      }
     }
   }
 
@@ -107,28 +158,49 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
     final found = _found;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.work.source_title'))),
+      appBar: ShellAppBar(
+        // a question only where there are answers under it to choose from
+        title: Text(
+          context.tr(
+            found == null || found.isEmpty
+                ? 'app.work.find_it_online'
+                : 'app.work.source_title',
+          ),
+        ),
+      ),
       body: UnderTheBar(
         builder: (context) => ListView(
-          padding: PageHead.under(context),
+          padding: PageHead.under(
+            context,
+            EdgeInsets.only(bottom: PageFoot.of(context)),
+          ),
           children: [
+            if (_form)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: LookupForm(
+                  title: _title,
+                  creator: _isBook ? _creator : null,
+                  isbn: _isBook ? _isbn : null,
+                  year: _isBook ? null : _year,
+                  onSearch: _busy || _linking ? null : _search,
+                ),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+                child: ProblemNote(message: _error!),
               ),
-            if (found == null && _error == null)
+            if (_busy)
               const Padding(
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               ),
             if (found != null && found.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(context.tr('app.work.source_nothing')),
+              EmptyState(
+                icon: Ti.worldSearch,
+                title: context.tr('app.work.source_nothing'),
+                hint: context.tr('app.work.source_nothing_hint'),
               ),
             if (found != null)
               for (final c in found)

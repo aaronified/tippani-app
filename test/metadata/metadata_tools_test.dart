@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/metadata/metadata_service.dart';
 import 'package:tippani/screens/metadata_tools_screen.dart';
@@ -185,6 +186,44 @@ void main() {
         expect(find.text('Walden'), findsWidgets);
       },
     );
+  });
+
+  testWidgets('with nothing ticked the button does not look like a live one', (
+    tester,
+  ) async {
+    final s = FakeMetadata()
+      ..checkResult = [
+        item(
+          diffs: const [
+            FieldDiff(field: 'published_year', stored: 1850, fresh: 1854),
+          ],
+        ),
+      ];
+    await open(tester, s);
+    await tester.tap(find.text('Walden'));
+    await tester.pumpAndSettle();
+
+    // the fill and the words of the button, as they are painted
+    (Color?, Color?) looks(String words) => (
+      tester
+          .widget<Material>(
+            find
+                .descendant(
+                  of: find.byType(FloatingActionButton),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color,
+      tester.renderObject<RenderParagraph>(find.text(words)).text.style?.color,
+    );
+
+    final off = looks('Nothing ticked');
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    final on = looks('Apply 1');
+    expect(off.$1, isNot(on.$1));
+    expect(off.$2, isNot(on.$2));
   });
 
   group('works saved twice', () {

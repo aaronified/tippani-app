@@ -53,7 +53,13 @@ class SettingsScreen extends StatelessWidget {
     required this.controller,
     required this.harness,
     this.onTakeTour,
+    this.serverKey,
+    this.syncKey,
   });
+
+  /// Hung on the "Server" row and on the "Servers and sync" row, for the tour to point at.
+  final Key? serverKey;
+  final Key? syncKey;
 
   final AppController controller;
   final Harness harness;
@@ -140,13 +146,16 @@ class SettingsScreen extends StatelessWidget {
                         page: (c) => _library(c, url),
                       ),
                     if (url != null)
-                      _category(
-                        context,
-                        icon: Ti.cloud,
-                        title: context.tr('app.settings.cat_sync'),
-                        note: context.tr('app.settings.cat_sync_note'),
-                        page: (c) => _serversAndSync(c, url),
-                        plain: true,
+                      KeyedSubtree(
+                        key: syncKey,
+                        child: _category(
+                          context,
+                          icon: Ti.cloud,
+                          title: context.tr('app.settings.cat_sync'),
+                          note: context.tr('app.settings.cat_sync_note'),
+                          page: (c) => _serversAndSync(c, url),
+                          plain: true,
+                        ),
                       ),
                     if (harness.prefs != null)
                       _category(
@@ -237,11 +246,14 @@ class SettingsScreen extends StatelessWidget {
 
   /// The connection, which stays on the first screen: the server, whether it answers, and pairing.
   List<Widget> _connection(BuildContext context, String? url) => [
-    ListenableBuilder(
-      // the reads' own state too: a server that answers "what are you" but refuses every read is not "connected" to
-      // the reader, and the card says so rather than only the mark in a bar
-      listenable: _readsState,
-      builder: (context, _) => _serverRow(context, url),
+    KeyedSubtree(
+      key: serverKey,
+      child: ListenableBuilder(
+        // the reads' own state too: a server that answers "what are you" but refuses every read is not "connected" to
+        // the reader, and the card says so rather than only the mark in a bar
+        listenable: _readsState,
+        builder: (context, _) => _serverRow(context, url),
+      ),
     ),
     // while the card says what failed it carries its own Try again, so the row would say the same thing twice
     if (url != null)

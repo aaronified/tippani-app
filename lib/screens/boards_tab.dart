@@ -58,7 +58,15 @@ class BoardsTab extends StatefulWidget {
     this.auto,
     this.quiz,
     this.controller,
+    this.onBoard,
+    this.nameKey,
   });
+
+  /// Told which board is shown when it changes.
+  final ValueChanged<BoardKind>? onBoard;
+
+  /// Hung on the board's name at the top, for the tour to point at.
+  final Key? nameKey;
 
   final LibraryStore store;
   final BackupPicker picker;
@@ -94,6 +102,7 @@ class _BoardsTabState extends State<BoardsTab> {
   void initState() {
     super.initState();
     widget.goTo.addListener(_goTo);
+    _page.addListener(_told);
     // The tab is built the first time it is opened, which can be by the very button that asked for a board (Home's
     // tiles, its search): the ask is already waiting.
     if (widget.goTo.value != null) _goTo();
@@ -108,6 +117,13 @@ class _BoardsTabState extends State<BoardsTab> {
       s.dispose();
     }
     super.dispose();
+  }
+
+  void _told() {
+    final i = _page.value;
+    if (i >= 0 && i < widget.boards.length) {
+      widget.onBoard?.call(widget.boards[i]);
+    }
   }
 
   void _goTo() {
@@ -249,6 +265,7 @@ class _BoardsTabState extends State<BoardsTab> {
                 child: Center(
                   widthFactor: 1,
                   child: Text(
+                    key: widget.nameKey,
                     context.tr(boards[at].label),
                     style: theme.textTheme.titleLarge,
                     textAlign: TextAlign.center,

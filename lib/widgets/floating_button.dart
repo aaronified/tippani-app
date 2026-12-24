@@ -53,6 +53,16 @@ class FloatingButton extends StatelessWidget {
   Widget build(BuildContext context) =>
       words == null ? _round(context) : _worded(context);
 
+  // A button that cannot be pressed looks it, and lies flat as a disabled filled button does: Material's floating
+  // button has no disabled colours of its own, so one with no press drew exactly like a live one (#339). The fill is
+  // opaque, since the page scrolls under it.
+  Color? _offFill(ColorScheme s) => onPressed != null
+      ? null
+      : Color.alphaBlend(s.onSurface.withValues(alpha: 0.12), s.surface);
+
+  Color? _offInk(ColorScheme s) =>
+      onPressed != null ? null : s.onSurface.withValues(alpha: 0.38);
+
   Widget _round(BuildContext context) {
     final theme = Theme.of(context);
     final fab = theme.floatingActionButtonTheme;
@@ -71,10 +81,11 @@ class FloatingButton extends StatelessWidget {
           child: Center(
             child: SizedBox.square(
               dimension: side,
-              child: const Raised(
+              child: Raised(
                 lift: Lift.floating,
-                shape: CircleBorder(),
-                child: SizedBox.expand(),
+                shape: const CircleBorder(),
+                flat: onPressed == null,
+                child: const SizedBox.expand(),
               ),
             ),
           ),
@@ -89,6 +100,8 @@ class FloatingButton extends StatelessWidget {
             heroTag: heroTag ?? const _SharedTag(),
             tooltip: tooltip,
             onPressed: onPressed,
+            backgroundColor: _offFill(theme.colorScheme),
+            foregroundColor: _offInk(theme.colorScheme),
             shape: shape,
             materialTapTargetSize: MaterialTapTargetSize.padded,
             elevation: 0,
@@ -113,9 +126,12 @@ class FloatingButton extends StatelessWidget {
     return Raised(
       lift: Lift.floating,
       shape: shape,
+      flat: onPressed == null,
       child: FloatingActionButton.extended(
         heroTag: heroTag ?? const _SharedTag(),
         onPressed: onPressed,
+        backgroundColor: _offFill(theme.colorScheme),
+        foregroundColor: _offInk(theme.colorScheme),
         icon: icon,
         label: words!,
         // the shadow is the box shadow above; Material's would be a second one under it
