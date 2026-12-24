@@ -35,9 +35,18 @@ class AbsTab extends StatelessWidget {
 /// The Audiobookshelf rows themselves, with no scrolling of their own, so Settings can show them under its Audiobooks
 /// group.
 class AbsEntries extends StatelessWidget {
-  const AbsEntries({super.key, required this.kit, this.more = const []});
+  const AbsEntries({
+    super.key,
+    required this.kit,
+    this.more = const [],
+    this.onPair,
+  });
 
   final ListenKit kit;
+
+  /// Set while the phone has a server and is not paired with it: nothing of the server's Audiobookshelf can be reached,
+  /// whatever it was last told, so the rows say to pair and offer it.
+  final VoidCallback? onPair;
 
   /// Rows of the page's own that belong with these (Settings' Read aloud). Given any, the rows stand on one card with
   /// them, as every other Settings page draws its rows, rather than half flat on the page and half on a card.
@@ -53,7 +62,8 @@ class AbsEntries extends StatelessWidget {
         final open = ListenScope.of(context)?.openAbsSettings;
         // On a Settings page the connection is the card's first row, drawn as every row that opens a page is, rather
         // than a line of text and a wide button above the card (F-048). Its name is the page it opens (F-050).
-        final settingsRow = carded && kit.abs.available && open != null;
+        final available = kit.abs.available && onPair == null;
+        final settingsRow = carded && available && open != null;
         final rows = <Widget>[
           if (settingsRow)
             ListTile(
@@ -69,7 +79,7 @@ class AbsEntries extends StatelessWidget {
               trailing: const Icon(Ti.chevronRight),
               onTap: () => open(context),
             ),
-          if (kit.abs.available)
+          if (available)
             ListTile(
               contentPadding: pad,
               leading: const Icon(Ti.book2),
@@ -82,7 +92,7 @@ class AbsEntries extends StatelessWidget {
                 ),
               ),
             ),
-          if (kit.abs.available)
+          if (available)
             ListTile(
               contentPadding: pad,
               leading: const Icon(Ti.history),
@@ -156,6 +166,19 @@ class AbsEntries extends StatelessWidget {
   /// or that it is not and where to connect it. Audiobookshelf is set up on the server only (ADR-0059), so there is no
   /// sign-in here.
   List<Widget> _serverRoute(BuildContext context) {
+    if (onPair != null) {
+      return [
+        Text(
+          context.tr('app.listen.pair_for_abs'),
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonal(
+          onPressed: onPair,
+          child: Text(context.tr('app.home.pair_this_phone')),
+        ),
+      ];
+    }
     final open = ListenScope.of(context)?.openAbsSettings;
     final button = open == null
         ? null
@@ -184,7 +207,10 @@ class AbsEntries extends StatelessWidget {
     return [
       Text(
         lacks
-            ? serverNeedsWords(ServerFeature.audiobookshelf)
+            ? serverNeedsWords(
+                ServerFeature.audiobookshelf,
+                kit.abs.gateway.capabilities(),
+              )
             : context.tr('app.listen.connect_via_server'),
         key: const ValueKey('abs-connect-prompt'),
         style: Theme.of(context).textTheme.bodyLarge,

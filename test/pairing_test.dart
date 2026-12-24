@@ -355,6 +355,7 @@ void main() {
           find.widgetWithText(TextField, 'Pairing code'),
           'abcd-2345',
         );
+        await tester.pump();
         await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
         await tester.pumpAndSettle();
         expect(r.controller.paired, isTrue);
@@ -376,6 +377,7 @@ void main() {
           find.widgetWithText(TextField, 'Pairing code'),
           'nope',
         );
+        await tester.pump();
         await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
         await tester.pumpAndSettle();
         expect(s.requests.length, before);
@@ -394,6 +396,7 @@ void main() {
         find.widgetWithText(TextField, 'Pairing code'),
         'ZZZZ2345',
       );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Pair'));
       await tester.pumpAndSettle();
       expect(
@@ -464,9 +467,9 @@ void main() {
         await openSettingsEntry(tester, 'Paired devices');
         await tester.pumpAndSettle();
         expect(find.text('Last used 1 November 2026, 09:00'), findsOneWidget);
-        expect(find.text('Not used yet.'), findsOneWidget);
+        expect(find.text('Not used yet'), findsOneWidget);
         expect(
-          find.text('Paired 1 October 2026. Not used yet.'),
+          find.text('Paired 1 October 2026 · not used yet'),
           findsOneWidget,
         );
         expect(find.textContaining('1970'), findsNothing);

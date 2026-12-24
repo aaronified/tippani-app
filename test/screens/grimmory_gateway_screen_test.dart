@@ -600,7 +600,7 @@ void main() {
       'nothing', (t) async {
     await show(t, features: const {});
     expect(
-      find.text('Update your Tippani server to 3.16 or newer.'),
+      find.text('Update your Tippani server to 3.19 or newer.'),
       findsOneWidget,
     );
     expect(find.byType(TextField), findsNothing);

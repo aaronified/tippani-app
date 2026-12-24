@@ -452,7 +452,7 @@ void main() {
       'nothing', (t) async {
     await show(t, features: const {});
     expect(
-      find.text('Update your Tippani server to 3.12 or newer.'),
+      find.text('Update your Tippani server to 3.19 or newer.'),
       findsOneWidget,
     );
     // the phone has had no sign-in of its own since ADR-0059, so the screen no longer promises one

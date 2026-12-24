@@ -474,7 +474,7 @@ void main() {
     });
 
     testWidgets(
-      'a server too old says to update it to 3.12, the release that brought the models',
+      'a server too old says to update it, to the one release that brings all it lacks',
       (t) async {
         final models = _Models(
           state: SpeechModelState.unavailable,
@@ -485,7 +485,7 @@ void main() {
         expect(
           text(
             'Your Tippani server does not have speech models yet. '
-            'Update it to 3.12 or newer.',
+            'Update it to 3.19 or newer.',
           ),
           findsOneWidget,
         );

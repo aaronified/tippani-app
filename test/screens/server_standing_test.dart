@@ -181,7 +181,7 @@ void main() {
       await open(t, pair: false, world: (s) => s.upToDate());
       expect(
         find.text(
-          'Tippani 3.22.0 answers here. This phone is not paired with it yet.',
+          'Found Tippani 3.22.0. This phone is not paired with it yet.',
         ),
         findsOneWidget,
       );
@@ -203,19 +203,19 @@ void main() {
   });
 
   group('the rows a server lacks', () {
-    testWidgets('each is greyed out and says the one sentence with the version '
-        'that brings it; the card names the newest of them', (t) async {
+    testWidgets('each is greyed out and says the one sentence with the one '
+        'version to update to, the card\'s', (t) async {
       await open(t);
       await openGroup(t, 'Servers and sync');
       await greyed(
         t,
         'Audiobookshelf',
-        'Update your Tippani server to 3.12 or newer.',
+        'Update your Tippani server to 3.19 or newer.',
       );
       await greyed(
         t,
         'Grimmory',
-        'Update your Tippani server to 3.16 or newer.',
+        'Update your Tippani server to 3.19 or newer.',
       );
       await greyed(
         t,
@@ -225,7 +225,7 @@ void main() {
       await greyed(
         t,
         'Speech models',
-        'Update your Tippani server to 3.12 or newer.',
+        'Update your Tippani server to 3.19 or newer.',
       );
 
       // the server is updated: every row opens again
@@ -255,7 +255,7 @@ void main() {
       await greyed(
         t,
         'Translation',
-        'Update your Tippani server to 3.14 or newer.',
+        'Update your Tippani server to 3.19 or newer.',
       );
     });
 
@@ -264,7 +264,7 @@ void main() {
       await open(t);
       await openGroup(t, 'Audiobooks and voice');
       expect(
-        find.text('Update your Tippani server to 3.12 or newer.'),
+        find.text('Update your Tippani server to 3.19 or newer.'),
         findsOneWidget,
       );
       expect(find.text('Audiobookshelf settings'), findsNothing);

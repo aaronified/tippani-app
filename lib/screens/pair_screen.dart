@@ -32,6 +32,9 @@ class _PairScreenState extends State<PairScreen> {
   bool _busy = false;
   String? _problem;
 
+  /// Said under the code field, where the sample form of a code otherwise stands.
+  String? _codeProblem;
+
   @override
   void dispose() {
     _code.dispose();
@@ -42,16 +45,13 @@ class _PairScreenState extends State<PairScreen> {
   Future<void> _pair() async {
     final code = normalisePairingCode(_code.text);
     if (code == null) {
-      setState(
-        () => _problem = context.tr('app.pair.a_pairing_code_is_pairing_code', {
-          'pairing_code_length': pairingCodeLength,
-        }),
-      );
+      setState(() => _codeProblem = _codeForm(context));
       return;
     }
     setState(() {
       _busy = true;
       _problem = null;
+      _codeProblem = null;
     });
     final name = _name.text.trim().isEmpty
         ? context.tr('app.pair.my_android_phone')
@@ -67,6 +67,26 @@ class _PairScreenState extends State<PairScreen> {
       _problem = pairFailureText(result.failure!);
     });
   }
+
+  String _codeForm(BuildContext context) => context.tr(
+    'app.pair.a_pairing_code_is_pairing_code',
+    {'pairing_code_length': pairingCodeLength},
+  );
+
+  /// Disabled until a code is typed, and while the server is being asked.
+  Widget _pairButton(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _code,
+    builder: (context, code, _) => FilledButton(
+      onPressed: _busy || code.text.trim().isEmpty ? null : _pair,
+      child: _busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(context.tr('app.pair.pair')),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -86,8 +106,15 @@ class _PairScreenState extends State<PairScreen> {
               autocorrect: false,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.next,
+              onChanged: (_) {
+                if (_codeProblem != null) setState(() => _codeProblem = null);
+              },
               decoration: InputDecoration(
                 labelText: context.tr('settings.devices.code.info.title'),
+                helperText: context.tr('app.pair.sample_code'),
+                helperMaxLines: 3,
+                errorText: _codeProblem,
+                errorMaxLines: 3,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -101,20 +128,13 @@ class _PairScreenState extends State<PairScreen> {
               onSubmitted: (_) => _pair(),
               decoration: InputDecoration(
                 labelText: context.tr('app.pair.name_for_this_phone'),
+                // the limit holds; a running count of it says nothing to someone naming a phone
+                counterText: '',
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _pair,
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(context.tr('app.pair.pair')),
-            ),
+            _pairButton(context),
             if (_problem != null) ...[
               const SizedBox(height: 16),
               Text(_problem!, style: TextStyle(color: scheme.error)),

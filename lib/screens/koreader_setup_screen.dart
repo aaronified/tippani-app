@@ -13,7 +13,9 @@ import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 import '../api/server_standing.dart';
+import '../api/capabilities.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../widgets/problem_note.dart';
 
 /// Settings > Servers and sync > KOReader: walks a reader through pairing a KOReader e-reader to the server (ADR-0098).
 ///
@@ -21,7 +23,15 @@ import 'connect_screen.dart' show serverNeedsWords;
 /// them. Nothing here waits on a clock (the app wakes on no timer): the reader asks again with "Check again" or by pulling
 /// the page down, and a code is made only when the button is pressed.
 class KoreaderSetupScreen extends StatefulWidget {
-  const KoreaderSetupScreen({super.key, required this.service, this.sync});
+  const KoreaderSetupScreen({
+    super.key,
+    required this.service,
+    this.sync,
+    this.capabilities,
+  });
+
+  /// What the server said it can do, to name the release to update to when it cannot set KOReader up.
+  final Capabilities? capabilities;
 
   final KoreaderService service;
 
@@ -42,6 +52,9 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
   bool _minting = false;
   String? _problem;
 
+  /// Why the first read failed; the page is then the failure, and nothing else.
+  ServerException? _unread;
+
   @override
   void initState() {
     super.initState();
@@ -59,13 +72,14 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
         setState(() {
           _setup = s;
           _problem = null;
+          _unread = null;
           _loading = false;
         });
       }
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
-          _problem = e.message;
+          _unread = e;
           _loading = false;
         });
       }
@@ -102,10 +116,22 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
                 padding: PageHead.under(context, const EdgeInsets.all(16)),
                 children: [
                   const ReaderChoice(),
-                  Text(serverNeedsWords(ServerFeature.koreader)),
+                  Text(
+                    serverNeedsWords(
+                      ServerFeature.koreader,
+                      widget.capabilities,
+                    ),
+                  ),
                   if (widget.sync != null)
                     KoreaderFolderSection(sync: widget.sync!),
                 ],
+              )
+            : !_loading && _setup == null && _unread != null
+            ? ProblemState(
+                title: context.tr('app.koreader.cannot_read'),
+                cause: causeWords(context, _unread!),
+                detail: _unread!.detail,
+                onRetry: _load,
               )
             : RefreshIndicator(
                 edgeOffset: PageHead.bar(context),
@@ -123,22 +149,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
   List<Widget> _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final s = _setup;
-    if (_loading) return const [LinearProgressIndicator()];
-    if (s == null) {
-      return [
-        Text(
-          _problem ?? context.tr('app.koreader.cannot_read'),
-          style: TextStyle(color: scheme.error),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: _load,
-            child: Text(context.tr('app.koreader.refresh')),
-          ),
-        ),
-      ];
-    }
+    if (_loading || s == null) return const [LinearProgressIndicator()];
     final text = Theme.of(context).textTheme;
     return [
       const ReaderChoice(),

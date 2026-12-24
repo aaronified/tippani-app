@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../widgets/problem_note.dart';
 
 /// Settings > Server > Translation (ADR-0068): the admin's switch for the server's on-demand translation engine. Off
 /// until switched on, and it cannot be switched on where no engine is installed.
@@ -22,7 +23,7 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
   bool _loading = true;
   bool _installed = false;
   bool _enabled = false;
-  bool _failed = false;
+  ApiException? _failed;
   bool _saving = false;
 
   @override
@@ -36,14 +37,16 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
       final r = await widget.controller.withClient(ask);
       if (!mounted) return;
       setState(() {
-        _failed = r is! Map;
+        _failed = r is Map
+            ? null
+            : const ApiException(ApiFailure.badResponse, '');
         if (r is Map) {
           _installed = r['installed'] == true;
           _enabled = r['enabled'] == true;
         }
       });
-    } on ApiException {
-      if (mounted) setState(() => _failed = true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _failed = e);
     }
   }
 
@@ -69,34 +72,44 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.translate_admin.title'))),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [
-            if (_loading)
-              const LinearProgressIndicator()
-            else if (tooOld)
-              Text(serverNeedsWords(ServerFeature.translation))
-            else if (_failed)
-              Text(context.tr('app.translate_admin.failed'))
-            else ...[
-              SwitchListTile(
-                key: const ValueKey('translate-switch'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.tr('app.translate_admin.switch')),
-                value: _enabled,
-                onChanged: _installed && !_saving ? _set : null,
+        builder: (context) => !_loading && !tooOld && _failed != null
+            ? ProblemState(
+                title: context.tr('app.translate_admin.failed'),
+                cause: causeWords(context, _failed!),
+                detail: _failed!.detail,
+                onRetry: _load,
+              )
+            : ListView(
+                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                children: [
+                  if (_loading)
+                    const LinearProgressIndicator()
+                  else if (tooOld)
+                    Text(
+                      serverNeedsWords(
+                        ServerFeature.translation,
+                        widget.controller.check?.capabilities,
+                      ),
+                    )
+                  else ...[
+                    SwitchListTile(
+                      key: const ValueKey('translate-switch'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(context.tr('app.translate_admin.switch')),
+                      value: _enabled,
+                      onChanged: _installed && !_saving ? _set : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.tr(
+                        _installed
+                            ? 'app.translate_admin.explain'
+                            : 'app.translate_admin.not_installed',
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr(
-                  _installed
-                      ? 'app.translate_admin.explain'
-                      : 'app.translate_admin.not_installed',
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

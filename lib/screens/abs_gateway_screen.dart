@@ -14,6 +14,7 @@ import '../widgets/dialogs.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import 'pair_screen.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -39,11 +40,14 @@ Future<void> openAbsServerSettings(
   AbsAccount? phone,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (_) => AbsGatewayScreen(
-      call: absGatewayCallFor(controller),
-      capabilities: controller.check?.capabilities,
-      phone: phone,
-    ),
+    // a phone with a server and no pairing cannot read or change the connection: pairing is what it needs first
+    builder: (_) => controller.serverUrl != null && !controller.paired
+        ? PairScreen(controller: controller)
+        : AbsGatewayScreen(
+            call: absGatewayCallFor(controller),
+            capabilities: controller.check?.capabilities,
+            phone: phone,
+          ),
   ),
 );
 
@@ -145,7 +149,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = context.tr('app.abs_gateway.cannot_read');
+        _loadProblem = causeWords(context, e);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -320,31 +324,31 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.abs_gateway.title'))),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [if (!_gateway) ..._tooOld(context) else ..._body(context)],
-        ),
+        builder: (context) => _gateway && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.abs_gateway.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.abs_gateway.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                children: [
+                  if (!_gateway) ..._tooOld(context) else ..._body(context),
+                ],
+              ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.audiobookshelf)),
+    Text(serverNeedsWords(ServerFeature.audiobookshelf, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
     final s = _status;
-    if (_loading) return const [LinearProgressIndicator()];
-    if (_loadProblem != null || s == null) {
-      return [
-        ProblemNote(
-          message: _loadProblem ?? context.tr('app.abs_gateway.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.abs_gateway.try_again'),
-        ),
-      ];
-    }
+    if (_loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.abs_gateway.offline')),

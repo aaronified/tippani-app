@@ -117,6 +117,7 @@ class _TippaniAppState extends State<TippaniApp> {
             darkTheme: dark,
             builder: (context, child) => OfflineScope(
               offline: controller.offline,
+              onRetry: () => retryServer(controller, harness.auto),
               child: PrefsScope(
                 source: harness.prefs,
                 child: L10nScope(

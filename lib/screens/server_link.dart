@@ -1,24 +1,45 @@
 import 'package:flutter/material.dart';
 
 import '../api/offline_cache.dart';
+import '../app_controller.dart';
+import '../sync/auto_sync.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/top_bar.dart';
 
+/// Asks the server again, as far as the reads: the server, the account, and the library's sync, whose requests are the
+/// ones that failed. The one Try again, for the Settings card and the offline note.
+Future<void> retryServer(AppController controller, AutoSync? auto) async {
+  await controller.retry();
+  if (controller.paired) await auto?.syncNow();
+}
+
 /// Hands the phone's kept answers to every screen below it, so the broken-link mark can say whether the phone is
 /// showing a copy without any screen being given the controller (ADR-0032).
 class OfflineScope extends InheritedWidget {
-  const OfflineScope({super.key, required this.offline, required super.child});
+  const OfflineScope({
+    super.key,
+    required this.offline,
+    this.onRetry,
+    required super.child,
+  });
 
   final OfflineCache offline;
+
+  /// What the offline note's Try again does; null draws no button.
+  final Future<void> Function()? onRetry;
 
   static OfflineCache? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<OfflineScope>()?.offline;
 
+  static Future<void> Function()? retryOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OfflineScope>()?.onRetry;
+
   @override
-  bool updateShouldNotify(OfflineScope old) => offline != old.offline;
+  bool updateShouldNotify(OfflineScope old) =>
+      offline != old.offline || (onRetry == null) != (old.onRetry == null);
 }
 
 String _date(DateTime d) => humanDay(d.toLocal());
@@ -156,6 +177,7 @@ class OfflineStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cache = OfflineScope.of(context);
     if (cache == null) return const SizedBox.shrink();
+    final retry = OfflineScope.retryOf(context);
     return ListenableBuilder(
       listenable: Listenable.merge([cache.link, cache.stripHidden]),
       builder: (context, _) {
@@ -164,32 +186,73 @@ class OfflineStrip extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final theme = Theme.of(context);
+        final again = retry == null
+            ? null
+            : TextButton(
+                onPressed: retry,
+                child: Text(context.tr('app.listen.try_again')),
+              );
         final row = Padding(
           key: const ValueKey('offline-strip'),
           padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
-          child: Row(
-            children: [
-              Icon(
-                Ti.unlink,
-                size: IconSizes.dense,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(width: 12),
-              // wraps rather than clips: at a large text size or in Bengali the top grows and the page starts under it
-              Expanded(
-                child: Text(
-                  words,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Try again stands beside the words while they keep room to be read, so the note is no taller than
+              // they are; with large text it goes under them
+              var below = false;
+              if (again != null) {
+                final scaler = MediaQuery.textScalerOf(context);
+                final label = TextPainter(
+                  text: TextSpan(
+                    text: context.tr('app.listen.try_again'),
+                    style: theme.textTheme.labelLarge,
                   ),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
+                  maxLines: 1,
+                )..layout();
+                // the glyph and its gap, the button's own padding, and the cross
+                below =
+                    box.maxWidth - 32 - label.width - 24 - 48 <
+                    scaler.scale(180);
+                label.dispose();
+              }
+              // wraps rather than clips: at a large text size or in Bengali the top grows and the page starts under it
+              final said = Text(
+                words,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
                 ),
-              ),
-              IconButton(
-                tooltip: context.tr('app.offline.strip_hide'),
-                icon: const Icon(Ti.x),
-                onPressed: cache.hideStrip,
-              ),
-            ],
+              );
+              return Row(
+                children: [
+                  Icon(
+                    Ti.unlink,
+                    size: IconSizes.dense,
+                    color: theme.colorScheme.error,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: below
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [said, again!],
+                            ),
+                          )
+                        : said,
+                  ),
+                  if (again != null && !below) again,
+                  IconButton(
+                    tooltip: context.tr('app.offline.strip_hide'),
+                    icon: const Icon(Ti.x),
+                    onPressed: cache.hideStrip,
+                  ),
+                ],
+              );
+            },
           ),
         );
         return alone ? TopBarUnit(children: [row]) : row;

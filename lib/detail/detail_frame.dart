@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../l10n/l10n.dart';
+import '../screens/server_link.dart' show OfflineStrip;
 import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart' show EdgeMask, VerticalEdgeFade;
@@ -276,6 +277,8 @@ class _DetailFrameState extends State<DetailFrame> {
                   ],
                 ),
               ),
+            // a popup covers the page's offline note, so it says it itself (ADR-0138)
+            const OfflineStrip(),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
