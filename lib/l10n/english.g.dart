@@ -1814,6 +1814,7 @@ const Map<String, String> englishTokens = {
   'app.pair.name_for_this_phone': 'Name for this phone',
   'app.pair.on_a_computer_open_tippani_go': 'In Tippani on a computer: Settings, Devices, Pair a device. Type the code.',
   'app.pair.pair': 'Pair',
+  'app.pair.sample_code': 'Like 7K2M9QXD',
   'app.pair.that_code_did_not_work_codes': 'That code did not work. Codes last five minutes and work once.',
   'app.pair.the_server_answered_in_a_way': 'The server answered in a way this app does not understand. Update both.',
   'app.pair.too_many_tries_wait_a_minute': 'Too many tries. Wait a minute, then try again.',

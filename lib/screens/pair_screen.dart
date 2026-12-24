@@ -111,7 +111,7 @@ class _PairScreenState extends State<PairScreen> {
               },
               decoration: InputDecoration(
                 labelText: context.tr('settings.devices.code.info.title'),
-                helperText: _codeForm(context),
+                helperText: context.tr('app.pair.sample_code'),
                 helperMaxLines: 3,
                 errorText: _codeProblem,
                 errorMaxLines: 3,

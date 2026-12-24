@@ -875,6 +875,7 @@ app.pair.my_android_phone = আমার অ্যান্ড্রয়েড
 app.pair.name_for_this_phone = এই ফোনের নাম
 app.pair.on_a_computer_open_tippani_go = কম্পিউটারে টিপ্পনীতে: সেটিংস, ডিভাইস, ডিভাইস যুক্ত করুন। কোডটা লিখুন।
 app.pair.pair = যুক্ত করুন
+app.pair.sample_code = যেমন 7K2M9QXD
 app.pair.that_code_did_not_work_codes = কোডটা কাজ করেনি। কোড পাঁচ মিনিট চলে, একবারই।
 app.pair.the_server_answered_in_a_way = সার্ভার এমনভাবে উত্তর দিল যা অ্যাপ বোঝে না। দুটোই নতুন করুন।
 app.pair.too_many_tries_wait_a_minute = অনেকবার চেষ্টা হয়েছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।

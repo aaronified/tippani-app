@@ -399,10 +399,7 @@ void main() {
         await tab(t, 'Settings');
         await press(t, find.text('Pair this phone'));
 
-        expect(
-          find.text('A code is 8 letters and numbers, like 7K2M9QXD.'),
-          findsOneWidget,
-        );
+        expect(find.text('Like 7K2M9QXD'), findsOneWidget);
         expect(find.textContaining('/64'), findsNothing);
         final pair = find.bySemanticsLabel('Pair');
         expect(
@@ -435,10 +432,10 @@ void main() {
       await open(t);
       await tab(t, 'Settings');
       await press(t, find.text('Pair this phone'));
-      // the same sentence stands under the field as the sample; refused, it is also what a screen reader says of the
-      // field itself
+      // the refusal takes the sample's place under the field, and is what a screen reader says of the field
       const said = 'A code is 8 letters and numbers, like 7K2M9QXD.';
       final field = find.widgetWithText(TextField, 'Pairing code');
+      expect(find.text(said), findsNothing);
       expect(t.getSemantics(field), isSemantics(isTextField: true, hint: ''));
 
       await t.enterText(find.widgetWithText(TextField, 'Pairing code'), 'nope');
@@ -446,6 +443,8 @@ void main() {
       final asked = server.requests.length;
       await press(t, find.text('Pair'));
       expect(server.requests.length, asked);
+      expect(find.text(said), findsOneWidget);
+      expect(find.text('Like 7K2M9QXD'), findsNothing);
       expect(t.getSemantics(field), isSemantics(hint: said));
       handle.dispose();
     });
