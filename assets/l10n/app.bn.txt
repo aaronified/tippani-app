@@ -1515,7 +1515,6 @@ app.voice.language_you_will_speak = আপনি যে ভাষায় ব�
 app.voice.listening = শুনছি…
 app.voice.say_a_quote = উক্তি বলুন
 app.voice.start_speaking = বলতে শুরু করুন
-app.voice.the_words_as_heard = শোনা শব্দগুলো
 app.voice.this_phone_could_not_listen_allow = এই ফোন শুনতে পারেনি। টিপ্পনীর জন্য মাইক্রোফোনের অনুমতি দিন, আর একটা কথন-সেবা ইনস্টল আছে কি না দেখুন।
 app.voice.tippani_keeps_no_recording_your_phone = টিপ্পনী কোনও রেকর্ডিং রাখে না। শোনার কাজ আপনার ফোনের স্পিচ সেবা করে, আর কিছু ফোনে সেই সেবা অডিও Google-কে পাঠায়।
 app.voice.lang_en_in = ইংরেজি (ভারত)

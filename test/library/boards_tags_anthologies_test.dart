@@ -74,6 +74,7 @@ void main() {
           find.widgetWithText(TextField, 'The words'),
           'Salt last.',
         );
+        await t.pump();
         await t.tap(find.text('Save'));
         await t.pumpAndSettle();
 

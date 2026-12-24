@@ -2725,7 +2725,6 @@ const Map<String, String> englishTokens = {
   'app.voice.listening': 'Listening…',
   'app.voice.say_a_quote': 'Speak a quote',
   'app.voice.start_speaking': 'Start speaking',
-  'app.voice.the_words_as_heard': 'The words, as heard',
   'app.voice.this_phone_could_not_listen_allow': 'This phone could not listen. Allow the microphone for Tippani, and check a speech service is installed.',
   'app.voice.tippani_keeps_no_recording_your_phone': 'Tippani keeps no recording. Your phone’s speech service does the listening, and on some phones that service sends the audio to Google.',
   'app.work.add_a_quote': 'Add a quote',

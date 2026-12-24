@@ -116,6 +116,8 @@ Future<void> addQuote(
   await tester.enterText(field('The words'), words);
   if (speaker != null) await tester.enterText(field('Speaker'), speaker);
   if (tags != null) await tester.enterText(field('Tags'), tags);
+  // Save lights on the frame after the typing
+  await tester.pump();
   await tapText(tester, 'Save');
 }
 
@@ -203,15 +205,18 @@ void main() {
       expect((await lib.quotes()).single.tags, ['life', 'nature']);
     });
 
-    testWidgets(
-      'a quote with no words is refused with a sentence, and nothing is saved',
-      (tester) async {
-        await open(tester);
-        await addQuote(tester, '   ');
-        expect(find.text('A quote needs its words.'), findsOneWidget);
-        expect(await lib.quotes(), isEmpty);
-      },
-    );
+    testWidgets('a quote with no words cannot be saved', (tester) async {
+      await open(tester);
+      await addQuote(tester, '   ');
+      // still on the form, with Save off
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      expect(await lib.quotes(), isEmpty);
+    });
 
     testWidgets('a quote can be given to a work made on the spot', (
       tester,
@@ -478,6 +483,7 @@ void main() {
       expect(find.text('No quotes saved'), findsOneWidget);
       await tapText(tester, 'Add a quote');
       await tester.enterText(field('The words'), 'Simplify.');
+      await tester.pump();
       await tapText(tester, 'Save');
       expect(find.text('Simplify.'), findsOneWidget);
       expect((await lib.quotes()).single.workId, isNotNull);

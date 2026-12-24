@@ -370,6 +370,10 @@ style are drawn as one small `TagMark` (`lib/widgets/tag_mark.dart`). Every popu
 **Chips that wrap go in `ChipWrap`** (`lib/widgets/chip_wrap.dart`), which keeps the rows as far apart as the chips in a row. A pill the app
 draws itself goes in it as a `BarePill`, so it gets the air a Material chip already has; without that the rows overlap.
 
+**A text box of several lines that can scroll goes in `FieldEdgeFade`** (`lib/widgets/field_edge_fade.dart`), which fades the words at the
+end that holds more. **One choice of a few is a `FittingSegments`** (`lib/widgets/fitting_segments.dart`): one joined button at any size.
+A language is shown in a form by its name (`languageName`) and stored through `languageStored` (`lib/text/language_names.dart`).
+
 **A details card folds its empty rows with `EmptyFold`** (`lib/detail/empty_fold.dart`), on a work's, a person's and a character's page alike
 (ADR-0131).
 

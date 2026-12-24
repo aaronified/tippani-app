@@ -7,6 +7,7 @@ import '../library/series_put.dart';
 import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
+import '../text/language_names.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
@@ -70,7 +71,13 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   late final _year = TextEditingController(
     text: widget.work?.year?.toString() ?? '',
   );
-  late final _language = TextEditingController(text: widget.work?.language);
+
+  /// The language by its name, as the work's page says it; [languageStored] turns it back into what is kept.
+  late final _language = TextEditingController(
+    text: languageName(widget.work?.language ?? ''),
+  );
+  String get _languageKept =>
+      languageStored(_language.text, was: widget.work?.language ?? '');
   late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
   late final _typed = Listenable.merge([_title, _creator, _year, _language]);
@@ -84,7 +91,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     return title != w.title.trim() ||
         _creator.text.trim() != w.creator.trim() ||
         _year.text.trim() != (w.year?.toString() ?? '') ||
-        _language.text.trim() != w.language.trim() ||
+        _languageKept != w.language.trim() ||
         _kind != w.kind ||
         _circa != w.yearCirca;
   }
@@ -186,7 +193,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       creator: _creator.text,
       year: year,
       yearCirca: year != null && _circa,
-      language: _language.text,
+      language: _languageKept,
     );
     try {
       final saved = widget.work == null
@@ -332,7 +339,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               helperText: context.tr(
                 'app.work_form.what_it_is_written_or_spoken',
               ),
-              options: () => languageOptions(_all),
+              options: () => languageNameOptions(_all),
             ),
           ],
         ),

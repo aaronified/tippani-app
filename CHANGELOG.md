@@ -10,6 +10,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Fixed
 
 - Editing in place looks right: a detail being changed has one line under it, not a box, and its words stay at the end of their row.
+- Forms name the language: "Bengali" where the work and quote forms showed "bn", and a name you pick or type is kept as its code.
+- Save waits for something to save: on the quote form it stays off until a new quote has words, and until a changed one differs.
+- The kind of a work is one switch: on small phones and with large text it closes up, or scrolls, instead of breaking into loose chips.
+- Colours have a heading: the chips on the quote form are labelled "Colour".
+- Long colour names are whole: in the quote form's chips their second line is no longer cut off on a small phone.
+- The date says what to type: a standalone quote's date shows the shape it takes, then reads it back, as "November 1913".
+- Long text shows there is more: the words, translation and note boxes fade where they scroll.
+- Speaking a quote is clearer: the box is "The words", the correction hint and "Use this text" come once there are words, and an error looks like other errors.
 - Dialogs end the same way: Year and Series name have Cancel and Save like the rest, a lone OK is a button, and every dialog is one width with a title larger than its words.
 - One change is confirmed once: the author is typed in its own row, and the Year dialog's Save stores the year.
 - No pencil where nothing can change: details kept on your server are shown without one, the card says why once, and the status sheet says why instead of showing greyed choices.
