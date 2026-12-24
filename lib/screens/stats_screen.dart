@@ -21,6 +21,7 @@ import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
+import '../widgets/message_bar.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
@@ -168,161 +169,166 @@ class _StatsScreenState extends State<StatsScreen> {
     );
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.settings.statistics'))),
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _load,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : s == null
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      children: [
-                        // Two to a row, each row as tall as its text needs: a ratio of the width made a 147 dp wide
-                        // card 70 tall, 4.8 dp too short for its number and label.
-                        _Tiles(
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: _problem != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            // every quote of every kind, not only the ones on the Quotes tab
-                            big(
-                              context.tr('account.widget.field.quotes'),
-                              s.quotes,
-                            ),
-                            big(
-                              context.tr('stats.overview.favourites.label'),
-                              s.favourites,
-                            ),
-                            big(
-                              context.tr('library.group.none.label'),
-                              s.books,
-                            ),
-                            big(
-                              context.tr('stats.breakdown.films.label'),
-                              s.films,
-                            ),
-                            big(
-                              context.tr('stats.breakdown.shows.label'),
-                              s.shows,
-                            ),
-                            if (s.games > 0)
-                              big(
-                                context.tr('movies.filters.media.game.label'),
-                                s.games,
-                              ),
-                            big(context.tr('common.field.tags.label'), s.tags),
-                            big(
-                              context.tr('nav.tab.anthologies.label'),
-                              s.anthologies,
+                            Text(_problem!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _load,
+                              child: Text(context.tr('common.source.retry')),
                             ),
                           ],
                         ),
-                        if (s.saves.any((d) => d.count > 0) ||
-                            s.quiz.any((d) => d.count > 0) ||
-                            s.practice.any((d) => d.count > 0)) ...[
+                      ),
+                    )
+                  : s == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                        children: [
+                          // Two to a row, each row as tall as its text needs: a ratio of the width made a 147 dp wide
+                          // card 70 tall, 4.8 dp too short for its number and label.
+                          _Tiles(
+                            children: [
+                              // every quote of every kind, not only the ones on the Quotes tab
+                              big(
+                                context.tr('account.widget.field.quotes'),
+                                s.quotes,
+                              ),
+                              big(
+                                context.tr('stats.overview.favourites.label'),
+                                s.favourites,
+                              ),
+                              big(
+                                context.tr('library.group.none.label'),
+                                s.books,
+                              ),
+                              big(
+                                context.tr('stats.breakdown.films.label'),
+                                s.films,
+                              ),
+                              big(
+                                context.tr('stats.breakdown.shows.label'),
+                                s.shows,
+                              ),
+                              if (s.games > 0)
+                                big(
+                                  context.tr('movies.filters.media.game.label'),
+                                  s.games,
+                                ),
+                              big(
+                                context.tr('common.field.tags.label'),
+                                s.tags,
+                              ),
+                              big(
+                                context.tr('nav.tab.anthologies.label'),
+                                s.anthologies,
+                              ),
+                            ],
+                          ),
+                          if (s.saves.any((d) => d.count > 0) ||
+                              s.quiz.any((d) => d.count > 0) ||
+                              s.practice.any((d) => d.count > 0)) ...[
+                            const SizedBox(height: 16),
+                            _Activity(stats: s),
+                          ],
+                          if (s.recall.total > 0) ...[
+                            const SizedBox(height: 16),
+                            _Memory(recall: s.recall),
+                          ],
                           const SizedBox(height: 16),
-                          _Activity(stats: s),
-                        ],
-                        if (s.recall.total > 0) ...[
-                          const SizedBox(height: 16),
-                          _Memory(recall: s.recall),
-                        ],
-                        const SizedBox(height: 16),
-                        _Superlatives(
-                          stats: s,
-                          onOpen: _canOpen
-                              ? (n) => _openQuery(n, query: n)
-                              : null,
-                        ),
-                        if (s.timeline.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          _Timeline(years: s.timeline),
-                        ],
-                        if (s.breakdown.values.any(
-                          (b) => b.top.isNotEmpty,
-                        )) ...[
-                          const SizedBox(height: 16),
-                          _BreakdownCard(
-                            breakdown: s.breakdown,
+                          _Superlatives(
+                            stats: s,
                             onOpen: _canOpen
                                 ? (n) => _openQuery(n, query: n)
                                 : null,
                           ),
-                        ],
-                        if (s.colours.values.any((n) => n > 0)) ...[
-                          const SizedBox(height: 16),
-                          _Colours(colours: s.colours),
-                        ],
-                        if (s.firstSaved.isNotEmpty ||
-                            s.busiestMonth.isNotEmpty ||
-                            s.mostQuoted.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          SurfaceCard(
-                            child: Column(
-                              children: [
-                                if (s.firstSaved.isNotEmpty)
-                                  row(
-                                    context.tr('app.stats.first_saved'),
-                                    humanPartialDate(s.firstSaved),
-                                  ),
-                                if (s.busiestMonth.isNotEmpty)
-                                  row(
-                                    context.tr(
-                                      'stats.super.busiest-month.label',
-                                    ),
-                                    '${humanPartialDate(s.busiestMonth)} (${countText(s.busiestMonthCount)})',
-                                  ),
-                                if (s.mostQuoted.isNotEmpty)
-                                  row(
-                                    context.tr('app.stats.most_quoted_work'),
-                                    '${s.mostQuoted} (${countText(s.mostQuotedCount)})',
-                                  ),
-                              ],
+                          if (s.timeline.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            _Timeline(years: s.timeline),
+                          ],
+                          if (s.breakdown.values.any(
+                            (b) => b.top.isNotEmpty,
+                          )) ...[
+                            const SizedBox(height: 16),
+                            _BreakdownCard(
+                              breakdown: s.breakdown,
+                              onOpen: _canOpen
+                                  ? (n) => _openQuery(n, query: n)
+                                  : null,
                             ),
-                          ),
-                        ],
-                        if (s.topTags.isNotEmpty) ...[
-                          _Head(context.tr('stats.top-tags.title')),
-                          SurfaceCard(
-                            child: Column(
-                              children: [
-                                for (final t in s.topTags)
-                                  InkWell(
-                                    onTap: _canOpen
-                                        ? () => _openQuery(
-                                            '#${t.name}',
-                                            tag: t.name,
-                                          )
-                                        : null,
-                                    child: row(
-                                      '#${t.name}',
-                                      countText(t.count),
+                          ],
+                          if (s.colours.values.any((n) => n > 0)) ...[
+                            const SizedBox(height: 16),
+                            _Colours(colours: s.colours),
+                          ],
+                          if (s.firstSaved.isNotEmpty ||
+                              s.busiestMonth.isNotEmpty ||
+                              s.mostQuoted.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            SurfaceCard(
+                              child: Column(
+                                children: [
+                                  if (s.firstSaved.isNotEmpty)
+                                    row(
+                                      context.tr('app.stats.first_saved'),
+                                      humanPartialDate(s.firstSaved),
                                     ),
-                                  ),
-                              ],
+                                  if (s.busiestMonth.isNotEmpty)
+                                    row(
+                                      context.tr(
+                                        'stats.super.busiest-month.label',
+                                      ),
+                                      '${humanPartialDate(s.busiestMonth)} (${countText(s.busiestMonthCount)})',
+                                    ),
+                                  if (s.mostQuoted.isNotEmpty)
+                                    row(
+                                      context.tr('app.stats.most_quoted_work'),
+                                      '${s.mostQuoted} (${countText(s.mostQuotedCount)})',
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
+                          if (s.topTags.isNotEmpty) ...[
+                            _Head(context.tr('stats.top-tags.title')),
+                            SurfaceCard(
+                              child: Column(
+                                children: [
+                                  for (final t in s.topTags)
+                                    InkWell(
+                                      onTap: _canOpen
+                                          ? () => _openQuery(
+                                              '#${t.name}',
+                                              tag: t.name,
+                                            )
+                                          : null,
+                                      child: row(
+                                        '#${t.name}',
+                                        countText(t.count),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

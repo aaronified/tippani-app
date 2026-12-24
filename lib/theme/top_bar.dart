@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import 'elevation.dart';
 import 'material_surface.dart';
 
@@ -86,7 +87,7 @@ class UnderTheBar extends StatelessWidget {
       child: MediaQuery.removePadding(
         context: context,
         removeTop: true,
-        child: Builder(builder: builder),
+        child: AboveTheMessage(child: Builder(builder: builder)),
       ),
     );
     if (padded) {

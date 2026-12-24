@@ -358,9 +358,9 @@ class _ServerLinkToastState extends State<ServerLinkToast>
             builder: (context) {
               final words = serverLinkWords(context, widget.offline);
               if (words == null) {
-                // The link was whole again by the time this came up (it waited behind an Undo, say, which stays until
-                // it is dismissed). The framework cannot withdraw a snack bar that is still queued, so it is taken
-                // off the moment it is drawn and says nothing.
+                // The link was whole again by the time this came up (it waited behind an Undo, say, which stands for ten
+                // seconds, and under a screen reader until it is answered). The framework cannot withdraw a snack bar
+                // that is still queued, so it is taken off the moment it is drawn and says nothing.
                 WidgetsBinding.instance.addPostFrameCallback(
                   (_) => widget.messenger.currentState?.removeCurrentSnackBar(),
                 );

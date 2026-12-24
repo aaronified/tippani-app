@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../api/server_call.dart';
 import '../checks/checks_service.dart';
 import '../imports/import_picker.dart';
@@ -174,7 +175,9 @@ class _ChecksScreenState extends State<ChecksScreen> {
               ? FadingTabs([for (final t in tabs) t.$1])
               : null,
         ),
-        body: TabBarView(children: [for (final t in tabs) t.$2]),
+        body: AboveTheMessage(
+          child: TabBarView(children: [for (final t in tabs) t.$2]),
+        ),
       ),
     );
   }

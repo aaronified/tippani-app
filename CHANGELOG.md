@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Messages stand above the mini player: play and the jumps stay in reach, and the last row and the add button clear them.
+- A message with Undo goes by itself: after ten seconds, or with a screen reader on, only when you answer or swipe it.
 - Synced bookmarks can be added: once its words are written, a bookmark on Audiobookshelf offers Add to annotations.
 - A bookmark with no words opens: type them from Bookmarks or a work's page, even while it records or with no clip.
 - Cleared bookmark words can be made again: the phone hears the clip once more, also for bookmarks left empty before.

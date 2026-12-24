@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../theme/danger.dart';
 
 import '../account/preferences.dart';
@@ -167,123 +168,129 @@ class _BinScreenState extends State<BinScreen> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          // How long the bin keeps things is asked where the reader meets the bin, not filed under Sections (F-050).
-          // The account keeps it, so it is offered only where the account's preferences are.
-          if (PrefsScope.sourceOf(context) != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: PrefGroup(
-                children: [
-                  ChoiceTile<int>(
-                    title: context.tr('app.prefs.keep_deleted_things_for'),
-                    icon: Ti.clock,
-                    value: PrefsScope.of(context).trashDays,
-                    choices: [
-                      for (final d in const [7, 30, 90])
-                        Choice(
-                          d,
-                          context.tr('common.slider.days.format.other', {
-                            'n': d,
-                          }),
-                        ),
-                      Choice(-1, context.tr('app.prefs.for_ever')),
-                    ],
-                    onChanged: (v) async {
-                      await savePrefs(context, {'trashDays': v});
-                      // the line under it says how long, in the server's words
-                      if (mounted) await _load(live: true);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: _problem != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _load,
-                            child: Text(context.tr('common.source.retry')),
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            // How long the bin keeps things is asked where the reader meets the bin, not filed under Sections (F-050).
+            // The account keeps it, so it is offered only where the account's preferences are.
+            if (PrefsScope.sourceOf(context) != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: PrefGroup(
+                  children: [
+                    ChoiceTile<int>(
+                      title: context.tr('app.prefs.keep_deleted_things_for'),
+                      icon: Ti.clock,
+                      value: PrefsScope.of(context).trashDays,
+                      choices: [
+                        for (final d in const [7, 30, 90])
+                          Choice(
+                            d,
+                            context.tr('common.slider.days.format.other', {
+                              'n': d,
+                            }),
                           ),
-                        ],
-                      ),
+                        Choice(-1, context.tr('app.prefs.for_ever')),
+                      ],
+                      onChanged: (v) async {
+                        await savePrefs(context, {'trashDays': v});
+                        // the line under it says how long, in the server's words
+                        if (mounted) await _load(live: true);
+                      },
                     ),
-                  )
-                : bin == null
-                ? const Center(child: CircularProgressIndicator())
-                : bin.entries.isEmpty
-                ? Center(child: Text(context.tr('app.tools.the_bin_is_empty')))
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    children: [
-                      // the choice above says how long, so the sentence is only for a bin with no choice to show
-                      if (PrefsScope.sourceOf(context) == null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                          child: Text(
-                            context.tr(
-                              'app.tools.things_you_delete_are_kept_here',
-                              {'kept_days': bin.keptDays},
+                  ],
+                ),
+              ),
+            Expanded(
+              child: _problem != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_problem!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _load,
+                              child: Text(context.tr('common.source.retry')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : bin == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : bin.entries.isEmpty
+                  ? Center(
+                      child: Text(context.tr('app.tools.the_bin_is_empty')),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      children: [
+                        // the choice above says how long, so the sentence is only for a bin with no choice to show
+                        if (PrefsScope.sourceOf(context) == null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                            child: Text(
+                              context.tr(
+                                'app.tools.things_you_delete_are_kept_here',
+                                {'kept_days': bin.keptDays},
+                              ),
                             ),
                           ),
-                        ),
-                      for (final e in bin.entries)
-                        RowCard(
-                          buttonAtEnd: true,
-                          child: ListTile(
-                            title: LibraryText(
-                              e.label.isEmpty ? _kindWords(e.kind) : e.label,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: _about(e),
-                            // restoring is what a reader comes here for, so it is one press; deleting for good is
-                            // behind the row's menu, not beside it (A-098)
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: context.tr(
-                                    'common.action.restore.label',
+                        for (final e in bin.entries)
+                          RowCard(
+                            buttonAtEnd: true,
+                            child: ListTile(
+                              title: LibraryText(
+                                e.label.isEmpty ? _kindWords(e.kind) : e.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: _about(e),
+                              // restoring is what a reader comes here for, so it is one press; deleting for good is
+                              // behind the row's menu, not beside it (A-098)
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: context.tr(
+                                      'common.action.restore.label',
+                                    ),
+                                    icon: const Icon(Ti.restore),
+                                    onPressed: () =>
+                                        _act(() => widget.tools.restore(e.id)),
                                   ),
-                                  icon: const Icon(Ti.restore),
-                                  onPressed: () =>
-                                      _act(() => widget.tools.restore(e.id)),
-                                ),
-                                PopupMenuButton<String>(
-                                  icon: const Icon(Ti.dotsVertical),
-                                  tooltip: context.tr(
-                                    'settings.appearance.contrast.more.label',
-                                  ),
-                                  onSelected: (_) => _deleteForGood(e.id),
-                                  itemBuilder: (_) => [
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text(
-                                        context.tr('app.tools.delete_for_good'),
-                                        style: TextStyle(
-                                          color: dangerColor(context),
+                                  PopupMenuButton<String>(
+                                    icon: const Icon(Ti.dotsVertical),
+                                    tooltip: context.tr(
+                                      'settings.appearance.contrast.more.label',
+                                    ),
+                                    onSelected: (_) => _deleteForGood(e.id),
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text(
+                                          context.tr(
+                                            'app.tools.delete_for_good',
+                                          ),
+                                          style: TextStyle(
+                                            color: dangerColor(context),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

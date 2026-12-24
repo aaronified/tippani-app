@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/message_bar.dart';
 import '../api/api_client.dart';
 import '../app_controller.dart';
 import 'log_screen.dart' show ShareText, shareThroughSheet;
@@ -164,160 +165,172 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              context.tr('app.server_log.the_server_s_own_log_not'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          // the app's search pill, 16 in as everything above and below it is
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: BarSearch(
-              controller: _query,
-              hintText: context.tr('app.server_log.search_the_log'),
-              onSubmitted: (v) => _apply(_filter.copyWith(query: v)),
-              leading: IconButton(
-                tooltip: context.tr('common.help.topbar.search.term'),
-                icon: const Icon(Ti.search),
-                onPressed: () => _apply(_filter.copyWith(query: _query.text)),
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                context.tr('app.server_log.the_server_s_own_log_not'),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          ),
-          EdgeFade(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  for (final (label, span) in _windows)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(label),
-                        selected: _filter.since == span,
-                        onSelected: (_) =>
-                            _apply(_filter.copyWith(since: span)),
+            // the app's search pill, 16 in as everything above and below it is
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: BarSearch(
+                controller: _query,
+                hintText: context.tr('app.server_log.search_the_log'),
+                onSubmitted: (v) => _apply(_filter.copyWith(query: v)),
+                leading: IconButton(
+                  tooltip: context.tr('common.help.topbar.search.term'),
+                  icon: const Icon(Ti.search),
+                  onPressed: () => _apply(_filter.copyWith(query: _query.text)),
+                ),
+              ),
+            ),
+            EdgeFade(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Row(
+                  children: [
+                    for (final (label, span) in _windows)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(label),
+                          selected: _filter.since == span,
+                          onSelected: (_) =>
+                              _apply(_filter.copyWith(since: span)),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          EdgeFade(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  for (final level in serverLogLevels)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: Text(_levelName(level)),
-                        selected: _filter.levels.contains(level),
-                        onSelected: (on) {
-                          final next = {..._filter.levels};
-                          on ? next.add(level) : next.remove(level);
-                          // an empty set would ask for "every level" on the server, which is not what an
-                          // all-clear row of chips says, so the last one stays on
-                          if (next.isNotEmpty) {
-                            _apply(_filter.copyWith(levels: next));
+            EdgeFade(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    for (final level in serverLogLevels)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          label: Text(_levelName(level)),
+                          selected: _filter.levels.contains(level),
+                          onSelected: (on) {
+                            final next = {..._filter.levels};
+                            on ? next.add(level) : next.remove(level);
+                            // an empty set would ask for "every level" on the server, which is not what an
+                            // all-clear row of chips says, so the last one stays on
+                            if (next.isNotEmpty) {
+                              _apply(_filter.copyWith(levels: next));
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 8),
+            if (_problem != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_problem!, style: TextStyle(color: scheme.error)),
+              ),
+            Expanded(
+              child: _lines.isEmpty && !_loading && _problem == null
+                  ? Center(child: Text(context.tr('settings.logs.empty')))
+                  // one selection over the list, so several lines can be picked out together
+                  : SelectionArea(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        itemCount: _lines.length + 1,
+                        itemBuilder: (context, i) {
+                          if (i == _lines.length) {
+                            if (_loading) {
+                              return const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: LinearProgressIndicator(),
+                              );
+                            }
+                            if (!_more) return const SizedBox.shrink();
+                            return TextButton(
+                              onPressed: () => _load(reset: false),
+                              child: Text(
+                                context.tr('app.server_log.load_older_lines'),
+                              ),
+                            );
                           }
+                          final l = _lines[i];
+                          final at = l.time.toLocal();
+                          final newDay =
+                              i == 0 ||
+                              !DateUtils.isSameDay(
+                                at,
+                                _lines[i - 1].time.toLocal(),
+                              );
+                          // a warning in a band of its own: the theme's warning colour as words alone is faint
+                          final warning = l.level == 'warn';
+                          final Widget line = Text(
+                            '${_clock(at)} ${l.level}${l.code.isEmpty ? '' : ' ${l.code}'}  ${l.line}',
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexMono',
+                              fontSize: 12,
+                              color: warning
+                                  ? scheme.onTertiaryContainer
+                                  : l.level == 'error'
+                                  ? scheme.error
+                                  : null,
+                            ),
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (newDay)
+                                Padding(
+                                  // over the lines' own words, which stand 4 in
+                                  padding: const EdgeInsets.fromLTRB(
+                                    4,
+                                    8,
+                                    4,
+                                    4,
+                                  ),
+                                  child: Text(
+                                    humanDay(at),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge,
+                                  ),
+                                ),
+                              Container(
+                                margin: const EdgeInsets.symmetric(vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                decoration: warning
+                                    ? BoxDecoration(
+                                        color: scheme.tertiaryContainer,
+                                        borderRadius: BorderRadius.circular(4),
+                                      )
+                                    : null,
+                                child: line,
+                              ),
+                            ],
+                          );
                         },
                       ),
                     ),
-                ],
-              ),
             ),
-          ),
-          const Divider(height: 8),
-          if (_problem != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(_problem!, style: TextStyle(color: scheme.error)),
-            ),
-          Expanded(
-            child: _lines.isEmpty && !_loading && _problem == null
-                ? Center(child: Text(context.tr('settings.logs.empty')))
-                // one selection over the list, so several lines can be picked out together
-                : SelectionArea(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: _lines.length + 1,
-                      itemBuilder: (context, i) {
-                        if (i == _lines.length) {
-                          if (_loading) {
-                            return const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: LinearProgressIndicator(),
-                            );
-                          }
-                          if (!_more) return const SizedBox.shrink();
-                          return TextButton(
-                            onPressed: () => _load(reset: false),
-                            child: Text(
-                              context.tr('app.server_log.load_older_lines'),
-                            ),
-                          );
-                        }
-                        final l = _lines[i];
-                        final at = l.time.toLocal();
-                        final newDay =
-                            i == 0 ||
-                            !DateUtils.isSameDay(
-                              at,
-                              _lines[i - 1].time.toLocal(),
-                            );
-                        // a warning in a band of its own: the theme's warning colour as words alone is faint
-                        final warning = l.level == 'warn';
-                        final Widget line = Text(
-                          '${_clock(at)} ${l.level}${l.code.isEmpty ? '' : ' ${l.code}'}  ${l.line}',
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexMono',
-                            fontSize: 12,
-                            color: warning
-                                ? scheme.onTertiaryContainer
-                                : l.level == 'error'
-                                ? scheme.error
-                                : null,
-                          ),
-                        );
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (newDay)
-                              Padding(
-                                // over the lines' own words, which stand 4 in
-                                padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-                                child: Text(
-                                  humanDay(at),
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                              ),
-                            Container(
-                              margin: const EdgeInsets.symmetric(vertical: 2),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              decoration: warning
-                                  ? BoxDecoration(
-                                      color: scheme.tertiaryContainer,
-                                      borderRadius: BorderRadius.circular(4),
-                                    )
-                                  : null,
-                              child: line,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

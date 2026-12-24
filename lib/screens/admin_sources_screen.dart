@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../admin/admin_service.dart';
 import '../api/cached_read.dart';
 import 'admin_widgets.dart';
@@ -171,163 +172,165 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null && sources == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: _problem != null && sources == null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_problem!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _read,
+                              child: Text(context.tr('common.source.retry')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : sources == null || keys == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _read,
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 32),
                         children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
+                          AdminHeading(
+                            context.tr('app.admin_sources.who_the_server_asks'),
+                          ),
+                          for (final s in sources)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              child: SurfaceCard(
+                                child: ListTile(
+                                  title: Text(sourceName(s.source)),
+                                  subtitle: Text(
+                                    [
+                                      _stateWords(s.state),
+                                      if (s.areas.isNotEmpty)
+                                        s.areas.map(_areaWords).join(', '),
+                                      if (s.works > 0 || s.people > 0)
+                                        tx('app.admin_sources.supplied', {
+                                          'works': countWords('work', s.works),
+                                          'people': countWords(
+                                            'person',
+                                            s.people,
+                                          ),
+                                        }),
+                                    ].join(' · '),
+                                  ),
+                                  trailing: _asking == s.source
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : Tooltip(
+                                          message: context.tr(
+                                            'app.admin_sources.test_x',
+                                            {'x': sourceName(s.source)},
+                                          ),
+                                          child: TextButton(
+                                            onPressed: _asking == null
+                                                ? () => _test(s.source)
+                                                : null,
+                                            child: Text(
+                                              context.tr(
+                                                'app.admin_sources.test',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                  leading: Icon(
+                                    s.state == 'needed'
+                                        ? Ti.keyOff
+                                        : Ti.cloudCheck,
+                                    color: s.state == 'needed'
+                                        ? scheme.error
+                                        : scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          AdminHeading(
+                            context.tr(
+                              'app.admin_sources.keys_and_credentials',
+                            ),
+                          ),
+                          for (final f in _keyFields)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              child: SurfaceCard(
+                                child: ListTile(
+                                  title: Text(context.tr(f.label)),
+                                  subtitle: Text(
+                                    f.secret
+                                        ? (keys.isSet(f.field)
+                                              ? context.tr(
+                                                  'settings.keys.saved.tip',
+                                                )
+                                              : context.tr(
+                                                  'app.admin_sources.not_set',
+                                                ))
+                                        : (keys.text(f.field).isEmpty
+                                              ? context.tr(
+                                                  'app.admin_sources.not_set',
+                                                )
+                                              : keys.text(f.field)),
+                                    style: text.bodySmall,
+                                  ),
+                                  trailing: const Icon(Ti.pencil),
+                                  onTap: () => _set(f),
+                                ),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            child: SurfaceCard(
+                              child: SwitchListTile(
+                                title: Text(
+                                  context.tr(
+                                    'app.admin_sources.read_google_books_pages',
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  context.tr(
+                                    'app.admin_sources.without_a_key_read_the_public',
+                                  ),
+                                ),
+                                value: keys.flag('google_scrape'),
+                                onChanged: (v) async {
+                                  final ok = await attempt(context, () async {
+                                    _keys = await widget.service
+                                        .saveMetadataKey('google_scrape', v);
+                                  });
+                                  if (ok) await _read(live: true);
+                                },
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  )
-                : sources == null || keys == null
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: _read,
-                    child: ListView(
-                      padding: const EdgeInsets.only(bottom: 32),
-                      children: [
-                        AdminHeading(
-                          context.tr('app.admin_sources.who_the_server_asks'),
-                        ),
-                        for (final s in sources)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            child: SurfaceCard(
-                              child: ListTile(
-                                title: Text(sourceName(s.source)),
-                                subtitle: Text(
-                                  [
-                                    _stateWords(s.state),
-                                    if (s.areas.isNotEmpty)
-                                      s.areas.map(_areaWords).join(', '),
-                                    if (s.works > 0 || s.people > 0)
-                                      tx('app.admin_sources.supplied', {
-                                        'works': countWords('work', s.works),
-                                        'people': countWords(
-                                          'person',
-                                          s.people,
-                                        ),
-                                      }),
-                                  ].join(' · '),
-                                ),
-                                trailing: _asking == s.source
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                        ),
-                                      )
-                                    : Tooltip(
-                                        message: context.tr(
-                                          'app.admin_sources.test_x',
-                                          {'x': sourceName(s.source)},
-                                        ),
-                                        child: TextButton(
-                                          onPressed: _asking == null
-                                              ? () => _test(s.source)
-                                              : null,
-                                          child: Text(
-                                            context.tr(
-                                              'app.admin_sources.test',
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                leading: Icon(
-                                  s.state == 'needed'
-                                      ? Ti.keyOff
-                                      : Ti.cloudCheck,
-                                  color: s.state == 'needed'
-                                      ? scheme.error
-                                      : scheme.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        AdminHeading(
-                          context.tr('app.admin_sources.keys_and_credentials'),
-                        ),
-                        for (final f in _keyFields)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            child: SurfaceCard(
-                              child: ListTile(
-                                title: Text(context.tr(f.label)),
-                                subtitle: Text(
-                                  f.secret
-                                      ? (keys.isSet(f.field)
-                                            ? context.tr(
-                                                'settings.keys.saved.tip',
-                                              )
-                                            : context.tr(
-                                                'app.admin_sources.not_set',
-                                              ))
-                                      : (keys.text(f.field).isEmpty
-                                            ? context.tr(
-                                                'app.admin_sources.not_set',
-                                              )
-                                            : keys.text(f.field)),
-                                  style: text.bodySmall,
-                                ),
-                                trailing: const Icon(Ti.pencil),
-                                onTap: () => _set(f),
-                              ),
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: SurfaceCard(
-                            child: SwitchListTile(
-                              title: Text(
-                                context.tr(
-                                  'app.admin_sources.read_google_books_pages',
-                                ),
-                              ),
-                              subtitle: Text(
-                                context.tr(
-                                  'app.admin_sources.without_a_key_read_the_public',
-                                ),
-                              ),
-                              value: keys.flag('google_scrape'),
-                              onChanged: (v) async {
-                                final ok = await attempt(context, () async {
-                                  _keys = await widget.service.saveMetadataKey(
-                                    'google_scrape',
-                                    v,
-                                  );
-                                });
-                                if (ok) await _read(live: true);
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

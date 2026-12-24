@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../theme/danger.dart';
 
 import 'package:flutter/services.dart';
@@ -97,55 +98,57 @@ class _LogScreenState extends State<LogScreen> {
           ),
         ],
       ),
-      body: Column(
-        // a short log starts at the margin too, rather than standing in the middle
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SwitchListTile(
-            title: Text(context.tr('app.log.include_earlier_runs')),
-            value: _history,
-            onChanged: (v) => setState(() => _history = v),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: text.isEmpty
-                ? Center(child: Text(context.tr('app.log.the_log_is_empty')))
-                : SingleChildScrollView(
-                    // the margin of the switch row above, on both sides
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: prefInset,
-                      vertical: 12,
-                    ),
-                    child: SelectableText(
-                      text,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
+      body: AboveTheMessage(
+        child: Column(
+          // a short log starts at the margin too, rather than standing in the middle
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              title: Text(context.tr('app.log.include_earlier_runs')),
+              value: _history,
+              onChanged: (v) => setState(() => _history = v),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: text.isEmpty
+                  ? Center(child: Text(context.tr('app.log.the_log_is_empty')))
+                  : SingleChildScrollView(
+                      // the margin of the switch row above, on both sides
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: prefInset,
+                        vertical: 12,
+                      ),
+                      child: SelectableText(
+                        text,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
                       ),
                     ),
-                  ),
-          ),
-          // at the foot, in words, well away from Share
-          const Divider(height: 1),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Tooltip(
-                  message: context.tr('common.selection.shelf.clear.label'),
-                  child: TextButton.icon(
-                    style: dangerTextStyle(context),
-                    onPressed: _clear,
-                    icon: const Icon(Ti.trash),
-                    label: Text(context.tr('app.log.clear')),
+            ),
+            // at the foot, in words, well away from Share
+            const Divider(height: 1),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Tooltip(
+                    message: context.tr('common.selection.shelf.clear.label'),
+                    child: TextButton.icon(
+                      style: dangerTextStyle(context),
+                      onPressed: _clear,
+                      icon: const Icon(Ti.trash),
+                      label: Text(context.tr('app.log.clear')),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

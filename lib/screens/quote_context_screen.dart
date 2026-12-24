@@ -23,6 +23,7 @@ import 'work_form_screen.dart' show creatorLabel, workKindLabel;
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/message_bar.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -366,41 +367,43 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          if (present.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 0, 8),
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Text(
-                      context.tr('app.context.in_this_passage'),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 0.6,
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            if (present.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 0, 8),
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        context.tr('app.context.in_this_passage'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: EdgeFadeRow(
-                      padding: Elevation.room,
-                      children: [
-                        for (final i in present)
-                          _Pill(
-                            who: _who[i],
-                            colour: colours[i].$1,
-                            onTap: () => _openCharacter(i),
-                          ),
-                      ],
+                    Expanded(
+                      child: EdgeFadeRow(
+                        padding: Elevation.room,
+                        children: [
+                          for (final i in present)
+                            _Pill(
+                              who: _who[i],
+                              colour: colours[i].$1,
+                              onTap: () => _openCharacter(i),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          Expanded(child: _scroller(context, c, colours)),
-        ],
+            Expanded(child: _scroller(context, c, colours)),
+          ],
+        ),
       ),
     );
   }

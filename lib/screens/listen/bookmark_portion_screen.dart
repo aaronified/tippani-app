@@ -14,6 +14,7 @@ import '../../theme/material_surface.dart';
 import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
 import '../../widgets/edge_fade_row.dart' show VerticalEdgeFade;
+import '../../widgets/message_bar.dart';
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
 
@@ -694,66 +695,68 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     );
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          // a small phone, large text or the keyboard up: still controls would leave the words a line or two
-          _short =
-              box.maxHeight - MediaQuery.paddingOf(context).bottom <
-              _roomForBoth * textSize;
-          // on a short screen the words' place is below the fold, so why Add is off is said beside it instead; not
-          // while they are being typed, when the keyboard leaves no room and the field says it
-          final lineInFooter =
-              _short && wordless && !queued && _editing == null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_short)
-                Expanded(
-                  child: VerticalEdgeFade(
-                    // each scroller keeps its own place under its own key, so the words are where they were left
-                    // when the keyboard goes and the two layouts change over
-                    child: SingleChildScrollView(
-                      key: const PageStorageKey('portion-page'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          controls,
-                          const Divider(height: 1),
-                          hint(inFooter: lineInFooter),
-                          words,
-                        ],
+      body: AboveTheMessage(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // a small phone, large text or the keyboard up: still controls would leave the words a line or two
+            _short =
+                box.maxHeight - MediaQuery.paddingOf(context).bottom <
+                _roomForBoth * textSize;
+            // on a short screen the words' place is below the fold, so why Add is off is said beside it instead; not
+            // while they are being typed, when the keyboard leaves no room and the field says it
+            final lineInFooter =
+                _short && wordless && !queued && _editing == null;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_short)
+                  Expanded(
+                    child: VerticalEdgeFade(
+                      // each scroller keeps its own place under its own key, so the words are where they were left
+                      // when the keyboard goes and the two layouts change over
+                      child: SingleChildScrollView(
+                        key: const PageStorageKey('portion-page'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            controls,
+                            const Divider(height: 1),
+                            hint(inFooter: lineInFooter),
+                            words,
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else ...[
+                  // the controls stay put and the words scroll under them, so moving a handle shows where it has got to
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: height * 0.55),
+                    // it scrolls on its own above the words: the fade says the card under it goes on
+                    child: VerticalEdgeFade(
+                      child: SingleChildScrollView(
+                        key: const PageStorageKey('portion-controls'),
+                        child: controls,
                       ),
                     ),
                   ),
-                )
-              else ...[
-                // the controls stay put and the words scroll under them, so moving a handle shows where it has got to
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: height * 0.55),
-                  // it scrolls on its own above the words: the fade says the card under it goes on
-                  child: VerticalEdgeFade(
-                    child: SingleChildScrollView(
-                      key: const PageStorageKey('portion-controls'),
-                      child: controls,
+                  const Divider(height: 1),
+                  hint(inFooter: false),
+                  Expanded(
+                    child: VerticalEdgeFade(
+                      child: SingleChildScrollView(
+                        key: const PageStorageKey('portion-words'),
+                        controller: _scroll,
+                        child: words,
+                      ),
                     ),
                   ),
-                ),
-                const Divider(height: 1),
-                hint(inFooter: false),
-                Expanded(
-                  child: VerticalEdgeFade(
-                    child: SingleChildScrollView(
-                      key: const PageStorageKey('portion-words'),
-                      controller: _scroll,
-                      child: words,
-                    ),
-                  ),
-                ),
+                ],
+                footer(withLine: lineInFooter),
               ],
-              footer(withLine: lineInFooter),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -765,62 +768,64 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     final added = b.stage == BookmarkStage.queued;
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
-                    style: text.titleMedium,
-                  ),
-                  Text(
-                    context.tr('app.listen.portion_pressed', {
-                      'time': clock(b.position),
-                    }),
-                    style: text.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (b.hasWords && _editing != -1) ...[
-                    ?_failure(context, b),
-                    Text(b.transcript),
-                    if (!added) _editWhole(context, b),
-                  ] else ...[
-                    if (!b.hasWords) ...[
-                      Text(_noWordsLine(context, b), style: text.bodySmall),
-                      const SizedBox(height: 6),
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      context.tr('app.listen.portion_pressed', {
+                        'time': clock(b.position),
+                      }),
+                      style: text.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    if (b.hasWords && _editing != -1) ...[
+                      ?_failure(context, b),
+                      Text(b.transcript),
+                      if (!added) _editWhole(context, b),
+                    ] else ...[
+                      if (!b.hasWords) ...[
+                        Text(_noWordsLine(context, b), style: text.bodySmall),
+                        const SizedBox(height: 6),
+                      ],
+                      ..._noWords(context, b, canType: !added),
                     ],
-                    ..._noWords(context, b, canType: !added),
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: added
-                  ? Text(
-                      context.tr('app.listen.portion_in_queue'),
-                      style: text.bodyMedium,
-                    )
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        key: const Key('add-portion'),
-                        onPressed: _working || !b.hasWords || _editing == -1
-                            ? null
-                            : () => _add(b, null),
-                        child: Text(context.tr('app.listen.portion_add')),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: added
+                    ? Text(
+                        context.tr('app.listen.portion_in_queue'),
+                        style: text.bodyMedium,
+                      )
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton(
+                          key: const Key('add-portion'),
+                          onPressed: _working || !b.hasWords || _editing == -1
+                              ? null
+                              : () => _add(b, null),
+                          child: Text(context.tr('app.listen.portion_add')),
+                        ),
                       ),
-                    ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -29,6 +29,7 @@ import '../theme/material_surface.dart';
 import '../theme/elevation.dart';
 import '../theme/icon_sizes.dart';
 import '../text/text_direction.dart';
+import '../widgets/message_bar.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -605,80 +606,87 @@ class _ShareScreenState extends State<ShareScreen> {
       ),
       // THE PICTURE IS THE FIRST THING ON SCREEN AND THE ACTIONS NEVER SCROLL AWAY (the share mockup): the formats are
       // one row, the body scrolls, and Share / Copy / Save are pinned under it.
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // the page's margin scrolls away inside the row, so no chip's shadow is cut at it
-          EdgeFadeRow(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              for (final f in _subject.formats)
-                _chip(
-                  context.tr(f.label),
-                  _format == f,
-                  (_) => _choose(f),
-                  choice: true,
-                ),
-            ],
-          ),
-          Expanded(
-            child: picture
-                ? LayoutBuilder(
-                    builder: (context, box) => box.maxWidth >= _wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: 46,
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    0,
-                                    8,
-                                    12,
-                                  ),
-                                  child: _stage(theme, look, fill: true),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 54,
-                                child: _faded(
-                                  SingleChildScrollView(
+      body: AboveTheMessage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // the page's margin scrolls away inside the row, so no chip's shadow is cut at it
+            EdgeFadeRow(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final f in _subject.formats)
+                  _chip(
+                    context.tr(f.label),
+                    _format == f,
+                    (_) => _choose(f),
+                    choice: true,
+                  ),
+              ],
+            ),
+            Expanded(
+              child: picture
+                  ? LayoutBuilder(
+                      builder: (context, box) => box.maxWidth >= _wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 46,
+                                  child: Padding(
                                     padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      0,
                                       16,
+                                      0,
+                                      8,
                                       12,
                                     ),
-                                    child: _tune(theme, look),
+                                    child: _stage(theme, look, fill: true),
                                   ),
                                 ),
-                              ),
-                            ],
-                          )
-                        // Picture and options are packed one under the other and scroll together, so a small quote
-                        // leaves no empty screen between them; the actions stay pinned below.
-                        : _faded(
-                            SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Column(
-                                children: [
-                                  _stage(theme, look, fill: false),
-                                  const SizedBox(height: 12),
-                                  _tune(theme, look),
-                                ],
+                                Expanded(
+                                  flex: 54,
+                                  child: _faded(
+                                    SingleChildScrollView(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        8,
+                                        0,
+                                        16,
+                                        12,
+                                      ),
+                                      child: _tune(theme, look),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          // Picture and options are packed one under the other and scroll together, so a small quote
+                          // leaves no empty screen between them; the actions stay pinned below.
+                          : _faded(
+                              SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  12,
+                                ),
+                                child: Column(
+                                  children: [
+                                    _stage(theme, look, fill: false),
+                                    const SizedBox(height: 12),
+                                    _tune(theme, look),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                  )
-                : _faded(
-                    ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      children: book ? _bookBody(theme) : _textBody(theme),
+                    )
+                  : _faded(
+                      ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        children: book ? _bookBody(theme) : _textBody(theme),
+                      ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
       // in the Scaffold's own slot so a message rises above the buttons instead of covering them
       bottomNavigationBar: _bar(context, picture: picture, book: book),
