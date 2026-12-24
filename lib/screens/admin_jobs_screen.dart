@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
@@ -503,52 +504,59 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
             ],
           ),
         ),
-        body: _problem != null && cur == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _read,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
+        body: AboveTheMessage(
+          child: _problem != null && cur == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_problem!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: _read,
+                          child: Text(context.tr('common.source.retry')),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              )
-            : cur == null || past == null || common == null
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  _list(
-                    cur.jobs,
-                    context.tr('settings.jobs.current.empty'),
-                    () => _read(),
-                  ),
-                  _list(
-                    past.jobs,
-                    context.tr('app.admin_jobs.no_job_has_ended_in_the'),
-                    () => _read(),
-                  ),
-                  RefreshIndicator(
-                    onRefresh: () => _read(),
-                    child: common.isEmpty
-                        ? _nothing(
-                            context.tr(
-                              'app.admin_jobs.this_server_has_no_queue_so',
+                )
+              : cur == null || past == null || common == null
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  children: [
+                    _list(
+                      cur.jobs,
+                      context.tr('settings.jobs.current.empty'),
+                      () => _read(),
+                    ),
+                    _list(
+                      past.jobs,
+                      context.tr('app.admin_jobs.no_job_has_ended_in_the'),
+                      () => _read(),
+                    ),
+                    RefreshIndicator(
+                      onRefresh: () => _read(),
+                      child: common.isEmpty
+                          ? _nothing(
+                              context.tr(
+                                'app.admin_jobs.this_server_has_no_queue_so',
+                              ),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.only(
+                                top: 8,
+                                bottom: 24,
+                              ),
+                              children: [
+                                for (final j in common) _commonCard(j),
+                              ],
                             ),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.only(top: 8, bottom: 24),
-                            children: [for (final j in common) _commonCard(j)],
-                          ),
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }

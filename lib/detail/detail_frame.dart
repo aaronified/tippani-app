@@ -7,6 +7,7 @@ import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart' show EdgeMask, VerticalEdgeFade;
 import '../widgets/dialogs.dart';
+import '../widgets/message_bar.dart';
 
 /// Opens [builder]'s page as a popup: a sheet rising from the bottom on a phone, a card in the middle of the screen on a
 /// wide one. The page stays on the screen it was opened from, so closing it puts the reader back where they were.
@@ -241,86 +242,92 @@ class _DetailFrameState extends State<DetailFrame> {
     return Scaffold(
       // the sheet's own ground, or the card's on a wide screen, as every other sheet's content stands on
       backgroundColor: Colors.transparent,
-      body: LayoutBuilder(
-        builder: (context, box) => Column(
-          children: [
-            if (bar != null)
-              bar
-            else
-              ColoredBox(
-                color: tint,
-                child: Column(
-                  children: [
-                    // the size, colour and place of the handle every other sheet draws
-                    Padding(
-                      padding: EdgeInsets.only(top: 24 - grip.height / 2),
-                      child: Container(
-                        key: const ValueKey('sheet-grip'),
-                        width: grip.width,
-                        height: grip.height,
-                        decoration: BoxDecoration(
-                          color:
-                              sheet.dragHandleColor ?? scheme.onSurfaceVariant,
-                          borderRadius: BorderRadius.circular(grip.height / 2),
-                        ),
-                      ),
-                    ),
-                    ListenableBuilder(
-                      listenable: Listenable.merge([_squeeze, _bigTitleGone]),
-                      builder: (context, _) => _header(
-                        context,
-                        _squeeze.value,
-                        box.maxHeight * 0.45,
-                        titled: widget.bigTitle == null || _bigTitleGone.value,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            // a popup covers the page's offline note, so it says it itself (ADR-0138)
-            const OfflineStrip(),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // a page that shrinks, or a window that grows, moves the list without scrolling it
-                  NotificationListener<ScrollMetricsNotification>(
-                    onNotification: (_) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted && _scroll.hasClients) _lookForBigTitle();
-                      });
-                      return false;
-                    },
-                    child: _FadedList(
-                      controller: _scroll,
-                      itemCount: widget.itemCount,
-                      itemBuilder: widget.itemBuilder,
-                      children: widget.children,
-                    ),
-                  ),
-                  // the header's tint runs out into the page, so the two meet without a hard line
-                  if (bar == null)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: 16,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
+      body: AboveTheMessage(
+        child: LayoutBuilder(
+          builder: (context, box) => Column(
+            children: [
+              if (bar != null)
+                bar
+              else
+                ColoredBox(
+                  color: tint,
+                  child: Column(
+                    children: [
+                      // the size, colour and place of the handle every other sheet draws
+                      Padding(
+                        padding: EdgeInsets.only(top: 24 - grip.height / 2),
+                        child: Container(
+                          key: const ValueKey('sheet-grip'),
+                          width: grip.width,
+                          height: grip.height,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [tint, tint.withValues(alpha: 0)],
+                            color:
+                                sheet.dragHandleColor ??
+                                scheme.onSurfaceVariant,
+                            borderRadius: BorderRadius.circular(
+                              grip.height / 2,
                             ),
                           ),
                         ),
                       ),
+                      ListenableBuilder(
+                        listenable: Listenable.merge([_squeeze, _bigTitleGone]),
+                        builder: (context, _) => _header(
+                          context,
+                          _squeeze.value,
+                          box.maxHeight * 0.45,
+                          titled:
+                              widget.bigTitle == null || _bigTitleGone.value,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              // a popup covers the page's offline note, so it says it itself (ADR-0138)
+              const OfflineStrip(),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // a page that shrinks, or a window that grows, moves the list without scrolling it
+                    NotificationListener<ScrollMetricsNotification>(
+                      onNotification: (_) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && _scroll.hasClients) _lookForBigTitle();
+                        });
+                        return false;
+                      },
+                      child: _FadedList(
+                        controller: _scroll,
+                        itemCount: widget.itemCount,
+                        itemBuilder: widget.itemBuilder,
+                        children: widget.children,
+                      ),
                     ),
-                ],
+                    // the header's tint runs out into the page, so the two meet without a hard line
+                    if (bar == null)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 16,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [tint, tint.withValues(alpha: 0)],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

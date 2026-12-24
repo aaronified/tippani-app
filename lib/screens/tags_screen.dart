@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -551,41 +552,43 @@ class _TagsScreenState extends State<TagsScreen> {
           ],
         ],
       ),
-      body: rows == null
-          ? const Center(child: CircularProgressIndicator())
-          : rows.isEmpty
-          ? EmptyState(
-              foot: PageFoot.of(context),
-              icon: Ti.tag,
-              title: context.tr('app.library.no_tags_yet'),
-              hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
-            )
-          : Column(
-              children: [
-                if (_queue.working) const LinearProgressIndicator(),
-                if (_note != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(
-                      _note!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+      body: AboveTheMessage(
+        child: rows == null
+            ? const Center(child: CircularProgressIndicator())
+            : rows.isEmpty
+            ? EmptyState(
+                foot: PageFoot.of(context),
+                icon: Ti.tag,
+                title: context.tr('app.library.no_tags_yet'),
+                hint: context.tr('app.tags.tag_a_quote_and_it_appears'),
+              )
+            : Column(
+                children: [
+                  if (_queue.working) const LinearProgressIndicator(),
+                  if (_note != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        _note!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.only(
-                      top: 4,
-                      bottom: PageFoot.of(context),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.only(
+                        top: 4,
+                        bottom: PageFoot.of(context),
+                      ),
+                      children: [
+                        for (final r in _shown) _tile(context, r, selecting),
+                      ],
                     ),
-                    children: [
-                      for (final r in _shown) _tile(context, r, selecting),
-                    ],
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 

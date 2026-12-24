@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/message_bar.dart';
 import '../detail/detail_frame.dart';
 
 import '../theme/danger.dart';
@@ -652,34 +653,36 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           ),
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _problem != null && people == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
+      body: AboveTheMessage(
+        child: Column(
+          children: [
+            Expanded(
+              child: _problem != null && people == null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_problem!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _read,
+                              child: Text(context.tr('common.source.retry')),
+                            ),
+                          ],
+                        ),
                       ),
+                    )
+                  : people == null || characters == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [_peopleList(), _charactersList()],
                     ),
-                  )
-                : people == null || characters == null
-                ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
-                    controller: _tabs,
-                    children: [_peopleList(), _charactersList()],
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,9 +4,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'widgets/floating_button.dart';
+import 'widgets/message_bar.dart';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
@@ -111,7 +113,6 @@ class _TippaniAppState extends State<TippaniApp> {
             look,
           );
           return MaterialApp(
-            scaffoldMessengerKey: _messenger,
             title: 'Tippani',
             theme: light,
             darkTheme: dark,
@@ -123,122 +124,129 @@ class _TippaniAppState extends State<TippaniApp> {
                 child: L10nScope(
                   l10n: harness.l10n,
                   // inside the language scope, so the toast speaks the reader's language
-                  child: ServerLinkToast(
-                    offline: controller.offline,
-                    messenger: _messenger,
-                    child: Builder(
-                      builder: (context) {
-                        // the reader's text size scales every word the app draws
-                        final media = MediaQuery.of(context);
-                        final factor = PrefsScope.of(context).sizeUi / 100;
-                        final scaler = TextScaler.linear(
-                          media.textScaler.scale(1) * factor,
-                        );
-                        // the surfaces and the quotes are told by value (ADR-0028): only a change to what they draw with
-                        return DerivedPrefsScopes(
-                          child: MediaQuery(
-                            data: media.copyWith(textScaler: scaler),
-                            // a chip's glyph slot grows with the glyph (ADR-0127)
-                            child: Theme(
-                              data: forTextScale(Theme.of(context), scaler),
-                              child: ContextRulesScope(
-                                rules: harness.contextRules,
-                                child: CoverScope(
-                                  source: harness.covers,
-                                  child: DetailsScope(
-                                    source: harness.details,
-                                    child: ContextScope(
-                                      source: harness.contexts,
-                                      child: PeopleScope(
-                                        source: harness.people,
-                                        child: PeopleDirectoryScope(
-                                          directory: harness.directory,
-                                          child: BoardScope(
-                                            service: harness.boards,
-                                            child: PeopleServiceScope(
-                                              service: harness.peopleService,
-                                              child: TagServiceScope(
-                                                service: harness.tags,
-                                                child: PeopleConsoleScope(
-                                                  console:
-                                                      harness.peopleConsole,
-                                                  child: CoverSearchScope(
-                                                    search: harness.coverSearch,
-                                                    child: MetadataScope(
-                                                      service: harness.metadata,
-                                                      child: AutoSyncScope(
-                                                        auto: harness.auto,
-                                                        child: ImportsScope(
-                                                          service:
-                                                              harness.imports,
-                                                          open: (c) =>
-                                                              openImports(
-                                                                c,
-                                                                harness,
-                                                              ),
-                                                          child: WorkEditScope(
-                                                            service: harness
-                                                                .workEdit,
-                                                            child: ListenScope(
-                                                              kit: harness
-                                                                  .listen,
-                                                              editions: harness
-                                                                  .editions,
-                                                              bookFiles: harness
-                                                                  .bookFiles,
-                                                              openAbsSettings: (c) =>
-                                                                  openAbsServerSettings(
-                                                                    c,
-                                                                    controller,
-                                                                    harness
-                                                                        .listen
-                                                                        ?.abs,
-                                                                  ),
-                                                              openBookmarks: (c) =>
-                                                                  openImports(
-                                                                    c,
-                                                                    harness,
-                                                                    tab: ChecksTab
-                                                                        .bookmarks,
-                                                                  ),
-                                                              openWork:
-                                                                  harness.library ==
-                                                                      null
-                                                                  ? null
-                                                                  : (
+                  // every message goes through this one messenger (ADR-0141)
+                  child: AppMessenger(
+                    key: _messenger,
+                    child: ServerLinkToast(
+                      offline: controller.offline,
+                      messenger: _messenger,
+                      child: Builder(
+                        builder: (context) {
+                          // the reader's text size scales every word the app draws
+                          final media = MediaQuery.of(context);
+                          final factor = PrefsScope.of(context).sizeUi / 100;
+                          final scaler = TextScaler.linear(
+                            media.textScaler.scale(1) * factor,
+                          );
+                          // the surfaces and the quotes are told by value (ADR-0028): only a change to what they draw with
+                          return DerivedPrefsScopes(
+                            child: MediaQuery(
+                              data: media.copyWith(textScaler: scaler),
+                              // a chip's glyph slot grows with the glyph (ADR-0127)
+                              child: Theme(
+                                data: forTextScale(Theme.of(context), scaler),
+                                child: ContextRulesScope(
+                                  rules: harness.contextRules,
+                                  child: CoverScope(
+                                    source: harness.covers,
+                                    child: DetailsScope(
+                                      source: harness.details,
+                                      child: ContextScope(
+                                        source: harness.contexts,
+                                        child: PeopleScope(
+                                          source: harness.people,
+                                          child: PeopleDirectoryScope(
+                                            directory: harness.directory,
+                                            child: BoardScope(
+                                              service: harness.boards,
+                                              child: PeopleServiceScope(
+                                                service: harness.peopleService,
+                                                child: TagServiceScope(
+                                                  service: harness.tags,
+                                                  child: PeopleConsoleScope(
+                                                    console:
+                                                        harness.peopleConsole,
+                                                    child: CoverSearchScope(
+                                                      search:
+                                                          harness.coverSearch,
+                                                      child: MetadataScope(
+                                                        service:
+                                                            harness.metadata,
+                                                        child: AutoSyncScope(
+                                                          auto: harness.auto,
+                                                          child: ImportsScope(
+                                                            service:
+                                                                harness.imports,
+                                                            open: (c) =>
+                                                                openImports(
+                                                                  c,
+                                                                  harness,
+                                                                ),
+                                                            child: WorkEditScope(
+                                                              service: harness
+                                                                  .workEdit,
+                                                              child: ListenScope(
+                                                                kit: harness
+                                                                    .listen,
+                                                                editions: harness
+                                                                    .editions,
+                                                                bookFiles: harness
+                                                                    .bookFiles,
+                                                                openAbsSettings:
+                                                                    (
                                                                       c,
-                                                                      id,
-                                                                    ) => showWorkSheet<void>(
+                                                                    ) => openAbsServerSettings(
                                                                       c,
-                                                                      store: harness
-                                                                          .library!,
-                                                                      workId:
-                                                                          id,
-                                                                      picker: harness
-                                                                          .picker,
-                                                                      anthologies:
-                                                                          harness
-                                                                              .anthologies,
-                                                                      lookup: harness
-                                                                          .lookup,
+                                                                      controller,
+                                                                      harness
+                                                                          .listen
+                                                                          ?.abs,
                                                                     ),
-                                                              child: TranslateScope(
-                                                                service:
-                                                                    _translate,
-                                                                child: KoreaderScope(
-                                                                  service: harness
-                                                                      .koreader,
-                                                                  opener: harness
-                                                                      .koreaderOpener,
-                                                                  child: ShareSeenScope(
-                                                                    tell: harness
-                                                                        .tellShared,
-                                                                    child: SourcesScope(
-                                                                      open: sourceFilesOpener(
-                                                                        harness,
+                                                                openBookmarks: (c) =>
+                                                                    openImports(
+                                                                      c,
+                                                                      harness,
+                                                                      tab: ChecksTab
+                                                                          .bookmarks,
+                                                                    ),
+                                                                openWork:
+                                                                    harness.library ==
+                                                                        null
+                                                                    ? null
+                                                                    : (
+                                                                        c,
+                                                                        id,
+                                                                      ) => showWorkSheet<void>(
+                                                                        c,
+                                                                        store: harness
+                                                                            .library!,
+                                                                        workId:
+                                                                            id,
+                                                                        picker:
+                                                                            harness.picker,
+                                                                        anthologies:
+                                                                            harness.anthologies,
+                                                                        lookup:
+                                                                            harness.lookup,
                                                                       ),
-                                                                      child:
-                                                                          child!,
+                                                                child: TranslateScope(
+                                                                  service:
+                                                                      _translate,
+                                                                  child: KoreaderScope(
+                                                                    service: harness
+                                                                        .koreader,
+                                                                    opener: harness
+                                                                        .koreaderOpener,
+                                                                    child: ShareSeenScope(
+                                                                      tell: harness
+                                                                          .tellShared,
+                                                                      child: SourcesScope(
+                                                                        open: sourceFilesOpener(
+                                                                          harness,
+                                                                        ),
+                                                                        child:
+                                                                            child!,
+                                                                      ),
                                                                     ),
                                                                   ),
                                                                 ),
@@ -260,9 +268,9 @@ class _TippaniAppState extends State<TippaniApp> {
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -304,6 +312,9 @@ class _ShellState extends State<Shell> {
   final _tourKeys = TourKeys();
   TourRun? _tour;
   bool _hasAnthologies = false;
+
+  /// How tall the mini player is, which a message stands over.
+  final _playerHeight = ValueNotifier<double>(0);
 
   /// The Boards page last shown, so the tour can put the reader back on it.
   BoardKind? _board;
@@ -360,6 +371,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _tour?.cancel();
+    _playerHeight.dispose();
     super.dispose();
   }
 
@@ -557,79 +569,84 @@ class _ShellState extends State<Shell> {
     _hasAnthologies = boardKinds.contains(BoardKind.anthologies);
     return UpdateHost(
       harness: widget.harness,
-      child: Scaffold(
-        // the page runs under the floating tabs, so no flat band sits behind the rounded bar; the bar's height reaches
-        // every list as the bottom padding to leave
-        extendBody: true,
-        body: FloatingPlayer(
-          kit: widget.harness.listen,
-          // the pages run up to the top of the screen as they run down under the tabs: each draws its own top
-          // (ADR-0119), and the status bar's icons are the theme's
-          child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: statusBarStyle(Theme.of(context).brightness),
-            child: _UnderTheTabs(
-              child: IndexedStack(
-                index: _index.clamp(0, tabs.length - 1),
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    _builtTab(
-                      tabs[i].screen,
-                      i == _index.clamp(0, tabs.length - 1),
-                    ),
-                ],
+      child: _OverThePlayer(
+        height: _playerHeight,
+        child: Scaffold(
+          // the page runs under the floating tabs, so no flat band sits behind the rounded bar; the bar's height reaches
+          // every list as the bottom padding to leave
+          extendBody: true,
+          body: FloatingPlayer(
+            kit: widget.harness.listen,
+            height: _playerHeight,
+            // the pages run up to the top of the screen as they run down under the tabs: each draws its own top
+            // (ADR-0119), and the status bar's icons are the theme's
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: statusBarStyle(Theme.of(context).brightness),
+              child: _UnderTheTabs(
+                child: IndexedStack(
+                  index: _index.clamp(0, tabs.length - 1),
+                  children: [
+                    for (var i = 0; i < tabs.length; i++)
+                      _builtTab(
+                        tabs[i].screen,
+                        i == _index.clamp(0, tabs.length - 1),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        // Floats above the page as a rounded card with a shadow, so the tabs read as a layer over the screen and not a strip of it.
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: Container(
-              key: const ValueKey('floating-tabs'),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
-              ),
-              // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant
-                      .withValues(alpha: 0.6),
+          // Floats above the page as a rounded card with a shadow, so the tabs read as a layer over the screen and not a strip of it.
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Container(
+                key: const ValueKey('floating-tabs'),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
                 ),
-              ),
-              child: ClipRRect(
-                key: _tourKeys.bar,
-                borderRadius: BorderRadius.circular(28),
-                child: MaterialSurface(
-                  slot: 'shell',
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  child: Builder(
-                    builder: (context) {
-                      final scale = _labelScale(context, [
-                        for (final t in tabs) t.destination.label,
-                      ], inset: 24);
-                      return MediaQuery(
-                        data: MediaQuery.of(context).copyWith(
-                          textScaler: scale ?? MediaQuery.textScalerOf(context),
-                        ),
-                        child: NavigationBar(
-                          // Every tab keeps its name, at a smaller size where the reader's large text would cut one
-                          // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
-                          // does the open tab alone keep its label: a word broken in two reads as broken.
-                          labelBehavior: scale != null
-                              ? NavigationDestinationLabelBehavior.alwaysShow
-                              : NavigationDestinationLabelBehavior
-                                    .onlyShowSelected,
-                          selectedIndex: _index.clamp(0, tabs.length - 1),
-                          onDestinationSelected: (i) =>
-                              setState(() => _index = i),
-                          destinations: [for (final t in tabs) t.destination],
-                        ),
-                      );
-                    },
+                // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant
+                        .withValues(alpha: 0.6),
+                  ),
+                ),
+                child: ClipRRect(
+                  key: _tourKeys.bar,
+                  borderRadius: BorderRadius.circular(28),
+                  child: MaterialSurface(
+                    slot: 'shell',
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                    child: Builder(
+                      builder: (context) {
+                        final scale = _labelScale(context, [
+                          for (final t in tabs) t.destination.label,
+                        ], inset: 24);
+                        return MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            textScaler:
+                                scale ?? MediaQuery.textScalerOf(context),
+                          ),
+                          child: NavigationBar(
+                            // Every tab keeps its name, at a smaller size where the reader's large text would cut one
+                            // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
+                            // does the open tab alone keep its label: a word broken in two reads as broken.
+                            labelBehavior: scale != null
+                                ? NavigationDestinationLabelBehavior.alwaysShow
+                                : NavigationDestinationLabelBehavior
+                                      .onlyShowSelected,
+                            selectedIndex: _index.clamp(0, tabs.length - 1),
+                            onDestinationSelected: (i) =>
+                                setState(() => _index = i),
+                            destinations: [for (final t in tabs) t.destination],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -639,6 +656,41 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
+}
+
+/// Stands the shell's messages over the mini player: a message is drawn at the foot of the shell, just over the tabs,
+/// which is where the player is.
+class _OverThePlayer extends StatelessWidget {
+  const _OverThePlayer({required this.height, required this.child});
+
+  final ValueListenable<double> height;
+  final Widget child;
+
+  /// What is left to the message however tall the player is, so it is never lifted off the top of the screen.
+  static const double _forTheMessage = 220;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: height,
+    child: child,
+    builder: (context, player, child) {
+      final theme = Theme.of(context);
+      final media = MediaQuery.of(context);
+      final most = media.size.height - media.viewInsets.bottom - _forTheMessage;
+      final bars = theme.snackBarTheme;
+      final inset = bars.insetPadding ?? const EdgeInsets.all(16);
+      return Theme(
+        data: theme.copyWith(
+          snackBarTheme: bars.copyWith(
+            insetPadding: inset.copyWith(
+              bottom: inset.bottom + math.max(0.0, math.min(player, most)),
+            ),
+          ),
+        ),
+        child: child!,
+      );
+    },
+  );
 }
 
 /// Fades the page out where it runs under the floating tabs, so no row shows in the margins beside the bar or in the
