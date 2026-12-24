@@ -165,7 +165,7 @@ void main() {
     expect(find.text('Authors'), findsOneWidget);
     expect(find.text('Actors'), findsNothing, reason: 'none to list');
     expect(find.text('Colours'), findsOneWidget);
-    expect(find.text('Yellow'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
     expect(find.text('#life'), findsOneWidget);
   });
 

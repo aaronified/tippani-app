@@ -45,9 +45,9 @@ class PickRow {
 
 String countsHint(int works, int quotes) {
   return [
-    if (works > 0) countWords('work', works),
-    if (quotes > 0) countWords('quote', quotes),
-  ].join(' · ');
+    if (works > 0) unbroken(countWords('work', works)),
+    if (quotes > 0) unbroken(countWords('quote', quotes)),
+  ].join('\u00A0· ');
 }
 
 /// Edits every spelling of a record in one box, one per line; the first line is the name it prints under.

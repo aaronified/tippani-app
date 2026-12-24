@@ -216,8 +216,9 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
                 ?widget.trailing,
               ],
             ),
-            border: _pill(),
-            enabledBorder: _pill(),
+            // the hairline the bar's other search wears (A-094)
+            border: _pill(BorderSide(color: scheme.outlineVariant)),
+            enabledBorder: _pill(BorderSide(color: scheme.outlineVariant)),
             focusedBorder: _pill(BorderSide(color: scheme.primary, width: 2)),
           ),
         ),

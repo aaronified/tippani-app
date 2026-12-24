@@ -196,6 +196,10 @@ String countWords(String noun, int n) => tx(
   {'n': n},
 );
 
+/// [s] as one piece: a line never breaks inside it, so a figure stays with its noun ("12 works", never "12" and
+/// "works" on the next line) where a row is narrow.
+String unbroken(String s) => s.replaceAll(' ', '\u00A0');
+
 /// A sentence that reads differently for one and for many: the tokens `<base>.one` and `<base>.other`, with `{n}`.
 String trn(String base, int n, [Map<String, Object?>? args]) =>
     tx('$base.${n == 1 ? 'one' : 'other'}', {'n': n, ...?args});
