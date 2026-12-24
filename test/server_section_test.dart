@@ -283,7 +283,7 @@ void main() {
       expect(find.text('Server'), findsWidgets);
       expect(find.textContaining('https://q.example.org'), findsOneWidget);
       // an unpaired phone is told the server answers, and that it is not paired yet, not "Connected" (issue #253)
-      expect(find.textContaining('3.6.2 answers here'), findsOneWidget);
+      expect(find.textContaining('Found Tippani 3.6.2'), findsOneWidget);
       final before = server.paths.where((p) => p == 'GET /capabilities').length;
       await tester.tap(find.text('Check again'));
       await tester.pumpAndSettle();
@@ -330,10 +330,7 @@ void main() {
         .withClient((client) => client.getJson('/auth/me'))
         .catchError((_) => null);
     await tester.pumpAndSettle();
-    expect(
-      find.text('This phone was unpaired from the server'),
-      findsOneWidget,
-    );
+    expect(find.text('This phone is no longer paired.'), findsOneWidget);
   });
 
   Future<(AppController, FakeServer)> openPaired(

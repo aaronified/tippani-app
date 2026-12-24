@@ -1,6 +1,6 @@
 # ADR-0122: A lost server is a strip at the top, and its return is one toast
 
-- **Status:** Accepted and built. Amends [ADR-0033](ADR-0033-The-Broken-Link-Is-One-Mark-And-One-Toast.md), whose mark and once-per-awake
+- **Status:** Accepted and built; amended by [ADR-0138](ADR-0138-Pairing-Offline-And-An-Old-Server-Are-Each-Said-Once-With-What-To-Do.md) (the strip's words and size, a Try again on it, and popups carry it). Amends [ADR-0033](ADR-0033-The-Broken-Link-Is-One-Mark-And-One-Toast.md), whose mark and once-per-awake
   toast stay. Review finding F-018 (issue #251): with the server unreachable or every read failing, Home and the shelves looked healthy, and
   Settings said "Connected (version …)" in the healthy grey while every read was answered 500. Asked whether to add an offline strip and an
   error-coloured server card, the owner, December 2026: *"Yes. But it should be dismissable. And upon connection again, add a toast."*

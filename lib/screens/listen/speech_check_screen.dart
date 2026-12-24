@@ -531,7 +531,10 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
     return switch (m.issue) {
       null => null,
       SpeechModelIssue.serverTooOld => context.tr('app.speech.issue_too_old', {
-        'version': ServerFeature.speechModels.since,
+        'version': versionToUpdateTo(
+          ServerFeature.speechModels,
+          widget.kit.abs.gateway.capabilities(),
+        ),
       }),
       SpeechModelIssue.unreachable => context.tr(
         'app.speech.issue_unreachable',

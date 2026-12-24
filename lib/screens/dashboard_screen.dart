@@ -29,6 +29,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/section_heading.dart';
+import 'pair_screen.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -435,6 +436,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               onSubmitted: (text) => widget.onSearch?.call(text),
             ),
           ),
+          if (widget.controller.serverUrl != null && !widget.controller.paired)
+            _notPaired(context),
           // nothing to count, quiz or shuffle yet: how to start stands where they would
           if (empty) _firstSteps(context) else _tiles(context),
           if (widget.listen != null) ContinueListeningRow(kit: widget.listen!),
@@ -487,6 +490,38 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
     );
   }
+
+  /// A phone that has a server and is not paired with it: everything here is the phone's own, and nothing syncs.
+  Widget _notPaired(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: SurfaceCard(
+      child: ListTile(
+        leading: Icon(Ti.unlink, color: Theme.of(context).colorScheme.error),
+        title: Text(
+          context.tr(
+            widget.controller.revoked
+                ? 'app.settings.this_phone_was_unpaired_from_the'
+                : 'app.dashboard.not_paired',
+          ),
+        ),
+        subtitle: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              alignment: AlignmentDirectional.centerStart,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PairScreen(controller: widget.controller),
+              ),
+            ),
+            child: Text(context.tr('app.home.pair_this_phone')),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// What an empty library is offered: how to put the first words in it.
   Widget _firstSteps(BuildContext context) {

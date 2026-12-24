@@ -359,7 +359,7 @@ boards share (`TopBarSearch`) and what the board on screen adds through its `Boa
 `FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to: a small round one,
 placed with `FloatingButton.location`, while a list whose rows carry buttons at their end adds from its top bar (ADR-0128). While the server cannot be
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
-last row, or as a top of its own on Home (ADR-0122).
+last row, or as a top of its own on Home (ADR-0122), and a popup (`DetailFrame`) carries it under its header (ADR-0138).
 
 **A dialog is drawn one way** (ADR-0132). `buildTheme` sets every dialog's width and title; stacked fields go in `DialogFields` and a password or
 key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes

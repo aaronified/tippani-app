@@ -18,6 +18,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A number stays with its noun: "12 works" no longer splits across two lines, and one person is an "Author", not "Authors".
 - Details rows are centred: the cover and the web button stand in the middle, and the filters read "No author" and "No cast".
 - Finding source files is plainer: a filled folder box, "To check", "Reject all", figures with commas and even margins.
+- A screen that cannot load says why: what failed, the reason, Try again, and the server's own words behind Details.
+- Paired devices starts with this phone: "Unpair every device" is at the end and says this phone goes too.
+- An unpaired phone says so: Home and Settings offer to pair, and what only the server can show is greyed.
+- A phone the server unpaired is told plainly: the Server card says so and has Pair this phone on it.
+- An old server is told one version: every greyed row names the same release to update to, and is easier to read.
+- Offline is easier to see: "Offline. Showing what is saved on this phone.", with Try again, on popups too.
+- Pairing is clearer: Pair waits for a code, the field shows what a code looks like, and no character count.
 
 ## [0.27.3] - 2026-12-24
 

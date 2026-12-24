@@ -42,6 +42,8 @@ import 'connect_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../text/soft_breaks.dart';
+import 'server_link.dart' show retryServer;
 
 /// Settings: the connection to the server first, then a short list of groups (the library, syncing, preferences,
 /// audiobooks, look, administration, about), each opening its own page.
@@ -241,28 +243,11 @@ class SettingsScreen extends StatelessWidget {
       listenable: _readsState,
       builder: (context, _) => _serverRow(context, url),
     ),
-    if (controller.revoked)
-      ListTile(
-        leading: Icon(
-          Ti.alertTriangle,
-          color: Theme.of(context).colorScheme.error,
-        ),
-        title: Text(
-          context.tr('app.settings.this_phone_was_unpaired_from_the'),
-        ),
-        subtitle: Text(context.tr('app.settings.pair_it_again_to_use_your')),
-        trailing: const Icon(Ti.chevronRight),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => PairScreen(controller: controller),
-          ),
-        ),
-      ),
     // while the card says what failed it carries its own Try again, so the row would say the same thing twice
     if (url != null)
       ListenableBuilder(
         listenable: _readsState,
-        builder: (context, _) => _serverTrouble(context)
+        builder: (context, _) => _serverTrouble(context) || controller.revoked
             ? const SizedBox.shrink()
             : ListTile(
                 leading: const Icon(Ti.refresh),
@@ -272,18 +257,27 @@ class SettingsScreen extends StatelessWidget {
               ),
       ),
     if (url != null && !controller.paired)
-      ListTile(
-        leading: const Icon(Ti.deviceMobileCode),
-        title: Text(context.tr('app.home.pair_this_phone')),
-        subtitle: Text(context.tr('app.settings.needed_to_use_your_library')),
-        trailing: const Icon(Ti.chevronRight),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => PairScreen(controller: controller),
-          ),
-        ),
+      ListenableBuilder(
+        listenable: _readsState,
+        builder: (context, _) => _cardOffersPairing(context)
+            ? const SizedBox.shrink()
+            : ListTile(
+                leading: const Icon(Ti.deviceMobileCode),
+                title: Text(context.tr('app.home.pair_this_phone')),
+                subtitle: Text(context.tr('app.settings.needed_to_sync')),
+                trailing: const Icon(Ti.chevronRight),
+                onTap: () => _pair(context),
+              ),
       ),
   ];
+
+  void _pair(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => PairScreen(controller: controller)),
+  );
+
+  /// Whether the Server card says the server unpaired this phone, and carries the Pair button itself.
+  bool _cardOffersPairing(BuildContext context) =>
+      controller.revoked && !_serverTrouble(context);
 
   /// What is wrong with the server, in a sentence, or null while nothing is: the one answer ([AppController.status],
   /// ADR-0123) says whether the question failed, the link is lost or failing (ADR-0122), a screen shows the phone's
@@ -293,12 +287,7 @@ class SettingsScreen extends StatelessWidget {
 
   bool _serverTrouble(BuildContext context) => _troubleLine(context) != null;
 
-  /// Asks again, as far as the reads: the server, the account, and the library's sync, whose requests are the ones
-  /// that failed.
-  Future<void> _tryAgain() async {
-    await controller.retry();
-    if (controller.paired) await harness.auto?.syncNow();
-  }
+  Future<void> _tryAgain() => retryServer(controller, harness.auto);
 
   /// The Server row: the address and how the server is. A failure (the server does not answer, is too old or too new,
   /// refused the question, or fails the reads) is said in a sentence in the danger colour with the warning mark and a
@@ -306,10 +295,11 @@ class SettingsScreen extends StatelessWidget {
   Widget _serverRow(BuildContext context, String? url) {
     final red = dangerColor(context);
     final trouble = _troubleLine(context);
+    final unpaired = _cardOffersPairing(context);
     // a server that works and lacks something the app offers wears the warning mark without the red: nothing failed
     final outdated = controller.status.standing == ServerStanding.outdated;
     return ListTile(
-      leading: trouble != null
+      leading: trouble != null || unpaired
           ? Icon(Ti.alertTriangle, color: red)
           : Icon(outdated ? Ti.alertTriangle : Ti.server),
       title: Text(
@@ -325,11 +315,27 @@ class SettingsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(url),
+                // a long address breaks after a dot or a slash, never inside its port number
+                BreakableText(url),
                 Text(
-                  trouble ?? serverStatusLine(context, controller),
-                  style: trouble == null ? null : TextStyle(color: red),
+                  unpaired
+                      ? context.tr(
+                          'app.settings.this_phone_was_unpaired_from_the',
+                        )
+                      : trouble ?? serverStatusLine(context, controller),
+                  style: trouble == null && !unpaired
+                      ? null
+                      : TextStyle(color: red),
                 ),
+                if (unpaired)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: FilledButton.icon(
+                      onPressed: () => _pair(context),
+                      icon: const Icon(Ti.deviceMobileCode),
+                      label: Text(context.tr('app.home.pair_this_phone')),
+                    ),
+                  ),
                 if (trouble != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -358,18 +364,57 @@ class SettingsScreen extends StatelessWidget {
     if (controller.paired) ...[
       _Group(children: _serverRows(context)),
       const SizedBox(height: 16),
-    ] else
-      // Unpaired, the page holds one row; say what pairing would bring here rather than leave it unexplained (F-064).
+    ] else ...[
+      // Unpaired, the page holds one row; say what pairing would bring here rather than leave it unexplained (F-064),
+      // and offer to do it here, before the one thing left (Forget this server).
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Text(
           context.tr('app.settings.sync_needs_pairing'),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            onPressed: () => _pair(context),
+            icon: const Icon(Ti.deviceMobileCode),
+            label: Text(context.tr('app.home.pair_this_phone')),
+          ),
+        ),
+      ),
+    ],
     _Group(children: _sync(context, url)),
   ];
+
+  /// Why a row is greyed out. In the ordinary subtitle colour, not the disabled one, so it can be read.
+  Widget _why(BuildContext context, String words) => Text(
+    words,
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+
+  /// A row for something only the server holds. While [available] is false (the phone is not paired) it is greyed, says
+  /// so, and opens nothing (ADR-0138).
+  Widget _serverOnly(
+    BuildContext context, {
+    required bool available,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) => ListTile(
+    enabled: available,
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: available
+        ? Text(subtitle)
+        : _why(context, context.tr('app.settings.needs_pairing')),
+    trailing: available ? const Icon(Ti.chevronRight) : null,
+    onTap: available ? onTap : null,
+  );
 
   /// A row that opens a screen for a server feature. Where the server answered without the feature the row is greyed
   /// out and does nothing, and says the one sentence naming the release that brings it (ADR-0123); unknown (not asked
@@ -387,7 +432,12 @@ class SettingsScreen extends StatelessWidget {
       enabled: !lacks,
       leading: Icon(icon),
       title: Text(title),
-      subtitle: Text(lacks ? serverNeedsWords(feature) : subtitle),
+      subtitle: lacks
+          ? _why(
+              context,
+              serverNeedsWords(feature, controller.check?.capabilities),
+            )
+          : Text(subtitle),
       trailing: lacks ? null : const Icon(Ti.chevronRight),
       onTap: lacks ? null : onTap,
     );
@@ -424,6 +474,7 @@ class SettingsScreen extends StatelessWidget {
             builder: (_) => KoreaderSetupScreen(
               service: harness.koreader!,
               sync: harness.koreaderSync,
+              capabilities: controller.check?.capabilities,
             ),
           ),
         ),
@@ -596,13 +647,13 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       if (harness.admin != null && !controller.isAdmin)
-        ListTile(
-          leading: const Icon(Ti.history),
-          title: Text(context.tr('settings.section.jobs.label')),
-          subtitle: Text(
-            context.tr('app.admin.what_is_running_and_waiting_what'),
-          ),
-          trailing: const Icon(Ti.chevronRight),
+        _serverOnly(
+          context,
+          available: controller.paired,
+          icon: Ti.history,
+          title: context.tr('settings.section.jobs.label'),
+          subtitle: context.tr('app.admin.what_is_running_and_waiting_what'),
+
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>
@@ -611,13 +662,15 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       if (harness.sources != null && harness.library != null)
-        ListTile(
-          leading: const Icon(Ti.fileText),
-          title: Text(context.tr('metadata.section.files.label')),
-          subtitle: Text(
-            context.tr('app.settings.the_ebooks_and_subtitles_your_quotes'),
+        _serverOnly(
+          context,
+          available: harness.sources!.available,
+          icon: Ti.fileText,
+          title: context.tr('metadata.section.files.label'),
+          subtitle: context.tr(
+            'app.settings.the_ebooks_and_subtitles_your_quotes',
           ),
-          trailing: const Icon(Ti.chevronRight),
+
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => SourceFilesScreen(
@@ -629,15 +682,15 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       if (harness.peopleConsole != null && harness.library != null)
-        ListTile(
-          leading: const Icon(Ti.usersGroup),
-          title: Text(context.tr('app.settings.people_and_characters')),
-          subtitle: Text(
-            context.tr(
-              'app.settings.authors_actors_speakers_and_characters_spellings',
-            ),
+        _serverOnly(
+          context,
+          available: harness.peopleConsole!.available,
+          icon: Ti.usersGroup,
+          title: context.tr('app.settings.people_and_characters'),
+          subtitle: context.tr(
+            'app.settings.authors_actors_speakers_and_characters_spellings',
           ),
-          trailing: const Icon(Ti.chevronRight),
+
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (context) => PeopleConsoleScreen(
@@ -658,11 +711,13 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       if (harness.metadata != null && harness.library != null)
-        ListTile(
-          leading: const Icon(Ti.worldSearch),
-          title: Text(context.tr('app.settings.details_and_duplicates')),
-          subtitle: Text(context.tr('app.settings.works_that_lack_a_cover_or')),
-          trailing: const Icon(Ti.chevronRight),
+        _serverOnly(
+          context,
+          available: harness.metadata!.available,
+          icon: Ti.worldSearch,
+          title: context.tr('app.settings.details_and_duplicates'),
+          subtitle: context.tr('app.settings.works_that_lack_a_cover_or'),
+
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => MetadataToolsScreen(
@@ -675,13 +730,13 @@ class SettingsScreen extends StatelessWidget {
         ),
     ],
     if (harness.tools != null) ...[
-      ListTile(
-        leading: const Icon(Ti.chartBar),
-        title: Text(context.tr('app.settings.statistics')),
-        subtitle: Text(
-          context.tr('app.settings.the_numbers_the_server_keeps_about'),
-        ),
-        trailing: const Icon(Ti.chevronRight),
+      _serverOnly(
+        context,
+        available: harness.tools!.available,
+        icon: Ti.chartBar,
+        title: context.tr('app.settings.statistics'),
+        subtitle: context.tr('app.settings.the_numbers_the_server_keeps_about'),
+
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => StatsScreen(
@@ -693,13 +748,13 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
-      ListTile(
-        leading: const Icon(Ti.trash),
-        title: Text(context.tr('bin.title')),
-        subtitle: Text(
-          context.tr('app.settings.what_you_deleted_lately_to_bring'),
-        ),
-        trailing: const Icon(Ti.chevronRight),
+      _serverOnly(
+        context,
+        available: harness.tools!.available,
+        icon: Ti.trash,
+        title: context.tr('bin.title'),
+        subtitle: context.tr('app.settings.what_you_deleted_lately_to_bring'),
+
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => BinScreen(tools: harness.tools!),
@@ -729,7 +784,13 @@ class SettingsScreen extends StatelessWidget {
       return [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: AbsEntries(kit: harness.listen!, more: [readAloud]),
+          child: AbsEntries(
+            kit: harness.listen!,
+            more: [readAloud],
+            onPair: controller.serverUrl != null && !controller.paired
+                ? () => _pair(context)
+                : null,
+          ),
         ),
       ];
     }

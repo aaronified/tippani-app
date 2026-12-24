@@ -1641,11 +1641,10 @@ Widget _missing(
       ),
     );
   }
-  return ProblemNote(
-    // the server's own words are a detail: the sentence is the page's
-    message: error.detail.isEmpty
-        ? error.message
-        : context.tr('app.person.could_not_load'),
+  return ProblemState(
+    // the server's own words are a detail: the sentences are the page's
+    title: context.tr('app.person.could_not_load'),
+    cause: causeWords(context, error),
     detail: error.detail,
     onRetry: retry,
   );

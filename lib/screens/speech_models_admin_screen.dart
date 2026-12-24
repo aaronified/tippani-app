@@ -126,11 +126,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = _words(
-          e,
-          fallback: context.tr('app.speech_admin.cannot_read'),
-          plain: true,
-        );
+        _loadProblem = _words(e, fallback: causeWords(context, e), plain: true);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -212,33 +208,31 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.speech_admin.title'))),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [
-            if (!_supported) ..._tooOld(context) else ..._body(context),
-          ],
-        ),
+        builder: (context) => _supported && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.speech_admin.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.speech_admin.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                children: [
+                  if (!_supported) ..._tooOld(context) else ..._body(context),
+                ],
+              ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.speechModels)),
+    Text(serverNeedsWords(ServerFeature.speechModels, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
-    if (_loading) return const [LinearProgressIndicator()];
     final models = _models;
-    if (_loadProblem != null || models == null) {
-      return [
-        ProblemNote(
-          message: _loadProblem ?? context.tr('app.speech_admin.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.speech_admin.try_again'),
-        ),
-      ];
-    }
+    if (_loading || models == null) return const [LinearProgressIndicator()];
     return [
       Text(context.tr('app.speech_admin.intro')),
       const SizedBox(height: 16),

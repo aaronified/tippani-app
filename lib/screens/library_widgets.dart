@@ -957,7 +957,15 @@ class EmptyState extends StatelessWidget {
     this.hint,
     this.foot = 0,
     this.actions = const [],
+    this.problem = false,
+    this.below,
   });
+
+  /// Whether this is something that went wrong rather than something empty: the icon wears the error colours.
+  final bool problem;
+
+  /// What stands under the buttons, when asked for (the server's own words about a failure).
+  final Widget? below;
 
   /// Buttons under the words: what the reader can do from here.
   final List<Widget> actions;
@@ -983,13 +991,17 @@ class EmptyState extends StatelessWidget {
             width: 88,
             height: 88,
             decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
+              color: problem
+                  ? scheme.errorContainer
+                  : scheme.secondaryContainer,
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
               size: IconSizes.empty,
-              color: scheme.onSecondaryContainer,
+              color: problem
+                  ? scheme.onErrorContainer
+                  : scheme.onSecondaryContainer,
             ),
           ),
           const SizedBox(height: 24),
@@ -1017,6 +1029,7 @@ class EmptyState extends StatelessWidget {
               children: actions,
             ),
           ],
+          if (below != null) ...[const SizedBox(height: 16), below!],
         ],
       ),
     );

@@ -19,10 +19,9 @@ import '../support/memory_library.dart';
 // Setup pairs the phone through the controller (the pairing form is not under test) and switches the fake server's
 // `unreachable` and `refuseReadsWith`, which is the world, not the journey.
 
-const _unreachable =
-    'This phone cannot reach the server. What you see is what is on this phone.';
+const _unreachable = 'Offline. Showing what is saved on this phone.';
 const _failing =
-    'The server is answering with errors. What you see is what is on this phone.';
+    'The server is answering with errors. Showing what is saved on this phone.';
 const _back = 'Back online. The server is answering again.';
 
 void main() {

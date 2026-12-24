@@ -464,9 +464,9 @@ void main() {
         await openSettingsEntry(tester, 'Paired devices');
         await tester.pumpAndSettle();
         expect(find.text('Last used 1 November 2026, 09:00'), findsOneWidget);
-        expect(find.text('Not used yet.'), findsOneWidget);
+        expect(find.text('Not used yet'), findsOneWidget);
         expect(
-          find.text('Paired 1 October 2026. Not used yet.'),
+          find.text('Paired 1 October 2026 · not used yet'),
           findsOneWidget,
         );
         expect(find.textContaining('1970'), findsNothing);

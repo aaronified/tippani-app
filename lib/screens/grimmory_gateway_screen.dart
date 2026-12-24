@@ -164,7 +164,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       setState(() {
         _loading = false;
         // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = context.tr('app.grimmory_gateway.cannot_read');
+        _loadProblem = causeWords(context, e);
         _loadDetail = serverWordsOf(e);
       });
     }
@@ -465,34 +465,31 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         title: Text(context.tr('app.grimmory_gateway.title')),
       ),
       body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(context, const EdgeInsets.all(16)),
-          children: [
-            if (!_supported) ..._tooOld(context) else ..._body(context),
-          ],
-        ),
+        builder: (context) => _supported && !_loading && _loadProblem != null
+            ? ProblemState(
+                title: context.tr('app.grimmory_gateway.cannot_read'),
+                cause: _loadProblem!,
+                detail: _loadDetail,
+                onRetry: _load,
+                retryLabel: context.tr('app.grimmory_gateway.try_again'),
+              )
+            : ListView(
+                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                children: [
+                  if (!_supported) ..._tooOld(context) else ..._body(context),
+                ],
+              ),
       ),
     );
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.grimmory)),
+    Text(serverNeedsWords(ServerFeature.grimmory, widget.capabilities)),
   ];
 
   List<Widget> _body(BuildContext context) {
     final s = _status;
-    if (_loading) return const [LinearProgressIndicator()];
-    if (_loadProblem != null || s == null) {
-      return [
-        ProblemNote(
-          message:
-              _loadProblem ?? context.tr('app.grimmory_gateway.cannot_read'),
-          detail: _loadDetail,
-          onRetry: _load,
-          retryLabel: context.tr('app.grimmory_gateway.try_again'),
-        ),
-      ];
-    }
+    if (_loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.grimmory_gateway.offline')),

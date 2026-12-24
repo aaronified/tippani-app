@@ -145,6 +145,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final devices = _devices;
     final scheme = Theme.of(context).colorScheme;
     final anyCurrent = devices?.any((d) => d.current) ?? false;
+    // this phone first, then the others as the server lists them
+    final ordered = [
+      ...?devices?.where((d) => d.current),
+      ...?devices?.where((d) => !d.current),
+    ];
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -170,21 +175,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     context.tr('app.devices.this_server_is_too_old_to'),
                   ),
                 ),
-              if (devices != null && devices.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton(
-                      style: dangerOutlinedStyle(context),
-                      onPressed: _revokeAll,
-                      child: Text(
-                        context.tr('app.devices.unpair_every_device'),
-                      ),
-                    ),
-                  ),
-                ),
-              for (final d in devices ?? const <DeviceInfo>[])
+              for (final d in ordered)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: SurfaceCard(
@@ -205,6 +196,24 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     ),
                   ),
                 ),
+              // the most destructive thing on the page is its last, and says that this phone goes with it
+              if (devices != null && devices.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    style: dangerOutlinedStyle(context),
+                    onPressed: _revokeAll,
+                    child: Text(context.tr('app.devices.unpair_every_device')),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('app.devices.this_phone_too'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ],
           ),
         ),
