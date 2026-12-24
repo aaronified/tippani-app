@@ -14,10 +14,11 @@ import 'listen_format.dart';
 /// The clips of a work's audiobooks that are not yet quotes, drawn as the same card as the pending imports above the
 /// quotes, and only when there is one to add (ADR-0113). Two rows show; the rest are behind "N more". Each row
 /// says when in the book it was pressed, the chapter, its first words (or that it is waiting for them) and whether
-/// they are ready; pressing a ready one opens the tuning screen, whose Add to annotations puts the quote on this page.
+/// they are ready; pressing one opens the tuning screen, whose Add to annotations puts the quote on this page. A row
+/// still waiting opens too, so its words can be typed (ADR-0055).
 ///
 /// Opening the page also puts words to the waiting clips (the native side refuses below 15% battery and while a
-/// book plays, and says which), because a clip cannot be tuned before it has words.
+/// book plays, and says which), because a clip cannot be added before it has words.
 class WorkBookmarks extends StatefulWidget {
   const WorkBookmarks({super.key, required this.workId, this.onAdded});
 
@@ -175,7 +176,7 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
           ),
         ),
       ),
-      onTap: ready || b.canChoosePortion ? () => _tune(kit, b) : null,
+      onTap: () => _tune(kit, b),
     );
   }
 

@@ -102,7 +102,8 @@ object GateRules {
 
 /// Moves clipped bookmarks to transcribed and titled, one clip at a time, with every gate checked before each.
 ///
-/// It is idempotent: a row that already has a transcript is never transcribed again, and the title is only sent
+/// It is idempotent: a row that already has a transcript is never transcribed again, words the reader typed while a
+/// clip was being heard are not written over, and the title is only sent
 /// once it has a bookmark on the server to change. Everything it needs from Android is passed in, so a JVM test
 /// drives it.
 class TranscriptionRunner(
@@ -122,15 +123,17 @@ class TranscriptionRunner(
 ) {
     private val mutex = Mutex()
 
-    /// Rows still to transcribe: clipped with no words, plus pending ones that could get a clip.
+    /// Rows still to transcribe: clipped with no words, pending ones that could get a clip, and queued ones whose words
+    /// the reader has cleared.
     fun waiting(): Int = rows.all().count { needsText(it) }
 
-    /// A pending row that had no audio to slice ("no_audio") is not retried by a general run, only when asked for
+    /// A pending or queued row that had no audio to slice ("no_audio") is not retried by a general run, only when asked for
     /// by name ([force]), for instance after the book was downloaded.
     private fun needsText(r: BookmarkRow, force: Boolean = false): Boolean =
         r.transcript == null && (
             r.state == BookmarkState.CLIPPED ||
-                (r.state == BookmarkState.PENDING && !capturing(r.uuid) && (force || r.transcribeError != "no_audio"))
+                ((r.state == BookmarkState.PENDING || r.state == BookmarkState.QUEUED) &&
+                    !capturing(r.uuid) && (force || r.transcribeError != "no_audio"))
             )
 
     /// Runs until nothing is left or a gate says no. [only] limits it to one row (the "Transcribe" action).
@@ -164,7 +167,7 @@ class TranscriptionRunner(
             }
             row = rows.get(row.uuid) ?: return false
             if (!made || row.clipPath == null) {
-                rows.update(row.uuid) { it.copy(transcribeError = "no_audio") }
+                rows.update(row.uuid) { if (it.transcript == null) it.copy(transcribeError = "no_audio") else it }
                 return false
             }
         }
@@ -179,10 +182,12 @@ class TranscriptionRunner(
         val text = heard?.text
         if (text.isNullOrBlank()) {
             val why = if (text == null) (transcriber.lastError ?: "failed") else "empty"
-            rows.update(row.uuid) { it.copy(transcribeError = why) }
+            rows.update(row.uuid) { if (it.transcript == null) it.copy(transcribeError = why) else it }
             return false
         }
         val saved = rows.update(row.uuid) {
+            // The reader may have typed the words while the engine listened: theirs stay.
+            if (it.transcript != null) return@update it
             // Only a clipped row moves forward; a row that moved on already (queued by Dart) keeps its state.
             it.copy(
                 transcript = text.trim(),

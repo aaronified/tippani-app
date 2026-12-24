@@ -637,6 +637,181 @@ class TranscriptionRunnerTest {
         assertEquals(1, abs.titles)
     }
 
+    /// An engine that gives timed sentences, during which something else happens to the rows.
+    private fun timed(during: () -> Unit, words: String?) = object : Transcriber {
+        override val lastError: String? = null
+        override fun available() = true
+        override suspend fun transcribe(clip: File, language: String?): String? = words
+        override suspend fun transcribeTimed(clip: File, language: String?): Transcript? {
+            during()
+            return words?.let { Transcript(it, listOf(TimedSentence(it, 0.5, 9.0))) }
+        }
+    }
+
+    private fun runnerWith(rows: BookmarkStore, engine: Transcriber, makeClip: suspend (BookmarkRow) -> Boolean = { false }) =
+        TranscriptionRunner(
+            rows = rows, gates = gates, transcriber = engine, minBattery = { 15 },
+            makeClip = makeClip, capturing = { false },
+            sendTitle = { i, t, title -> abs.retitle(i, t, title) },
+        )
+
+    @Test
+    fun wordsTypedWhileTheClipIsHeardAreNotWrittenOver() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runnerWith(s, timed({ s.setWords("u-1", null, "Typed by hand.") }, "Heard by the phone.")).run()
+        val row = s.get("u-1")!!
+        assertEquals("Typed by hand.", row.transcript)
+        assertTrue(row.sentences.isEmpty())
+        assertNull(row.transcribeError)
+        // and the title is made from them
+        assertEquals("Typed by hand.", abs.bookmarks["li-1:10"])
+    }
+
+    @Test
+    fun aWholeTextTypedAsThePhoneFinishesReplacesItsSentences() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runnerWith(s, TimedFake()).run()
+        // the box was opened while the clip had no words, and ticked after they arrived
+        s.setWords("u-1", null, "Typed by hand.")
+        assertEquals("Typed by hand.", s.get("u-1")!!.transcript)
+        assertTrue(s.get("u-1")!!.sentences.isEmpty())
+    }
+
+    @Test
+    fun aRunThatHearsNothingPutsNoErrorOnWordsTypedMeanwhile() = runBlocking {
+        for (heard in listOf(null, "  ")) {
+            val s = BookmarkStore(MapKeyValue()) { "u-1" }
+            clipped(s)
+            runnerWith(s, timed({ s.setWords("u-1", null, "Typed by hand.") }, heard)).run()
+            assertEquals("Typed by hand.", s.get("u-1")!!.transcript)
+            assertNull("after hearing $heard", s.get("u-1")!!.transcribeError)
+        }
+    }
+
+    @Test
+    fun aClipThatCannotBeMadePutsNoErrorOnWordsTypedMeanwhile() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        runnerWith(s, transcriber, makeClip = { s.setWords(it.uuid, null, "Typed by hand."); false }).run()
+        assertEquals("Typed by hand.", s.get("u-1")!!.transcript)
+        assertNull(s.get("u-1")!!.transcribeError)
+    }
+
+    @Test
+    fun clearingEveryWordLetsThePhoneHearTheClipAgainAndSendsNoSecondTitle() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runnerWith(s, TimedFake()).run()
+        assertEquals(BookmarkState.TITLED, s.get("u-1")!!.state)
+        // every sentence emptied, one after the other
+        s.setWords("u-1", listOf("", "Two."), null)
+        assertEquals(" Two.", s.get("u-1")!!.transcript)
+        s.setWords("u-1", listOf("", ""), null)
+        val cleared = s.get("u-1")!!
+        assertNull(cleared.transcript)
+        assertTrue(cleared.sentences.isEmpty())
+        assertEquals(BookmarkState.CLIPPED, cleared.state)
+        assertTrue(cleared.titleSent)
+        assertEquals(1, runner(s).waiting())
+        assertEquals(1, runner(s).run().done)
+        assertTrue(s.get("u-1")!!.transcript!!.startsWith("Call me Ishmael"))
+        assertEquals(BookmarkState.TRANSCRIBED, s.get("u-1")!!.state)
+        assertEquals(1, abs.titles)
+        assertEquals(0, abs.creates)
+        assertEquals(1, abs.bookmarks.size)
+    }
+
+    @Test
+    fun clearingBeforeTheTitleWasSentSendsItOnceForTheNewWords() = runBlocking {
+        val s = rows()
+        clipped(s)
+        abs.online = false
+        runner(s).run()
+        s.setWords("u-1", null, " \n ")
+        assertEquals(BookmarkState.CLIPPED, s.get("u-1")!!.state)
+        abs.online = true
+        transcriber.text = "Heard the second time."
+        runner(s).run()
+        assertEquals(1, abs.titles)
+        assertEquals("Heard the second time.", abs.bookmarks["li-1:10"])
+    }
+
+    @Test
+    fun aClearedRowThatWasAlreadyAddedStaysAddedAndGetsWordsAgain() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runner(s).run()
+        s.update("u-1") { it.copy(state = BookmarkState.QUEUED) }
+        s.setWords("u-1", null, "")
+        assertEquals(BookmarkState.QUEUED, s.get("u-1")!!.state)
+        assertNull(s.get("u-1")!!.transcript)
+        assertEquals(1, runner(s).waiting())
+        assertEquals(1, runner(s).run().done)
+        assertEquals(BookmarkState.QUEUED, s.get("u-1")!!.state)
+        assertNotNull(s.get("u-1")!!.transcript)
+        assertEquals(1, abs.titles)
+    }
+
+    @Test
+    fun aPendingRowWithNoClipCanBeTypedAndClearedAgain() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        runner(s).run()
+        assertEquals("no_audio", s.get("u-1")!!.transcribeError)
+        s.setWords("u-1", null, "Typed by hand.")
+        assertNull(s.get("u-1")!!.transcribeError)
+        assertEquals(0, runner(s).waiting())
+        s.setWords("u-1", null, "")
+        assertEquals(BookmarkState.PENDING, s.get("u-1")!!.state)
+        assertEquals(1, runner(s).waiting())
+    }
+
+    @Test
+    fun aClearedAddedRowWithNoAudioIsNotTriedOnEveryRun() = runBlocking {
+        val s = rows()
+        s.press("li-1", "B", "A", ItemMeta(), 20.0, "", 1)
+        s.setWords("u-1", null, "Typed by hand.")
+        s.update("u-1") { it.copy(state = BookmarkState.QUEUED) }
+        s.setWords("u-1", null, "")
+        assertEquals(1, runner(s).waiting())
+        runner(s).run()
+        assertEquals(BookmarkState.QUEUED, s.get("u-1")!!.state)
+        assertEquals(0, runner(s).waiting())
+    }
+
+    @Test
+    fun aRowAnEarlierReleaseSavedWithEmptyWordsIsHeardAgain() {
+        fun stored(state: String, words: String) = BookmarkRow.fromJson(
+            org.json.JSONObject()
+                .put("uuid", "u").put("itemId", "i").put("positionSeconds", 5.0).put("state", state)
+                .put("clipPath", "/x/u.m4a").put("transcript", words)
+                .put("sentences", org.json.JSONArray().put(org.json.JSONObject().put("text", "").put("start", 0.5).put("end", 3.0))),
+        )
+        for (state in listOf("clipped", "transcribed", "titled")) {
+            val row = stored(state, "")
+            assertNull(row.transcript)
+            assertTrue(row.sentences.isEmpty())
+            assertEquals(BookmarkState.CLIPPED, row.state)
+        }
+        assertEquals(BookmarkState.QUEUED, stored("queued", " ").state)
+        assertNull(stored("queued", " ").transcript)
+        assertEquals("Kept.", stored("transcribed", "Kept.").transcript)
+    }
+
+    @Test
+    fun aCorrectedSentenceKeepsItsTimesAndTheOthers() = runBlocking {
+        val s = rows()
+        clipped(s)
+        runnerWith(s, TimedFake()).run()
+        s.setWords("u-1", listOf("One!", "Two."), null)
+        val row = s.get("u-1")!!
+        assertEquals("One! Two.", row.transcript)
+        assertEquals(listOf("One!", "Two."), row.sentences.map { it.text })
+        assertEquals(listOf(0.5, 3.0), row.sentences.map { it.start })
+    }
+
     @Test
     fun aPendingRowWithNoClipGetsOneMadeFromTheFile() = runBlocking {
         val s = rows()
