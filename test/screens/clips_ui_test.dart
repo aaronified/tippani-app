@@ -146,6 +146,19 @@ void main() {
       expect(find.text('A line from the book'), findsOneWidget);
     });
 
+    testWidgets(
+      'one whose words the phone has sent to the server still waits to '
+      'be added',
+      (t) async {
+        await show(t, const ChecksScreen(initialTab: ChecksTab.bookmarks));
+        await push(t, [
+          bm(state: 'titled', transcript: 'A line from the book'),
+        ]);
+        expect(find.text('Words ready to add to annotations.'), findsOneWidget);
+        expect(find.textContaining('Done'), findsNothing);
+      },
+    );
+
     testWidgets('says why a clip has no words, not only that it waits', (
       t,
     ) async {

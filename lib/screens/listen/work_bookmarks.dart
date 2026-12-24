@@ -68,10 +68,7 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
 
   List<BookmarkClip> _clips(ListenKit kit) => [
     for (final b in kit.player.bookmarks)
-      if (_items.contains(b.itemId) &&
-          b.stage != BookmarkStage.queued &&
-          b.stage != BookmarkStage.titled)
-        b,
+      if (_items.contains(b.itemId) && b.stage != BookmarkStage.queued) b,
   ];
 
   Future<void> _putWords(ListenKit kit) async {

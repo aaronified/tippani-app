@@ -1881,7 +1881,6 @@ app.listen.bm_pending = রাখা হয়েছে। ক্লিপ র�
 app.listen.bm_clipped = ক্লিপ রাখা হয়েছে। লেখা তৈরি হচ্ছে।
 app.listen.bm_transcribed = লেখা তৈরি, উদ্ধৃতিতে যোগ করা যায়।
 app.listen.bm_queued = উদ্ধৃতি হিসেবে যোগ হয়েছে।
-app.listen.bm_titled = শেষ। সার্ভারের বুকমার্কে লেখাটা আছে।
 app.listen.bm_error = লেখা এখনও তৈরি করা যায়নি। আবার চেষ্টা হবে।
 app.listen.bm_delete = ক্লিপ আর লেখা মুছুন
 app.listen.bm_delete_body = এই ফোন থেকে রেকর্ডিং আর লেখা সরিয়ে দেয়। বুকমার্কটা থাকে।

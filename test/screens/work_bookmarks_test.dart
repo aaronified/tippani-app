@@ -230,6 +230,23 @@ void main() {
       },
     );
 
+    // #402: what the phone leaves for a book synced to Audiobookshelf once it has written the words
+    testWidgets('a clip the phone has titled is here, and is added once', (
+      t,
+    ) async {
+      await open(t, [clip(state: 'titled')]);
+      expect(find.text('Ready'), findsOneWidget);
+      await t.tap(find.text('Fiction has enabled us.'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add to annotations'));
+      await t.pumpAndSettle();
+      expect(backend.methods, contains('markQueued'));
+      backend.pushBookmarks([clip(state: 'queued')]);
+      await t.pumpAndSettle();
+      expect((await library.quotes(workId: work.id)), hasLength(1));
+      expect(find.text('Ready'), findsNothing);
+    });
+
     testWidgets('a quote made from a clip has Tune in its menu, and it saves', (
       t,
     ) async {

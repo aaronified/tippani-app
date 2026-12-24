@@ -1,9 +1,10 @@
 /// An audiobook bookmark as the native side keeps it: the moment, its clip, and how far its words have got.
 library;
 
-/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports before ADR-0113) -> titled (the
-/// Audiobookshelf bookmark carries an excerpt).
-enum BookmarkStage { pending, clipped, transcribed, queued, titled }
+/// pending (a row, no clip yet) -> clipped -> transcribed -> queued (added to the annotations, or sent to Pending imports
+/// before ADR-0113). Only queued is added. The phone's `titled` is a transcribed row whose words have also reached its
+/// Audiobookshelf bookmark, so it is read as transcribed (ADR-0113).
+enum BookmarkStage { pending, clipped, transcribed, queued }
 
 /// One word of a clip with the seconds it starts and ends, counted from the start of the clip.
 class ClipWord {
@@ -167,12 +168,11 @@ class BookmarkClip {
   ];
 
   /// The row's stage. Words typed by hand do not move a row on natively, and a row that has words is not waiting for
-  /// them, whoever wrote them: it reads as ready.
+  /// them, whoever wrote them: it reads as ready. That is how the phone's `titled` is read, too: it has words.
   static BookmarkStage _stage(String state, String transcript) =>
       switch (state) {
         'transcribed' => BookmarkStage.transcribed,
         'queued' => BookmarkStage.queued,
-        'titled' => BookmarkStage.titled,
         _ when transcript.trim().isNotEmpty => BookmarkStage.transcribed,
         'clipped' => BookmarkStage.clipped,
         _ => BookmarkStage.pending,

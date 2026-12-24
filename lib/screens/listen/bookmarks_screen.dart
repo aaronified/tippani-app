@@ -18,7 +18,6 @@ String bookmarkStageToken(BookmarkStage s) => switch (s) {
   BookmarkStage.clipped => 'app.listen.bm_clipped',
   BookmarkStage.transcribed => 'app.listen.bm_transcribed',
   BookmarkStage.queued => 'app.listen.bm_queued',
-  BookmarkStage.titled => 'app.listen.bm_titled',
 };
 
 /// The words for why a clip has no words yet, from the code the phone's speech service gave. An unknown code (and the

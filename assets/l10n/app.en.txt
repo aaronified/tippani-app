@@ -1884,7 +1884,6 @@ app.listen.bm_pending = Saved. Recording its clip.
 app.listen.bm_clipped = Clip saved. Writing out its words.
 app.listen.bm_transcribed = Words ready to add to annotations.
 app.listen.bm_queued = Added as a quote.
-app.listen.bm_titled = Done. The bookmark on the server carries the words.
 app.listen.bm_error = The words could not be made yet. They will be tried again.
 app.listen.bm_delete = Delete clip and words
 app.listen.bm_delete_body = Removes the recording and the words from this phone. The bookmark itself stays.

@@ -60,7 +60,7 @@ Rules: one book at a time; a file is complete only when its length equals the si
 
 Native (`listen/clips/`, see its README). Pressing Bookmark (the in-app button, Android Auto's action, the notification) writes a row first, then the Audiobookshelf bookmark as before, then keeps a clip of the audio around the press and, later, its words. Dart reads the rows and queues the one-quote file; native never uploads to Tippani.
 
-**Row states.** `pending` (row written, no clip yet), `clipped` (an AAC clip is stored), `transcribed` (the text is on the row), `queued` (Dart queued the one-quote file; the text is kept), `titled` (the ABS title is now the text's first words). A row that is `queued` and has had its ABS title sent stays `queued`. A failure never goes back a state or loses the clip: the row keeps its state and `transcribeError`.
+**Row states.** `pending` (row written, no clip yet), `clipped` (an AAC clip is stored), `transcribed` (the text is on the row), `queued` (Dart added the quote to the annotations; the text is kept), `titled` (a `transcribed` row whose ABS title is now the text's first words; it has **not** been added, and Dart reads it as `transcribed`). Only `queued` means added. A row that is `queued` and has had its ABS title sent stays `queued`. A failure never goes back a state or loses the clip: the row keeps its state and `transcribeError`.
 
 | Method | Arguments | Returns |
 |---|---|---|

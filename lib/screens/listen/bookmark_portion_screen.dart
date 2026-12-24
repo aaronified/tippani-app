@@ -339,9 +339,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     final range = coveredRange(p, sentences);
     final editing = widget.quote != null;
     // a clip already added is locked, except to the tuning of its own quote
-    final queued =
-        !editing &&
-        (b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled);
+    final queued = !editing && b.stage == BookmarkStage.queued;
     final crosses = filing.crosses;
     final startLabel = filing.start?.label;
     final height = MediaQuery.sizeOf(context).height;
@@ -764,8 +762,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   /// be added whole, filed at the second it was pressed.
   Widget _wholeBody(BuildContext context, BookmarkClip b) {
     final text = Theme.of(context).textTheme;
-    final added =
-        b.stage == BookmarkStage.queued || b.stage == BookmarkStage.titled;
+    final added = b.stage == BookmarkStage.queued;
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
       body: Column(

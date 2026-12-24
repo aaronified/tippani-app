@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Synced bookmarks can be added: once its words are written, a bookmark on Audiobookshelf offers Add to annotations.
 - A bookmark with no words opens: type them from Bookmarks or a work's page, even while it records or with no clip.
 - Cleared bookmark words can be made again: the phone hears the clip once more, also for bookmarks left empty before.
 - Words you type on a bookmark stay: the phone no longer writes over them when it finishes hearing the clip.

@@ -28,3 +28,11 @@
 ## Tests
 
 `test/listen/bookmark_audio_test.dart` (the quote, whole, update, finding it again), `test/screens/bookmark_portion_test.dart` (the button, no work, tune mode), `test/screens/work_bookmarks_test.dart` (the rows, the press through to a quote on the page, Tune from the menu, the pending-imports button).
+
+## Amendment: a bookmark titled on Audiobookshelf has not been added (24 December 2026)
+
+The native row's states were planned in the order transcribed, queued, titled ([Plan-Listen](Plan-Listen.md)), and the screens read `titled` as added. The phone sends the Audiobookshelf title as soon as the words are made, before anything is added, and only a `transcribed` row becomes `titled`. So every synced bookmark lost **Add to annotations**, its pencil and its place on the work page (#402).
+
+**Only `queued` means added.** Dart reads `titled` as `transcribed`, which also puts right the rows already stored as `titled`; no step leaves `queued`, so an added clip cannot be added again. The Bookmarks card no longer has a line of its own for a titled row. *Rejected: having the native side stop writing `titled` and rewrite stored rows. It changes what is on every phone to say what `titleSent` already says.*
+
+**Cost.** A row whose quote was written but never marked `queued` (the app killed between the two, or, before this ADR, an upload whose answer was lost) offers Add again once titled, as it already did before its title was sent.
