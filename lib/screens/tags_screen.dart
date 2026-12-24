@@ -266,6 +266,7 @@ class _TagsScreenState extends State<TagsScreen> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) => SafeArea(
           child: Padding(

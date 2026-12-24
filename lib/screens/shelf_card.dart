@@ -337,6 +337,7 @@ class ShelfButton extends StatelessWidget {
     void open() => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheet) => DetailsScope(
         source: source,

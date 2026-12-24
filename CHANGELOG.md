@@ -57,6 +57,15 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Work titles keep their words whole: a tile widens for a long word, and the block on "All works" is no longer off to one side.
 - Roles are capitalised: "Author · Actor", and beside About it reads "applies to every work".
 - A screen's name stays whole at large text: "People and characters" takes two lines beside the add button on a small phone.
+- Works with one name can be told apart: Duplicates and Series rows show each work's cover, year and kind.
+- The answers on Import and checks cards line up: a gap under the words, one row with the way out first, and Duplicates and Series on the same card as the other tabs. "Merge into the chosen one" is now "Merge", under a line saying to choose the one to keep.
+- One quote is "1 quote": Duplicates, Move to another work and the wrong-file warning no longer say "1 quotes".
+- A film's wrong file is not called a book's: the warning names the film or show.
+- Stray marks counts agree: a line says how many of the waiting marks are shown, and a mark with no automatic fix says so.
+- Bookmarks are cards: the title, its mark and a menu share a line, Delete is in the menu, and "Choose words" is a button.
+- Editing an imported quote is in plain words: it is titled "Edit imported quote", and Cancel and Save stay at the foot of the screen.
+- Tall sheets stop below the status bar: their titles and handles are no longer under the clock.
+- Pending import keeps its button off the quotes: "Approve all" is in a bar under the list, and the tick boxes and words are in one column.
 
 ## [0.27.2] - 2026-12-23
 

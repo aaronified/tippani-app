@@ -1,6 +1,7 @@
 # ADR-0128: The add button is a small round one, and a list with row menus adds from its top bar
 
-- **Status:** Accepted and built. Supersedes decision 5 of
+- **Status:** Accepted and built; decision 4's worded button on Pending import is superseded by
+  [ADR-0133](ADR-0133-Pending-Imports-Bars-Stand-Under-The-List-And-A-Long-Sheets-Answers-Stay-At-Its-Foot.md). Supersedes decision 5 of
   [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md) as far as the
   button's shape goes (its shadow stands), and the message bar's lift in
   [ADR-0118](ADR-0118-Raised-Surfaces-Cast-One-Shadow-And-Sideways-Rows-Fade-Where-They-Have-More.md). Issue #319, from a review of every

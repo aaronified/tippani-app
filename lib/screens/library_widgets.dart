@@ -897,6 +897,55 @@ class MonogramCover extends StatelessWidget {
   }
 }
 
+/// A work's cover beside its name in a list on Import and checks, where works of one name have to be told apart.
+/// The one Duplicates and Series rows both draw, with [workYearKind] under the name.
+class WorkRowCover extends StatelessWidget {
+  const WorkRowCover({super.key, required this.work});
+
+  final Work work;
+
+  @override
+  Widget build(BuildContext context) => WorkCover(
+    work: work,
+    width: 40,
+    height: 56,
+    fallback: MonogramCover(work: work, width: 40, height: 56),
+  );
+}
+
+/// "1897 · Book": the year, where there is one, and the kind.
+String workYearKind(BuildContext context, Work work) => [
+  if (work.year != null)
+    workYearText(context, work.year!, circa: work.yearCirca),
+  workKindLabel(work.kind),
+].join(' \u00b7 ');
+
+/// The answers at the foot of a card on Import and checks: a gap under the words, then one row at the card's end with
+/// the way out first and the action last, wrapping where large text leaves no room.
+class CheckCardActions extends StatelessWidget {
+  const CheckCardActions({super.key, required this.children, this.gap = 12});
+
+  final List<Widget> children;
+
+  /// The room above the row.
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: gap),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: children,
+      ),
+    ),
+  );
+}
+
 /// What a list says when it is empty: a quiet icon, a line, and what to do about it. The one empty state of the app:
 /// centred in the room the page has, and scrolling rather than spilling where that room is short (a small phone, large
 /// text).

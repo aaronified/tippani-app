@@ -7,6 +7,8 @@ import '../../listen/listen_kit.dart';
 import '../../listen/player/bookmark_clip.dart';
 import '../../theme/tabler.dart';
 import '../../listen/portion/portion.dart';
+import '../../theme/icon_sizes.dart';
+import '../../theme/material_surface.dart';
 import 'bookmark_portion_screen.dart';
 import 'listen_format.dart';
 
@@ -85,10 +87,17 @@ class BookmarksList extends StatelessWidget {
                 ],
               )
             : ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  32 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   for (final b in list)
-                    ListTile(
-                      onTap: b.canChoosePortion || b.hasWords
+                    _BookmarkCard(
+                      clip: b,
+                      onOpen: b.canChoosePortion || b.hasWords
                           ? () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => BookmarkPortionScreen(
@@ -98,67 +107,131 @@ class BookmarksList extends StatelessWidget {
                               ),
                             )
                           : null,
-                      leading: const Icon(Ti.bookmark),
-                      title: Text(
-                        b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${clock(b.position)}'
-                            '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
-                          ),
-                          Text(context.tr(bookmarkStageToken(b.stage))),
-                          if (b.canChoosePortion)
-                            Text(
-                              b.portionStart != null && b.portionEnd != null
-                                  ? context.tr('app.listen.portion_row', {
-                                      'range': portionRange(
-                                        Portion(b.portionStart!, b.portionEnd!),
-                                        clock,
-                                      ),
-                                    })
-                                  : context.tr('app.listen.portion_choose'),
-                              // The row opens the portion screen; the line saying so is drawn as the press it is,
-                              // not as one more line of status (F-032).
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                  ),
-                            ),
-                          if (b.hasWords)
-                            Text(
-                              b.transcript,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          if (b.transcribeError != null && b.waitingForWords)
-                            Text(
-                              context.tr(bookmarkErrorToken(b.transcribeError)),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                        ],
-                      ),
-                      isThreeLine: true,
                       // Every row can be deleted, the one still recording too: the phone stops the recording and
                       // drops the row, so a bookmark that will never be wanted is not left waiting (F-032).
-                      trailing: IconButton(
-                        tooltip: context.tr('app.listen.bm_delete'),
-                        icon: Icon(Ti.trash, color: dangerColor(context)),
-                        onPressed: () => _delete(context, b),
-                      ),
+                      onDelete: () => _delete(context, b),
                     ),
                 ],
               );
       },
+    );
+  }
+}
+
+/// One bookmark, on the card the other tabs draw: its glyph and book on the first line with the menu that holds
+/// Delete (ADR-0029, red as anything that deletes is, ADR-0060), and what is known of it under the title.
+class _BookmarkCard extends StatelessWidget {
+  const _BookmarkCard({
+    required this.clip,
+    required this.onOpen,
+    required this.onDelete,
+  });
+
+  final BookmarkClip clip;
+  final VoidCallback? onOpen;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = clip;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final quiet = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final glyph = IconTheme.of(context).size ?? IconSizes.standard;
+    return SurfaceCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Ti.bookmark, size: glyph),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      b.bookTitle.isEmpty ? b.itemId : b.bookTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  PopupMenuButton<bool>(
+                    tooltip: context.tr('common.more.aria'),
+                    icon: Icon(
+                      Ti.dotsVertical,
+                      size: IconSizes.dense,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onSelected: (_) => onDelete(),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: true,
+                        child: Text(
+                          context.tr('app.listen.bm_delete'),
+                          style: TextStyle(color: dangerColor(context)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Padding(
+                padding: EdgeInsetsDirectional.only(start: glyph + 12, end: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${clock(b.position)}'
+                      '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
+                      style: quiet,
+                    ),
+                    Text(context.tr(bookmarkStageToken(b.stage)), style: quiet),
+                    if (b.hasWords)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          b.transcript,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    if (b.transcribeError != null && b.waitingForWords)
+                      Text(
+                        context.tr(bookmarkErrorToken(b.transcribeError)),
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    // the card opens the portion screen too; the button says so, and what it is for (F-032)
+                    if (b.canChoosePortion)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: FilledButton.tonal(
+                          onPressed: onOpen,
+                          child: Text(
+                            b.portionStart != null && b.portionEnd != null
+                                ? context.tr('app.listen.portion_row', {
+                                    'range': portionRange(
+                                      Portion(b.portionStart!, b.portionEnd!),
+                                      clock,
+                                    ),
+                                  })
+                                : context.tr('app.listen.portion_choose'),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

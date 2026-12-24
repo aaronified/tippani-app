@@ -24,6 +24,7 @@ Future<void> offerSeriesAdd(
   final online = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (sheet) => _SeriesAdd(
       store: store,
