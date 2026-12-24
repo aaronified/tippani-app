@@ -9,6 +9,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Jobs are easier to scan: even spacing, a colour for each state, one Stop glyph, and Stop every job only on Now.
+- Server backup is in plain words: "encrypted", one date form, "Restore" throughout, and buttons of one width.
+- KOReader setup is numbered steps: each part is on its own card, and what the server has not heard says "Not yet".
+- The server log is easier to read: local times under each day, warnings in a band, and the app's search and share.
+- Folder and source actions are words: Remove, Test and Test all. Rebuild search is now on Server administration.
+- Phone backups show date and size: not the file name, and the page says what a backup keeps and what it does not.
+- What's new is tidier: a card for each version, an arrow that turns, dates in words and bullets that wrap neatly.
+- The app log is called App log: one margin, and "Clear the log" stands at the foot, away from Share.
 - Tags' search is in the bar: it stands where People and Details have theirs, and every search pill has an edge you can see in the dark.
 - Source files lead with a name: a file for a work that is not on this phone is headed by its file name, and no longer counts "0 quotes".
 - Emptying the Bin is said in words: the bar reads "Empty bin", and deleting one thing for good is in the row's menu, away from Restore.

@@ -124,8 +124,9 @@ void main() {
 
     testWidgets('shows each change by its header only', (tester) async {
       await open(tester);
-      expect(find.text('• Sync conflicts has its own place'), findsOneWidget);
-      expect(find.text('• A short change.'), findsOneWidget);
+      expect(find.text('Sync conflicts has its own place'), findsOneWidget);
+      expect(find.text('A short change.'), findsOneWidget);
+      expect(find.text('•'), findsNWidgets(2));
       expect(find.textContaining('Settle one'), findsNothing);
     });
 

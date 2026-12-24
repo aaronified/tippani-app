@@ -292,7 +292,9 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
               'name': file!.name,
             })
           : tx('app.admin_backup.every_reader_s_library_on_the_2', {
-              'created': info!.created,
+              // the date as the card above writes it
+              'created':
+                  humanStamp(info!.created, withTime: true) ?? info.created,
             }),
       yes: context.tr('home.daily.resume.label'),
       danger: true,
@@ -415,17 +417,35 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                     ? context.tr(
                                         'app.admin_backup.the_server_has_no_backup_yet',
                                       )
-                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${bytesLabel(info.size)} · ${switch (info.key) {
-                                        'password' => info.account.isEmpty ? context.tr('app.admin_backup.kind_password_unknown') : context.tr('app.admin_backup.kind_password', {'account': info.account}),
-                                        'passphrase' => context.tr('app.admin_backup.kind_passphrase'),
-                                        'none' => context.tr('app.admin_backup.kind_none'),
-                                        _ => context.tr('app.admin_backup.kind_unknown'),
-                                      }}',
+                                    : '${humanStamp(info.created, withTime: true) ?? info.name} · ${bytesLabel(info.size)}',
                               ),
+                              // how it is locked, a sentence of its own under when it was made
+                              if (info != null)
+                                Text(switch (info.key) {
+                                  'password' =>
+                                    info.account.isEmpty
+                                        ? context.tr(
+                                            'app.admin_backup.kind_password_unknown',
+                                          )
+                                        : context.tr(
+                                            'app.admin_backup.kind_password',
+                                            {'account': info.account},
+                                          ),
+                                  'passphrase' => context.tr(
+                                    'app.admin_backup.kind_passphrase',
+                                  ),
+                                  'none' => context.tr(
+                                    'app.admin_backup.kind_none',
+                                  ),
+                                  _ => context.tr(
+                                    'app.admin_backup.kind_unknown',
+                                  ),
+                                }),
                               const SizedBox(height: 12),
-                              Wrap(
+                              // one under another at one width, as on this phone's own Backup and restore
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 spacing: 8,
-                                runSpacing: 8,
                                 children: [
                                   FilledButton.icon(
                                     onPressed: _working == null ? _make : null,
@@ -478,9 +498,9 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              Wrap(
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 spacing: 8,
-                                runSpacing: 8,
                                 children: [
                                   if (info != null)
                                     OutlinedButton(

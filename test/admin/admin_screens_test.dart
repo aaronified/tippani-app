@@ -1,3 +1,5 @@
+import 'package:tippani/theme/tabler.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -220,7 +222,7 @@ void main() {
       await tapButton(tester, 'Back up');
       expect(admin.kept, isNotNull);
       expect(
-        find.textContaining('sealed with the password of alice'),
+        find.textContaining('Encrypted with the password of alice'),
         findsOneWidget,
       );
 
@@ -248,7 +250,7 @@ void main() {
             .colorScheme
             .error;
         for (final words in [
-          'Restore the kept backup',
+          'Restore the server\'s backup',
           'Restore from a file',
         ]) {
           final label = tester.widget<RichText>(
@@ -282,7 +284,7 @@ void main() {
             pollEvery: const Duration(milliseconds: 10),
           ),
         );
-        await tester.tap(find.text('Restore the kept backup'));
+        await tester.tap(find.text('Restore the server\'s backup'));
         await tester.pumpAndSettle();
         await tapButton(tester, 'Continue');
         // the safety copy's password, then the backup's own
@@ -315,7 +317,7 @@ void main() {
           pollEvery: const Duration(milliseconds: 10),
         ),
       );
-      await tester.tap(find.text('Restore the kept backup'));
+      await tester.tap(find.text('Restore the server\'s backup'));
       await tester.pumpAndSettle();
       await tapButton(tester, 'Continue');
       await typeInDialog(tester, 'secret');
@@ -499,5 +501,188 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+  });
+
+  group('the server pages read plainly (#338)', () {
+    final jobs = [
+      const JobInfo(id: 1, kind: 'abs.sync', state: 'running'),
+      const JobInfo(
+        id: 2,
+        kind: 'import',
+        state: 'queued',
+        subject: 'My Clippings.txt',
+        ahead: 7,
+        username: 'alice',
+      ),
+      const JobInfo(id: 3, kind: 'something.new', state: 'queued'),
+    ];
+
+    Rect badge(WidgetTester t, String state) => t.getRect(
+      find
+          .ancestor(of: find.text(state), matching: find.byType(Container))
+          .first,
+    );
+
+    Color badgeColour(WidgetTester t, String state) =>
+        (t
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.text(state),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color!;
+
+    testWidgets(
+      'a job card is evenly spaced, and Stop ends where the badge does',
+      (t) async {
+        final admin = FakeAdmin()..current = [jobs[1]];
+        await open(t, AdminJobsScreen(service: admin));
+        final subject = t.getRect(find.text('My Clippings.txt'));
+        final ahead = t.getRect(find.text('7 ahead of it'));
+        final by = t.getRect(find.text('by alice'));
+        expect(ahead.top - subject.bottom, 8);
+        expect(by.top - ahead.bottom, 8);
+        expect(
+          t.getRect(find.text('Stop')).right,
+          moreOrLessEquals(badge(t, 'Waiting').right, epsilon: 0.5),
+        );
+        // one glyph for stopping, on the card and in the bar
+        for (final words in ['Stop', 'Stop every job']) {
+          expect(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text(words),
+                matching: find.bySubtype<TextButton>(),
+              ),
+              matching: find.byIcon(Ti.playerStopFilled),
+            ),
+            findsOneWidget,
+            reason: words,
+          );
+        }
+      },
+    );
+
+    testWidgets('a job says what it is, and its state has its own colour', (
+      t,
+    ) async {
+      final admin = FakeAdmin()
+        ..current = jobs
+        ..past = [
+          const JobInfo(id: 4, kind: 'server.backup', state: 'failed'),
+          const JobInfo(id: 5, kind: 'server.backup', state: 'succeeded'),
+          const JobInfo(id: 6, kind: 'server.backup', state: 'cancelled'),
+        ];
+      await open(t, AdminJobsScreen(service: admin));
+      expect(find.text('Audiobookshelf sync'), findsOneWidget);
+      expect(find.text('Job'), findsOneWidget);
+      expect(find.text('something.new'), findsOneWidget);
+      await t.tap(find.text('Past'));
+      await t.pumpAndSettle();
+      expect(find.text('Cancelled'), findsOneWidget);
+      final scheme = Theme.of(t.element(find.byType(AdminJobsScreen)))
+          .colorScheme;
+      expect(badgeColour(t, 'Failed'), scheme.error);
+      expect({
+        badgeColour(t, 'Failed'),
+        badgeColour(t, 'Done'),
+        badgeColour(t, 'Cancelled'),
+      }, hasLength(3));
+    });
+
+    testWidgets(
+      'Stop every job is only on Now, and an empty tab says so in the '
+      'middle',
+      (t) async {
+        final admin = FakeAdmin()..current = [jobs[1]];
+        await open(t, AdminJobsScreen(service: admin));
+        expect(find.text('Stop every job'), findsOneWidget);
+        await t.tap(find.text('Past'));
+        await t.pumpAndSettle();
+        expect(find.text('Stop every job'), findsNothing);
+        await t.tap(find.text('Common'));
+        await t.pumpAndSettle();
+        expect(find.text('Stop every job'), findsNothing);
+        final words = find.text(
+          'This server has no queue, so there is nothing to start.',
+        );
+        // the test's view is 2400 tall: the words stand about its middle, not at its top
+        expect(t.getCenter(words).dy, greaterThan(900));
+      },
+    );
+
+    testWidgets('server backup says how it is locked in plain words, one date '
+        'form and one button width', (t) async {
+      final admin = FakeAdmin()
+        ..kept = const BackupInfo(
+          name: 'b.tippani',
+          created: '2026-12-18 03:00',
+          size: 10,
+        );
+      await open(
+        t,
+        AdminBackupScreen(service: admin, files: FakeServerFiles()),
+      );
+      expect(
+        find.text('Encrypted. The password used is unknown.'),
+        findsOneWidget,
+      );
+      expect(find.text('Backup on the server'), findsOneWidget);
+      expect(find.text('Restore a backup'), findsOneWidget);
+      expect(find.textContaining('sealed'), findsNothing);
+      double width(String words) => t
+          .getSize(
+            find.ancestor(
+              of: find.text(words),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          )
+          .width;
+      expect(width('Save on this phone'), width('Back up again'));
+      expect(width('Restore from a file'), width('Back up again'));
+      await t.tap(find.text('Restore the server\'s backup'));
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('backup made 18 December 2026, 03:00'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2026-12-18'), findsNothing);
+    });
+
+    testWidgets('folders and sources name their actions, under one heading '
+        'style', (t) async {
+      final admin = FakeAdmin()
+        ..mounts = [
+          const MountInfo(id: 'b', label: 'Books', path: '/library/books'),
+        ];
+      await open(t, AdminFoldersScreen(service: admin));
+      expect(find.widgetWithText(TextButton, 'Remove'), findsOneWidget);
+      expect(find.byIcon(Ti.x), findsNothing);
+      expect(t.getTopLeft(find.text('BACKUPS')).dx, 28);
+      expect(t.getTopLeft(find.text('TIDY UP')).dx, 28);
+
+      await open(t, AdminSourcesScreen(service: admin));
+      expect(find.widgetWithText(TextButton, 'Test'), findsNWidgets(2));
+      expect(find.widgetWithText(TextButton, 'Test all'), findsOneWidget);
+      expect(t.getTopLeft(find.text('WHO THE SERVER ASKS')).dx, 28);
+      expect(find.textContaining('search index'), findsNothing);
+    });
+
+    testWidgets('the search index is rebuilt from Server administration', (
+      t,
+    ) async {
+      final admin = FakeAdmin();
+      await open(t, AdminScreen(service: admin, files: FakeServerFiles()));
+      expect(find.text('Rebuild the search index'), findsOneWidget);
+      await t.tap(find.text('Rebuild'));
+      await t.pumpAndSettle();
+      expect(admin.calls, ['reindex']);
+      expect(find.text('The search index is rebuilt.'), findsOneWidget);
+    });
   });
 }

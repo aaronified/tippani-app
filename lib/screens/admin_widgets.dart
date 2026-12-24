@@ -4,6 +4,7 @@ import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/section_heading.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -110,21 +111,16 @@ class _LoaderState<T> extends State<Loader<T>> {
   }
 }
 
-/// A heading above a group of cards.
+/// A heading above a group of cards, as [PrefGroup] draws its own: one heading style on every settings page. For a list
+/// whose cards are 16 in from the sides.
 class AdminHeading extends StatelessWidget {
   const AdminHeading(this.text, {super.key});
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
+    padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
+    child: Text(text.toUpperCase(), style: headingStyle(context)),
   );
 }
 

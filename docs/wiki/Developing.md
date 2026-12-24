@@ -65,8 +65,8 @@ gets a log line, a backup section and an update toast without writing any of the
 | `version.dart`, `update_check.dart` | `appVersion` (a test fails if it differs from `pubspec.yaml`). On open the app asks GitHub for the latest release of this repository; only a tag `app-vX.Y.Z` counts, so the server's tags are never mistaken for an app release. A release whose APK is not uploaded yet reads as up to date. |
 | `update_controller.dart`, `update_ui.dart` | A newer version shows a toast with **Download**; one press downloads, with progress and Cancel, then opens Android's installer. A check that cannot reach GitHub on open is silent; one the reader asks for in Settings says what happened. Nothing downloads until Download is pressed. |
 | `apk_install.dart` | The download and the installer, through `ota_update`, into the app's own storage (no storage permission). A download whose SHA-256 differs from the release's is refused; one already on the phone with the right checksum is installed without downloading again. |
-| `changelog.dart`, `changelog_screen.dart` | `CHANGELOG.md` is bundled as an asset. After an update the entry for the new version appears once; **What's new** in Settings lists every version. A first install shows nothing: there is nothing to be new since. |
-| `app_log.dart`, `log_screen.dart` | A log of what the app did, written to its own storage, readable, copyable and shareable in Settings. Credentials are redacted before a line is kept, and callers pass what happened, never what was said. |
+| `changelog.dart`, `changelog_screen.dart` | `CHANGELOG.md` is bundled as an asset. After an update the entry for the new version appears once; **What's new** in Settings lists every version, each on a card, the dates in words; a "not released yet" heading with nothing under it is left out. A first install shows nothing: there is nothing to be new since. |
+| `app_log.dart`, `log_screen.dart` | A log of what the app did, written to its own storage, readable, copyable, shareable and clearable (at the foot) in Settings. Credentials are redacted before a line is kept, and callers pass what happened, never what was said. |
 | `backup.dart`, `backup_screen.dart` | A backup is a JSON file of sections, one per `BackupContributor`. It is written to the app's storage and to Downloads, restored from either or from a file, and refused with a sentence if it is not ours, too big or from a newer app. **The device token is never in it.** |
 | `files.dart`, `MainActivity.kt` | One narrow interface over one native channel: backups, the log, the Downloads copy (MediaStore, no permission) and the installer. Tests use `MemoryAppFiles`. |
 
@@ -241,7 +241,8 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
 **App log** is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
 `GET /admin/logs` by an admin (`server_log.dart`, `server_log_screen.dart`): levels, a window set by the server's clock, a keyword,
 paging with the first answer's window sent back so lines logged meanwhile are in neither page. They are never mixed on a screen,
-in Copy or in Share, and the server's lines are redacted on the way out like the app's.
+in Copy or in Share, and the server's lines are redacted on the way out like the app's. On the screen a line is stamped with the
+phone's clock under its day's heading, and a warning stands in a band; Copy and Share keep the full UTC stamps.
 
 ## Decisions made in the scaffold
 

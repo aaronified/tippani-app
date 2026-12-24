@@ -6,6 +6,7 @@ import '../koreader/koreader_folder_sync.dart';
 import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
+import 'prefs_widgets.dart';
 
 /// "KOReader folder" on the KOReader setup screen: choose the local folder the plugin writes into, and read it on a press
 /// (ADR-0099). Nothing here runs on its own: the folder is read when "Import from KOReader" is pressed and never otherwise.
@@ -87,11 +88,9 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
     final text = Theme.of(context).textTheme;
     final folder = _folder;
     final r = _report;
-    return Column(
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 24),
-        Text(context.tr('app.koreader.folder_title'), style: text.titleSmall),
         Text(
           context.tr('app.koreader.folder_note'),
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -147,6 +146,12 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
         if (_problem != null)
           Text(context.tr(_problem!), style: TextStyle(color: scheme.error)),
         if (r != null) ..._lines(context, r),
+      ],
+    );
+    return PrefGroup(
+      title: context.tr('app.koreader.folder_title'),
+      children: [
+        Padding(padding: const EdgeInsets.all(prefInset), child: body),
       ],
     );
   }

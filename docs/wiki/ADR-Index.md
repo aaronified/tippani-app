@@ -169,3 +169,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0136](ADR-0136-A-Settings-Row-Is-One-Short-Line-With-The-Same-Room-Round-It-On-A-Card.md): A settings row is one short line, with the same room round it, on a card
 - [ADR-0137](ADR-0137-A-Lists-Search-Stands-In-The-Bar-Its-Tabs-Share-The-Width-By-Need-And-Deleting-For-Good-Is-In-The-Rows-Menu.md): A list's search stands in the bar, its tabs share the width by need, and deleting for good is in the row's menu
 - [ADR-0138](ADR-0138-Pairing-Offline-And-An-Old-Server-Are-Each-Said-Once-With-What-To-Do.md): Pairing, offline and an old server are each said once, with what to do
+- [ADR-0139](ADR-0139-The-Servers-Pages-Say-Their-Actions-In-Words-And-Write-Dates-And-States-For-A-Person.md): The server's pages say their actions in words, and write dates and states for a person

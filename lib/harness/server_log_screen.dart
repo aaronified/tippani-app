@@ -6,9 +6,10 @@ import '../app_controller.dart';
 import 'log_screen.dart' show ShareText, shareThroughSheet;
 import 'server_log.dart';
 import '../l10n/l10n.dart';
-import '../theme/icon_sizes.dart';
+import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/bar_search.dart';
 import '../widgets/edge_fade_row.dart';
 
 final _windows = <(String, Duration)>[
@@ -17,6 +18,21 @@ final _windows = <(String, Duration)>[
   (tx('settings.logs.range.week.label'), Duration(days: 7)),
   (tx('settings.logs.range.month.label'), Duration(days: 30)),
 ];
+
+/// A level's name as the server's own web page writes it.
+String _levelName(String level) => switch (level) {
+  'error' => tx('settings.logs.level.error.label'),
+  'warn' => tx('settings.logs.level.warn.label'),
+  'info' => tx('settings.logs.level.info.label'),
+  'request' => tx('settings.logs.level.request.label'),
+  'asset' => tx('settings.logs.level.asset.label'),
+  'trace' => tx('settings.logs.level.trace.label'),
+  _ => level,
+};
+
+/// A line's clock time, on this phone's clock. The day is written once, above its lines.
+String _clock(DateTime t) =>
+    [t.hour, t.minute, t.second].map((n) => '$n'.padLeft(2, '0')).join(':');
 
 /// The Tippani SERVER's log, for an admin. It is not the app's log (that is this phone's own record, and
 /// sits under App log): these are lines the server printed, one per request and one per event, kept there
@@ -140,7 +156,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           ),
           IconButton(
             tooltip: context.tr('common.action.share.label'),
-            icon: const Icon(Ti.share),
+            icon: const Icon(Ti.share2),
             onPressed: _lines.isEmpty
                 ? null
                 : () =>
@@ -157,22 +173,17 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          // the app's search pill, 16 in as everything above and below it is
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              textCapitalization: TextCapitalization.none,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: BarSearch(
               controller: _query,
-              textInputAction: TextInputAction.search,
+              hintText: context.tr('app.server_log.search_the_log'),
               onSubmitted: (v) => _apply(_filter.copyWith(query: v)),
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: context.tr('app.server_log.search_the_log'),
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  tooltip: context.tr('common.help.topbar.search.term'),
-                  icon: const Icon(Ti.search, size: IconSizes.dense),
-                  onPressed: () => _apply(_filter.copyWith(query: _query.text)),
-                ),
+              leading: IconButton(
+                tooltip: context.tr('common.help.topbar.search.term'),
+                icon: const Icon(Ti.search),
+                onPressed: () => _apply(_filter.copyWith(query: _query.text)),
               ),
             ),
           ),
@@ -206,7 +217,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
-                        label: Text(level),
+                        label: Text(_levelName(level)),
                         selected: _filter.levels.contains(level),
                         onSelected: (on) {
                           final next = {..._filter.levels};
@@ -232,43 +243,78 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           Expanded(
             child: _lines.isEmpty && !_loading && _problem == null
                 ? Center(child: Text(context.tr('settings.logs.empty')))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _lines.length + 1,
-                    itemBuilder: (context, i) {
-                      if (i == _lines.length) {
-                        if (_loading) {
-                          return const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: LinearProgressIndicator(),
+                // one selection over the list, so several lines can be picked out together
+                : SelectionArea(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: _lines.length + 1,
+                      itemBuilder: (context, i) {
+                        if (i == _lines.length) {
+                          if (_loading) {
+                            return const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: LinearProgressIndicator(),
+                            );
+                          }
+                          if (!_more) return const SizedBox.shrink();
+                          return TextButton(
+                            onPressed: () => _load(reset: false),
+                            child: Text(
+                              context.tr('app.server_log.load_older_lines'),
+                            ),
                           );
                         }
-                        if (!_more) return const SizedBox.shrink();
-                        return TextButton(
-                          onPressed: () => _load(reset: false),
-                          child: Text(
-                            context.tr('app.server_log.load_older_lines'),
+                        final l = _lines[i];
+                        final at = l.time.toLocal();
+                        final newDay =
+                            i == 0 ||
+                            !DateUtils.isSameDay(
+                              at,
+                              _lines[i - 1].time.toLocal(),
+                            );
+                        // a warning in a band of its own: the theme's warning colour as words alone is faint
+                        final warning = l.level == 'warn';
+                        final Widget line = Text(
+                          '${_clock(at)} ${l.level}${l.code.isEmpty ? '' : ' ${l.code}'}  ${l.line}',
+                          style: TextStyle(
+                            fontFamily: 'IBMPlexMono',
+                            fontSize: 12,
+                            color: warning
+                                ? scheme.onTertiaryContainer
+                                : l.level == 'error'
+                                ? scheme.error
+                                : null,
                           ),
                         );
-                      }
-                      final l = _lines[i];
-                      final colour = switch (l.level) {
-                        'error' => scheme.error,
-                        'warn' => scheme.tertiary,
-                        _ => null,
-                      };
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: SelectableText(
-                          '${l.time.toIso8601String().split('.').first}Z ${l.level}${l.code.isEmpty ? '' : ' ${l.code}'}  ${l.line}',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            color: colour,
-                          ),
-                        ),
-                      );
-                    },
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (newDay)
+                              Padding(
+                                // over the lines' own words, which stand 4 in
+                                padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                                child: Text(
+                                  humanDay(at),
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                              ),
+                            Container(
+                              margin: const EdgeInsets.symmetric(vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              decoration: warning
+                                  ? BoxDecoration(
+                                      color: scheme.tertiaryContainer,
+                                      borderRadius: BorderRadius.circular(4),
+                                    )
+                                  : null,
+                              child: line,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
           ),
         ],

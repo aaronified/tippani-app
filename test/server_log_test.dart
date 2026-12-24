@@ -1,3 +1,6 @@
+import 'package:tippani/theme/tabler.dart';
+import 'package:tippani/text/human_date.dart';
+
 import 'support/settings_nav.dart';
 
 import 'package:flutter/material.dart';
@@ -218,7 +221,7 @@ void main() {
           ]);
         await tester.pumpWidget(screen(await paired(s)));
         await tester.pumpAndSettle();
-        for (final level in ['warn', 'info', 'request']) {
+        for (final level in ['Warning', 'Info', 'Request']) {
           await tester.tap(find.widgetWithText(FilterChip, level));
           await tester.pumpAndSettle();
         }
@@ -230,7 +233,7 @@ void main() {
         expect(asked['level'], 'error');
         expect(find.textContaining('an error'), findsOneWidget);
         expect(find.textContaining('an info'), findsNothing);
-        await tester.tap(find.widgetWithText(FilterChip, 'error'));
+        await tester.tap(find.widgetWithText(FilterChip, 'Error'));
         await tester.pumpAndSettle();
         expect(
           s.requests
@@ -480,6 +483,57 @@ void main() {
       } on ApiException catch (e) {
         expect(e.failure, ApiFailure.forbidden);
       }
+    });
+  });
+
+  group('the server log is read like the rest of the app (#338)', () {
+    testWidgets('a line gives the phone\'s clock under its day, and a warning '
+        'stands in a band', (tester) async {
+      const at = 1762400000000;
+      final s = FakeServer(admin: true)
+        ..logLines.addAll([
+          line(2, 'warn', 'disk nearly full'),
+          line(1, 'info', 'backup finished'),
+        ]);
+      await tester.pumpWidget(screen(await paired(s)));
+      await tester.pumpAndSettle();
+      final when = DateTime.fromMillisecondsSinceEpoch(at);
+      String two(int n) => '$n'.padLeft(2, '0');
+      final clock = '${two(when.hour)}:${two(when.minute)}:${two(when.second)}';
+      expect(find.text('$clock warn  disk nearly full'), findsOneWidget);
+      expect(find.text(humanDay(when)), findsOneWidget);
+      expect(find.textContaining('Z warn'), findsNothing);
+
+      final scheme = Theme.of(tester.element(find.byType(ServerLogScreen)))
+          .colorScheme;
+      bool banded(String words) => tester
+          .widgetList<Container>(
+            find.ancestor(
+              of: find.textContaining(words),
+              matching: find.byType(Container),
+            ),
+          )
+          .any(
+            (c) =>
+                c.decoration is BoxDecoration &&
+                (c.decoration! as BoxDecoration).color ==
+                    scheme.tertiaryContainer,
+          );
+      expect(banded('disk nearly full'), isTrue);
+      expect(banded('backup finished'), isFalse);
+    });
+
+    testWidgets('its search and share are the app\'s own', (tester) async {
+      final s = FakeServer(admin: true)..logLines.add(line(1, 'info', 'x'));
+      await tester.pumpWidget(screen(await paired(s)));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchBar), findsOneWidget);
+      expect(
+        tester.getCenter(find.byIcon(Ti.search)).dx,
+        lessThan(tester.getCenter(find.text('Search the log')).dx),
+        reason: 'the glyph leads, as in every other search',
+      );
+      expect(find.byIcon(Ti.share2), findsOneWidget);
     });
   });
 }

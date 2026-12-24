@@ -8,6 +8,9 @@ import '../theme/danger.dart';
 import 'backup.dart';
 import 'harness.dart';
 import '../l10n/l10n.dart';
+import '../screens/admin_widgets.dart' show say;
+import '../screens/listen/listen_format.dart' show bytesLabel;
+import '../text/human_date.dart';
 import '../theme/material_surface.dart';
 
 /// One plain sentence for each reason a file could not be restored. Pure, so the words are tested.
@@ -35,8 +38,7 @@ class BackupScreen extends StatefulWidget {
 }
 
 class _BackupScreenState extends State<BackupScreen> {
-  List<String>? _copies;
-  String? _message;
+  List<({String name, int? size})>? _copies;
   bool _busy = false;
 
   BackupService get _service => widget.harness.backup;
@@ -48,15 +50,20 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _load() async {
-    final copies = await _service.copies();
+    final copies = [
+      for (final name in await _service.copies())
+        (name: name, size: (await _service.readCopy(name))?.length),
+    ];
     if (mounted) setState(() => _copies = copies);
   }
 
+  /// Says how a press came out in a bar at the foot, which leaves the list of copies where it was.
+  void _say(String message) {
+    if (mounted) say(context, message);
+  }
+
   Future<void> _backUp() async {
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
+    setState(() => _busy = true);
     final r = await _service.backUp();
     widget.harness.log.info(
       r == null
@@ -64,14 +71,14 @@ class _BackupScreenState extends State<BackupScreen> {
           : 'backup made${r.inDownloads ? ' (and copied to Downloads)' : ''}',
     );
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _message = r == null
+    setState(() => _busy = false);
+    _say(
+      r == null
           ? context.tr('app.backup.the_backup_could_not_be_written')
           : r.inDownloads
           ? tx('app.backup.backed_up_as_name_here_and', {'name': r.name})
-          : tx('app.backup.backed_up_as_name_this_phone', {'name': r.name});
-    });
+          : tx('app.backup.backed_up_as_name_this_phone', {'name': r.name}),
+    );
     await _load();
   }
 
@@ -86,7 +93,7 @@ class _BackupScreenState extends State<BackupScreen> {
       saved ? 'backup saved to a chosen place' : 'save backup cancelled',
     );
     if (!mounted || !saved) return;
-    setState(() => _message = context.tr('app.backup.backup_saved'));
+    _say(context.tr('app.backup.backup_saved'));
   }
 
   Future<void> _restoreFromFile() async {
@@ -94,7 +101,7 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       file = await widget.harness.picker.pick();
     } on BackupException catch (e) {
-      if (mounted) setState(() => _message = backupProblemText(e.problem));
+      _say(backupProblemText(e.problem));
       return;
     }
     if (file == null) return;
@@ -107,7 +114,7 @@ class _BackupScreenState extends State<BackupScreen> {
       doc = parseBackup(bytes);
     } on BackupException catch (e) {
       widget.harness.log.warn('restore refused: ${e.problem.name}');
-      if (mounted) setState(() => _message = backupProblemText(e.problem));
+      _say(backupProblemText(e.problem));
       return;
     }
     if (!mounted) return;
@@ -121,7 +128,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ? tx('app.backup.made_it_replaces_the_settings')
                 : tx('app.backup.made_by_version_it_replaces_the_settings'),
             {
-              'first': doc.createdAt.toLocal().toString().split('.').first,
+              'first': humanDayTime(doc.createdAt.toLocal()),
               'version': doc.appVersion,
             },
           ),
@@ -146,28 +153,24 @@ class _BackupScreenState extends State<BackupScreen> {
     } on BackupException catch (e) {
       // Every section is checked before any is written, so nothing on the phone has changed.
       widget.harness.log.warn('restore refused: ${e.problem.name}');
-      if (mounted) setState(() => _message = backupProblemText(e.problem));
+      _say(backupProblemText(e.problem));
       return;
     }
     widget.harness.log.info(
       'restored: ${r.restored.join(', ')}${r.ignored.isEmpty ? '' : ' (ignored: ${r.ignored.join(', ')})'}',
     );
     if (!mounted) return;
-    setState(() {
-      _message = r.ignored.isEmpty
+    _say(
+      r.ignored.isEmpty
           ? context.tr('app.backup.restored_pair_this_phone_again_to')
-          : trn('app.backup.restored_with_ignored', r.ignored.length);
-    });
+          : trn('app.backup.restored_with_ignored', r.ignored.length),
+    );
   }
 
   Future<void> _restoreCopy(String name) async {
     final bytes = await _service.readCopy(name);
     if (bytes == null) {
-      if (mounted) {
-        setState(
-          () => _message = context.tr('app.backup.that_copy_could_not_be_read'),
-        );
-      }
+      if (mounted) _say(context.tr('app.backup.that_copy_could_not_be_read'));
       return;
     }
     await _restore(bytes);
@@ -201,10 +204,6 @@ class _BackupScreenState extends State<BackupScreen> {
               onPressed: _busy ? null : _restoreFromFile,
               child: Text(context.tr('app.backup.restore_from_a_file')),
             ),
-            if (_message != null) ...[
-              const SizedBox(height: 16),
-              Text(_message!),
-            ],
             const SizedBox(height: 24),
             Text(
               context.tr('app.backup.copies_on_this_phone'),
@@ -216,12 +215,17 @@ class _BackupScreenState extends State<BackupScreen> {
             else if (copies.isEmpty)
               Text(context.tr('app.backup.none_yet'))
             else
-              for (final name in copies)
+              for (final c in copies)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(name),
+                  // the day it was made rather than the file's name, which only says the same in digits
+                  title: Text(switch (backupFileDate(c.name)) {
+                    null => c.name,
+                    final at => humanDayTime(at),
+                  }),
+                  subtitle: c.size == null ? null : Text(bytesLabel(c.size!)),
                   trailing: TextButton(
-                    onPressed: () => _restoreCopy(name),
+                    onPressed: () => _restoreCopy(c.name),
                     child: Text(context.tr('common.action.restore.label')),
                   ),
                 ),
