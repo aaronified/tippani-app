@@ -156,7 +156,8 @@ screen** ([ADR-0031](ADR-0031-Every-Share-Is-One-Screen-With-A-Subject.md)); no 
 formats are, what the parts are and how each format is written; the screen is the same for all. It mirrors the web dialog
 (`web/frontend/src/share.jsx` in the Tippani repository) for one quote: the same five formats, the same parts, the same parts off by default.
 Keep the two in step when one changes. The picture is the card with only the switched-on parts drawn; the text formats are the same parts as
-text, regenerated on every change.
+text, regenerated on every change. The picture ignores the phone's and the app's text size and bold text (`SharePicture` sets that
+itself), so the preview and the file do not change with them; the screen around it follows them as usual.
 
 The **context viewer** (`lib/screens/quote_context_screen.dart`) with nothing stored for a quote draws `EmptyState` with a way to Source
 files, which reaches it through `SourcesScope` (`lib/sources/sources_service.dart`), filled in by the app from the harness.
