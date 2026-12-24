@@ -13,6 +13,8 @@ import '../l10n/l10n.dart';
 import 'listen/listen_format.dart' show bytesLabel;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/row_card.dart';
+import '../widgets/sharing_tabs.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -86,16 +88,23 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
     super.dispose();
   }
 
-  String _title(String subject, int id, [String episode = '']) {
+  /// The work a file is for, with its episode; null when the phone does not hold it.
+  String? _workTitle(String subject, int id, [String episode = '']) {
     for (final w in _works) {
       if (w.serverId == id && sourceSubjectOf(w) == subject) {
         return episode.isEmpty ? w.title : '${w.title} · $episode';
       }
     }
-    return episode.isEmpty
-        ? tx('app.source_files.a_work_not_on_this_phone')
-        : tx('app.source_files.a_show_episode', {'episode': episode});
+    return null;
   }
+
+  /// What is said of a work the phone does not hold.
+  String _notHere(String episode) => episode.isEmpty
+      ? tx('app.source_files.a_work_not_on_this_phone')
+      : tx('app.source_files.a_show_episode', {'episode': episode});
+
+  String _title(String subject, int id, [String episode = '']) =>
+      _workTitle(subject, id, episode) ?? _notHere(episode);
 
   Future<void> _read() async {
     try {
@@ -465,76 +474,142 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         padding: const EdgeInsets.only(bottom: 24, top: 8),
         children: [
           for (final s in list)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: SurfaceCard(
-                child: ListTile(
-                  leading: Icon(
-                    s.state == 'missing' ? Ti.unlink : Ti.fileText,
-                    color: s.state == 'missing' ? scheme.error : null,
-                  ),
-                  title: Text(_title(s.subject, s.workId, s.episode)),
-                  isThreeLine: true,
-                  subtitle: Text(
-                    [
+            RowCard(
+              buttonAtEnd: true,
+              child: ListTile(
+                leading: Icon(
+                  s.state == 'missing' ? Ti.unlink : Ti.fileText,
+                  color: s.state == 'missing' ? scheme.error : null,
+                ),
+                // the headline says which file this is: its work, or where the phone lacks the work, its own name
+                title: Text(
+                  _workTitle(s.subject, s.workId, s.episode) ?? s.name,
+                ),
+                subtitle: Text(
+                  [
+                    if (_workTitle(s.subject, s.workId, s.episode) == null)
+                      _notHere(s.episode)
+                    else
                       s.name,
-                      [
-                        s.format.toUpperCase(),
-                        if (s.bytes > 0) bytesLabel(s.bytes),
-                        if (s.mounted)
-                          context.tr('app.source_files.from_a_server_folder')
-                        else
-                          context.tr('app.source_files.uploaded'),
-                        if (s.state == 'pruned')
-                          context.tr('app.source_files.space_freed'),
-                        if (s.state == 'missing')
-                          context.tr('app.source_files.missing_on_the_server'),
-                      ].where((x) => x.isNotEmpty).join(' · '),
+                    [
+                      s.format.toUpperCase(),
+                      if (s.bytes > 0) bytesLabel(s.bytes),
+                      if (s.mounted)
+                        context.tr('app.source_files.from_a_server_folder')
+                      else
+                        context.tr('app.source_files.uploaded'),
+                      if (s.state == 'pruned')
+                        context.tr('app.source_files.space_freed'),
+                      if (s.state == 'missing')
+                        context.tr('app.source_files.missing_on_the_server'),
+                    ].where((x) => x.isNotEmpty).join(' · '),
+                    if (s.withContext > 0)
                       context.tr('app.source_files.with_surroundings', {
                         'quotes': countWords('quote', s.withContext),
                       }),
-                    ].join('\n'),
+                  ].join('\n'),
+                ),
+                trailing: PopupMenuButton<String>(
+                  icon: const Icon(Ti.dotsVertical),
+                  tooltip: context.tr(
+                    'settings.appearance.contrast.more.label',
                   ),
-                  trailing: PopupMenuButton<String>(
-                    icon: const Icon(Ti.dotsVertical),
-                    tooltip: context.tr(
-                      'settings.appearance.contrast.more.label',
-                    ),
-                    onSelected: (v) => switch (v) {
-                      'rescan' => _rescan(s),
-                      'prune' => _prune(s),
-                      _ => _remove(s),
-                    },
-                    itemBuilder: (_) => [
-                      if (s.state != 'pruned')
-                        PopupMenuItem(
-                          value: 'rescan',
-                          child: Text(
-                            context.tr(
-                              'common.shelf.move.reading.again.book.label',
-                            ),
-                          ),
-                        ),
-                      if (s.prunable)
-                        PopupMenuItem(
-                          value: 'prune',
-                          child: Text(
-                            context.tr('app.source_files.free_the_space'),
-                          ),
-                        ),
+                  onSelected: (v) => switch (v) {
+                    'rescan' => _rescan(s),
+                    'prune' => _prune(s),
+                    _ => _remove(s),
+                  },
+                  itemBuilder: (_) => [
+                    if (s.state != 'pruned')
                       PopupMenuItem(
-                        value: 'remove',
+                        value: 'rescan',
                         child: Text(
-                          context.tr('app.source_files.remove_the_file'),
+                          context.tr(
+                            'common.shelf.move.reading.again.book.label',
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    if (s.prunable)
+                      PopupMenuItem(
+                        value: 'prune',
+                        child: Text(
+                          context.tr('app.source_files.free_the_space'),
+                        ),
+                      ),
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Text(
+                        context.tr('app.source_files.remove_the_file'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  /// The folder to look in and the button that looks. With one folder its name stands beside the button. With more,
+  /// the choice is the app's own dropdown, the filled box every other choice is; it shares the button's line, and takes
+  /// a line of its own where that would leave the folder's name no room (a narrow phone, large text).
+  Widget _folderAndScan(List<SourceMount> mounts) {
+    final scan = FilledButton.icon(
+      onPressed: _scan.live ? null : _startScan,
+      icon: const Icon(Ti.search),
+      label: Text(
+        context.tr(
+          _scan.state == 'none'
+              ? 'app.source_files.scan'
+              : 'app.source_files.scan_again',
+        ),
+      ),
+    );
+    Widget beside(Widget folder) => Row(
+      children: [
+        Expanded(child: folder),
+        const SizedBox(width: 12),
+        scan,
+      ],
+    );
+    if (mounts.length == 1) {
+      return beside(
+        Text(
+          mounts.first.label,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      );
+    }
+    final choice = DropdownButtonFormField<String>(
+      key: ValueKey(_mount),
+      icon: const Icon(Ti.chevronDown),
+      isExpanded: true,
+      initialValue: _mount,
+      items: [
+        for (final m in mounts)
+          DropdownMenuItem(
+            value: m.id,
+            child: Text(m.label, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) {
+        setState(() => _mount = v ?? _mount);
+        _readFound();
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, box) =>
+          box.maxWidth >= MediaQuery.textScalerOf(context).scale(320)
+          ? beside(choice)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                choice,
+                const SizedBox(height: 8),
+                Align(alignment: AlignmentDirectional.centerEnd, child: scan),
+              ],
+            ),
     );
   }
 
@@ -569,42 +644,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                if (mounts.length > 1)
-                  Expanded(
-                    child: DropdownButton<String>(
-                      icon: const Icon(Ti.chevronDown),
-                      isExpanded: true,
-                      value: _mount,
-                      items: [
-                        for (final m in mounts)
-                          DropdownMenuItem(value: m.id, child: Text(m.label)),
-                      ],
-                      onChanged: (v) {
-                        setState(() => _mount = v ?? _mount);
-                        _readFound();
-                      },
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: Text(mounts.first.label, style: text.titleMedium),
-                  ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  onPressed: _scan.live ? null : _startScan,
-                  icon: const Icon(Ti.search),
-                  label: Text(
-                    context.tr(
-                      _scan.state == 'none'
-                          ? 'app.source_files.scan'
-                          : 'app.source_files.scan_again',
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: _folderAndScan(mounts),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -616,11 +656,11 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                 'app.source_files.waiting_for_the_server_to_start',
               ),
               'running' => tx('app.source_files.looking', {
-                'read': _scan.scanned,
-                'found': _scan.found,
+                'read': countText(_scan.scanned),
+                'found': countText(_scan.found),
               }),
               'partial' => tx('app.source_files.stopped_part_way', {
-                'read': _scan.scanned,
+                'read': countText(_scan.scanned),
               }),
               'failed' || 'interrupted' =>
                 _scan.error.isEmpty
@@ -631,13 +671,13 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
               _ =>
                 _scan.unclaimed > 0
                     ? tx('app.source_files.scan_done_some_unclaimed', {
-                        'read': _scan.scanned,
-                        'found': _scan.found,
-                        'none': _scan.unclaimed,
+                        'read': countText(_scan.scanned),
+                        'found': countText(_scan.found),
+                        'none': countText(_scan.unclaimed),
                       })
                     : tx('app.source_files.scan_done', {
-                        'read': _scan.scanned,
-                        'found': _scan.found,
+                        'read': countText(_scan.scanned),
+                        'found': countText(_scan.found),
                       }),
             }, style: text.bodySmall),
           ),
@@ -675,50 +715,49 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
     );
   }
 
-  Widget _foundTile(FoundFile f) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    child: SurfaceCard(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              f.episode.isEmpty
-                  ? f.title
-                  : context.tr('app.source_files.title_episode', {
-                      'title': f.title,
-                      'episode': f.episode,
-                    }),
-              style: Theme.of(context).textTheme.titleSmall,
+  Widget _foundTile(FoundFile f) => RowCard(
+    child: Padding(
+      // the same room on every side, buttons and words alike
+      padding: const EdgeInsets.all(RowCard.inner),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            f.episode.isEmpty
+                ? f.title
+                : context.tr('app.source_files.title_episode', {
+                    'title': f.title,
+                    'episode': f.episode,
+                  }),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          Text(
+            context.tr(
+              f.exact
+                  ? tx('app.source_files.found_by_ids')
+                  : tx('app.source_files.found_by_name'),
+              {'rel': f.rel, 'format': f.format.toUpperCase()},
             ),
-            Text(
-              context.tr(
-                f.exact
-                    ? tx('app.source_files.found_by_ids')
-                    : tx('app.source_files.found_by_name'),
-                {'rel': f.rel, 'format': f.format.toUpperCase()},
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 4,
+              children: [
+                TextButton(
+                  onPressed: () => _ignoreFound([f]),
+                  child: Text(context.tr('common.source.found.refuse')),
+                ),
+                FilledButton.tonal(
+                  onPressed: () => _attachFound([f], f.bucket),
+                  child: Text(context.tr('common.source.found.attach')),
+                ),
+              ],
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: () => _ignoreFound([f]),
-                    child: Text(context.tr('common.source.found.refuse')),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () => _attachFound([f], f.bucket),
-                    child: Text(context.tr('common.source.found.attach')),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -772,24 +811,18 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
     return Scaffold(
       appBar: ShellAppBar(
         title: Text(context.tr('metadata.section.files.label')),
-        bottom: TabBar(
+        bottom: SharingTabs(
           controller: _tabs,
-          tabs: [
-            Tab(
-              text: attached == null
-                  ? context.tr('app.source_files.attached')
-                  : context.tr('app.source_files.attached_n_2', {
-                      'n': attached.length,
-                    }),
-            ),
-            Tab(
-              text: _found.isEmpty
-                  ? context.tr('app.source_files.found')
-                  : context.tr('app.source_files.found_n', {
-                      'n': _found.length,
-                    }),
-            ),
-            Tab(text: context.tr('common.action.add.label')),
+          labels: [
+            attached == null
+                ? context.tr('app.source_files.attached')
+                : context.tr('app.source_files.attached_n_2', {
+                    'n': attached.length,
+                  }),
+            _found.isEmpty
+                ? context.tr('app.source_files.found')
+                : context.tr('app.source_files.found_n', {'n': _found.length}),
+            context.tr('common.action.add.label'),
           ],
         ),
       ),
@@ -834,7 +867,7 @@ class _FoundHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+    padding: const EdgeInsets.fromLTRB(RowCard.textEdge, 16, 16, 4),
     child: Row(
       children: [
         Expanded(

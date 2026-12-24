@@ -126,7 +126,10 @@ void main() {
       await open(tester);
       expect(find.text('People (3)'), findsOneWidget);
       expect(find.text('Humphrey Bogart'), findsOneWidget);
-      expect(find.textContaining('2 works · 5 quotes'), findsOneWidget);
+      expect(
+        find.textContaining('2\u00A0works\u00A0· 5\u00A0quotes'),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(SearchBar), 'u. k.');
       await tester.pumpAndSettle();
       // a spelling of the first one finds it, and the others fall away

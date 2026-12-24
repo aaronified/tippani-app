@@ -183,7 +183,7 @@ void main() {
       await tester.tap(find.byType(Tab).at(1));
       await tester.pumpAndSettle();
       expect(find.text('Exact matches (2)'), findsOneWidget);
-      expect(find.text('To look over (1)'), findsOneWidget);
+      expect(find.text('To check (1)'), findsOneWidget);
 
       await tester.tap(find.text('Scan'));
       await tester.pump();

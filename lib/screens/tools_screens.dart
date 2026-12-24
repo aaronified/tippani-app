@@ -12,6 +12,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
 import 'prefs_widgets.dart';
+import '../widgets/row_card.dart';
 
 export 'stats_screen.dart';
 
@@ -100,6 +101,46 @@ class _BinScreenState extends State<BinScreen> {
     }
   }
 
+  /// What a bin row says under its name. A figure stays with its noun, and the date stays in one piece where a line
+  /// of the row is wide enough for it; where it is not (a narrow phone at very large text) only the day stays with its
+  /// month, so a line never breaks inside a word.
+  Widget _about(BinEntry e) => LayoutBuilder(
+    builder: (context, box) {
+      var gone = humanStamp(e.deletedAt);
+      if (gone != null) {
+        final painter = TextPainter(
+          text: TextSpan(text: gone, style: DefaultTextStyle.of(context).style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        gone = painter.width <= box.maxWidth
+            ? unbroken(gone)
+            : gone.replaceFirst(' ', '\u00A0');
+        painter.dispose();
+      }
+      return Text(
+        [
+          _kindWords(e.kind),
+          if (e.childCount > 0)
+            context.tr('app.tools.with_quotes', {
+              'quotes': unbroken(countWords('quote', e.childCount)),
+            }),
+          if (gone != null) context.tr('app.tools.deleted_at', {'when': gone}),
+        ].join('\u00A0· '),
+      );
+    },
+  );
+
+  Future<void> _deleteForGood(int id) async {
+    if (await _confirm(
+      context.tr('app.tools.delete_for_good_2'),
+      context.tr('app.tools.it_cannot_be_brought_back_after'),
+      context.tr('common.action.delete.label'),
+    )) {
+      await _act(() => widget.tools.deleteForever(id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bin = _bin;
@@ -107,10 +148,12 @@ class _BinScreenState extends State<BinScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('bin.title')),
         actions: [
+          // said in words: a bin glyph here reads as the one on every row, and this one deletes them all (A-098)
           if (bin != null && bin.entries.isNotEmpty)
-            IconButton(
-              tooltip: context.tr('app.tools.empty_the_bin'),
-              icon: Icon(Ti.trashX, color: dangerColor(context)),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: dangerColor(context),
+              ),
               onPressed: () async {
                 if (await _confirm(
                   context.tr('bin.confirm.title'),
@@ -120,6 +163,7 @@ class _BinScreenState extends State<BinScreen> {
                   await _act(widget.tools.emptyBin);
                 }
               },
+              child: Text(context.tr('app.tools.empty_bin')),
             ),
         ],
       ),
@@ -192,74 +236,47 @@ class _BinScreenState extends State<BinScreen> {
                           ),
                         ),
                       for (final e in bin.entries)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 5,
-                          ),
-                          child: SurfaceCard(
-                            child: ListTile(
-                              title: LibraryText(
-                                e.label.isEmpty ? _kindWords(e.kind) : e.label,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                [
-                                  _kindWords(e.kind),
-                                  if (e.childCount > 0)
-                                    context.tr('app.tools.with_quotes', {
-                                      'quotes': countWords(
-                                        'quote',
-                                        e.childCount,
+                        RowCard(
+                          buttonAtEnd: true,
+                          child: ListTile(
+                            title: LibraryText(
+                              e.label.isEmpty ? _kindWords(e.kind) : e.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: _about(e),
+                            // restoring is what a reader comes here for, so it is one press; deleting for good is
+                            // behind the row's menu, not beside it (A-098)
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'common.action.restore.label',
+                                  ),
+                                  icon: const Icon(Ti.restore),
+                                  onPressed: () =>
+                                      _act(() => widget.tools.restore(e.id)),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Ti.dotsVertical),
+                                  tooltip: context.tr(
+                                    'settings.appearance.contrast.more.label',
+                                  ),
+                                  onSelected: (_) => _deleteForGood(e.id),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text(
+                                        context.tr('app.tools.delete_for_good'),
+                                        style: TextStyle(
+                                          color: dangerColor(context),
+                                        ),
                                       ),
-                                    }),
-                                  if (humanStamp(e.deletedAt) case final gone?)
-                                    context.tr('app.tools.deleted_at', {
-                                      'when': gone,
-                                    }),
-                                ].join(' · '),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: context.tr(
-                                      'common.action.restore.label',
                                     ),
-                                    icon: const Icon(Ti.restore),
-                                    onPressed: () =>
-                                        _act(() => widget.tools.restore(e.id)),
-                                  ),
-                                  IconButton(
-                                    tooltip: context.tr(
-                                      'app.tools.delete_for_good',
-                                    ),
-                                    icon: Icon(
-                                      Ti.trashX,
-                                      color: dangerColor(context),
-                                    ),
-                                    onPressed: () async {
-                                      if (await _confirm(
-                                        context.tr(
-                                          'app.tools.delete_for_good_2',
-                                        ),
-                                        context.tr(
-                                          'app.tools.it_cannot_be_brought_back_after',
-                                        ),
-                                        context.tr(
-                                          'common.action.delete.label',
-                                        ),
-                                      )) {
-                                        await _act(
-                                          () =>
-                                              widget.tools.deleteForever(e.id),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ),

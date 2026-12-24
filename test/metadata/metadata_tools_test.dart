@@ -73,7 +73,7 @@ void main() {
       expect(find.textContaining('Missing: Cover, Synopsis'), findsOneWidget);
       // a work with every detail is not listed
       expect(find.text('Casablanca'), findsNothing);
-      await tester.tap(find.text('No Year (1)'));
+      await tester.tap(find.text('No year (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Walden'), findsNothing);
       expect(find.text('Middlemarch'), findsOneWidget);

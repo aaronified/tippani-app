@@ -13,7 +13,9 @@ import '../people/people_directory.dart';
 import '../text/soft_breaks.dart';
 import '../tools/server_tools.dart';
 import 'filtered_quotes_screen.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
+import '../detail/year_dialog.dart' show yearText;
+import '../text/human_date.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
@@ -272,19 +274,19 @@ class _StatsScreenState extends State<StatsScreen> {
                                 if (s.firstSaved.isNotEmpty)
                                   row(
                                     context.tr('app.stats.first_saved'),
-                                    s.firstSaved,
+                                    humanPartialDate(s.firstSaved),
                                   ),
                                 if (s.busiestMonth.isNotEmpty)
                                   row(
                                     context.tr(
                                       'stats.super.busiest-month.label',
                                     ),
-                                    '${s.busiestMonth} (${s.busiestMonthCount})',
+                                    '${humanPartialDate(s.busiestMonth)} (${countText(s.busiestMonthCount)})',
                                   ),
                                 if (s.mostQuoted.isNotEmpty)
                                   row(
                                     context.tr('app.stats.most_quoted_work'),
-                                    '${s.mostQuoted} (${s.mostQuotedCount})',
+                                    '${s.mostQuoted} (${countText(s.mostQuotedCount)})',
                                   ),
                               ],
                             ),
@@ -303,7 +305,10 @@ class _StatsScreenState extends State<StatsScreen> {
                                             tag: t.name,
                                           )
                                         : null,
-                                    child: row('#${t.name}', t.count),
+                                    child: row(
+                                      '#${t.name}',
+                                      countText(t.count),
+                                    ),
                                   ),
                               ],
                             ),
@@ -391,18 +396,23 @@ class _Titled extends StatelessWidget {
 /// With [minTile], a wider screen takes as many to a row as are that wide. A tile whose longest word does not fit its
 /// share of the row takes a wider one, up to the whole row. An odd one out takes the whole last row: half a row left
 /// empty beside it read as a tile that had failed to load (F-063).
+/// With [level], the rows that hold two or more tiles are all as tall as the tallest of them. A tile alone on its row,
+/// the whole card wide, keeps the height its words need: stretching it would only draw an empty block.
 class _Tiles extends MultiChildRenderObjectWidget {
-  const _Tiles({this.minTile, required super.children});
+  const _Tiles({this.minTile, this.level = false, required super.children});
 
   final double? minTile;
+  final bool level;
 
   @override
   _RenderTiles createRenderObject(BuildContext context) =>
-      _RenderTiles(minTile);
+      _RenderTiles(minTile, level);
 
   @override
   void updateRenderObject(BuildContext context, _RenderTiles renderObject) =>
-      renderObject.minTile = minTile;
+      renderObject
+        ..minTile = minTile
+        ..level = level;
 }
 
 class _TileData extends ContainerBoxParentData<RenderBox> {}
@@ -411,7 +421,7 @@ class _RenderTiles extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _TileData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _TileData> {
-  _RenderTiles(this._minTile);
+  _RenderTiles(this._minTile, this._level);
 
   static const gap = 10.0;
 
@@ -419,6 +429,13 @@ class _RenderTiles extends RenderBox
   set minTile(double? v) {
     if (v == _minTile) return;
     _minTile = v;
+    markNeedsLayout();
+  }
+
+  bool _level;
+  set level(bool v) {
+    if (v == _level) return;
+    _level = v;
     markNeedsLayout();
   }
 
@@ -440,7 +457,8 @@ class _RenderTiles extends RenderBox
     final narrowest = [
       for (final c in tiles) c.getMinIntrinsicWidth(double.infinity),
     ];
-    var y = 0.0;
+    // first which tiles share a row and how tall each row's words are, then the rows are drawn
+    final rows = <({List<RenderBox> tiles, double width, double tallest})>[];
     var i = 0;
     while (i < tiles.length) {
       var n = math.min(most, tiles.length - i);
@@ -454,13 +472,31 @@ class _RenderTiles extends RenderBox
         c.layout(BoxConstraints.tightFor(width: w), parentUsesSize: true);
         tallest = math.max(tallest, c.size.height);
       }
-      if (i > 0) y += gap;
-      for (var k = 0; k < row.length; k++) {
-        row[k].layout(BoxConstraints.tightFor(width: w, height: tallest));
-        (row[k].parentData! as _TileData).offset = Offset(k * (w + gap), y);
-      }
-      y += tallest;
+      rows.add((tiles: row, width: w, tallest: tallest));
       i += n;
+    }
+    final common = !_level
+        ? 0.0
+        : rows
+              .where((r) => r.tiles.length > 1)
+              .fold(0.0, (double a, r) => math.max(a, r.tallest));
+    var y = 0.0;
+    for (var at = 0; at < rows.length; at++) {
+      final r = rows[at];
+      final height = r.tiles.length > 1
+          ? math.max(r.tallest, common)
+          : r.tallest;
+      if (at > 0) y += gap;
+      for (var k = 0; k < r.tiles.length; k++) {
+        r.tiles[k].layout(
+          BoxConstraints.tightFor(width: r.width, height: height),
+        );
+        (r.tiles[k].parentData! as _TileData).offset = Offset(
+          k * (r.width + gap),
+          y,
+        );
+      }
+      y += height;
     }
     size = constraints.constrain(Size(width, y));
   }
@@ -845,7 +881,7 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('app.stats.most_annotated'),
           title: s.mostAnnotated!.title,
-          detail: '${s.mostAnnotated!.count} quotes',
+          detail: countWords('quote', s.mostAnnotated!.count),
           cover: s.mostAnnotated!.cover,
           onOpen: onOpen,
         ),
@@ -854,7 +890,7 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('app.stats.most_quoted_work'),
           title: s.mostQuotedWork!.title,
-          detail: '${s.mostQuotedWork!.count} quotes',
+          detail: countWords('quote', s.mostQuotedWork!.count),
           cover: s.mostQuotedWork!.cover,
           onOpen: onOpen,
         ),
@@ -863,7 +899,7 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('stats.super.most-quoted-person.label'),
           title: top.name,
-          detail: '${top.quotes} quotes',
+          detail: countWords('quote', top.quotes),
           face: true,
           onOpen: onOpen,
         ),
@@ -872,7 +908,7 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('stats.super.most-favourited-person.label'),
           title: s.favouritePerson!.title,
-          detail: '${s.favouritePerson!.count} favourites',
+          detail: countWords('favourite', s.favouritePerson!.count),
           face: true,
           onOpen: onOpen,
         ),
@@ -881,8 +917,10 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('stats.super.best-remembered.label'),
           title: people!.mostRemembered!.name,
-          detail:
-              '${people.mostRemembered!.remembered} of ${people.mostRemembered!.quotes}',
+          detail: context.tr('app.stats.n_of_total', {
+            'n': people.mostRemembered!.remembered,
+            'total': people.mostRemembered!.quotes,
+          }),
           face: true,
           onOpen: onOpen,
         ),
@@ -891,8 +929,10 @@ class _Superlatives extends StatelessWidget {
           room: room,
           label: context.tr('stats.super.most-forgotten.label'),
           title: people!.mostForgotten!.name,
-          detail:
-              '${people.mostForgotten!.probablyForgotten} of ${people.mostForgotten!.quotes}',
+          detail: context.tr('app.stats.n_of_total', {
+            'n': people.mostForgotten!.probablyForgotten,
+            'total': people.mostForgotten!.quotes,
+          }),
           face: true,
           onOpen: onOpen,
         ),
@@ -900,14 +940,15 @@ class _Superlatives extends StatelessWidget {
         _SuperTile(
           room: room,
           label: context.tr('stats.super.busiest-month.label'),
-          title: s.busiestMonth,
-          detail: '${s.busiestMonthCount} saved',
+          title: humanPartialDate(s.busiestMonth),
+          detail: context.tr('app.stats.n_saved', {'n': s.busiestMonthCount}),
         ),
     ];
     if (tiles.isEmpty) return const SizedBox.shrink();
     return _Titled(
       title: context.tr('bin.kind.annotation.plural'),
-      child: _Tiles(children: tiles),
+      // the cards that stand in pairs are one height (A-099)
+      child: _Tiles(level: true, children: tiles),
     );
   }
 }
@@ -1039,6 +1080,8 @@ class _Timeline extends StatelessWidget {
   const _Timeline({required this.years});
   final List<YearCount> years;
 
+  static const _column = 38.0, _gap = 6.0, _widest = 56.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1047,15 +1090,63 @@ class _Timeline extends StatelessWidget {
     final span = sorted.last.year - sorted.first.year;
     // a long timeline is read by the decade, a short one by the year
     final size = span > 40 ? 10 : 1;
+    // A decade is counted by the figure as it is read, before the common era as after it: 375 BCE is in the 370s BCE.
+    // The key keeps them in order and keeps the first decade BCE apart from the first CE: -(decade) - 1 before it.
+    int keyOf(int y) {
+      if (size == 1) return y;
+      final decade = y.abs() - y.abs() % size;
+      return y < 0 ? -decade - 1 : decade;
+    }
+
     final buckets = <int, (int, int)>{};
     for (final y in sorted) {
-      final k = y.year - (y.year % size);
+      final k = keyOf(y.year);
       final b = buckets[k] ?? (0, 0);
       buckets[k] = (b.$1 + y.works, b.$2 + y.quotes);
     }
     final keys = buckets.keys.toList()..sort();
     final peak = buckets.values.fold<int>(1, (a, b) => b.$2 > a ? b.$2 : a);
-    String name(int k) => size == 1 ? '$k' : '${k}s';
+    String name(int k) {
+      if (size == 1) return yearText(context, k);
+      final bce = k < 0;
+      final decade = bce ? -k - 1 : k;
+      // there is no "0s": the first decade is said by its years
+      final said = decade == 0 ? '1–9' : '${decade}s';
+      return bce ? context.tr('app.year.bce', {'n': said}) : said;
+    }
+
+    Widget column(int k, double width) => Tooltip(
+      message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
+        'x': name(k),
+        'x2': countText(buckets[k]!.$2),
+        'x3': countText(buckets[k]!.$1),
+      }),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(countText(buckets[k]!.$2), style: theme.textTheme.labelSmall),
+          const SizedBox(height: 2),
+          // nothing quoted draws no bar, so a none is not read as a few
+          if (buckets[k]!.$2 > 0)
+            Container(
+              width: width,
+              height: 8 + 80 * buckets[k]!.$2 / peak,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            name(k),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
     return _Titled(
       title: context.tr('stats.timeline.title'),
       trailing: Text(
@@ -1064,52 +1155,49 @@ class _Timeline extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-      // as tall as its figures and years need at this text size, and each column as wide as its own
-      child: EdgeFade(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final k in keys)
-                Tooltip(
-                  message: context.tr('app.stats.x_x2_quotes_from_x3_works', {
-                    'x': name(k),
-                    'x2': buckets[k]!.$2,
-                    'x3': buckets[k]!.$1,
-                  }),
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          countText(buckets[k]!.$2),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Container(
-                          width: 38,
-                          height: 8 + 80 * buckets[k]!.$2 / peak,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          name(k),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+      // as tall as its figures and years need at this text size. Columns that fit share the card's width; more than
+      // fit are each as wide as their own words and scroll
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final style = theme.textTheme.labelSmall;
+          var widest = _column;
+          for (final k in keys) {
+            widest = math.max(
+              widest,
+              math.max(
+                _measured(context, name(k), style).line,
+                _measured(context, countText(buckets[k]!.$2), style).line,
+              ),
+            );
+          }
+          if (keys.length * widest + (keys.length - 1) * _gap <= box.maxWidth) {
+            final each =
+                (box.maxWidth - (keys.length - 1) * _gap) / keys.length;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: _gap,
+              children: [
+                for (final k in keys)
+                  Expanded(child: column(k, math.min(each, _widest))),
+              ],
+            );
+          }
+          return EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final k in keys)
+                    Padding(
+                      padding: const EdgeInsets.only(right: _gap),
+                      child: column(k, _column),
                     ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1379,7 +1467,9 @@ class _Colours extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final style = theme.textTheme.labelLarge;
-          String name(String c) => c[0].toUpperCase() + c.substring(1);
+          // what the reader calls the colour, as everywhere else
+          String name(String c) => quoteColourName(c);
+          String figure(String c) => countText(colours[c] ?? 0);
           double widest(Iterable<String> words) => words
               .map((w) => _measured(context, w, style).line)
               .fold(0.0, math.max);
@@ -1390,7 +1480,7 @@ class _Colours extends StatelessWidget {
                   22 -
                   widest(quoteColors.map(name)) -
                   24 -
-                  widest(quoteColors.map((c) => '${colours[c] ?? 0}')) >=
+                  widest(quoteColors.map(figure)) >=
               _minBar;
           Widget dot(String c) => Container(
             width: 12,
@@ -1410,11 +1500,8 @@ class _Colours extends StatelessWidget {
               backgroundColor: scheme.surfaceContainerHighest,
             ),
           );
-          Widget count(String c) => Text(
-            '${colours[c] ?? 0}',
-            textAlign: TextAlign.end,
-            style: style,
-          );
+          Widget count(String c) =>
+              Text(figure(c), textAlign: TextAlign.end, style: style);
           if (!inLine) {
             return Column(
               children: [

@@ -179,6 +179,8 @@ ThemeData buildTheme(
       shadowColor: WidgetStatePropertyAll(shadow),
       backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
+      // a hairline round it: in dark the pill and the bar it stands in are too close in tone to tell apart (A-094)
+      side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
     ),
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Ti.arrowLeft),

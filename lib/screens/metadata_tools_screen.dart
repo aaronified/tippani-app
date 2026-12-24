@@ -14,6 +14,9 @@ import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/bar_search.dart';
+import '../widgets/row_card.dart';
+import '../widgets/sharing_tabs.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -308,7 +311,8 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                       child: FilterChip(
                         label: Text(
                           context.tr('app.metadata_tools.no_g_n', {
-                            'g': g,
+                            // "No author", not "No Author": the gap's name is inside a sentence here
+                            'g': g.toLowerCase(),
                             'n': all.where((w) => w.gaps.contains(g)).length,
                           }),
                         ),
@@ -346,65 +350,58 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
                       for (final w in shown)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: SurfaceCard(
-                            color: _picked.contains(_key(w))
-                                ? scheme.secondaryContainer
-                                : null,
-                            child: ListTile(
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: StoredPicture(
-                                  name: w.cover,
+                        RowCard(
+                          color: _picked.contains(_key(w))
+                              ? scheme.secondaryContainer
+                              : null,
+                          child: ListTile(
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: StoredPicture(
+                                name: w.cover,
+                                width: 40,
+                                height: 56,
+                                fallback: Container(
                                   width: 40,
                                   height: 56,
-                                  fallback: Container(
-                                    width: 40,
-                                    height: 56,
-                                    color: scheme.surfaceContainerHighest,
-                                    alignment: Alignment.center,
-                                    child: Icon(
-                                      w.isBook ? Ti.book2 : Ti.movie,
-                                      size: IconSizes.dense,
-                                    ),
+                                  color: scheme.surfaceContainerHighest,
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    w.isBook ? Ti.book2 : Ti.movie,
+                                    size: IconSizes.dense,
                                   ),
                                 ),
                               ),
-                              title: Text(w.title),
-                              isThreeLine: true,
-                              subtitle: Text(
-                                [
-                                  if (w.creator.isNotEmpty) w.creator,
-                                  context.tr('app.metadata_tools.missing_x_x2', {
-                                    'x': w.gaps.join(', '),
-                                    'x2': w.lowRes
-                                        ? ' · ${context.tr('app.metadata_tools.small_cover')}'
-                                        : '',
-                                  }),
-                                ].join('\n'),
-                              ),
-                              selected: _picked.contains(_key(w)),
-                              onTap: () {
-                                if (_picked.isNotEmpty) {
-                                  setState(
-                                    () => _picked.contains(_key(w))
-                                        ? _picked.remove(_key(w))
-                                        : _picked.add(_key(w)),
-                                  );
-                                } else {
-                                  _check([w]);
-                                }
-                              },
-                              onLongPress: () =>
-                                  setState(() => _picked.add(_key(w))),
-                              trailing: _picked.isNotEmpty
-                                  ? null
-                                  : const Icon(Ti.worldSearch),
                             ),
+                            title: Text(w.title),
+                            subtitle: Text(
+                              [
+                                if (w.creator.isNotEmpty) w.creator,
+                                context.tr('app.metadata_tools.missing_x_x2', {
+                                  'x': w.gaps.join(', '),
+                                  'x2': w.lowRes
+                                      ? ' · ${context.tr('app.metadata_tools.small_cover')}'
+                                      : '',
+                                }),
+                              ].join('\n'),
+                            ),
+                            selected: _picked.contains(_key(w)),
+                            onTap: () {
+                              if (_picked.isNotEmpty) {
+                                setState(
+                                  () => _picked.contains(_key(w))
+                                      ? _picked.remove(_key(w))
+                                      : _picked.add(_key(w)),
+                                );
+                              } else {
+                                _check([w]);
+                              }
+                            },
+                            onLongPress: () =>
+                                setState(() => _picked.add(_key(w))),
+                            trailing: _picked.isNotEmpty
+                                ? null
+                                : const Icon(Ti.worldSearch),
                           ),
                         ),
                     ],
@@ -548,39 +545,33 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             ),
         ],
         bottom: PreferredSize(
-          // the search, its room, and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
+          // the search and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(
+            BarSearch.height + kTextTabBarHeight,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                child: SearchBar(
-                  hintText: context.tr(
-                    'app.metadata_tools.search_titles_and_creators',
-                  ),
-                  leading: const Icon(Ti.search),
-                  onChanged: (v) => setState(() => _query = v.trim()),
+              BarSearch(
+                hintText: context.tr(
+                  'app.metadata_tools.search_titles_and_creators',
                 ),
+                onChanged: (v) => setState(() => _query = v.trim()),
               ),
               // the tabs under the search, on the bar's one surface (ADR-0121)
-              TabBar(
+              SharingTabs(
                 controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: works == null
-                        ? context.tr('app.metadata_tools.gaps')
-                        : context.tr('app.metadata_tools.gaps_n', {
-                            'n': works.where((w) => w.gaps.isNotEmpty).length,
-                          }),
-                  ),
-                  Tab(
-                    text: _dups == null
-                        ? context.tr('app.metadata_tools.saved_twice')
-                        : context.tr('app.metadata_tools.saved_twice_n', {
-                            'n': _dups!.length,
-                          }),
-                  ),
+                labels: [
+                  works == null
+                      ? context.tr('app.metadata_tools.gaps')
+                      : context.tr('app.metadata_tools.gaps_n', {
+                          'n': works.where((w) => w.gaps.isNotEmpty).length,
+                        }),
+                  _dups == null
+                      ? context.tr('app.metadata_tools.saved_twice')
+                      : context.tr('app.metadata_tools.saved_twice_n', {
+                          'n': _dups!.length,
+                        }),
                 ],
               ),
             ],

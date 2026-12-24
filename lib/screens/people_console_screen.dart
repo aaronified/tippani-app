@@ -17,6 +17,9 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/bar_search.dart';
+import '../widgets/row_card.dart';
+import '../widgets/sharing_tabs.dart';
 import '../text/text_direction.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
@@ -314,69 +317,65 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
   }) {
     final scheme = Theme.of(context).colorScheme;
     final picked = _picked.contains(id);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: SurfaceCard(
-        color: picked ? scheme.secondaryContainer : null,
-        child: ListTile(
-          leading: picked
-              ? CircleAvatar(
-                  radius: 24,
-                  backgroundColor: scheme.primary,
-                  child: Icon(Ti.check, color: scheme.onPrimary),
-                )
-              : _face(image, name),
-          title: LibraryText(name),
-          subtitle: Text(
-            [
-              if (sub.isNotEmpty) sub,
-              if (spellings.isNotEmpty)
-                context.tr('app.people_console.also', {
-                  'names': spellings.take(3).join(', '),
-                }),
-            ].join('\n'),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          isThreeLine: sub.isNotEmpty && spellings.isNotEmpty,
-          onTap: () {
-            if (_picked.isNotEmpty) {
-              setState(() => picked ? _picked.remove(id) : _picked.add(id));
-            } else {
-              _open(name, id, character: character);
-            }
-          },
-          onLongPress: () => setState(() => _picked.add(id)),
-          trailing: _picked.isNotEmpty
-              ? null
-              : PopupMenuButton<String>(
-                  icon: const Icon(Ti.dotsVertical),
-                  tooltip: context.tr(
-                    'settings.appearance.contrast.more.label',
-                  ),
-                  onSelected: (v) => _rowMenu(
-                    v,
-                    id: id,
-                    name: name,
-                    spellings: spellings,
-                    character: character,
-                  ),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'names',
-                      child: Text(
-                        context.tr(
-                          'app.people_console_actions.names_and_spellings',
-                        ),
+    return RowCard(
+      color: picked ? scheme.secondaryContainer : null,
+      buttonAtEnd: _picked.isEmpty,
+      child: ListTile(
+        leading: picked
+            ? CircleAvatar(
+                radius: 24,
+                backgroundColor: scheme.primary,
+                child: Icon(Ti.check, color: scheme.onPrimary),
+              )
+            : _face(image, name),
+        title: LibraryText(name),
+        subtitle: Text(
+          [
+            if (sub.isNotEmpty) sub,
+            if (spellings.isNotEmpty)
+              context.tr('app.people_console.also', {
+                'names': spellings.take(3).join(', '),
+              }),
+          ].join('\n'),
+          // a fourth line so the counts are not cut at large text on a narrow phone
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () {
+          if (_picked.isNotEmpty) {
+            setState(() => picked ? _picked.remove(id) : _picked.add(id));
+          } else {
+            _open(name, id, character: character);
+          }
+        },
+        onLongPress: () => setState(() => _picked.add(id)),
+        trailing: _picked.isNotEmpty
+            ? null
+            : PopupMenuButton<String>(
+                icon: const Icon(Ti.dotsVertical),
+                tooltip: context.tr('settings.appearance.contrast.more.label'),
+                onSelected: (v) => _rowMenu(
+                  v,
+                  id: id,
+                  name: name,
+                  spellings: spellings,
+                  character: character,
+                ),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'names',
+                    child: Text(
+                      context.tr(
+                        'app.people_console_actions.names_and_spellings',
                       ),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(context.tr('common.action.remove.label')),
-                    ),
-                  ],
-                ),
-        ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.tr('common.action.remove.label')),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -464,9 +463,9 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                           image: p.image,
                           sub: [
                             if (p.kinds.isNotEmpty)
-                              p.kinds.map(_kindName).join(', '),
+                              p.kinds.map(_kindOfOne).join(', '),
                             countsHint(p.works, p.quotes),
-                          ].where((s) => s.isNotEmpty).join(' · '),
+                          ].where((s) => s.isNotEmpty).join('\u00A0· '),
                           spellings: p.spellings,
                           character: false,
                         ),
@@ -531,7 +530,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
                             if (c.worksIn.isNotEmpty)
                               c.worksIn.take(2).map((w) => w.title).join(', '),
                             countsHint(c.works, c.quotes),
-                          ].where((s) => s.isNotEmpty).join(' · '),
+                          ].where((s) => s.isNotEmpty).join('\u00A0· '),
                           spellings: const [],
                           character: true,
                         ),
@@ -550,6 +549,18 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'speaker' => context.tr('stats.breakdown.speakers.label'),
     'creator' => context.tr('app.people_console.creators'),
     _ => k.isEmpty ? k : '${k[0].toUpperCase()}${k.substring(1)}',
+  };
+
+  /// What one person is, on their own row ("Author"); [_kindName] is the plural the filters read.
+  String _kindOfOne(String k) => switch (k) {
+    'author' => context.tr('common.field.author.label'),
+    'actor' => context.tr('common.field.actor.label'),
+    'director' => context.tr('common.field.director.label'),
+    'speaker' => context.tr('common.field.speaker.label'),
+    'creator' => context.tr('common.field.creator.label'),
+    'translator' => context.tr('common.field.translator.label'),
+    'editor' => context.tr('common.field.editor.label'),
+    _ => _kindName(k),
   };
 
   @override
@@ -616,39 +627,33 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
         ],
         bottom: PreferredSize(
-          // the search, its room, and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(56 + 4 + kTextTabBarHeight),
+          // the search and the tabs: what the bar's surface holds under the title
+          preferredSize: const Size.fromHeight(
+            BarSearch.height + kTextTabBarHeight,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                child: SearchBar(
-                  hintText: context.tr(
-                    'app.people_console.search_names_and_spellings',
-                  ),
-                  leading: const Icon(Ti.search),
-                  onChanged: (v) => setState(() => _query = v.trim()),
+              BarSearch(
+                hintText: context.tr(
+                  'app.people_console.search_names_and_spellings',
                 ),
+                onChanged: (v) => setState(() => _query = v.trim()),
               ),
               // the tabs under the search, on the bar's one surface (ADR-0121)
-              TabBar(
+              SharingTabs(
                 controller: _tabs,
-                tabs: [
-                  Tab(
-                    text: people == null
-                        ? context.tr('common.field.people.label')
-                        : context.tr('app.people_console.people_n', {
-                            'n': people.length,
-                          }),
-                  ),
-                  Tab(
-                    text: characters == null
-                        ? context.tr('stats.breakdown.characters.label')
-                        : context.tr('app.people_console.characters_n', {
-                            'n': characters.length,
-                          }),
-                  ),
+                labels: [
+                  people == null
+                      ? context.tr('common.field.people.label')
+                      : context.tr('app.people_console.people_n', {
+                          'n': people.length,
+                        }),
+                  characters == null
+                      ? context.tr('stats.breakdown.characters.label')
+                      : context.tr('app.people_console.characters_n', {
+                          'n': characters.length,
+                        }),
                 ],
               ),
             ],

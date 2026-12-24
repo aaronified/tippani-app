@@ -7,6 +7,18 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- Tags' search is in the bar: it stands where People and Details have theirs, and every search pill has an edge you can see in the dark.
+- Source files lead with a name: a file for a work that is not on this phone is headed by its file name, and no longer counts "0 quotes".
+- Emptying the Bin is said in words: the bar reads "Empty bin", and deleting one thing for good is in the row's menu, away from Restore.
+- Statistics read properly: nothing draws no bar, years BCE are said so, figures and months are written out, and colours carry your names.
+- Statistics use their room: the timeline stands across its card, and highlights that stand in pairs are one height.
+- Tabs show their whole name: on Source files, People and Details they share the width by need.
+- A number stays with its noun: "12 works" no longer splits across two lines, and one person is an "Author", not "Authors".
+- Details rows are centred: the cover and the web button stand in the middle, and the filters read "No author" and "No cast".
+- Finding source files is plainer: a filled folder box, "To check", "Reject all", figures with commas and even margins.
+
 ## [0.27.3] - 2026-12-24
 
 ### Fixed

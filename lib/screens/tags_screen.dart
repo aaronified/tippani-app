@@ -18,10 +18,10 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
-import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/check_item.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/bar_search.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/tag_mark.dart';
@@ -490,6 +490,15 @@ class _TagsScreenState extends State<TagsScreen> {
     ];
     return Scaffold(
       appBar: ShellAppBar(
+        bottom: rows == null || rows.isEmpty
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(BarSearch.height),
+                child: BarSearch(
+                  hintText: context.tr('app.tags.find_a_tag'),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
         title: Text(
           selecting
               ? '${picked.length} selected'
@@ -554,27 +563,6 @@ class _TagsScreenState extends State<TagsScreen> {
           : Column(
               children: [
                 if (_queue.working) const LinearProgressIndicator(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Raised(
-                    shape: const StadiumBorder(),
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Ti.search),
-                        hintText: context.tr('app.tags.find_a_tag'),
-                        filled: true,
-                        fillColor: scheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(28),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
-                ),
                 if (_note != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -587,7 +575,10 @@ class _TagsScreenState extends State<TagsScreen> {
                   ),
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.only(bottom: PageFoot.of(context)),
+                    padding: EdgeInsets.only(
+                      top: 4,
+                      bottom: PageFoot.of(context),
+                    ),
                     children: [
                       for (final r in _shown) _tile(context, r, selecting),
                     ],

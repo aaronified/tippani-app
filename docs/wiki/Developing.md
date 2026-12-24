@@ -366,6 +366,10 @@ key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself o
 `ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
 the same `PasswordField` for a password or a key.
 
+**A list under a bar searches and switches in the bar** (ADR-0137): the search is a `BarSearch` (`lib/widgets/bar_search.dart`), tabs whose names
+must be read whole are `SharingTabs` (`lib/widgets/sharing_tabs.dart`), a figure is kept with its noun by `unbroken` (`lib/l10n/l10n.dart`), and
+deleting one thing for good is in the row's menu.
+
 **A list row on the listening screens is a `RowCard`** (`lib/widgets/row_card.dart`), with `RowGroupHeading` over a group, so a heading, a
 total and the rows' pictures share one edge; **how a download stands is text, and what stops or deletes it is a red button apart from it**
 (ADR-0134).
