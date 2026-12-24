@@ -379,7 +379,8 @@ draws itself goes in it as a `BarePill`, so it gets the air a Material chip alre
 
 **A text box of several lines that can scroll goes in `FieldEdgeFade`** (`lib/widgets/field_edge_fade.dart`), which fades the words at the
 end that holds more. **One choice of a few is a `FittingSegments`** (`lib/widgets/fitting_segments.dart`): one joined button at any size.
-A language is shown in a form by its name (`languageName`) and stored through `languageStored` (`lib/text/language_names.dart`).
+A language is shown in a form by its name (`languageName`) and stored through `languageStored` (`lib/text/language_names.dart`). A dictionary
+word takes its language from `wordLanguage` there, which reads the script where the quote names none (ADR-0135).
 
 **A details card folds its empty rows with `EmptyFold`** (`lib/detail/empty_fold.dart`), on a work's, a person's and a character's page alike
 (ADR-0131).

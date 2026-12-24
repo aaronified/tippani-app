@@ -46,6 +46,53 @@ String languageName(String code) {
   return tx('app.lang.$base');
 }
 
+/// The languages the app names that are written in Latin letters.
+const _latin = {
+  'de',
+  'en',
+  'es',
+  'fr',
+  'it',
+  'la',
+  'nl',
+  'pl',
+  'pt',
+  'sv',
+  'tr',
+};
+
+/// Scripts that only one of the languages the app names is written in, as the ranges of their letters.
+const _scripts = [
+  (0x0370, 0x03FF, 'el'),
+  (0x0590, 0x05FF, 'he'),
+  (0x0980, 0x09FF, 'bn'),
+  (0x0A00, 0x0A7F, 'pa'),
+  (0x0A80, 0x0AFF, 'gu'),
+  (0x0B80, 0x0BFF, 'ta'),
+  (0x0C00, 0x0C7F, 'te'),
+  (0x0C80, 0x0CFF, 'kn'),
+  (0x0D00, 0x0D7F, 'ml'),
+  (0xAC00, 0xD7AF, 'ko'),
+];
+
+/// The language to take [word] for, given the language [code] it came with: that of its book or quote, which is English
+/// when they name none. A word wholly in another script (পথ) cannot be an English or a French one, so its script says.
+/// A script several languages share (Devanagari, Arabic, Cyrillic) says nothing, and [code] stands.
+String wordLanguage(String word, String code) {
+  final base = code.trim().split(RegExp(r'[-_]')).first.toLowerCase();
+  if (base.isNotEmpty && !_latin.contains(base)) return base;
+  final letters = [
+    for (final m in RegExp(r'\p{L}', unicode: true).allMatches(word))
+      m.group(0)!.runes.first,
+  ];
+  for (final (from, to, language) in _scripts) {
+    if (letters.isNotEmpty && letters.every((r) => r >= from && r <= to)) {
+      return language;
+    }
+  }
+  return base.isEmpty ? 'en' : base;
+}
+
 /// What to keep for what a language box holds, the other way about from [languageName]. [was] is what the box was
 /// filled from: left as it was shown, it goes back exactly as stored ("bn-IN" stays "bn-IN"). A name the app knows, in
 /// the app's language or in English, is kept as its code; anything else as typed.

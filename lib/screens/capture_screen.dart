@@ -149,6 +149,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
+            // what will happen, until there is a picture to show for it
+            if (_image == null) ...[
+              Text(
+                context.tr('app.capture.help'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             DropdownButtonFormField<String>(
               icon: const Icon(Ti.chevronDown),
               initialValue: _language,
@@ -167,21 +177,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   : (v) => setState(() => _language = v ?? 'eng'),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _busy ? null : () => _get(_photos.take),
-                  icon: const Icon(Ti.camera),
-                  label: Text(context.tr('app.capture.take_a_photo')),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _get(_photos.choose),
-                  icon: const Icon(Ti.photo),
-                  label: Text(context.tr('anthologies.front.cover.choose')),
-                ),
-              ],
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _get(_photos.take),
+              icon: const Icon(Ti.camera),
+              label: Text(context.tr('app.capture.take_a_photo')),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: _busy ? null : () => _get(_photos.choose),
+              icon: const Icon(Ti.photo),
+              label: Text(context.tr('anthologies.front.cover.choose')),
             ),
             if (_image != null && _page == null) ...[
               const SizedBox(height: 16),

@@ -78,6 +78,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - The browser's tabs are in the top bar: Continue, All books and Series sit under the library's name, as on Import and checks.
 - Listening lists are cards: Downloads, Listening history and the browser share one row, both Downloads screens are headed "Downloads", and history writes "14 November 2023".
 - Settings headings are spaced capitals: they look like Home's, and "Seek bar" shows what is chosen first, with the note about the other choice under it.
+- Straighten and crop keeps clear of the screen's edges: a corner of the frame is no longer where a swipe goes back.
+- The turn slider fills from the middle: at 0° nothing is filled, and a turn fills towards its side.
+- Scan a page says what will happen: a line of help stands over the language, and both buttons are the width of the screen.
+- A word not found says where else to look: it names the language searched and offers your other dictionaries, Wikipedia on a paired phone, and Dictionaries.
+- A looked-up word is written once: large at the top and not again over its meaning, and a long one has the full width.
+- A Bengali word is looked up as Bengali: from a quote with no language, a word in its own script is no longer taken for English.
+- Saved words are headed by language: "English · 5" instead of "EN · 5", and words in another script are listed apart.
 
 ## [0.27.2] - 2026-12-23
 

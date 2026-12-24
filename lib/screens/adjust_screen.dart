@@ -98,6 +98,12 @@ class _AdjustScreenState extends State<AdjustScreen> {
   /// A corner's touch box; the stage keeps half of it free round the picture, so a corner is never cut by the edge.
   static const double _handleBox = 44;
 
+  /// The round mark drawn at a corner.
+  static const double _dot = 18;
+
+  /// The least room between the picture and either side of the screen.
+  static const double _side = 32;
+
   Widget _handle(
     Key key,
     Offset at,
@@ -125,8 +131,8 @@ class _AdjustScreenState extends State<AdjustScreen> {
         height: _handleBox,
         child: Center(
           child: Container(
-            width: 18,
-            height: 18,
+            width: _dot,
+            height: _dot,
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
@@ -155,25 +161,30 @@ class _AdjustScreenState extends State<AdjustScreen> {
             Expanded(
               child: !_ready
                   ? const SizedBox.shrink()
-                  : LayoutBuilder(
-                      builder: (context, room) {
-                        // The picture is fitted into the room above the controls, inset by half a handle on every side,
-                        // so the whole picture and all four corners are on the screen whatever its shape.
-                        const inset = _handleBox / 2;
-                        final w = math.max(1.0, room.maxWidth - inset * 2);
-                        final h = math.max(1.0, room.maxHeight - inset * 2);
-                        final stage = w / h > _aspect
-                            ? Size(h * _aspect, h)
-                            : Size(w, w / _aspect);
-                        return Center(
-                          child: SizedBox(
-                            key: const Key('adjust-stage'),
-                            width: stage.width + inset * 2,
-                            height: stage.height + inset * 2,
-                            child: _stage(context, stage),
-                          ),
-                        );
-                      },
+                  : Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: _sideRoom(context) - _handleBox / 2,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, room) {
+                          // The picture is fitted into the room above the controls, inset by half a handle on every side,
+                          // so the whole picture and all four corners are on the screen whatever its shape.
+                          const inset = _handleBox / 2;
+                          final w = math.max(1.0, room.maxWidth - inset * 2);
+                          final h = math.max(1.0, room.maxHeight - inset * 2);
+                          final stage = w / h > _aspect
+                              ? Size(h * _aspect, h)
+                              : Size(w, w / _aspect);
+                          return Center(
+                            child: SizedBox(
+                              key: const Key('adjust-stage'),
+                              width: stage.width + inset * 2,
+                              height: stage.height + inset * 2,
+                              child: _stage(context, stage),
+                            ),
+                          );
+                        },
+                      ),
                     ),
             ),
             // the controls keep their place under the picture; on a short screen at a large text size they scroll
@@ -210,15 +221,22 @@ class _AdjustScreenState extends State<AdjustScreen> {
                             onPressed: _busy ? null : () => _turn(-0.5),
                           ),
                           Expanded(
-                            child: Slider(
-                              value: _angle,
-                              min: -15,
-                              max: 15,
-                              divisions: 60,
-                              label: '${_angle.toStringAsFixed(1)}°',
-                              onChanged: _busy
-                                  ? null
-                                  : (v) => setState(() => _angle = v),
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackShape: const _FromCentreTrack(),
+                                // a mark at each step would be lit from the left end, against the track
+                                tickMarkShape: SliderTickMarkShape.noTickMark,
+                              ),
+                              child: Slider(
+                                value: _angle,
+                                min: -15,
+                                max: 15,
+                                divisions: 60,
+                                label: '${_angle.toStringAsFixed(1)}°',
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => setState(() => _angle = v),
+                              ),
                             ),
                           ),
                           IconButton(
@@ -283,6 +301,13 @@ class _AdjustScreenState extends State<AdjustScreen> {
         ),
       ),
     );
+  }
+
+  /// How far in from the screen's sides the picture starts. Android takes a swipe from either edge as Back, so a corner's
+  /// mark stays clear of that strip, however wide the phone says it is.
+  double _sideRoom(BuildContext context) {
+    final back = MediaQuery.systemGestureInsetsOf(context);
+    return math.max(_side, math.max(back.left, back.right) + _dot / 2 + 1);
   }
 
   /// The picture, the frame and its four corners, on a stage of [stage] set [_handleBox] / 2 in from every edge of the
@@ -370,6 +395,60 @@ class _AdjustScreenState extends State<AdjustScreen> {
           stage,
         ),
       ],
+    );
+  }
+}
+
+/// The turn slider's track: filled from the middle, which is no turn, to the thumb. Material's fills from the left end,
+/// where 0° would read as half of something.
+class _FromCentreTrack extends RoundedRectSliderTrackShape {
+  const _FromCentreTrack();
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    required TextDirection textDirection,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    final track = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    Paint paintOf(Color? off, Color? on) =>
+        Paint()
+          ..color = ColorTween(begin: off, end: on).evaluate(enableAnimation)!;
+    final round = Radius.circular(track.height / 2);
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(track, round),
+      paintOf(
+        sliderTheme.disabledInactiveTrackColor,
+        sliderTheme.inactiveTrackColor,
+      ),
+    );
+    final middle = track.center.dx;
+    if (thumbCenter.dx == middle) return;
+    context.canvas.drawRect(
+      Rect.fromLTRB(
+        math.min(middle, thumbCenter.dx),
+        track.top - additionalActiveTrackHeight / 2,
+        math.max(middle, thumbCenter.dx),
+        track.bottom + additionalActiveTrackHeight / 2,
+      ),
+      paintOf(
+        sliderTheme.disabledActiveTrackColor,
+        sliderTheme.activeTrackColor,
+      ),
     );
   }
 }
