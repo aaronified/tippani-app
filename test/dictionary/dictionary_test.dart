@@ -456,6 +456,180 @@ void main() {
     expect(find.textContaining('Download this language'), findsNothing);
   });
 
+  /// Puts up a sheet for [word] and lets its dictionary be read from its files.
+  Future<void> look(
+    WidgetTester t,
+    String word, {
+    String language = 'en',
+    VoidCallback? onManage,
+    WikiLookup? wiki,
+    List<String> alsoHave = const [],
+  }) async {
+    // a new sheet, not the last one handed a new word
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(() async {
+      for (final code in alsoHave) {
+        final dir = await Directory('${tmp.path}/p/$code')
+            .create(recursive: true);
+        for (final f in _pack(code, const [])['']!.entries) {
+          await File('${dir.path}/${f.key}').writeAsBytes(f.value);
+        }
+        await File('${dir.path}/ready.json').writeAsString('{}');
+      }
+      final service = DictionaryService(
+        downloads: PackDownloads(
+          folder: () async => Directory('${tmp.path}/p'),
+          client: () => MockClient(
+            (_) async => http.Response(jsonEncode({'languages': {}}), 200),
+          ),
+        ),
+        bundledEnglish: DirectoryPackSource(tmp),
+        allowLive: false,
+      );
+      await t.pumpWidget(
+        app(
+          DictionarySheet(
+            word: word,
+            language: language,
+            service: service,
+            saved: kept,
+            onManage: onManage,
+            wiki: wiki,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  /// Presses [what] where the files it leads to can be read.
+  Future<void> press(WidgetTester t, Finder what) async {
+    await t.runAsync(() async {
+      await t.tap(what);
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 1));
+    await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('a found word is written once, at the top, not again over its '
+      'meaning', (t) async {
+    await look(t, 'harbour');
+    expect(find.text('/ˈhɑːbə/'), findsOneWidget);
+    expect(find.text('harbour'), findsOneWidget);
+  });
+
+  testWidgets('nor again for the capital of a word that opened a sentence', (
+    t,
+  ) async {
+    await look(t, 'Harbour');
+    expect(find.text('/ˈhɑːbə/'), findsOneWidget);
+    expect(find.text('Harbour'), findsOneWidget);
+    expect(find.text('harbour'), findsNothing);
+  });
+
+  testWidgets('a name\'s capital the word did not have is still said over its '
+      'meaning', (t) async {
+    await look(t, 'arbour');
+    expect(find.text('arbour'), findsOneWidget);
+    expect(find.text('Arbour'), findsOneWidget);
+  });
+
+  testWidgets('a missing word says which dictionary was looked in and offers '
+      'the others, which look and come back', (t) async {
+    var managed = 0;
+    await look(t, 'zzyzx', alsoHave: ['de'], onManage: () => managed++);
+    expect(find.text('No English entry for this word.'), findsOneWidget);
+    expect(find.text('Look on Wikipedia'), findsNothing);
+    await t.tap(find.text('Dictionaries'));
+    expect(managed, 1);
+    await press(t, find.text('Look in German'));
+    expect(find.text('No German entry for this word.'), findsOneWidget);
+    expect(find.text('DE'), findsOneWidget);
+    expect(find.text('Look in English'), findsOneWidget);
+    await press(t, find.byTooltip('Back'));
+    expect(find.text('No English entry for this word.'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+  });
+
+  testWidgets('with no server to ask, a missing word does not send the reader '
+      'to Wikipedia', (t) async {
+    await look(t, 'zzyzx', wiki: WikiLookup(() => null));
+    expect(find.text('No English entry for this word.'), findsOneWidget);
+    expect(find.text('Look on Wikipedia'), findsNothing);
+  });
+
+  testWidgets('where Wikipedia is offered, a missing word leads to it', (
+    t,
+  ) async {
+    final wiki = WikiLookup(
+      () => ApiClient(
+        base: Uri.parse('https://tippani.example/api'),
+        token: 't',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'wikipedia': {
+                'title': 'Zyzzyx',
+                'extract': 'A place in the desert.',
+                'url': '',
+              },
+            }),
+            200,
+          ),
+        ),
+      ),
+    );
+    await look(t, 'zzyzx', wiki: wiki);
+    await press(t, find.text('Look on Wikipedia'));
+    expect(find.text('A place in the desert.'), findsOneWidget);
+  });
+
+  testWidgets('a long word keeps clear of the buttons beside it', (t) async {
+    t.view.physicalSize = const Size(360, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (final word in ['harbour', 'antidisestablishmentarianisms']) {
+      await look(t, word);
+      final text = t.getRect(find.text(word).first);
+      final chip = t.getRect(find.byKey(const ValueKey('dictionary-language')));
+      expect(
+        chip.top >= text.bottom || chip.left - text.right >= 8,
+        isTrue,
+        reason: '$word $text $chip',
+      );
+    }
+  });
+
+  testWidgets('a Bengali word from a quote that names no language is looked up '
+      'and kept as Bengali', (t) async {
+    await look(t, 'পথ', language: '');
+    expect(find.text('BN'), findsOneWidget);
+    await press(t, find.byKey(const ValueKey('save-word')));
+    expect(kept.words.single.language, 'bn');
+    expect(find.byTooltip('Remove from saved words'), findsOneWidget);
+  });
+
+  testWidgets('kept words are headed by their language\'s name, a word in '
+      'another script apart', (t) async {
+    await t.runAsync(() async {
+      await kept.save('en', 'harbour');
+      // kept before the script was looked at, under the book's English
+      await kept.save('en', 'পথ');
+      await kept.save('de', 'Haus');
+    });
+    await t.pumpWidget(app(SavedWordsScreen(saved: kept)));
+    await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+    await t.pump(const Duration(seconds: 1));
+    // a settings heading is drawn in capitals
+    for (final heading in ['ENGLISH · 1', 'BENGALI · 1', 'GERMAN · 1']) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    expect(find.textContaining('EN · '), findsNothing);
+  });
+
   testWidgets('a long word is read whole at the top of its sheet', (t) async {
     const word = 'antidisestablishmentarianisms';
     t.view.physicalSize = const Size(360, 900);

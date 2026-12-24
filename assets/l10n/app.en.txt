@@ -439,6 +439,7 @@ app.bulk_ops.same_kind_only = Only works of the same kind are merged (books with
 
 # --- capture ---
 app.capture.correct_anything_it_got_wrong_and = Correct anything it got wrong, and delete what you do not want to keep.
+app.capture.help = Photograph a page, or choose a picture of one. You straighten and crop it, then the words are read on this phone for you to correct.
 app.capture.english_and_hindi = English and Hindi
 app.capture.language_of_the_page = Language of the page
 app.capture.no_text_was_found_on_that = No text was found on that picture. Try again, closer and in better light.
@@ -2506,6 +2507,9 @@ app.dictionary.unsave = Remove from saved words
 app.dictionary.search_book = Search the book for this word
 app.dictionary.none_here = No entry for this word.
 app.dictionary.none_here_no_pack = No entry here. Download this language's dictionary to look words up offline.
+app.dictionary.none_in = No {language} entry for this word.
+app.dictionary.look_in = Look in {language}
+app.dictionary.look_on_wikipedia = Look on Wikipedia
 app.dictionary.download = Download the {language} dictionary
 app.dictionary.download_sub = {size} MB · {words} words · works offline
 app.dictionary.failed_offline = The connection was lost and did not come back. Try again.

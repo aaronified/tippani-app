@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -49,17 +50,27 @@ class DictionarySheet extends StatefulWidget {
 }
 
 class _DictionarySheetState extends State<DictionarySheet> {
-  final _history = <String>[];
+  final _history = <(String, String?)>[];
   late String _word = widget.word;
-  late final String _lang = baseLanguage(widget.language).isEmpty
+
+  /// The language of the book or quote, and the one the reader asked for instead.
+  late final String _stated = baseLanguage(widget.language).isEmpty
       ? 'en'
       : baseLanguage(widget.language);
+  String? _chosen;
+  String get _lang => _chosen ?? wordLanguage(_word, _stated);
+
+  /// The other languages with a dictionary on this phone, offered when a word is not found.
+  List<String> _others = const [];
   Future<DictResult>? _result;
   Future<WikiResult>? _wikiResult;
 
   /// 0 the dictionary, 1 Wikipedia, 2 Fandom.
   int _tab = 0;
   final _taps = <TapGestureRecognizer>[];
+
+  /// Whether there is a server to ask Wikipedia through; without one a missing word does not send the reader there.
+  late final bool _canAskWiki = widget.wiki?.api() != null;
 
   @override
   void initState() {
@@ -81,10 +92,22 @@ class _DictionarySheetState extends State<DictionarySheet> {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _findOthers();
+  }
+
+  /// English comes with the app; the rest are the packs that were downloaded.
+  Future<void> _findOthers() async {
+    final have = {'en', ...await widget.service.downloads.installed()};
+    final others = have.toList()..sort();
+    if (mounted && !listEquals(others, _others)) {
+      setState(() => _others = others);
+    }
   }
 
   void _look() {
+    _findOthers();
     _result = widget.service.lookup(_word, _lang);
     _wikiResult = null;
     _tab = 0;
@@ -167,15 +190,25 @@ class _DictionarySheetState extends State<DictionarySheet> {
     );
     if (w.isEmpty || w == _word) return;
     setState(() {
-      _history.add(_word);
+      _history.add((_word, _chosen));
       _word = w;
+      _look();
+    });
+  }
+
+  void _lookIn(String language) {
+    setState(() {
+      _history.add((_word, _chosen));
+      _chosen = language;
       _look();
     });
   }
 
   void _back() {
     setState(() {
-      _word = _history.removeLast();
+      final (word, chosen) = _history.removeLast();
+      _word = word;
+      _chosen = chosen;
       _look();
     });
   }
@@ -209,9 +242,47 @@ class _DictionarySheetState extends State<DictionarySheet> {
     return out;
   }
 
+  /// What a word not found leaves to try: another language's dictionary, Wikipedia where the server offers it, and the
+  /// dictionaries to download. [offered] is true when the sheet already offers this language's download.
+  Widget _elsewhere(BuildContext context, {required bool offered}) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final code in _others)
+        if (code != _lang)
+          OutlinedButton.icon(
+            key: ValueKey('look-in-$code'),
+            icon: const Icon(Ti.language),
+            label: Text(
+              context.tr('app.dictionary.look_in', {
+                'language': languageName(code),
+              }),
+            ),
+            onPressed: () => _lookIn(code),
+          ),
+      if (_canAskWiki)
+        OutlinedButton.icon(
+          key: const ValueKey('look-on-wikipedia'),
+          icon: const Icon(Ti.search),
+          label: Text(context.tr('app.dictionary.look_on_wikipedia')),
+          onPressed: () => _pick(1),
+        ),
+      if (!offered && widget.onManage != null)
+        OutlinedButton.icon(
+          key: const ValueKey('more-dictionaries'),
+          icon: const Icon(Ti.download),
+          label: Text(context.tr('app.dictionaries.title')),
+          onPressed: widget.onManage,
+        ),
+    ],
+  );
+
   Widget _entry(BuildContext context, DictEntry e) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // the word stands at the top of the sheet, so a heading that only repeats it (in small letters too, for a word that
+    // opened a sentence) is left out; another form of it ("run" for "ran", a name's capital) is said
+    final repeats = e.headword == _word || e.headword == _word.toLowerCase();
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Column(
@@ -221,10 +292,11 @@ class _DictionarySheetState extends State<DictionarySheet> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             children: [
-              Text(
-                e.headword,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
+              if (!repeats)
+                Text(
+                  e.headword,
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
               if (e.partOfSpeech.isNotEmpty)
                 Chip(
                   label: Text(partOfSpeechName(e.partOfSpeech)),
@@ -322,11 +394,66 @@ class _DictionarySheetState extends State<DictionarySheet> {
       (widget.openLink ??
       (u) async => launchUrl(u, mode: LaunchMode.externalApplication))(u);
 
+  /// The language, the star that keeps the word and the search of the book.
+  Widget _actions(
+    BuildContext context, {
+    required Future<DictResult>? r,
+    required SavedWord? kept,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ActionChip(
+          key: const ValueKey('dictionary-language'),
+          label: Text(_lang.toUpperCase()),
+          avatar: const Icon(Ti.language, size: 18),
+          onPressed: widget.onManage,
+        ),
+        IconButton(
+          key: const ValueKey('save-word'),
+          tooltip: context.tr(
+            kept != null ? 'app.dictionary.unsave' : 'app.dictionary.save',
+          ),
+          icon: Icon(
+            kept != null ? Ti.starFilled : Ti.star,
+            color: kept != null ? scheme.primary : null,
+          ),
+          onPressed: () async {
+            final found = await r;
+            if (kept != null) {
+              await widget.saved.remove(kept);
+            } else {
+              await widget.saved.save(
+                _lang,
+                _word,
+                entry: found != null && found.found
+                    ? found.entries.first
+                    : null,
+                workId: widget.workId,
+                workTitle: widget.workTitle,
+              );
+            }
+          },
+        ),
+        if (widget.onSearchBook != null)
+          IconButton(
+            tooltip: context.tr('app.dictionary.search_book'),
+            icon: const Icon(Ti.search),
+            onPressed: () => widget.onSearchBook!(_word),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final saved = widget.saved.isSaved(_lang, _word);
+    // a word kept before under the book's language, not its script's, is still the kept one
+    final kept =
+        widget.saved.find(_lang, _word) ??
+        (_chosen == null ? widget.saved.find(_stated, _word) : null);
     return Column(
       children: [
         // the word starts on the page's 16, as the entries under it do; the back arrow, when there is one, sits in
@@ -347,46 +474,38 @@ class _DictionarySheetState extends State<DictionarySheet> {
                   onPressed: _back,
                 ),
               Expanded(
-                // the word looked up is the thing read here, so a long one wraps rather than losing its end
-                child: Text(_word, style: text.titleMedium),
-              ),
-              ActionChip(
-                key: const ValueKey('dictionary-language'),
-                label: Text(_lang.toUpperCase()),
-                avatar: const Icon(Ti.language, size: 18),
-                onPressed: widget.onManage,
-              ),
-              IconButton(
-                key: const ValueKey('save-word'),
-                tooltip: context.tr(
-                  saved ? 'app.dictionary.unsave' : 'app.dictionary.save',
-                ),
-                icon: Icon(
-                  saved ? Ti.starFilled : Ti.star,
-                  color: saved ? scheme.primary : null,
-                ),
-                onPressed: () async {
-                  final r = await _result;
-                  if (saved) {
-                    final w = widget.saved.find(_lang, _word);
-                    if (w != null) await widget.saved.remove(w);
-                  } else {
-                    await widget.saved.save(
-                      _lang,
-                      _word,
-                      entry: r != null && r.found ? r.entries.first : null,
-                      workId: widget.workId,
-                      workTitle: widget.workTitle,
+                // the word and its buttons share a line while both fit; a word too long for that has the whole width, and
+                // the buttons go under it
+                child: LayoutBuilder(
+                  builder: (context, room) {
+                    final heading = text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
                     );
-                  }
-                },
-              ),
-              if (widget.onSearchBook != null)
-                IconButton(
-                  tooltip: context.tr('app.dictionary.search_book'),
-                  icon: const Icon(Ti.search),
-                  onPressed: () => widget.onSearchBook!(_word),
+                    final line = TextPainter(
+                      text: TextSpan(text: _word, style: heading),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      textDirection: Directionality.of(context),
+                      maxLines: 1,
+                    )..layout(maxWidth: room.maxWidth);
+                    final fits = !line.didExceedMaxLines;
+                    line.dispose();
+                    return SizedBox(
+                      width: room.maxWidth,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          // the word looked up is the thing read here: as large as a heading where it fits a line, and a
+                          // longer one steps down and wraps rather than losing its end
+                          Text(_word, style: fits ? heading : text.titleMedium),
+                          _actions(context, r: _result, kept: kept),
+                        ],
+                      ),
+                    );
+                  },
                 ),
+              ),
             ],
           ),
         ),
@@ -433,12 +552,17 @@ class _DictionarySheetState extends State<DictionarySheet> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
-                              context.tr(
-                                // only point at a download when there is one to offer, never at an empty list
-                                r.noPack && r.offer != null
-                                    ? 'app.dictionary.none_here_no_pack'
-                                    : 'app.dictionary.none_here',
-                              ),
+                              // only point at a download when there is one to offer, never at an empty list; otherwise
+                              // say which language was looked in, where the app has a name for it
+                              r.noPack && r.offer != null
+                                  ? context.tr(
+                                      'app.dictionary.none_here_no_pack',
+                                    )
+                                  : languageName(r.language) == r.language
+                                  ? context.tr('app.dictionary.none_here')
+                                  : context.tr('app.dictionary.none_in', {
+                                      'language': languageName(r.language),
+                                    }),
                               key: const ValueKey('dictionary-none'),
                             ),
                           ),
@@ -482,6 +606,14 @@ class _DictionarySheetState extends State<DictionarySheet> {
                             child: Text(
                               context.tr('app.dictionary.failed_$why'),
                               style: TextStyle(color: scheme.error),
+                            ),
+                          ),
+                        if (!r.found)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: _elsewhere(
+                              context,
+                              offered: r.offer != null,
                             ),
                           ),
                         if (r.entries.isNotEmpty &&

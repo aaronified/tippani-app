@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../dictionary/saved_words.dart';
 import '../l10n/l10n.dart';
+import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'admin_widgets.dart' show confirmDialog;
 import 'prefs_widgets.dart';
@@ -86,7 +87,8 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final byLang = <String, List<SavedWord>>{};
     for (final w in saved.words) {
-      byLang.putIfAbsent(w.language, () => []).add(w);
+      // a word in another script than its stated language's is listed with its own (পথ is not an English word)
+      byLang.putIfAbsent(wordLanguage(w.word, w.language), () => []).add(w);
     }
     return PrefPage(
       title: context.tr('app.saved_words.title'),
@@ -99,7 +101,7 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
           ),
         for (final e in byLang.entries)
           PrefGroup(
-            title: '${e.key.toUpperCase()} · ${e.value.length}',
+            title: '${languageName(e.key)} · ${e.value.length}',
             children: [
               for (final w in e.value)
                 ListTile(

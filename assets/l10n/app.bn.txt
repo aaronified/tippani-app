@@ -436,6 +436,7 @@ app.bulk_ops.same_kind_only = শুধু একই ধরনের উৎস �
 
 # --- capture ---
 app.capture.correct_anything_it_got_wrong_and = যা ভুল পড়েছে ঠিক করুন, আর যা রাখতে চান না তা মুছে দিন।
+app.capture.help = একটা পাতার ছবি তুলুন, বা তার ছবি বেছে নিন। সোজা করে ছাঁটার পর এই ফোনেই লেখাটা পড়া হবে, তারপর আপনি ভুল ঠিক করে নেবেন।
 app.capture.english_and_hindi = ইংরেজি ও হিন্দি
 app.capture.language_of_the_page = পাতার ভাষা
 app.capture.no_text_was_found_on_that = ওই ছবিতে কোনও লেখা পাওয়া যায়নি। আরও কাছ থেকে, ভালো আলোয় আবার চেষ্টা করুন।
@@ -2503,6 +2504,9 @@ app.dictionary.unsave = সেভ করা শব্দ থেকে সরা�
 app.dictionary.search_book = বইয়ে শব্দটা খুঁজুন
 app.dictionary.none_here = এই শব্দের কোনও এন্ট্রি নেই।
 app.dictionary.none_here_no_pack = এখানে কোনও এন্ট্রি নেই। অফলাইনে খুঁজতে এই ভাষার অভিধান নামান।
+app.dictionary.none_in = {language} ভাষায় এই শব্দের কোনও এন্ট্রি নেই।
+app.dictionary.look_in = {language} ভাষায় খুঁজুন
+app.dictionary.look_on_wikipedia = উইকিপিডিয়ায় দেখুন
 app.dictionary.download = {language} অভিধান নামান
 app.dictionary.download_sub = {size} MB · {words} শব্দ · অফলাইনে চলে
 app.dictionary.failed_offline = সংযোগ হারিয়ে ফিরে আসেনি। আবার চেষ্টা করুন।
