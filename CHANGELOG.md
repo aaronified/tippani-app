@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.27.3] - 2026-12-24
+
 ### Fixed
 
 - Settings has a title bar: the hub wears the bar the other pages have, so its cards no longer run under the status bar.
