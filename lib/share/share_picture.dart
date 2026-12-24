@@ -638,11 +638,18 @@ class _SharePictureState extends State<SharePicture> {
       ),
     );
 
-    return SizedBox(
-      width: shareWidth,
-      child: ColoredBox(
-        color: p.bg,
-        child: Padding(padding: const EdgeInsets.all(_mat), child: card),
+    // the picture is a file, not a screen: it keeps its own type sizes and weights whatever the phone's (or the
+    // app's) text size and bold-text settings are, so the same quote and options make the same picture, and the
+    // preview shows that file. Set here, above every word of it, so any capture of this widget has it.
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.noScaling, boldText: false),
+      child: SizedBox(
+        width: shareWidth,
+        child: ColoredBox(
+          color: p.bg,
+          child: Padding(padding: const EdgeInsets.all(_mat), child: card),
+        ),
       ),
     );
   }
