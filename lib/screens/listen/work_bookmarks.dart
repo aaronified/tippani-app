@@ -175,7 +175,7 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
           ),
         ),
       ),
-      onTap: ready ? () => _tune(kit, b) : null,
+      onTap: ready || b.canChoosePortion ? () => _tune(kit, b) : null,
     );
   }
 

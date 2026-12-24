@@ -208,6 +208,18 @@ void main() {
     });
   });
 
+  group('the clip a row describes, without words', () {
+    test('a clip with no words can still be opened for typing', () {
+      final b = BookmarkClip.fromMap({
+        'uuid': 'u',
+        'clipStartSeconds': 4052.0,
+        'clipSeconds': 120.0,
+      })!;
+      expect(b.hasWords, isFalse);
+      expect(b.canChoosePortion, isTrue);
+    });
+  });
+
   group('the words and the voices of a row', () {
     Map<String, Object?> spoken({Object? names}) => {
       'uuid': 'u',
