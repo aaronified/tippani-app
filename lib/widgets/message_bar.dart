@@ -157,6 +157,13 @@ class MessageRoom extends InheritedNotifier<ValueNotifier<double>> {
           ?.value ??
       0;
 
+  /// Whether a message stands over the app, asked of the messenger itself, so a page that has already left the
+  /// message's room can ask too. It does not listen.
+  static bool standing(BuildContext context) =>
+      (context.findAncestorStateOfType<_AppMessengerState>()?._room.value ??
+          0) >
+      0;
+
   /// [child], a part of a page that already ends above the message: nothing in it leaves the message's room again.
   static Widget taken({required Widget child}) => MessageRoom(child: child);
 }
@@ -226,12 +233,8 @@ class _HoldTheEndState extends State<HoldTheEnd> {
   ScrollBehavior? _outer;
   late ScrollBehavior _behavior;
 
-  /// Whether a message stands over the page. Asked of the messenger's own notifier, above any [MessageRoom.taken].
-  bool _standing() =>
-      mounted &&
-      (context.findAncestorStateOfType<_AppMessengerState>()?._room.value ??
-              0) >
-          0;
+  /// Whether a message stands over the page.
+  bool _standing() => mounted && MessageRoom.standing(context);
 
   @override
   Widget build(BuildContext context) {

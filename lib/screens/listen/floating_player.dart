@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../listen/listen_kit.dart';
 import '../../theme/elevation.dart';
+import '../../widgets/large_text.dart';
 import '../../widgets/message_bar.dart';
 import 'mini_player.dart';
 
@@ -150,7 +151,14 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
               child: SizeChangedLayoutNotifier(
                 child: KeyedSubtree(
                   key: _key,
-                  child: MiniPlayer(kit: kit),
+                  // a bar, and on a short phone at large text held as the top bar is, so the page keeps some of the
+                  // screen (ADR-0143)
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: isShortAtLargeText(context)
+                        ? barTextScale
+                        : double.infinity,
+                    child: MiniPlayer(kit: kit),
+                  ),
                 ),
               ),
             ),

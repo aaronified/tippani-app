@@ -894,7 +894,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       body: widget.embedded
           ? UnderTheBar(builder: _list)
           : UnderTopBar(
-              bar: TopBarUnit(
+              bar: SearchTop(
                 children: [
                   _selectionRow(context) ?? _normalRow(context),
                   TopBarSearch(controller: _search, part: _boardPart(context)),

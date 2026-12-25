@@ -184,7 +184,7 @@ class _BoardsTabState extends State<BoardsTab> {
               final part = slot.partIn(context);
               // the name, then the search, always in these places: the box keeps its words and its cursor as the
               // boards go by under it
-              return TopBarUnit(
+              return SearchTop(
                 children: [
                   _header(context, at),
                   TopBarSearch(controller: _query, part: part),

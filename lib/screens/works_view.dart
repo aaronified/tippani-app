@@ -33,7 +33,10 @@ import '../widgets/alphabet_rail.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/floating_button.dart';
 import '../theme/top_bar.dart';
+import '../widgets/edge_fade_row.dart';
 import '../widgets/large_text.dart';
+import '../widgets/message_bar.dart';
+import '../theme/elevation.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -360,6 +363,14 @@ class _WorksViewState extends State<WorksView> {
   double _railTop = 8;
   double? _railHeld;
   static const double _railWidth = 24;
+
+  /// The least room between the page's top and its foot in which the controls keep their own rows: under it they would
+  /// take the whole of it and no book would show, so they stand in one row (ADR-0143).
+  static const double _roomForRows = 280;
+
+  /// Whether the controls stand in one row. Kept while a message or the keyboard takes room for a while, so the rows
+  /// do not move under a reader for either.
+  bool? _short;
 
   /// Between the rail and the screen's edge, so its letters are not jammed against it.
   static const double _railMargin = 4;
@@ -774,9 +785,60 @@ class _WorksViewState extends State<WorksView> {
     ),
   );
 
+  /// Every control over the books in one row that slides sideways, for a page too short for three (ADR-0143): the
+  /// button that opens every filter, the arranging buttons, how many works there are, the lenses and each filter's own
+  /// button. With a filter on, the count and what is chosen lead, so a short list never looks like a missing library.
+  Widget _oneRow(BuildContext context, _Arrangement shelf, Widget arrange) {
+    final count = WorkCount(
+      filters: _filters,
+      shown: shelf.kept,
+      total: widget.works.length,
+      noun: widget.noun,
+    );
+    final dock = workDockButtons(
+      context,
+      catalogue: _catalogue,
+      filters: _filters,
+      onOpen: _openSheet,
+    );
+    return EdgeFadeRow(
+      // back at its start when filtering begins or ends, or what is now said first would be slid out of sight
+      key: ValueKey(_filters.isEmpty),
+      padding: Elevation.room,
+      children: [
+        if (!_filters.isEmpty) ...[
+          count,
+          ...workFilterChips(context, _catalogue, _filters, _setFilters),
+          WorkClearButton(onChanged: _setFilters),
+        ],
+        dock.first,
+        arrange,
+        if (_filters.isEmpty) count,
+        ...workLensPills(
+          context,
+          catalogue: _catalogue,
+          filters: _filters,
+          onChanged: _setFilters,
+        ),
+        ...dock.skip(1),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _page(context, box.maxHeight));
+
+  Widget _page(BuildContext context, double height) {
     final theme = Theme.of(context);
+    // what is left of the page between the top that floats over it and what floats over its foot
+    final room =
+        height - PageHead.bar(context) - MediaQuery.paddingOf(context).bottom;
+    final passing =
+        MessageRoom.standing(context) || View.of(context).viewInsets.bottom > 0;
+    final short = _short = passing && _short != null
+        ? _short!
+        : room < _roomForRows;
     final shelf = _arranged();
     // only the wall reads the text size, so a list's cards are not built again when the phone's setting changes
     final most = _grid ? _mostColumns(context) : 4;
@@ -864,56 +926,75 @@ class _WorksViewState extends State<WorksView> {
       ],
     );
 
+    // with two the most a line holds, there is no size to choose
+    final size = !_grid || most <= 2
+        ? null
+        : Row(
+            children: [
+              Icon(
+                Ti.photoScan,
+                size: IconSizes.inline,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('works-size'),
+                  // fewer columns, bigger covers
+                  value: (6 - _wall).toDouble(),
+                  min: (6 - most).toDouble(),
+                  max: 4,
+                  divisions: most - 2,
+                  onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
+                  onChangeEnd: (v) => _keep('columns', 6 - v.round()),
+                ),
+              ),
+            ],
+          );
+
+    // where the floating button would stand on the one row of controls (large text, a mini player, a short phone),
+    // the row ends before it
+    final side = FloatingButton.sideOf(context);
+    final buttonBox = math.max(48.0, side);
+    final besideButton =
+        short && widget.underButton && room < 16 + buttonBox + side + 8;
+
     final toolbar = Padding(
       key: _toolbarBox,
       // the same edge as the cards under it and the search box over it
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        16,
+        0,
+        besideButton ? buttonBox + 4 : 16,
+        4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          WorkLensRow(
-            catalogue: _catalogue,
-            filters: _filters,
-            onChanged: _setFilters,
-          ),
-          const SizedBox(height: 2),
-          WorkFilterDock(
-            catalogue: _catalogue,
-            filters: _filters,
-            onOpen: _openSheet,
-          ),
-          WorkFilterStrip(
-            catalogue: _catalogue,
-            filters: _filters,
-            shown: shelf.kept,
-            total: widget.works.length,
-            onChanged: _setFilters,
-            noun: widget.noun,
-            trailing: arrange,
-          ),
-          // with two the most a line holds, there is no size to choose
-          if (_grid && most > 2)
-            Row(
-              children: [
-                Icon(
-                  Ti.photoScan,
-                  size: IconSizes.inline,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                Expanded(
-                  child: Slider(
-                    key: const ValueKey('works-size'),
-                    // fewer columns, bigger covers
-                    value: (6 - _wall).toDouble(),
-                    min: (6 - most).toDouble(),
-                    max: 4,
-                    divisions: most - 2,
-                    onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
-                    onChangeEnd: (v) => _keep('columns', 6 - v.round()),
-                  ),
-                ),
-              ],
+          if (short)
+            _oneRow(context, shelf, arrange)
+          else ...[
+            WorkLensRow(
+              catalogue: _catalogue,
+              filters: _filters,
+              onChanged: _setFilters,
             ),
+            const SizedBox(height: 2),
+            WorkFilterDock(
+              catalogue: _catalogue,
+              filters: _filters,
+              onOpen: _openSheet,
+            ),
+            WorkFilterStrip(
+              catalogue: _catalogue,
+              filters: _filters,
+              shown: shelf.kept,
+              total: widget.works.length,
+              onChanged: _setFilters,
+              noun: widget.noun,
+              trailing: arrange,
+            ),
+          ],
+          ?size,
         ],
       ),
     );

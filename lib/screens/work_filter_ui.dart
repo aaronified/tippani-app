@@ -201,55 +201,68 @@ class WorkLensRow extends StatelessWidget {
   final ValueChanged<WorkFilters> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return EdgeFadeRow(
-      padding: Elevation.room,
-      children: [
-        for (final lens in WorkLens.of(catalogue: catalogue))
-          Builder(
-            builder: (context) {
-              final on = filters == lens.filters;
-              return Tooltip(
-                message: _lensNote(context, lens),
-                child: Material(
-                  color: on ? scheme.primary : scheme.surfaceContainerHighest,
-                  elevation: Elevation.of(context),
-                  shadowColor: Elevation.shadowOf(context),
-                  shape: const StadiumBorder(),
-                  child: InkWell(
-                    key: ValueKey('works-lens-${lens.name}'),
-                    customBorder: const StadiumBorder(),
-                    onTap: () => onChanged(lens.pressed(filters)),
-                    child: Semantics(
-                      selected: on,
-                      button: true,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 40),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Center(
-                            widthFactor: 1,
-                            heightFactor: 1,
-                            child: Text(
-                              _lensTitle(context, lens),
-                              style: text.labelLarge?.copyWith(
-                                color: on ? scheme.onPrimary : scheme.onSurface,
-                              ),
-                            ),
+  Widget build(BuildContext context) => EdgeFadeRow(
+    padding: Elevation.room,
+    children: workLensPills(
+      context,
+      catalogue: catalogue,
+      filters: filters,
+      onChanged: onChanged,
+    ),
+  );
+}
+
+/// The lenses as pills, for [WorkLensRow] and for a short page's one row of controls (ADR-0143).
+List<Widget> workLensPills(
+  BuildContext context, {
+  required bool catalogue,
+  required WorkFilters filters,
+  required ValueChanged<WorkFilters> onChanged,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final text = Theme.of(context).textTheme;
+  return [
+    for (final lens in WorkLens.of(catalogue: catalogue))
+      Builder(
+        builder: (context) {
+          final on = filters == lens.filters;
+          return Tooltip(
+            message: _lensNote(context, lens),
+            child: Material(
+              color: on ? scheme.primary : scheme.surfaceContainerHighest,
+              elevation: Elevation.of(context),
+              shadowColor: Elevation.shadowOf(context),
+              shape: const StadiumBorder(),
+              child: InkWell(
+                key: ValueKey('works-lens-${lens.name}'),
+                customBorder: const StadiumBorder(),
+                onTap: () => onChanged(lens.pressed(filters)),
+                child: Semantics(
+                  selected: on,
+                  button: true,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          _lensTitle(context, lens),
+                          style: text.labelLarge?.copyWith(
+                            color: on ? scheme.onPrimary : scheme.onSurface,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
-      ],
-    );
-  }
+              ),
+            ),
+          );
+        },
+      ),
+  ];
 }
 
 /// The buttons under the lenses: Filters, which opens the sheet, and one for each filter, which opens the sheet at it.
@@ -274,25 +287,39 @@ class WorkFilterDock extends StatelessWidget {
     // The Filters button leads the row: it is the button that opens the full set, so it is never under the fade.
     return EdgeFadeRow(
       padding: Elevation.room,
-      children: [
-        _DockButton(
-          key: const ValueKey('works-filters'),
-          icon: Ti.filter,
-          label: context.tr('app.filters.dock_filters'),
-          count: filters.choices,
-          onTap: (c) => onOpen(c, null),
-        ),
-        for (final f in facetsOf(catalogue: catalogue))
-          _DockButton(
-            key: ValueKey('works-dock-${f.name}'),
-            label: _facetTitle(context, f, catalogue: catalogue),
-            count: _choicesIn(filters, f),
-            onTap: (c) => onOpen(c, f),
-          ),
-      ],
+      children: workDockButtons(
+        context,
+        catalogue: catalogue,
+        filters: filters,
+        onOpen: onOpen,
+      ),
     );
   }
 }
+
+/// The dock's buttons, the one that opens the full set first, for [WorkFilterDock] and for a short page's one row of
+/// controls (ADR-0143).
+List<Widget> workDockButtons(
+  BuildContext context, {
+  required bool catalogue,
+  required WorkFilters filters,
+  required void Function(BuildContext anchor, WorkFacet? facet) onOpen,
+}) => [
+  _DockButton(
+    key: const ValueKey('works-filters'),
+    icon: Ti.filter,
+    label: context.tr('app.filters.dock_filters'),
+    count: filters.choices,
+    onTap: (c) => onOpen(c, null),
+  ),
+  for (final f in facetsOf(catalogue: catalogue))
+    _DockButton(
+      key: ValueKey('works-dock-${f.name}'),
+      label: _facetTitle(context, f, catalogue: catalogue),
+      count: _choicesIn(filters, f),
+      onTap: (c) => onOpen(c, f),
+    ),
+];
 
 class _DockButton extends StatelessWidget {
   const _DockButton({
@@ -483,7 +510,6 @@ class WorkFilterStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -496,14 +522,11 @@ class WorkFilterStrip extends StatelessWidget {
             spacing: 8,
             runSpacing: 4,
             children: [
-              Text(
-                filters.isEmpty && shown == total
-                    ? noun.count(shown)
-                    : noun.ofTotal(shown, total),
-                key: const ValueKey('works-count'),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              WorkCount(
+                filters: filters,
+                shown: shown,
+                total: total,
+                noun: noun,
               ),
               ?trailing,
             ],
@@ -515,16 +538,55 @@ class WorkFilterStrip extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ...workFilterChips(context, catalogue, filters, onChanged),
-              TextButton(
-                key: const ValueKey('works-clear'),
-                onPressed: () => onChanged(WorkFilters.none),
-                child: Text(context.tr('app.filters.clear_all')),
-              ),
+              WorkClearButton(onChanged: onChanged),
             ],
           ),
       ],
     );
   }
+}
+
+/// How many works the shelf shows, of how many where some are filtered out.
+class WorkCount extends StatelessWidget {
+  const WorkCount({
+    super.key,
+    required this.filters,
+    required this.shown,
+    required this.total,
+    required this.noun,
+  });
+
+  final WorkFilters filters;
+  final int shown, total;
+  final ShelfNoun noun;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      filters.isEmpty && shown == total
+          ? noun.count(shown)
+          : noun.ofTotal(shown, total),
+      key: const ValueKey('works-count'),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// Drops every filter; on the screen whenever one is chosen.
+class WorkClearButton extends StatelessWidget {
+  const WorkClearButton({super.key, required this.onChanged});
+
+  final ValueChanged<WorkFilters> onChanged;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    key: const ValueKey('works-clear'),
+    onPressed: () => onChanged(WorkFilters.none),
+    child: Text(context.tr('app.filters.clear_all')),
+  );
 }
 
 /// Opens the sheet with every filter. Each press changes the screen behind at once ([onChanged]); the button at the

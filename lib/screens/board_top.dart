@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../l10n/l10n.dart';
+import '../theme/app_theme.dart';
+import '../theme/top_bar.dart';
+import '../widgets/large_text.dart';
 import '../widgets/token_search.dart';
 
 /// What a board puts in the top of the page beside the search every board shares (ADR-0121): the box's hint, what it
@@ -61,6 +65,49 @@ class BoardTopSlot extends ChangeNotifier {
   }
 }
 
+/// A top with a search in it: the boards' header and a shelf's own. On a short phone at large text its words are held
+/// as every other bar's are ([barTextScale]), so the page under it keeps some of the screen (ADR-0143).
+class SearchTop extends StatelessWidget {
+  const SearchTop({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final short = isShortAtLargeText(context);
+    // always wrapped, so the search box keeps its place in the tree (and its cursor) whatever the screen
+    return _ShortTop(
+      short: short,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: short ? barTextScale : double.infinity,
+        child: Builder(
+          // a chip's glyph slot goes by the text it is drawn at, or a filter here is drawn for letters it does not have
+          builder: (context) => Theme(
+            data: forTextScale(
+              Theme.of(context),
+              MediaQuery.textScalerOf(context),
+            ),
+            child: TopBarUnit(children: children),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What [SearchTop] found, for what stands in it: under its hold the text size no longer says.
+class _ShortTop extends InheritedWidget {
+  const _ShortTop({required this.short, required super.child});
+
+  final bool short;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ShortTop>()?.short ?? false;
+
+  @override
+  bool updateShouldNotify(_ShortTop old) => short != old.short;
+}
+
 /// The search of a page's top: the shared box, in a board's [part]. One widget for the boards' header and a shelf
 /// shown on its own, so the two boxes are one.
 class TopBarSearch extends StatelessWidget {
@@ -78,7 +125,11 @@ class TopBarSearch extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: TokenSearchField(
         controller: controller,
-        hintText: p?.hint ?? '',
+        // on a short phone at large text the board's hint takes two or three lines; its name is over the box, so
+        // the one word says enough
+        hintText: _ShortTop.of(context)
+            ? context.tr('search.box.aria')
+            : p?.hint ?? '',
         sources: p?.sources ?? _none,
         onSubmitted: p?.onSubmitted,
         trailing: p?.trailing,
