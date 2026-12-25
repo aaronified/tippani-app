@@ -14,7 +14,7 @@ import '../tags/tag_ops.dart';
 import '../tags/tag_service.dart';
 import 'filtered_quotes_screen.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart';
@@ -299,7 +299,7 @@ class _TagsScreenState extends State<TagsScreen> {
                             for (final c in quoteColors)
                               ColourSwatch(
                                 colour: quoteColour(c),
-                                label: c,
+                                label: quoteColourName(c),
                                 selected: c == colour,
                                 onTap: () => setSheet(() => colour = c),
                               ),

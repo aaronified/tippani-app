@@ -96,7 +96,7 @@ enum QuoteGroup {
   chapter('board.sort.chapter.label'),
   colour('common.field.colour.label'),
   tag('common.field.tag.label'),
-  speaker('anthologies.form.fields.credit.label'),
+  speaker('common.field.speaker.label'),
   month('app.work_order.month_noted'),
   none('app.works_view.no_grouping');
 

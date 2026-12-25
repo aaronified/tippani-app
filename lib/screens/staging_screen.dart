@@ -9,7 +9,7 @@ import '../imports/import_service.dart';
 import '../imports/trim_text.dart';
 import '../library/models.dart';
 import 'library_widgets.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -1290,7 +1290,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
             for (final c in quoteColors)
               ColourSwatch(
                 colour: quoteColour(c),
-                label: c,
+                label: quoteColourName(c),
                 selected: _color == c,
                 onTap: () => setState(() => _color = c),
               ),
@@ -1399,7 +1399,7 @@ class _TrimSheetState extends State<_TrimSheet> {
 const _fieldLabels = {
   'chapter': 'app.quote_form.chapter',
   'location': 'common.field.location.label',
-  'character': 'common.field.character.label',
+  'character': 'common.field.speaker.label',
   'actor': 'common.field.actor.label',
   'timestamp': 'common.field.timestamp.label',
 };

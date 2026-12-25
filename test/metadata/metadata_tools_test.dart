@@ -166,7 +166,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // choose another supplier for the genres
-        await tester.tap(find.text('google'));
+        await tester.tap(find.text('Google Books'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Essays, Nature'), findsOneWidget);
 
@@ -186,6 +186,43 @@ void main() {
         expect(find.text('Walden'), findsWidgets);
       },
     );
+  });
+
+  testWidgets('what the web says names its sources and the year in words', (
+    tester,
+  ) async {
+    final s = FakeMetadata()
+      ..checkResult = [
+        item(
+          diffs: const [
+            FieldDiff(
+              field: 'year',
+              stored: 1850,
+              fresh: 1854,
+              source: 'wikidata',
+            ),
+            FieldDiff(
+              field: 'genres',
+              stored: <String>[],
+              fresh: ['Nature'],
+              alts: [
+                FieldAlt('openlibrary', ['Nature']),
+                FieldAlt('google', ['Essays']),
+              ],
+            ),
+          ],
+        ),
+      ];
+    await open(tester, s);
+    await tester.tap(find.text('Walden'));
+    await tester.pumpAndSettle();
+    expect(find.text('Year'), findsOneWidget);
+    expect(find.text('from Wikidata'), findsOneWidget);
+    expect(find.text('Open Library'), findsOneWidget);
+    expect(find.text('Google Books'), findsOneWidget);
+    for (final key in ['year', 'google', 'openlibrary']) {
+      expect(find.text(key), findsNothing);
+    }
   });
 
   testWidgets('with nothing ticked the button does not look like a live one', (

@@ -143,7 +143,7 @@ void main() {
   });
 
   testWidgets('at normal text the card keeps the words beside the cover and '
-      'the title to two lines', (t) async {
+      'says the title whole', (t) async {
     final title = '$_title $_title';
     await _show(t, _shelf([_w(title, creator: _maker)]), scale: 1);
     final card = find.byType(WorkTile);
@@ -155,7 +155,37 @@ void main() {
       t.getRect(find.text(title)).left,
       greaterThan(t.getRect(cover).right),
     );
-    expect(_cut(t, card), contains(title));
+    expect(_cut(t, card), isNot(contains(title)));
+  });
+
+  testWidgets('at normal text the wall of covers and a pile of a series say '
+      'their titles whole', (t) async {
+    const series = 'The Long and Winding Tales of the Town Beyond the Bay';
+    final title = '$_title $_title';
+    await _show(
+      t,
+      _shelf([
+        _w(title, creator: _maker),
+        _w('One', creator: _maker, series: series),
+        _w('Two', creator: _maker, series: series),
+      ]),
+      scale: 1,
+    );
+    final wall = find.byType(WorksView);
+    await t.tap(find.byTooltip('Stack series'));
+    await t.pumpAndSettle();
+    // the maker's line under a title is still one line at normal size, so only the titles are asked about
+    void whole() {
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(series), findsOneWidget);
+      expect(_cut(t, wall), isNot(contains(title)));
+      expect(_cut(t, wall), isNot(contains(series)));
+    }
+
+    whole();
+    await t.tap(find.byTooltip('Show as covers'));
+    await t.pumpAndSettle();
+    whole();
   });
 
   testWidgets('the wall of covers at 200% says each title whole', (t) async {

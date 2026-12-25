@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/danger.dart';
 
@@ -391,6 +392,11 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
         content: TextField(
           controller: field,
           autofocus: true,
+          // the date the note starts as is wider than the box on a narrow phone: it wraps, so all of it is read
+          maxLines: null,
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
             labelText: context.tr('app.listen.bookmark_note'),

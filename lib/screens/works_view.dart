@@ -1319,8 +1319,6 @@ class _CoverLine extends StatelessWidget {
               context,
               work.title,
               highlight,
-              maxLines: nameLines(context, 2),
-              overflow: nameOverflow(context),
               style: theme.textTheme.labelLarge,
             ),
             if (work.creator.isNotEmpty)

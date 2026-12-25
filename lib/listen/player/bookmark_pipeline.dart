@@ -4,6 +4,7 @@ import '../../library/models.dart';
 import '../abs/abs_client.dart';
 import '../portion/portion.dart';
 import '../portion/quote_audio.dart';
+import '../portion/quote_audio_waiting.dart';
 import 'bookmark_clip.dart';
 import 'bookmark_moves.dart';
 import 'listen_controller.dart';
@@ -19,6 +20,7 @@ class BookmarkPipeline {
     this.workIdOf,
     this.absClient,
     this.moves,
+    this.waiting,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -35,6 +37,9 @@ class BookmarkPipeline {
 
   /// Keeps an Audiobookshelf move that did not finish, to be tried again. Null where there is nowhere to keep it.
   final BookmarkMoveQueue? moves;
+
+  /// What an older app kept of the clips it sent to Pending imports (ADR-0057). Null where there is nowhere to keep it.
+  final QuoteAudioWaiting? waiting;
 
   final DateTime Function() _clock;
 
@@ -172,6 +177,17 @@ class BookmarkPipeline {
     await player.setPortion(b.uuid, portion.start, portion.end);
     return updated;
   }
+
+  /// Whether [b] was sent to Pending imports by an older app and may still wait there: that app kept its audio time
+  /// for the approval (ADR-0057). A clip added straight to the annotations since (ADR-0113) has no such entry.
+  bool sentToPendingImports(BookmarkClip b) =>
+      waiting?.load().any(
+        (w) =>
+            w.audio.itemId == b.itemId &&
+            (b.holdsAudio(w.audio.itemId, w.audio.start) ||
+                (w.audio.start - b.position).abs() < 1),
+      ) ??
+      false;
 
   /// The quote that was made from [b], or null: the one on its work whose audio is in this clip of this book.
   Future<Quote?> quoteOf(BookmarkClip b) async {

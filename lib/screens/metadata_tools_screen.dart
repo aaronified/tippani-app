@@ -17,6 +17,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
+import 'admin_sources_screen.dart' show sourceName;
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -34,6 +35,7 @@ String fieldName(String f) =>
       'editor': tx('common.field.editor.label'),
       'isbn': 'ISBN',
       'description': tx('common.field.description.label'),
+      'year': tx('common.field.year.label'),
       'published_year': tx('common.field.year.label'),
       'release_year': tx('common.field.year.label'),
       'genres': tx('common.field.genres.label'),
@@ -807,7 +809,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
                                   ChoiceChip(
-                                    label: Text(d.alts[n].source),
+                                    label: Text(sourceName(d.alts[n].source)),
                                     selected: (_alt[_k(i, d)] ?? 0) == n,
                                     visualDensity: VisualDensity.compact,
                                     onSelected: (_) =>
@@ -818,7 +820,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                           else if (_pick(i, d).source.isNotEmpty)
                             Text(
                               context.tr('app.metadata_tools.from_source', {
-                                'source': _pick(i, d).source,
+                                'source': sourceName(_pick(i, d).source),
                               }),
                               style: theme.textTheme.labelSmall,
                             ),

@@ -12,9 +12,11 @@ import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/portion/portion.dart';
 import 'package:tippani/listen/portion/quote_audio.dart';
+import 'package:tippani/listen/portion/quote_audio_waiting.dart';
 import 'package:tippani/screens/listen/bookmark_portion_screen.dart';
 import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/widgets/edge_fade_row.dart' show EdgeMask;
 
 import '../support/fake_abs.dart';
@@ -70,6 +72,7 @@ void main() {
   late Work work;
   late FakeAbs server;
   late ListenKit kit;
+  late QuoteAudioWaiting waiting;
 
   Future<void> build({bool signedIn = true}) async {
     SharedPreferences.setMockInitialValues({});
@@ -77,6 +80,9 @@ void main() {
     library = MemoryLibrary();
     work = await library.addWork(const WorkDraft(title: 'Sapiens'));
     server = FakeAbs();
+    waiting = QuoteAudioWaiting(
+      SettingsStore(await SharedPreferences.getInstance(), MemoryTokenVault()),
+    );
     final abs = (await connectedAbs(
       server,
       account: 'phone',
@@ -92,6 +98,7 @@ void main() {
         library: library,
         workIdOf: (id) async => id == 'li-1' ? work.id : null,
         absClient: abs.client,
+        waiting: waiting,
       ),
     );
     await kit.prefs.load();
@@ -373,6 +380,18 @@ void main() {
       },
     );
 
+    testWidgets('a clip marked added while its screen is open is not said to '
+        'have lost its quote', (t) async {
+      await show(t, portionScreen(), [row()]);
+      backend.pushBookmarks([row(state: 'queued')]);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('add-portion')), findsNothing);
+      expect(
+        find.textContaining('no longer in your annotations'),
+        findsNothing,
+      );
+    });
+
     testWidgets('a book that is not in the library says so and stays open', (
       t,
     ) async {
@@ -473,10 +492,46 @@ void main() {
     testWidgets('a quote already sent to Pending imports shows no Add', (
       t,
     ) async {
+      // the entry an older app kept when it sent the clip to Pending imports (ADR-0057)
+      await waiting.add(
+        WaitingAudio.of(
+          title: 'Sapiens',
+          author: 'Yuval Noah Harari',
+          text: 'whole clip words',
+          audio: const QuoteAudio(start: 4142.4, itemId: 'li-1'),
+          at: DateTime.now(),
+        ),
+      );
       await show(t, portionScreen(), [row(state: 'queued')]);
       expect(find.byKey(const Key('add-portion')), findsNothing);
       expect(find.textContaining('Already in Pending import'), findsOneWidget);
     });
+
+    for (final bounds in [true, false]) {
+      testWidgets('a clip added and its quote deleted since says so, not that '
+          'it is in Pending import '
+          '(${bounds ? 'with' : 'without'} clip bounds)', (t) async {
+        // another clip of the same book still waits there: it is not this one
+        await waiting.add(
+          WaitingAudio.of(
+            title: 'Sapiens',
+            author: 'Yuval Noah Harari',
+            text: 'other words',
+            audio: const QuoteAudio(start: 100, itemId: 'li-1'),
+            at: DateTime.now(),
+          ),
+        );
+        await show(t, portionScreen(), [row(state: 'queued', bounds: bounds)]);
+        expect(
+          find.text(
+            'Already added. Its quote is no longer in your annotations.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Pending import'), findsNothing);
+        expect(find.byKey(const Key('add-portion')), findsNothing);
+      });
+    }
 
     testWidgets('a clip already sent cannot be moved: its handles, steppers, '
         'start-at-chapter and sentences are off', (t) async {

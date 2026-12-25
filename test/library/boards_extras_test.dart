@@ -307,7 +307,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Group'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Who said it'));
+      await tester.tap(find.text('Speaker'));
       await tester.pumpAndSettle();
       expect(find.text('Ann · 1'), findsOneWidget);
       expect(find.text('Zed · 1'), findsOneWidget);

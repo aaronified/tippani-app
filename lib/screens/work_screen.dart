@@ -455,9 +455,10 @@ class _WorkScreenState extends State<WorkScreen> {
       InlineText(
         key: const ValueKey('work-language'),
         label: context.tr('app.detail.language'),
-        value: w.language,
-        shown: languageName,
-        onSave: (v) => _saveLocal((w) => w.toDraft(language: v)),
+        value: languageName(w.language),
+        onSave: (v) => _saveLocal(
+          (w) => w.toDraft(language: languageStored(v, was: w.language)),
+        ),
       ),
       InlineText(
         key: const ValueKey('work-series'),

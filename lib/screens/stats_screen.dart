@@ -609,7 +609,10 @@ class _ActivityState extends State<_Activity> {
           Text(
             day == null
                 ? context.tr('$_line.all', {'n': total})
-                : context.tr('$_line.day', {'n': day.count, 'day': day.date}),
+                : context.tr('$_line.day', {
+                    'n': day.count,
+                    'day': humanDay(DateTime.parse(day.date)),
+                  }),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),

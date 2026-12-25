@@ -396,7 +396,7 @@ class ListenEngine(
         }
         val pos = b.position(exo)
         val time = floor(pos).toInt()
-        val name = title?.takeIf { it.isNotBlank() } ?: SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.ENGLISH).format(Date())
+        val name = title?.takeIf { it.isNotBlank() } ?: SimpleDateFormat("d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())
         val created = System.currentTimeMillis()
         // The row first, before the ABS bookmark and before any audio: a kill after this line loses nothing.
         val chapter = if (b.chapterless) "" else b.chapters[ChapterMath.indexAt(b.chapters, pos)].title

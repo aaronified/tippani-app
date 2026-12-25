@@ -21,6 +21,11 @@ String sourceName(String s) =>
       'wikidata': 'Wikidata',
       'imdb': 'IMDb',
       'fandom': 'Fandom',
+      'letterboxd': tx('vocab.source.letterboxd.label'),
+      'google-images': tx('vocab.source.google-images.label'),
+      'hardcover': 'Hardcover',
+      'epub': tx('vocab.source.epub.label'),
+      'manual': tx('vocab.source.manual.label'),
     }[s] ??
     s;
 

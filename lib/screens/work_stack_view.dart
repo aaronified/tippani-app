@@ -140,12 +140,7 @@ class StackGridCell extends StatelessWidget {
           children: [
             StackCover(stack: stack, width: width, height: height),
             const SizedBox(height: 6),
-            Text(
-              stack.name,
-              maxLines: nameLines(context, 2),
-              overflow: nameOverflow(context),
-              style: theme.textTheme.labelLarge,
-            ),
+            Text(stack.name, style: theme.textTheme.labelLarge),
             if (stack.creators.isNotEmpty)
               Text(
                 stack.creators,
@@ -201,12 +196,7 @@ class StackListTile extends StatelessWidget {
                 badge: false,
               ),
               words: (context) => [
-                Text(
-                  stack.name,
-                  maxLines: nameLines(context, 2),
-                  overflow: nameOverflow(context),
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text(stack.name, style: theme.textTheme.titleMedium),
                 if (stack.creators.isNotEmpty)
                   Text(
                     stack.creators,

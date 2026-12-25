@@ -1,6 +1,7 @@
 # ADR-0142: At large text a name is said whole and a word is not broken
 
-- **Status:** Accepted and built (issue #346).
+- **Status:** Accepted and built (issue #346). The shelves' titles are whole at normal size too since
+  [ADR-0151](ADR-0151-The-Catalogues-Titles-Are-Whole-At-Any-Text-Size-And-A-Clip-Is-Said-To-Be-In-Pending-Import-Only-Where-It-Was-Sent-There.md).
 
 **Decided.** "Large text" is any text size above normal. At normal size the shelf is drawn as before.
 

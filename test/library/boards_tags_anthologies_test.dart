@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/account/preferences.dart';
+import 'package:tippani/account/prefs_effects.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/imports/import_service.dart';
 import 'package:tippani/library/models.dart';
@@ -128,7 +130,7 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(find.widgetWithText(TextField, 'Name'), 'Kitchen');
 
-      final yellow = find.byTooltip('yellow');
+      final yellow = find.byTooltip('Default');
       final size = t.getSize(yellow);
       expect(size.width, size.height, reason: 'a swatch, not a wide pill');
       expect(
@@ -150,6 +152,21 @@ void main() {
       await t.pumpAndSettle();
       expect((await lib.boards()).single.color, 'yellow');
     });
+  });
+
+  testWidgets('a swatch is called by the name the reader gave the colour', (
+    t,
+  ) async {
+    PrefsEffects.apply(ServerPrefs({'catName2': 'Doubt'}));
+    addTearDown(() => PrefsEffects.apply(ServerPrefs.empty));
+    await _show(t, BoardsScreen(store: MemoryLibrary(), picker: _Picker()));
+    await t.tap(find.byTooltip('New board'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Doubt'), findsOneWidget);
+    expect(find.bySemanticsLabel('Doubt'), findsOneWidget);
+    for (final token in ['yellow', 'green', 'blue', 'pink']) {
+      expect(find.byTooltip(token), findsNothing);
+    }
   });
 
   testWidgets('a quote waiting to be imported picks its colour the same way', (
@@ -198,7 +215,7 @@ void main() {
     await t.tap(find.text('Simplify, simplify.'));
     await t.pumpAndSettle();
 
-    final chosen = find.byTooltip('yellow');
+    final chosen = find.byTooltip('Default');
     final size = t.getSize(chosen);
     expect(size.width, size.height, reason: 'a swatch, not a wide pill');
     expect(

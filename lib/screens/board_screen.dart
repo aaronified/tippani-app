@@ -26,7 +26,7 @@ enum BoardSort {
   newest('app.board.newest_first'),
   oldest('app.board.oldest_first'),
   text('app.board.a_to_z'),
-  speaker('anthologies.form.fields.credit.label'),
+  speaker('common.field.speaker.label'),
   colour('common.field.colour.label'),
   favourites('app.board.favourites_first');
 
@@ -37,7 +37,7 @@ enum BoardSort {
 /// How the quotes of a board are gathered under headings.
 enum BoardGroup {
   none('app.board.no_groups'),
-  speaker('anthologies.form.fields.credit.label'),
+  speaker('common.field.speaker.label'),
   language('common.field.language.label'),
   colour('common.field.colour.label');
 

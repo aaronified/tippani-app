@@ -1,6 +1,8 @@
 /// How times are written on the listening screens. Pure, so every rule is tested.
 library;
 
+import '../../text/human_date.dart';
+
 /// `1:05:09` or `5:09`: a clock reading. Negative and non-finite values read as zero.
 String clock(double seconds) {
   final total = seconds.isFinite && seconds > 0 ? seconds.floor() : 0;
@@ -49,26 +51,8 @@ String speedLabel(double speed) {
   return '${r == r.roundToDouble() ? r.round() : r}x';
 }
 
-/// The note a new bookmark starts with: the date and time, `Nov 28, 2026 14:05`.
-String bookmarkDefaultTitle(DateTime now) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${months[now.month - 1]} ${two(now.day)}, ${now.year} '
-      '${two(now.hour)}:${two(now.minute)}';
-}
+/// The note a new bookmark starts with: the date and time as the app writes them, `28 November 2026, 14:05`.
+String bookmarkDefaultTitle(DateTime now) => humanDayTime(now);
 
 /// Which chapter holds [position], or -1. A position past the last chapter's end is in the last.
 int chapterAt(List<({double start, double end})> chapters, double position) {

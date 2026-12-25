@@ -27,7 +27,7 @@ Playback is native Kotlin (`android/app/src/main/kotlin/io/github/aaronified/tip
 | `setSleepTimer` | `minutes?`, `endOfChapter?` | `true` |
 | `adjustSleepTimer` | `deltaMinutes` | `true` |
 | `cancelSleepTimer` | none | `true` |
-| `addBookmark` | `title?` | `{time: int, title: String, createdAt: int}`. The default title is the date and time ("MMM dd, yyyy HH:mm"). It is written to the native queue first, then sent; one that cannot be sent waits for the next play, resume or network return. Error `not_playing` when no book is loaded. |
+| `addBookmark` | `title?` | `{time: int, title: String, createdAt: int}`. The default title is the date and time ("d MMMM yyyy, HH:mm"; the screen's New bookmark writes the month in the app's language). It is written to the native queue first, then sent; one that cannot be sent waits for the next play, resume or network return. Error `not_playing` when no book is loaded. |
 | `setSettings` | `jumpBackSeconds`, `jumpForwardSeconds`, `disableAutoRewind`, `disableFade`, `chapterTrack` | `true` |
 | `snapshot` | none | The state map below, or `null` when the service has no book. |
 
