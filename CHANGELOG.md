@@ -23,6 +23,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A quote card's occasion has two lines: at normal text size it was cut to one.
 - Names line up down the quote cards: a speaker's face is as wide as a cover and the note mark.
 - The anthology search says its whole hint on a small phone.
+- Tag styles are in your language: the choices under a tag's colour and style are no longer English in Bengali.
+- A board with quotes can add another: Add a quote is at its top, and a name too long for the bar is printed whole under it.
+- Tags offers no Sort until there is a tag: there was nothing to put in order.
+- The tag you filter by comes first: on Library and Quotes each card starts its tags with it, as the tag's own page does.
+- A pending quote's form says Speaker: it called the box Character, unlike every other quote's form.
+- Right-to-left bars are on the right: the colour bar of a pending quote and in Where this is starts where the words do.
+- Quote and work form errors stand out: they carry the same warning mark as on other screens.
 
 ## [0.27.4] - 2026-12-25
 

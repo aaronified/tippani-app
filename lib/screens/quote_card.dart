@@ -51,6 +51,11 @@ class QuoteCard extends StatelessWidget {
         color: scheme.surfaceContainerHigh,
         child: IntrinsicHeight(
           child: Row(
+            // the colour bar stands on the side the words start at
+            textDirection: textDirectionOf(
+              quote.text,
+              language: quote.language,
+            ),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(width: 8, color: quoteColour(quote.color)),

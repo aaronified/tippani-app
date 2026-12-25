@@ -10,6 +10,7 @@ import '../people/people_directory.dart';
 import '../text/language_names.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
+import '../widgets/problem_note.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
@@ -247,10 +248,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              ProblemNote(message: _error!),
               const SizedBox(height: 12),
             ],
             FittingSegments<WorkKind>(

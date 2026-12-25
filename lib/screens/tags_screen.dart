@@ -307,7 +307,7 @@ class _TagsScreenState extends State<TagsScreen> {
                   children: [
                     for (final s in tagStyles)
                       ChoiceChip(
-                        label: Text(s),
+                        label: Text(context.tr('vocab.tag-style.$s.label')),
                         selected: s == style,
                         onSelected: (_) => setSheet(() => style = s),
                       ),
@@ -537,23 +537,25 @@ class _TagsScreenState extends State<TagsScreen> {
                 icon: const Icon(Ti.plus),
                 onPressed: _create,
               ),
-            PopupMenuButton<_Sort>(
-              tooltip: context.tr('common.filters.sort.aria'),
-              icon: const Icon(Ti.arrowsSort),
-              onSelected: (s) => setState(() => _sort = s),
-              itemBuilder: (_) => [
-                CheckItem(
-                  value: _Sort.name,
-                  checked: _sort == _Sort.name,
-                  child: Text(context.tr('app.tags.by_name')),
-                ),
-                CheckItem(
-                  value: _Sort.used,
-                  checked: _sort == _Sort.used,
-                  child: Text(context.tr('app.tags.most_used')),
-                ),
-              ],
-            ),
+            // nothing to put in order with no tags
+            if (rows != null && rows.isNotEmpty)
+              PopupMenuButton<_Sort>(
+                tooltip: context.tr('common.filters.sort.aria'),
+                icon: const Icon(Ti.arrowsSort),
+                onSelected: (s) => setState(() => _sort = s),
+                itemBuilder: (_) => [
+                  CheckItem(
+                    value: _Sort.name,
+                    checked: _sort == _Sort.name,
+                    child: Text(context.tr('app.tags.by_name')),
+                  ),
+                  CheckItem(
+                    value: _Sort.used,
+                    checked: _sort == _Sort.used,
+                    child: Text(context.tr('app.tags.most_used')),
+                  ),
+                ],
+              ),
           ],
         ],
       ),

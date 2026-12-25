@@ -24,6 +24,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/message_bar.dart';
+import '../text/text_direction.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -516,6 +517,10 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
 
     final body = c.body.isEmpty ? widget.quote.text : c.body;
     final mark = quoteColour(widget.quote.color);
+    final side = BorderSide(color: mark, width: 5);
+    final rtl =
+        textDirectionOf(body, language: widget.quote.language) ==
+        TextDirection.rtl;
     final ref = [
       context.tr('app.context.your_quote'),
       if (widget.quote.location.isNotEmpty)
@@ -572,7 +577,10 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
                   decoration: BoxDecoration(
                     color: mark.withValues(alpha: 0.26),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border(left: BorderSide(color: mark, width: 5)),
+                    border: Border(
+                      left: rtl ? BorderSide.none : side,
+                      right: rtl ? side : BorderSide.none,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

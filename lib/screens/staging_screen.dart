@@ -837,18 +837,22 @@ class _QuoteRow extends StatelessWidget {
       if (quote.timestamp.isNotEmpty) quote.timestamp,
       if (quote.character.isNotEmpty) quote.character,
     ].join(' · ');
+    // the colour bar stands on the side the words start at, as on a shelf's card
+    final rtl = textDirectionOf(quote.text) == TextDirection.rtl;
+    final bar = BorderSide(color: quoteColour(quote.color), width: 4);
     return InkWell(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           border: Border(
-            left: BorderSide(color: quoteColour(quote.color), width: 4),
+            left: rtl ? BorderSide.none : bar,
+            right: rtl ? bar : BorderSide.none,
           ),
           color: selected
               ? scheme.secondaryContainer.withValues(alpha: 0.5)
               : null,
         ),
-        padding: const EdgeInsets.fromLTRB(0, 4, 12, 4),
+        padding: EdgeInsets.fromLTRB(rtl ? 4 : 0, 4, rtl ? 8 : 12, 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1282,7 +1286,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         field(context.tr('board.sort.chapter.label'), _chapter, 'optional'),
         field(context.tr('common.field.location.label'), _location, 'p.142'),
         field(
-          context.tr('common.field.character.label'),
+          context.tr('common.field.speaker.label'),
           _character,
           context.tr('staging.form.character.placeholder'),
         ),
