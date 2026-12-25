@@ -323,6 +323,13 @@ void main() {
     expect(find.text('সব 1টা মানুন'), findsOneWidget);
   });
 
+  test('a series merge counts more than one book in the plural', () {
+    expect(
+      trn('app.series.merged', 2, {'series': 'Mythos'}),
+      '2 books moved into Mythos.',
+    );
+  });
+
   testWidgets('every role chip in People is a plural', (t) async {
     final console = FakeConsole()
       ..peopleRows = [

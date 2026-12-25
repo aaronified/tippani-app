@@ -106,7 +106,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('series-merge-into-Mythos')));
     await t.pumpAndSettle();
-    expect(find.text('1 books moved into Mythos.'), findsOneWidget);
+    expect(find.text('1 book moved into Mythos.'), findsOneWidget);
     expect(edit.sent, ['Gamma -> Mythos #3']);
     final by = {for (final w in await lib.works()) w.title: w.details.series};
     expect(by['Gamma'], 'Mythos #3');

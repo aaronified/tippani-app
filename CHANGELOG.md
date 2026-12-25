@@ -84,6 +84,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A pending quote's missing words are pointed out: pressing Save brings the reason into view.
 - People and characters names its groups in the plural: Translators, Editors, Studios and Publishers.
 - The picture adjuster keeps its answers in reach: on a small phone at large text, Use this and Use as is stay at the foot.
+- A one-book series merge says "1 book": the message after merging no longer reads "1 books".
 
 ## [0.27.4] - 2026-12-25
 
