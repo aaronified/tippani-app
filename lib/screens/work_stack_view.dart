@@ -5,9 +5,10 @@ import '../library/cover_cache.dart';
 import '../library/models.dart';
 import '../library/work_stacks.dart';
 import '../theme/material_surface.dart';
-import '../theme/tabler.dart';
 import 'library_widgets.dart';
 import 'work_form_screen.dart' show workKindLabel;
+import '../widgets/large_text.dart';
+import 'shelf_row.dart';
 
 /// "3 episodes" for a show, "3 parts" for a book read in parts, "4 books" for a series of books: as the badge on a
 /// pile and the line on its page say it (ADR-0120).
@@ -141,15 +142,15 @@ class StackGridCell extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               stack.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              maxLines: nameLines(context, 2),
+              overflow: nameOverflow(context),
               style: theme.textTheme.labelLarge,
             ),
             if (stack.creators.isNotEmpty)
               Text(
                 stack.creators,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: nameLines(context, 1),
+                overflow: nameOverflow(context),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -190,57 +191,50 @@ class StackListTile extends StatelessWidget {
           onTap: onOpen,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                // the same cover width and gap as a work's row, so the names of both start on one edge; the sheets
-                // behind the cover lean into the gap
-                StackCover(stack: stack, width: 56, height: 80, badge: false),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stack.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if (stack.creators.isNotEmpty)
-                        Text(
-                          stack.creators,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      const SizedBox(height: 4),
-                      Text(
-                        stackSummary(context, stack),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      StackFormsRow(
-                        kind: stack.kind,
-                        forms: WorkForms(quotes: quotes, video: video),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        workKindLabel(stack.kind).toUpperCase(),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
+            child: ShelfRow(
+              // the same cover width and gap as a work's row, so the names of both start on one edge; the sheets
+              // behind the cover lean into the gap
+              cover: StackCover(
+                stack: stack,
+                width: ShelfRow.coverWidth,
+                height: 80,
+                badge: false,
+              ),
+              words: (context) => [
+                Text(
+                  stack.name,
+                  maxLines: nameLines(context, 2),
+                  overflow: nameOverflow(context),
+                  style: theme.textTheme.titleMedium,
+                ),
+                if (stack.creators.isNotEmpty)
+                  Text(
+                    stack.creators,
+                    maxLines: nameLines(context, 1),
+                    overflow: nameOverflow(context),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  stackSummary(context, stack),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.primary,
                   ),
                 ),
-                Icon(
-                  Ti.chevronRight,
-                  color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 8),
+                StackFormsRow(
+                  kind: stack.kind,
+                  forms: WorkForms(quotes: quotes, video: video),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  workKindLabel(stack.kind).toUpperCase(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ],
             ),

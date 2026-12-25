@@ -13,6 +13,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/fitting_segments.dart';
 
 /// What the reader typed to open or seal a backup: the account's password, or a passphrase.
 typedef BackupSecret = ({String password, String passphrase});
@@ -39,20 +40,15 @@ Future<BackupSecret?> askBackupSecret(
             children: [
               Text(body),
               if (mode == null)
-                SegmentedButton<bool>(
-                  segments: [
-                    ButtonSegment(
-                      value: false,
-                      label: Text(context.tr('common.field.password.label')),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text(context.tr('common.field.passphrase.label')),
-                    ),
-                  ],
-                  selected: {passphrase},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => set(() => passphrase = s.single),
+                FittingSegments<bool>(
+                  values: const [false, true],
+                  label: (v) => context.tr(
+                    v
+                        ? 'common.field.passphrase.label'
+                        : 'common.field.password.label',
+                  ),
+                  selected: passphrase,
+                  onChanged: (v) => set(() => passphrase = v),
                 ),
               PasswordField(
                 controller: c,

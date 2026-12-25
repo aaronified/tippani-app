@@ -547,8 +547,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         ],
         bottom: PreferredSize(
           // the search and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(
-            BarSearch.height + kTextTabBarHeight,
+          preferredSize: Size.fromHeight(
+            BarSearch.heightFor(
+                  context,
+                  context.tr('app.metadata_tools.search_titles_and_creators'),
+                ) +
+                kTextTabBarHeight,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

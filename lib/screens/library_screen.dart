@@ -20,6 +20,7 @@ import 'conflicts_screen.dart';
 import 'boards_screen.dart';
 import '../library/quote_chips.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import 'quote_chips_row.dart' show PersonChip, pressChip;
 import 'board_top.dart';
 import 'bulk_bar.dart';
@@ -949,35 +950,29 @@ class _LibraryScreenState extends State<LibraryScreen>
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Row(
             children: [
-              SegmentedButton<_Mode>(
-                segments: [
-                  ButtonSegment(
-                    value: _Mode.quotes,
-                    label: Text(
+              Flexible(
+                child: FittingSegments<_Mode>(
+                  values: _Mode.values,
+                  label: (m) => switch (m) {
+                    _Mode.quotes =>
                       counts == null
                           ? context.tr('account.widget.field.quotes')
                           : context.tr('app.library.quotes_n', {
                               'n': counts.quotes,
                             }),
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: _Mode.works,
-                    label: Text(
+                    _Mode.works =>
                       counts == null
                           ? context.tr('app.library.works')
                           : context.tr('app.library.works_n', {
                               'n': counts.works,
                             }),
-                    ),
-                  ),
-                ],
-                selected: {_mode},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) {
-                  setState(() => _mode = s.single);
-                  _load();
-                },
+                  },
+                  selected: _mode,
+                  onChanged: (m) {
+                    setState(() => _mode = m);
+                    _load();
+                  },
+                ),
               ),
             ],
           ),

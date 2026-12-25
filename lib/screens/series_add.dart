@@ -9,6 +9,7 @@ import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
 import '../tools/work_lookup.dart';
 import 'work_form_screen.dart';
+import '../widgets/large_text.dart';
 
 /// "+" on a series (ADR-0107): one box that searches the library first. A book found there is put in the series by
 /// pressing it. When the library has nothing that matches, the same box offers to search online, which opens the add-a-book
@@ -157,6 +158,7 @@ class _SeriesAddState extends State<_SeriesAdd> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: context.tr('app.series.search_hint'),
+                  hintMaxLines: hintLines(context),
                   prefixIcon: const Icon(Ti.search),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(28),

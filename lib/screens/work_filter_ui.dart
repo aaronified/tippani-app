@@ -14,6 +14,7 @@ import 'status_bar.dart';
 import 'work_form_screen.dart' show workKindLabel;
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../widgets/chip_wrap.dart';
 
 /// What a shelf calls its works where it counts them: books on the Library, titles on the Catalogue, and works only
@@ -901,22 +902,16 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          SegmentedButton<RatingScope>(
-            key: const ValueKey('filter-rating-scope'),
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: [
-              for (final s in RatingScope.values)
-                ButtonSegment(
-                  value: s,
-                  label: Text(
-                    _scopeLabel(context, s),
-                    key: ValueKey('filter-rating-scope-${s.name}'),
-                  ),
-                ),
-            ],
-            selected: {_f.ratingScope},
-            onSelectionChanged: (s) => _set(_f.copyWith(ratingScope: s.single)),
+          FittingSegments<RatingScope>(
+            buttonKey: const ValueKey('filter-rating-scope'),
+            buttonStyle: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+            ),
+            values: RatingScope.values,
+            label: (s) => _scopeLabel(context, s),
+            labelKey: (s) => ValueKey('filter-rating-scope-${s.name}'),
+            selected: _f.ratingScope,
+            onChanged: (s) => _set(_f.copyWith(ratingScope: s)),
           ),
           ChipWrap(
             children: [

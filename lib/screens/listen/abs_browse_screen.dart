@@ -15,6 +15,7 @@ import 'listen_format.dart';
 import '../../theme/elevation.dart';
 import '../../widgets/fading_tabs.dart';
 import '../../widgets/row_card.dart';
+import '../../widgets/large_text.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -408,6 +409,7 @@ class _AllBooksState extends State<_AllBooks>
               decoration: InputDecoration(
                 prefixIcon: const Icon(Ti.search),
                 hintText: context.tr('app.listen.search'),
+                hintMaxLines: hintLines(context),
                 border: const OutlineInputBorder(),
                 isDense: true,
               ),

@@ -13,4 +13,5 @@ The app's screens and the widgets they share. This list covers only the files fo
 | `rating_stars.dart` | The five half-star control; drawn hollow and grey when the rating shown is inherited. |
 | `status_bar.dart` | The strip under a cover that shows where the reader is with a work, and the colour of each state. |
 | `library_widgets.dart` | Quote and work tiles, and the chips under a work's title: the file types the server names, Notes only, and the ratings. |
+| `shelf_row.dart` | A shelf card's cover, words and arrow; the words go under the cover where large text leaves them no room beside it. |
 | `shelf_card.dart` | Where the reader is with a work, on the work's page. |

@@ -33,6 +33,7 @@ import '../widgets/alphabet_rail.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/floating_button.dart';
 import '../theme/top_bar.dart';
+import '../widgets/large_text.dart';
 
 /// How the works are ordered.
 enum WorkSort {
@@ -490,6 +491,23 @@ class _WorksViewState extends State<WorksView> {
     return shelfTitleOf(item);
   }
 
+  /// How many covers a line of the wall holds: the reader's choice, or [_mostColumns] where that is fewer.
+  int _wall = 3;
+
+  /// The narrowest cover a line of the wall is cut into at normal text; it grows with the text, so a title under a
+  /// cover keeps room for a word.
+  static const double _narrowestCover = 70;
+
+  /// The most covers a line holds at the reader's text: four at normal text, fewer where large text would break the
+  /// titles under them inside their words. Never fewer than two.
+  int _mostColumns(BuildContext context) {
+    if (!isLargeText(context)) return 4;
+    final cover = MediaQuery.textScalerOf(context).scale(_narrowestCover);
+    // the line's margins and the rail's strip; 12 is the room between covers
+    final room = MediaQuery.sizeOf(context).width - 32 - _railWidth;
+    return ((room + 12) ~/ (cover + 12)).clamp(2, 4);
+  }
+
   List<_Row> _rowsOf(_Arrangement shelf) {
     final have = _rows;
     if (have != null) return have;
@@ -501,12 +519,12 @@ class _WorksViewState extends State<WorksView> {
         if (_folded.contains(g.key)) continue;
       }
       if (_grid) {
-        for (var i = 0; i < g.items.length; i += _columns) {
+        for (var i = 0; i < g.items.length; i += _wall) {
           rows.add(
             _CoverRow(
-              g.items.sublist(i, math.min(i + _columns, g.items.length)),
+              g.items.sublist(i, math.min(i + _wall, g.items.length)),
               first: i == 0,
-              last: i + _columns >= g.items.length,
+              last: i + _wall >= g.items.length,
             ),
           );
         }
@@ -760,6 +778,12 @@ class _WorksViewState extends State<WorksView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final shelf = _arranged();
+    // only the wall reads the text size, so a list's cards are not built again when the phone's setting changes
+    final most = _grid ? _mostColumns(context) : 4;
+    if (_wall != math.min(_columns, most)) {
+      _wall = math.min(_columns, most);
+      _rows = null;
+    }
     final rows = _rowsOf(shelf);
 
     // how the shelf is arranged, at the end of the count's line: sorting, grouping, piling and the wall of covers are
@@ -867,7 +891,8 @@ class _WorksViewState extends State<WorksView> {
             noun: widget.noun,
             trailing: arrange,
           ),
-          if (_grid)
+          // with two the most a line holds, there is no size to choose
+          if (_grid && most > 2)
             Row(
               children: [
                 Icon(
@@ -879,10 +904,10 @@ class _WorksViewState extends State<WorksView> {
                   child: Slider(
                     key: const ValueKey('works-size'),
                     // fewer columns, bigger covers
-                    value: (6 - _columns).toDouble(),
-                    min: 2,
+                    value: (6 - _wall).toDouble(),
+                    min: (6 - most).toDouble(),
                     max: 4,
-                    divisions: 2,
+                    divisions: most - 2,
                     onChanged: (v) => _reflow(() => _columns = 6 - v.round()),
                     onChangeEnd: (v) => _keep('columns', 6 - v.round()),
                   ),
@@ -970,7 +995,7 @@ class _WorksViewState extends State<WorksView> {
           }(),
           _CoverRow(:final items, :final first, :final last) => _CoverLine(
             items: items,
-            columns: _columns,
+            columns: _wall,
             first: first,
             last: last,
             onOpen: widget.onOpen,
@@ -1198,8 +1223,8 @@ class _CoverLine extends StatelessWidget {
               context,
               work.title,
               highlight,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              maxLines: nameLines(context, 2),
+              overflow: nameOverflow(context),
               style: theme.textTheme.labelLarge,
             ),
             if (work.creator.isNotEmpty)
@@ -1207,8 +1232,8 @@ class _CoverLine extends StatelessWidget {
                 context,
                 work.creator,
                 highlight,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: nameLines(context, 1),
+                overflow: nameOverflow(context),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),

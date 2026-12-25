@@ -9,6 +9,7 @@ import '../people/people_service.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/large_text.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -259,6 +260,7 @@ Future<PickRow?> pickRecord(
                     decoration: InputDecoration(
                       prefixIcon: Icon(Ti.search),
                       hintText: context.tr('common.help.topbar.search.term'),
+                      hintMaxLines: hintLines(context),
                     ),
                     onChanged: (v) => set(() => query = v.trim().toLowerCase()),
                   ),

@@ -9,6 +9,7 @@ import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/fitting_segments.dart';
 
 /// The server's own version: what it runs, what is newest on the release line it follows (stable or pre-release),
 /// and, where the server can update itself, a button that does it. Where it cannot, the command to run on the
@@ -277,24 +278,15 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                         style: text.titleSmall,
                       ),
                       const SizedBox(height: 8),
-                      SegmentedButton<String>(
-                        segments: [
-                          ButtonSegment(
-                            value: 'stable',
-                            label: Text(context.tr('app.admin_update.stable')),
-                          ),
-                          ButtonSegment(
-                            value: 'prerelease',
-                            label: Text(
-                              context.tr('app.admin_update.pre_release'),
-                            ),
-                          ),
-                        ],
-                        selected: {i.channel},
-                        showSelectedIcon: false,
-                        onSelectionChanged: _busy || _applying != null
-                            ? null
-                            : (s) => _channel(s.single),
+                      FittingSegments<String>(
+                        values: const ['stable', 'prerelease'],
+                        label: (v) => context.tr(
+                          v == 'stable'
+                              ? 'app.admin_update.stable'
+                              : 'app.admin_update.pre_release',
+                        ),
+                        selected: i.channel,
+                        onChanged: _busy || _applying != null ? null : _channel,
                       ),
                     ],
                   ),
