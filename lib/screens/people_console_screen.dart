@@ -621,8 +621,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
         ],
         bottom: PreferredSize(
           // the search and the tabs: what the bar's surface holds under the title
-          preferredSize: const Size.fromHeight(
-            BarSearch.height + kTextTabBarHeight,
+          preferredSize: Size.fromHeight(
+            BarSearch.heightFor(
+                  context,
+                  context.tr('app.people_console.search_names_and_spellings'),
+                ) +
+                kTextTabBarHeight,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -9,6 +9,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Large text keeps names whole: titles and makers on a shelf wrap instead of ending in "…", with the words under the cover where needed.
+- Large text keeps words unbroken: the rating choice and other joined buttons no longer split a word, nor does Dictionary on a narrow phone.
+- Search boxes show their whole hint at large text: it wraps onto more lines.
 - Messages stand above the mini player: play and the jumps stay in reach, and the last row and the add button clear them.
 - A message with Undo goes by itself: after ten seconds, or with a screen reader on, only when you answer or swipe it.
 - Synced bookmarks can be added: once its words are written, a bookmark on Audiobookshelf offers Add to annotations.

@@ -5,6 +5,7 @@ import '../theme/tabler.dart';
 import 'combo_field.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import 'large_text.dart';
 
 /// What a search box holds, taken apart: the free words, and the tokens `tag:sea`, `by:"Herman Melville"` and
 /// `in:Walden` (a token's value is one word, or several in quotes).
@@ -200,6 +201,7 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
           onSubmitted: widget.onSubmitted,
           decoration: InputDecoration(
             hintText: widget.hintText,
+            hintMaxLines: hintLines(context),
             prefixIcon: const Icon(Ti.search),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,

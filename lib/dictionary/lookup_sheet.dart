@@ -10,6 +10,7 @@ import 'dictionary_service.dart';
 import 'entry.dart';
 import 'saved_words.dart';
 import 'wiki_lookup.dart';
+import '../widgets/fitting_segments.dart';
 
 /// What a word means, from the dictionary of the book's language (Tippani ADR-0094). A word inside a definition is looked up in
 /// the same sheet and Back returns to the last one; a star keeps the word; the credit line is Wiktionary's licence asking.
@@ -513,23 +514,16 @@ class _DictionarySheetState extends State<DictionarySheet> {
         if (widget.wiki != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(
-                  value: 0,
-                  label: Text(context.tr('app.dictionary.tab_dictionary')),
-                ),
-                ButtonSegment(
-                  value: 1,
-                  label: Text(context.tr('app.dictionary.tab_wikipedia')),
-                ),
-                ButtonSegment(
-                  value: 2,
-                  label: Text(context.tr('app.dictionary.tab_fandom')),
-                ),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (v) => _pick(v.first),
+            child: FittingSegments<int>(
+              tick: true,
+              values: const [0, 1, 2],
+              label: (v) => context.tr(switch (v) {
+                0 => 'app.dictionary.tab_dictionary',
+                1 => 'app.dictionary.tab_wikipedia',
+                _ => 'app.dictionary.tab_fandom',
+              }),
+              selected: _tab,
+              onChanged: _pick,
             ),
           ),
         Expanded(

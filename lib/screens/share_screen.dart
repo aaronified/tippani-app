@@ -25,6 +25,7 @@ import '../theme/tabler.dart';
 import '../detail/pickers.dart' show pickOne;
 import '../widgets/chip_wrap.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/material_surface.dart';
 import '../theme/elevation.dart';
 import '../theme/icon_sizes.dart';
@@ -889,22 +890,17 @@ class _ShareScreenState extends State<ShareScreen> {
         children: [
           row(
             context.tr('app.share.look'),
-            SegmentedButton<Brightness>(
-              style: seg(),
-              segments: [
-                ButtonSegment(
-                  value: Brightness.light,
-                  label: Text(context.tr('share.image.theme.light.label')),
-                ),
-                ButtonSegment(
-                  value: Brightness.dark,
-                  label: Text(context.tr('share.image.theme.dark.label')),
-                ),
-              ],
-              selected: {look},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) {
-                setState(() => _look = s.single);
+            FittingSegments<Brightness>(
+              buttonStyle: seg(),
+              values: const [Brightness.light, Brightness.dark],
+              label: (v) => context.tr(
+                v == Brightness.light
+                    ? 'share.image.theme.light.label'
+                    : 'share.image.theme.dark.label',
+              ),
+              selected: look,
+              onChanged: (v) {
+                setState(() => _look = v);
                 _remember();
               },
             ),
@@ -963,22 +959,17 @@ class _ShareScreenState extends State<ShareScreen> {
           if (_people.faces.isNotEmpty && _people.characterFaces.isNotEmpty)
             row(
               context.tr('app.share.faces'),
-              SegmentedButton<bool>(
-                style: seg(),
-                segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text(context.tr('common.field.actor.label')),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(context.tr('common.field.character.label')),
-                  ),
-                ],
-                selected: {_characters},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) {
-                  setState(() => _characters = s.single);
+              FittingSegments<bool>(
+                buttonStyle: seg(),
+                values: const [false, true],
+                label: (v) => context.tr(
+                  v
+                      ? 'common.field.character.label'
+                      : 'common.field.actor.label',
+                ),
+                selected: _characters,
+                onChanged: (v) {
+                  setState(() => _characters = v);
                   _remember();
                 },
               ),

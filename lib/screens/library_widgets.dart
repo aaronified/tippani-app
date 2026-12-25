@@ -38,6 +38,8 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/large_text.dart';
+import 'shelf_row.dart';
 
 /// One quote in a list, as a card: the work it is from in a header (cover, title, who made it and where in it), the
 /// words in the serif beside a bar in the quote's colour, the people on it as chips, and a footer with its tags and
@@ -272,36 +274,40 @@ class QuoteTile extends StatelessWidget {
                                 ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    matchText(
-                                      context,
-                                      work?.title ??
-                                          (speakerHead
-                                              ? quote.speaker.trim()
-                                              : kindName.isNotEmpty
-                                              ? kindName
-                                              : context.tr(
-                                                  'app.quote_card.note',
-                                                )),
-                                      highlight,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: text.titleSmall,
-                                    ),
-                                    if (where.isNotEmpty)
+                                // its own context: the text size builds these words again, not the card's surface
+                                child: Builder(
+                                  builder: (context) => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                       matchText(
                                         context,
-                                        where,
+                                        work?.title ??
+                                            (speakerHead
+                                                ? quote.speaker.trim()
+                                                : kindName.isNotEmpty
+                                                ? kindName
+                                                : context.tr(
+                                                    'app.quote_card.note',
+                                                  )),
                                         highlight,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: text.bodySmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
+                                        maxLines: nameLines(context, 1),
+                                        overflow: nameOverflow(context),
+                                        style: text.titleSmall,
                                       ),
-                                  ],
+                                      if (where.isNotEmpty)
+                                        matchText(
+                                          context,
+                                          where,
+                                          highlight,
+                                          maxLines: nameLines(context, 1),
+                                          overflow: nameOverflow(context),
+                                          style: text.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -690,115 +696,101 @@ class WorkTile extends StatelessWidget {
           onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    WorkCover(
-                      work: work,
-                      width: 56,
-                      height: 80,
-                      fallback: MonogramCover(
-                        work: work,
-                        width: 56,
-                        height: 80,
-                      ),
-                    ),
-                    // where the reader is with it, under the cover and never over it (ADR-0074)
-                    WorkStatusBar(work: work, width: 56),
-                  ],
+            child: ShelfRow(
+              cover: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  WorkCover(
+                    work: work,
+                    width: 56,
+                    height: 80,
+                    fallback: MonogramCover(work: work, width: 56, height: 80),
+                  ),
+                  // where the reader is with it, under the cover and never over it (ADR-0074)
+                  WorkStatusBar(work: work, width: 56),
+                ],
+              ),
+              words: (context) => [
+                matchText(
+                  context,
+                  work.title,
+                  highlight,
+                  maxLines: nameLines(context, 2),
+                  overflow: nameOverflow(context),
+                  style: theme.textTheme.titleMedium,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // with no one and no year there is no line, rather than an empty one under the title
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  // the faces lead the creator's line: they are that creator's
+                  Row(
                     children: [
-                      matchText(
-                        context,
-                        work.title,
-                        highlight,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
+                      FaceStack(
+                        names: makers,
+                        ringColor:
+                            theme.cardTheme.color ?? scheme.surfaceContainerLow,
+                        gap: 6,
                       ),
-                      // with no one and no year there is no line, rather than an empty one under the title
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        // the faces lead the creator's line: they are that creator's
-                        Row(
-                          children: [
-                            FaceStack(
-                              names: makers,
-                              ringColor:
-                                  theme.cardTheme.color ??
-                                  scheme.surfaceContainerLow,
-                              gap: 6,
-                            ),
-                            Expanded(
-                              child: matchText(
-                                context,
-                                meta,
-                                highlight,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (hiddenWorkMatch(work, highlight) case final line?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: MatchLineText(line: line, query: highlight),
-                        ),
-                      const SizedBox(height: 8),
-                      if (forms != null) ...[
-                        WorkFormsRow(work: work, forms: forms!),
-                        const SizedBox(height: 6),
-                      ],
-                      Text(
-                        workKindLabel(work.kind).toUpperCase(),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      if (work.details.status.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          work.details.progress > 0 &&
-                                  work.details.status != 'completed'
-                              ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
-                              : shelfStatusLabel(context, work.details.status),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: work.details.status == 'completed'
-                                ? scheme.tertiary
-                                : scheme.secondary,
-                            fontWeight: FontWeight.w600,
+                      Expanded(
+                        child: matchText(
+                          context,
+                          meta,
+                          highlight,
+                          maxLines: nameLines(context, 1),
+                          overflow: nameOverflow(context),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        if (work.details.progress > 0 &&
-                            work.details.status != 'completed' &&
-                            work.details.status != 'abandoned')
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                value: work.details.progress / 100,
-                                minHeight: 3,
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ],
                   ),
+                ],
+                if (hiddenWorkMatch(work, highlight) case final line?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: MatchLineText(line: line, query: highlight),
+                  ),
+                const SizedBox(height: 8),
+                if (forms != null) ...[
+                  WorkFormsRow(work: work, forms: forms!),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  workKindLabel(work.kind).toUpperCase(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                Icon(Ti.chevronRight, color: scheme.onSurfaceVariant),
+                if (work.details.status.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    work.details.progress > 0 &&
+                            work.details.status != 'completed'
+                        ? '${shelfStatusLabel(context, work.details.status)} · ${work.details.progress}%'
+                        : shelfStatusLabel(context, work.details.status),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: work.details.status == 'completed'
+                          ? scheme.tertiary
+                          : scheme.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (work.details.progress > 0 &&
+                      work.details.status != 'completed' &&
+                      work.details.status != 'abandoned')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: work.details.progress / 100,
+                          minHeight: 3,
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),

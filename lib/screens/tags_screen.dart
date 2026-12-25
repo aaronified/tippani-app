@@ -494,7 +494,12 @@ class _TagsScreenState extends State<TagsScreen> {
         bottom: rows == null || rows.isEmpty
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(BarSearch.height),
+                preferredSize: Size.fromHeight(
+                  BarSearch.heightFor(
+                    context,
+                    context.tr('app.tags.find_a_tag'),
+                  ),
+                ),
                 child: BarSearch(
                   hintText: context.tr('app.tags.find_a_tag'),
                   onChanged: (v) => setState(() => _query = v),

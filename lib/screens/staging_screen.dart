@@ -16,10 +16,12 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
+import '../widgets/large_text.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -1520,19 +1522,16 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         'count': widget.count,
       }),
       [
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'location',
-              label: Text(context.tr('app.staging.page_location')),
-            ),
-            ButtonSegment(
-              value: 'timestamp',
-              label: Text(context.tr('common.field.timestamp.label')),
-            ),
-          ],
-          selected: {_field},
-          onSelectionChanged: (s) => setState(() => _field = s.single),
+        FittingSegments<String>(
+          tick: true,
+          values: const ['location', 'timestamp'],
+          label: (v) => context.tr(
+            v == 'location'
+                ? 'app.staging.page_location'
+                : 'common.field.timestamp.label',
+          ),
+          selected: _field,
+          onChanged: (v) => setState(() => _field = v),
         ),
         const SizedBox(height: 12),
         ChipWrap(
@@ -1647,6 +1646,7 @@ class _MoveSheetState extends State<_MoveSheet> {
         decoration: InputDecoration(
           prefixIcon: Icon(Ti.search),
           hintText: context.tr('app.staging.find_a_book_or_film_in'),
+          hintMaxLines: hintLines(context),
           border: OutlineInputBorder(),
         ),
       ),

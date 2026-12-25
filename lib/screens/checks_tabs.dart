@@ -10,6 +10,7 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
@@ -378,29 +379,18 @@ class _StrayMarksTabState extends State<StrayMarksTab>
             Row(
               children: [
                 Expanded(
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(
-                          context.tr('app.checks_tabs.to_look_at_open', {
+                  child: FittingSegments<bool>(
+                    values: const [false, true],
+                    label: (v) => v
+                        ? context.tr('app.checks_tabs.ignored_ignored', {
+                            'ignored': countText(ignoredCount),
+                          })
+                        : context.tr('app.checks_tabs.to_look_at_open', {
                             'open': countText(open),
                           }),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(
-                          context.tr('app.checks_tabs.ignored_ignored', {
-                            'ignored': countText(ignoredCount),
-                          }),
-                        ),
-                      ),
-                    ],
-                    selected: {_ignored},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (s) => setState(() {
-                      _ignored = s.single;
+                    selected: _ignored,
+                    onChanged: (v) => setState(() {
+                      _ignored = v;
                       _picked.clear();
                       _rule = 'all';
                     }),

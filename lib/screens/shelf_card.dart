@@ -18,6 +18,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/fitting_segments.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -150,24 +151,16 @@ class _ShelfCardState extends State<ShelfCard> {
           if (_twoForms) ...[
             SizedBox(
               width: double.infinity,
-              child: SegmentedButton<String>(
-                key: const ValueKey('shelf-format'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: 'text',
-                    icon: const Icon(Ti.book),
-                    label: Text(context.tr('app.shelf.book')),
-                  ),
-                  ButtonSegment(
-                    value: 'audio',
-                    icon: const Icon(Ti.headphones),
-                    label: Text(context.tr('app.shelf.audiobook')),
-                  ),
-                ],
-                selected: {_format},
-                onSelectionChanged: (v) => setState(() {
-                  _format = v.first;
+              child: FittingSegments<String>(
+                buttonKey: const ValueKey('shelf-format'),
+                values: const ['text', 'audio'],
+                label: (v) => context.tr(
+                  v == 'audio' ? 'app.shelf.audiobook' : 'app.shelf.book',
+                ),
+                icon: (v) => v == 'audio' ? Ti.headphones : Ti.book,
+                selected: _format,
+                onChanged: (v) => setState(() {
+                  _format = v;
                   _dragging = null;
                 }),
               ),

@@ -8,6 +8,7 @@ import '../widgets/combo_field.dart' show rankOptions;
 import '../account/prefs_effects.dart';
 import '../library/models.dart' show quoteColors;
 import 'anchored_popup.dart';
+import '../widgets/large_text.dart';
 
 /// The colour categories by name, in a list floating beside the field. Choosing one closes it and returns the token.
 /// A colour the reader hid in Settings is left out unless it is the one the quote already wears.
@@ -229,6 +230,7 @@ class _SearchableState extends State<_Searchable> {
             decoration: InputDecoration(
               prefixIcon: const Icon(Ti.search, size: IconSizes.inline),
               hintText: widget.title,
+              hintMaxLines: hintLines(context),
               isDense: true,
               border: const OutlineInputBorder(),
             ),

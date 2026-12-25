@@ -13,6 +13,7 @@ import '../l10n/l10n.dart';
 import 'listen/listen_format.dart' show bytesLabel;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/large_text.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 
@@ -322,6 +323,7 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                         hintText: context.tr(
                           'app.source_files.search_your_works',
                         ),
+                        hintMaxLines: hintLines(context),
                       ),
                       onChanged: (v) => set(() => q = v.trim().toLowerCase()),
                     ),
