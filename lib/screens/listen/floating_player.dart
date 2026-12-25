@@ -89,9 +89,8 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
   @override
   Widget build(BuildContext context) {
     final kit = widget.kit;
-    if (kit != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    }
+    // without a player too: one that has moved beside the tabs (a phone turned on its side) leaves its room behind
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     // the tabs float over the page (the scaffold extends under them), and say how far up they reach
     final lift = MediaQuery.paddingOf(context).bottom;
     final message = MessageRoom.of(context);
@@ -151,14 +150,7 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
               child: SizeChangedLayoutNotifier(
                 child: KeyedSubtree(
                   key: _key,
-                  // a bar, and on a short phone at large text held as the top bar is, so the page keeps some of the
-                  // screen (ADR-0143)
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: isShortAtLargeText(context)
-                        ? barTextScale
-                        : double.infinity,
-                    child: MiniPlayer(kit: kit),
-                  ),
+                  child: HeldMiniPlayer(kit: kit),
                 ),
               ),
             ),
@@ -166,4 +158,23 @@ class _FloatingPlayerState extends State<FloatingPlayer> {
       ],
     );
   }
+}
+
+/// The mini player as the shell draws it, over the tabs or beside them: a bar, and on a short phone at large text held
+/// as the top bar is, so the page keeps some of the screen (ADR-0143).
+class HeldMiniPlayer extends StatelessWidget {
+  const HeldMiniPlayer({super.key, required this.kit, this.compact = false});
+
+  final ListenKit kit;
+
+  /// As [MiniPlayer.compact].
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: isShortAtLargeText(context)
+        ? barTextScale
+        : double.infinity,
+    child: MiniPlayer(kit: kit, compact: compact),
+  );
 }

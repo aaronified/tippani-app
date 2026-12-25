@@ -265,10 +265,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     widget.top?.changed();
   }
 
-  /// A key in the search box: search once the reader pauses.
+  /// A key in the search box: search once the reader pauses. An emptied box (its clear button) waits for nothing.
   void _keyTyped() {
     _typing?.cancel();
-    _typing = Timer(_typingPause, () {
+    _typing = Timer(_search.text.isEmpty ? Duration.zero : _typingPause, () {
       _typing = null;
       _load();
     });

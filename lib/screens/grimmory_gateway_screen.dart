@@ -453,6 +453,18 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     return context.tr('app.grimmory_gateway.days_ago', {'n': d.inDays});
   }
 
+  /// The server writes the counts of a run plain ("1204 books made"), so they are grouped here as every count is.
+  /// Only a number the summary counts something by: a port or an error number in its words stays as written.
+  static String _groupedCounts(String summary) => summary.replaceAllMapped(
+    _summaryCount,
+    (m) => countText(int.parse(m[0]!)),
+  );
+
+  static final _summaryCount = RegExp(
+    r'\b\d{4,}(?= (?:books|joined|missing|covers|sets|skipped|taken|sent|ratings|audiobooks|annotations|changed|left|could)\b)'
+    r'|(?<=(?:set on|annotations of) )\d{4,}\b',
+  );
+
   /// The host of an address, with no scheme, port or path: the database is not on the web port, and a host name that
   /// still carries `http://` is not one a database can be reached at.
   String _host(String address) {
@@ -616,9 +628,11 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
                     )
                   // how many are missing is in the line above, so the server's summary does not say it again
                   : Text(
-                      s.lastMessage.replaceFirst(
-                        RegExp(r', \d+ missing from Grimmory'),
-                        '',
+                      _groupedCounts(
+                        s.lastMessage.replaceFirst(
+                          RegExp(r', \d+ missing from Grimmory'),
+                          '',
+                        ),
                       ),
                     ),
             ),

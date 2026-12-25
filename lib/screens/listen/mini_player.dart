@@ -19,9 +19,13 @@ import '../../theme/material_surface.dart';
 /// cover's colour), and under them the times and a thin bar across the whole card. The poster's colours glow faintly in
 /// it. A tap anywhere else opens the full player, and a sideways swipe closes a book that is not playing.
 class MiniPlayer extends StatefulWidget {
-  const MiniPlayer({super.key, required this.kit});
+  const MiniPlayer({super.key, required this.kit, this.compact = false});
 
   final ListenKit kit;
+
+  /// The lower bar that stands beside the tabs of a phone on its side: the buttons stay on the title's line however
+  /// large they are, and the bar runs with no times over it, so the page keeps its height (ADR-0149).
+  final bool compact;
 
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
@@ -205,7 +209,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
           builder: (context, box) {
             final room = box.maxWidth - 46 - 12 - 8 - slot.width * 2 - disc - 2;
             final below =
-                ring > IconSizes.feature * 1.15 && room < scaler.scale(150);
+                !widget.compact &&
+                ring > IconSizes.feature * 1.15 &&
+                room < scaler.scale(150);
             if (!below) {
               return Padding(
                 // the forward jump ends the line: its ring is seen as far in as the cover is
@@ -280,15 +286,18 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              spacing: 8,
-                              children: [
-                                clockText(clock(elapsed)),
-                                clockText(remainingClock(remaining)),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
+                            if (!widget.compact) ...[
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                spacing: 8,
+                                children: [
+                                  clockText(clock(elapsed)),
+                                  clockText(remainingClock(remaining)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                            ],
                             AbsBar(
                               played: length <= 0
                                   ? 0

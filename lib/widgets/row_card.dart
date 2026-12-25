@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../text/text_direction.dart';
 import '../theme/material_surface.dart';
+import 'large_text.dart';
 
 /// One row of a list, on a card of its own: the app's [SurfaceCard] round a [ListTile], so the Downloads lists, the
 /// listening history and the Audiobookshelf browser draw their rows alike and on one edge (#332).
@@ -68,4 +70,88 @@ class RowGroupHeading extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row of a picture, a name and what is known of it. Where large text would split a word of the name in the column
+/// between the picture and the row's end ("Extraordi / narily"), those two stand over the words, which then have the
+/// row's width, as on a shelf card (ADR-0142, ADR-0149).
+class NamedTile extends StatelessWidget {
+  const NamedTile({
+    super.key,
+    required this.name,
+    required this.picture,
+    required this.pictureWidth,
+    required this.subtitle,
+    this.end,
+    this.endIsButton = false,
+    this.selected = false,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final String name;
+  final Widget picture;
+  final double pictureWidth;
+  final Widget subtitle;
+
+  /// What ends the row: a glyph, or with [endIsButton] a button, which has the room a finger needs.
+  final Widget? end;
+  final bool endIsButton;
+
+  final bool selected;
+  final VoidCallback? onTap, onLongPress;
+
+  /// Whether the longest word of [name] has no room between the picture and the end of a row [width] wide.
+  bool _splits(BuildContext context, double width) {
+    final theme = ListTileTheme.of(context);
+    final padding =
+        theme.contentPadding?.resolve(Directionality.of(context)).horizontal ??
+        40;
+    final gap = theme.horizontalTitleGap ?? 16;
+    final scaler = MediaQuery.textScalerOf(context);
+    final endWidth = end == null
+        ? 0.0
+        : gap + (endIsButton ? 48 : IconTheme.of(context).size ?? 24);
+    final room = width - padding - pictureWidth - gap - endWidth;
+    final style = DefaultTextStyle.of(context).style
+        .merge(theme.titleTextStyle ?? Theme.of(context).textTheme.titleMedium);
+    for (final word in name.split(RegExp(r'\s+'))) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: textDirectionOf(word),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final wide = painter.width > room;
+      painter.dispose();
+      if (wide) return true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final over = isLargeText(context) && _splits(context, box.maxWidth);
+      final title = LibraryText(name);
+      return ListTile(
+        leading: over ? null : picture,
+        title: over
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [picture, const Spacer(), ?end]),
+                  const SizedBox(height: 12),
+                  title,
+                ],
+              )
+            : title,
+        subtitle: subtitle,
+        trailing: over ? null : end,
+        selected: selected,
+        onTap: onTap,
+        onLongPress: onLongPress,
+      );
+    },
+  );
 }

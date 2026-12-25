@@ -9,6 +9,7 @@ import '../api/capabilities.dart';
 import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../widgets/page_foot.dart';
 import '../theme/material_surface.dart';
 import '../theme/success.dart';
 import '../api/server_standing.dart';
@@ -218,7 +219,11 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
                 retryLabel: context.tr('app.speech_admin.try_again'),
               )
             : ListView(
-                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                padding: PageHead.under(
+                  context,
+                  // the last line ends clear of the gesture bar
+                  EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
+                ),
                 children: [
                   if (!_supported) ..._tooOld(context) else ..._body(context),
                 ],

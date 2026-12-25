@@ -1460,7 +1460,7 @@ const Map<String, String> englishTokens = {
   'app.library.group_by_board': 'Group by board',
   'app.library.manage_boards': 'Manage boards',
   'app.library.manage_tags': 'Manage tags',
-  'app.library.no_boards_yet_make_one_from': 'No boards yet. Make one from the Boards button.',
+  'app.library.no_boards_yet_make_one_from': 'No boards yet. Make one with the Manage boards button.',
   'app.library.no_books_yet': 'No books yet.',
   'app.library.no_films_shows_or_games_yet': 'No films, shows or games yet.',
   'app.library.no_quotes_yet': 'No quotes yet.',

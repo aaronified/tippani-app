@@ -185,10 +185,28 @@ class _BoardsTabState extends State<BoardsTab> {
               final part = slot.partIn(context);
               // the name, then the search, always in these places: the box keeps its words and its cursor as the
               // boards go by under it
+              final name = _header(context, at, part?.add);
+              final sideways = isSideways(context);
+              final search = TopBarSearch(
+                controller: _query,
+                part: part,
+                beside: sideways,
+              );
               return SearchTop(
                 children: [
-                  _header(context, at, part?.add),
-                  TopBarSearch(controller: _query, part: part),
+                  // on a phone on its side the two share one row, or the top takes the page (ADR-0149)
+                  if (sideways)
+                    Row(
+                      children: [
+                        // the search has the more of it: its hint is a sentence, the name one word
+                        Expanded(flex: 5, child: name),
+                        Expanded(flex: 7, child: search),
+                      ],
+                    )
+                  else ...[
+                    name,
+                    search,
+                  ],
                   ...?part?.under,
                   const OfflineStrip(),
                 ],

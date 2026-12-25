@@ -51,6 +51,9 @@ String fieldName(String f) =>
       'language': tx('common.field.language.label'),
       'publisher': tx('common.field.publisher.label'),
       'pages': tx('common.field.pages.label'),
+      'tmdb_id': tx('common.field.tmdb-id.label'),
+      'tvdb_id': tx('common.field.tvdb-id.label'),
+      'igdb_id': tx('common.field.igdb-id.label'),
     }[f] ??
     f.replaceAll('_', ' ');
 
@@ -360,8 +363,10 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                           color: _picked.contains(_key(w))
                               ? scheme.secondaryContainer
                               : null,
-                          child: ListTile(
-                            leading: ClipRRect(
+                          child: NamedTile(
+                            name: w.title,
+                            pictureWidth: 40,
+                            picture: ClipRRect(
                               borderRadius: BorderRadius.circular(6),
                               child: StoredPicture(
                                 name: w.cover,
@@ -379,7 +384,6 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                                 ),
                               ),
                             ),
-                            title: Text(w.title),
                             subtitle: Text(
                               [
                                 if (w.creator.isNotEmpty) w.creator,
@@ -405,7 +409,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             },
                             onLongPress: () =>
                                 setState(() => _picked.add(_key(w))),
-                            trailing: _picked.isNotEmpty
+                            end: _picked.isNotEmpty
                                 ? null
                                 : const Icon(Ti.worldSearch),
                           ),
