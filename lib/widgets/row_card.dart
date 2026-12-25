@@ -118,7 +118,8 @@ class NamedTile extends StatelessWidget {
     for (final word in name.split(RegExp(r'\s+'))) {
       final painter = TextPainter(
         text: TextSpan(text: word, style: style),
-        textDirection: textDirectionOf(word),
+        // a word with no letter ("13", "&") has no direction of its own
+        textDirection: textDirectionOf(word) ?? Directionality.of(context),
         textScaler: scaler,
         maxLines: 1,
       )..layout();

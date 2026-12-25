@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../api/offline_cache.dart';
+import '../api/offline_writes.dart' show RefusedWrite;
 import '../l10n/l10n.dart';
 import '../settings/settings_store.dart';
 import 'anthologies.dart';
@@ -31,6 +32,7 @@ class OfflineAnthologies implements AnthologyService {
     this.lookup,
     this.keepPicture,
     this.discardPicture,
+    this.dropped,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     pending.value = _load().ops.length;
@@ -53,6 +55,10 @@ class OfflineAnthologies implements AnthologyService {
 
   /// Removes a kept picture that is no longer needed (it was uploaded, or replaced by another pick).
   final Future<void> Function(String name)? discardPicture;
+
+  /// Told of the changes the server refused, so they are listed with the others it would not take (ADR-0150):
+  /// [problems] is only the Anthologies page's note, and goes when the app closes.
+  final Future<void> Function(List<RefusedWrite> changes)? dropped;
   final DateTime Function() _clock;
 
   static const _key = 'outbox.anthologies';
@@ -135,6 +141,7 @@ class OfflineAnthologies implements AnthologyService {
     var sent = 0;
     final touched = <int>{};
     final refused = <String>[];
+    final lost = <RefusedWrite>[];
     try {
       while (true) {
         final q = _load();
@@ -149,6 +156,7 @@ class OfflineAnthologies implements AnthologyService {
         } on AnthologyException catch (e) {
           if (e.unreachable) break;
           refused.add(e.message);
+          lost.add(_lost(op, q, e.message));
         }
         final now = _load();
         now.map.addAll(gained);
@@ -171,8 +179,28 @@ class OfflineAnthologies implements AnthologyService {
     }
     if (refused.isNotEmpty) {
       problems.value = [...problems.value, ...refused];
+      await dropped?.call(lost);
     }
     return sent;
+  }
+
+  /// What a refused change was, for the list the reader is shown: what kind it was and which anthology, as far as
+  /// the phone still knows its name.
+  RefusedWrite _lost(Map<String, Object?> op, _Queue q, String reason) {
+    final made = op['op'] == 'create';
+    var name = made ? op['title'] as String? ?? '' : '';
+    if (!made) {
+      final id = _real(q, (op['id'] as num?)?.toInt() ?? 0);
+      for (final r in _rows(_read('/anthologies') ?? const {}, 'anthologies')) {
+        if (r['id'] == id) name = r['title'] as String? ?? '';
+      }
+    }
+    return RefusedWrite(
+      method: made ? 'POST' : 'PUT',
+      path: '/anthologies',
+      name: name,
+      reason: reason,
+    );
   }
 
   /// Reads the lists the server holds now, so what was kept on the phone is the server's word again.

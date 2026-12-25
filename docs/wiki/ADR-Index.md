@@ -180,3 +180,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0147](ADR-0147-At-Large-Text-A-Row-Takes-A-Second-Line-And-A-Sheets-Save-Stays.md): At large text a row takes a second line, and a sheet's Save stays at its foot
 - [ADR-0148](ADR-0148-Downloads-And-Find-A-Cover-Say-Names-Whole-And-The-Apps-Log-Reads-Like-The-Servers.md): Downloads and Find a cover say names whole, and the app's log reads like the server's
 - [ADR-0149](ADR-0149-A-Phone-On-Its-Side-Puts-The-Player-Beside-The-Tabs-And-A-Row-Stacks-Rather-Than-Split-A-Word.md): A phone on its side puts the player beside the tabs, and a row stacks rather than split a word
+- [ADR-0150](ADR-0150-A-Dropped-Setting-Or-Anthology-Change-Is-Listed-On-Home-And-The-Picture-Adjusters-Answers-Stay-At-Its-Foot.md): A dropped setting or anthology change is listed on Home, and the picture adjuster's answers stay at its foot

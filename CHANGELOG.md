@@ -75,6 +75,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A screen reader says who a search found: a director or a studio is no longer announced as Author.
 - The app log's divider is in your language: the line between earlier runs and this one.
 - A server log refused without a reason shows its status number: it showed the app's own name for the failure.
+- Finished reads fit their sheet: where the dates, how it ended and the bin need more than one line, they take a second.
+- A setting that could not be saved is told: Home lists a setting changed offline that the server refused or that changed elsewhere.
+- A refused anthology change is told: Home names it and why, with a message, and keeps it until you press Done.
+- A long title is whole in Continue listening's menu: the sheet no longer cuts it after two lines.
+- Where this is keeps the page number: a chapter too long for the top bar stands under it, whole.
+- Accept all counts the same way in Bengali: it uses টা, as the lines beside it do.
+- A pending quote's missing words are pointed out: pressing Save brings the reason into view.
+- People and characters names its groups in the plural: Translators, Editors, Studios and Publishers.
+- The picture adjuster keeps its answers in reach: on a small phone at large text, Use this and Use as is stay at the foot.
+- A one-book series merge says "1 book": the message after merging no longer reads "1 books".
 
 ## [0.27.4] - 2026-12-25
 

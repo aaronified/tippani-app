@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../account/preferences.dart';
 import '../api/offline_writes.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
@@ -57,9 +58,7 @@ class RefusedChangesCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(_what(context, r), style: theme.textTheme.bodyMedium),
                   Text(
-                    r.reason.isEmpty
-                        ? context.tr('app.refused.no_reason')
-                        : context.tr('app.refused.why', {'reason': r.reason}),
+                    _why(context, r),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -77,6 +76,17 @@ class RefusedChangesCard extends StatelessWidget {
       );
     },
   );
+
+  /// The server's reason; or, for a setting it was never sent, that it had changed there since.
+  String _why(BuildContext context, RefusedWrite r) {
+    if (r.path == PairedPreferences.route &&
+        r.to == PairedPreferences.movedOn) {
+      return context.tr('app.refused.settings_moved');
+    }
+    return r.reason.isEmpty
+        ? context.tr('app.refused.no_reason')
+        : context.tr('app.refused.why', {'reason': r.reason});
+  }
 
   /// What was asked, in the reader's words. The route says what kind of change it was.
   String _what(BuildContext context, RefusedWrite r) {
@@ -103,6 +113,17 @@ class RefusedChangesCard extends StatelessWidget {
         r.to == r.name ? 'app.refused.tag_changed' : 'app.refused.tag_renamed',
         'app.refused.other',
       );
+    }
+    if (r.path == PairedPreferences.route) {
+      return context.tr('app.refused.settings');
+    }
+    if (r.path == '/anthologies') {
+      return r.method == 'POST'
+          ? said(
+              'app.refused.anthology_made',
+              'app.refused.anthology_made_unnamed',
+            )
+          : said('app.refused.anthology', 'app.refused.anthology_unnamed');
     }
     if (r.path.startsWith('/trash/')) {
       return said('app.refused.restore', 'app.refused.restore_unnamed');

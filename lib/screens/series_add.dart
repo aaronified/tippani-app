@@ -236,7 +236,7 @@ Future<void> offerSeriesMerge(
   try {
     final n = await mergeSeries(store, service, series, into);
     if (!context.mounted) return;
-    final said = context.tr('app.series.merged', {'series': into, 'n': n});
+    final said = trn('app.series.merged', n, {'series': into});
     messenger
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(said)));

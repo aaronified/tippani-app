@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 
 import '../api/api_client.dart';
+import '../api/offline_writes.dart' show RefusedWrite;
 import '../app_controller.dart';
 import '../settings/settings_store.dart';
 import 'prefs_effects.dart';
@@ -192,7 +193,7 @@ abstract class PreferencesSource implements Listenable {
 /// The preferences read from and written to the paired server, with a copy in the phone's own storage so the
 /// app looks the same offline, and so a phone that is not paired still keeps what its reader sets.
 class PairedPreferences extends ChangeNotifier implements PreferencesSource {
-  PairedPreferences(this._controller, this._store) {
+  PairedPreferences(this._controller, this._store, {this.dropped}) {
     // what waited was made under one pairing, and so is the copy of that account's settings: both go with it
     _controller.offline.whenCleared.add(() async {
       await _store.remove(_pendingKey);
@@ -215,7 +216,15 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
     }
   }
 
+  /// Told of a change made offline that will never reach the server, so the reader can be.
+  final Future<void> Function(List<RefusedWrite> changes)? dropped;
+
   static const _key = 'server_prefs';
+
+  /// The route a dropped change is listed under, and what [RefusedWrite.to] says where the server was not asked:
+  /// the setting had been changed somewhere else since.
+  static const route = '/auth/me/preferences';
+  static const movedOn = 'moved';
 
   /// The settings the app's own pages control: what "back to the defaults" puts back. The web's look (theme,
   /// materials, fonts) is not here, so a reset on the phone does not change how the web looks.
@@ -315,9 +324,14 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
     }
   }
 
+  /// A setting the server leaves out and one it holds empty or off are the same setting.
+  static String _value(Object? v) =>
+      v == null || v == '' || v == 0 || v == false ? '' : jsonEncode(v);
+
   /// Sends the changes that waited for the server. A change goes only if the server still holds what the
   /// phone held when it was made; one the server has moved on from (changed on the web meanwhile) is dropped,
-  /// and the server's value stands. True when nothing is left waiting.
+  /// and the server's value stands. What is dropped, or refused, is told to [dropped]. True when nothing is left
+  /// waiting.
   Future<bool> flush() async {
     final waiting = _pending;
     if (waiting.isEmpty) return true;
@@ -329,17 +343,45 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
         if (jsonEncode(server[e.key]) == jsonEncode(e.value['b']))
           e.key: e.value['v'],
     };
+    final lost = <RefusedWrite>[];
+    // the settings whose change did not go, which show the server's value again
+    final gone = <String>{
+      for (final e in waiting.entries)
+        if (!send.containsKey(e.key) &&
+            _value(server[e.key]) != _value(e.value['v']))
+          e.key,
+    };
+    if (gone.isNotEmpty) {
+      lost.add(const RefusedWrite(method: 'PUT', path: route, to: movedOn));
+    }
     if (send.isNotEmpty) {
       try {
-        await _controller.withClient(
-          (c) => c.putJson('/auth/me/preferences', send),
-        );
+        await _controller.withClient((c) => c.putJson(route, send));
       } on ApiException catch (e) {
         // a value the server will not take is not kept for ever; anything else is tried again later
         if (e.status != 400) return false;
+        gone.addAll(send.keys);
+        lost.add(
+          RefusedWrite(
+            method: 'PUT',
+            path: route,
+            reason: e.detail,
+            status: e.status,
+          ),
+        );
       }
     }
+    // two runs can be out at once (a sync and a page opened): the one that finds the queue already cleared says
+    // nothing twice
+    final stillWaiting = hasPending;
     await _setPending({});
+    if (stillWaiting && lost.isNotEmpty) {
+      await _keep(
+        {..._prefs.raw, for (final k in gone) k: server[k]}
+          ..removeWhere((k, v) => v == null),
+      );
+      await dropped?.call(lost);
+    }
     return true;
   }
 
