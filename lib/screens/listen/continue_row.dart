@@ -69,35 +69,39 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // as tall as its title needs, and scrolled where that is more than the screen
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                b.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                // said whole, as under its cover
+                child: Text(
+                  b.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Ti.playerPlayFilled),
-              title: Text(context.tr('app.listen.resume')),
-              onTap: () => Navigator.pop(context, 'resume'),
-            ),
-            ListTile(
-              leading: const Icon(Ti.playlistX),
-              title: Text(context.tr('app.listen.remove_from_continue')),
-              onTap: () => Navigator.pop(context, 'remove'),
-            ),
-            ListTile(
-              leading: const Icon(Ti.restore),
-              title: Text(context.tr('app.listen.reset_progress')),
-              onTap: () => Navigator.pop(context, 'reset'),
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Ti.playerPlayFilled),
+                title: Text(context.tr('app.listen.resume')),
+                onTap: () => Navigator.pop(context, 'resume'),
+              ),
+              ListTile(
+                leading: const Icon(Ti.playlistX),
+                title: Text(context.tr('app.listen.remove_from_continue')),
+                onTap: () => Navigator.pop(context, 'remove'),
+              ),
+              ListTile(
+                leading: const Icon(Ti.restore),
+                title: Text(context.tr('app.listen.reset_progress')),
+                onTap: () => Navigator.pop(context, 'reset'),
+              ),
+            ],
+          ),
         ),
       ),
     );

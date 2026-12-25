@@ -1138,6 +1138,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     text: widget.quote.translation,
   );
   String? _problem;
+  final _problemKey = GlobalKey();
 
   @override
   void dispose() {
@@ -1185,6 +1186,11 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           setState(
             () => _problem = context.tr('app.staging.a_quote_needs_words'),
           );
+          // Save is pinned under a long form: the reason is brought into view, not left above or below it
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final at = _problemKey.currentContext;
+            if (at != null) Scrollable.ensureVisible(at, alignment: 0.5);
+          });
           return;
         }
         text = changed;
@@ -1256,6 +1262,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           words(context.tr('common.field.translation.label'), _translation),
           if (_problem != null)
             Padding(
+              key: _problemKey,
               padding: const EdgeInsets.only(bottom: 12),
               child: ProblemNote(message: _problem!),
             ),

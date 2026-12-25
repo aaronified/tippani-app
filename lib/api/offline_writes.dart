@@ -247,17 +247,31 @@ class OfflineWrites {
         for (final r in refused)
           if (r.path != '/review/seen') r,
       ];
-      if (told.isNotEmpty && _controller.paired) {
-        problems.value = [...problems.value, ...told];
-        await _store.write(
-          _refusedKey,
-          jsonEncode([for (final r in problems.value) r.toJson()]),
-        );
-      }
+      await _list(told);
       return _load().length;
     } finally {
       _flushing = false;
     }
+  }
+
+  /// Lists what another queue had to drop (a setting, a change to an anthology) with this one's, so the reader is
+  /// told of it in the same way and it is kept like the rest.
+  Future<void> refuse(List<RefusedWrite> dropped) async {
+    for (final r in dropped) {
+      _log?.warn(
+        'a change made offline was dropped: ${r.method} ${r.path} (${r.status ?? 'not sent'})',
+      );
+    }
+    await _list(dropped);
+  }
+
+  Future<void> _list(List<RefusedWrite> dropped) async {
+    if (dropped.isEmpty || !_controller.paired) return;
+    problems.value = [...problems.value, ...dropped];
+    await _store.write(
+      _refusedKey,
+      jsonEncode([for (final r in problems.value) r.toJson()]),
+    );
   }
 
   /// Changes the kept answer to GET [path], if one is kept: [change] gets the decoded JSON and returns the new

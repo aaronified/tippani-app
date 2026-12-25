@@ -1,4 +1,5 @@
-# tippani-app - Bengali for app.en.txt, token for token, and for the web tokens its bn.txt has no line for.
+# tippani-app - Bengali for app.en.txt, token for token, and for the web tokens its bn.txt has no line for, or words
+# with টি where the app counts with টা.
 _name = বাংলা
 
 
@@ -574,6 +575,8 @@ app.checks_tabs.takes_file_words_edited.one = প্রতিটা উদ্ধ
 app.checks_tabs.takes_file_words_edited.other = প্রতিটা উদ্ধৃতি ফাইলের শব্দ নেবে। আপনি নিজে বদলেছেন এমন {n}টা যেমন আছে থাকবে।
 app.checks_tabs.no_location = জায়গা নেই
 app.checks_tabs.no_time = সময় নেই
+# the web's line counts with টি
+found.accept.all = সব {n}টা মানুন
 
 # --- common ---
 app.common.hide_password = পাসওয়ার্ড লুকান
@@ -916,6 +919,8 @@ app.people_console.search_names_and_spellings = নাম ও বানান �
 app.people_console.the_server_is_fetching_photos_and = যাদের নেই তাদের সবার ছবি ও তথ্য সার্ভার আনছে। কিছুক্ষণ লাগতে পারে।
 app.people_console.also = এ ছাড়া {names}
 app.people_console.creators = স্রষ্টা
+app.people_console.translators = অনুবাদক
+app.people_console.editors = সম্পাদক
 
 # --- people_console_actions ---
 app.people_console_actions.a_record_needs_at_least_one = একটা তথ্য-পাতায় অন্তত একটা নাম লাগে।
@@ -1202,6 +1207,12 @@ app.refused.context_unnamed = একটা শিরোনামের প্র
 app.refused.rating = “{name}”-কে দেওয়া আপনার রেটিং
 app.refused.rating_unnamed = আপনার দেওয়া একটা রেটিং
 app.refused.other = আরেকটা পরিবর্তন
+app.refused.settings = আপনার সেটিংসে একটা পরিবর্তন
+app.refused.settings_moved = এর মধ্যে সেটিংস অন্য জায়গা থেকে বদলানো হয়েছে, তাই সেটাই রাখা হয়েছে।
+app.refused.anthology = “{name}” সংকলনে একটা পরিবর্তন
+app.refused.anthology_unnamed = একটা সংকলনে পরিবর্তন
+app.refused.anthology_made = “{name}” সংকলন শুরু করা
+app.refused.anthology_made_unnamed = একটা সংকলন শুরু করা
 app.refused.why = সার্ভার বলেছে: {reason}
 app.refused.no_reason = সার্ভার কোনও কারণ জানায়নি।
 

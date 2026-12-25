@@ -553,7 +553,11 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     'director' => context.tr('stats.breakdown.directors.label'),
     'speaker' => context.tr('stats.breakdown.speakers.label'),
     'creator' => context.tr('app.people_console.creators'),
-    // the rest have no plural of their own; Bengali writes one word for both
+    'translator' => context.tr('app.people_console.translators'),
+    'editor' => context.tr('app.people_console.editors'),
+    'studio' => context.tr('metadata.people.kind.studio.label'),
+    'publisher' => context.tr('metadata.people.kind.publisher.label'),
+    // a role the app has no word for is the server's own
     _ => roleName(context, k),
   };
 

@@ -312,6 +312,26 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     ),
   );
 
+  /// The most of the top bar the chip's words may take.
+  static const double _barChip = 150;
+
+  /// Whether [locator] stands whole in the top bar.
+  bool _fitsBar(BuildContext context, String locator) {
+    var style = Theme.of(context).textTheme.labelLarge;
+    if (MediaQuery.boldTextOf(context)) {
+      style = style?.copyWith(fontWeight: FontWeight.bold);
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: locator, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final fits = painter.width <= _barChip;
+    painter.dispose();
+    return fits;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -324,8 +344,9 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         if (counts[i] > 0) i,
     ];
     final locator = _locator;
-    // at large text the bar has no room for the chapter and the page, so they stand under it (ADR-0147)
-    final large = isLargeText(context);
+    // at large text the bar has no room for the chapter and the page, so they stand under it (ADR-0147), and a
+    // chapter too long for the bar at any size goes there too: cut short, it loses the page number
+    final under = isLargeText(context) || !_fitsBar(context, locator);
     final chip = locator.isEmpty
         ? null
         : ActionChip(
@@ -337,12 +358,12 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
             ),
             label: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: large ? double.infinity : 150,
+                maxWidth: under ? double.infinity : _barChip,
               ),
               child: Text(
                 locator,
-                maxLines: large ? 4 : 1,
-                softWrap: large,
+                maxLines: under ? 4 : 1,
+                softWrap: under,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -371,14 +392,14 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
           ],
         ),
         actions: [
-          if (chip != null && !large)
+          if (chip != null && !under)
             Padding(padding: const EdgeInsets.only(right: 12), child: chip),
         ],
       ),
       body: AboveTheMessage(
         child: Column(
           children: [
-            if (chip != null && large)
+            if (chip != null && under)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                 child: Align(

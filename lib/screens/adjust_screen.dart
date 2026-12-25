@@ -9,6 +9,7 @@ import '../capture/page_geometry.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/large_text.dart';
 import '../widgets/message_bar.dart';
 
 /// Straightens and crops a photographed page before it is read. The app first works out how the page is tilted and
@@ -148,9 +149,39 @@ class _AdjustScreenState extends State<AdjustScreen> {
     ),
   );
 
+  /// The two answers: the adjusted picture, or the one that was taken.
+  Widget _answers(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    alignment: WrapAlignment.center,
+    children: [
+      FilledButton(
+        onPressed: _busy || !_ready ? null : _use,
+        child: Text(context.tr('app.adjust.use_this')),
+      ),
+      OutlinedButton(
+        onPressed: _busy && _problem == null
+            ? null
+            : () => Navigator.of(context).pop(widget.imagePath),
+        child: Text(context.tr('app.adjust.use_as_is')),
+      ),
+    ],
+  );
+
+  /// How tall the controls under the picture may be on a [page] this high. Where the phone is too short for this text
+  /// size the answers stand below them, and the controls take only what the picture can spare: never less than the
+  /// turn slider's line.
+  double _controlsRoom(BuildContext context, double page) =>
+      isShortAtLargeText(context)
+      ? math.max(64, math.min(page * 0.4, page - 300))
+      : MediaQuery.sizeOf(context).height * 0.5;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final short = isShortAtLargeText(context);
+    // the scrolling as it is above the page, without the hold on the end that AboveTheMessage puts on its lists
+    final scrolls = ScrollConfiguration.of(context);
     return Scaffold(
       appBar: ShellAppBar(
         title: Text(context.tr('app.adjust.straighten_and_crop')),
@@ -158,151 +189,157 @@ class _AdjustScreenState extends State<AdjustScreen> {
       body: AboveTheMessage(
         child: SafeArea(
           top: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: !_ready
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: _sideRoom(context) - _handleBox / 2,
+          child: LayoutBuilder(
+            builder: (context, page) => Column(
+              children: [
+                Expanded(
+                  child: !_ready
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: _sideRoom(context) - _handleBox / 2,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, room) {
+                              // The picture is fitted into the room above the controls, inset by half a handle on every side,
+                              // so the whole picture and all four corners are on the screen whatever its shape.
+                              const inset = _handleBox / 2;
+                              final w = math.max(
+                                1.0,
+                                room.maxWidth - inset * 2,
+                              );
+                              final h = math.max(
+                                1.0,
+                                room.maxHeight - inset * 2,
+                              );
+                              final stage = w / h > _aspect
+                                  ? Size(h * _aspect, h)
+                                  : Size(w, w / _aspect);
+                              return Center(
+                                child: SizedBox(
+                                  key: const Key('adjust-stage'),
+                                  width: stage.width + inset * 2,
+                                  height: stage.height + inset * 2,
+                                  child: _stage(context, stage),
+                                ),
+                              );
+                            },
+                          ),
                         ),
-                        child: LayoutBuilder(
-                          builder: (context, room) {
-                            // The picture is fitted into the room above the controls, inset by half a handle on every side,
-                            // so the whole picture and all four corners are on the screen whatever its shape.
-                            const inset = _handleBox / 2;
-                            final w = math.max(1.0, room.maxWidth - inset * 2);
-                            final h = math.max(1.0, room.maxHeight - inset * 2);
-                            final stage = w / h > _aspect
-                                ? Size(h * _aspect, h)
-                                : Size(w, w / _aspect);
-                            return Center(
-                              child: SizedBox(
-                                key: const Key('adjust-stage'),
-                                width: stage.width + inset * 2,
-                                height: stage.height + inset * 2,
-                                child: _stage(context, stage),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-              ),
-              // the controls keep their place under the picture; on a short screen at a large text size they scroll
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5,
                 ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_busy) ...[
-                        const SizedBox(height: 12),
-                        const LinearProgressIndicator(),
-                      ],
-                      if (_problem != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _problem!,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      ],
-                      if (_ready) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            IconButton(
-                              tooltip: context.tr(
-                                'app.adjust.turn_anticlockwise',
-                              ),
-                              icon: const Icon(Ti.rotate),
-                              onPressed: _busy ? null : () => _turn(-0.5),
-                            ),
-                            Expanded(
-                              child: SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackShape: const _FromCentreTrack(),
-                                  // a mark at each step would be lit from the left end, against the track
-                                  tickMarkShape: SliderTickMarkShape.noTickMark,
-                                ),
-                                child: Slider(
-                                  value: _angle,
-                                  min: -15,
-                                  max: 15,
-                                  divisions: 60,
-                                  label: '${_angle.toStringAsFixed(1)}°',
-                                  onChanged: _busy
-                                      ? null
-                                      : (v) => setState(() => _angle = v),
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: context.tr('app.adjust.turn_clockwise'),
-                              icon: const Icon(Ti.rotateClockwise),
-                              onPressed: _busy ? null : () => _turn(0.5),
-                            ),
-                          ],
-                        ),
-                        Center(
-                          child: Text(
-                            context.tr('app.adjust.turned_angle', {
-                              'angle': _angle.toStringAsFixed(1),
-                            }),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _auto,
-                              icon: const Icon(Ti.wand),
-                              label: Text(
-                                context.tr('board.columns.auto.label'),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _reset,
-                              icon: const Icon(Ti.reload),
-                              label: Text(
-                                context.tr('staging.formula.example.reset'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
+                // the controls keep their place under the picture; on a short screen at a large text size they scroll,
+                // and the two answers stay at the foot (ADR-0150)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: _controlsRoom(context, page.maxHeight),
+                  ),
+                  // in the little room left here the turn slider stays first when a message comes: these controls are
+                  // not a list to keep at its end
+                  child: ScrollConfiguration(
+                    behavior: scrolls,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          FilledButton(
-                            onPressed: _busy || !_ready ? null : _use,
-                            child: Text(context.tr('app.adjust.use_this')),
-                          ),
-                          OutlinedButton(
-                            onPressed: _busy && _problem == null
-                                ? null
-                                : () =>
-                                      Navigator.of(context)
-                                          .pop(widget.imagePath),
-                            child: Text(context.tr('app.adjust.use_as_is')),
-                          ),
+                          if (_busy) ...[
+                            const SizedBox(height: 12),
+                            const LinearProgressIndicator(),
+                          ],
+                          if (_problem != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _problem!,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ],
+                          if (_ready) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'app.adjust.turn_anticlockwise',
+                                  ),
+                                  icon: const Icon(Ti.rotate),
+                                  onPressed: _busy ? null : () => _turn(-0.5),
+                                ),
+                                Expanded(
+                                  child: SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      trackShape: const _FromCentreTrack(),
+                                      // a mark at each step would be lit from the left end, against the track
+                                      tickMarkShape:
+                                          SliderTickMarkShape.noTickMark,
+                                    ),
+                                    child: Slider(
+                                      value: _angle,
+                                      min: -15,
+                                      max: 15,
+                                      divisions: 60,
+                                      label: '${_angle.toStringAsFixed(1)}°',
+                                      onChanged: _busy
+                                          ? null
+                                          : (v) => setState(() => _angle = v),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'app.adjust.turn_clockwise',
+                                  ),
+                                  icon: const Icon(Ti.rotateClockwise),
+                                  onPressed: _busy ? null : () => _turn(0.5),
+                                ),
+                              ],
+                            ),
+                            Center(
+                              child: Text(
+                                context.tr('app.adjust.turned_angle', {
+                                  'angle': _angle.toStringAsFixed(1),
+                                }),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: _busy ? null : _auto,
+                                  icon: const Icon(Ti.wand),
+                                  label: Text(
+                                    context.tr('board.columns.auto.label'),
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _busy ? null : _reset,
+                                  icon: const Icon(Ti.reload),
+                                  label: Text(
+                                    context.tr('staging.formula.example.reset'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (!short) ...[
+                            const SizedBox(height: 16),
+                            _answers(context),
+                          ],
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                if (short)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: _answers(context),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

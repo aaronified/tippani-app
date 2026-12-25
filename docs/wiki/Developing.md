@@ -298,7 +298,8 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   many of them. When the server's text changes, `python3 tools/sync_server_words.py <server>/internal/i18n` carries over the changed
   words of every token both files carry and lists the ones the server dropped, which stay until `tokens_test.dart` shows the app no
   longer asks for them (then remove them by hand); `dart run tool/gen_l10n.dart` after either. What the web has no line for is an `app.<screen>.<name>` token in
-  `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none).
+  `assets/l10n/app.en.txt`, with its Bengali in `assets/l10n/app.bn.txt` (that file may also carry Bengali for a web token whose own `bn.txt` has none, or says it
+  with টি where the app counts with টা).
   Prefer a web token whenever one says the same thing.
 - In a widget: `context.tr('token')`, with values for `{place}`s: `context.tr('token', {'n': 3})`. It follows a change of language while
   the screen is open. Where there is no `BuildContext` (a service wording an error), `tx('token')`. A phrase that depends on a number is

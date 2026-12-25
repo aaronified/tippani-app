@@ -919,6 +919,8 @@ app.people_console.search_names_and_spellings = Search names and spellings
 app.people_console.the_server_is_fetching_photos_and = The server is fetching photos and details for everyone who lacks them. It can take a while.
 app.people_console.also = also {names}
 app.people_console.creators = Creators
+app.people_console.translators = Translators
+app.people_console.editors = Editors
 
 # --- people_console_actions ---
 app.people_console_actions.a_record_needs_at_least_one = A record needs at least one name.
@@ -1205,6 +1207,12 @@ app.refused.context_unnamed = A new context setting for one title
 app.refused.rating = Your rating of “{name}”
 app.refused.rating_unnamed = A rating you gave
 app.refused.other = Another change
+app.refused.settings = A change to your settings
+app.refused.settings_moved = The settings had since been changed somewhere else, so those were kept.
+app.refused.anthology = A change to the anthology “{name}”
+app.refused.anthology_unnamed = A change to an anthology
+app.refused.anthology_made = Starting the anthology “{name}”
+app.refused.anthology_made_unnamed = Starting an anthology
 app.refused.why = The server said: {reason}
 app.refused.no_reason = The server gave no reason.
 

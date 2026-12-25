@@ -410,7 +410,12 @@ class Harness {
     }
     final directory = PairedPeopleDirectory(controller, covers);
     pull?.onFaces = directory.rememberFaces;
-    final prefs = PairedPreferences(controller, settings);
+    // a setting or an anthology change the server will not take is listed with the other refused changes
+    final prefs = PairedPreferences(
+      controller,
+      settings,
+      dropped: writes.refuse,
+    );
     final anthologies = OfflineAnthologies(
       ServerAnthologies(controller),
       controller.offline,
@@ -420,6 +425,7 @@ class Harness {
           : (kind, id) => passageOf(library, kind, id),
       keepPicture: covers.keepLocal,
       discardPicture: covers.discard,
+      dropped: writes.refuse,
     );
     final contextStore = FileContextStore(
       () async => Directory(
