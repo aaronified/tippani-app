@@ -24,6 +24,8 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/message_bar.dart';
+import '../widgets/large_text.dart';
+import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
@@ -322,6 +324,30 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         if (counts[i] > 0) i,
     ];
     final locator = _locator;
+    // at large text the bar has no room for the chapter and the page, so they stand under it (ADR-0147)
+    final large = isLargeText(context);
+    final chip = locator.isEmpty
+        ? null
+        : ActionChip(
+            visualDensity: VisualDensity.compact,
+            avatar: Icon(
+              Ti.bookmark,
+              size: IconSizes.inline,
+              color: scheme.primary,
+            ),
+            label: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: large ? double.infinity : 150,
+              ),
+              child: Text(
+                locator,
+                maxLines: large ? 4 : 1,
+                softWrap: large,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            onPressed: _showLocator,
+          );
     return Scaffold(
       appBar: ShellAppBar(
         title: Column(
@@ -345,32 +371,21 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
           ],
         ),
         actions: [
-          if (locator.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: ActionChip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  Ti.bookmark,
-                  size: IconSizes.inline,
-                  color: scheme.primary,
-                ),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 150),
-                  child: Text(
-                    locator,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                onPressed: _showLocator,
-              ),
-            ),
+          if (chip != null && !large)
+            Padding(padding: const EdgeInsets.only(right: 12), child: chip),
         ],
       ),
       body: AboveTheMessage(
         child: Column(
           children: [
+            if (chip != null && large)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: chip,
+                ),
+              ),
             if (present.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 0, 8),
@@ -448,21 +463,7 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _problem!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.error),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _load,
-                  child: Text(context.tr('common.source.retry')),
-                ),
-              ],
-            ),
+            child: ProblemNote(message: _problem!, onRetry: _load),
           ),
         );
       }

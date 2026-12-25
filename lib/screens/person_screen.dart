@@ -135,18 +135,20 @@ class _Parts {
           ),
         if (total > lines.length)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               context.tr('app.person.showing_n_of_total_show_their', {
                 'n': lines.length,
                 'total': total,
+                // the words on the button above, which counts the shared lines too
+                'button': trn('app.person.show_n_quotes', total + shared),
               }),
               style: theme.textTheme.bodySmall,
             ),
           ),
         if (shared > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               trn('app.person.shared_more', shared),
               style: theme.textTheme.bodySmall,

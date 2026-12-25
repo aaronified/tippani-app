@@ -30,6 +30,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A pending quote's form says Speaker: it called the box Character, unlike every other quote's form.
 - Right-to-left bars are on the right: the colour bar of a pending quote and in Where this is starts where the words do.
 - Quote and work form errors stand out: they carry the same warning mark as on other screens.
+- Save is within reach on a tag's colour sheet: at large text the sheet scrolls and Save stays at its foot.
+- Pending import's selection bar reads at large text: Discard and Approve go under the count instead of squeezing it.
+- Share options keep their words whole: at large text each label stands above its choice.
+- Where this is shows the page at large text: the chapter and page stand under the top bar, whole.
+- Errors in two more places carry the warning mark: a pending quote's form and Where this is.
+- A person's page names its own button: the line under the quotes says Show 7 quotes, as the button does.
+- The lines under a person's quotes line up: they start where the rest of the page does.
+- One edited quote is spoken of as one: Accept all says "1 you edited yourself is left alone".
 
 ## [0.27.4] - 2026-12-25
 

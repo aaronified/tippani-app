@@ -25,6 +25,7 @@ import '../theme/tabler.dart';
 import '../detail/pickers.dart' show pickOne;
 import '../widgets/chip_wrap.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/large_text.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/material_surface.dart';
 import '../theme/elevation.dart';
@@ -841,30 +842,38 @@ class _ShareScreenState extends State<ShareScreen> {
   Widget _tune(ThemeData theme, Brightness look) {
     final scheme = theme.colorScheme;
     final line = BorderSide(color: scheme.outlineVariant);
-    Widget row(String label, Widget control) => Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(border: Border(bottom: line)),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 13,
-                color: scheme.onSurfaceVariant,
+    // at large text a word outgrows the column beside the choice, so the label stands over it (ADR-0147)
+    final large = isLargeText(context);
+    Widget row(String label, Widget control) {
+      final name = Text(
+        label,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontSize: 13,
+          color: scheme.onSurfaceVariant,
+        ),
+      );
+      final choice = Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: control,
+      );
+      return Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: large ? const EdgeInsets.symmetric(vertical: 8) : null,
+        decoration: BoxDecoration(border: Border(bottom: line)),
+        child: large
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [name, const SizedBox(height: 4), choice],
+              )
+            : Row(
+                children: [
+                  SizedBox(width: 76, child: name),
+                  Expanded(child: choice),
+                ],
               ),
-            ),
-          ),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: control,
-            ),
-          ),
-        ],
-      ),
-    );
+      );
+    }
+
     ButtonStyle seg() => SegmentedButton.styleFrom(
       visualDensity: VisualDensity.compact,
       minimumSize: const Size(0, 34),
