@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -587,18 +589,28 @@ const _chipSlot = IconSizes.inline + 6;
 
 /// [theme] as drawn at the reader's text scale [scaler]. Icons grow with the words (ADR-0127), so a chip's leading slot
 /// grows with them, keeping the same air each side of the glyph: a slot of fixed size let a grown glyph spill onto the
-/// chip's edge. Only its width is held; its height may be as short as at normal text, so the slot is never taller than
-/// a compact chip's row (Material asserts that it is not).
+/// chip's edge. Its width grows in full; its height stops at the chip's row, 32 dp or the label's line where that is
+/// more. A slot with no avatar in it (the checkmark's, and every plain chip's) fills the height it is let, and Material
+/// asserts that it is no taller than the row (issue #355).
 ThemeData forTextScale(ThemeData theme, TextScaler scaler) {
   final slot = scaler.scale(IconSizes.inline) + (_chipSlot - IconSizes.inline);
   if (slot <= _chipSlot) return theme;
+  // the line is measured, not worked out: it depends on the face
+  final label = TextPainter(
+    text: TextSpan(style: theme.chipTheme.labelStyle),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  );
+  // 32 is the least row Material gives a chip
+  final row = math.max(32.0, label.preferredLineHeight);
+  label.dispose();
   return theme.copyWith(
     chipTheme: theme.chipTheme.copyWith(
       avatarBoxConstraints: BoxConstraints(
         minWidth: slot,
         maxWidth: slot,
         minHeight: _chipSlot,
-        maxHeight: slot,
+        maxHeight: math.min(slot, row),
       ),
     ),
   );

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
 import '../text/language_names.dart';
+import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'dictionary_service.dart';
 import 'entry.dart';
@@ -408,7 +409,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
         ActionChip(
           key: const ValueKey('dictionary-language'),
           label: Text(_lang.toUpperCase()),
-          avatar: const Icon(Ti.language, size: 18),
+          avatar: const Icon(Ti.language, size: IconSizes.inline),
           onPressed: widget.onManage,
         ),
         IconButton(

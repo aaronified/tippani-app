@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Colour circles fit their chips at large text: in the quote form they no longer stick out above and below the chip.
 - Small phones show a book: on a short screen the shelf's filters and buttons are one sliding row, and the add button clears them.
 - Large text on a small phone leaves room for the list: the header and mini player text stop growing early, and the box says Search.
 - Large text keeps names whole: titles and makers on a shelf wrap instead of ending in "…", with the words under the cover where needed.
