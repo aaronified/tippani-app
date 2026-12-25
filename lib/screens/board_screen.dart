@@ -112,6 +112,9 @@ class BoardScreen extends StatefulWidget {
 }
 
 class _BoardScreenState extends State<BoardScreen> {
+  /// Whether the bar had to cut the board's name short.
+  bool _nameCut = false;
+
   Board? _board;
   List<Quote> _quotes = const [];
   Map<int, Work> _works = const {};
@@ -253,9 +256,18 @@ class _BoardScreenState extends State<BoardScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
         title: Text(b?.name ?? context.tr('common.field.board.label')),
+        onTitleCut: (cut) {
+          if (mounted && cut != _nameCut) setState(() => _nameCut = cut);
+        },
         actions: [
           // nothing to put in order or in groups on a board with no quotes
           if (_quotes.isNotEmpty) ...[
+            // an empty board offers this in its middle; a list of quote cards adds from its top (ADR-0144)
+            IconButton(
+              tooltip: context.tr('app.add.standalone_quote'),
+              icon: const Icon(Ti.plus),
+              onPressed: _addQuote,
+            ),
             PopupMenuButton<BoardSort>(
               tooltip: context.tr('common.filters.sort.aria'),
               icon: const Icon(Ti.arrowsSort),
@@ -292,6 +304,12 @@ class _BoardScreenState extends State<BoardScreen> {
             : b == null
             ? Center(child: Text(context.tr('app.board.this_board_is_gone')))
             : _rows(context, [
+                // the buttons leave a long name no room in the bar: it is said whole here, as an anthology's is
+                if (_nameCut)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: Text(b.name, style: theme.textTheme.titleLarge),
+                  ),
                 if (b.imagePath.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

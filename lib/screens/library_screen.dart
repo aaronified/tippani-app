@@ -1091,6 +1091,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _quoteTile(Quote q) => QuoteTile(
     quote: q,
     highlight: _highlight,
+    // the tag being filtered by, from its chip or typed as tag:, comes first as on the tag's own page
+    leadTag: parseSearch(_search.text).tag ?? _tag,
     work: _byId[q.workId],
     onChip: (f) {
       _applyChip(f);

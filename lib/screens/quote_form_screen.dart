@@ -28,6 +28,7 @@ import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../widgets/field_pair.dart';
+import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 
@@ -701,10 +702,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              ProblemNote(message: _error!),
               const SizedBox(height: 12),
             ],
             TypedDirection(
