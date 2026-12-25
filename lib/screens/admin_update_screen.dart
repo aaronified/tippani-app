@@ -88,8 +88,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
     } on TimeoutException {
       // carry on: the state below says what really happened
     } on ServerException catch (e) {
-      if (e.message != 'The server could not be reached.' &&
-          e.message != 'The server took too long to answer.') {
+      if (!e.unanswered) {
         if (mounted) {
           setState(() => _applying = null);
           say(context, e.message);

@@ -8,6 +8,7 @@ import '../api/capabilities.dart';
 import '../api/grimmory_gateway.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import '../widgets/account_line.dart';
@@ -144,7 +145,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) return e.detail.trim();
+    if (e is ApiException && e.detail.trim().isNotEmpty) {
+      return serverWords(e.detail.trim());
+    }
     return context.tr('app.grimmory_gateway.refused');
   }
 
@@ -283,7 +286,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         _chosen = {};
         _dbNote = null;
         if (left.isNotEmpty) {
-          _message = left;
+          _message = serverWords(left);
           _messageIsProblem = false;
         }
       });
@@ -359,7 +362,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (!mounted) return;
       setState(() {
         if (s != null) _status = s;
-        if (s != null && s.words.isNotEmpty) _dbNote = s.words;
+        if (s != null && s.words.isNotEmpty) _dbNote = serverWords(s.words);
       });
       if (s == null) await _refresh();
     } on Object catch (e) {
@@ -452,18 +455,6 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     }
     return context.tr('app.grimmory_gateway.days_ago', {'n': d.inDays});
   }
-
-  /// The server writes the counts of a run plain ("1204 books made"), so they are grouped here as every count is.
-  /// Only a number the summary counts something by: a port or an error number in its words stays as written.
-  static String _groupedCounts(String summary) => summary.replaceAllMapped(
-    _summaryCount,
-    (m) => countText(int.parse(m[0]!)),
-  );
-
-  static final _summaryCount = RegExp(
-    r'\b\d{4,}(?= (?:books|joined|missing|covers|sets|skipped|taken|sent|ratings|audiobooks|annotations|changed|left|could)\b)'
-    r'|(?<=(?:set on|annotations of) )\d{4,}\b',
-  );
 
   /// The host of an address, with no scheme, port or path: the database is not on the web port, and a host name that
   /// still carries `http://` is not one a database can be reached at.
@@ -615,20 +606,20 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           const SizedBox(height: 4),
           Text(last),
           if (s.syncing) Text(context.tr('app.grimmory_gateway.syncing')),
-          // the last sync's own words: what it did, or why it stopped, or why sending was switched off
+          // the last sync's own words, in the reader's language: what it did, or why it stopped or stopped sending
           if (s.lastMessage.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: failed
                   ? Text(
                       context.tr('app.grimmory_gateway.last_failed', {
-                        'why': s.lastMessage,
+                        'why': serverWords(s.lastMessage),
                       }),
                       style: TextStyle(color: scheme.error),
                     )
                   // how many are missing is in the line above, so the server's summary does not say it again
                   : Text(
-                      _groupedCounts(
+                      serverRunSummary(
                         s.lastMessage.replaceFirst(
                           RegExp(r', \d+ missing from Grimmory'),
                           '',
@@ -837,7 +828,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         ),
         if (s.dbWords.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(s.dbWords),
+          Text(serverWords(s.dbWords)),
         ],
         const SizedBox(height: 12),
         OutlinedButton(
@@ -848,7 +839,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         if (failed && s.dbWords.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(s.dbWords, style: TextStyle(color: scheme.error)),
+            child: Text(
+              serverWords(s.dbWords),
+              style: TextStyle(color: scheme.error),
+            ),
           )
         else
           Padding(

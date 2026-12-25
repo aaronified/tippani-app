@@ -313,6 +313,11 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   the Bengali, and no widget is handed English words directly.
 - A count is written once: `countText(n)` puts a comma every three digits, and `{n}`, `{count}`, `{total}` and the other count places get it
   from `fill()` by themselves. A year or a port is not a count and is left alone.
+- The server writes why something failed as finished English. `serverWords()` (`lib/l10n/server_words.dart`) says the
+  sentences it knows in the app's language and leaves the rest
+  ([ADR-0153](ADR-0153-The-Servers-Own-Sentences-Are-Said-In-The-Readers-Language-By-Matching-Their-Words.md)). A screen
+  that shows the server's words passes them through it. A new or reworded server sentence needs a token whose English
+  is the sentence exactly.
 
 ### The Bengali words
 

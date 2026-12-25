@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../screens/library_widgets.dart' show EmptyState;
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
@@ -125,7 +126,9 @@ class _ProblemNoteState extends State<ProblemNote> {
 
 /// Why something failed, in plain words: the kind of failure, never the server's raw string (that waits behind Details).
 String causeWords(BuildContext context, Object error) {
-  if (error is ServerException && error.message.trim() != error.detail.trim()) {
+  // the server's words said in the reader's language are still its words
+  if (error is ServerException &&
+      error.message.trim() != serverWords(error.detail.trim()).trim()) {
     return error.message;
   }
   return context.tr(switch (error is ApiException ? error.failure : null) {

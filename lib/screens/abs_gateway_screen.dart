@@ -7,6 +7,7 @@ import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
@@ -130,7 +131,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) return e.detail.trim();
+    if (e is ApiException && e.detail.trim().isNotEmpty) {
+      return serverWords(e.detail.trim());
+    }
     return context.tr('app.abs_gateway.refused');
   }
 
@@ -456,7 +459,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
           if (failed && s.lastMessage.isNotEmpty)
             Text(
-              context.tr('app.abs_gateway.last_failed', {'why': s.lastMessage}),
+              context.tr('app.abs_gateway.last_failed', {
+                'why': serverWords(s.lastMessage),
+              }),
               style: TextStyle(color: scheme.error),
             ),
           const SizedBox(height: 8),
