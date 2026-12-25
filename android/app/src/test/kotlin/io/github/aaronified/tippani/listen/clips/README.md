@@ -10,4 +10,5 @@ JVM unit tests for `listen/clips` (run with `gradle -p android :app:testDebugUni
 - `TranscriptBuildTest.kt`: `ChunkPacker` (cut at the longest pause, not where the room ran out), `SentenceBuilder` (a sentence runs through its breaths; a chunk edge with no pause ends nothing and the model's full stop and capital are taken back; a real pause keeps them; names, questions, abbreviations, tags; a long pause; a sentence the clip cut into), `WordTimes` (from tokens, refused tokens, estimates that never run through a pause, a corrected sentence), `Speakers`, `SpeakerNames`, `LoudSpans` and `PlainTranscript`.
 
 The codecs (`AacClip`, `PcmDecoder`), the audio sink wrapper, the speech recogniser and `WhisperTranscriber` need a device and are not covered here (the emulator run is in ADR-0052).
+- `ClipEdgesTest.kt`: the first and last sounds of a line: the audio each chunk is read from (the room each side, the clip's edges, no audio shared between neighbours, never past what the model reads), the time of a chunk's first word, and when a played stretch is over.
 - `SpeechCheckTest.kt`: `SpeechCheck.hasModel`, which of the installed on-device models count for a language.

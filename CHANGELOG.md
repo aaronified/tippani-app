@@ -85,6 +85,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - People and characters names its groups in the plural: Translators, Editors, Studios and Publishers.
 - The picture adjuster keeps its answers in reach: on a small phone at large text, Use this and Use as is stay at the foot.
 - A one-book series merge says "1 book": the message after merging no longer reads "1 books".
+- A bookmark's line is heard whole: playing one line could lose its first or last sound, and its words could miss a short first word such as "not". Words already written down are not made again.
 
 ## [0.27.4] - 2026-12-25
 

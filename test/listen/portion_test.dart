@@ -36,6 +36,18 @@ const sentences = [
 ];
 
 void main() {
+  group('the stretch played for a line (#435)', () {
+    test('has room before and after the line', () {
+      final w = lineWindow(const PortionSentence('Not to.', 4100, 4110), span);
+      expect(w.start, closeTo(4099.65, 1e-9));
+      expect(w.end, closeTo(4110.3, 1e-9));
+    });
+    test('stays inside the clip', () {
+      final w = lineWindow(const PortionSentence('All.', 4052, 4172), span);
+      expect(w, span.whole);
+    });
+  });
+
   group('the chapter of a time', () {
     test('a chapter holds its start and not its end', () {
       expect(chapterOf(chapters, 4093.9)!.index, 0);

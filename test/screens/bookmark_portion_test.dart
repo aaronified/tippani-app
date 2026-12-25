@@ -583,6 +583,38 @@ void main() {
       final b = t.widget<FilledButton>(find.byKey(const Key('add-portion')));
       expect(b.onPressed, isNotNull);
     });
+
+    testWidgets('a line is heard with room each side, and the portion as it is '
+        'chosen', (t) async {
+      await show(t, portionScreen(), [row()]);
+      Map<String, Object?> played() =>
+          backend.calls.lastWhere((c) => c.$1 == 'playClip').$2!;
+
+      // "We can weave common myths.", 1:08:36 to 1:08:52
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const Key('sentence-3')),
+          matching: find.byTooltip('Listen to this sentence'),
+        ),
+      );
+      await t.pump();
+      expect(played()['from'], closeTo(4116 - 0.35, 1e-9));
+      expect(played()['to'], closeTo(4132 + 0.3, 1e-9));
+      // the second press stops it
+      await t.tap(find.byKey(const Key('listen-portion')));
+      await t.pump();
+
+      await t.tap(find.byKey(const Key('listen-portion')));
+      await t.pump();
+      expect(played()['from'], 4052.0);
+      expect(played()['to'], 4172.0);
+      // sound begins a moment after the press, so Stop is still there when the
+      // length has only just run out
+      await t.pump(const Duration(milliseconds: 120100));
+      expect(find.text('Stop'), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Stop'), findsNothing);
+    });
   });
 
   // issue #333: the tuner on a phone, and a clip with no words
