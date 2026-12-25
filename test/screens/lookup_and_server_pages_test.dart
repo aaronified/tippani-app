@@ -301,7 +301,7 @@ void main() {
         'the line under the buttons names Disconnect', (t) async {
       await _show(t, screen());
       expect(find.textContaining('1,204 linked, 37 missing'), findsOneWidget);
-      expect(find.textContaining('Disconnecting keeps'), findsOneWidget);
+      expect(find.textContaining('when you disconnect'), findsOneWidget);
       final connection = _card(t, find.text('Sync now'));
       expect(_card(t, find.text('Disconnect')), connection);
       expect(_card(t, find.textContaining('1,204 linked')), connection);
