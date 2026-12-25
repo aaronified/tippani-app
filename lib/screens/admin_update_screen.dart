@@ -8,6 +8,7 @@ import '../api/server_call.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../text/human_date.dart';
 import '../theme/material_surface.dart';
 import '../widgets/fitting_segments.dart';
 
@@ -207,10 +208,10 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                           },
                         ),
                       ),
-                      if (i.publishedAt.isNotEmpty)
+                      if (humanStamp(i.publishedAt) case final day?)
                         Text(
                           context.tr('app.admin_update.published_first', {
-                            'first': i.publishedAt.split('T').first,
+                            'first': day,
                           }),
                         ),
                       const SizedBox(height: 12),

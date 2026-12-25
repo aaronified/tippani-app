@@ -970,11 +970,13 @@ class _Footer extends StatelessWidget {
             top: 10,
             child: Container(height: 1, color: ink.withValues(alpha: 0.12)),
           ),
+          // the row has the room under the hairline, as on the web, and ends at the footer's own edge: lower and the
+          // foot of the mark and the wordmark's descenders are clipped
           Positioned(
             left: 0,
-            top: 10 + 7,
+            top: 10,
             right: 0,
-            height: 24,
+            height: _footerH - 10,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

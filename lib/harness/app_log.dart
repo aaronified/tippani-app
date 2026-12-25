@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/l10n.dart';
 import 'files.dart';
 
 enum LogLevel { info, warn, error }
@@ -112,11 +113,13 @@ class AppLog {
     );
   }
 
-  /// This run's text, or with earlier runs before it.
+  /// This run's text, or with earlier runs before it. The line between them is in the reader's language; the lines
+  /// themselves are written in English, as the server's are.
   String text({bool includeHistory = false}) {
     final run = _lines.isEmpty ? '' : '${_lines.join('\n')}\n';
     if (!includeHistory || _history.isEmpty) return run;
-    return '$_history${_history.endsWith('\n') ? '' : '\n'}--- earlier runs above, this run below ---\n$run';
+    final between = tx('app.log.earlier_runs_above');
+    return '$_history${_history.endsWith('\n') ? '' : '\n'}--- $between ---\n$run';
   }
 
   /// Empties the log, this run and the history.

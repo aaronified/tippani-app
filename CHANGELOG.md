@@ -52,6 +52,21 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A downloaded dictionary is used at once: a word open in the dictionary sheet is looked up again.
 - From a photo ignores a second press: while a photo is read, it no longer brings back the last photo's colours.
 - Two Bengali headings are right: Preferences no longer says "reading in progress", nor Statistics "no grouping" for books.
+- The shared picture's foot is whole: the Tippani mark and the letters that hang below the line are no longer cut off.
+- A bookmark with no audio says only why: it no longer also says it is recording a clip.
+- Words corrected just before sending reach Audiobookshelf: the older words were sent as the bookmark's title.
+- An added bookmark says it is in your annotations: its screen no longer says Pending import.
+- An added bookmark drops Choose words: there is nothing left to choose.
+- A bookmark is added once: if the app stopped while adding it, it no longer offers to add the same quote again.
+- Bengali forms explain a refusal in Bengali: a board name already taken, or a work or quote that is gone, was said in English.
+- Server updates reads the publishing date out: it showed it as 2026-12-20.
+- Decades before the common era read as such: grouped by decade they were headed -370s, and the first years each side shared a heading.
+- Messages stay off the foot of four pages: the quiz, the picture adjuster, the image viewer and the full player move up for them.
+- Bookmark added shows over the player's sheet: it was drawn behind it.
+- One author is "1 author": Statistics' Breakdown no longer says "1 authors".
+- A screen reader says who a search found: a director or a studio is no longer announced as Author.
+- The app log's divider is in your language: the line between earlier runs and this one.
+- A server log refused without a reason shows its status number: it showed the app's own name for the failure.
 
 ## [0.27.4] - 2026-12-25
 

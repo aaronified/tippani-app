@@ -28,5 +28,6 @@ by itself, but for those seconds the thing under it cannot be pressed, and with 
 - **`persist: false` at the six places that build a message with a button.** The seventh would be written without it.
 
 **Consequences.** A page with its own `Scaffold` and neither `UnderTheBar` nor `DetailFrame` puts its body in `AboveTheMessage`, or a
-message lies over its foot. The quiz, the picture adjuster, the image viewer and the full player have not been wrapped. Android's "time to take
-action" setting is not exposed by Flutter, so it does not lengthen the ten seconds.
+message lies over its foot. The quiz, the picture adjuster, the image viewer and the full player are wrapped since issue #406, and the
+player's bookmarks sheet keeps its own messenger, so that what it says is drawn over the sheet. Android's "time to take action" setting is not
+exposed by Flutter, so it does not lengthen the ten seconds.

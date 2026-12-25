@@ -1550,6 +1550,7 @@ class _WorkScreenState extends State<WorkScreen> {
                   caps: TextCapitalization.words,
                   view: (ctx, v) => CreatorPills(
                     names: creditNames(v),
+                    what: creatorLabel(w.kind),
                     onTap: (f) => Navigator.of(context).pop(f),
                   ),
                   // an emptied field keeps the name it had, as the title does

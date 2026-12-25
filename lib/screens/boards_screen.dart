@@ -13,6 +13,7 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../sync/auto_sync.dart';
 import 'board_screen.dart';
+import 'library_problem.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
@@ -122,14 +123,11 @@ class _BoardsScreenState extends State<BoardsScreen> {
       await run();
       await _load();
     } on LibraryException catch (e) {
-      if (mounted) _say(_sentence(e.message));
+      if (mounted) _say(libraryProblem(context, e));
     } on BoardException catch (e) {
       if (mounted) _say(e.message);
     }
   }
-
-  String _sentence(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}.';
 
   Future<void> _edit({Board? board}) async {
     final service = _service;

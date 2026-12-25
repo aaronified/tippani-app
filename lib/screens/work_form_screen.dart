@@ -15,6 +15,7 @@ import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import 'library_problem.dart';
 
 String workKindLabel(WorkKind k) => switch (k) {
   WorkKind.book => tx('vocab.kind.book.label'),
@@ -215,7 +216,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = _sentence(e.message);
+          _error = libraryProblem(context, e);
         });
       }
     }
@@ -345,7 +346,3 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     );
   }
 }
-
-/// The store's messages are lower-case fragments; a screen shows a sentence.
-String _sentence(String m) =>
-    m.isEmpty ? m : '${m[0].toUpperCase()}${m.substring(1)}.';

@@ -65,9 +65,17 @@ void pressChip(
 /// The people credited on a work (its author, director ...) as pills with their portraits, in a row that scrolls
 /// sideways. Pressing one opens the person's page where the server's people are known, or filters at once.
 class CreatorPills extends StatelessWidget {
-  const CreatorPills({super.key, required this.names, required this.onTap});
+  const CreatorPills({
+    super.key,
+    required this.names,
+    required this.onTap,
+    this.what,
+  });
 
   final List<String> names;
+
+  /// What a screen reader calls these people ("Director" on a film's page).
+  final String? what;
   final ValueChanged<ChipFilter> onTap;
 
   @override
@@ -79,6 +87,7 @@ class CreatorPills extends StatelessWidget {
         for (final n in names)
           PersonChip(
             chip: QuoteChip(ChipKind.author, n),
+            what: what,
             onTap: () => PeopleServiceScope.of(context) == null
                 ? onTap(ChipFilter(n))
                 : openPersonPage(

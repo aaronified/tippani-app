@@ -183,6 +183,15 @@ List<String> authorsOf(String credit) {
 
 typedef _Keyed = ({Work work, NaturalKey title, NaturalKey creator});
 
+/// The decade of [year], counted by the figure as it is read, before the common era as after it: 375 BCE is in the 370s
+/// BCE. Before the common era the key is -(decade) - 1, which keeps the headings in order and the first decade BCE apart
+/// from the first CE. Empty for a year not known.
+String _decadeKey(int? year) {
+  if (year == null) return '';
+  final decade = year.abs() - year.abs() % 10;
+  return '${year < 0 ? -decade - 1 : decade}';
+}
+
 /// [works] gathered under headings, each group keeping the order [works] came in. Keys are tokens-free words the
 /// screen translates: [labelOf] turns an internal key into the heading's words.
 List<WorkGroupRows> groupWorks(
@@ -197,9 +206,7 @@ List<WorkGroupRows> groupWorks(
       : const <EraBand>[];
   final keysOf = switch (group) {
     WorkGroup.creator => (Work w) => authorsOf(w.creator),
-    WorkGroup.decade => (Work w) => [
-      w.year == null ? '' : '${w.year! ~/ 10 * 10}',
-    ],
+    WorkGroup.decade => (Work w) => [_decadeKey(w.year)],
     WorkGroup.era => (Work w) => [bandOf(bands, w.year)!.key],
     WorkGroup.series => (Work w) => [seriesNameOf(w)],
     WorkGroup.status => (Work w) => [w.details.status],
@@ -691,9 +698,17 @@ class _WorksViewState extends State<WorksView> {
             ? context.tr('app.shelf.not_started')
             : shelfStatusLabel(context, key);
       case WorkGroup.decade:
-        return key.isEmpty
-            ? context.tr('app.works_view.year_unknown')
-            : context.tr('common.group.decade.label', {'year': key});
+        if (key.isEmpty) return context.tr('app.works_view.year_unknown');
+        final k = int.parse(key);
+        final decade = k < 0 ? -k - 1 : k;
+        // there is no "0s": the first decade is said by its years
+        if (decade == 0) {
+          return k < 0 ? context.tr('app.year.bce', {'n': '1–9'}) : '1–9';
+        }
+        return context.tr(
+          k < 0 ? 'common.year.decade.bce.label' : 'common.group.decade.label',
+          {'year': decade},
+        );
       case WorkGroup.creator:
         return key.isEmpty ? context.tr('app.works_view.creator_unknown') : key;
       case WorkGroup.era:

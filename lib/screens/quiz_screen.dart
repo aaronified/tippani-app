@@ -18,6 +18,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart' show VerticalEdgeFade;
+import '../widgets/message_bar.dart';
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -226,7 +227,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
         ],
       ),
-      body: SafeArea(child: _body(context)),
+      body: AboveTheMessage(child: SafeArea(child: _body(context))),
     );
   }
 

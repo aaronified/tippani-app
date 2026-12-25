@@ -20,6 +20,7 @@ import '../widgets/combo_field.dart';
 import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
 import 'capture_screen.dart';
+import 'library_problem.dart';
 import 'voice_screen.dart';
 import 'quote_menu.dart' show deleteQuoteQuestion;
 import 'work_form_screen.dart';
@@ -481,7 +482,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = '${e.message[0].toUpperCase()}${e.message.substring(1)}.';
+          _error = libraryProblem(context, e);
         });
       }
     }

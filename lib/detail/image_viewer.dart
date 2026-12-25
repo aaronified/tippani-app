@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/message_bar.dart';
 
 /// One thing the viewer offers beside the picture (change it, frame it). It closes the viewer and then runs, so the
 /// page underneath is the one that redraws.
@@ -67,62 +68,72 @@ class _Viewer extends StatelessWidget {
               scheme.surfaceContainerHigh,
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 64, 16, 96),
-              child: InteractiveViewer(
-                maxScale: 6,
-                child: Center(child: image),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+          // the picture and its buttons end above a message that is standing; the ground stays to the foot
+          AboveTheMessage(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 64, 16, 96),
+                    child: InteractiveViewer(
+                      maxScale: 6,
+                      child: Center(child: image),
                     ),
-                    IconButton(
-                      tooltip: context.tr('common.action.close.label'),
-                      icon: const Icon(Ti.x),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (actions.isNotEmpty)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final a in actions)
-                        FilledButton.tonalIcon(
-                          onPressed: () => onAction(a),
-                          icon: a.icon == null ? null : Icon(a.icon, size: 18),
-                          label: Text(a.label),
-                        ),
-                    ],
                   ),
                 ),
-              ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.tr('common.action.close.label'),
+                            icon: const Icon(Ti.x),
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (actions.isNotEmpty)
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final a in actions)
+                              FilledButton.tonalIcon(
+                                onPressed: () => onAction(a),
+                                icon: a.icon == null
+                                    ? null
+                                    : Icon(a.icon, size: 18),
+                                label: Text(a.label),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
