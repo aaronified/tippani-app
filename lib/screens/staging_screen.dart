@@ -22,6 +22,7 @@ import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/large_text.dart';
+import '../widgets/problem_note.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -970,19 +971,35 @@ class _SelectionBar extends StatelessWidget {
                 onPressed: onClear,
               ),
               Expanded(
-                child: Text(
-                  context.tr('app.staging.count_selected', {'count': count}),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              TextButton(
-                onPressed: onDiscard,
-                child: Text(context.tr('common.unsaved.discard.label')),
-              ),
-              FilledButton(
-                onPressed: onApprove,
-                child: Text(
-                  context.tr('app.staging.approve_count', {'count': count}),
+                // the answers go under the count where one line cannot hold both, so no word is squeezed (ADR-0147)
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      context.tr('app.staging.count_selected', {
+                        'count': count,
+                      }),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Wrap(
+                      children: [
+                        TextButton(
+                          onPressed: onDiscard,
+                          child: Text(
+                            context.tr('common.unsaved.discard.label'),
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: onApprove,
+                          child: Text(
+                            context.tr('app.staging.approve_count', {
+                              'count': count,
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1240,12 +1257,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           if (_problem != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _problem!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
+              child: ProblemNote(message: _problem!),
             ),
         ] else ...[
           Text(

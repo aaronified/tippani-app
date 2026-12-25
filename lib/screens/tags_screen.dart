@@ -17,6 +17,7 @@ import 'library_widgets.dart';
 import 'quote_form_screen.dart' show quoteColour;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../widgets/edge_fade_row.dart';
 import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../widgets/page_foot.dart';
@@ -270,59 +271,74 @@ class _TagsScreenState extends State<TagsScreen> {
       useSafeArea: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BreakableText(
-                  context.tr('app.search.name', {'name': r.name}),
-                  style: Theme.of(context).textTheme.titleLarge,
+          // Save stays at the foot: at large text a long name and the choices are taller than the sheet (ADR-0147)
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: VerticalEdgeFade(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BreakableText(
+                          context.tr('app.search.name', {'name': r.name}),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('common.field.colour.label'),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          children: [
+                            for (final c in quoteColors)
+                              ColourSwatch(
+                                colour: quoteColour(c),
+                                label: c,
+                                selected: c == colour,
+                                onTap: () => setSheet(() => colour = c),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('common.field.style.label'),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        ChipWrap(
+                          children: [
+                            for (final s in tagStyles)
+                              ChoiceChip(
+                                label: Text(
+                                  context.tr('vocab.tag-style.$s.label'),
+                                ),
+                                selected: s == style,
+                                onSelected: (_) => setSheet(() => style = s),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('common.field.colour.label'),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  children: [
-                    for (final c in quoteColors)
-                      ColourSwatch(
-                        colour: quoteColour(c),
-                        label: c,
-                        selected: c == colour,
-                        onTap: () => setSheet(() => colour = c),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('common.field.style.label'),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 8),
-                ChipWrap(
-                  children: [
-                    for (final s in tagStyles)
-                      ChoiceChip(
-                        label: Text(context.tr('vocab.tag-style.$s.label')),
-                        selected: s == style,
-                        onSelected: (_) => setSheet(() => style = s),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Align(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
                     child: Text(context.tr('common.action.save.label')),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

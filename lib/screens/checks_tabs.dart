@@ -947,9 +947,9 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                               [
                                 correctionBuckets[b]?.$2 ?? '',
                                 edited > 0
-                                    ? context.tr(
+                                    ? trn(
                                         'app.checks_tabs.takes_file_words_edited',
-                                        {'n': edited},
+                                        edited,
                                       )
                                     : context.tr(
                                         'app.checks_tabs.takes_file_words',
