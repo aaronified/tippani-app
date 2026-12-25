@@ -2,6 +2,7 @@ package io.github.aaronified.tippani.listen.clips
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.max
 
 /// The bookmark half of the Flutter channel. The calls are on the player's MethodChannel (`ListenChannel`); the
 /// rows are a second EventChannel, `listen_bookmarks`, which sends the full list on every change. The contract
@@ -79,6 +81,17 @@ object ClipChannel {
         clipPlayer = null
     }
 
+    /// Stops [player] once it has played up to [endMs] ([ClipStop]).
+    private fun watchClip(player: android.media.MediaPlayer, endMs: Int, lengthMs: Long, startedAt: Long) {
+        val position = try {
+            player.currentPosition
+        } catch (e: IllegalStateException) {
+            endMs
+        }
+        val wait = ClipStop.nextLook(position, endMs, SystemClock.elapsedRealtime() - startedAt, lengthMs)
+        if (wait == null) stopClip() else clipHandler.postDelayed({ watchClip(player, endMs, lengthMs, startedAt) }, wait)
+    }
+
     /// Plays [from] to [to] (seconds in the whole book) of the clip kept for [row], so a reader can hear whether the words
     /// under it are right. False when the clip is not there or cannot be played.
     private fun playClip(row: BookmarkRow, from: Double, to: Double): Boolean {
@@ -90,11 +103,13 @@ object ClipChannel {
         return try {
             player.setDataSource(path)
             player.prepare()
-            player.seekTo(((from - base).coerceAtLeast(0.0) * 1000).toInt())
+            val startMs = ((from - base).coerceAtLeast(0.0) * 1000).toInt()
+            val endMs = max(((to - base) * 1000).toInt(), startMs + 500)
+            player.seekTo(startMs)
             player.setOnCompletionListener { stopClip() }
             player.start()
             clipPlayer = player
-            clipHandler.postDelayed({ stopClip() }, ((to - from).coerceAtLeast(0.5) * 1000).toLong())
+            watchClip(player, endMs, (endMs - startMs).toLong(), SystemClock.elapsedRealtime())
             true
         } catch (e: Exception) {
             player.release()

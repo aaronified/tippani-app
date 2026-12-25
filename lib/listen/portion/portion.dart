@@ -213,6 +213,17 @@ Portion portionFromSentences(List<PortionSentence> all, int first, int last) {
   return Portion(all[a].start, end);
 }
 
+/// What is played before and after a line's own times when it is listened to.
+const double lineLeadSeconds = 0.35, lineTailSeconds = 0.3;
+
+/// The stretch to play for the line [s] of a clip lying at [span]. A line's times are where the model or an estimate
+/// put its words, not the edges of its sounds, so playing exactly them can lose the first or the last one (#435). It is
+/// for the ear only: what a portion holds and where it is filed come from the line's own times.
+Portion lineWindow(PortionSentence s, ClipSpan span) => Portion(
+  (s.start - lineLeadSeconds).clamp(span.start, span.end).toDouble(),
+  (s.end + lineTailSeconds).clamp(span.start, span.end).toDouble(),
+);
+
 bool _startsIn(PortionSentence s, Portion p) =>
     s.start >= p.start - 0.001 && s.start < p.end;
 

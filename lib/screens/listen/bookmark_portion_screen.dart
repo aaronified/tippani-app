@@ -51,6 +51,9 @@ class BookmarkPortionScreen extends StatefulWidget {
   State<BookmarkPortionScreen> createState() => _BookmarkPortionScreenState();
 }
 
+/// About how long after a clip is started its sound begins, so Stop does not turn back to Listen before the end.
+const _soundBegins = Duration(milliseconds: 300);
+
 class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   List<BookChapter> _chapters = const [];
   Portion? _portion;
@@ -191,8 +194,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       return;
     }
     setState(() => _listening = true);
+    // The phone plays until it has reached [to], which is its length plus the moment sound takes to begin.
     _listenTimer = Timer(
-      Duration(milliseconds: (((to - from).clamp(0.5, 3600)) * 1000).round()),
+      Duration(milliseconds: (((to - from).clamp(0.5, 3600)) * 1000).round()) +
+          _soundBegins,
       () {
         if (mounted) setState(() => _listening = false);
       },
@@ -658,11 +663,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                             ? null
                             : () => _tapSentence(b, span, sentences, i),
                         onListen: b.hasClip
-                            ? () => _listen(
-                                b,
-                                sentences[i].start,
-                                sentences[i].end,
-                              )
+                            ? () {
+                                final w = lineWindow(sentences[i], span);
+                                unawaited(_listen(b, w.start, w.end));
+                              }
                             : null,
                         onEdit: queued
                             ? null
