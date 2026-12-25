@@ -11,9 +11,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.WindowManager
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import io.github.aaronified.tippani.listen.ListenChannel
 import io.github.aaronified.tippani.listen.ListenGraph
@@ -57,6 +62,40 @@ class MainActivity : FlutterActivity() {
     }
 
     private val koreader = KoreaderChannel(this)
+
+    /// See [KeyboardInsets]. Null before Android 11, where Flutter does not follow the keyboard's animation.
+    private var keyboard: KeyboardInsets? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) keyboard = watchKeyboard(findViewById(android.R.id.content))
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        keyboard?.cameBack()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) keyboard?.cameBack()
+    }
+
+    /// Hears the keyboard's animations on [content], the parent of Flutter's view. Flutter has its own animation
+    /// callback and insets listener on its view, and setting one there would take theirs away. The dispatch mode lets
+    /// the animation go on down to it.
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun watchKeyboard(content: View): KeyboardInsets {
+        val watch = KeyboardInsets(WindowInsets.Type.ime(), { content.post(it) }, { content.requestApplyInsets() })
+        content.setWindowInsetsAnimationCallback(
+            object : WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>): WindowInsets = insets
+
+                override fun onEnd(animation: WindowInsetsAnimation) = watch.animationEnded(animation.typeMask)
+            },
+        )
+        return watch
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

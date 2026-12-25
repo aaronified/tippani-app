@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A closed keyboard leaves the page whole: after adding or editing a quote, pages could stay cut off where the keyboard had been until the app was reopened.
 - A phone on its side shows a book: with something playing, the player sits beside the tabs and a board's name shares a row with its search.
 - The anthology search can be cleared: the clear button now shows once you type.
 - The no-boards message names the right button: it says Manage boards, as the screen does.
