@@ -69,6 +69,7 @@ gets a log line, a backup section and an update toast without writing any of the
 | `app_log.dart`, `log_screen.dart` | A log of what the app did, written to its own storage, readable, copyable, shareable and clearable (at the foot) in Settings. Credentials are redacted before a line is kept, and callers pass what happened, never what was said. |
 | `backup.dart`, `backup_screen.dart` | A backup is a JSON file of sections, one per `BackupContributor`. It is written to the app's storage and to Downloads, restored from either or from a file, and refused with a sentence if it is not ours, too big or from a newer app. **The device token is never in it.** |
 | `files.dart`, `MainActivity.kt` | One narrow interface over one native channel: backups, the log, the Downloads copy (MediaStore, no permission) and the installer. Tests use `MemoryAppFiles`. |
+| `KeyboardInsets.kt`, `MainActivity.kt` | On Android 11 and newer, asks for the window insets again after the keyboard moves and when the app comes back, because Flutter can send its view old ones and leave pages cut off where the keyboard was (#433). |
 
 **Adding a feature to the harness.** A feature with data worth keeping (the offline capture queue) implements `BackupContributor` and
 adds itself to the list in `Harness.open`; it is then backed up and restored with no change to the backup code. A feature that wants
