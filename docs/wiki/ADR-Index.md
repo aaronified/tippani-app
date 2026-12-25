@@ -174,3 +174,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0141](ADR-0141-A-Message-Stands-Above-The-Mini-Player-The-Page-Ends-Above-It-And-One-With-A-Button-Goes-In-Time.md): A message stands above the mini player, the page ends above it, and one with a button goes in time
 - [ADR-0142](ADR-0142-At-Large-Text-A-Name-Is-Said-Whole-And-A-Word-Is-Not-Broken.md): At large text a name is said whole and a word is not broken
 - [ADR-0143](ADR-0143-A-Short-Page-Shows-A-Book-Its-Controls-Are-One-Row.md): A short page shows a book: the controls over its shelf are one row
+- [ADR-0144](ADR-0144-A-List-Of-Quote-Cards-Adds-From-Its-Top.md): A list of quote cards adds from its top

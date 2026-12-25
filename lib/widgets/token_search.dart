@@ -203,21 +203,26 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
             hintText: widget.hintText,
             hintMaxLines: hintLines(context),
             prefixIcon: const Icon(Ti.search),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (controller.text.isNotEmpty)
-                  IconButton(
-                    tooltip: context.tr('common.selection.shelf.clear.label'),
-                    icon: const Icon(Ti.x),
-                    onPressed: () {
-                      controller.clear();
-                      widget.onChanged?.call();
-                    },
+            // with nothing to hold there is none: an empty one still kept 48 of the hint's width
+            suffixIcon: controller.text.isEmpty && widget.trailing == null
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.text.isNotEmpty)
+                        IconButton(
+                          tooltip: context.tr(
+                            'common.selection.shelf.clear.label',
+                          ),
+                          icon: const Icon(Ti.x),
+                          onPressed: () {
+                            controller.clear();
+                            widget.onChanged?.call();
+                          },
+                        ),
+                      ?widget.trailing,
+                    ],
                   ),
-                ?widget.trailing,
-              ],
-            ),
             // the hairline the bar's other search wears (A-094)
             border: _pill(BorderSide(color: scheme.outlineVariant)),
             enabledBorder: _pill(BorderSide(color: scheme.outlineVariant)),

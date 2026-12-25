@@ -746,6 +746,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     onSubmitted: (_) => _load(),
     // on a board the share has no bar to sit in: it sits at the end of the box
     trailing: widget.embedded ? _shareButton(context) : null,
+    add: _addInTop && !_selecting ? _topAddButton(context) : null,
     under: [
       if (widget.embedded) ?_selectionRow(context),
       ..._pinned(context, _counts),
@@ -852,9 +853,42 @@ class _LibraryScreenState extends State<LibraryScreen>
             },
           ),
         _shareButton(context),
+        if (_addInTop) _topAddButton(context),
       ],
     );
   }
+
+  /// A list of quote cards has its add button in the top: each card ends in buttons, and one floating at the foot
+  /// lies on them (ADR-0128, ADR-0144). The list with no quote yet keeps it at the foot, where its words point.
+  bool get _addInTop =>
+      _mode == _Mode.quotes &&
+      (!_loaded ||
+          _quotes.isNotEmpty ||
+          _favourites ||
+          _tag != null ||
+          _boardFilter != null ||
+          _search.text.trim().isNotEmpty);
+
+  /// What the add button says: a quote, or the kind of work this shelf holds.
+  String _addLabel(BuildContext context) => _mode == _Mode.quotes
+      ? context.tr(
+          widget.section == LibrarySection.quotes
+              ? 'app.add.standalone_quote'
+              : 'app.work.add_a_quote',
+        )
+      : switch (widget.section) {
+          LibrarySection.books => context.tr('app.library.add_a_book'),
+          LibrarySection.catalogue => context.tr(
+            'app.library.add_a_film_show_or_game',
+          ),
+          _ => context.tr('identity.works.add.label'),
+        };
+
+  Widget _topAddButton(BuildContext context) => IconButton(
+    tooltip: _addLabel(context),
+    icon: const Icon(Ti.plus),
+    onPressed: _addQuote,
+  );
 
   /// Share the library: the one share screen, with every quote.
   Widget _shareButton(BuildContext context) => IconButton(
@@ -869,27 +903,13 @@ class _LibraryScreenState extends State<LibraryScreen>
       // header, which holds this screen's search; on its own, its bar with the search and the choices under it
       extendBodyBehindAppBar: true,
       floatingActionButtonLocation: FloatingButton.location,
-      floatingActionButton: _selecting
+      floatingActionButton: _selecting || _addInTop
           ? null
           : FloatingButton(
               heroTag: 'add-${widget.section.name}',
               onPressed: _mode == _Mode.quotes ? _addQuote : _addWork,
               icon: const Icon(Ti.plus),
-              tooltip: _mode == _Mode.quotes
-                  ? context.tr(
-                      widget.section == LibrarySection.quotes
-                          ? 'app.add.standalone_quote'
-                          : 'app.work.add_a_quote',
-                    )
-                  : switch (widget.section) {
-                      LibrarySection.books => context.tr(
-                        'app.library.add_a_book',
-                      ),
-                      LibrarySection.catalogue => context.tr(
-                        'app.library.add_a_film_show_or_game',
-                      ),
-                      _ => context.tr('identity.works.add.label'),
-                    },
+              tooltip: _addLabel(context),
             ),
       body: widget.embedded
           ? UnderTheBar(builder: _list)
@@ -981,6 +1001,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         EdgeFadeRow(
           // a chip keeps a thumb's height round itself, which is room enough for its shadow
           padding: const EdgeInsets.symmetric(horizontal: 12),
+          // wide enough to reach into the chip before the edge: where the next one starts just past it, the usual
+          // fade lay on the gap and a chip's round end, and nothing said there was more
+          fade: 2 * edgeFadeX,
           children: [
             FilterChip(
               label: Text(context.tr('stats.overview.favourites.label')),
@@ -1128,7 +1151,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: PageHead.of(context),
-        bottom: PageFoot.of(context, withButton: !_selecting),
+        bottom: PageFoot.of(context, withButton: !_selecting && !_addInTop),
       ),
       itemCount: rows.length,
       itemBuilder: (context, i) => switch (rows[i]) {
@@ -1165,7 +1188,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final empty = _mode == _Mode.quotes ? _quotes.isEmpty : _works.isEmpty;
     if (empty) {
       return EmptyState(
-        foot: PageFoot.of(context, withButton: !_selecting),
+        foot: PageFoot.of(context, withButton: !_selecting && !_addInTop),
         icon: searching
             ? Ti.searchOff
             : _mode == _Mode.quotes
@@ -1294,7 +1317,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return ListView.builder(
       padding: EdgeInsets.only(
         top: PageHead.of(context),
-        bottom: PageFoot.of(context, withButton: !_selecting),
+        bottom: PageFoot.of(context, withButton: !_selecting && !_addInTop),
       ),
       itemCount: _quotes.length + (more ? 1 : 0),
       itemBuilder: (context, i) {
