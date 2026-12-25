@@ -38,6 +38,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - A person's page names its own button: the line under the quotes says Show 7 quotes, as the button does.
 - The lines under a person's quotes line up: they start where the rest of the page does.
 - One edited quote is spoken of as one: Accept all says "1 you edited yourself is left alone".
+- The Downloads tab's total counts book files: it now agrees with the total on the Downloads screen.
+- A failed audiobook download says why: the book's page gives the reason above Try the download again.
+- One book is "1 book": a series or a library with a single book no longer reads "1 books".
+- No connection is not a missing word: when Wiktionary cannot be reached, the dictionary sheet says so.
+- Wikipedia and Fandom tabs need a server: they no longer show with none, or with one too old for the lookup.
+- A downloaded dictionary is used at once: a word open in the dictionary sheet is looked up again.
+- From a photo ignores a second press: while a photo is read, it no longer brings back the last photo's colours.
+- Two Bengali headings are right: Preferences no longer says "reading in progress", nor Statistics "no grouping" for books.
 
 ## [0.27.4] - 2026-12-25
 

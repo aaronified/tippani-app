@@ -70,7 +70,8 @@ class PrefsEntries extends StatelessWidget {
           ],
         ),
         PrefGroup(
-          title: context.tr('common.shelf.reading.book.label'),
+          // its own words: the shelf status reads "reading in progress" in Bengali
+          title: context.tr('app.prefs.group_reading'),
           children: [
             ListTile(
               leading: const Icon(Ti.typography),

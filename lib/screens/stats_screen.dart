@@ -211,7 +211,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                 s.favourites,
                               ),
                               big(
-                                context.tr('library.group.none.label'),
+                                context.tr('stats.overview.books.label'),
                                 s.books,
                               ),
                               big(

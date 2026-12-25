@@ -170,11 +170,13 @@ Widget downloadProgressBar(DownloadItem d) => LinearProgressIndicator(
 
 /// What the reader can do about a download that stopped or waits, beside the words that say so: try a failed one
 /// again, and open the setting the words name (the Wi-Fi switch, the storage limit). Empty when there is nothing to do.
+/// [retry] is false where the screen has its own button to try again.
 List<Widget> downloadRemedies(
   BuildContext context,
   ListenKit kit,
-  DownloadItem d,
-) {
+  DownloadItem d, {
+  bool retry = true,
+}) {
   final problem = d.problem;
   if (d.isDone || problem == null) return const [];
   // no side padding, so the words start on the same edge as the line that says what is wrong
@@ -183,7 +185,7 @@ List<Widget> downloadRemedies(
     alignment: AlignmentDirectional.centerStart,
   );
   return [
-    if (!d.isWaitingForWifi)
+    if (retry && !d.isWaitingForWifi)
       TextButton(
         style: style,
         onPressed: () => kit.player.download(d.itemId),

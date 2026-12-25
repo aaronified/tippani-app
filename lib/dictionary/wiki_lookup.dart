@@ -4,6 +4,7 @@
 library;
 
 import '../api/api_client.dart';
+import '../api/capabilities.dart';
 
 class WikiPage {
   const WikiPage({
@@ -43,9 +44,22 @@ class WikiResult {
 }
 
 class WikiLookup {
-  const WikiLookup(this.api);
+  const WikiLookup(this.api, {this.offered});
 
   final ApiClient? Function() api;
+
+  /// Whether the server offers the lookup; not given, it is taken to.
+  final bool Function()? offered;
+
+  bool get isOffered => offered?.call() ?? true;
+
+  /// The server's name for the lookup in its `features`.
+  static const feature = 'wiki-lookup';
+
+  /// Whether a server offers the lookup: never with no server paired. One not asked yet, or not answering, is not taken
+  /// to lack it.
+  static bool serverOffers({required bool paired, Capabilities? server}) =>
+      paired && (server == null || server.has(feature));
 
   /// The app's one lookup, set by the harness.
   static WikiLookup? instance;

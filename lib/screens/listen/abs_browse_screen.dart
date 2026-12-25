@@ -511,9 +511,7 @@ class _SeriesListState extends State<_SeriesList>
                         : widget.client.coverUri(s.books.first.id, width: 160),
                   ),
                   title: Text(s.name),
-                  subtitle: Text(
-                    context.tr('app.listen.books_count', {'n': s.books.length}),
-                  ),
+                  subtitle: Text(countWords('book', s.books.length)),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => _SeriesBooks(

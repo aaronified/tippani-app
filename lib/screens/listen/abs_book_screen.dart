@@ -389,7 +389,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
     final player = widget.kit.player;
     final d = player.downloadOf(b.id);
     if (d == null || (d.stage == DownloadStage.failed && !d.isWaitingForWifi)) {
-      return OutlinedButton.icon(
+      final fetch = OutlinedButton.icon(
         onPressed: () => player.download(b.id),
         icon: const Icon(Ti.download),
         label: Text(
@@ -397,6 +397,20 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
               ? context.tr('app.listen.download')
               : context.tr('app.listen.download_again'),
         ),
+      );
+      if (d?.problem == null) return fetch;
+      // why it failed, in the words the lists use, over the button that tries again
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            downloadStatusText(context, d!),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          const SizedBox(height: 8),
+          fetch,
+          ...downloadRemedies(context, widget.kit, d, retry: false),
+        ],
       );
     }
     final status = Text(

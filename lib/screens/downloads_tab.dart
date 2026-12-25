@@ -66,7 +66,10 @@ class _DownloadsTabState extends State<DownloadsTab> {
       listenable: Listenable.merge([kit.player, ?models]),
       builder: (context, _) {
         final books = kit.player.downloads;
-        final total = books.fold<int>(0, (a, d) => a + d.bytesDone);
+        // book files count too, as on the Downloads screen
+        final total =
+            books.fold<int>(0, (a, d) => a + d.bytesDone) +
+            files.fold<int>(0, (a, f) => a + f.bytes);
         final state = models?.state;
         final hasModel =
             models != null &&
@@ -96,9 +99,11 @@ class _DownloadsTabState extends State<DownloadsTab> {
                       ),
                     ),
                     children: [
+                      // a total that counts book files stands over both groups; of audiobooks alone, under their name
+                      if (files.isNotEmpty) DownloadsTotal(bytes: total),
                       if (books.isNotEmpty) ...[
                         RowGroupHeading(context.tr('app.downloads.group_abs')),
-                        DownloadsTotal(bytes: total),
+                        if (files.isEmpty) DownloadsTotal(bytes: total),
                         for (final d in books)
                           DownloadTile(
                             kit: kit,

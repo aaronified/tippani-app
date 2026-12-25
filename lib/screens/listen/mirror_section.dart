@@ -150,11 +150,7 @@ class _MirrorSectionState extends State<MirrorSection> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.name),
-                subtitle: Text(
-                  context.tr('app.listen.books_count', {
-                    'n': _counts[l.id] ?? 0,
-                  }),
-                ),
+                subtitle: Text(countWords('book', _counts[l.id] ?? 0)),
                 value: m.chosen.contains(l.id),
                 onChanged: m.running
                     ? null
