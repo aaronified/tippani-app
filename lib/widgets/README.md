@@ -4,6 +4,8 @@ Widgets shared by more than one screen. This README lists only the file added wi
 
 - `address_fields.dart`: `AddressFields` and its `AddressFieldsController`, the arr-style address questions (Host, Port, Use HTTPS, and under Advanced the URL base) with the line that says a whole address can be pasted. Used by the Tippani connect screen, the Audiobookshelf screen and the Grimmory screen. Pasting a whole address into Host fills the other fields.
 - `problem_note.dart`: `ProblemNote`, how a screen says something could not be done or read: a plain sentence in the danger colour, the server's own words behind Details, and Try again. `ProblemState` is the same for a whole page, in the empty state's layout with the plain cause (`causeWords`) under it (ADR-0138). `serverWordsOf` takes those words from an `ApiException` or a `ServerException`.
+- `account_line.dart`: `AccountLine`, who is signed in and where on a connected server's page: on one line while it fits, else the account and the server on a line each, breaking after punctuation (ADR-0145).
+- `group_card.dart`: `GroupCard`, one group of a page's controls on a card of its own: the Audiobookshelf and Grimmory pages (ADR-0145).
 - `check_item.dart`: `CheckItem`, one line of a popup menu that picks a value: a tick and a rounded tint on the chosen one. Give its menu no `initialValue`.
 - `colour_swatch.dart`: `ColourSwatch`, a colour to choose: a round dot, with a ring and a tick when chosen. Used by the board form, the staged quote and a tag's colour and style.
 - `tag_mark.dart`: `TagMark`, a tag's colour in the shape of its style (sticker, banner, flyout, tape, reel), a plain dot with no style. A screen reader hears the style's name.

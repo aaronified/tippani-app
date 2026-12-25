@@ -181,6 +181,11 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
       if (failed > 0)
         context.tr('app.metadata_tools.n_unreachable', {'n': failed}),
     ].join(', ');
+    // listed under the changes with why, so the count of what could not be reached names its works
+    final unchecked = [
+      for (final i in items)
+        if (!i.checked && i.status != 'unpinned') i,
+    ];
     if (withChanges.isEmpty) {
       _say(
         context,
@@ -196,7 +201,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
       MaterialPageRoute(
         builder: (_) => ReverifyReviewScreen(
           service: widget.service,
-          items: withChanges,
+          items: [...withChanges, ...unchecked],
           note: summary,
         ),
       ),
@@ -733,7 +738,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(
             context,
-            EdgeInsets.only(bottom: PageFoot.of(context, withButton: true)),
+            EdgeInsets.only(bottom: PageFoot.of(context)),
           ),
           children: [
             if (widget.note.isNotEmpty)
@@ -749,6 +754,18 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
+              if (!i.checked)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                  child: Text(
+                    context.tr('app.metadata_tools.not_checked_x', {
+                      'x': i.error.isEmpty
+                          ? context.tr('app.work.sources_unreachable')
+                          : i.error,
+                    }),
+                    style: TextStyle(color: scheme.error),
+                  ),
+                ),
               for (final d in i.diffs)
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -810,20 +827,32 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingButton.worded(
-        heroTag: 'apply-checks',
-        onPressed: _count == 0 || _saving ? null : _apply,
-        icon: _saving
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : const Icon(Ti.check),
-        words: Text(
-          _count == 0
-              ? context.tr('app.metadata_tools.nothing_ticked')
-              : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+      // Apply has a bar of its own at the foot, so it never lies over a value the web offers
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              FloatingButton.worded(
+                heroTag: 'apply-checks',
+                onPressed: _count == 0 || _saving ? null : _apply,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Icon(Ti.check),
+                words: Text(
+                  _count == 0
+                      ? context.tr('app.metadata_tools.nothing_ticked')
+                      : context.tr('app.metadata_tools.apply_n', {'n': _count}),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
