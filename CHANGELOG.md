@@ -9,6 +9,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Games and studios stay in Statistics: Breakdown lists each on its own, as a server from 3.22 no longer counts them among films and directors.
+- A failed book download names the right server: it asks for the same version as the greyed rows in Settings.
+- Downloads says names whole: a title and its author are no longer cut short.
+- A cover's source is whole at large text: the name under each picture in Find a cover takes a second line.
+- The app log is easier to read: each day is written once, with the time on each line. Copy and Share keep the full date.
+- The server log's error is in your language: when the server cannot give its log, Bengali says so in Bengali.
 - A change the server would not take is told: Home says which change made offline was refused and why, until you press Done.
 - Long titles in Continue listening are whole: they are no longer cut in the middle of a word.
 - A work the web could not be asked about says why: What the web says lists it under the changes, with the reason.

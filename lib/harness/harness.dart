@@ -512,6 +512,7 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/book_files',
       ),
       workOf: library == null ? null : (id) => library.work(id),
+      capabilities: () => controller.check?.capabilities,
     );
     final bookmarkPipeline = BookmarkPipeline(
       player: player,

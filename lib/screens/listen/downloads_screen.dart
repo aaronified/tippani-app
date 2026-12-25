@@ -234,20 +234,13 @@ class DownloadTile extends StatelessWidget {
             null => null,
           },
         ),
-        title: LibraryText(
-          item.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        // the title and the credit are said whole: the reader picks what to play by them (ADR-0148)
+        title: LibraryText(item.title),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (downloadCredit(item).isNotEmpty)
-              LibraryText(
-                downloadCredit(item),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              LibraryText(downloadCredit(item)),
             Text(
               style: failed
                   ? TextStyle(color: Theme.of(context).colorScheme.error)

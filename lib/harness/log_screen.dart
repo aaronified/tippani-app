@@ -11,12 +11,38 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../screens/prefs_widgets.dart' show prefInset;
+import '../text/human_date.dart';
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
 
 Future<void> shareThroughSheet(String text, String subject) async {
   await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+}
+
+final _stamped = RegExp(r'^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2}) ');
+
+/// The log as the screen reads it: each day said once, in [day]'s style, above its lines, and each line with its
+/// clock time, as the server's log is (ADR-0139). Copy and Share keep the full stamps.
+TextSpan _asRead(String text, TextStyle? day) {
+  final spans = <TextSpan>[];
+  final lines = StringBuffer();
+  String? on;
+  for (final line in text.trimRight().split('\n')) {
+    final m = _stamped.firstMatch(line);
+    if (m != null && m[1] != on) {
+      if (on != null) lines.write('\n');
+      if (lines.isNotEmpty) spans.add(TextSpan(text: lines.toString()));
+      lines.clear();
+      on = m[1];
+      spans.add(
+        TextSpan(text: '${humanDay(DateTime.parse(on!))}\n', style: day),
+      );
+    }
+    lines.writeln(m == null ? line : '${m[2]} ${line.substring(m.end)}');
+  }
+  spans.add(TextSpan(text: lines.toString().trimRight()));
+  return TextSpan(children: spans);
 }
 
 /// The app's log, readable on the phone. A reader who has a problem can look at what the app did, copy it,
@@ -118,8 +144,8 @@ class _LogScreenState extends State<LogScreen> {
                         horizontal: prefInset,
                         vertical: 12,
                       ),
-                      child: SelectableText(
-                        text,
+                      child: SelectableText.rich(
+                        _asRead(text, Theme.of(context).textTheme.labelLarge),
                         style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,

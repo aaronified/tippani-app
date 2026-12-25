@@ -12,7 +12,6 @@ import '../../theme/tabler.dart';
 import '../../widgets/row_card.dart';
 import '../admin_widgets.dart' show confirmDialog;
 import 'listen_format.dart';
-import '../../api/server_standing.dart';
 
 typedef InFlightBookFile = (int workId, String format, BookFileState state);
 
@@ -111,7 +110,8 @@ List<Widget> bookFileRows(
             st.stage == BookFileStage.failed
                 ? (st.error == null || st.error!.isEmpty
                       ? context.tr('app.work.dl_no_ticket', {
-                          'version': ServerFeature.grimmoryFiles.since,
+                          // a download is only listed where there is a store of them
+                          'version': store!.versionNeeded,
                         })
                       : context.tr('app.work.dl_failed_why', {
                           'why': st.error!,
@@ -143,11 +143,8 @@ List<Widget> bookFileRows(
                     ),
             ),
           ),
-          title: Text(
-            e.work?.title ?? '#${e.workId}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          // said whole: the reader picks what to open by it (ADR-0148)
+          title: Text(e.work?.title ?? '#${e.workId}'),
           // the author on its own line, as an audiobook's credit is, then what the file is
           subtitle: Text(
             [

@@ -1037,10 +1037,15 @@ class FakeServer {
   /// answers, and answers an error.
   int? refuseReadsWith;
 
+  /// The route asked for: what follows the last `api` segment. The reader's own address comes before it and may have
+  /// "api" in it (`/apps/api-gateway`).
+  static String _route(Uri url) =>
+      url.path.replaceFirst(RegExp(r'^.*/api(?=/|$)'), '');
+
   Future<http.Response> handle(http.Request r) async {
     requests.add(r);
     if (unreachable) throw const SocketException('the network went away');
-    final path = r.url.path.replaceFirst(RegExp(r'^.*?/api'), '');
+    final path = _route(r.url);
     // slow, silent or refusing, whatever answers: before a test's own routes, so they are slow too
     if (_authed(r) && path != '/capabilities' && path != '/auth/me') {
       if (r.method != 'GET') await writesWait;
@@ -1971,9 +1976,7 @@ class FakeServer {
     final answer = await handle(r);
     served.add((
       method: r.method,
-      path:
-          r.url.path.replaceFirst(RegExp(r'^.*?/api'), '') +
-          (r.url.hasQuery ? '?${r.url.query}' : ''),
+      path: _route(r.url) + (r.url.hasQuery ? '?${r.url.query}' : ''),
       bytes: answer.bodyBytes.length,
     ));
     return answer;
@@ -1983,7 +1986,6 @@ class FakeServer {
       (base, token) => ApiClient(base: base, token: token, client: client);
 
   List<String> get paths => [
-    for (final r in requests)
-      '${r.method} ${r.url.path.replaceFirst(RegExp(r'^.*?/api'), '')}',
+    for (final r in requests) '${r.method} ${_route(r.url)}',
   ];
 }

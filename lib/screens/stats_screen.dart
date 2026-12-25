@@ -1221,18 +1221,29 @@ class _Timeline extends StatelessWidget {
 // ---- breakdown -------------------------------------------------------------------------------------------
 
 final _kinds = <(String, bool, bool)>[
-  // key (its label is stats.breakdown.<key>.label), spans several works, a work (cover) rather than a person
+  // key (its label is _kindLabel(key)), spans several works, a work (cover) rather than a person
   ('authors', true, false),
   ('books', false, true),
   ('series', true, false),
   ('films', false, true),
   ('shows', false, true),
+  // games and their studios, which a server from 3.22 on no longer counts among films and directors
+  ('games', false, true),
   ('directors', true, false),
+  ('studios', true, false),
   ('actors', true, false),
   ('characters', true, false),
   ('speakers', true, false),
   ('people', true, false),
 ];
+
+/// The words for a kind. The server's files have none under `stats.breakdown` for games and studios, so theirs are
+/// the ones the rest of the app says.
+String _kindLabel(String kind) => switch (kind) {
+  'games' => 'movies.filters.media.game.label',
+  'studios' => 'metadata.people.kind.studio.label',
+  _ => 'stats.breakdown.$kind.label',
+};
 
 class _BreakdownCard extends StatefulWidget {
   const _BreakdownCard({required this.breakdown, this.onOpen});
@@ -1266,9 +1277,7 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       trailing: Text(
         context.tr('app.stats.count_to_lower_case', {
           'count': b.count,
-          'to_lower_case': context
-              .tr('stats.breakdown.${current.$1}.label')
-              .toLowerCase(),
+          'to_lower_case': context.tr(_kindLabel(current.$1)).toLowerCase(),
         }),
         style: theme.textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -1286,9 +1295,7 @@ class _BreakdownCardState extends State<_BreakdownCard> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(
-                          context.tr('stats.breakdown.${k.$1}.label'),
-                        ),
+                        label: Text(context.tr(_kindLabel(k.$1))),
                         selected: k == current,
                         onSelected: (_) => setState(() => _kind = k.$1),
                       ),

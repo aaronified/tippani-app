@@ -1223,6 +1223,7 @@ app.server_files.that_file_is_too_big_for = That file is over 300 MB, too big fo
 
 # --- server_log ---
 app.server_log.could_not_reach_the_server = Could not reach the server.
+app.server_log.could_not_give = The server could not give its log ({why}).
 app.server_log.load_older_lines = Load older lines
 app.server_log.refresh = Refresh
 app.server_log.search_the_log = Search the log

@@ -2232,6 +2232,7 @@ const Map<String, String> englishTokens = {
   'app.server_files.save_the_backup': 'Save the backup',
   'app.server_files.that_file_is_too_big_for': 'That file is over 300 MB, too big for the app. Use the server\'s web page instead.',
   'app.server_log.admins_only': 'Only an admin can read the server\'s log. This phone is paired as someone who is not one.',
+  'app.server_log.could_not_give': 'The server could not give its log ({why}).',
   'app.server_log.could_not_reach_the_server': 'Could not reach the server.',
   'app.server_log.load_older_lines': 'Load older lines',
   'app.server_log.refresh': 'Refresh',
