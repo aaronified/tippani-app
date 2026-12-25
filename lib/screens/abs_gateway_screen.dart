@@ -10,7 +10,10 @@ import '../l10n/l10n.dart';
 import '../listen/abs/abs_account.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
+import '../widgets/account_line.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/group_card.dart';
+import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
@@ -333,7 +336,11 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
                 retryLabel: context.tr('app.abs_gateway.try_again'),
               )
             : ListView(
-                padding: PageHead.under(context, const EdgeInsets.all(16)),
+                padding: PageHead.under(
+                  context,
+                  // the last card ends clear of the gesture bar
+                  EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
+                ),
                 children: [
                   if (!_gateway) ..._tooOld(context) else ..._body(context),
                 ],
@@ -412,99 +419,94 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         ? context.tr('app.abs_gateway.never_synced')
         : context.tr('app.abs_gateway.last_sync', {
             'when': _when(s.lastRunAt),
-            'linked': s.linked,
-            'missing': s.missing,
+            'linked': countText(s.linked),
+            'missing': countText(s.missing),
           });
     final failed = s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok';
     return [
-      SurfaceCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      GroupCard(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                context.tr('app.abs_gateway.connected'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AccountLine(
+            together: context.tr('app.abs_gateway.account_on', {
+              'user': s.username,
+              'host': _host(s.address),
+            }),
+            account: s.username,
+            server: _host(s.address),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(last),
+          if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
+          if (failed && s.lastMessage.isNotEmpty)
+            Text(
+              context.tr('app.abs_gateway.last_failed', {'why': s.lastMessage}),
+              style: TextStyle(color: scheme.error),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    context.tr('app.abs_gateway.connected'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
+              FilledButton(
+                onPressed: _syncNow,
+                child: Text(context.tr('app.abs_gateway.sync_now')),
               ),
-              const SizedBox(height: 8),
-              Text(
-                context.tr('app.abs_gateway.account_on', {
-                  'user': s.username,
-                  'host': _host(s.address),
-                }),
-                style: theme.textTheme.titleMedium,
+              OutlinedButton(
+                onPressed: _disconnect,
+                child: Text(context.tr('app.abs_gateway.disconnect')),
               ),
-              const SizedBox(height: 4),
-              Text(last),
-              if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
-              if (failed && s.lastMessage.isNotEmpty)
-                Text(
-                  context.tr('app.abs_gateway.last_failed', {
-                    'why': s.lastMessage,
-                  }),
-                  style: TextStyle(color: scheme.error),
-                ),
             ],
           ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      Text(
-        context.tr('app.abs_gateway.libraries'),
-        style: theme.textTheme.titleSmall,
-      ),
-      if (_libraries.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(context.tr('app.abs_gateway.no_libraries')),
-        ),
-      for (final l in _libraries)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(l.name),
-          value: _chosen.contains(l.id),
-          onChanged: (v) => _toggle(l, v ?? false),
-        ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          FilledButton(
-            onPressed: _syncNow,
-            child: Text(context.tr('app.abs_gateway.sync_now')),
-          ),
-          OutlinedButton(
-            onPressed: _disconnect,
-            child: Text(context.tr('app.abs_gateway.disconnect')),
-          ),
+          const SizedBox(height: 8),
+          Text(context.tr('app.abs_gateway.disconnect_note')),
+          if (_message != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _message!,
+              style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
+            ),
+          ],
         ],
       ),
-      const SizedBox(height: 8),
-      Text(context.tr('app.abs_gateway.disconnect_note')),
-      if (_message != null) ...[
-        const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
-      ],
+      const SizedBox(height: GroupCard.gap),
+      GroupCard(
+        children: [
+          Text(
+            context.tr('app.abs_gateway.libraries'),
+            style: theme.textTheme.titleSmall,
+          ),
+          if (_libraries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(context.tr('app.abs_gateway.no_libraries')),
+            ),
+          for (final l in _libraries)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(l.name),
+              value: _chosen.contains(l.id),
+              onChanged: (v) => _toggle(l, v ?? false),
+            ),
+        ],
+      ),
     ];
   }
 }

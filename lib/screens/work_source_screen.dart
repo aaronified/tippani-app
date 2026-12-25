@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../library/models.dart';
+import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../tools/cover_search.dart' show coverSourceName;
 import '../tools/work_edit_service.dart';
+import '../widgets/large_text.dart';
 import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/row_card.dart';
 import 'library_widgets.dart' show EmptyState;
 
 /// Lists what the server's catalogues say a work might be, and links the one the reader picks. Pops true once the
@@ -141,17 +144,29 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
     }
   }
 
-  Widget _thumb(SourceCandidate c) => SizedBox(
-    width: 40,
-    height: 60,
-    child: c.cover.isEmpty
-        ? const SizedBox.shrink()
-        : Image.network(
-            c.cover,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          ),
-  );
+  /// The result's cover, or in its place a mark of what kind of work it is, so every row has one.
+  Widget _thumb(SourceCandidate c) {
+    final placeholder = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Center(
+        child: Icon(_isBook ? Ti.book2 : Ti.movie, size: IconSizes.dense),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: 40,
+        height: 60,
+        child: c.cover.isEmpty
+            ? placeholder
+            : Image.network(
+                c.cover,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder,
+              ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -204,17 +219,23 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
               ),
             if (found != null)
               for (final c in found)
-                ListTile(
-                  leading: _thumb(c),
-                  title: Text(c.title),
-                  subtitle: Text(
-                    [
-                      if (c.summary.isNotEmpty) c.summary,
-                      coverSourceName(c.source),
-                    ].join(' · '),
+                RowCard(
+                  child: ListTile(
+                    leading: _thumb(c),
+                    title: Text(c.title),
+                    subtitle: Text(
+                      [
+                        if (c.summary.isNotEmpty) c.summary,
+                        coverSourceName(c.source),
+                      ].join(' · '),
+                    ),
+                    // the row is a choice to press; at large text its words need the room
+                    trailing: isLargeText(context)
+                        ? null
+                        : const Icon(Ti.chevronRight),
+                    enabled: !_linking,
+                    onTap: () => _pick(c),
                   ),
-                  enabled: !_linking,
-                  onTap: () => _pick(c),
                 ),
           ],
         ),

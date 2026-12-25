@@ -10,6 +10,7 @@ import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../theme/success.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 
@@ -266,6 +267,9 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   Widget _card(BuildContext context, SpeechModelInfo m) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // ready and failed are told apart as the Jobs screen does it: the app's green, and the danger red itself. The
+    // theme's own containers are one pink under a red accent.
+    final done = successScheme(context);
     final (pillKey, pillBg, pillFg) = switch (m.state) {
       ServerModelState.absent => (
         'app.speech_admin.pill_absent',
@@ -279,13 +283,13 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       ),
       ServerModelState.ready => (
         'app.speech_admin.pill_ready',
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
+        done.primaryContainer,
+        done.onPrimaryContainer,
       ),
       ServerModelState.failed => (
         'app.speech_admin.pill_failed',
-        scheme.errorContainer,
-        scheme.onErrorContainer,
+        scheme.error,
+        scheme.onError,
       ),
     };
     final note = _note(context, m);
