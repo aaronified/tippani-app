@@ -176,3 +176,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0143](ADR-0143-A-Short-Page-Shows-A-Book-Its-Controls-Are-One-Row.md): A short page shows a book: the controls over its shelf are one row
 - [ADR-0144](ADR-0144-A-List-Of-Quote-Cards-Adds-From-Its-Top.md): A list of quote cards adds from its top
 - [ADR-0145](ADR-0145-A-Connected-Servers-Page-Is-A-Card-A-Group-Apply-Has-A-Bar-And-A-Result-Reads-As-A-Choice.md): A connected server's page is a card a group, Apply has a bar of its own, and a result reads as a choice
+- [ADR-0146](ADR-0146-A-Refused-Offline-Change-Is-Listed-On-Home-And-A-Continue-Listening-Title-Is-Said-Whole.md): A change the server turns down is listed on Home, and a Continue listening title is said whole

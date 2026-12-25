@@ -116,6 +116,7 @@ class PairedTagService implements TagService {
       'PUT',
       '/tags/${tag.id}',
       body,
+      name: tag.name,
       local: () => w.patchKept('/tags', (j) {
         final m = Map<String, Object?>.from(asMap(j));
         m['tags'] = [
@@ -147,6 +148,7 @@ class PairedTagService implements TagService {
       'DELETE',
       '/tags/${tag.id}',
       null,
+      name: tag.name,
       local: () => w.patchKept('/tags', (j) {
         final m = Map<String, Object?>.from(asMap(j));
         m['tags'] = [

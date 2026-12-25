@@ -7,26 +7,70 @@ import '../harness/app_log.dart';
 import '../settings/settings_store.dart';
 import 'api_client.dart';
 
+/// A change made with no server that the server then would not take: what was asked, and the server's reason.
+class RefusedWrite {
+  const RefusedWrite({
+    required this.method,
+    required this.path,
+    this.name = '',
+    this.to = '',
+    this.reason = '',
+    this.status,
+  });
+
+  factory RefusedWrite.fromJson(Map<String, Object?> j) => RefusedWrite(
+    method: '${j['method'] ?? ''}',
+    path: '${j['path'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    to: '${j['to'] ?? ''}',
+    reason: '${j['reason'] ?? ''}',
+    status: (j['status'] as num?)?.toInt(),
+  );
+
+  final String method, path;
+
+  /// What the change was to (a tag's name before it, a binned item's words); empty where it was not known.
+  final String name;
+
+  /// The new name a change asked for, where it asked for one.
+  final String to;
+
+  /// The server's own words, empty where it gave none.
+  final String reason;
+  final int? status;
+
+  Map<String, Object?> toJson() => {
+    'method': method,
+    'path': path,
+    'name': name,
+    'to': to,
+    'reason': reason,
+    'status': status,
+  };
+}
+
 /// Small server writes that wait for the server when there is none (ADR-0022): a tag's name, colour or style, a
 /// tag deleted, a context rule, an item restored from the bin. They are kept in the phone's own storage and
 /// sent in the order they were made the next time the server answers, each one shown at once on the kept copy
 /// of the screen it changes. What cannot be undone or has to be answered (merging tags, emptying the bin, a
 /// password) is not queued, and says it needs the server.
 ///
-/// A change the server refuses (a name that exists, an item already gone) is dropped and listed in [problems];
-/// one it could not be asked about stays and is tried again. The queue goes when the pairing does, so a change
-/// is never sent to another account.
+/// A change the server refuses (a name that exists, an item already gone) is dropped and listed in [problems],
+/// which Home shows until the reader clears it (ADR-0146); one it could not be asked about stays and is tried
+/// again. The queue and the list go when the pairing does, so neither reaches another account.
 class OfflineWrites {
   OfflineWrites(this._controller, this._store, {this._log}) {
     pending.value = _load().length;
+    problems.value = _loadRefused();
     _controller.offline.whenCleared.add(() async {
       await _store.remove(_key);
       pending.value = 0;
-      problems.value = const [];
+      await dismiss();
     });
   }
 
   static const _key = 'outbox.writes';
+  static const _refusedKey = 'outbox.writes.refused';
 
   final AppController _controller;
   final SettingsStore _store;
@@ -35,9 +79,9 @@ class OfflineWrites {
   /// How many changes wait.
   final pending = ValueNotifier<int>(0);
 
-  /// What the server refused and the phone dropped, in plain words, oldest first (each is also written to the app
-  /// log). It is kept for the run of the app.
-  final problems = ValueNotifier<List<String>>(const []);
+  /// What the server refused and the phone dropped, oldest first (each is also written to the app log). It is kept
+  /// on the phone until [dismiss].
+  final problems = ValueNotifier<List<RefusedWrite>>(const []);
 
   bool _flushing = false;
 
@@ -61,6 +105,25 @@ class OfflineWrites {
       await _store.write(_key, jsonEncode(ops));
     }
     pending.value = ops.length;
+  }
+
+  List<RefusedWrite> _loadRefused() {
+    final raw = _store.read(_refusedKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List)
+          RefusedWrite.fromJson(Map<String, Object?>.from(e as Map)),
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// The reader has read what was not taken: it is cleared.
+  Future<void> dismiss() async {
+    problems.value = const [];
+    await _store.remove(_refusedKey);
   }
 
   static bool _waits(ApiException e) =>
@@ -92,12 +155,14 @@ class OfflineWrites {
 
   /// Makes [method] [path] with [body]: at once when the server answers, otherwise kept, with [local] applied to
   /// the screens' kept copy so the change shows. [sent] is true when it went (with the server's [answer]) and false
-  /// when it waits. A refusal, or an error that is not a wait, is thrown as the [ApiException] it is.
+  /// when it waits. A refusal, or an error that is not a wait, is thrown as the [ApiException] it is. [name] is what
+  /// the change is to, as the reader knows it, to say which one a later refusal was about.
   Future<({bool sent, Object? answer})> write(
     String method,
     String path,
     Map<String, Object?>? body, {
     required Future<void> Function() local,
+    String name = '',
   }) async {
     // nothing is kept for a phone that is not paired: the queue would be sent to whichever account pairs next
     if (!_controller.paired) {
@@ -120,7 +185,13 @@ class OfflineWrites {
         if (!_waits(e)) rethrow;
       }
     }
-    final ops = _load()..add({'method': method, 'path': path, 'body': ?body});
+    final ops = _load()
+      ..add({
+        'method': method,
+        'path': path,
+        'body': ?body,
+        if (name.isNotEmpty) 'name': name,
+      });
     await _save(ops);
     await local();
     return (sent: false, answer: null);
@@ -136,7 +207,7 @@ class OfflineWrites {
     if (_flushing || !_controller.paired) return _load().length;
     _flushing = true;
     try {
-      final refused = <String>[];
+      final refused = <RefusedWrite>[];
       while (true) {
         final ops = _load();
         if (ops.isEmpty) break;
@@ -145,10 +216,16 @@ class OfflineWrites {
           await _send(op);
         } on ApiException catch (e) {
           if (_waits(e) || e.failure == ApiFailure.unauthorised) break;
+          final body = op['body'];
           refused.add(
-            e.detail.isEmpty
-                ? '${op['method']} ${op['path']} was refused (${e.status ?? '?'})'
-                : e.detail,
+            RefusedWrite(
+              method: '${op['method']}',
+              path: '${op['path']}',
+              name: '${op['name'] ?? ''}',
+              to: body is Map ? '${body['name'] ?? ''}' : '',
+              reason: e.detail,
+              status: e.status,
+            ),
           );
         }
         // read again: a change made while this one was out is kept
@@ -158,10 +235,25 @@ class OfflineWrites {
         }
         await _save(now);
       }
-      for (final p in refused) {
-        _log?.warn('a change made offline was refused and dropped: $p');
+      for (final r in refused) {
+        final said = r.reason.isEmpty
+            ? '${r.method} ${r.path} was refused (${r.status ?? '?'})'
+            : r.reason;
+        _log?.warn('a change made offline was refused and dropped: $said');
       }
-      if (refused.isNotEmpty) problems.value = [...problems.value, ...refused];
+      // a share the server would not note costs the reader nothing they asked for (tellSharedThrough), so it is
+      // only logged; and a pairing that ended on the way takes the list with it
+      final told = [
+        for (final r in refused)
+          if (r.path != '/review/seen') r,
+      ];
+      if (told.isNotEmpty && _controller.paired) {
+        problems.value = [...problems.value, ...told];
+        await _store.write(
+          _refusedKey,
+          jsonEncode([for (final r in problems.value) r.toJson()]),
+        );
+      }
       return _load().length;
     } finally {
       _flushing = false;

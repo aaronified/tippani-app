@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A change the server would not take is told: Home says which change made offline was refused and why, until you press Done.
+- Long titles in Continue listening are whole: they are no longer cut in the middle of a word.
 - A work the web could not be asked about says why: What the web says lists it under the changes, with the reason.
 - Apply no longer covers what the web says: it has its own place at the foot of the screen.
 - Which one is it? shows choices: each result is a card, with a mark where there is no cover.

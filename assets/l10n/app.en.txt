@@ -1175,6 +1175,27 @@ app.read_aloud_settings.this_phone_has_no_voice_for = This phone has no voice fo
 app.read_aloud_settings.try_this_voice = Try this voice
 app.read_aloud_settings.voice = Voice
 
+# --- refused ---
+app.refused.title.one = A change you made offline was not taken
+app.refused.title.other = {n} changes you made offline were not taken
+app.refused.message.one = A change you made offline was not taken. Home says which, and why.
+app.refused.message.other = {n} changes you made offline were not taken. Home says which, and why.
+app.refused.tag_renamed = Renaming the tag “{name}” to “{to}”
+app.refused.tag_changed = A new colour or style for the tag “{name}”
+app.refused.tag = A change to the tag “{name}”
+app.refused.tag_deleted = Deleting the tag “{name}”
+app.refused.tag_delete_unnamed = Deleting a tag
+app.refused.restore = Restoring “{name}” from the bin
+app.refused.restore_unnamed = Restoring something from the bin
+app.refused.context_all = A new setting for the context around a quote
+app.refused.context_work = A new context setting for “{name}”
+app.refused.context_unnamed = A new context setting for one title
+app.refused.rating = Your rating of “{name}”
+app.refused.rating_unnamed = A rating you gave
+app.refused.other = Another change
+app.refused.why = The server said: {reason}
+app.refused.no_reason = The server gave no reason.
+
 # --- search ---
 app.search.filter = Filter
 app.search.n_titles = {n} titles

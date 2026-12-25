@@ -32,6 +32,7 @@ import 'screens/source_files_screen.dart';
 import 'sources/sources_service.dart' show SourcesScope;
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/refused_changes.dart';
 import 'screens/server_link.dart';
 import 'screens/home_screen.dart';
 import 'screens/checks_screen.dart';
@@ -276,7 +277,11 @@ class _TippaniAppState extends State<TippaniApp> {
                 ),
               ),
             ),
-            home: Shell(controller: controller, harness: harness),
+            home: RefusedChangesToast(
+              writes: harness.writes,
+              messenger: _messenger,
+              child: Shell(controller: controller, harness: harness),
+            ),
           );
         },
       ),
@@ -489,6 +494,7 @@ class _ShellState extends State<Shell> {
                 onOpenImports: () => _openImports(context),
                 onAdd: () => _add(context, library),
                 listen: widget.harness.listen,
+                writes: widget.harness.writes,
               ),
             ),
           ),
