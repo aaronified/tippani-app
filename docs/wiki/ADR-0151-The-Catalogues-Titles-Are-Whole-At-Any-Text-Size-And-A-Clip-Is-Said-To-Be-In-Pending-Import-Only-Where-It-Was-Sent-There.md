@@ -15,7 +15,8 @@
    [ADR-0113](ADR-0113-A-Bookmark-Is-Added-To-The-Annotations-On-The-Phone-And-Tuned-Again-From-Its-Quote.md) item 6). Where the
    library cannot be read, nothing is said of the quote.
 3. **A new bookmark's default note is the date as the app writes dates**, "28 November 2026, 14:05". A press from the notification or
-   a widget, which the Dart app does not see first, writes the same shape with the month in English.
+   a widget, which the Dart app does not see first, writes the same shape with the month in English. (The month there was changed to
+   the app's language by [ADR-0152](ADR-0152-The-Native-Side-Is-Handed-The-Month-Names-And-The-Portions-Listen-Gives-A-Lines-End-Its-Room.md).)
 
 ## Why not
 

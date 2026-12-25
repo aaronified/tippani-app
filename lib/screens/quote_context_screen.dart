@@ -351,6 +351,12 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
         ? null
         : ActionChip(
             visualDensity: VisualDensity.compact,
+            // wrapped words make a pill's ends so round that the outline crosses them: the cards' corner instead
+            shape: under
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  )
+                : null,
             avatar: Icon(
               Ti.bookmark,
               size: IconSizes.inline,
@@ -360,11 +366,21 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
               constraints: BoxConstraints(
                 maxWidth: under ? double.infinity : _barChip,
               ),
-              child: Text(
-                locator,
-                maxLines: under ? 4 : 1,
-                softWrap: under,
-                overflow: TextOverflow.ellipsis,
+              // under the bar the words may take two lines or more, and need room above and below them
+              child: Padding(
+                // at large text the grown bookmark takes all of its slot, so the words stand off it
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  isLargeText(context) ? 6 : 0,
+                  under ? 8 : 0,
+                  0,
+                  under ? 8 : 0,
+                ),
+                child: Text(
+                  locator,
+                  maxLines: under ? 4 : 1,
+                  softWrap: under,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             onPressed: _showLocator,

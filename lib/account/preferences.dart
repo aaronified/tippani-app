@@ -330,8 +330,8 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
 
   /// Sends the changes that waited for the server. A change goes only if the server still holds what the
   /// phone held when it was made; one the server has moved on from (changed on the web meanwhile) is dropped,
-  /// and the server's value stands. What is dropped, or refused, is told to [dropped]. True when nothing is left
-  /// waiting.
+  /// and the server's value stands. What is dropped, or refused, is told to [dropped]. A setting changed while this
+  /// run was out is not the run's to clear. True when nothing is left waiting.
   Future<bool> flush() async {
     final waiting = _pending;
     if (waiting.isEmpty) return true;
@@ -340,8 +340,7 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
     if (server == null) return false;
     final send = <String, Object?>{
       for (final e in waiting.entries)
-        if (jsonEncode(server[e.key]) == jsonEncode(e.value['b']))
-          e.key: e.value['v'],
+        if (_value(server[e.key]) == _value(e.value['b'])) e.key: e.value['v'],
     };
     final lost = <RefusedWrite>[];
     // the settings whose change did not go, which show the server's value again
@@ -354,9 +353,11 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
     if (gone.isNotEmpty) {
       lost.add(const RefusedWrite(method: 'PUT', path: route, to: movedOn));
     }
+    var sent = false;
     if (send.isNotEmpty) {
       try {
         await _controller.withClient((c) => c.putJson(route, send));
+        sent = true;
       } on ApiException catch (e) {
         // a value the server will not take is not kept for ever; anything else is tried again later
         if (e.status != 400) return false;
@@ -371,10 +372,22 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
         );
       }
     }
-    // two runs can be out at once (a sync and a page opened): the one that finds the queue already cleared says
+    final now = _pending;
+    // two runs can be out at once (a sync and a page opened): the one that finds its changes already cleared says
     // nothing twice
-    final stillWaiting = hasPending;
-    await _setPending({});
+    final stillWaiting = waiting.keys.any(now.containsKey);
+    for (final e in waiting.entries) {
+      final p = now[e.key];
+      if (p != null && jsonEncode(p) == jsonEncode(e.value)) {
+        now.remove(e.key);
+        continue;
+      }
+      // changed again while this run was out: the newer value stays shown, and is measured from the older one
+      // where that went up
+      gone.remove(e.key);
+      if (p != null && sent && send.containsKey(e.key)) p['b'] = send[e.key];
+    }
+    await _setPending(now);
     if (stillWaiting && lost.isNotEmpty) {
       await _keep(
         {..._prefs.raw, for (final k in gone) k: server[k]}
@@ -382,7 +395,7 @@ class PairedPreferences extends ChangeNotifier implements PreferencesSource {
       );
       await dropped?.call(lost);
     }
-    return true;
+    return now.isEmpty;
   }
 
   @override

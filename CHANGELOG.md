@@ -9,6 +9,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A setting changed while waiting changes are being sent is kept: it could be cleared with them and never reach the server.
+- Listen gives a one-line portion the same room as the line: the portion's own button could lose its first or last sound.
+- Where this is gives a long chapter room: its lines sat against the chip's edges, and at large text the outline crossed them.
+- A bookmark pressed outside the app is dated in the app's language: from the notification or a widget, the month was in English.
 - Catalogue titles are whole: a long title or series name is no longer cut at normal text size, in the list or on the wall of covers.
 - What the web says names its sources in words: Google Books and Open Library, not google and openlibrary.
 - Colour dots are called by their names: a long press and a screen reader say your name for the colour, or its own.

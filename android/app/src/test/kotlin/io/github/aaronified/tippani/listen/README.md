@@ -14,4 +14,5 @@ JVM unit tests for the native player (run with `android\gradlew.bat -p android :
 - `clips/`: the clip pipeline's tests, see its README.
 - `BookmarkQueueTest.kt`: the offline bookmark queue (idempotent by second), the last-book store and the settings.
 - `ButtonPlanTest.kt`: the car gets rewind and bookmark in its two slots and the forward jump and speed in the overflow; the phone keeps the two jumps in theirs; every button is placed once; the session-wide layout is the car's; the reader's choice of the two slots is honoured, a swap swaps, and an unknown name or one button twice falls back to the default.
+- `BookmarkNameTest.kt`: the date a bookmark with no title is named by, with the months Dart hands over or in English.
 - `PosterSizeTest.kt`: the decode sample size, fitting a poster to 512 px with its shape kept and never enlarged, and which book ids are poster addresses.

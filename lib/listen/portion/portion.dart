@@ -224,6 +224,20 @@ Portion lineWindow(PortionSentence s, ClipSpan span) => Portion(
   (s.end + lineTailSeconds).clamp(span.start, span.end).toDouble(),
 );
 
+/// The stretch to play for the chosen portion [p]: an end that is a line's own time is given the room [lineWindow]
+/// gives that line, so a portion of one line is not heard shorter than the line is. An end set by hand stays put.
+Portion portionWindow(Portion p, List<PortionSentence> all, ClipSpan span) {
+  bool same(double a, double b) => (a - b).abs() < 0.001;
+  return Portion(
+    all.any((s) => same(s.start, p.start))
+        ? (p.start - lineLeadSeconds).clamp(span.start, span.end).toDouble()
+        : p.start,
+    all.any((s) => same(s.end, p.end))
+        ? (p.end + lineTailSeconds).clamp(span.start, span.end).toDouble()
+        : p.end,
+  );
+}
+
 bool _startsIn(PortionSentence s, Portion p) =>
     s.start >= p.start - 0.001 && s.start < p.end;
 
