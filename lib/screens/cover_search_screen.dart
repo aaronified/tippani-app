@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -134,6 +135,34 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
     }
   }
 
+  /// How tall the tallest of [names] is under a picture [width] wide. Every picture gives its name that much, so a
+  /// name that takes two lines is said whole and the pictures stay one size.
+  double _nameHeight(
+    BuildContext context,
+    Iterable<String> names,
+    double width,
+  ) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textAlign: TextAlign.center,
+    );
+    // measured as Text will draw it, the phone's bold text setting included
+    var style = DefaultTextStyle.of(context).style
+        .merge(Theme.of(context).textTheme.labelSmall);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    var tallest = 0.0;
+    for (final name in names) {
+      painter.text = TextSpan(text: name, style: style);
+      painter.layout(maxWidth: width);
+      tallest = math.max(tallest, painter.height);
+    }
+    painter.dispose();
+    return tallest.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final found = _found;
@@ -212,41 +241,53 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
             else
               SliverPadding(
                 padding: const EdgeInsets.all(16),
-                sliver: SliverGrid.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.62,
-                  children: [
-                    for (final o in shown)
-                      InkWell(
-                        onTap: _busy ? null : () => _use(o),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
-                                  o.shown,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  errorBuilder: (_, _, _) =>
-                                      const Center(child: Icon(Ti.photoOff)),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, box) {
+                    final name = _nameHeight(context, {
+                      for (final o in shown) o.source,
+                    }, (box.crossAxisExtent - 24) / 3);
+                    return SliverGrid.count(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.62,
+                      children: [
+                        for (final o in shown)
+                          InkWell(
+                            onTap: _busy ? null : () => _use(o),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      o.shown,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      errorBuilder: (_, _, _) => const Center(
+                                        child: Icon(Ti.photoOff),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: name,
+                                  child: Text(
+                                    o.source,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              o.source,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             SliverPadding(

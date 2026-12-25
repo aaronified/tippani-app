@@ -78,6 +78,11 @@ class LocalSearch {
         switch (f.field) {
           case 'author' || 'director':
             if (!_credited(w.creator, f.value)) return false;
+          // games only; `director` still finds a game's studio, as on the server
+          case 'studio':
+            if (w.kind != WorkKind.game || !_credited(w.creator, f.value)) {
+              return false;
+            }
           case 'language':
             if (!_same(w.language, f.value)) return false;
           case 'genre':
@@ -95,6 +100,10 @@ class LocalSearch {
         switch (f.field) {
           case 'author' || 'director':
             if (w == null || !_credited(w.creator, f.value)) return false;
+          case 'studio':
+            if (w?.kind != WorkKind.game || !_credited(w!.creator, f.value)) {
+              return false;
+            }
           case 'tag':
             if (!qu.tags.any((t) => _same(t, f.value))) return false;
           case 'colour':
@@ -193,28 +202,42 @@ class LocalSearch {
     final tags = <TagGroup>[];
     final genres = <GenreGroup>[];
     if (q.length >= 2 && terms.isNotEmpty && facets.isEmpty) {
-      // authors and directors whose name matches, from the shared index of who is credited on what
+      // authors, directors and studios whose name matches, from the shared index of who is credited on what. A
+      // game's maker is a studio, so the games under a name are a group of their own
       for (final n in shelf.people) {
         if (!allTermsIn([n], terms)) continue;
         final on = shelf.byPerson[n.toLowerCase()] ?? const <Work>[];
-        if (on.isEmpty) continue;
-        people.add(
-          PersonGroup(
-            name: n,
-            role: _screen(on.first) ? 'director' : 'author',
-            works: [
-              for (final x in on)
-                WorkHit(
-                  localId: x.id,
-                  title: x.title,
-                  creator: x.creator,
-                  year: x.year,
-                  cover: x.cover,
-                  screen: _screen(x),
-                ),
-            ],
-          ),
-        );
+        final games = [
+          for (final x in on)
+            if (x.kind == WorkKind.game) x,
+        ];
+        final others = [
+          for (final x in on)
+            if (x.kind != WorkKind.game) x,
+        ];
+        for (final (role, made) in [
+          if (others.isNotEmpty)
+            (_screen(others.first) ? 'director' : 'author', others),
+          if (games.isNotEmpty) ('studio', games),
+        ]) {
+          people.add(
+            PersonGroup(
+              name: n,
+              role: role,
+              works: [
+                for (final x in made)
+                  WorkHit(
+                    localId: x.id,
+                    title: x.title,
+                    creator: x.creator,
+                    year: x.year,
+                    cover: x.cover,
+                    screen: _screen(x),
+                  ),
+              ],
+            ),
+          );
+        }
       }
       for (final t in await store.tags()) {
         if (!allTermsIn([t], terms)) continue;
@@ -331,7 +354,11 @@ class LocalSearch {
       ]),
       'director': sorted([
         for (final w in works)
-          if (_screen(w)) ...creditNames(w.creator),
+          if (_screen(w) && w.kind != WorkKind.game) ...creditNames(w.creator),
+      ]),
+      'studio': sorted([
+        for (final w in works)
+          if (w.kind == WorkKind.game) ...creditNames(w.creator),
       ]),
       'speaker': sorted([
         for (final s in await store.speakers()) ...creditNames(s),

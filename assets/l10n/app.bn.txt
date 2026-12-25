@@ -1220,6 +1220,7 @@ app.server_files.that_file_is_too_big_for = ওই ফাইল 300 MB-র ব�
 
 # --- server_log ---
 app.server_log.could_not_reach_the_server = সার্ভারে পৌঁছানো যায়নি।
+app.server_log.could_not_give = সার্ভার তার লগ দিতে পারেনি ({why})।
 app.server_log.load_older_lines = পুরোনো লাইন আনুন
 app.server_log.refresh = নতুন করে আনুন
 app.server_log.search_the_log = লগে খুঁজুন

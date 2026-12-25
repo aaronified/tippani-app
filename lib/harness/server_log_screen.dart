@@ -118,8 +118,9 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
           ApiFailure.network || ApiFailure.timeout => context.tr(
             'app.server_log.could_not_reach_the_server',
           ),
-          _ =>
-            'The server could not give its log (${e.detail.isEmpty ? e.failure.name : e.detail}).',
+          _ => context.tr('app.server_log.could_not_give', {
+            'why': e.detail.isEmpty ? e.failure.name : e.detail,
+          }),
         };
       });
     }

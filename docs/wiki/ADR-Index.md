@@ -178,3 +178,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0145](ADR-0145-A-Connected-Servers-Page-Is-A-Card-A-Group-Apply-Has-A-Bar-And-A-Result-Reads-As-A-Choice.md): A connected server's page is a card a group, Apply has a bar of its own, and a result reads as a choice
 - [ADR-0146](ADR-0146-A-Refused-Offline-Change-Is-Listed-On-Home-And-A-Continue-Listening-Title-Is-Said-Whole.md): A change the server turns down is listed on Home, and a Continue listening title is said whole
 - [ADR-0147](ADR-0147-At-Large-Text-A-Row-Takes-A-Second-Line-And-A-Sheets-Save-Stays.md): At large text a row takes a second line, and a sheet's Save stays at its foot
+- [ADR-0148](ADR-0148-Downloads-And-Find-A-Cover-Say-Names-Whole-And-The-Apps-Log-Reads-Like-The-Servers.md): Downloads and Find a cover say names whole, and the app's log reads like the server's
