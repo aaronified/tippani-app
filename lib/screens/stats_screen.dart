@@ -1227,7 +1227,7 @@ final _kinds = <(String, bool, bool)>[
   ('series', true, false),
   ('films', false, true),
   ('shows', false, true),
-  // games and their studios, which a server from 3.22 on no longer counts among films and directors
+  // games and their studios, which newer servers (after 3.23.3) no longer count among films and directors
   ('games', false, true),
   ('directors', true, false),
   ('studios', true, false),

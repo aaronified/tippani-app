@@ -1,4 +1,4 @@
-// Games and studios in the statistics breakdown (issue #424). A server from 3.22 lists a game under `games` and its
+// Games and studios in the statistics breakdown (issue #424). A newer server (after 3.23.3) lists a game under `games` and its
 // studio under `studios`, no longer among the films and directors; an older server sends neither.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

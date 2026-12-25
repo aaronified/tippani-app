@@ -9,7 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
-- Games and studios stay in Statistics: Breakdown lists each on its own, as a server from 3.22 no longer counts them among films and directors.
+- Games and studios stay in Statistics: Breakdown lists each on its own, as newer servers no longer count them among films and directors.
 - A failed book download names the right server: it asks for the same version as the greyed rows in Settings.
 - Downloads says names whole: a title and its author are no longer cut short.
 - A cover's source is whole at large text: the name under each picture in Find a cover takes a second line.
