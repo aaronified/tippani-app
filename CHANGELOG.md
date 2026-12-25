@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.27.4] - 2026-12-25
+
 ### Fixed
 
 - Colour circles fit their chips at large text: in the quote form they no longer stick out above and below the chip.
