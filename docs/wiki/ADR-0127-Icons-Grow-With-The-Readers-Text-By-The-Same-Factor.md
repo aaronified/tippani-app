@@ -15,8 +15,9 @@
 3. **A chip's glyph slot grows with its glyph.** The theme held a chip's leading slot at 22 dp, so a grown glyph spilled onto the
    chip's edge. `forTextScale` (`lib/theme/app_theme.dart`), applied where the app sets the reader's text scale, widens the slot to the
    grown glyph plus the same air (30 dp at 150%), so `chip_look_test`'s rule (the glyph close by its word, not crowding the edge) holds
-   at 150% unchanged. Only the width is held: the slot may stay as short as at normal text, because Material asserts that it is never
-   taller than a compact chip's row. The share screen's own tick slot grows the same way.
+   at 150% unchanged. The width grows in full; the height stops at the chip's row, 32 dp or the label's line where that is more, because
+   a slot with no avatar in it fills the height it is let and Material asserts that it is no taller than the row (issue #355). The share
+   screen's own tick slot grows the same way.
 4. **The rule and its test change together.** `icon_scale_test.dart` now reads, for each icon, the text scale where it is drawn and
    accepts only a step of `IconSizes` times that factor; it gained a run of the library, a work page and Settings at 150% text, which
    fails while icons stay at their normal-text size.
