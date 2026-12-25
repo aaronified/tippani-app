@@ -21,9 +21,6 @@ class BarSearch extends StatelessWidget {
   /// The pill at normal text, and the room under it.
   static const double _pill = 56, _under = 4;
 
-  /// The most an [AppBar] lets the text in it grow (Material's own figure), which is the text a pill in the bar has.
-  static const double _barScale = 1.34;
-
   /// What stands either side of the hint: the bar's margins and the pill's, its glyph and its padding.
   static const double _beside = 100;
 
@@ -44,7 +41,7 @@ class BarSearch extends StatelessWidget {
     final (lines, line) = _measure(
       context,
       hintText,
-      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _barScale),
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: barTextScale),
     );
     return _height(lines, line) + _under;
   }

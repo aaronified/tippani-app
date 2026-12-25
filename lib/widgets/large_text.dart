@@ -16,3 +16,15 @@ TextOverflow? nameOverflow(BuildContext context) =>
 /// How many lines a search box's hint may take: the field's own one at normal text (null), and enough for the whole
 /// hint at large text, where it was cut to a few words.
 int? hintLines(BuildContext context) => isLargeText(context) ? 4 : null;
+
+/// The most a bar's text grows: Material's own cap on an app bar, which every top bar of the app is held to (ADR-0142).
+const double barTextScale = 1.34;
+
+/// Whether the phone is too short for a page's top at this text size, so that the top takes the screen from the page
+/// under it (ADR-0143). Past a bar's cap that is a 360x640 phone, or one on its side; near twice the normal size, any
+/// phone under 850 high, where a search's hint alone runs to four lines.
+bool isShortAtLargeText(BuildContext context) {
+  final size = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return size > barTextScale &&
+      MediaQuery.sizeOf(context).height < (size < 1.8 ? 700 : 850);
+}

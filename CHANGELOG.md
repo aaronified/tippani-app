@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Small phones show a book: on a short screen the shelf's filters and buttons are one sliding row, and the add button clears them.
+- Large text on a small phone leaves room for the list: the header and mini player text stop growing early, and the box says Search.
 - Large text keeps names whole: titles and makers on a shelf wrap instead of ending in "…", with the words under the cover where needed.
 - Large text keeps words unbroken: the rating choice and other joined buttons no longer split a word, nor does Dictionary on a narrow phone.
 - Search boxes show their whole hint at large text: it wraps onto more lines.

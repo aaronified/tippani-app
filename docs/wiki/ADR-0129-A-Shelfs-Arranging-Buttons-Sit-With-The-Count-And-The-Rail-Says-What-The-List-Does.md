@@ -5,6 +5,7 @@
   [ADR-0088](ADR-0088-The-Library-Has-An-Alphabet-Rail-Where-The-List-Is-In-Alphabetical-Order.md). Issue #321, from a review of every
   screen: the controls over a shelf took three rows of three heights and left one card on a small phone, and the rail dropped letters on
   one and put # at the foot while the titles it stood for were at the head.
+  On a short page the rows are one: [ADR-0143](ADR-0143-A-Short-Page-Shows-A-Book-Its-Controls-Are-One-Row.md).
 
 ## Decision
 
