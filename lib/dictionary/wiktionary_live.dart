@@ -17,8 +17,9 @@ class WiktionaryLive {
   final http.Client Function() _client;
   final String host;
 
-  /// The entries for [word] in the language with this code; empty when Wiktionary has none or cannot be reached.
-  Future<List<DictEntry>> lookup(String word, String language) async {
+  /// The entries for [word] in the language with this code: empty when Wiktionary has none, null when it could not be
+  /// asked (no connection, or an answer that is neither a definition nor "not found").
+  Future<List<DictEntry>?> lookup(String word, String language) async {
     final w = word.trim();
     if (w.isEmpty) return const [];
     final client = _client();
@@ -35,9 +36,11 @@ class WiktionaryLive {
             },
           )
           .timeout(const Duration(seconds: 12));
-      if (r.statusCode != 200) return const [];
+      // 404 is a word it does not have; 400 a title it cannot have
+      if (r.statusCode == 404 || r.statusCode == 400) return const [];
+      if (r.statusCode != 200) return null;
       final j = jsonDecode(utf8.decode(r.bodyBytes));
-      if (j is! Map) return const [];
+      if (j is! Map) return null;
       final sections = j[language];
       if (sections is! List) return const [];
       final page = 'https://$host/wiki/${Uri.encodeComponent(w)}';
@@ -47,7 +50,7 @@ class WiktionaryLive {
             ...[_entry(s, w, language, page)].whereType<DictEntry>(),
       ];
     } on Object {
-      return const [];
+      return null;
     } finally {
       client.close();
     }

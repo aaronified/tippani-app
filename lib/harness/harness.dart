@@ -572,7 +572,13 @@ class Harness {
         '${(await getApplicationSupportDirectory()).path}/saved_words.json',
       ),
     );
-    WikiLookup.instance = WikiLookup(controller.authedClient);
+    WikiLookup.instance = WikiLookup(
+      controller.authedClient,
+      offered: () => WikiLookup.serverOffers(
+        paired: controller.paired,
+        server: controller.check?.capabilities,
+      ),
+    );
     return Harness(
       abs: abs,
       listen: ListenKit(

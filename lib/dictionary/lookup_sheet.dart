@@ -71,14 +71,18 @@ class _DictionarySheetState extends State<DictionarySheet> {
   int _tab = 0;
   final _taps = <TapGestureRecognizer>[];
 
+  /// Whether the Wikipedia and Fandom tabs show: only when the server offers the lookup (ADR-0097).
+  late final bool _wikiTabs = widget.wiki?.isOffered ?? false;
+
   /// Whether there is a server to ask Wikipedia through; without one a missing word does not send the reader there.
-  late final bool _canAskWiki = widget.wiki?.api() != null;
+  late final bool _canAskWiki = _wikiTabs && widget.wiki!.api() != null;
 
   @override
   void initState() {
     super.initState();
     widget.saved.load();
     widget.saved.addListener(_changed);
+    widget.service.addListener(_packsChanged);
     widget.service.downloads.addListener(_changed);
     _look();
   }
@@ -86,6 +90,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
   @override
   void dispose() {
     widget.saved.removeListener(_changed);
+    widget.service.removeListener(_packsChanged);
     widget.service.downloads.removeListener(_changed);
     for (final t in _taps) {
       t.dispose();
@@ -96,6 +101,15 @@ class _DictionarySheetState extends State<DictionarySheet> {
   void _changed() {
     if (!mounted) return;
     setState(() {});
+    _findOthers();
+  }
+
+  /// A dictionary was downloaded or removed, here or from Settings over this sheet: the word is looked up again.
+  void _packsChanged() {
+    if (!mounted) return;
+    setState(() {
+      _result = widget.service.lookup(_word, _lang);
+    });
     _findOthers();
   }
 
@@ -218,10 +232,9 @@ class _DictionarySheetState extends State<DictionarySheet> {
   Future<void> _download(DictResult r) async {
     final offer = r.offer;
     if (offer == null) return;
-    final ok = await widget.service.downloads.download(offer.code);
-    if (ok) {
+    // forgetting what was read of the pack looks the word up again
+    if (await widget.service.downloads.download(offer.code)) {
       widget.service.forget(offer.code);
-      if (mounted) setState(_look);
     }
   }
 
@@ -242,6 +255,32 @@ class _DictionarySheetState extends State<DictionarySheet> {
       }
     }
     return out;
+  }
+
+  /// What is said when no entry is shown. A download is pointed at only when there is one to offer, never at an empty
+  /// list; otherwise the language looked in is said, where the app has a name for it. Where Wiktionary could not be
+  /// reached, that is said too: the word may well have an entry there.
+  String _noneWords(BuildContext context, DictResult r) {
+    final named = languageName(r.language);
+    final known = named != r.language;
+    if (r.unreachable) {
+      if (r.noPack) {
+        return context.tr(
+          r.offer != null
+              ? 'app.dictionary.unreachable_no_pack'
+              : 'app.dictionary.unreachable',
+        );
+      }
+      return known
+          ? context.tr('app.dictionary.unreachable_in', {'language': named})
+          : context.tr('app.dictionary.unreachable');
+    }
+    if (r.noPack && r.offer != null) {
+      return context.tr('app.dictionary.none_here_no_pack');
+    }
+    return known
+        ? context.tr('app.dictionary.none_in', {'language': named})
+        : context.tr('app.dictionary.none_here');
   }
 
   /// What a word not found leaves to try: another language's dictionary, Wikipedia where the server offers it, and the
@@ -512,7 +551,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
           ),
         ),
         const Divider(height: 1),
-        if (widget.wiki != null)
+        if (_wikiTabs)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: FittingSegments<int>(
@@ -547,17 +586,7 @@ class _DictionarySheetState extends State<DictionarySheet> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
-                              // only point at a download when there is one to offer, never at an empty list; otherwise
-                              // say which language was looked in, where the app has a name for it
-                              r.noPack && r.offer != null
-                                  ? context.tr(
-                                      'app.dictionary.none_here_no_pack',
-                                    )
-                                  : languageName(r.language) == r.language
-                                  ? context.tr('app.dictionary.none_here')
-                                  : context.tr('app.dictionary.none_in', {
-                                      'language': languageName(r.language),
-                                    }),
+                              _noneWords(context, r),
                               key: const ValueKey('dictionary-none'),
                             ),
                           ),

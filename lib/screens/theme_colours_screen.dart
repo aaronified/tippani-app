@@ -71,6 +71,7 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
           required String note,
           required Widget lead,
           VoidCallback? onTap,
+          bool busy = false,
         }) {
           final chosen = c.source == id;
           // every row says whether it is the one in force, so a row not chosen does not read as a plain link
@@ -86,7 +87,7 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                 chosen ? Ti.circleCheckFilled : Ti.circle,
                 color: chosen ? scheme.primary : scheme.outline,
               ),
-              onTap: onTap ?? () => c.choose(id),
+              onTap: busy ? null : onTap ?? () => c.choose(id),
             ),
           );
         }
@@ -112,7 +113,9 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                   lead: c.photoSeed == null
                       ? const SizedBox(width: 54, child: Icon(Ti.photo))
                       : _swatch(c.photoSeed!),
-                  onTap: _busy ? null : _fromPhoto,
+                  onTap: _fromPhoto,
+                  // a second press while the picture is read does nothing, not even bring back the last photo's colours
+                  busy: _busy,
                 ),
                 if (_problem != null)
                   Padding(
