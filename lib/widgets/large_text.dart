@@ -28,3 +28,11 @@ bool isShortAtLargeText(BuildContext context) {
   return size > barTextScale &&
       MediaQuery.sizeOf(context).height < (size < 1.8 ? 700 : 850);
 }
+
+/// Whether the phone lies on its side: wider than it is high, and too low for a page's top, the mini player and the
+/// tabs to stand one over another and leave the page any of the screen. The mini player then stands beside the tabs,
+/// and the boards' name shares a row with the search (ADR-0149).
+bool isSideways(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.height < 480 && size.width >= 560 && size.width > size.height;
+}

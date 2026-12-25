@@ -22,7 +22,6 @@ import '../widgets/page_foot.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
-import '../text/text_direction.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -322,15 +321,16 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     return RowCard(
       color: picked ? scheme.secondaryContainer : null,
       buttonAtEnd: _picked.isEmpty,
-      child: ListTile(
-        leading: picked
+      child: NamedTile(
+        name: name,
+        pictureWidth: 48,
+        picture: picked
             ? CircleAvatar(
                 radius: 24,
                 backgroundColor: scheme.primary,
                 child: Icon(Ti.check, color: scheme.onPrimary),
               )
             : _face(image, name),
-        title: LibraryText(name),
         subtitle: Text(
           [
             if (sub.isNotEmpty) sub,
@@ -351,7 +351,8 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           }
         },
         onLongPress: () => setState(() => _picked.add(id)),
-        trailing: _picked.isNotEmpty
+        endIsButton: true,
+        end: _picked.isNotEmpty
             ? null
             : PopupMenuButton<String>(
                 icon: const Icon(Ti.dotsVertical),

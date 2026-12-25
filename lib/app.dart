@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'widgets/floating_button.dart';
+import 'widgets/large_text.dart';
 import 'widgets/message_bar.dart';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -427,6 +428,44 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerTour());
   }
 
+  /// The tabs and, on a phone on its side with a book loaded, the mini player beside them: stacked, the two would
+  /// leave a page no height (ADR-0149).
+  Widget _foot(BuildContext context, Widget Function(double taken) tabs) {
+    final kit = widget.harness.listen;
+    Widget padded(Widget child) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: child,
+      ),
+    );
+    if (kit == null || !isSideways(context)) return padded(tabs(0));
+    final media = MediaQuery.of(context);
+    // half the foot each: any narrower and the tabs drop their names
+    final player = math.min(
+      360.0,
+      (media.size.width - media.padding.horizontal - 24) / 2,
+    );
+    return ListenableBuilder(
+      listenable: kit.player,
+      builder: (context, _) => kit.player.state == null
+          ? padded(tabs(0))
+          : padded(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(child: tabs(player + 8)),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: player,
+                    child: HeldMiniPlayer(kit: kit, compact: true),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // The library comes first: the app works with no server, so what it opens on is the reader's own books.
@@ -582,7 +621,8 @@ class _ShellState extends State<Shell> {
           // every list as the bottom padding to leave
           extendBody: true,
           body: FloatingPlayer(
-            kit: widget.harness.listen,
+            // on a phone on its side the player stands beside the tabs instead ([_foot])
+            kit: isSideways(context) ? null : widget.harness.listen,
             height: _playerHeight,
             // the pages run up to the top of the screen as they run down under the tabs: each draws its own top
             // (ADR-0119), and the status bar's icons are the theme's
@@ -603,56 +643,52 @@ class _ShellState extends State<Shell> {
             ),
           ),
           // Floats above the page as a rounded card with a shadow, so the tabs read as a layer over the screen and not a strip of it.
-          bottomNavigationBar: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: Container(
-                key: const ValueKey('floating-tabs'),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
+          bottomNavigationBar: _foot(
+            context,
+            (taken) => Container(
+              key: const ValueKey('floating-tabs'),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: Elevation.boxShadowsOf(context, Lift.floating),
+              ),
+              // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant
+                      .withValues(alpha: 0.6),
                 ),
-                // a hairline of light along the edge: a shadow alone cannot be seen on a dark page
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant
-                        .withValues(alpha: 0.6),
-                  ),
-                ),
-                child: ClipRRect(
-                  key: _tourKeys.bar,
-                  borderRadius: BorderRadius.circular(28),
-                  child: MaterialSurface(
-                    slot: 'shell',
-                    color: Theme.of(context).colorScheme.surfaceContainer,
-                    child: Builder(
-                      builder: (context) {
-                        final scale = _labelScale(context, [
-                          for (final t in tabs) t.destination.label,
-                        ], inset: 24);
-                        return MediaQuery(
-                          data: MediaQuery.of(context).copyWith(
-                            textScaler:
-                                scale ?? MediaQuery.textScalerOf(context),
-                          ),
-                          child: NavigationBar(
-                            // Every tab keeps its name, at a smaller size where the reader's large text would cut one
-                            // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
-                            // does the open tab alone keep its label: a word broken in two reads as broken.
-                            labelBehavior: scale != null
-                                ? NavigationDestinationLabelBehavior.alwaysShow
-                                : NavigationDestinationLabelBehavior
-                                      .onlyShowSelected,
-                            selectedIndex: _index.clamp(0, tabs.length - 1),
-                            onDestinationSelected: (i) =>
-                                setState(() => _index = i),
-                            destinations: [for (final t in tabs) t.destination],
-                          ),
-                        );
-                      },
-                    ),
+              ),
+              child: ClipRRect(
+                key: _tourKeys.bar,
+                borderRadius: BorderRadius.circular(28),
+                child: MaterialSurface(
+                  slot: 'shell',
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: Builder(
+                    builder: (context) {
+                      final scale = _labelScale(context, [
+                        for (final t in tabs) t.destination.label,
+                      ], inset: 24 + taken);
+                      return MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: scale ?? MediaQuery.textScalerOf(context),
+                        ),
+                        child: NavigationBar(
+                          // Every tab keeps its name, at a smaller size where the reader's large text would cut one
+                          // off. Only where even the bar's normal size cannot fit them (many tabs, a narrow phone)
+                          // does the open tab alone keep its label: a word broken in two reads as broken.
+                          labelBehavior: scale != null
+                              ? NavigationDestinationLabelBehavior.alwaysShow
+                              : NavigationDestinationLabelBehavior
+                                    .onlyShowSelected,
+                          selectedIndex: _index.clamp(0, tabs.length - 1),
+                          onDestinationSelected: (i) =>
+                              setState(() => _index = i),
+                          destinations: [for (final t in tabs) t.destination],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

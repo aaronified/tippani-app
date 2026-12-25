@@ -29,6 +29,8 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/floating_button.dart';
+import '../widgets/large_text.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/section_heading.dart';
 import 'pair_screen.dart';
@@ -381,6 +383,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final short = isShortAtLargeText(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = _now;
@@ -432,11 +435,22 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            // On a short phone at large text, and on one held sideways, the add button can stand at the box's height,
+            // so the box ends before it. At large text it asks in one word, as the boards' does there (ADR-0149).
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16,
+              0,
+              short || isSideways(context)
+                  ? math.max(48, FloatingButton.sideOf(context)) + 8
+                  : 16,
+              8,
+            ),
             child: TokenSearchField(
               controller: _searchBox,
               hintText: context.tr(
-                'app.search.search_words_names_tags_and_titles',
+                short
+                    ? 'search.box.aria'
+                    : 'app.search.search_words_names_tags_and_titles',
               ),
               sources: () => _sources,
               onSubmitted: (text) => widget.onSearch?.call(text),

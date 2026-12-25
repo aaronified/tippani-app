@@ -9,6 +9,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- A phone on its side shows a book: with something playing, the player sits beside the tabs and a board's name shares a row with its search.
+- The anthology search can be cleared: the clear button now shows once you type.
+- The no-boards message names the right button: it says Manage boards, as the screen does.
+- The add button clears Home's search box: on a small phone at large text, and on a phone held sideways, the box ends before it.
+- Long words in names stay whole: in Details and duplicates and in People and characters, a row moves its picture above the words at large text.
+- What the web says names each source's id: TMDB id, TheTVDB id and IGDB id.
+- Grimmory's run summary groups its numbers: 1,204 books made.
+- Speech models ends above the gesture bar: its last line is no longer under it.
 - Games and studios stay in Statistics: Breakdown lists each on its own, as newer servers no longer count them among films and directors.
 - A failed book download names the right server: it asks for the same version as the greyed rows in Settings.
 - Downloads says names whole: a title and its author are no longer cut short.

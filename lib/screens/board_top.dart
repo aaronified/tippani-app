@@ -114,10 +114,19 @@ class _ShortTop extends InheritedWidget {
 /// The search of a page's top: the shared box, in a board's [part]. One widget for the boards' header and a shelf
 /// shown on its own, so the two boxes are one.
 class TopBarSearch extends StatelessWidget {
-  const TopBarSearch({super.key, required this.controller, this.part});
+  const TopBarSearch({
+    super.key,
+    required this.controller,
+    this.part,
+    this.beside = false,
+  });
 
   final TextEditingController controller;
   final BoardTopPart? part;
+
+  /// Whether the box stands beside the board's name and not under it (ADR-0149): then it has the same little room
+  /// over it as under it, and the row is no taller than the name.
+  final bool beside;
 
   static SearchSources _none() => const SearchSources();
 
@@ -125,7 +134,9 @@ class TopBarSearch extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = part;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      padding: beside
+          ? const EdgeInsets.fromLTRB(8, 2, 8, 2)
+          : const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: TokenSearchField(
         controller: controller,
         // on a short phone at large text the board's hint takes two or three lines; its name is over the box, so

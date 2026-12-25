@@ -188,45 +188,50 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
         widget.onChanged?.call();
       },
       // the page's search bar is a raised pill (ADR-0118); its shadow is cast in the shape of the pill
+      // Built again at each change of the words: the autocomplete itself builds again only when its suggestions
+      // change, and a box with none (the anthologies') never showed its clear button.
       fieldViewBuilder: (context, controller, focus, onSubmit) => Raised(
         shape: const StadiumBorder(),
-        child: TextField(
-          controller: controller,
-          focusNode: focus,
-          readOnly: widget.readOnly,
-          onTap: widget.onTap,
-          textCapitalization: TextCapitalization.none,
-          textInputAction: TextInputAction.search,
-          onChanged: (_) => widget.onChanged?.call(),
-          onSubmitted: widget.onSubmitted,
-          decoration: InputDecoration(
-            hintText: widget.hintText,
-            hintMaxLines: hintLines(context),
-            prefixIcon: const Icon(Ti.search),
-            // with nothing to hold there is none: an empty one still kept 48 of the hint's width
-            suffixIcon: controller.text.isEmpty && widget.trailing == null
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (controller.text.isNotEmpty)
-                        IconButton(
-                          tooltip: context.tr(
-                            'common.selection.shelf.clear.label',
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => TextField(
+            controller: controller,
+            focusNode: focus,
+            readOnly: widget.readOnly,
+            onTap: widget.onTap,
+            textCapitalization: TextCapitalization.none,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => widget.onChanged?.call(),
+            onSubmitted: widget.onSubmitted,
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintMaxLines: hintLines(context),
+              prefixIcon: const Icon(Ti.search),
+              // with nothing to hold there is none: an empty one still kept 48 of the hint's width
+              suffixIcon: value.text.isEmpty && widget.trailing == null
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (value.text.isNotEmpty)
+                          IconButton(
+                            tooltip: context.tr(
+                              'common.selection.shelf.clear.label',
+                            ),
+                            icon: const Icon(Ti.x),
+                            onPressed: () {
+                              controller.clear();
+                              widget.onChanged?.call();
+                            },
                           ),
-                          icon: const Icon(Ti.x),
-                          onPressed: () {
-                            controller.clear();
-                            widget.onChanged?.call();
-                          },
-                        ),
-                      ?widget.trailing,
-                    ],
-                  ),
-            // the hairline the bar's other search wears (A-094)
-            border: _pill(BorderSide(color: scheme.outlineVariant)),
-            enabledBorder: _pill(BorderSide(color: scheme.outlineVariant)),
-            focusedBorder: _pill(BorderSide(color: scheme.primary, width: 2)),
+                        ?widget.trailing,
+                      ],
+                    ),
+              // the hairline the bar's other search wears (A-094)
+              border: _pill(BorderSide(color: scheme.outlineVariant)),
+              enabledBorder: _pill(BorderSide(color: scheme.outlineVariant)),
+              focusedBorder: _pill(BorderSide(color: scheme.primary, width: 2)),
+            ),
           ),
         ),
       ),
