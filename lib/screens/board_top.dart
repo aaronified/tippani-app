@@ -9,7 +9,8 @@ import '../widgets/token_search.dart';
 
 /// What a board puts in the top of the page beside the search every board shares (ADR-0121): the box's hint, what it
 /// suggests after `tag:`, `by:` and `in:`, what a press of the keyboard's search key does, a button at the box's end,
-/// and the rows under it (what the words found, a board's filters, a selection's actions).
+/// its add button where that stands in the top (ADR-0144), and the rows under it (what the words found, a board's
+/// filters, a selection's actions).
 ///
 /// The search is the same box on every board, so it does not move when the boards are swiped; only what a board adds
 /// to it changes.
@@ -19,6 +20,7 @@ class BoardTopPart {
     this.sources,
     this.onSubmitted,
     this.trailing,
+    this.add,
     this.under = const [],
   });
 
@@ -26,6 +28,7 @@ class BoardTopPart {
   final SearchSources Function()? sources;
   final ValueChanged<String>? onSubmitted;
   final Widget? trailing;
+  final Widget? add;
   final List<Widget> under;
 }
 

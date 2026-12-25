@@ -243,11 +243,12 @@ class QuoteTile extends StatelessWidget {
                                   ),
                                 )
                               else if (speakerChip != null)
+                                // as wide as a cover and the note's box, so names start in one line down the list
                                 PersonFace(
                                   chip: speakerChip,
-                                  radius: 20,
+                                  radius: 18,
                                   fallback: CircleAvatar(
-                                    radius: 20,
+                                    radius: 18,
                                     backgroundColor: scheme.secondaryContainer,
                                     child: Text(
                                       speakerChip.name.characters.first
@@ -300,7 +301,7 @@ class QuoteTile extends StatelessWidget {
                                           context,
                                           where,
                                           highlight,
-                                          maxLines: nameLines(context, 1),
+                                          maxLines: nameLines(context, 2),
                                           overflow: nameOverflow(context),
                                           style: text.bodySmall?.copyWith(
                                             color: scheme.onSurfaceVariant,

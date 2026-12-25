@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The add button is off the quote cards: on a board that lists quotes it is at the top, beside the next-board arrow.
+- A filter off the edge is hinted at: the row of filters on Quotes fades further into the last one in sight.
+- A quote card's occasion has two lines: at normal text size it was cut to one.
+- Names line up down the quote cards: a speaker's face is as wide as a cover and the note mark.
+- The anthology search says its whole hint on a small phone.
+
 ## [0.27.4] - 2026-12-25
 
 ### Fixed
