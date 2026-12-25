@@ -2239,6 +2239,7 @@ app.listen.portion_failed = উদ্ধৃতিটা যোগ করা গ�
 app.listen.portion_in_queue = ইতিমধ্যে যাচাই বাকি ইমপোর্টে আছে। পাঠানোর সময়ই এর সময় ও অধ্যায় ঠিক হয়েছে।
 app.listen.portion_add = উদ্ধৃতিতে যোগ করুন
 app.listen.portion_added = {title}-এ যোগ হয়েছে
+app.listen.portion_added_gone = ইতিমধ্যে যোগ করা হয়েছে। এর উদ্ধৃতিটা আর নেই।
 app.listen.portion_update = পরিবর্তন রাখুন
 app.listen.portion_updated = পরিবর্তন রাখা হয়েছে।
 app.listen.portion_tune = ঠিক করুন

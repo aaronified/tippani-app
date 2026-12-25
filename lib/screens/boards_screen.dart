@@ -14,7 +14,7 @@ import '../library/models.dart';
 import '../sync/auto_sync.dart';
 import 'board_screen.dart';
 import 'library_problem.dart';
-import 'quote_form_screen.dart' show quoteColour;
+import 'quote_form_screen.dart' show quoteColour, quoteColourName;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -190,7 +190,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
                     for (final c in quoteColors)
                       ColourSwatch(
                         colour: quoteColour(c),
-                        label: c,
+                        label: quoteColourName(c),
                         selected: colour == c,
                         onTap: () => setState(() => colour = c),
                       ),

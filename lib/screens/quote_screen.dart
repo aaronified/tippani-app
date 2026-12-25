@@ -30,6 +30,7 @@ import 'library_widgets.dart' show MonogramCover;
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
+import '../text/language_names.dart';
 import '../theme/icon_sizes.dart';
 import '../translate/translate_service.dart';
 import '../detail/detail_frame.dart';
@@ -110,7 +111,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     try {
       final ok = await _speaker.speak(q.text, language);
       if (!ok && mounted) {
-        _say(context.tr('app.quote.no_voice_for', {'language': language}));
+        _say(
+          context.tr('app.quote.no_voice_for', {
+            'language': languageName(language),
+          }),
+        );
       }
     } on Object {
       if (mounted) _say(context.tr('app.quote.the_quote_could_not_be_read'));

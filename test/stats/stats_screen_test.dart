@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/stats_screen.dart';
+import 'package:tippani/text/human_date.dart';
 import 'package:tippani/tools/server_tools.dart';
 
 import '../support/memory_library.dart';
@@ -184,7 +185,11 @@ void main() {
     expect(find.text('4 saved in all'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('3 on ${_day(0)}'));
     await tester.pump();
-    expect(find.text('3 saved on ${_day(0)}'), findsOneWidget);
+    expect(
+      find.text('3 saved on ${humanDay(DateTime.parse(_day(0)))}'),
+      findsOneWidget,
+    );
+    expect(find.textContaining(_day(0)), findsNothing);
     await tester.tap(find.text('Quiz'));
     await tester.pumpAndSettle();
     expect(find.text('2 answered in the quiz in all'), findsOneWidget);

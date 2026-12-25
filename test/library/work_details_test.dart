@@ -382,7 +382,7 @@ void main() {
   });
 
   testWidgets('a work\'s language is named, not printed as its code, and its '
-      'field still opens on what was kept', (tester) async {
+      'field opens on the name', (tester) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -408,8 +408,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      'bn',
+      'Bengali',
     );
+  });
+
+  testWidgets('a language typed by name on the work page is kept as its code, '
+      'and one left as shown is not rewritten', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = MemoryLibrary();
+    final w = await lib.addWork(
+      const WorkDraft(title: 'Pather Panchali', language: 'bn-IN'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkScreen(store: lib, workId: w.id, picker: _NoPicker()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('work-language')));
+    await tester.tap(find.byTooltip('Edit Language'));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((await lib.work(w.id))!.language, 'bn-IN');
+    await tester.tap(find.byTooltip('Edit Language'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'French');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((await lib.work(w.id))!.language, 'fr');
   });
 }
 

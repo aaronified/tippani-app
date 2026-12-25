@@ -1638,6 +1638,7 @@ const Map<String, String> englishTokens = {
   'app.listen.player_settings': 'Player settings',
   'app.listen.portion_add': 'Add to annotations',
   'app.listen.portion_added': 'Added to {title}',
+  'app.listen.portion_added_gone': 'Already added. Its quote is no longer in your annotations.',
   'app.listen.portion_back': 'Back 1 second',
   'app.listen.portion_chapter_starts': '{chapter} starts · {time}',
   'app.listen.portion_choose': 'Choose words',

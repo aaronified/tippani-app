@@ -15,6 +15,7 @@ import '../library/quote_chips.dart' show ChipFilter;
 import '../library/share_format.dart';
 import '../speech/quote_speech.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
+import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
 import 'bulk_bar.dart' show QuoteBulkActions;
@@ -271,7 +272,9 @@ class QuoteMenu {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              context.tr('app.quote_card.no_voice', {'language': language}),
+              context.tr('app.quote_card.no_voice', {
+                'language': languageName(language),
+              }),
             ),
           ),
         );

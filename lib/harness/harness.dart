@@ -525,6 +525,7 @@ class Harness {
       library: library,
       absClient: abs.client,
       moves: moveQueue,
+      waiting: audioWaiting,
       workIdOf: editions == null
           ? null
           : (itemId) async => (await editions.byRemote('abs', itemId))?.workId,

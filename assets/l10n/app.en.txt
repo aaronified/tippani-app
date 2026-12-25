@@ -2239,6 +2239,7 @@ app.listen.portion_failed = The quote could not be added. Open the bookmark and 
 app.listen.portion_in_queue = Already in Pending import. Its time and chapter were fixed when it was sent.
 app.listen.portion_add = Add to annotations
 app.listen.portion_added = Added to {title}
+app.listen.portion_added_gone = Already added. Its quote is no longer in your annotations.
 app.listen.portion_update = Save changes
 app.listen.portion_updated = Changes saved.
 app.listen.portion_tune = Tune

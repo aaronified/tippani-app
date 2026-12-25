@@ -9,6 +9,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Catalogue titles are whole: a long title or series name is no longer cut at normal text size, in the list or on the wall of covers.
+- What the web says names its sources in words: Google Books and Open Library, not google and openlibrary.
+- Colour dots are called by their names: a long press and a screen reader say your name for the colour, or its own.
+- Speaker is one word everywhere: sorting, grouping and editing quotes no longer say Who said it or Character.
+- A work's language is edited by name: the box opens on Bengali, not bn.
+- No voice for a language names it: read aloud says French, not fr.
+- A new bookmark's date reads like the others: 28 November 2026, 14:05, and its box shows all of it.
+- The dictionary says which language: its button reads English or Bengali, not EN or BN.
+- The day under the activity calendar is a date in words: 25 December 2026.
+- A deleted bookmark quote is not called pending: its bookmark says the quote is no longer in your annotations.
 - A closed keyboard leaves the page whole: after adding or editing a quote, pages could stay cut off where the keyboard had been until the app was reopened.
 - A phone on its side shows a book: with something playing, the player sits beside the tabs and a board's name shares a row with its search.
 - The anthology search can be cleared: the clear button now shows once you type.

@@ -447,7 +447,12 @@ class _DictionarySheetState extends State<DictionarySheet> {
       children: [
         ActionChip(
           key: const ValueKey('dictionary-language'),
-          label: Text(_lang.toUpperCase()),
+          label: Text(
+            // a code the app has no name for stands in capitals, as a code
+            languageName(_lang) == _lang
+                ? _lang.toUpperCase()
+                : languageName(_lang),
+          ),
           avatar: const Icon(Ti.language, size: IconSizes.inline),
           onPressed: widget.onManage,
         ),

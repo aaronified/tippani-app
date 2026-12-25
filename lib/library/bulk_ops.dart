@@ -65,7 +65,7 @@ extension WorkAsDraft on Work {
 
 /// A field of a quote the reader can set on many at once.
 enum QuoteField {
-  speaker('anthologies.form.fields.credit.label'),
+  speaker('common.field.speaker.label'),
   chapter('board.sort.chapter.label'),
   location('app.bulk_ops.page_or_position'),
   language('app.quote_form.language_of_the_words');

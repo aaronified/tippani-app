@@ -338,7 +338,7 @@ void main() {
       final field = t.widget<TextField>(find.byType(TextField).last);
       expect(
         field.controller!.text,
-        matches(RegExp(r'^[A-Z][a-z]{2} \d\d, \d{4} \d\d:\d\d$')),
+        matches(RegExp(r'^\d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d$')),
       );
       await t.enterText(find.byType(TextField).last, 'Marked');
       await t.tap(find.widgetWithText(FilledButton, 'Create bookmark'));
@@ -347,6 +347,24 @@ void main() {
       expect(backend.calls.last.$2!['title'], 'Marked');
       // it shows in the list at once
       expect(find.text('Marked'), findsOneWidget);
+    });
+
+    testWidgets('the whole starting note shows in its box on a narrow phone', (
+      t,
+    ) async {
+      await show(t, PlayerScreen(kit: kit));
+      await t.binding.setSurfaceSize(const Size(360, 740));
+      await loaded(t);
+      await t.tap(find.byTooltip('Your bookmarks'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Create bookmark at'));
+      await t.pumpAndSettle();
+      final box = find.byType(EditableText).last;
+      final words = t.state<EditableTextState>(box).renderEditable;
+      // the first character is inside the box, not scrolled out of it
+      final first = words.getLocalRectForCaret(const TextPosition(offset: 0));
+      expect(first.left, greaterThanOrEqualTo(0));
+      expect(first.top, greaterThanOrEqualTo(0));
     });
 
     testWidgets(

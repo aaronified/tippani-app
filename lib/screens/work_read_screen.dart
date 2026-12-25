@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../library/quote_text.dart' show placeWords;
+import '../text/language_names.dart';
 import '../text/text_direction.dart';
 import '../theme/app_theme.dart';
 import '../share/share_subject.dart';
@@ -66,7 +67,9 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
             ? q.language
             : widget.work.language;
         if (!await _speaker.speak(q.text, language)) {
-          problem = tx('app.quote.no_voice_for', {'language': language});
+          problem = tx('app.quote.no_voice_for', {
+            'language': languageName(language),
+          });
           break;
         }
       }

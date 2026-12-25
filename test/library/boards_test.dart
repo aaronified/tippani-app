@@ -179,7 +179,7 @@ void main() {
       );
       await tester.enterText(find.byType(TextField), 'Proverbs');
       await tester.pump();
-      await tester.tap(find.byTooltip('green'));
+      await tester.tap(find.byTooltip('Funny'));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();

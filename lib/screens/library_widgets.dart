@@ -712,12 +712,11 @@ class WorkTile extends StatelessWidget {
                 ],
               ),
               words: (context) => [
+                // the title is what the reader is here to read: whole at any text size (ADR-0151)
                 matchText(
                   context,
                   work.title,
                   highlight,
-                  maxLines: nameLines(context, 2),
-                  overflow: nameOverflow(context),
                   style: theme.textTheme.titleMedium,
                 ),
                 // with no one and no year there is no line, rather than an empty one under the title

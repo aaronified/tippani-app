@@ -346,7 +346,7 @@ void main() {
   testWidgets('colour and style are saved to the server', (tester) async {
     await open(tester);
     await menu(tester, 'life', 'Colour and style');
-    await tester.tap(find.bySemanticsLabel('green'));
+    await tester.tap(find.bySemanticsLabel('Funny'));
     await tester.tap(find.text('tape'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));

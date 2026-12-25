@@ -214,7 +214,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('ঘর সম্পাদনা করুন'));
       await t.pumpAndSettle();
-      for (final label in ['অধ্যায়', 'লোকেশন', 'চরিত্র', 'অভিনেতা', 'সময়']) {
+      for (final label in ['অধ্যায়', 'লোকেশন', 'বক্তা', 'অভিনেতা', 'সময়']) {
         expect(find.widgetWithText(TextField, label), findsOneWidget);
       }
       expect(find.text('Chapter'), findsNothing);

@@ -82,8 +82,9 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   /// An add or a save is on its way; the button waits for it so one press makes one quote.
   bool _working = false;
 
-  /// What to say under a clip marked added: that its quote is in the annotations, or (none found) that it went to
-  /// Pending imports, as an older app sent it. Null until the library has been looked in, so neither is said early.
+  /// What to say under a clip marked added: that its quote is in the annotations; or, none being there, that it went
+  /// to Pending imports, as an older app sent it, or else that its quote is gone. Null until the library has been
+  /// looked in, so none of them is said early.
   String? _addedLine;
 
   /// Its quote is in the library, whether or not the row has been marked added yet: no second one is offered.
@@ -109,7 +110,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     final b = _row;
     final pipeline = widget.kit.bookmarks;
     if (widget.quote != null) return;
-    var line = 'app.listen.portion_in_queue';
+    String? line;
     var written = false;
     if (b != null && pipeline != null) {
       try {
@@ -125,9 +126,14 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
           line = a != null && b.hasWords && b.holdsAudio(a.itemId, a.start)
               ? 'app.listen.portion_in_annotations'
               : 'app.listen.portion_in_annotations_plain';
+        } else if (queued) {
+          // only of a row found marked added: a press of Add on this screen marks it while the screen closes
+          line = pipeline.sentToPendingImports(b)
+              ? 'app.listen.portion_in_queue'
+              : 'app.listen.portion_added_gone';
         }
       } on Object {
-        // a library that cannot be read leaves the row as the phone has it
+        // a library that cannot be read leaves the row as the phone has it, with nothing said of its quote
       }
     }
     if (mounted) {

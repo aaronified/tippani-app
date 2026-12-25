@@ -547,11 +547,11 @@ void main() {
     expect(managed, 1);
     await press(t, find.text('Look in German'));
     expect(find.text('No German entry for this word.'), findsOneWidget);
-    expect(find.text('DE'), findsOneWidget);
+    expect(find.text('German'), findsOneWidget);
     expect(find.text('Look in English'), findsOneWidget);
     await press(t, find.byTooltip('Back'));
     expect(find.text('No English entry for this word.'), findsOneWidget);
-    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
   });
 
   testWidgets('with no server to ask, a missing word does not send the reader '
@@ -606,7 +606,7 @@ void main() {
   testWidgets('a Bengali word from a quote that names no language is looked up '
       'and kept as Bengali', (t) async {
     await look(t, 'পথ', language: '');
-    expect(find.text('BN'), findsOneWidget);
+    expect(find.text('Bengali'), findsOneWidget);
     await press(t, find.byKey(const ValueKey('save-word')));
     expect(kept.words.single.language, 'bn');
     expect(find.byTooltip('Remove from saved words'), findsOneWidget);
