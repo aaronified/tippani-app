@@ -597,7 +597,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
                       : 'app.listen.portion_listen',
                 ),
               ),
-              onPressed: () => _listen(b, p.start, p.end),
+              onPressed: () {
+                final w = portionWindow(p, sentences, span);
+                unawaited(_listen(b, w.start, w.end));
+              },
             ),
         ],
       ),

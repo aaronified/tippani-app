@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../l10n/l10n.dart';
 import '../../settings/preference_scope.dart';
 import '../speech/speech_check.dart';
 import 'listen_controller.dart';
@@ -8,8 +11,10 @@ import 'listen_controller.dart';
 /// The player's own settings, kept for the account in use (ADR-0034), with the defaults the Audiobookshelf app
 /// has. Changing one tells the native player, which applies the jump amounts, the rewind and the fade.
 class ListenPrefs extends ChangeNotifier {
-  ListenPrefs({this._prefs, PreferenceScope? scope, this._player})
-    : _scope = scope ?? PreferenceScope.instance;
+  ListenPrefs({this._prefs, PreferenceScope? scope, this._player, this._words})
+    : _scope = scope ?? PreferenceScope.instance {
+    _words?.addListener(_wordsChanged);
+  }
 
   /// The jump amounts the official app offers, in seconds.
   static const jumpChoices = [5, 10, 15, 30, 60, 120, 300];
@@ -17,6 +22,13 @@ class ListenPrefs extends ChangeNotifier {
   SharedPreferences? _prefs;
   final PreferenceScope _scope;
   final ListenController? _player;
+
+  /// The app's words, for what the native side writes in the app's language. Null in a test about something else.
+  final L10n? _words;
+
+  /// Set once [load] has read the settings: before that there is only the defaults, not to be pushed over the
+  /// ones the native player holds.
+  bool _loaded = false;
 
   int jumpBack = 10;
   int jumpForward = 10;
@@ -89,8 +101,19 @@ class ListenPrefs extends ChangeNotifier {
       );
       if (kept != null) speechResults[r] = kept;
     }
+    _loaded = true;
     notifyListeners();
     await _push();
+  }
+
+  void _wordsChanged() {
+    if (_loaded) unawaited(_push());
+  }
+
+  @override
+  void dispose() {
+    _words?.removeListener(_wordsChanged);
+    super.dispose();
   }
 
   static String _button(String? v, String fallback) =>
@@ -115,6 +138,10 @@ class ListenPrefs extends ChangeNotifier {
     'bookmarkWindowAfterSeconds': windowAfter,
     'allowOnlineSpeech': allowOnlineSpeech,
     'widgetMonochrome': widgetMonochrome,
+    // for the date a press from the notification or a widget is named by, which only the native side writes
+    'monthNames': [
+      for (var m = 1; m <= 12; m++) (_words?.tr ?? tx)('vocab.month.$m.label'),
+    ].join('|'),
   };
 
   Future<void> _save(String name, Object value) async {

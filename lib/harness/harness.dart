@@ -496,7 +496,7 @@ class Harness {
         capabilities: () => controller.check?.capabilities,
       ),
     );
-    final listenPrefs = ListenPrefs(player: player);
+    final listenPrefs = ListenPrefs(player: player, words: l10n);
     final mirror = library == null || editions == null
         ? null
         : MirrorController(

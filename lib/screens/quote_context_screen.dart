@@ -360,11 +360,15 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
               constraints: BoxConstraints(
                 maxWidth: under ? double.infinity : _barChip,
               ),
-              child: Text(
-                locator,
-                maxLines: under ? 4 : 1,
-                softWrap: under,
-                overflow: TextOverflow.ellipsis,
+              // under the bar the words may take two lines or more, and need room above and below them
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: under ? 8 : 0),
+                child: Text(
+                  locator,
+                  maxLines: under ? 4 : 1,
+                  softWrap: under,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             onPressed: _showLocator,
