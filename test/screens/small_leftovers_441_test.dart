@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/account/preferences.dart';
@@ -18,6 +19,7 @@ import 'package:tippani/screens/quote_context_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/app_theme.dart';
+import 'package:tippani/theme/tabler.dart';
 import 'package:tippani/tools/quote_context.dart';
 
 import '../support/fake_abs.dart';
@@ -236,6 +238,79 @@ void main() {
     expect(words.height, greaterThan(20), reason: 'it takes two lines');
     expect(words.top - chip.top, greaterThanOrEqualTo(5));
     expect(chip.bottom - words.bottom, greaterThanOrEqualTo(5));
+  });
+
+  testWidgets('where this is at twice the text size: no line of a wrapped '
+      'chapter meets the outline', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    final lib = MemoryLibrary();
+    final w = await lib.addWork(const WorkDraft(title: 'Walden'));
+    const chapter = 'The Chapter Where Economy Is Explained';
+    final q = await lib.addQuote(
+      QuoteDraft(
+        text: 'Simplify, simplify.',
+        workId: w.id,
+        chapter: chapter,
+        location: '22',
+      ),
+    );
+    await t.pumpWidget(
+      ContextScope(
+        source: _Lines(),
+        child: MaterialApp(
+          // as the app draws it at this size: a chip's leading slot grows with the words
+          theme: forTextScale(
+            buildTheme(ColorScheme.fromSeed(seedColor: Colors.brown)),
+            const TextScaler.linear(2),
+          ),
+          home: QuoteContextScreen(quote: q, work: w),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final pill = find
+        .descendant(
+          of: find.byType(ActionChip),
+          matching: find.byType(Material),
+        )
+        .first;
+    final rect = t.getRect(pill);
+    // the outline as drawn, taken in by the width a letter must keep clear of it
+    final inside = t
+        .widget<Material>(pill)
+        .shape!
+        .getOuterPath(rect.deflate(3), textDirection: TextDirection.ltr);
+    final words = find.descendant(
+      of: find.byType(ActionChip),
+      matching: find.textContaining(chapter),
+    );
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.descendant(of: words, matching: find.byType(RichText)),
+    );
+    final lines = paragraph.getBoxesForSelection(
+      TextSelection(
+        baseOffset: 0,
+        extentOffset: paragraph.text.toPlainText().length,
+      ),
+    );
+    expect(lines.length, greaterThan(2), reason: 'it wraps');
+    for (final line in lines) {
+      final box = line.toRect().shift(paragraph.localToGlobal(Offset.zero));
+      for (final corner in [
+        box.topLeft,
+        box.topRight,
+        box.bottomLeft,
+        box.bottomRight,
+      ]) {
+        expect(inside.contains(corner), isTrue, reason: '$corner in $rect');
+      }
+    }
+    final glyph = t.getRect(find.byIcon(Ti.bookmark));
+    expect(t.getRect(words).left - glyph.right, greaterThanOrEqualTo(10));
   });
 
   testWidgets('the native side is told the months in the app\'s language, '
