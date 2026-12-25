@@ -176,6 +176,7 @@ class Harness {
     this.tools,
     this.tags,
     this.tellShared,
+    this.writes,
     this.lookup,
     this.boards,
     this.tour,
@@ -324,6 +325,10 @@ class Harness {
 
   /// Tells the server a quote was shared, so it counts as seen. Null in a test about something else.
   final TellShared? tellShared;
+
+  /// The small changes that wait for the server, and those it would not take (Home says which). Null in a test about
+  /// something else.
+  final OfflineWrites? writes;
 
   /// Finds a work's details through the paired server. Null in a test that is about something else.
   final WorkLookup? lookup;
@@ -641,6 +646,7 @@ class Harness {
       tools: PairedServerTools(controller, writes: writes),
       tags: PairedTagService(controller, writes: writes),
       tellShared: tellSharedThrough(writes),
+      writes: writes,
       lookup: PairedWorkLookup(controller),
       boards: library == null ? null : ServerBoards(controller, library),
     );
@@ -686,6 +692,7 @@ class Harness {
     AnthologyService? anthologies,
     ServerTools? tools,
     TagService? tags,
+    OfflineWrites? writes,
     WorkLookup? lookup,
     BoardService? boards,
     TourStore? tour,
@@ -758,6 +765,7 @@ class Harness {
       anthologies: anthologies,
       tools: tools,
       tags: tags,
+      writes: writes,
       lookup: lookup,
       boards: boards,
       tour: tour,

@@ -118,6 +118,34 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
     if (done) await _load();
   }
 
+  /// How wide a book's tile is: its cover's [side]; more where the longest word of [title] would otherwise be broken
+  /// in two, or where a long title would make a tall thin column (up to twice the cover). Never past the page.
+  double _tileWidth(BuildContext context, String title, double side) {
+    var style = DefaultTextStyle.of(context).style
+        .merge(Theme.of(context).textTheme.labelMedium);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.copyWith(fontWeight: FontWeight.bold);
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final most = MediaQuery.sizeOf(context).width - 32;
+    var width = math.min(
+      math.max(side, painter.minIntrinsicWidth.ceilToDouble()),
+      most,
+    );
+    final widest = math.min(side * 2, most);
+    painter.layout(maxWidth: width);
+    while (painter.computeLineMetrics().length > 4 && width < widest) {
+      width = math.min(width + side / 2, widest);
+      painter.layout(maxWidth: width);
+    }
+    painter.dispose();
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) =>
       // a poster the phone saves later (a download, or the book just played) redraws the row
@@ -153,7 +181,7 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
                     onLongPress: () => _menu(context, b),
                     onTap: () => openBook(context, widget.kit, b),
                     child: SizedBox(
-                      width: side,
+                      width: _tileWidth(context, b.title, side),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -170,12 +198,8 @@ class _ContinueListeningRowState extends State<ContinueListeningRow> {
                             size: side,
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            b.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium,
-                          ),
+                          // said whole: the reader is choosing what to resume, and a cut title ends mid-word
+                          Text(b.title, style: theme.textTheme.labelMedium),
                         ],
                       ),
                     ),

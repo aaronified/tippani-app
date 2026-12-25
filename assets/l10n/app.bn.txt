@@ -1172,6 +1172,27 @@ app.read_aloud_settings.this_phone_has_no_voice_for = এই ফোনে ওই
 app.read_aloud_settings.try_this_voice = এই কণ্ঠ চেষ্টা করুন
 app.read_aloud_settings.voice = কণ্ঠ
 
+# --- refused ---
+app.refused.title.one = অফলাইনে করা একটা পরিবর্তন নেওয়া হয়নি
+app.refused.title.other = অফলাইনে করা {n}টা পরিবর্তন নেওয়া হয়নি
+app.refused.message.one = অফলাইনে করা একটা পরিবর্তন নেওয়া হয়নি। কোনটা আর কেন, হোমে লেখা আছে।
+app.refused.message.other = অফলাইনে করা {n}টা পরিবর্তন নেওয়া হয়নি। কোনগুলো আর কেন, হোমে লেখা আছে।
+app.refused.tag_renamed = “{name}” ট্যাগের নাম বদলে “{to}” করা
+app.refused.tag_changed = “{name}” ট্যাগের নতুন রং বা ধরন
+app.refused.tag = “{name}” ট্যাগে একটা পরিবর্তন
+app.refused.tag_deleted = “{name}” ট্যাগ মোছা
+app.refused.tag_delete_unnamed = একটা ট্যাগ মোছা
+app.refused.restore = বিন থেকে “{name}” ফিরিয়ে আনা
+app.refused.restore_unnamed = বিন থেকে কিছু একটা ফিরিয়ে আনা
+app.refused.context_all = উদ্ধৃতির চারপাশের প্রসঙ্গের নতুন সেটিং
+app.refused.context_work = “{name}”-এর প্রসঙ্গের নতুন সেটিং
+app.refused.context_unnamed = একটা শিরোনামের প্রসঙ্গের নতুন সেটিং
+app.refused.rating = “{name}”-কে দেওয়া আপনার রেটিং
+app.refused.rating_unnamed = আপনার দেওয়া একটা রেটিং
+app.refused.other = আরেকটা পরিবর্তন
+app.refused.why = সার্ভার বলেছে: {reason}
+app.refused.no_reason = সার্ভার কোনও কারণ জানায়নি।
+
 # --- search ---
 app.search.filter = ফিল্টার
 app.search.n_titles = {n}টা শিরোনাম

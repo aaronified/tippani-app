@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../detail/detail_frame.dart' show showDetailSheet;
 
 import '../anthologies/anthologies.dart';
+import '../api/offline_writes.dart';
 import '../app_controller.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../imports/import_service.dart';
@@ -23,6 +24,7 @@ import 'quote_menu.dart';
 import 'library_widgets.dart' show QuoteTile;
 import 'quiz_screen.dart';
 import 'quote_screen.dart';
+import 'refused_changes.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
@@ -93,6 +95,7 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenImports,
     this.onAdd,
     this.listen,
+    this.writes,
     this.clock,
     this.random,
   });
@@ -120,6 +123,9 @@ class DashboardScreen extends StatefulWidget {
 
   /// The listening player and Audiobookshelf sign-in, for the Continue listening row; null leaves the row out.
   final ListenKit? listen;
+
+  /// The changes made offline, for the note of any the server would not take; null leaves the note out.
+  final OfflineWrites? writes;
 
   /// The time and the dice, so a test can fix them.
   final DateTime Function()? clock;
@@ -436,6 +442,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               onSubmitted: (text) => widget.onSearch?.call(text),
             ),
           ),
+          if (widget.writes != null)
+            RefusedChangesCard(writes: widget.writes!, works: _byId.values),
           if (widget.controller.serverUrl != null && !widget.controller.paired)
             _notPaired(context),
           // nothing to count, quiz or shuffle yet: how to start stands where they would
