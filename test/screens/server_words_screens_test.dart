@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/admin/admin_service.dart';
 import 'package:tippani/api/abs_gateway.dart';
 import 'package:tippani/api/api_client.dart';
 import 'package:tippani/api/capabilities.dart';
@@ -15,12 +16,14 @@ import 'package:tippani/app_controller.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/metadata/metadata_service.dart';
 import 'package:tippani/screens/abs_gateway_screen.dart';
+import 'package:tippani/screens/admin_update_screen.dart';
 import 'package:tippani/screens/grimmory_gateway_screen.dart';
 import 'package:tippani/screens/metadata_tools_screen.dart';
 import 'package:tippani/screens/speech_models_admin_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/widgets/problem_note.dart';
 
+import '../support/fake_admin.dart';
 import '../support/fake_metadata.dart';
 import '../support/fake_server.dart';
 
@@ -48,6 +51,71 @@ Future<L10n> _bengali(WidgetTester t) async {
   Tr.current = bn;
   addTearDown(() => Tr.current = null);
   return bn;
+}
+
+Future<AppController> _paired(WidgetTester t) async {
+  late AppController controller;
+  await t.runAsync(() async {
+    SharedPreferences.setMockInitialValues({
+      'server_url': 'https://tippani.example.org',
+    });
+    final server = FakeServer();
+    controller = AppController(
+      SettingsStore(await SharedPreferences.getInstance(), MemoryTokenVault()),
+      clientFactory: server.factory,
+    );
+    await controller.load();
+    await controller.pair('ABCD2345', 'phone');
+  });
+  return controller;
+}
+
+/// A server that can update itself: applying fails as [failure] says, through the app's own server call, and a check
+/// made after that finds the new version running.
+class _Updating extends FakeAdmin {
+  _Updating(this.controller, this.failure) {
+    update = const UpdateInfo(
+      current: 'v3.6.0',
+      latest: 'v3.7.0',
+      available: true,
+      canSelfUpdate: true,
+    );
+  }
+
+  final AppController controller;
+  final ApiException failure;
+  bool applied = false;
+
+  @override
+  Future<void> applyUpdate() {
+    applied = true;
+    return serverCall<void>(controller, (c) async => throw failure);
+  }
+
+  @override
+  Future<UpdateInfo> updateCheck() async =>
+      applied ? const UpdateInfo(current: 'v3.7.0', latest: 'v3.7.0') : update;
+}
+
+/// Presses the update button and says yes, then gives the screen time to ask the server again.
+Future<void> _update(WidgetTester t, ApiException failure) async {
+  final admin = _Updating(await _paired(t), failure);
+  await _open(
+    t,
+    AdminUpdateScreen(
+      service: admin,
+      pollEvery: const Duration(milliseconds: 10),
+    ),
+  );
+  await t.tap(find.byType(FilledButton));
+  await t.pumpAndSettle();
+  await t.tap(
+    find.widgetWithText(FilledButton, tx('settings.jobs.kind.update-apply')),
+  );
+  for (var i = 0; i < 20; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+  expect(admin.applied, isTrue);
 }
 
 Future<void> _open(WidgetTester t, Widget screen) async {
@@ -287,22 +355,7 @@ void main() {
     t,
   ) async {
     final bn = await _bengali(t);
-    late AppController controller;
-    await t.runAsync(() async {
-      SharedPreferences.setMockInitialValues({
-        'server_url': 'https://tippani.example.org',
-      });
-      final server = FakeServer();
-      controller = AppController(
-        SettingsStore(
-          await SharedPreferences.getInstance(),
-          MemoryTokenVault(),
-        ),
-        clientFactory: server.factory,
-      );
-      await controller.load();
-      await controller.pair('ABCD2345', 'phone');
-    });
+    final controller = await _paired(t);
     Future<ServerException> fail(String words) async {
       try {
         await serverCall<void>(
@@ -336,5 +389,39 @@ void main() {
       ),
     );
     expect(cause, 'সার্ভার এটা করতে পারেনি।');
+  });
+
+  for (final (what, failure) in const [
+    ('cut off', ApiException(ApiFailure.network, 'Connection closed')),
+    ('too slow', ApiException(ApiFailure.timeout, 'no answer in time')),
+  ]) {
+    testWidgets('in Bengali, an update whose answer is $what is not taken as '
+        'refused', (t) async {
+      await _update(t, failure);
+      expect(
+        find.text(
+          tx('app.admin_update.the_server_now_runs_current', {
+            'current': 'v3.7.0',
+          }),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('an update the server refuses says why and stops', (t) async {
+    await _update(
+      t,
+      const ApiException(ApiFailure.server, 'write failed', 500),
+    );
+    expect(find.text('সেভ করা গেল না'), findsOneWidget);
+    expect(
+      find.text(
+        tx('app.admin_update.the_server_now_runs_current', {
+          'current': 'v3.7.0',
+        }),
+      ),
+      findsNothing,
+    );
   });
 }

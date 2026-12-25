@@ -106,7 +106,8 @@ String serverWords(String words) {
 }
 
 /// A sync run's summary in the reader's language: clauses joined with "; ", each said on its own, so one the app does
-/// not know stays in the server's words and the rest do not.
+/// not know stays in the server's words and the rest do not. A clause that is a whole sentence is followed by a space
+/// alone.
 String serverRunSummary(String words) {
   var rest = words;
   var lead = '';
@@ -137,7 +138,16 @@ String serverRunSummary(String words) {
     said.add(clause.toString());
     rest = end < 0 ? '' : rest.substring(end + 2);
   }
-  return '$lead${said.join('; ')}';
+  final joined = StringBuffer(lead);
+  String? before;
+  for (final clause in said) {
+    if (before != null) {
+      joined.write(before.endsWith('.') || before.endsWith('।') ? ' ' : '; ');
+    }
+    joined.write(clause);
+    before = clause;
+  }
+  return joined.toString();
 }
 
 /// The words the server's note lists a changed field by, where they are not the field's own name.

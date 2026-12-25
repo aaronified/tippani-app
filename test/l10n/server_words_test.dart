@@ -332,4 +332,19 @@ void main() {
       );
     },
   );
+
+  test('a clause that ends its sentence takes a space before the next, not a '
+      'semicolon', () async {
+    const run =
+        'Grimmory did not take a rating (rating must be between 1 and 10), so nothing more is sent. '
+        'Sending is switched off; turn it on again once that is sorted out.; 2 could not be done';
+    expect(serverRunSummary(run), contains('sorted out. 2 could not be done'));
+    await bengali();
+    expect(serverRunSummary(run), endsWith('আবার চালু করুন। 2টা করা গেল না'));
+    // one that does not end its sentence still takes the semicolon
+    expect(
+      serverRunSummary('series set on 3; 2 could not be done'),
+      'সিরিজ বসেছে 3টায়; 2টা করা গেল না',
+    );
+  });
 }

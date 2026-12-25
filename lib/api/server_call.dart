@@ -5,7 +5,12 @@ import '../l10n/server_words.dart';
 
 /// Anything that went wrong asking the server for something, in words for the reader.
 class ServerException implements Exception {
-  const ServerException(this.message, {this.detail = '', this.status});
+  const ServerException(
+    this.message, {
+    this.detail = '',
+    this.status,
+    this.failure,
+  });
 
   /// What the reader is shown; a sentence of the server's that the app knows is in their language.
   final String message;
@@ -16,6 +21,13 @@ class ServerException implements Exception {
 
   /// The HTTP status the server answered, where there was one (a 404 is "there is no such thing", not a failure).
   final int? status;
+
+  /// How the call failed, where one was made: what to decide by, since [message] is in the reader's language.
+  final ApiFailure? failure;
+
+  /// Nothing came back: the server may still have done what was asked.
+  bool get unanswered =>
+      failure == ApiFailure.network || failure == ApiFailure.timeout;
   @override
   String toString() => message;
 }
@@ -57,6 +69,7 @@ Future<T> serverCall<T>(
       },
       detail: e.detail.trim(),
       status: e.status,
+      failure: e.failure,
     );
   }
 }

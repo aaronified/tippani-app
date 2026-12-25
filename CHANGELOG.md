@@ -10,6 +10,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Fixed
 
 - The server's reasons are in Bengali: why a sync, a download or a check failed, and what a Grimmory sync did, were shown in English.
+- Updating the server works in Bengali: a lost answer while the server restarted was shown as a refusal.
 - Syncing asks the server far less: the app asked about each work's source file, one request a work; now it asks only about works whose file gave a quote its context.
 - A setting changed while waiting changes are being sent is kept: it could be cleared with them and never reach the server.
 - Listen gives a one-line portion the same room as the line: the portion's own button could lose its first or last sound.
