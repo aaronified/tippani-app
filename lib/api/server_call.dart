@@ -1,10 +1,13 @@
 import '../app_controller.dart';
 import 'api_client.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 
 /// Anything that went wrong asking the server for something, in words for the reader.
 class ServerException implements Exception {
   const ServerException(this.message, {this.detail = '', this.status});
+
+  /// What the reader is shown; a sentence of the server's that the app knows is in their language.
   final String message;
 
   /// The server's own words, where it sent any: kept apart from [message] so a screen can say a plain sentence and
@@ -48,8 +51,8 @@ Future<T> serverCall<T>(
           'app.board_service.the_server_asks_you_to_wait',
         ),
         ApiFailure.server || ApiFailure.badResponse =>
-          e.detail.isNotEmpty
-              ? e.detail
+          e.detail.trim().isNotEmpty
+              ? serverWords(e.detail.trim())
               : tx('app.admin_service.the_server_could_not_do_that'),
       },
       detail: e.detail.trim(),

@@ -25,6 +25,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../text/human_date.dart';
 import '../text/language_names.dart';
 import 'group_header.dart';
@@ -242,7 +243,11 @@ class _WorkScreenState extends State<WorkScreen> {
       return;
     }
     if (!it.checked) {
-      say(it.error.isEmpty ? tr('app.work.sources_unreachable') : it.error);
+      say(
+        it.error.isEmpty
+            ? tr('app.work.sources_unreachable')
+            : serverWords(it.error),
+      );
       return;
     }
     if (it.diffs.isEmpty) {

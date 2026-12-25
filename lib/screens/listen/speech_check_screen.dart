@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/speech_models.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/server_words.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/speech/speech_check.dart';
 import '../../listen/speech/speech_model_engine.dart';
@@ -544,7 +545,7 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
       SpeechModelIssue.fetching => context.tr('app.speech.issue_fetching'),
       SpeechModelIssue.serverFailed => context.tr(
         'app.speech.issue_server_failed',
-        {'message': detail.isEmpty ? '-' : detail},
+        {'message': detail.isEmpty ? '-' : serverWords(detail)},
       ),
       SpeechModelIssue.noSpace => context.tr('app.speech.issue_no_space', {
         'size': bytesLabel(m.neededBytes ?? m.sizeBytes),

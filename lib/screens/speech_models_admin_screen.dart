@@ -9,6 +9,7 @@ import '../api/capabilities.dart';
 import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../widgets/page_foot.dart';
 import '../theme/material_surface.dart';
 import '../theme/success.dart';
@@ -99,7 +100,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
 
   String _words(Object e, {String? fallback, bool plain = false}) {
     if (!plain && e is ApiException && e.detail.trim().isNotEmpty) {
-      return e.detail.trim();
+      return serverWords(e.detail.trim());
     }
     if (e is ApiException && e.status == 503) {
       return context.tr('app.speech_admin.offline');
@@ -341,7 +342,8 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
               const LinearProgressIndicator(),
               const SizedBox(height: 8),
               Text(context.tr('app.speech_admin.fetching_line')),
-              if (m.message.trim().isNotEmpty) Text(m.message.trim()),
+              if (m.message.trim().isNotEmpty)
+                Text(serverWords(m.message.trim())),
             ] else if (m.state == ServerModelState.ready)
               Text(context.tr('app.speech_admin.ready_line', {'mb': mb}))
             else ...[
@@ -355,7 +357,10 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
                 ),
               if (failed && m.message.trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(m.message.trim(), style: TextStyle(color: scheme.error)),
+                Text(
+                  serverWords(m.message.trim()),
+                  style: TextStyle(color: scheme.error),
+                ),
               ],
               if (!widget.admin) ...[
                 const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
 import '../people/picture.dart';
 import '../l10n/l10n.dart';
+import '../l10n/server_words.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -717,9 +718,9 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
           if (bad.isNotEmpty)
             context.tr('app.metadata_tools.n_could_not_be', {
               'n': bad.length,
-              'why': bad.first.error,
+              'why': serverWords(bad.first.error),
             }),
-          if (notes.isNotEmpty) notes.first.note,
+          if (notes.isNotEmpty) serverNote(notes.first.note, fieldName),
         ].join(' '),
       );
       Navigator.of(context).pop(ok);
@@ -767,7 +768,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                     context.tr('app.metadata_tools.not_checked_x', {
                       'x': i.error.isEmpty
                           ? context.tr('app.work.sources_unreachable')
-                          : i.error,
+                          : serverWords(i.error),
                     }),
                     style: TextStyle(color: scheme.error),
                   ),
