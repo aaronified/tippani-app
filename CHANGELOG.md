@@ -13,7 +13,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Apply no longer covers what the web says: it has its own place at the foot of the screen.
 - Which one is it? shows choices: each result is a card, with a mark where there is no cover.
 - Long account names are easy to read: on an Audiobookshelf or Grimmory page the account and server break at punctuation.
-- A connected server's page is in groups: one card each, ending above the bottom bar, and the note names Disconnect.
+- A connected server's page is in groups: one card each, ending above the bottom bar, and the note says it is about disconnecting.
 - Counts on a server's page are easier to read: 1,204, and Grimmory says how many are missing only once.
 - Failed and Ready look different on Speech models: red and green.
 - The add button is off the quote cards: on a board that lists quotes it is at the top, beside the next-board arrow.
