@@ -30,8 +30,9 @@
   screen that still holds the temporary id keeps working. A change the server refuses is dropped and shown. Preferences keep the settings changed offline
   apart, each with the value the phone held when it was made: it is sent only while the server still holds that value, so a setting changed on the web
   meanwhile wins, and the read-back never overwrites what is still waiting.
-- **The context of every synced quote is kept on the phone**, one file each (`FileContextStore`): after each sync run the phone asks which quotes of each
-  work have one (`/sources/context-ids`) and fetches those it does not hold, 150 a run. A quote the server lists but cannot find is noted as having none
+- **The context of every synced quote is kept on the phone**, one file each (`FileContextStore`): after each sync run the phone reads the list of source
+  files once (`/sources/all`), asks only the works whose files gave context which of their quotes have one (`/sources/context-ids`), and fetches those it
+  does not hold, 150 a run. A server older than 3.4.2 has no list, so each work is asked. A quote the server lists but cannot find is noted as having none
   for a week. With no server the widest window kept answers whatever was asked.
 - **The Server tab is everything the server holds.** Besides the connection, sync, devices, statistics, the bin, metadata, Checks, source files and
   administration, it carries **Your settings on the server**: the account, language, text and quotes, colours, sections (with how long the bin keeps

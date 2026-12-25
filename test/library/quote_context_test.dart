@@ -352,6 +352,113 @@ void main() {
       },
     );
 
+    Map<String, Object?> attached(
+      String subject,
+      int subjectId,
+      int withContext,
+    ) => {
+      'subject': subject,
+      'subject_id': subjectId,
+      'with_context': withContext,
+    };
+
+    /// 250 synced works, one quote each. Returns the library and the list the server's `/sources/...` reads are noted
+    /// in, with [sources] as its `/sources/all` answer (an older server's refusal when null).
+    Future<(MemoryLibrary, List<String>)> shelf(
+      List<Map<String, Object?>>? sources,
+    ) async {
+      final lib = MemoryLibrary();
+      for (var i = 1; i <= 250; i++) {
+        final w = await lib.addWork(
+          WorkDraft(
+            kind: i == 4 ? WorkKind.film : WorkKind.book,
+            title: 'Work $i',
+          ),
+        );
+        await lib.setWorkServerId(w.id, i);
+        final q = await lib.addQuote(
+          QuoteDraft(text: 'Line $i.', workId: w.id),
+        );
+        await lib.setQuoteServerId(q.id, 1000 + i);
+      }
+      final asked = <String>[];
+      server.contexts['annotation/1003'] = answer();
+      server.contexts['dialogue/1004'] = answer();
+      server.extra = (r, path) async {
+        if (r.method != 'GET' || !path.startsWith('/sources/')) return null;
+        final query = r.url.hasQuery ? '?${r.url.query}' : '';
+        asked.add('$path$query');
+        if (path == '/sources/all') {
+          return sources == null
+              ? server.json({'error': 'method not allowed'}, 405)
+              : server.json({'sources': sources});
+        }
+        final id = r.url.queryParameters['subject_id'];
+        return server.json({
+          'ids': id == '3' ? [1003] : (id == '4' ? [1004] : []),
+        });
+      };
+      return (lib, asked);
+    }
+
+    test(
+      'only the works whose files gave context are asked which quotes have one',
+      () async {
+        await rig();
+        final (lib, asked) = await shelf([
+          attached('book', 3, 1),
+          attached('screen', 4, 1),
+          attached('book', 5, 0),
+        ]);
+
+        expect(await keepContexts(lib, source), 2);
+        expect(
+          asked,
+          unorderedEquals([
+            '/sources/all',
+            '/sources/context-ids?subject=book&subject_id=3',
+            '/sources/context-ids?subject=screen&subject_id=4',
+          ]),
+          reason: 'three requests for 250 works, not one each',
+        );
+      },
+    );
+
+    test('a library with no source file costs one request a sync', () async {
+      await rig();
+      final (lib, asked) = await shelf([]);
+      await lib.addQuote(const QuoteDraft(text: 'A proverb.'));
+      expect(await keepContexts(lib, source), 0);
+      expect(asked, ['/sources/all']);
+    });
+
+    test(
+      'standalone quotes are asked about when a file gave one context',
+      () async {
+        await rig();
+        final (lib, asked) = await shelf([attached('utterance', 0, 1)]);
+        await keepContexts(lib, source);
+        expect(asked, [
+          '/sources/all',
+          '/sources/context-ids?subject=utterance',
+        ]);
+      },
+    );
+
+    test(
+      'a server with no list of source files is asked work by work',
+      () async {
+        await rig();
+        final (lib, asked) = await shelf(null);
+        expect(await keepContexts(lib, source), 2);
+        expect(
+          asked.where((p) => p.startsWith('/sources/context-ids')),
+          hasLength(251),
+          reason: '250 works and the standalone quotes',
+        );
+      },
+    );
+
     test('a server that errors is said, with the reason', () async {
       await rig();
       server.failContextWith = 500;

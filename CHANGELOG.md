@@ -9,6 +9,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Syncing asks the server far less: the app asked about each work's source file, one request a work; now it asks only about works whose file gave a quote its context.
 - A setting changed while waiting changes are being sent is kept: it could be cleared with them and never reach the server.
 - Listen gives a one-line portion the same room as the line: the portion's own button could lose its first or last sound.
 - Where this is gives a long chapter room: its lines sat against the chip's edges, and at large text the outline crossed them.

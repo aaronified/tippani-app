@@ -173,6 +173,33 @@ class PairedQuoteContext implements QuoteContextSource {
     return age < (have.none ? _noneFor : _keptFor);
   }
 
+  /// Which works have any stored context (`book-3`, `screen-4`), and `utterance` when the standalone quotes have
+  /// some: one request for the whole library, the list of the reader's source files (`/sources/all`). Null when the
+  /// server does not say (one older than 3.4.2 has no such list), so each work has to be asked.
+  Future<Set<String>?> subjectsWithContext() async {
+    try {
+      // live: this read is the sync's own and leaves the Source files screen's kept copy alone
+      final r = await _controller.withClient(
+        (c) => c.getJsonLive('/sources/all'),
+      );
+      final sources = r is Map ? r['sources'] : null;
+      if (sources is! List) return null;
+      final found = <String>{};
+      for (final s in sources) {
+        final count = s is Map ? s['with_context'] : null;
+        if (count is! num) return null;
+        if (count == 0) continue;
+        final subject = (s as Map)['subject'];
+        found.add(
+          subject == 'utterance' ? 'utterance' : '$subject-${s['subject_id']}',
+        );
+      }
+      return found;
+    } on ApiException {
+      return null;
+    }
+  }
+
   /// The server ids of the quotes of one work that have a stored context (`/sources/context-ids`), or of all the
   /// standalone quotes when [workId] is null. Null when the server could not be asked.
   Future<Set<int>?> idsWithContext(String subject, int? workId) async {
@@ -209,14 +236,16 @@ class ContextScope extends InheritedWidget {
 }
 
 /// Keeps the context of every synced quote on the phone, so they read with no server (ADR-0022). The server says
-/// which quotes of each work have one, so a quote with none is not asked about; only what is not kept yet is
-/// fetched, up to [limit] a run, and the rest follows at the next sync. Returns how many contexts were fetched.
+/// which works have any, and then which quotes of those have one, so a work or a quote with none is not asked about;
+/// only what is not kept yet is fetched, up to [limit] a run, and the rest follows at the next sync. Returns how many
+/// contexts were fetched.
 Future<int> keepContexts(
   LibraryStore library,
   PairedQuoteContext source, {
   int limit = 150,
 }) async {
   var fetched = 0;
+  final withContext = await source.subjectsWithContext();
   Future<bool> keepOf(Work? work, int? workServerId) async {
     final subject = work == null
         ? 'utterance'
@@ -225,6 +254,8 @@ Future<int> keepContexts(
       // not on the server yet: nothing to ask
       return true;
     }
+    final key = work == null ? subject : '$subject-$workServerId';
+    if (withContext != null && !withContext.contains(key)) return true;
     final ids = await source.idsWithContext(subject, workServerId);
     if (ids == null) {
       // the server cannot be asked: try again at the next sync
