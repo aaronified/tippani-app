@@ -187,7 +187,13 @@ class _BookmarkCard extends StatelessWidget {
                       '${b.chapterTitle.isEmpty ? '' : ' · ${b.chapterTitle}'}',
                       style: quiet,
                     ),
-                    Text(context.tr(bookmarkStageToken(b.stage)), style: quiet),
+                    // a press whose clip could not be made is not still recording it: the line below says why
+                    if (b.stage != BookmarkStage.pending ||
+                        b.transcribeError == null)
+                      Text(
+                        context.tr(bookmarkStageToken(b.stage)),
+                        style: quiet,
+                      ),
                     if (b.hasWords)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -203,8 +209,10 @@ class _BookmarkCard extends StatelessWidget {
                         context.tr(bookmarkErrorToken(b.transcribeError)),
                         style: TextStyle(color: scheme.error),
                       ),
-                    // the card opens the portion screen too; the button says so, and what it is for (F-032)
-                    if (b.canChoosePortion || b.waitingForWords)
+                    // the card opens the portion screen too; the button says so, and what it is for (F-032). An added
+                    // clip has nothing left to choose
+                    if (b.stage != BookmarkStage.queued &&
+                        (b.canChoosePortion || b.waitingForWords))
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: FilledButton.tonal(

@@ -11,6 +11,7 @@ import '../../theme/tabler.dart';
 import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
 import '../../widgets/chip_wrap.dart';
+import '../../widgets/message_bar.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -327,6 +328,9 @@ class _BookmarksSheet extends StatefulWidget {
 }
 
 class _BookmarksSheetState extends State<_BookmarksSheet> {
+  /// The sheet's own message bar: one raised on the screen under the sheet would be drawn behind it.
+  final _messages = GlobalKey<ScaffoldMessengerState>();
+
   AbsClient? _client;
   List<AbsBookmark> _marks = const [];
   Object? _error;
@@ -422,7 +426,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           ),
         ]..sort((a, b) => a.time.compareTo(b.time));
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messages.currentState?.showSnackBar(
         SnackBar(content: Text(context.tr('app.listen.bookmark_added'))),
       );
     }
@@ -471,80 +475,94 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           expand: false,
           initialChildSize: 0.6,
           maxChildSize: 0.95,
-          builder: (context, scroll) => Column(
-            children: [
-              _SheetTitle(context.tr('app.listen.your_bookmarks')),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        controller: scroll,
-                        children: [
-                          if (_error != null)
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                context.tr('app.listen.bookmarks_offline'),
-                              ),
-                            ),
-                          if (_marks.isEmpty && _error == null)
-                            EmptyState(
-                              icon: Ti.bookmark,
-                              title: context.tr('app.listen.no_bookmarks'),
-                            ),
-                          for (final m in _marks)
-                            ListTile(
-                              leading: Icon(
-                                Ti.bookmark,
-                                color: m.time == now ? scheme.primary : null,
-                              ),
-                              title: Text(m.title),
-                              subtitle: Text(
-                                clock(
-                                  atSpeed(
-                                    m.time.toDouble(),
-                                    speed,
-                                    scale: kit.prefs.scaleBySpeed,
+          builder: (context, scroll) => AppMessenger(
+            key: _messages,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AboveTheMessage(
+                child: Column(
+                  children: [
+                    _SheetTitle(context.tr('app.listen.your_bookmarks')),
+                    Expanded(
+                      child: _loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : ListView(
+                              controller: scroll,
+                              children: [
+                                if (_error != null)
+                                  Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      context.tr(
+                                        'app.listen.bookmarks_offline',
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              trailing: IconButton(
-                                tooltip: context.tr(
-                                  'app.listen.remove_bookmark',
-                                ),
-                                icon: Icon(
-                                  Ti.trash,
-                                  color: dangerColor(context),
-                                ),
-                                onPressed: () => _delete(m),
-                              ),
-                              onTap: () {
-                                kit.player.seek(m.time.toDouble());
-                                Navigator.pop(context);
-                              },
+                                if (_marks.isEmpty && _error == null)
+                                  EmptyState(
+                                    icon: Ti.bookmark,
+                                    title: context.tr(
+                                      'app.listen.no_bookmarks',
+                                    ),
+                                  ),
+                                for (final m in _marks)
+                                  ListTile(
+                                    leading: Icon(
+                                      Ti.bookmark,
+                                      color: m.time == now
+                                          ? scheme.primary
+                                          : null,
+                                    ),
+                                    title: Text(m.title),
+                                    subtitle: Text(
+                                      clock(
+                                        atSpeed(
+                                          m.time.toDouble(),
+                                          speed,
+                                          scale: kit.prefs.scaleBySpeed,
+                                        ),
+                                      ),
+                                    ),
+                                    trailing: IconButton(
+                                      tooltip: context.tr(
+                                        'app.listen.remove_bookmark',
+                                      ),
+                                      icon: Icon(
+                                        Ti.trash,
+                                        color: dangerColor(context),
+                                      ),
+                                      onPressed: () => _delete(m),
+                                    ),
+                                    onTap: () {
+                                      kit.player.seek(m.time.toDouble());
+                                      Navigator.pop(context);
+                                    },
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-              ),
-              if (!exists)
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: s == null ? null : _create,
-                        icon: const Icon(Ti.bookmark),
-                        label: Text(
-                          context.tr('app.listen.create_bookmark_at', {
-                            'time': clock(kit.player.position),
-                          }),
+                    ),
+                    if (!exists)
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: s == null ? null : _create,
+                              icon: const Icon(Ti.bookmark),
+                              label: Text(
+                                context.tr('app.listen.create_bookmark_at', {
+                                  'time': clock(kit.player.position),
+                                }),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
         );
       },

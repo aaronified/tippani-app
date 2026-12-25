@@ -151,8 +151,8 @@ the sync that reads the server back is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-
 
 `lib/screens/share_screen.dart` (`ShareScreen`, opened with `openShare`), `lib/share/share_subject.dart` (`ShareSubject`: `QuoteShare`,
 `QuotesShare`, `AnthologyShare`), `lib/share/sharer.dart` (`Sharer`, `ShareScope`), `lib/library/share_format.dart` (`ShareFormat`,
-`shareFieldsOf`, `shareDefaults`, `buildShareText`, `buildQuotesText`, `shareCredit`) and `QuoteCard.show`. **Every share in the app is this one
-screen** ([ADR-0031](ADR-0031-Every-Share-Is-One-Screen-With-A-Subject.md)); no other screen calls Android's share sheet. The subject says what the
+`shareFieldsOf`, `shareDefaults`, `buildShareText`, `buildQuotesText`, `shareCredit`) and `lib/share/share_picture.dart` (`SharePicture`).
+**Every share in the app is this one screen** ([ADR-0031](ADR-0031-Every-Share-Is-One-Screen-With-A-Subject.md)); no other screen calls Android's share sheet. The subject says what the
 formats are, what the parts are and how each format is written; the screen is the same for all. It mirrors the web dialog
 (`web/frontend/src/share.jsx` in the Tippani repository) for one quote: the same five formats, the same parts, the same parts off by default.
 Keep the two in step when one changes. The picture is the card with only the switched-on parts drawn; the text formats are the same parts as
@@ -178,17 +178,17 @@ SharedPreferences. Screens take a `Speaker`, so tests use a fake.
 
 ## The quote screen, sharing and saving
 
-`lib/screens/quote_screen.dart` (`QuoteScreen`), `lib/screens/quote_card.dart` (`QuoteCard`, `captureCard`) and `lib/library/quote_text.dart`
-(`quoteAttribution`, `quoteShareText`). A quote in the library or on a work's page opens here, not in the editor; Edit is in its app bar.
+`lib/screens/quote_screen.dart` (`QuoteScreen`) and `lib/library/quote_text.dart` (`quoteAttribution`, `quoteShareText`). A quote in the
+library or on a work's page opens here, not in the editor; Edit is in its app bar.
 
-- **The picture is the screen.** `QuoteCard` is what the reader sees and what `captureCard` draws into a PNG (a `RepaintBoundary`, scaled to
-  about 1080 pixels wide). Sit it on a solid ground, as `QuoteScreen` does, or the rounded corners come out transparent and a chat app paints
-  them black.
-- **Sharing and saving go through functions the screen is given** (`ShareText`, `ShareImage`, `BackupPicker.save`), so a test stands in for the
-  share sheet and the file picker. Nothing here reaches a server.
-- **Testing a picture needs real time.** Drawing an image is not driven by the widget test's clock: run the tap inside `tester.runAsync` and
-  wait for the result (see `waitFor` in `test/library/quote_screen_test.dart`). One message per test: a snackbar made while a picture is
-  drawing gets a real timer, and two of them in one test fire after it ends.
+- **The picture is `SharePicture`, not the quote screen.** The Share screen draws it inside a `RepaintBoundary` and `captureCard`
+  (`lib/screens/quote_card.dart`) turns that into a PNG `shareWidth * shareScale` pixels wide. `QuoteCard`, in the same file, is an older
+  card that no screen draws; only tests use it.
+- **Sharing and saving go through objects the screen is given** (`Sharer`, from `ShareScope`, and `BackupPicker.save`), so a test stands in for
+  the share sheet and the file picker. Nothing here reaches a server.
+- **Testing a picture needs real time.** Drawing an image is not driven by the widget test's clock: draw it inside `tester.runAsync` (see
+  `test/share/share_text_size_test.dart`). One message per test: a snackbar made while a picture is drawing gets a real timer, and two of
+  them in one test fire after it ends.
 
 ## Syncing with the server (the pull)
 

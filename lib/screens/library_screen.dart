@@ -930,6 +930,15 @@ class _LibraryScreenState extends State<LibraryScreen>
     return UnderAnotherBar(child: scaffold);
   }
 
+  /// What [name] is to the works that credit it: "Author", "Director", both where it is both. Null for a name no work
+  /// credits.
+  String? _creditedAs(String name) {
+    final on = _shelf.byPerson[name.toLowerCase()];
+    return on == null
+        ? null
+        : {for (final w in on) creatorLabel(w.kind)}.join(', ');
+  }
+
   /// What stays put over the shelf while it scrolls, under the search: the people and tags the words found, and the
   /// choices. Rows of the top's one surface, which draw no surface of their own.
   List<Widget> _pinned(BuildContext context, LibraryCounts? counts) {
@@ -943,6 +952,8 @@ class _LibraryScreenState extends State<LibraryScreen>
               for (final c in _people)
                 PersonChip(
                   chip: c,
+                  // every name a search finds is a credit on some work: a screen reader says which, by its kind
+                  what: _creditedAs(c.name),
                   dense: true,
                   onTap: () => pressChip(context, c, (f) async {
                     await _applyChip(f);

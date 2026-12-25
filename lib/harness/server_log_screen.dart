@@ -119,7 +119,9 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
             'app.server_log.could_not_reach_the_server',
           ),
           _ => context.tr('app.server_log.could_not_give', {
-            'why': e.detail.isEmpty ? e.failure.name : e.detail,
+            // with nothing said by the server, its status number: the app's own name for the failure means
+            // nothing to a reader
+            'why': e.detail.isEmpty ? 'HTTP ${e.status}' : e.detail,
           }),
         };
       });

@@ -213,8 +213,6 @@ class TranscriptionRunner(
     /// Sends the title, once the ABS bookmark exists. Offline or refused leaves the row as it is for next time.
     private suspend fun title(r: BookmarkRow) {
         if (r.titleSent || r.transcript == null) return
-        val excerpt = TitleExcerpt.of(r.transcript)
-        if (excerpt.isEmpty()) return
         var fresh = rows.get(r.uuid) ?: return
         if (!fresh.absSynced) {
             // The create may still be queued: send it first, so the title cannot race it.
@@ -225,6 +223,9 @@ class TranscriptionRunner(
             fresh = rows.get(r.uuid) ?: return
             if (!fresh.absSynced) return
         }
+        // Read now and not before a send: the reader may have corrected the words while it ran.
+        val excerpt = TitleExcerpt.of(fresh.transcript ?: return)
+        if (fresh.titleSent || excerpt.isEmpty()) return
         try {
             sendTitle(fresh.itemId, fresh.time, excerpt)
         } catch (e: AbsError) {

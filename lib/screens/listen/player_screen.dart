@@ -18,6 +18,7 @@ import 'player_sheets.dart';
 import '../../theme/tabler.dart';
 import '../../theme/icon_sizes.dart';
 import '../../widgets/edge_fade_row.dart';
+import '../../widgets/message_bar.dart';
 import '../../theme/elevation.dart';
 
 /// Opens the full-screen player over whatever is showing.
@@ -145,12 +146,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           child: Scaffold(
             backgroundColor: absBlack,
-            body: GestureDetector(
-              // a swipe down of more than 100 px closes it to the mini player
-              onVerticalDragEnd: (d) {
-                if ((d.primaryVelocity ?? 0) > 700) Navigator.of(context).pop();
-              },
-              child: SafeArea(child: _screen(context, s)),
+            body: AboveTheMessage(
+              child: GestureDetector(
+                // a swipe down of more than 100 px closes it to the mini player
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) > 700) {
+                    Navigator.of(context).pop();
+                  }
+                },
+                child: SafeArea(child: _screen(context, s)),
+              ),
             ),
           ),
         );

@@ -1245,6 +1245,13 @@ String _kindLabel(String kind) => switch (kind) {
   _ => 'stats.breakdown.$kind.label',
 };
 
+/// The word a count of one [kind] reads with; "series" is the same word for one.
+String _oneOf(String kind) => switch (kind) {
+  'series' => _kindLabel(kind),
+  'people' => 'unit.person.one',
+  _ => 'unit.${kind.substring(0, kind.length - 1)}.one',
+};
+
 class _BreakdownCard extends StatefulWidget {
   const _BreakdownCard({required this.breakdown, this.onOpen});
   final Map<String, Breakdown> breakdown;
@@ -1277,7 +1284,9 @@ class _BreakdownCardState extends State<_BreakdownCard> {
       trailing: Text(
         context.tr('app.stats.count_to_lower_case', {
           'count': b.count,
-          'to_lower_case': context.tr(_kindLabel(current.$1)).toLowerCase(),
+          'to_lower_case': context
+              .tr(b.count == 1 ? _oneOf(current.$1) : _kindLabel(current.$1))
+              .toLowerCase(),
         }),
         style: theme.textTheme.labelMedium?.copyWith(
           color: scheme.onSurfaceVariant,

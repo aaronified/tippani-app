@@ -92,12 +92,14 @@ class BookmarkPipeline {
 
   /// Adds the quote for [b] with the chosen [portion] to its work's annotations, then moves the Audiobookshelf
   /// bookmark to the portion's start (ADR-0049, answer 2: always). The quote goes first and never waits on the
-  /// bookmark: if the move fails the quote is still added and [PortionAdded.bookmark] says what happened.
+  /// bookmark: if the move fails the quote is still added and [PortionAdded.bookmark] says what happened. A clip
+  /// whose quote is already there ([addedFrom]) is only marked added.
   Future<PortionAdded> addPortion(
     BookmarkClip b,
     Portion portion, {
     required List<BookChapter> chapters,
   }) async {
+    if (await _finishAdd(b) case final done?) return done;
     final workId = await _workFor(b);
     final words = wordsOf(b, portion);
     final f = filingFor(b, portion, chapters);
@@ -127,6 +129,7 @@ class BookmarkPipeline {
   /// Adds a clip that cannot be tuned (a row made before the portion screen: it does not know where its clip lies)
   /// whole, filed at the second it was pressed. Nothing moves on Audiobookshelf.
   Future<PortionAdded> addWhole(BookmarkClip b) async {
+    if (await _finishAdd(b) case final done?) return done;
     final workId = await _workFor(b);
     final quote = await library!.addQuote(
       QuoteDraft(
@@ -181,6 +184,34 @@ class BookmarkPipeline {
       if (a != null && b.holdsAudio(a.itemId, a.start)) return q;
     }
     return null;
+  }
+
+  /// The quote already written for [b], or null. It holds the press's own time and its book, so it is found on
+  /// whichever work it is now, for a clip with no bounds too, and apart from a neighbouring clip's quote.
+  Future<Quote?> addedFrom(BookmarkClip b) async {
+    final store = library;
+    final at = b.createdAt?.millisecondsSinceEpoch;
+    if (store == null || at == null) return null;
+    for (final q in await store.quotes()) {
+      if (q.audio?.itemId == b.itemId &&
+          q.notedAt.millisecondsSinceEpoch == at) {
+        return q;
+      }
+    }
+    return null;
+  }
+
+  /// The app can stop after a quote is written and before its row is marked added: marks the row then, and makes no
+  /// second quote. Null when there is nothing to finish.
+  Future<PortionAdded?> _finishAdd(BookmarkClip b) async {
+    final q = await addedFrom(b);
+    if (q == null) return null;
+    await player.markQueued(b.uuid);
+    return PortionAdded(
+      bookmark: BookmarkMove.unchanged,
+      quote: q,
+      alreadyThere: true,
+    );
   }
 
   static const _note = 'From an audiobook bookmark';
@@ -282,12 +313,19 @@ enum BookmarkMove {
 }
 
 class PortionAdded {
-  const PortionAdded({required this.bookmark, required this.quote});
+  const PortionAdded({
+    required this.bookmark,
+    required this.quote,
+    this.alreadyThere = false,
+  });
 
   final BookmarkMove bookmark;
 
   /// The quote that was added.
   final Quote quote;
+
+  /// The quote had been added before, so none was made now.
+  final bool alreadyThere;
 }
 
 /// The clip's book is not a work in the library, so there is nowhere to put the quote.

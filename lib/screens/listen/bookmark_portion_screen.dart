@@ -79,8 +79,12 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   /// An add or a save is on its way; the button waits for it so one press makes one quote.
   bool _working = false;
 
-  /// Whether a quote made from this clip is already in the annotations (found when the clip is opened).
-  bool _inAnnotations = false;
+  /// What to say under a clip marked added: that its quote is in the annotations, or (none found) that it went to
+  /// Pending imports, as an older app sent it. Null until the library has been looked in, so neither is said early.
+  String? _addedLine;
+
+  /// Its quote is in the library, whether or not the row has been marked added yet: no second one is offered.
+  bool _written = false;
 
   BookmarkClip? get _row {
     for (final b in widget.kit.player.bookmarks) {
@@ -101,9 +105,34 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   Future<void> _findQuote() async {
     final b = _row;
     final pipeline = widget.kit.bookmarks;
-    if (b == null || pipeline == null || widget.quote != null) return;
-    final q = await pipeline.quoteOf(b);
-    if (q != null && mounted) setState(() => _inAnnotations = true);
+    if (widget.quote != null) return;
+    var line = 'app.listen.portion_in_queue';
+    var written = false;
+    if (b != null && pipeline != null) {
+      try {
+        final queued = b.stage == BookmarkStage.queued;
+        final made = await pipeline.addedFrom(b);
+        written = made != null;
+        // written, but the app stopped before the row was marked
+        if (written && !queued) await pipeline.player.markQueued(b.uuid);
+        final q = made ?? (queued ? await pipeline.quoteOf(b) : null);
+        if (q != null) {
+          final a = q.audio;
+          // Tune is offered on the quote only while its clip still holds its audio time
+          line = a != null && b.hasWords && b.holdsAudio(a.itemId, a.start)
+              ? 'app.listen.portion_in_annotations'
+              : 'app.listen.portion_in_annotations_plain';
+        }
+      } on Object {
+        // a library that cannot be read leaves the row as the phone has it
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _addedLine = line;
+        _written = written;
+      });
+    }
   }
 
   @override
@@ -275,11 +304,16 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
         await pipeline.updatePortion(b, q, p!, chapters: _chapters);
         say = tr('app.listen.portion_updated');
       } else if (p == null) {
-        await pipeline.addWhole(b);
-        say = tr('app.listen.portion_added', {'title': title});
+        final r = await pipeline.addWhole(b);
+        say = r.alreadyThere
+            ? tr('app.listen.portion_in_annotations_plain')
+            : tr('app.listen.portion_added', {'title': title});
       } else {
         final r = await pipeline.addPortion(b, p, chapters: _chapters);
         say = switch (r.bookmark) {
+          _ when r.alreadyThere => tr(
+            'app.listen.portion_in_annotations_plain',
+          ),
           BookmarkMove.moved => tr('app.listen.portion_moved', {
             'title': title,
             'time': clock(p.start),
@@ -340,7 +374,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
     final range = coveredRange(p, sentences);
     final editing = widget.quote != null;
     // a clip already added is locked, except to the tuning of its own quote
-    final queued = !editing && b.stage == BookmarkStage.queued;
+    final queued = !editing && (_written || b.stage == BookmarkStage.queued);
     final crosses = filing.crosses;
     final startLabel = filing.start?.label;
     final height = MediaQuery.sizeOf(context).height;
@@ -672,14 +706,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: queued
-            ? Text(
-                context.tr(
-                  _inAnnotations
-                      ? 'app.listen.portion_in_annotations'
-                      : 'app.listen.portion_in_queue',
-                ),
-                style: text.bodyMedium,
-              )
+            ? _added(context)
             : withLine
             ? Column(
                 mainAxisSize: MainAxisSize.min,
@@ -765,7 +792,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
   /// be added whole, filed at the second it was pressed.
   Widget _wholeBody(BuildContext context, BookmarkClip b) {
     final text = Theme.of(context).textTheme;
-    final added = b.stage == BookmarkStage.queued;
+    final added = _written || b.stage == BookmarkStage.queued;
     return Scaffold(
       appBar: ShellAppBar(title: Text(context.tr('app.listen.portion_title'))),
       body: AboveTheMessage(
@@ -808,10 +835,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: added
-                    ? Text(
-                        context.tr('app.listen.portion_in_queue'),
-                        style: text.bodyMedium,
-                      )
+                    ? _added(context)
                     : Align(
                         alignment: Alignment.centerRight,
                         child: FilledButton(
@@ -829,6 +853,15 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
       ),
     );
   }
+
+  /// The line under a clip already added, in place of the Add button.
+  Widget _added(BuildContext context) => switch (_addedLine) {
+    final line? => Text(
+      context.tr(line),
+      style: Theme.of(context).textTheme.bodyMedium,
+    ),
+    null => const SizedBox.shrink(),
+  };
 
   /// What to say of a clip that has no words yet. A press still being recorded has nothing to hear either, and the
   /// line says so, where Listen would otherwise be missing without a word.

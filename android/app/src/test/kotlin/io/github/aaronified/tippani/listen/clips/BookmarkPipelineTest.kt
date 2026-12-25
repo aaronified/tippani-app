@@ -475,6 +475,23 @@ class TranscriptionRunnerTest {
     }
 
     @Test
+    fun wordsCorrectedWhileTheQueueIsSentAreTheTitleSent() = runBlocking {
+        val s = rows()
+        clipped(s, synced = false)
+        var sent: String? = null
+        TranscriptionRunner(
+            rows = s, gates = gates, transcriber = transcriber, minBattery = { 15 },
+            makeClip = { false }, capturing = { false }, sendTitle = { _, _, title -> sent = title },
+            // the reader saves an edit while the bookmark is being created on the server
+            flushBookmarks = {
+                s.setWords("u-1", null, "The corrected words.")
+                s.update("u-1") { it.copy(absSynced = true) }
+            },
+        ).run()
+        assertEquals("The corrected words.", sent)
+    }
+
+    @Test
     fun belowTheBatteryFloorNothingRunsEvenOnACharger() = runBlocking {
         val s = rows()
         clipped(s)
