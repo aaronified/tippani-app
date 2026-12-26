@@ -30,8 +30,9 @@ and, of every place a date is entered:
 
 3. Only figures and `/ - .` can be typed: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and YYYY-MM-DD. A date that never was is refused with
    a sentence and the field stays open.
-4. The calendar stops at a year, a month or a day. Before the common era it shows no weekdays, and leap years are counted astronomically
-   (1 BCE is year 0, so 5 BCE has a 29 February).
+4. The calendar stops at a year, a month or a day. Before the common era it shows no weekdays, and February's length goes by the year's
+   own number (4 BCE has a 29 February, 5 BCE has none), as the server and the web count it, so that no date the app takes is refused at a
+   sync. Its Cancel and Use buttons stay in sight, and what is above them scrolls under a fade.
 5. A value is stored as `YYYY[-MM[-DD]]`, with "-" and four digits before the common era. A value the field cannot read ("Third Age 2968") is
    shown as kept and sent back unchanged until the reader types over it or removes it; one it can read is not rewritten by opening it.
 6. At rest a date is said in words by `lib/text/human_date.dart`.
@@ -46,6 +47,4 @@ hold a year alone.
 - `test/widgets/one_date_field_test.dart` reads `lib/` and fails on a platform date picker, a datetime keyboard, or a text field for a date or
   a year outside `date_field.dart`. A new difference is a `DateSpec` field, not a new widget.
 - The same rule binds any other kind of control; `CLAUDE.md` carries it.
-- The server checks 29 February before the common era by the year's number, not the astronomical one, so a quote's date on the few days where
-  the two differ is refused at sync and listed with the other refused changes.
 - The web app has its own component to build (issue #453).

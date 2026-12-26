@@ -17,6 +17,7 @@ import '../theme/danger.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'dialogs.dart';
+import 'edge_fade_row.dart';
 import 'fitting_segments.dart';
 
 /// What a date field takes.
@@ -148,8 +149,7 @@ class DateSpec {
         sure: sure,
       );
     }
-    if (day != null &&
-        (day < 1 || day > PartialDate.daysIn(n.year, month!, bce: bce))) {
+    if (day != null && (day < 1 || day > PartialDate.daysIn(n.year, month!))) {
       return (
         date: null,
         why: tx('app.date.why.day', {
@@ -615,8 +615,44 @@ class _CalendarState extends State<_Calendar> {
     return _words(_bce ? '$high–$low' : '$low–$high');
   }
 
+  /// How wide the widest of [labels] is drawn in [style], at the reader's text size.
+  double _widest(Iterable<String> labels, TextStyle style) {
+    var drawn = DefaultTextStyle.of(context).style.merge(style);
+    if (MediaQuery.boldTextOf(context)) {
+      drawn = drawn.copyWith(fontWeight: FontWeight.bold);
+    }
+    var widest = 0.0;
+    for (final l in labels) {
+      final p = TextPainter(
+        text: TextSpan(text: l, style: drawn),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      widest = max(widest, p.width);
+      p.dispose();
+    }
+    return widest.ceilToDouble() + 1;
+  }
+
+  /// [label] in a box as wide as the widest of its grid, so that where the grid is too narrow for that width every
+  /// label of it shrinks by the same amount.
+  Widget _sized(String label, double widest, TextStyle style) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: SizedBox(
+      width: widest,
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        textAlign: TextAlign.center,
+        style: style,
+      ),
+    ),
+  );
+
   Widget _cell(
     String label, {
+    required double widest,
     required VoidCallback? onTap,
     bool selected = false,
     String? spoken,
@@ -640,17 +676,15 @@ class _CalendarState extends State<_Calendar> {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: style.copyWith(
-                      color: selected
-                          ? scheme.onPrimary
-                          : onTap == null
-                          ? scheme.onSurface.withValues(alpha: 0.38)
-                          : scheme.onSurface,
-                    ),
+                child: _sized(
+                  label,
+                  widest,
+                  style.copyWith(
+                    color: selected
+                        ? scheme.onPrimary
+                        : onTap == null
+                        ? scheme.onSurface.withValues(alpha: 0.38)
+                        : scheme.onSurface,
                   ),
                 ),
               ),
@@ -675,22 +709,12 @@ class _CalendarState extends State<_Calendar> {
     ],
   );
 
-  /// As many columns, up to [most], as hold the widest of [labels] in [width].
-  int _columns(List<String> labels, double width, int most) {
-    var widest = 0.0;
-    for (final l in labels) {
-      final p = TextPainter(
-        text: TextSpan(text: l, style: Theme.of(context).textTheme.bodyLarge),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      widest = max(widest, p.width);
-      p.dispose();
-    }
-    return (width ~/ (widest + 12)).clamp(1, most);
-  }
+  /// As many columns, up to [most], as hold a label [widest] wide in [width].
+  int _columns(double widest, double width, int most) =>
+      (width ~/ (widest + 12)).clamp(1, most);
 
   Widget _body(double width) {
+    final large = Theme.of(context).textTheme.bodyLarge!;
     final initial = widget.initial;
     final here = initial != null && initial.bce == _bce;
     switch (_level) {
@@ -705,26 +729,30 @@ class _CalendarState extends State<_Calendar> {
           for (final c in block)
             c == 0 ? '1–99' : context.tr('app.date.hundred', {'year': c}),
         ];
+        final widest = _widest(labels, large);
         return _grid([
           for (var i = 0; i < block.length; i++)
             _cell(
               labels[i],
+              widest: widest,
               onTap: () => setState(() {
                 _year = max(block[i], _bce ? 1 : _spec.firstYear);
                 _level = _Level.years;
               }),
               selected: _year ~/ 100 * 100 == block[i],
             ),
-        ], _columns(labels, width, 4));
+        ], _columns(widest, width, 4));
       case _Level.years:
         final block = [
           for (final y in _block(_page, 1))
             if (y > 0) y,
         ];
+        final widest = _widest([for (final y in block) '$y'], large);
         return _grid([
           for (final y in block)
             _cell(
               '$y',
+              widest: widest,
               onTap: !_allowed(y)
                   ? null
                   : () {
@@ -738,15 +766,17 @@ class _CalendarState extends State<_Calendar> {
                     },
               selected: here && initial.year == y,
             ),
-        ], _columns([for (final y in block) '$y'], width, 4));
+        ], _columns(widest, width, 4));
       case _Level.months:
         final names = [
           for (var m = 1; m <= 12; m++) context.tr('vocab.month.$m.label'),
         ];
+        final widest = _widest(names, large);
         return _grid([
           for (var m = 1; m <= 12; m++)
             _cell(
               names[m - 1],
+              widest: widest,
               onTap: !_allowed(_year, m)
                   ? null
                   : () {
@@ -760,7 +790,7 @@ class _CalendarState extends State<_Calendar> {
                     },
               selected: here && initial.year == _year && initial.month == m,
             ),
-        ], _columns(names, width, 3));
+        ], _columns(widest, width, 3));
       case _Level.days:
         final words = MaterialLocalizations.of(context);
         final first = words.firstDayOfWeekIndex;
@@ -768,32 +798,29 @@ class _CalendarState extends State<_Calendar> {
         final blanks = _bce
             ? 0
             : (DateTime.utc(_year, _month).weekday % 7 - first + 7) % 7;
+        final small = Theme.of(context).textTheme.labelSmall!
+            .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+        final weekday = _widest(words.narrowWeekdays, small);
+        final widest = _widest([for (var d = 1; d <= 31; d++) '$d'], large);
         return Column(
           children: [
             if (!_bce)
               _grid([
                 for (var i = 0; i < 7; i++)
                   Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        words.narrowWeekdays[(first + i) % 7],
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                    child: _sized(
+                      words.narrowWeekdays[(first + i) % 7],
+                      weekday,
+                      small,
                     ),
                   ),
               ], 7),
             _grid([
               for (var i = 0; i < blanks; i++) const SizedBox.shrink(),
-              for (
-                var d = 1;
-                d <= PartialDate.daysIn(_year, _month, bce: _bce);
-                d++
-              )
+              for (var d = 1; d <= PartialDate.daysIn(_year, _month); d++)
                 _cell(
                   '$d',
+                  widest: widest,
                   spoken: dateWords(
                     PartialDate(_year, month: _month, day: d, bce: _bce),
                   ),
@@ -847,89 +874,37 @@ class _CalendarState extends State<_Calendar> {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).width;
-    final width = min(screen - 56, 360.0);
+    final width = min(screen - 32, 360.0);
     return Dialog(
       constraints: ownWidthDialog,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const EdgeInsets.all(16),
       child: SizedBox(
         width: width,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
+        child: LayoutBuilder(
+          builder: (context, box) => Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                child: Text(
-                  widget.label,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: context.tr('common.date.picker.prev.tip'),
-                    icon: const Icon(Ti.chevronLeft),
-                    onPressed: () => _turn(-1),
-                  ),
-                  Expanded(
-                    child: Tooltip(
-                      message: _level == _Level.centuries
-                          ? ''
-                          : context.tr('common.date.picker.up.tip'),
-                      child: TextButton(
-                        onPressed: _level == _Level.centuries
-                            ? null
-                            : () => setState(
-                                () => _level = _Level.values[_level.index - 1],
-                              ),
-                        child: Text(_title, textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.tr('common.date.picker.next.tip'),
-                    icon: const Icon(Ti.chevronRight),
-                    onPressed: () => _turn(1),
-                  ),
-                ],
-              ),
-              _body(width - 24),
-              if (_spec.era || _spec.circa)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                  child: _Switches(
-                    spec: _spec,
-                    bce: _bce,
-                    circa: _circa,
-                    onBce: _era,
-                    onCirca: (v) => setState(() => _circa = v),
+              // what is above the answers scrolls, and fades where there is more
+              Flexible(
+                child: VerticalEdgeFade(
+                  share: 0.12,
+                  child: SingleChildScrollView(
+                    // each level opens at its top
+                    key: ValueKey(_level),
+                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+                    child: _sheet(context, width - 16),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.end,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: 8,
-                  overflowSpacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(context.tr('common.action.cancel.label')),
-                    ),
-                    for (final d in _offers)
-                      FilledButton(
-                        onPressed: () => _done(d),
-                        child: Text(
-                          context.tr('app.date.use', {
-                            'date': dateWords(
-                              d.copyWith(bce: _bce, circa: _circa),
-                            ),
-                          }),
-                        ),
-                      ),
-                  ],
+              ),
+              // Cancel and Use stay in sight; they scroll only on a screen too short to hold them at all
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * 0.65),
+                child: VerticalEdgeFade(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    child: _answers(context),
+                  ),
                 ),
               ),
             ],
@@ -938,6 +913,88 @@ class _CalendarState extends State<_Calendar> {
       ),
     );
   }
+
+  /// The field's name, where the calendar is, its days and the switches.
+  Widget _sheet(BuildContext context, double width) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+        child: Text(
+          widget.label,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      Row(
+        children: [
+          IconButton(
+            tooltip: context.tr('common.date.picker.prev.tip'),
+            icon: const Icon(Ti.chevronLeft),
+            onPressed: () => _turn(-1),
+          ),
+          Expanded(
+            child: Tooltip(
+              message: _level == _Level.centuries
+                  ? ''
+                  : context.tr('common.date.picker.up.tip'),
+              child: TextButton(
+                onPressed: _level == _Level.centuries
+                    ? null
+                    : () => setState(
+                        () => _level = _Level.values[_level.index - 1],
+                      ),
+                child: Text(_title, textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: context.tr('common.date.picker.next.tip'),
+            icon: const Icon(Ti.chevronRight),
+            onPressed: () => _turn(1),
+          ),
+        ],
+      ),
+      _body(width),
+      if (_spec.era || _spec.circa)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: _Switches(
+            spec: _spec,
+            bce: _bce,
+            circa: _circa,
+            onBce: _era,
+            onCirca: (v) => setState(() => _circa = v),
+          ),
+        ),
+    ],
+  );
+
+  Widget _answers(BuildContext context) => Wrap(
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.tr('common.action.cancel.label')),
+      ),
+      for (final d in _offers)
+        FilledButton(
+          // room above and below a date that takes two lines
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+          ),
+          onPressed: () => _done(d),
+          child: Text(
+            context.tr('app.date.use', {
+              'date': dateWords(d.copyWith(bce: _bce, circa: _circa)),
+            }),
+            textAlign: TextAlign.center,
+          ),
+        ),
+    ],
+  );
 }
 
 /// A date on a page: its words at rest, and the pencil turns them into a [DateBox] where they stood, with the tick and

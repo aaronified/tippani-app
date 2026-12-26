@@ -57,11 +57,11 @@ class PartialDate {
     circa: circa ?? this.circa,
   );
 
-  /// How many days a month has. Before the common era the leap years are the astronomical year's (1 BCE is year 0).
-  static int daysIn(int year, int month, {bool bce = false}) {
-    final y = bce ? 1 - year : year;
+  /// How many days a month has. Before the common era February's length goes by the year's own number, as the server
+  /// and the web count it, so that no date taken here is refused at a sync.
+  static int daysIn(int year, int month) {
     if (month == 2) {
-      return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) ? 29 : 28;
+      return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28;
     }
     return const [4, 6, 9, 11].contains(month) ? 30 : 31;
   }
@@ -125,7 +125,7 @@ class PartialDate {
     if (n == null || n.year == 0) return null;
     final month = n.month, day = n.day;
     if (month != null && (month < 1 || month > 12)) return null;
-    if (day != null && (day < 1 || day > daysIn(n.year, month!, bce: bce))) {
+    if (day != null && (day < 1 || day > daysIn(n.year, month!))) {
       return null;
     }
     return PartialDate(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
@@ -199,20 +200,20 @@ void main() {
       expect(find.text('29 February 1896'), findsWidgets);
     });
 
-    testWidgets('before the common era the leap years are still every '
-        'fourth, counted across year 1', (t) async {
+    testWidgets('29 February before the common era goes by the year\'s own '
+        'number, as the server counts it', (t) async {
       final server = await person(t);
       await edit(t, 'Born');
       await t.tap(find.text('BCE'));
-      await t.enterText(boxOf('person-born'), '29/02/4');
-      await t.pump();
-      await tick(t, 'Born');
-      expect(sent(server, 'born'), isEmpty);
-      // 5 BCE is the year four before 1 BCE, which is a leap year
       await t.enterText(boxOf('person-born'), '29/02/5');
       await t.pump();
       await tick(t, 'Born');
-      expect(sent(server, 'born'), ['-0005-02-29']);
+      expect(find.text('February 5 BCE has no day 29.'), findsOneWidget);
+      expect(sent(server, 'born'), isEmpty);
+      await t.enterText(boxOf('person-born'), '29/02/4');
+      await t.pump();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['-0004-02-29']);
     });
 
     for (final (kept, shown, box) in [
@@ -485,6 +486,54 @@ void main() {
       expect(t.takeException(), isNull);
     }
   });
+
+  testWidgets(
+    'on a small phone at twice the text the calendar keeps Cancel and '
+    'Use in sight, shows there is more above them, and draws every day one '
+    'size',
+    (t) async {
+      t.view.physicalSize = const Size(360, 640);
+      t.view.devicePixelRatio = 1;
+      t.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      final c = DateController(DateSpec.lived, date: 'c. 1938-11-10');
+      addTearDown(c.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DateBox(controller: c, label: 'Born'),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.byTooltip('Pick Born'));
+      await t.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      Finder within(Finder what) => find.descendant(of: dialog, matching: what);
+      // no scrolling has been done
+      expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+      expect(within(find.text('Use c. November 1938')).hitTestable(), findsOne);
+      expect(
+        within(find.text('Use c. 10 November 1938')).hitTestable(),
+        findsOne,
+      );
+      // a fade says there is more
+      expect(t.layers.whereType<ShaderMaskLayer>(), isNotEmpty);
+      double drawn(String day) => t.getRect(within(find.text(day))).height;
+      for (final day in ['8', '10', '21', '28', '30']) {
+        expect(drawn(day), closeTo(drawn('1'), 0.01), reason: day);
+      }
+      // and the switches are a scroll away, with the answers still there
+      await t.ensureVisible(within(find.text('Circa')));
+      await t.pumpAndSettle();
+      expect(within(find.text('Circa')).hitTestable(), findsOneWidget);
+      expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 }
 
 Future<void> _settle(WidgetTester tester) async {
