@@ -16,6 +16,7 @@ import '../../theme/elevation.dart';
 import '../../widgets/fading_tabs.dart';
 import '../../widgets/row_card.dart';
 import '../../widgets/app_field.dart';
+import '../library_widgets.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -210,7 +211,10 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
               : _error != null
               ? AbsProblem(error: _error!, onRetry: _load)
               : c == null || lib == null
-              ? Center(child: Text(context.tr('app.listen.no_book_library')))
+              ? EmptyState(
+                  icon: Ti.headphones,
+                  title: context.tr('app.listen.no_book_library'),
+                )
               : TabBarView(
                   children: [
                     _InProgress(client: c, progress: _progress, onOpen: _open),
@@ -278,7 +282,10 @@ class _InProgressState extends State<_InProgress>
         }
         final books = snap.data!;
         if (books.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.nothing_started')));
+          return EmptyState(
+            icon: Ti.headphones,
+            title: context.tr('app.listen.nothing_started'),
+          );
         }
         return ListView(
           padding: _listRoom(context),
@@ -420,7 +427,10 @@ class _AllBooksState extends State<_AllBooks>
                   },
                 )
               : found != null && shown.isEmpty
-              ? Center(child: Text(context.tr('app.listen.nothing_found')))
+              ? EmptyState(
+                  icon: Ti.search,
+                  title: context.tr('app.listen.nothing_found'),
+                )
               : ListView.builder(
                   controller: _scroll,
                   itemCount: shown.length + (_loading ? 1 : 0),
@@ -491,7 +501,10 @@ class _SeriesListState extends State<_SeriesList>
         }
         final list = snap.data!;
         if (list.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.no_series')));
+          return EmptyState(
+            icon: Ti.books,
+            title: context.tr('app.listen.no_series'),
+          );
         }
         return ListView(
           padding: _listRoom(context),

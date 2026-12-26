@@ -14,6 +14,7 @@ import '../widgets/bar_search.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/problem_note.dart';
+import '../screens/library_widgets.dart';
 
 final _windows = <(String, Duration)>[
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
@@ -252,7 +253,10 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
               ),
             Expanded(
               child: _lines.isEmpty && !_loading && _problem == null
-                  ? Center(child: Text(context.tr('settings.logs.empty')))
+                  ? EmptyState(
+                      icon: Ti.listSearch,
+                      title: context.tr('settings.logs.empty'),
+                    )
                   // one selection over the list, so several lines can be picked out together
                   : SelectionArea(
                       child: ListView.builder(

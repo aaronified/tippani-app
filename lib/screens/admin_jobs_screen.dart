@@ -504,21 +504,10 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
         ),
         body: AboveTheMessage(
           child: _problem != null && cur == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_problem!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: _read,
-                          child: Text(context.tr('common.source.retry')),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? ProblemState(
+                  cause: _problem!,
+                  onRetry: _read,
+                  retryLabel: context.tr('common.source.retry'),
                 )
               : cur == null || past == null || common == null
               ? const Center(child: CircularProgressIndicator())

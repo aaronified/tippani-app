@@ -858,7 +858,7 @@ class _RemovedScreenState extends State<RemovedScreen> {
         ),
         body: UnderTheBar(
           builder: (context) => _problem != null
-              ? Center(child: Text(_problem!))
+              ? ProblemState(cause: _problem!)
               : all == null
               ? const Center(child: CircularProgressIndicator())
               : all.isEmpty

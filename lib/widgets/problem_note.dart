@@ -180,20 +180,22 @@ String causeWords(BuildContext context, Object error) {
 class ProblemState extends StatefulWidget {
   const ProblemState({
     super.key,
-    required this.title,
+    this.title,
     required this.cause,
-    required this.onRetry,
+    this.onRetry,
     this.detail = '',
     this.retryLabel,
   });
 
-  final String title;
+  /// What could not be read, where the page has words for it beside the [cause].
+  final String? title;
   final String cause;
 
   /// The server's own words, shown only on asking; empty draws no Details button.
   final String detail;
 
-  final VoidCallback onRetry;
+  /// Null where the page has no way to try again.
+  final VoidCallback? onRetry;
 
   /// The retry button's words, where the screen has its own; else Try again.
   final String? retryLabel;
@@ -211,7 +213,7 @@ class _ProblemStateState extends State<ProblemState> {
     final detail = widget.detail.trim();
     final hasDetail =
         detail.isNotEmpty &&
-        detail != widget.title.trim() &&
+        detail != widget.title?.trim() &&
         detail != widget.cause.trim();
     return EmptyState(
       icon: Ti.alertCircle,
@@ -219,10 +221,13 @@ class _ProblemStateState extends State<ProblemState> {
       title: widget.title,
       hint: widget.cause,
       actions: [
-        FilledButton.tonal(
-          onPressed: widget.onRetry,
-          child: Text(widget.retryLabel ?? context.tr('app.listen.try_again')),
-        ),
+        if (widget.onRetry != null)
+          FilledButton.tonal(
+            onPressed: widget.onRetry,
+            child: Text(
+              widget.retryLabel ?? context.tr('app.listen.try_again'),
+            ),
+          ),
         if (hasDetail)
           TextButton(
             onPressed: () => setState(() => _open = !_open),

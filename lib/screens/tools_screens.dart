@@ -15,6 +15,8 @@ import '../text/text_direction.dart';
 import 'prefs_widgets.dart';
 import '../widgets/row_card.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 export 'stats_screen.dart';
 
@@ -193,27 +195,17 @@ class _BinScreenState extends State<BinScreen> {
               ),
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _load,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _load,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : bin == null
                   ? const Center(child: CircularProgressIndicator())
                   : bin.entries.isEmpty
-                  ? Center(
-                      child: Text(context.tr('app.tools.the_bin_is_empty')),
+                  ? EmptyState(
+                      icon: Ti.trash,
+                      title: context.tr('app.tools.the_bin_is_empty'),
                     )
                   : ListView(
                       padding: const EdgeInsets.only(bottom: 24),

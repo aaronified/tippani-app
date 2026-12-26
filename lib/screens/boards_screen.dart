@@ -22,6 +22,7 @@ import '../widgets/colour_swatch.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import 'library_widgets.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -514,14 +515,9 @@ class _BoardsScreenState extends State<BoardsScreen> {
         builder: (context) => boards == null
             ? const Center(child: CircularProgressIndicator())
             : boards.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.boards.no_boards_yet_a_board_is'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            ? EmptyState(
+                icon: Ti.layoutGrid,
+                hint: context.tr('app.boards.no_boards_yet_a_board_is'),
               )
             : canOrder
             ? ReorderableListView.builder(

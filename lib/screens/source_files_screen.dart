@@ -15,6 +15,8 @@ import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -792,21 +794,10 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
       ),
       body: UnderTheBar.padded(
         child: _problem != null && attached == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _read,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
+            ? ProblemState(
+                cause: _problem!,
+                onRetry: _read,
+                retryLabel: context.tr('common.source.retry'),
               )
             : attached == null || _mounts == null
             ? const Center(child: CircularProgressIndicator())
@@ -917,20 +908,17 @@ class _BrowseScreenState extends State<_BrowseScreen> {
       ),
       body: UnderTheBar(
         builder: (context) => _problem != null
-            ? Center(child: Text(_problem!))
+            ? ProblemState(cause: _problem!)
             : l == null
             ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: PageHead.under(context),
                 children: [
                   if (l.entries.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Text(
-                        context.tr(
-                          'app.source_files.nothing_here_an_ebook_or_subtitle',
-                        ),
-                        textAlign: TextAlign.center,
+                    EmptyState(
+                      icon: Ti.fileText,
+                      title: context.tr(
+                        'app.source_files.nothing_here_an_ebook_or_subtitle',
                       ),
                     ),
                   for (final e in l.entries)

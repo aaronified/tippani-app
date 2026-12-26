@@ -422,21 +422,10 @@ class _StagingScreenState extends State<StagingScreen> {
       ),
       body: UnderTheBar(
         builder: (context) => _problem != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _load,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
+            ? ProblemState(
+                cause: _problem!,
+                onRetry: _load,
+                retryLabel: context.tr('common.source.retry'),
               )
             : _loading
             ? const Center(child: CircularProgressIndicator())

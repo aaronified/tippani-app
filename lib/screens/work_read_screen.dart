@@ -16,6 +16,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/message_bar.dart';
 import '../widgets/app_chip.dart';
+import 'library_widgets.dart';
 
 /// A work's quotes as one document to read straight through, by chapter, in reading order. The reader sets
 /// the text size and whether translations and their own notes show, and can send the whole thing as text.
@@ -180,11 +181,10 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                   // the middle of what is left under the bar: lying down, the middle of the screen is behind it
                   builder: (context) => Padding(
                     padding: PageHead.under(context),
-                    child: Center(
-                      child: Text(
-                        context.tr(
-                          'app.work_read.no_quotes_from_this_work_yet',
-                        ),
+                    child: EmptyState(
+                      icon: Ti.quote,
+                      title: context.tr(
+                        'app.work_read.no_quotes_from_this_work_yet',
                       ),
                     ),
                   ),

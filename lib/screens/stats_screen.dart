@@ -22,6 +22,7 @@ import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../widgets/message_bar.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
@@ -174,21 +175,10 @@ class _StatsScreenState extends State<StatsScreen> {
           children: [
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _load,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _load,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : s == null
                   ? const Center(child: CircularProgressIndicator())

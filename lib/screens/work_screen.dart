@@ -1493,8 +1493,9 @@ class _WorkScreenState extends State<WorkScreen> {
     if (_loaded && w == null) {
       return Scaffold(
         appBar: ShellAppBar(),
-        body: Center(
-          child: Text(context.tr('app.work.this_work_is_no_longer_in')),
+        body: EmptyState(
+          icon: Ti.book2,
+          title: context.tr('app.work.this_work_is_no_longer_in'),
         ),
       );
     }

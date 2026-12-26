@@ -19,6 +19,7 @@ import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
 import '../../widgets/app_field.dart';
 import '../../widgets/problem_note.dart';
+import '../library_widgets.dart';
 
 /// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
 /// reading from there, because a portion is tuned to the second and "3 min" would hide that.
@@ -364,7 +365,10 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
             appBar: ShellAppBar(
               title: Text(context.tr('app.listen.portion_title')),
             ),
-            body: Center(child: Text(context.tr('app.listen.bm_none'))),
+            body: EmptyState(
+              icon: Ti.bookmark,
+              hint: context.tr('app.listen.bm_none'),
+            ),
           );
         }
         final span = ClipSpan.of(b);

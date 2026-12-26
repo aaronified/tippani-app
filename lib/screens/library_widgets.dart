@@ -942,7 +942,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
-    required this.title,
+    this.title,
     this.hint,
     this.foot = 0,
     this.actions = const [],
@@ -960,7 +960,9 @@ class EmptyState extends StatelessWidget {
   final List<Widget> actions;
 
   final IconData icon;
-  final String title;
+
+  /// A few words in large type. A state told in a sentence or two has only a [hint].
+  final String? title;
   final String? hint;
 
   /// The room at the foot of the page that something floats over (the tabs, an add button: [PageFoot]), so the state
@@ -994,13 +996,14 @@ class EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
+          if (title != null)
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
+            ),
           if (hint != null) ...[
-            const SizedBox(height: 8),
+            if (title != null) const SizedBox(height: 8),
             Text(
               hint!,
               textAlign: TextAlign.center,

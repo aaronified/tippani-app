@@ -22,6 +22,8 @@ import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -430,16 +432,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_one_is_saved_yet_people',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_one_is_saved_yet_people',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
@@ -497,16 +496,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_character_is_saved_yet_add',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_character_is_saved_yet_add',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
@@ -654,21 +650,10 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           children: [
             Expanded(
               child: _problem != null && people == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _read,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : people == null || characters == null
                   ? const Center(child: CircularProgressIndicator())

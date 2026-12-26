@@ -303,7 +303,10 @@ class _BoardScreenState extends State<BoardScreen> {
         builder: (context) => !_loaded
             ? const Center(child: CircularProgressIndicator())
             : b == null
-            ? Center(child: Text(context.tr('app.board.this_board_is_gone')))
+            ? EmptyState(
+                icon: Ti.layoutGrid,
+                title: context.tr('app.board.this_board_is_gone'),
+              )
             : _rows(context, [
                 // the buttons leave a long name no room in the bar: it is said whole here, as an anthology's is
                 if (_nameCut)

@@ -9,6 +9,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/toggles.dart';
 import '../widgets/text_prompt.dart';
+import '../widgets/problem_note.dart';
 
 /// The name of a metadata source in words.
 String sourceName(String s) =>
@@ -187,21 +188,10 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
           children: [
             Expanded(
               child: _problem != null && sources == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _read,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : sources == null || keys == null
                   ? const Center(child: CircularProgressIndicator())

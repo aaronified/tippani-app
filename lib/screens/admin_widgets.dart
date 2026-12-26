@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 export '../widgets/dialogs.dart' show confirmDialog;
 
 import '../widgets/section_heading.dart';
+import '../widgets/problem_note.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -89,24 +90,13 @@ class _LoaderState<T> extends State<Loader<T>> {
       );
     }
     if (_problem != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_problem!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () {
-                  setState(() => _problem = null);
-                  _read();
-                },
-                child: Text(context.tr('common.source.retry')),
-              ),
-            ],
-          ),
-        ),
+      return ProblemState(
+        cause: _problem!,
+        onRetry: () {
+          setState(() => _problem = null);
+          _read();
+        },
+        retryLabel: context.tr('common.source.retry'),
       );
     }
     return const Center(child: CircularProgressIndicator());

@@ -15,6 +15,7 @@ import '../theme/elevation.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -85,27 +86,13 @@ class _LoaderState<T> extends State<_Loader<T>> {
       );
     }
     if (_loading) return const Center(child: CircularProgressIndicator());
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {
-                setState(() => _loading = true);
-                _reload();
-              },
-              child: Text(context.tr('common.source.retry')),
-            ),
-          ],
-        ),
-      ),
+    return ProblemState(
+      cause: _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
+      onRetry: () {
+        setState(() => _loading = true);
+        _reload();
+      },
+      retryLabel: context.tr('common.source.retry'),
     );
   }
 }

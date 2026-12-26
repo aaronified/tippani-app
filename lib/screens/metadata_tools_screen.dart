@@ -24,6 +24,7 @@ import 'admin_sources_screen.dart' show sourceName;
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
@@ -398,18 +399,15 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.every((w) => w.gaps.isEmpty)
-                              ? context.tr(
-                                  'app.metadata_tools.every_work_has_all_its_details',
-                                )
-                              : context.tr(
-                                  'app.metadata_tools.no_work_matches',
-                                ),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: all.every((w) => w.gaps.isEmpty)
+                            ? Ti.circleCheck
+                            : Ti.search,
+                        title: all.every((w) => w.gaps.isEmpty)
+                            ? context.tr(
+                                'app.metadata_tools.every_work_has_all_its_details',
+                              )
+                            : context.tr('app.metadata_tools.no_work_matches'),
                       ),
                     ],
                   )
@@ -487,15 +485,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (_phoneListed) {
       return ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(48),
-            child: Text(
-              context.tr(
-                service is FallbackMetadataService && service.phoneOnly
-                    ? 'app.settings.needs_pairing'
-                    : 'app.admin_service.the_server_could_not_be_reached',
-              ),
-              textAlign: TextAlign.center,
+          EmptyState(
+            icon: Ti.cloudOff,
+            hint: context.tr(
+              service is FallbackMetadataService && service.phoneOnly
+                  ? 'app.settings.needs_pairing'
+                  : 'app.admin_service.the_server_could_not_be_reached',
             ),
           ),
         ],
@@ -504,12 +499,9 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (groups.isEmpty) {
       return ListView(
         children: [
-          Padding(
-            padding: EdgeInsets.all(48),
-            child: Text(
-              context.tr('app.metadata_tools.no_work_looks_saved_twice'),
-              textAlign: TextAlign.center,
-            ),
+          EmptyState(
+            icon: Ti.copy,
+            title: context.tr('app.metadata_tools.no_work_looks_saved_twice'),
           ),
         ],
       );
@@ -677,21 +669,10 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         children: [
           Expanded(
             child: _problem != null && works == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
-                    ),
+                ? ProblemState(
+                    cause: _problem!,
+                    onRetry: _read,
+                    retryLabel: context.tr('common.source.retry'),
                   )
                 : works == null || _dups == null
                 ? const Center(child: CircularProgressIndicator())

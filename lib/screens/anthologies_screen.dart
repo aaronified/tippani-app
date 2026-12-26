@@ -26,6 +26,7 @@ import '../text/text_direction.dart';
 import '../widgets/token_search.dart' show parseSearch;
 import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -292,21 +293,10 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   /// Why there is no list: what went wrong, that it is still coming, that there are none, or that none is named so.
   Widget _state(BuildContext context, List<Anthology>? all) {
     return _problem != null
-        ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_problem!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _load,
-                    child: Text(context.tr('common.source.retry')),
-                  ),
-                ],
-              ),
-            ),
+        ? ProblemState(
+            cause: _problem!,
+            onRetry: _load,
+            retryLabel: context.tr('common.source.retry'),
           )
         : all == null
         ? const Center(child: CircularProgressIndicator())
@@ -1141,21 +1131,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
           children: [
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _load,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _load,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : d == null
                   ? const Center(child: CircularProgressIndicator())

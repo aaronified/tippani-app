@@ -14,6 +14,7 @@ import '../screens/prefs_widgets.dart' show prefInset;
 import '../text/human_date.dart';
 import '../widgets/toggles.dart';
 import '../widgets/dialogs.dart';
+import '../screens/library_widgets.dart';
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -128,7 +129,10 @@ class _LogScreenState extends State<LogScreen> {
             const Divider(height: 1),
             Expanded(
               child: text.isEmpty
-                  ? Center(child: Text(context.tr('app.log.the_log_is_empty')))
+                  ? EmptyState(
+                      icon: Ti.fileText,
+                      title: context.tr('app.log.the_log_is_empty'),
+                    )
                   : SingleChildScrollView(
                       // the margin of the switch row above, on both sides
                       padding: const EdgeInsets.symmetric(
