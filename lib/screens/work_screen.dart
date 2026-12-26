@@ -448,7 +448,8 @@ class _WorkScreenState extends State<WorkScreen> {
 
   /// The "Details" card: the fields of the work, each with its own pencil, in the mockup's order. What the phone
   /// holds saves on the phone; what the server holds is written to the server, and draws no pencil when there is no
-  /// server to write to: the card says why once, at its top. The creator is the chip under the title, and the
+  /// server to write to: where a server is paired and has not got the work yet, the card says why once, at its top. The
+  /// creator is the chip under the title, and the
   /// description and the links have sections of their own.
   List<Widget> _detailRows(BuildContext context, Work w) {
     final d = w.details;
@@ -619,7 +620,8 @@ class _WorkScreenState extends State<WorkScreen> {
       onChanged: () => setState(() {}),
     );
     return [
-      if (lock) ...[
+      // with no server nothing is kept on one, so only a paired phone says where a locked field is
+      if (lock && WorkEditScope.of(context)?.available == true) ...[
         ServerKeptNote(context.tr('app.work.kept_on_server')),
         Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
       ],

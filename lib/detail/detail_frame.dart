@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
 import '../l10n/l10n.dart';
 import '../screens/server_link.dart' show OfflineStrip;
+import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart' show SurfaceCard;
 import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart' show EdgeMask, VerticalEdgeFade;
@@ -84,7 +87,8 @@ class DetailFrame extends StatefulWidget {
   final List<Widget> actions;
 
   /// The page's own large title, somewhere in [children]. While it is on screen the header says nothing, so a name is
-  /// not printed twice; the header fills in once it has scrolled away.
+  /// not printed twice, and is no taller than the grip and the close button. It fills in once the name has scrolled
+  /// away, growing over the top of the page so that nothing under the finger moves.
   final GlobalKey? bigTitle;
 
   /// The page's top: its sections, built at once.
@@ -145,18 +149,64 @@ class _DetailFrameState extends State<DetailFrame> {
     super.dispose();
   }
 
-  Widget _header(
-    BuildContext context,
-    double t,
-    double titleRoom, {
-    required bool titled,
-  }) {
+  /// The header with nothing to say: the grip and the close button share one band, as tall as the button. Where the
+  /// theme grows a glyph with the text, the button and so the band grow with it.
+  static double _bare(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final leading = widget.leading;
+    final size =
+        theme.iconButtonTheme.style?.iconSize?.resolve(const {}) ??
+        IconSizes.standard;
+    final glyph = theme.iconTheme.applyTextScaling ?? false
+        ? MediaQuery.textScalerOf(context).scale(size)
+        : size;
+    // the button's own padding, 8 each side
+    return math.max(kMinInteractiveDimension, glyph + 16);
+  }
+
+  /// What the header says: the title and the line under it.
+  Widget _words(BuildContext context, double t, double titleRoom) {
+    final theme = Theme.of(context);
     final subtitle = t > 0.5 && widget.squeezedSubtitle != null
         ? widget.squeezedSubtitle
         : widget.subtitle;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: titleRoom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.leading == null || t > 0.5)
+            Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _titleStyle(theme),
+            )
+          else
+            // open, a work's page says its whole name, however long
+            Flexible(child: _WholeTitle(widget.title, _titleStyle(theme))),
+          if (subtitle != null && subtitle.isNotEmpty)
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _close(BuildContext context) => IconButton(
+    tooltip: context.tr('common.action.close.label'),
+    icon: const Icon(Ti.x),
+    onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
+  );
+
+  Widget _row(BuildContext context, double t, double titleRoom) {
+    final leading = widget.leading;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 4, 8),
       child: Row(
@@ -171,53 +221,90 @@ class _DetailFrameState extends State<DetailFrame> {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: leading == null ? 0 : 4 * (1 - t)),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: titleRoom),
-                // kept in the layout while unsaid, so the header does not change height as it fills in
-                child: Visibility(
-                  visible: titled,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (leading == null || t > 0.5)
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _titleStyle(theme),
-                        )
-                      else
-                        // open, a work's page says its whole name, however long
-                        Flexible(
-                          child: _WholeTitle(widget.title, _titleStyle(theme)),
-                        ),
-                      if (subtitle != null && subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              child: _words(context, t, titleRoom),
             ),
           ),
           ...widget.actions,
-          IconButton(
-            tooltip: context.tr('common.action.close.label'),
-            icon: const Icon(Ti.x),
-            onPressed: widget.onClose ?? () => Navigator.of(context).maybePop(),
-          ),
+          _close(context),
         ],
       ),
+    );
+  }
+
+  bool get _wordless => widget.title.isEmpty && (widget.subtitle ?? '').isEmpty;
+
+  /// Whether all the header may hold is the close button: no picture, no actions, and either no words or words that
+  /// wait for [DetailFrame.bigTitle] to leave.
+  bool get _mayBeBare =>
+      widget.leading == null &&
+      widget.actions.isEmpty &&
+      (widget.bigTitle != null || _wordless);
+
+  /// The grip, then what the header holds. Where it may be bare, the close button stands level with the grip and stays
+  /// there, and words that arrive go under the grip.
+  Widget _header(BuildContext context, double titleRoom, Widget grip) {
+    if (!_mayBeBare) {
+      return Column(
+        children: [
+          grip,
+          ListenableBuilder(
+            listenable: _squeeze,
+            builder: (context, _) => _row(context, _squeeze.value, titleRoom),
+          ),
+        ],
+      );
+    }
+    final bare = _bare(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_squeeze, _bigTitleGone]),
+      builder: (context, _) {
+        final titled = !_wordless && _bigTitleGone.value;
+        return Stack(
+          children: [
+            ConstrainedBox(
+              // the sheet's whole width, so the grip stands in its middle
+              constraints: BoxConstraints(
+                minWidth: double.infinity,
+                minHeight: bare,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  grip,
+                  // unsaid words stay in the tree, hidden, and take no height
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    heightFactor: titled ? 1 : 0,
+                    child: Visibility(
+                      visible: titled,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Padding(
+                        // clear of the close button
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          4,
+                          bare + 4,
+                          8,
+                        ),
+                        child: _words(context, _squeeze.value, titleRoom),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              end: 4,
+              width: bare,
+              height: bare,
+              child: Center(child: _close(context)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -236,7 +323,22 @@ class _DetailFrameState extends State<DetailFrame> {
       scheme.primaryContainer.withValues(alpha: 0.28),
       sheet.backgroundColor ?? scheme.surfaceContainerLow,
     );
-    final grip = sheet.dragHandleSize ?? const Size(32, 4);
+    final gripSize = sheet.dragHandleSize ?? const Size(32, 4);
+    // the size, colour and place of the handle every other sheet draws
+    final grip = Padding(
+      padding: EdgeInsets.only(top: 24 - gripSize.height / 2),
+      child: Container(
+        key: const ValueKey('sheet-grip'),
+        width: gripSize.width,
+        height: gripSize.height,
+        decoration: BoxDecoration(
+          color: sheet.dragHandleColor ?? scheme.onSurfaceVariant,
+          borderRadius: BorderRadius.circular(gripSize.height / 2),
+        ),
+      ),
+    );
+    // a header that fills in as the page's own name leaves grows over the page instead of pushing it down
+    final over = bar == null && widget.bigTitle != null && _mayBeBare;
     // A Scaffold, not a bare Material: a message shown from inside the popup (a play error, "Copied") has to land in the
     // popup, and the page behind it would draw it underneath.
     return Scaffold(
@@ -244,94 +346,104 @@ class _DetailFrameState extends State<DetailFrame> {
       backgroundColor: Colors.transparent,
       body: AboveTheMessage(
         child: LayoutBuilder(
-          builder: (context, box) => Column(
-            children: [
-              if (bar != null)
-                bar
-              else
-                ColoredBox(
-                  color: tint,
-                  child: Column(
-                    children: [
-                      // the size, colour and place of the handle every other sheet draws
-                      Padding(
-                        padding: EdgeInsets.only(top: 24 - grip.height / 2),
-                        child: Container(
-                          key: const ValueKey('sheet-grip'),
-                          width: grip.width,
-                          height: grip.height,
-                          decoration: BoxDecoration(
-                            color:
-                                sheet.dragHandleColor ??
-                                scheme.onSurfaceVariant,
-                            borderRadius: BorderRadius.circular(
-                              grip.height / 2,
-                            ),
-                          ),
-                        ),
-                      ),
-                      ListenableBuilder(
-                        listenable: Listenable.merge([_squeeze, _bigTitleGone]),
-                        builder: (context, _) => _header(
-                          context,
-                          _squeeze.value,
-                          box.maxHeight * 0.45,
-                          titled:
-                              widget.bigTitle == null || _bigTitleGone.value,
-                        ),
-                      ),
-                    ],
+          builder: (context, box) {
+            final header = LayoutId(
+              id: _Part.header,
+              child:
+                  bar ??
+                  ColoredBox(
+                    color: tint,
+                    child: _header(context, box.maxHeight * 0.45, grip),
                   ),
-                ),
-              // a popup covers the page's offline note, so it says it itself (ADR-0138)
-              const OfflineStrip(),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // a page that shrinks, or a window that grows, moves the list without scrolling it
-                    NotificationListener<ScrollMetricsNotification>(
-                      onNotification: (_) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted && _scroll.hasClients) _lookForBigTitle();
-                        });
-                        return false;
-                      },
-                      child: _FadedList(
-                        controller: _scroll,
-                        itemCount: widget.itemCount,
-                        itemBuilder: widget.itemBuilder,
-                        children: widget.children,
-                      ),
-                    ),
-                    // the header's tint runs out into the page, so the two meet without a hard line
-                    if (bar == null)
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: 16,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [tint, tint.withValues(alpha: 0)],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+            );
+            // a popup covers the page's offline note, so it says it itself (ADR-0138)
+            final strip = LayoutId(
+              id: _Part.strip,
+              child: const OfflineStrip(),
+            );
+            final list = LayoutId(
+              id: _Part.list,
+              // a page that shrinks, or a window that grows, moves the list without scrolling it
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _scroll.hasClients) _lookForBigTitle();
+                  });
+                  return false;
+                },
+                child: _FadedList(
+                  controller: _scroll,
+                  itemCount: widget.itemCount,
+                  itemBuilder: widget.itemBuilder,
+                  children: widget.children,
                 ),
               ),
-            ],
-          ),
+            );
+            // the header's tint runs out into the page, so the two meet without a hard line
+            final fade = bar != null
+                ? null
+                : LayoutId(
+                    id: _Part.fade,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [tint, tint.withValues(alpha: 0)],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+            return CustomMultiChildLayout(
+              delegate: _FrameLayout(over ? _bare(context) : null),
+              // painted in this order, so a header that grows over the page is painted after it
+              children: over
+                  ? [list, ?fade, strip, header]
+                  : [header, strip, list, ?fade],
+            );
+          },
         ),
       ),
     );
   }
+}
+
+enum _Part { header, strip, list, fade }
+
+/// The header, the offline note under it and the list under that.
+class _FrameLayout extends MultiChildLayoutDelegate {
+  _FrameLayout(this.kept);
+
+  /// The height the list leaves for the header; the header's own when null. A header taller than this lies over the
+  /// top of the list, and the list does not move.
+  final double? kept;
+
+  @override
+  void performLayout(Size size) {
+    final wide = BoxConstraints.tightFor(width: size.width);
+    final header = layoutChild(_Part.header, wide).height;
+    final strip = layoutChild(_Part.strip, wide).height;
+    final top = (kept ?? header) + strip;
+    positionChild(_Part.header, Offset.zero);
+    positionChild(_Part.strip, Offset(0, header));
+    layoutChild(
+      _Part.list,
+      BoxConstraints.tight(Size(size.width, math.max(0, size.height - top))),
+    );
+    positionChild(_Part.list, Offset(0, top));
+    if (hasChild(_Part.fade)) {
+      layoutChild(
+        _Part.fade,
+        BoxConstraints.tightFor(width: size.width, height: 16),
+      );
+      positionChild(_Part.fade, Offset(0, header + strip));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_FrameLayout old) => old.kept != kept;
 }
 
 /// A title said in full. One too long for the room the header leaves it scrolls there, under a fade, instead of

@@ -364,10 +364,10 @@ class _PersonScreenState extends State<PersonScreen> {
 
   Future<String> _role(PersonLookups l) => l.roleOf(widget.name, widget.kind);
 
+  // what it found is drawn with its own line saying this phone looked (PhoneNote), so no message says it again
   Future<void> _lookUpHere() => _onPhone((l) async {
-    final said = context.tr('app.lookup.by_phone');
     await l.lookUp(await _role(l), widget.name, serverId: _id);
-    return said;
+    return null;
   });
 
   /// [_lookUpSignature] for a page with no record: found, shown, and kept on the phone when accepted.
@@ -804,6 +804,8 @@ class _PersonScreenState extends State<PersonScreen> {
             final messenger = ScaffoldMessenger.of(context);
             _run((s) async {
               final said = await s.fetch(_id);
+              // this phone's own lookup is said by the line on the page (PhoneNote); a server's answer has none
+              if (byPhone(s)) return;
               messenger.showSnackBar(SnackBar(content: Text(said)));
             });
           },
