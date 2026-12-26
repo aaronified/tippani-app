@@ -201,6 +201,10 @@ class OfflineWrites {
   /// is still on its way.
   bool hasPending(String path) => _load().any((op) => op['path'] == path);
 
+  /// [hasPending] for an address many changes share: whether one waits whose body [matches].
+  bool hasPendingBody(String path, bool Function(Object? body) matches) =>
+      _load().any((op) => op['path'] == path && matches(op['body']));
+
   /// Sends what waits, in order. Stops at the first change the server cannot be asked about. Returns how many
   /// are left.
   Future<int> flush() async {

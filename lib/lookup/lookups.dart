@@ -13,6 +13,7 @@ import '../l10n/l10n.dart';
 import '../l10n/server_words.dart';
 import '../metadata/supplier_keys.dart';
 import 'books.dart';
+import 'casts.dart';
 import 'films.dart';
 import 'games.dart';
 import 'isbn.dart';
@@ -246,6 +247,15 @@ class PhoneLookups {
     return const [];
   }
 
+  /// A game's cast is Wikidata's: a second ask, which may fail without failing the record.
+  Future<void> _voices(FilmRecord r) async {
+    try {
+      r.cast = await gameVoiceCast(web, r.slug);
+    } on LookupError {
+      // no cast is an ordinary answer for a game
+    }
+  }
+
   /// One supplier's full record of [sourceId], as linking a work pulls it.
   Future<FilmRecord> record(
     String source,
@@ -267,10 +277,15 @@ class PhoneLookups {
       switch (source) {
         case 'igdb':
           final c = igdb ?? (throw noKey(name));
-          return await c.details(sourceId);
+          final r = await c.details(sourceId);
+          await _voices(r);
+          return r;
         case 'wikidata':
-          return await WikidataGames(web).details(sourceId) ??
+          final r =
+              await WikidataGames(web).details(sourceId) ??
               (throw LookupProblem(tx('error.lookup.wikidata-record')));
+          await _voices(r);
+          return r;
         case 'tvdb':
           final c = tvdb ?? (throw noKey(name));
           return await c.details(sourceId, show: show);

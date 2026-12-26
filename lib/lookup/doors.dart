@@ -1,4 +1,5 @@
-/// The four doors to a lookup (adding a work, linking one, finding a cover, checking details), each asking the paired
+/// The doors to a work's lookups (adding it, linking it, finding a cover, checking its details, fetching its cast),
+/// each asking the paired
 /// server first and this phone when there is no server, or it cannot be reached, or it fails (ADR-0156). A server that
 /// answers, "nothing found" included, has the last word.
 library;
@@ -16,6 +17,7 @@ import '../tools/cover_search.dart';
 import '../tools/work_edit_service.dart';
 import '../tools/work_lookup.dart';
 import 'books.dart';
+import 'casts.dart';
 import 'check.dart';
 import 'films.dart';
 import 'lookup_http.dart';
@@ -298,6 +300,70 @@ Future<Uint8List> fetchTypedPicture(LookupHttp web, String url) async {
   }
 }
 
+/// Sends a cast this phone looked up to the server, to be merged by its own rule (it adds, and leaves alone what the
+/// reader typed or deleted). Sent at once, or when the server answers. False when the server would not take it.
+Future<bool> sendFoundCast(
+  OfflineWrites writes,
+  int serverId,
+  List<FoundCast> cast, {
+  String name = '',
+}) async {
+  if (cast.isEmpty) return true;
+  try {
+    final sent = await writes.write(
+      'POST',
+      '/metadata/reverify/apply',
+      {
+        'items': [
+          ApplyItem(
+            type: 'movie',
+            id: serverId,
+            set: {
+              'cast': [for (final c in cast) c.toJson()],
+            },
+          ).toJson(),
+        ],
+      },
+      local: () async {},
+      name: name,
+    );
+    final results = sent.answer is Map ? (sent.answer as Map)['results'] : null;
+    return !sent.sent ||
+        (results is List &&
+            results.isNotEmpty &&
+            results.first is Map &&
+            (results.first as Map)['ok'] == true);
+  } on ApiException {
+    return false;
+  }
+}
+
+/// Whether a cast for the work [serverId] is still waiting to be sent.
+bool castIsWaiting(OfflineWrites writes, int serverId) => writes.hasPendingBody(
+  '/metadata/reverify/apply',
+  (body) =>
+      body is Map &&
+      body['items'] is List &&
+      (body['items'] as List).any(
+        (i) =>
+            i is Map &&
+            i['id'] == serverId &&
+            i['set'] is Map &&
+            (i['set'] as Map).containsKey('cast'),
+      ),
+);
+
+/// The rows of a work only this phone had, as [sendFoundCast] takes them: what is sent once the work is on the server.
+List<FoundCast> heldCast(Work w) => [
+  for (final c in w.details.cast)
+    FoundCast(
+      character: c.character,
+      actor: c.actor,
+      image: c.actorImageUrl,
+      characterImage: c.characterImageUrl,
+    ),
+];
+
 /// [PairedWorkEdit] with the finding and linking of a source also done by this phone. Everything else is the server's,
 /// so [available] stays "paired".
 class FallbackWorkEdit implements WorkEditService, PhoneLooks {
@@ -393,6 +459,7 @@ class FallbackWorkEdit implements WorkEditService, PhoneLooks {
         if (r.poster.isNotEmpty) 'poster_url': r.poster,
       });
       await _write(work, r);
+      await _sendCast(work, r.cast);
     }
   }
 
@@ -474,14 +541,74 @@ class FallbackWorkEdit implements WorkEditService, PhoneLooks {
       ),
     );
     if (r.poster.isNotEmpty) await checks.keepCover(work.id, r.poster);
+    await checks.keepCast(work.id, r.cast);
+  }
+
+  Future<void> _sendCast(Work work, List<FoundCast> cast) async {
+    final id = work.serverId, w = writes;
+    if (id == null || w == null || !server.available) return;
+    if (!await sendFoundCast(w, id, cast, name: work.title)) {
+      _turn.warning = tx('app.lookup.cast_not_sent');
+    }
+  }
+
+  /// A cast asked of the server, or, when it cannot, read by this phone, kept here and sent to it.
+  Future<void> _castFrom(
+    Work work,
+    Future<void> Function() ask,
+    Future<List<FoundCast>> Function() find,
+  ) => _turn.call(work.serverId != null && server.available, ask, () async {
+    final cast = await find();
+    await checks.keepCast(work.id, cast);
+    await _sendCast(work, cast);
+  });
+
+  @override
+  Future<void> fetchCastFromTvdb(Work work, {int? tvdbId}) => _castFrom(
+    work,
+    () => server.fetchCastFromTvdb(work, tvdbId: tvdbId),
+    () async {
+      // as the server does: the work's own id wins, and one given is kept for a work with none
+      final held = int.tryParse(work.details.lookupIds['tvdb'] ?? '') ?? 0;
+      final id = held > 0 ? held : tvdbId ?? 0;
+      if (id <= 0) throw NeedsTvdbId(tx('error.lookup.no-tvdb-id'));
+      final record = await phone.record(
+        'tvdb',
+        '$id',
+        show: work.kind == WorkKind.show,
+      );
+      if (held <= 0) await _pinTvdb(work.id, id);
+      return record.cast;
+    },
+  );
+
+  Future<void> _pinTvdb(int workId, int tvdb) async {
+    final w = await checks.store.work(workId);
+    if (w == null) return;
+    await checks.store.setWorkDetails(
+      w.id,
+      w.details.copyWith(lookupIds: {...w.details.lookupIds, 'tvdb': '$tvdb'}),
+    );
   }
 
   @override
-  Future<void> fetchCastFromTvdb(Work work, {int? tvdbId}) =>
-      server.fetchCastFromTvdb(work, tvdbId: tvdbId);
-  @override
   Future<void> fetchCastFromImdb(Work work, String imdb) =>
-      server.fetchCastFromImdb(work, imdb);
+      _castFrom(work, () => server.fetchCastFromImdb(work, imdb), () async {
+        final id = imdbTitleId(imdb);
+        if (id.isEmpty) throw LookupProblem(tx('app.lookup.imdb_bad_link'));
+        final List<FoundCast>? cast;
+        try {
+          cast = await imdbCast(phone.web, id);
+        } on LookupError catch (e) {
+          throw LookupProblem(
+            tx(
+              e.unreached ? 'app.lookup.offline' : 'app.lookup.source_failed',
+              {'source': 'IMDb'},
+            ),
+          );
+        }
+        return cast ?? (throw LookupProblem(tx('app.lookup.imdb_no_title')));
+      });
   @override
   Future<void> addCast(
     Work work, {
@@ -631,6 +758,7 @@ class FallbackMetadataService implements MetadataService, PhoneLooks {
         tx(book ? 'common.field.author.label' : 'common.field.director.label'),
       if (d.series.isEmpty) tx('common.field.series.label'),
       if (w.year == null) tx('common.field.year.label'),
+      if (!book && d.cast.isEmpty) tx('common.field.cast.label'),
       if (d.genres.isEmpty) tx('movies.group.genre.label'),
       if (d.description.isEmpty) tx('common.field.description.label'),
       if (book
@@ -764,7 +892,16 @@ class FallbackMetadataService implements MetadataService, PhoneLooks {
         'POST',
         '/metadata/reverify/apply',
         {
-          'items': [item.toJson()],
+          'items': [
+            // a cast is added to, so the server is not asked to agree about what the phone saw there
+            ApplyItem(
+              type: item.type,
+              id: item.id,
+              set: item.set,
+              sources: item.sources,
+              expect: {...item.expect}..remove('cast'),
+            ).toJson(),
+          ],
         },
         local: () async => mine = await checks.apply(w, item),
         name: w.title,

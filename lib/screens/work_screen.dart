@@ -311,8 +311,9 @@ class _WorkScreenState extends State<WorkScreen> {
     final source = DetailsScope.of(context);
     if (w == null || source == null) return;
     final d = await source.fetch(w);
-    if (d == null || !mounted) return;
-    await widget.store.setWorkDetails(w.id, d);
+    if (!mounted) return;
+    // with no answer the phone's own copy is still drawn again: a lookup may have changed it
+    if (d != null) await widget.store.setWorkDetails(w.id, d);
     if (mounted) await _load();
   }
 

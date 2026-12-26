@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../app_controller.dart';
 import '../library/cover_cache.dart';
 import '../library/quote_chips.dart';
+import '../lookup/kept_people.dart';
 
 /// One person the server knows: the name, and the files of the portrait and the signature ('' for none).
 class PersonInfo {
@@ -88,7 +89,37 @@ class PairedPeopleDirectory extends ChangeNotifier implements PeopleDirectory {
     this._covers, {
     this._folder,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    this.kept,
+  }) : _clock = clock ?? DateTime.now {
+    kept?.addListener(notifyListeners);
+  }
+
+  /// What this phone looked up itself, drawn where the server has no picture yet.
+  final KeptPeople? kept;
+
+  /// [p] (the server's, or null) with the pictures this phone holds for [name] where it has none; a name the server
+  /// does not know is filled only for [kind], or for any kind when that is null.
+  PersonInfo? _withKept(String name, PersonInfo? p, [String? kind]) {
+    final k = kept?.find(name);
+    if (k == null || !k.unsent) return p;
+    if (k.portrait.isEmpty && k.signature.isEmpty) return p;
+    if (p == null) {
+      // a record under another role is the server's, and its id is what opens the page
+      if (kind != null &&
+          _people.values.any((m) => m[foldName(name)] != null)) {
+        return null;
+      }
+      return kind == null || kind == k.kind
+          ? PersonInfo(k.name, k.portrait, k.signature)
+          : null;
+    }
+    return PersonInfo(
+      p.name,
+      p.image.isEmpty ? k.portrait : p.image,
+      p.signature.isEmpty ? k.signature : p.signature,
+      p.id,
+    );
+  }
 
   final AppController _controller;
   final CoverSource _covers;
@@ -248,7 +279,7 @@ class PairedPeopleDirectory extends ChangeNotifier implements PeopleDirectory {
   @override
   PersonInfo? person(String kind, String name) {
     _ensure();
-    return _people[kind]?[foldName(name)];
+    return _withKept(name, _people[kind]?[foldName(name)], kind);
   }
 
   @override
@@ -262,7 +293,7 @@ class PairedPeopleDirectory extends ChangeNotifier implements PeopleDirectory {
       if (p.image.isNotEmpty) return p;
       found ??= p;
     }
-    return found;
+    return _withKept(name, found);
   }
 
   @override

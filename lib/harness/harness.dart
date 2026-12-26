@@ -39,7 +39,9 @@ import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../lookup/check.dart';
 import '../lookup/doors.dart';
+import '../lookup/kept_people.dart';
 import '../lookup/lookups.dart';
+import '../lookup/people_doors.dart';
 import '../metadata/metadata_service.dart';
 import '../metadata/supplier_keys.dart';
 import '../koreader/koreader_folder.dart';
@@ -72,6 +74,7 @@ import '../tools/work_lookup.dart';
 import '../app_controller.dart';
 import '../library/library_backup.dart';
 import '../library/library_store.dart';
+import '../library/models.dart';
 import '../sync/auto_sync.dart';
 import '../sync/fingerprint.dart';
 import '../sync/pull_sync.dart';
@@ -404,6 +407,13 @@ class Harness {
     final workDetails = PairedWorkDetails(
       controller,
       ratingWaiting: ratingWaiting,
+      castWaiting: (serverId) => castIsWaiting(writes, serverId),
+      castOnlyHere: (work) async {
+        final id = work.serverId;
+        if (id != null) {
+          await sendFoundCast(writes, id, heldCast(work), name: work.title);
+        }
+      },
     );
     // covers the server could not serve are not asked for again until the app is next opened
     final missedCovers = <String>{};
@@ -417,7 +427,19 @@ class Harness {
     if (library != null) {
       controller.offline.whenCleared.add(library.forgetSyncCursor);
     }
-    final directory = PairedPeopleDirectory(controller, covers);
+    // what this phone looked up about people, shown from here until the server has it (ADR-0157)
+    final keptPeople = KeptPeople(
+      file: () async => File(
+        '${(await getApplicationSupportDirectory()).path}/kept_people.json',
+      ),
+      read: (name) async => (await covers.fileFor(name))?.readAsBytes(),
+    );
+    controller.offline.whenCleared.add(keptPeople.clear);
+    final directory = PairedPeopleDirectory(
+      controller,
+      covers,
+      kept: keptPeople,
+    );
     pull?.onFaces = directory.rememberFaces;
     // a setting or an anthology change the server will not take is listed with the other refused changes
     final prefs = PairedPreferences(
@@ -433,7 +455,23 @@ class Harness {
     );
     // the lookups this phone makes itself, with no server or one that cannot (ADR-0156)
     final phone = PhoneLookups(keys, controller: controller);
-    final checks = library == null ? null : PhoneChecks(phone, library, covers);
+    final checks = library == null
+        ? null
+        : PhoneChecks(phone, library, covers, faces: directory.rememberFaces);
+    // a work this phone first sends to the server takes the cast looked up for it along
+    push?.created = (work, serverId) async {
+      if (work.kind != WorkKind.book) {
+        await sendFoundCast(writes, serverId, heldCast(work), name: work.title);
+      }
+    };
+    final pairedPeople = PairedPeopleService(controller);
+    Future<void> sendPeople() async {
+      if (!pairedPeople.available) return;
+      final before = keptPeople.unsent;
+      await keptPeople.send(pairedPeople, dropped: writes.refuse);
+      if (keptPeople.unsent != before) await directory.refresh();
+    }
+
     final anthologies = OfflineAnthologies(
       ServerAnthologies(controller),
       controller.offline,
@@ -467,6 +505,7 @@ class Harness {
               anthologies.flush,
               writes.flush,
               keys.sync,
+              sendPeople,
               () async => retryBookmarkMoves?.call(),
               () => flushPendingSeries(
                 library!,
@@ -490,6 +529,7 @@ class Harness {
       if (anthologies.pending.value > 0 ||
           writes.pending.value > 0 ||
           keys.pending.value > 0 ||
+          keptPeople.unsent > 0 ||
           prefs.hasPending) {
         auto?.queueChanged();
       }
@@ -499,6 +539,7 @@ class Harness {
     writes.pending.addListener(queued);
     keys.pending.addListener(queued);
     prefs.addListener(queued);
+    keptPeople.addListener(queued);
     // a queue left by the last run is sent at this one's start too
     queued();
     // AUDIOBOOKSHELF is reached through the Tippani server only (ADR-0046, ADR-0059); the phone holds no sign-in. The
@@ -657,7 +698,16 @@ class Harness {
           controller.withClient<Object?>((c) => c.getJson('/locales')),
       account: PairedAccount(controller),
       contextRules: PairedContextRules(controller, writes: writes),
-      peopleService: PairedPeopleService(controller),
+      peopleService: library == null
+          ? pairedPeople
+          : FallbackPeopleService(
+              pairedPeople,
+              phone,
+              keptPeople,
+              library: library,
+              covers: covers,
+              send: sendPeople,
+            ),
       coverSearch: FallbackCoverSearch(PairedCoverSearch(controller), phone),
       metadata: checks == null
           ? PairedMetadataService(controller)
