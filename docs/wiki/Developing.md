@@ -46,6 +46,7 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 | `lib/screens/` | Every screen. |
 | `lib/tour/` | The first-run tour: a hand-built overlay, its stops, and the phone's note of whether it was seen. See [ADR-0027](ADR-0027-The-App-Offers-Its-Own-Tour-And-Keeps-Whether-It-Was-Seen-On-The-Phone.md). |
 | `lib/harness/` | The base every feature stands on: version, update check and installer, the log, backup and restore, the changelog. See [The harness](#the-harness). |
+| `lib/lookup/` | The lookups the phone makes itself for works and covers when no server can: one HTTP door, a file for each group of suppliers, the field-by-field check, and the doors that ask the server first ([ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md)). |
 | `lib/l10n/`, `lib/theme/`, `lib/widgets/`, `lib/tools/` | The words (generated from `assets/l10n`), the theme, shared widgets, and the server tools (contexts, details, lookups). |
 | `test/` | Tests by area, `test/support/` for the fakes (a server, a library, files), and `test/live/` against a real server. |
 

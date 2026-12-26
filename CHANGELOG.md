@@ -9,10 +9,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
-- Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone does not look anything up with them yet.
+- Looking things up works with no server: adding a book, film, show or game, fetching a work's details and finding a cover ask the suppliers from the phone, when no server is paired or the paired one cannot be reached. The screen says the phone did the looking.
+- Details and duplicates works on the phone: fill the gaps and fetch missing covers with no server. Works saved twice still need one.
+- Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone uses them when it looks something up. Films and shows need a TheTVDB or TMDB key there.
+- A new work takes its details to the server: description, genres, series, publisher, pages and ISBN are no longer left on the phone at its first sync.
 
 ### Fixed
 
+- A missing TheTVDB key is said in Bengali: a server now words it differently, and both the new and the old sentence are translated.
 - Flutter's own words are in Bengali: the text selection menu, the Back button's name and the date picker were in English.
 - The server's reasons are in Bengali: why a sync, a download or a check failed, and what a Grimmory sync did, were shown in English.
 - Updating the server works in Bengali: a lost answer while the server restarted was shown as a refusal.

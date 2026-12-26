@@ -1,6 +1,7 @@
 # ADR-0155: The suppliers' keys are kept on the phone, and an admin's are kept in step with the server's
 
-- **Status:** Accepted and built (first stage of issue #434): the storage, the screen and the sync. **The lookups that use the keys are not built.**
+- **Status:** Accepted and built (first stage of issue #434): the storage, the screen and the sync. The lookups that use the keys for works and
+  covers are [ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md); people, characters and cast are still to come.
   Not verified on a phone, nor against a server that has the values route.
 
 The owner, 26 December 2026, on the app looking things up itself: *"Everything possible."* And on the keys: *"When syncing with server, get the

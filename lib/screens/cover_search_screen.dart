@@ -7,13 +7,14 @@ import '../api/server_call.dart';
 import '../library/models.dart';
 import '../tools/cover_search.dart';
 import '../l10n/l10n.dart';
+import '../lookup/lookups.dart' show LookupProblem;
+import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
-import '../widgets/problem_note.dart';
 import 'library_widgets.dart' show EmptyState;
 
 /// Finds a cover or poster online: search by title, creator or ISBN (the work's own are filled in), see what the
@@ -40,6 +41,9 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
   List<CoverOption>? _found;
   bool _busy = false;
   String? _problem;
+
+  /// Whether a key typed on the keys screen would help with [_problem].
+  bool _needsKey = false;
   String _source = '';
 
   bool get _book =>
@@ -75,7 +79,12 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
       );
       if (mounted) setState(() => _found = r);
     } on ServerException catch (e) {
-      if (mounted) setState(() => _problem = e.message);
+      if (mounted) {
+        setState(() {
+          _needsKey = e is LookupProblem && e.needsKey;
+          _problem = e.message;
+        });
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -219,11 +228,22 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
               ),
             if (_busy)
               const SliverToBoxAdapter(child: LinearProgressIndicator()),
+            if (!_busy && found != null)
+              SliverToBoxAdapter(
+                child: PhoneNote(
+                  widget.search,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                ),
+              ),
             if (_problem != null)
               SliverPadding(
                 padding: const EdgeInsets.all(16),
                 sliver: SliverToBoxAdapter(
-                  child: ProblemNote(message: _problem!),
+                  child: LookupProblemNote(
+                    message: _problem!,
+                    needsKey: _needsKey,
+                    again: _go,
+                  ),
                 ),
               )
             else if (found != null && !_busy && shown.isEmpty)

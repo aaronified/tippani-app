@@ -66,7 +66,7 @@ photo kept with a quote, and an app-release feed that does not mix with the serv
   imports, so a reader who starts alone and later installs a server loses nothing.
 - **Backup and restore carry the local library** (the harness's `BackupContributor` is where it registers), so a phone that is
   the only copy of someone's quotes can be backed up and restored.
-- **What needs a server stays labelled as needing one:** the server log, the device list, the server's metadata lookups, shared
+- **What needs a server stays labelled as needing one:** the server log, the device list, cast and people lookups, shared
   anthologies and boards. Home no longer opens on "not connected"; it opens on the library.
 - **What works alone, decided by the owner (6 November 2026): the core.** The library, quotes, search, add/edit/tag, the daily quiz,
   boards, and export/import run on the local database, and anthologies are kept on the server with a copy and a queue on the phone so they work with
@@ -332,8 +332,10 @@ changed from Settings, Materials.
 - [x] **Metadata lookups through the server** (owner, 6 November 2026; the lookups and cover search are built, see *Metadata lookup, first slice* above): the app uses the server's own routes for TMDB, TVDB and the other
       suppliers (`/books/lookup`, `/movies/lookup`, the cast and people routes), so the provider keys live only on the server and are set
       up there. The app holds no supplier key. These need a paired server and are part of phase 3 (metadata and people).
-      *Changed 26 December 2026:* the phone keeps the supplier keys, so that it can look things up itself; the lookups are not
-      built yet ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md), issue #434).
+      *Changed 26 December 2026:* the phone keeps the supplier keys
+      ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)) and looks up works and
+      covers itself when no server can ([ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md), issue #434).
+      People, characters and cast are not built on the phone yet.
 - [ ] **All functions, phases 1 to 4 of feature 5, before any new feature** (owner's order, 6 November 2026): core, reading side,
       management, settings and admin. Phases 1 to 4 are built. What is left is the server features the app has no screen for (find and replace,
       stickers, fonts, the server's own exports, cast editing, re-reads), and which of those "all" still includes is the owner's to say.

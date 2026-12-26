@@ -330,6 +330,7 @@ class WorkDetails {
     this.ratingsFromServer = false,
     this.grimmoryLimited,
     this.fetchedAt,
+    this.lookupIds = const {},
   });
 
   /// Where Grimmory holds a nearest form of this work's value (ADR-0117). Null when the server does not say; empty when
@@ -463,6 +464,10 @@ class WorkDetails {
   /// When it was last fetched (null: never).
   final DateTime? fetchedAt;
 
+  /// The catalogue entries this phone linked the work to itself (ADR-0156): 'tmdb', 'tvdb', 'igdb', 'wikidata',
+  /// 'google' or 'openlibrary' to the id there. A later fetch asks for the same record.
+  final Map<String, String> lookupIds;
+
   /// True when nothing at all is held, so the record is kept as '' (what is stored includes the ratings and the files,
   /// or a record holding only those would be thrown away).
   bool get isEmpty =>
@@ -474,7 +479,8 @@ class WorkDetails {
       audioInherited == null &&
       formats == null &&
       (grimmoryLimited ?? const []).isEmpty &&
-      providerRatings == null;
+      providerRatings == null &&
+      lookupIds.isEmpty;
 
   /// True when the record holds none of the facts a fetch of the work's page brings or the reader sets: the test for a
   /// work that still lacks its details. It leaves out the files, the inherited ratings, the series and the ISBN, which
@@ -516,6 +522,7 @@ class WorkDetails {
     Object? providerRatings = _keep,
     Object? grimmoryLimited = _keep,
     bool? ratingsFromServer,
+    Map<String, String>? lookupIds,
   }) => WorkDetails(
     description: description ?? this.description,
     genres: genres ?? this.genres,
@@ -550,6 +557,7 @@ class WorkDetails {
         : grimmoryLimited as List<GrimmoryLimit>?,
     ratingsFromServer: ratingsFromServer ?? this.ratingsFromServer,
     fetchedAt: fetchedAt ?? this.fetchedAt,
+    lookupIds: lookupIds ?? this.lookupIds,
   );
 
   static const Object _keep = Object();
@@ -576,6 +584,8 @@ class WorkDetails {
           providerRatings: providerRatings ?? kept.providerRatings,
           grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
           ratingsFromServer: false,
+          // the server's record names none of these, so the phone's stay
+          lookupIds: {...kept.lookupIds, ...lookupIds},
         )
       : copyWith(
           rating: kept.rating,
@@ -585,6 +595,7 @@ class WorkDetails {
           formats: formats ?? kept.formats,
           providerRatings: providerRatings ?? kept.providerRatings,
           grimmoryLimited: grimmoryLimited ?? kept.grimmoryLimited,
+          lookupIds: {...kept.lookupIds, ...lookupIds},
         );
 
   /// A record read from a server answer: [WorkDetails.fromJson], marked so the store takes its ratings as the server's
@@ -625,6 +636,7 @@ class WorkDetails {
         for (final l in grimmoryLimited!) {'field': l.field, 'why': l.why},
       ],
     'fetched_at': fetchedAt?.toUtc().toIso8601String(),
+    if (lookupIds.isNotEmpty) 'lookup_ids': lookupIds,
   };
 
   /// Reads what [toJson] wrote, or anything shaped like the server's own record (a book's or a film's), leaving
@@ -649,6 +661,11 @@ class WorkDetails {
       formats: shelf.formats,
       providerRatings: shelf.providerRatings,
       grimmoryLimited: GrimmoryLimit.readAll(j['grimmory_limited']),
+      lookupIds: {
+        if (j['lookup_ids'] is Map)
+          for (final e in (j['lookup_ids'] as Map).entries)
+            if (e.value is String) '${e.key}': e.value as String,
+      },
       status: s('status'),
       audioStatus: s('audio_status'),
       audioProgress: j['audio_progress'] is int

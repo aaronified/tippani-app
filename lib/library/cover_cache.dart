@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
+import '../lookup/check.dart' show LocalCovers;
+import '../lookup/pictures.dart' show imageWidth;
 import '../sync/fingerprint.dart';
 import 'models.dart';
 import 'poster.dart';
@@ -73,7 +75,7 @@ final coverName = RegExp(r'^[0-9a-f]{16}\.(jpg|png|webp|gif|svg)$');
 /// server's copy at 120, 240 or 480 pixels wide (`?w=`, from a server that lists `cover-thumbnails`), for a tile
 /// ([tileFor]); it is never answered for the original, it goes when its cover goes, and Android's backup leaves its
 /// folder out (it is made again on request).
-class CoverCache implements CoverSource {
+class CoverCache implements CoverSource, LocalCovers {
   CoverCache(
     this._controller, {
     this._folder,
@@ -185,9 +187,17 @@ class CoverCache implements CoverSource {
     return null;
   }
 
+  @override
+  Future<int> widthOfKept(String name) async {
+    if (!coverName.hasMatch(name)) return 0;
+    final file = File('${(await _dir()).path}/$name');
+    return await file.exists() ? imageWidth(await file.readAsBytes()) : 0;
+  }
+
   /// Keeps [bytes], a picture chosen on the phone, under a name of the server's own shape and returns that
   /// name, so a screen draws it at once while the upload waits for the server. The server names the picture
   /// again when it takes it, and the screens follow that name.
+  @override
   Future<String> keepLocal(Uint8List bytes, String fileName) async {
     final dot = fileName.lastIndexOf('.');
     final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();

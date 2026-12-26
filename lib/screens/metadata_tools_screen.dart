@@ -9,6 +9,8 @@ import '../metadata/metadata_service.dart';
 import '../people/picture.dart';
 import '../l10n/l10n.dart';
 import '../l10n/server_words.dart';
+import '../lookup/doors.dart' show FallbackMetadataService;
+import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -20,10 +22,10 @@ import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
 
-void _say(BuildContext context, String text) {
+void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(text), action: action));
 }
 
 /// What a field of a work is called in words.
@@ -125,6 +127,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
 
   String _key(GapWork w) => '${w.kind}:${w.id}';
 
+  /// Whether the works listed are this phone's own, with no server to ask about them (ADR-0156).
+  bool get _phoneListed {
+    final s = widget.service;
+    return s is FallbackMetadataService && s.listedByPhone;
+  }
+
   final _reads = CachedRead();
 
   /// The phone's copy at once, the server's answer in place of it when it lands (ADR-0032). [live] is the read
@@ -147,12 +155,32 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         fail: (e) => setState(() => _problem = problemText(e)),
       );
 
-  Future<void> _job(Future<void> Function() start, String said) async {
+  /// Starts a job over the whole library: [said] where the server takes it, [mine] while this phone does it itself,
+  /// and then how many works it changed.
+  Future<void> _job(
+    Future<void> Function() start,
+    String said,
+    String mine,
+  ) async {
+    final service = widget.service;
     try {
+      if (_phoneListed) {
+        setState(() => _checking = true);
+        _say(context, mine);
+      }
       await start();
-      if (mounted) _say(context, said);
+      if (!mounted) return;
+      if (service is FallbackMetadataService && service.foundByPhone) {
+        widget.onChanged?.call();
+        await _read(live: true);
+        if (mounted) _say(context, trn('app.lookup.changed', service.changed));
+      } else {
+        _say(context, said);
+      }
     } on ServerException catch (e) {
       if (mounted) _say(context, e.message);
+    } finally {
+      if (mounted && _checking) setState(() => _checking = false);
     }
   }
 
@@ -193,13 +221,21 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         if (!i.checked && i.status != 'unpinned') i,
     ];
     if (withChanges.isEmpty) {
+      final said = summary.isEmpty
+          ? context.tr('app.metadata_tools.the_web_had_nothing_new')
+          : context.tr('app.metadata_tools.nothing_to_change_summary', {
+              'summary': summary,
+            });
+      // what this phone could not ask for want of a key is said, with the way to type one
+      final keyless = items.where((i) => i.needsKey).firstOrNull;
       _say(
         context,
-        summary.isEmpty
-            ? context.tr('app.metadata_tools.the_web_had_nothing_new')
-            : context.tr('app.metadata_tools.nothing_to_change_summary', {
-                'summary': summary,
-              }),
+        [
+          said,
+          if (keyless != null) serverWords(keyless.error),
+          if (byPhone(widget.service)) context.tr('app.lookup.by_phone'),
+        ].join('\n'),
+        keyless == null ? null : keysAction(context),
       );
       return;
     }
@@ -427,6 +463,25 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
 
   Widget _dupsTab() {
     final groups = _dups!;
+    final service = widget.service;
+    // nothing was compared: only the server looks for works saved twice
+    if (_phoneListed) {
+      return ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(48),
+            child: Text(
+              context.tr(
+                service is FallbackMetadataService && service.phoneOnly
+                    ? 'app.settings.needs_pairing'
+                    : 'app.admin_service.the_server_could_not_be_reached',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      );
+    }
     if (groups.isEmpty) {
       return ListView(
         children: [
@@ -525,11 +580,13 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             PopupMenuButton<String>(
               icon: const Icon(Ti.dotsVertical),
               tooltip: context.tr('settings.appearance.contrast.more.label'),
+              enabled: !_checking,
               onSelected: (v) {
                 if (v == 'fill') {
                   _job(
                     widget.service.fillAll,
                     tx('app.metadata_tools.filling_in'),
+                    tx('app.lookup.filling'),
                   );
                 } else if (v == 'covers') {
                   _job(
@@ -537,6 +594,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     context.tr(
                       'app.metadata_tools.the_server_is_fetching_the_missing',
                     ),
+                    tx('app.lookup.fetching_covers'),
                   );
                 }
               },
@@ -547,7 +605,8 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     context.tr('app.metadata_tools.fill_every_work_s_gaps'),
                   ),
                 ),
-                if (widget.admin)
+                // on a server this is an admin's job; a phone's own library is its reader's
+                if (widget.admin || _phoneListed)
                   PopupMenuItem(
                     value: 'covers',
                     child: Text(
@@ -584,7 +643,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                       : context.tr('app.metadata_tools.gaps_n', {
                           'n': works.where((w) => w.gaps.isNotEmpty).length,
                         }),
-                  _dups == null
+                  _dups == null || _phoneListed
                       ? context.tr('app.metadata_tools.saved_twice')
                       : context.tr('app.metadata_tools.saved_twice_n', {
                           'n': _dups!.length,
@@ -748,6 +807,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
             EdgeInsets.only(bottom: PageFoot.of(context)),
           ),
           children: [
+            PhoneNote(
+              widget.service,
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            ),
             if (widget.note.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),

@@ -42,6 +42,8 @@ import 'screens/library_screen.dart';
 import 'screens/listen/floating_player.dart';
 import 'screens/downloads_tab.dart';
 import 'screens/settings_screen.dart';
+import 'screens/supplier_keys_screen.dart';
+import 'lookup/notes.dart';
 import 'boards/board_service.dart';
 import 'metadata/metadata_service.dart';
 import 'tools/koreader_service.dart';
@@ -84,6 +86,19 @@ class _TippaniAppState extends State<TippaniApp> {
   final _themes = ThemeMemo();
 
   AppController get controller => widget.controller;
+
+  /// Opens the keys a source needs, from a screen that could not ask it (ADR-0156); null where there are none.
+  Future<void> Function(BuildContext)? get _openKeys {
+    final keys = widget.harness.keys;
+    if (keys == null) return null;
+    return (context) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SupplierKeysScreen(keys: keys, controller: widget.controller),
+      ),
+    );
+  }
+
   Harness get harness => widget.harness;
 
   late final _translate = TranslateService.forServer(
@@ -253,8 +268,12 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                         open: sourceFilesOpener(
                                                                           harness,
                                                                         ),
-                                                                        child:
-                                                                            child!,
+                                                                        child: KeysDoor(
+                                                                          open:
+                                                                              _openKeys,
+                                                                          child:
+                                                                              child!,
+                                                                        ),
                                                                       ),
                                                                     ),
                                                                   ),

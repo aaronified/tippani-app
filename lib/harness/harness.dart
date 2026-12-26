@@ -37,6 +37,9 @@ import '../imports/import_service.dart';
 import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
+import '../lookup/check.dart';
+import '../lookup/doors.dart';
+import '../lookup/lookups.dart';
 import '../metadata/metadata_service.dart';
 import '../metadata/supplier_keys.dart';
 import '../koreader/koreader_folder.dart';
@@ -428,6 +431,9 @@ class Harness {
       dropped: writes.refuse,
       log: appLog,
     );
+    // the lookups this phone makes itself, with no server or one that cannot (ADR-0156)
+    final phone = PhoneLookups(keys, controller: controller);
+    final checks = library == null ? null : PhoneChecks(phone, library, covers);
     final anthologies = OfflineAnthologies(
       ServerAnthologies(controller),
       controller.offline,
@@ -652,8 +658,14 @@ class Harness {
       account: PairedAccount(controller),
       contextRules: PairedContextRules(controller, writes: writes),
       peopleService: PairedPeopleService(controller),
-      coverSearch: PairedCoverSearch(controller),
-      metadata: PairedMetadataService(controller),
+      coverSearch: FallbackCoverSearch(PairedCoverSearch(controller), phone),
+      metadata: checks == null
+          ? PairedMetadataService(controller)
+          : FallbackMetadataService(
+              PairedMetadataService(controller),
+              checks,
+              writes: writes,
+            ),
       keys: keys,
       koreader: PairedKoreader(controller),
       koreaderOpener: ChannelKoreaderOpener(SharedPreferences.getInstance),
@@ -669,7 +681,13 @@ class Harness {
       admin: PairedAdminService(controller, keySaved: keys.savedOnServer),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
-      workEdit: PairedWorkEdit(controller, writes: writes),
+      workEdit: checks == null
+          ? PairedWorkEdit(controller, writes: writes)
+          : FallbackWorkEdit(
+              PairedWorkEdit(controller, writes: writes),
+              checks,
+              writes: writes,
+            ),
       bookFiles: bookFiles,
       contexts: contexts,
       anthologies: anthologies,
@@ -677,7 +695,7 @@ class Harness {
       tags: PairedTagService(controller, writes: writes),
       tellShared: tellSharedThrough(writes),
       writes: writes,
-      lookup: PairedWorkLookup(controller),
+      lookup: FallbackWorkLookup(PairedWorkLookup(controller), phone),
       boards: library == null ? null : ServerBoards(controller, library),
     );
   }

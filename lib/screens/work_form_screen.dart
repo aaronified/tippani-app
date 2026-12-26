@@ -10,9 +10,10 @@ import '../people/people_directory.dart';
 import '../text/language_names.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
-import '../widgets/problem_note.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
+import '../lookup/lookups.dart' show LookupProblem;
+import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'library_problem.dart';
@@ -99,6 +100,9 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   }
 
   String? _error;
+
+  /// The [_error] a key typed on the keys screen would help with.
+  String? _keyError;
   bool _saving = false;
   bool _looking = false;
   List<Work> _all = const [];
@@ -136,7 +140,12 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     try {
       found = await widget.lookup!.find(_kind, title, creator: _creator.text);
     } on ServerException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _keyError = e is LookupProblem && e.needsKey ? e.message : null;
+          _error = e.message;
+        });
+      }
     }
     if (!mounted) return;
     setState(() => _looking = false);
@@ -153,6 +162,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       builder: (context) => SimpleDialog(
         title: Text(context.tr('app.work_form.which_one')),
         children: [
+          PhoneNote(
+            widget.lookup,
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+          ),
           for (final m in found.take(8))
             SimpleDialogOption(
               onPressed: () => Navigator.of(context).pop(m),
@@ -249,7 +262,11 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
             if (_error != null) ...[
-              ProblemNote(message: _error!),
+              LookupProblemNote(
+                message: _error!,
+                needsKey: _error == _keyError,
+                again: _lookUp,
+              ),
               const SizedBox(height: 12),
             ],
             FittingSegments<WorkKind>(
