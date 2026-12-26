@@ -427,8 +427,8 @@ void main() {
       tester,
     ) async {
       final edit = await open(tester);
-      expect(find.text('2016-01-03'), findsOneWidget);
-      expect(find.text('2016-01-28'), findsOneWidget);
+      expect(find.text('3 January 2016'), findsOneWidget);
+      expect(find.text('28 January 2016'), findsOneWidget);
       await tester.tap(find.byTooltip('Delete'));
       await tester.pumpAndSettle();
       expect(edit.calls, isEmpty);

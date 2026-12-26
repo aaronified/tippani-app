@@ -159,9 +159,9 @@ void main() {
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
     expect(find.byType(DatePickerDialog), findsNothing);
-    await tester.enterText(find.byKey(const ValueKey('year-digits')), '2024');
+    await tester.enterText(find.byType(TextField), '2024');
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byTooltip('Save Year'));
     await tester.pumpAndSettle();
     expect((await rig.library.work(rig.workId))!.year, 2024);
   });
