@@ -59,7 +59,9 @@ void main() {
         await one(() => phone.films('Heat'));
         await one(() => phone.games('Hades'));
         for (final source in const ['tmdb', 'tvdb', 'igdb', 'wikidata']) {
-          await one(() => phone.record(source, source == 'wikidata' ? 'Q1' : '1'));
+          await one(
+            () => phone.record(source, source == 'wikidata' ? 'Q1' : '1'),
+          );
         }
         await one(
           () => amazonImageSearch(
@@ -70,7 +72,9 @@ void main() {
           ),
         );
         await one(() => googleImageScrape(phone.web, 'Dune', enabled: true));
-        await one(() => fetchCatalogueImage(phone.web, 'https://image.tmdb.org/x'));
+        await one(
+          () => fetchCatalogueImage(phone.web, 'https://image.tmdb.org/x'),
+        );
       },
       zoneSpecification: ZoneSpecification(
         print: (_, _, _, line) => printed.add(line),

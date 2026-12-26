@@ -74,7 +74,10 @@ class ServerLookup implements WorkLookup {
   }
 }
 
-Future<AppController> controller(FakeServer server, {bool paired = true}) async {
+Future<AppController> controller(
+  FakeServer server, {
+  bool paired = true,
+}) async {
   SharedPreferences.setMockInitialValues({
     'server_url': 'https://q.example.org',
   });
@@ -161,9 +164,7 @@ void main() {
     }
 
     test('offline says it is offline', () async {
-      final web = FakeWeb({
-        '': (_) => throw http.ClientException('no route'),
-      });
+      final web = FakeWeb({'': (_) => throw http.ClientException('no route')});
       await expectLater(
         ask(ServerLookup(paired: false), web),
         throwsA(
@@ -178,7 +179,9 @@ void main() {
   });
 
   group('films, shows and games', () {
-    Future<List<WorkMatch>> find(WorkKind kind, FakeWeb web, [
+    Future<List<WorkMatch>> find(
+      WorkKind kind,
+      FakeWeb web, [
       Map<String, String>? keys,
     ]) => FallbackWorkLookup(
       ServerLookup(paired: false),
@@ -211,7 +214,11 @@ void main() {
     });
 
     test('a game is asked of Wikidata with no IGDB key', () async {
-      final web = FakeWeb({'wikidata.org': json({'query': {'search': []}})});
+      final web = FakeWeb({
+        'wikidata.org': json({
+          'query': {'search': []},
+        }),
+      });
       await expectLater(
         find(WorkKind.game, web),
         throwsA(
@@ -231,46 +238,51 @@ void main() {
     FallbackCoverSearch door(FakeWeb web, [Map<String, String>? keys]) =>
         FallbackCoverSearch(PairedCoverSearch(unpaired), phone(web, keys));
 
-    test('the catalogues first, then Amazon by ISBN; Google only when asked', () async {
-      final web = FakeWeb({
-        'googleapis.com': json(googleVolumes),
-        'openlibrary.org': json(openLibraryDocs),
-        'media-amazon.com': picture(2000),
-        'images-na.ssl-images-amazon.com': picture(2000),
-        'google.com/search': status(200),
-        'amazon.com/s': status(200),
-      });
-      final found = await door(web).find(
-        kind: WorkKind.book,
-        title: 'Fooled by Randomness',
-        isbn: '9780306406157',
-      );
-      expect(found.first.source, 'Google Books');
-      expect(found.any((o) => o.url.contains('images-amazon')), isTrue);
-      expect(web.urls.where((u) => u.path == '/search'), isEmpty);
+    test(
+      'the catalogues first, then Amazon by ISBN; Google only when asked',
+      () async {
+        final web = FakeWeb({
+          'googleapis.com': json(googleVolumes),
+          'openlibrary.org': json(openLibraryDocs),
+          'media-amazon.com': picture(2000),
+          'images-na.ssl-images-amazon.com': picture(2000),
+          'google.com/search': status(200),
+          'amazon.com/s': status(200),
+        });
+        final found = await door(web).find(
+          kind: WorkKind.book,
+          title: 'Fooled by Randomness',
+          isbn: '9780306406157',
+        );
+        expect(found.first.source, 'Google Books');
+        expect(found.any((o) => o.url.contains('images-amazon')), isTrue);
+        expect(web.urls.where((u) => u.path == '/search'), isEmpty);
 
-      await door(web, {SupplierField.googleScrape: 'true'}).find(
-        kind: WorkKind.book,
-        title: 'Dune',
-      );
-      expect(web.urls.where((u) => u.path == '/search'), isNotEmpty);
-    });
+        await door(web, {
+          SupplierField.googleScrape: 'true',
+        }).find(kind: WorkKind.book, title: 'Dune');
+        expect(web.urls.where((u) => u.path == '/search'), isNotEmpty);
+      },
+    );
 
-    test('a chosen picture is fetched by the phone, and only a picture', () async {
-      final web = FakeWeb({
-        'googleapis.com': json(googleVolumes),
-        'openlibrary.org': json(openLibraryDocs),
-        'books.google.com': picture(),
-      });
-      final search = door(web);
-      final found = await search.find(kind: WorkKind.book, title: 'Dune');
-      expect((await search.download(found.first.url)).length, 603);
-      web.routes['books.google.com'] = json('<html>');
-      await expectLater(
-        search.download(found.first.url),
-        throwsA(isA<ServerException>()),
-      );
-    });
+    test(
+      'a chosen picture is fetched by the phone, and only a picture',
+      () async {
+        final web = FakeWeb({
+          'googleapis.com': json(googleVolumes),
+          'openlibrary.org': json(openLibraryDocs),
+          'books.google.com': picture(),
+        });
+        final search = door(web);
+        final found = await search.find(kind: WorkKind.book, title: 'Dune');
+        expect((await search.download(found.first.url)).length, 603);
+        web.routes['books.google.com'] = json('<html>');
+        await expectLater(
+          search.download(found.first.url),
+          throwsA(isA<ServerException>()),
+        );
+      },
+    );
   });
 
   group('a work of the phone\'s own', () {
@@ -280,51 +292,55 @@ void main() {
     Future<Work> add(WorkKind kind, String title, {String creator = ''}) async {
       lib = MemoryLibrary();
       covers = Covers();
-      return lib.addWork(
-        WorkDraft(title: title, kind: kind, creator: creator),
-      );
+      return lib.addWork(WorkDraft(title: title, kind: kind, creator: creator));
     }
 
-    test('linking a book keeps its ids; checking and applying fills it', () async {
-      final w = await add(WorkKind.book, 'Fooled by Randomness');
-      final web = FakeWeb({
-        'googleapis.com/books/v1/volumes/vol1': json(
-          '{"id":"vol1","volumeInfo":{"title":"Fooled by Randomness","description":"On luck.",'
-          '"authors":["Nassim Taleb"],"publishedDate":"2004","categories":["Business"]}}',
-        ),
-        'googleapis.com': json(googleVolumes),
-        'openlibrary.org': json(openLibraryDocs),
-        'books.google.com': picture(),
-      });
-      final server = await controller(FakeServer(), paired: false);
-      final checks = PhoneChecks(phone(web), lib, covers);
-      final edit = FallbackWorkEdit(PairedWorkEdit(server), checks);
-      final found = await edit.findSources(w);
-      expect(edit.foundByPhone, isTrue);
-      await edit.linkSource(w, found.firstWhere((c) => c.googleId.isNotEmpty));
-      var held = (await lib.work(w.id))!;
-      expect(held.details.lookupIds['google'], 'vol1');
+    test(
+      'linking a book keeps its ids; checking and applying fills it',
+      () async {
+        final w = await add(WorkKind.book, 'Fooled by Randomness');
+        final web = FakeWeb({
+          'googleapis.com/books/v1/volumes/vol1': json(
+            '{"id":"vol1","volumeInfo":{"title":"Fooled by Randomness","description":"On luck.",'
+            '"authors":["Nassim Taleb"],"publishedDate":"2004","categories":["Business"]}}',
+          ),
+          'googleapis.com': json(googleVolumes),
+          'openlibrary.org': json(openLibraryDocs),
+          'books.google.com': picture(),
+        });
+        final server = await controller(FakeServer(), paired: false);
+        final checks = PhoneChecks(phone(web), lib, covers);
+        final edit = FallbackWorkEdit(PairedWorkEdit(server), checks);
+        final found = await edit.findSources(w);
+        expect(edit.foundByPhone, isTrue);
+        await edit.linkSource(
+          w,
+          found.firstWhere((c) => c.googleId.isNotEmpty),
+        );
+        var held = (await lib.work(w.id))!;
+        expect(held.details.lookupIds['google'], 'vol1');
 
-      final meta = FallbackMetadataService(FakeMetadata(), checks);
-      final items = await meta.check([
-        GapWork(kind: 'book', id: w.id, title: w.title, local: true),
-      ], offers: true);
-      expect(items.single.checked, isTrue);
-      final set = {for (final d in items.single.diffs) d.field: d.fresh};
-      expect(set['description'], 'On luck.');
-      final said = await meta.apply([
-        ApplyItem(
-          type: 'book',
-          id: w.id,
-          set: set,
-          expect: {for (final d in items.single.diffs) d.field: d.stored},
-        ),
-      ]);
-      expect(said.single.ok, isTrue);
-      held = (await lib.work(w.id))!;
-      expect(held.details.description, 'On luck.');
-      expect(held.year, 2004);
-    });
+        final meta = FallbackMetadataService(FakeMetadata(), checks);
+        final items = await meta.check([
+          GapWork(kind: 'book', id: w.id, title: w.title, local: true),
+        ], offers: true);
+        expect(items.single.checked, isTrue);
+        final set = {for (final d in items.single.diffs) d.field: d.fresh};
+        expect(set['description'], 'On luck.');
+        final said = await meta.apply([
+          ApplyItem(
+            type: 'book',
+            id: w.id,
+            set: set,
+            expect: {for (final d in items.single.diffs) d.field: d.stored},
+          ),
+        ]);
+        expect(said.single.ok, isTrue);
+        held = (await lib.work(w.id))!;
+        expect(held.details.description, 'On luck.');
+        expect(held.year, 2004);
+      },
+    );
 
     test('linking a film pulls its record and poster onto the phone', () async {
       final w = await add(WorkKind.film, 'The Matrix');
@@ -369,15 +385,15 @@ void main() {
     test('the ids it was linked by are kept with the record', () {
       final back = WorkDetails.fromJson(
         jsonDecode(
-          jsonEncode(
-            const WorkDetails(lookupIds: {'tmdb': '603'}).toJson(),
-          ),
+          jsonEncode(const WorkDetails(lookupIds: {'tmdb': '603'}).toJson()),
         ),
       );
       expect(back.lookupIds, {'tmdb': '603'});
       // a record the server sends names none, and does not take them away
       expect(
-        WorkDetails.fromServer({'description': 'Neo.'}).mergedOver(back).lookupIds,
+        WorkDetails.fromServer({'description': 'Neo.'})
+            .mergedOver(back)
+            .lookupIds,
         {'tmdb': '603'},
       );
     });

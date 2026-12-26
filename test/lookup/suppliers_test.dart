@@ -74,9 +74,9 @@ void main() {
         'intitle:the black swan',
       ]);
       expect(
-        web.urls.where((u) => u.host == 'openlibrary.org').map(
-          (u) => u.queryParameters['author'],
-        ),
+        web.urls
+            .where((u) => u.host == 'openlibrary.org')
+            .map((u) => u.queryParameters['author']),
         ['Taleb', null],
       );
     });
@@ -195,12 +195,10 @@ void main() {
       expect(web.asked.single.headers['Authorization'], isNull);
       expect(got, hasLength(2));
       final m = got.first;
-      expect((m.source, m.sourceId, m.mediaType, m.tmdbId), (
-        'tmdb',
-        '603',
-        'movie',
-        603,
-      ));
+      expect(
+        (m.source, m.sourceId, m.mediaType, m.tmdbId),
+        ('tmdb', '603', 'movie', 603),
+      );
       expect((m.title, m.year, m.overview), ('The Matrix', 1999, 'Neo.'));
       expect(m.poster, 'https://image.tmdb.org/t/p/w342/matrix.jpg');
 
@@ -269,13 +267,10 @@ void main() {
       expect(web.asked[1].headers['Authorization'], 'Bearer tok123');
       expect(web.urls.elementAt(1).queryParameters['type'], 'series');
       final c = found.single;
-      expect((c.source, c.sourceId, c.mediaType, c.title, c.year), (
-        'tvdb',
-        '121361',
-        'show',
-        'Game of Thrones',
-        2011,
-      ));
+      expect(
+        (c.source, c.sourceId, c.mediaType, c.title, c.year),
+        ('tvdb', '121361', 'show', 'Game of Thrones', 2011),
+      );
       final d = await tvdb.details('121361', show: true);
       expect((d.tvdbId, d.title, d.year), (121361, 'Game of Thrones', 2011));
       expect(d.director, 'David Benioff');
@@ -334,12 +329,10 @@ void main() {
       expect(web.asked[1].headers['Authorization'], 'Bearer tok123');
       expect(web.asked[1].body, contains('search "Elden Ring";'));
       final c = got.single;
-      expect((c.source, c.sourceId, c.mediaType, c.year), (
-        'igdb',
-        '1029',
-        'game',
-        2022,
-      ));
+      expect(
+        (c.source, c.sourceId, c.mediaType, c.year),
+        ('igdb', '1029', 'game', 2022),
+      );
       expect(c.poster, endsWith('/co4jni.jpg'));
       await igdb.search('Hades', 0);
       expect(web.urls.where((u) => u.host == 'id.twitch.tv'), hasLength(1));
@@ -415,7 +408,11 @@ void main() {
             'Q1': game(2010),
             'Q2': game(2023),
           },
-          labels: {'Q_novel': 'Alan Wake', 'Q1': 'Alan Wake', 'Q2': 'Alan Wake II'},
+          labels: {
+            'Q_novel': 'Alan Wake',
+            'Q1': 'Alan Wake',
+            'Q2': 'Alan Wake II',
+          },
         ),
       });
       final wd = WikidataGames(LookupHttp(web.client));
