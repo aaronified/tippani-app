@@ -38,6 +38,7 @@ import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
 import '../metadata/metadata_service.dart';
+import '../metadata/supplier_keys.dart';
 import '../koreader/koreader_folder.dart';
 import '../koreader/koreader_folder_sync.dart';
 import '../koreader/koreader_opener.dart';
@@ -159,6 +160,7 @@ class Harness {
     this.peopleService,
     this.coverSearch,
     this.metadata,
+    this.keys,
     this.koreader,
     this.koreaderOpener,
     this.koreaderSync,
@@ -270,6 +272,10 @@ class Harness {
   /// What the server could still find out about the library's works, and the works saved twice. Null in a test
   /// about something else.
   final MetadataService? metadata;
+
+  /// The metadata suppliers' keys kept on this phone, in step with the server's for an admin (ADR-0155). Null in a
+  /// test about something else.
+  final SupplierKeys? keys;
 
   /// The reader's KOReader devices: the plugin's setup and each device's shelf (ADR-0098). Null in a test about
   /// something else.
@@ -416,6 +422,12 @@ class Harness {
       settings,
       dropped: writes.refuse,
     );
+    final keys = SupplierKeys(
+      controller,
+      SecureKeyVault(),
+      dropped: writes.refuse,
+      log: appLog,
+    );
     final anthologies = OfflineAnthologies(
       ServerAnthologies(controller),
       controller.offline,
@@ -448,6 +460,7 @@ class Harness {
               prefs.flush,
               anthologies.flush,
               writes.flush,
+              keys.sync,
               () async => retryBookmarkMoves?.call(),
               () => flushPendingSeries(
                 library!,
@@ -470,6 +483,7 @@ class Harness {
     void queued() {
       if (anthologies.pending.value > 0 ||
           writes.pending.value > 0 ||
+          keys.pending.value > 0 ||
           prefs.hasPending) {
         auto?.queueChanged();
       }
@@ -477,6 +491,7 @@ class Harness {
 
     anthologies.pending.addListener(queued);
     writes.pending.addListener(queued);
+    keys.pending.addListener(queued);
     prefs.addListener(queued);
     // a queue left by the last run is sent at this one's start too
     queued();
@@ -639,6 +654,7 @@ class Harness {
       peopleService: PairedPeopleService(controller),
       coverSearch: PairedCoverSearch(controller),
       metadata: PairedMetadataService(controller),
+      keys: keys,
       koreader: PairedKoreader(controller),
       koreaderOpener: ChannelKoreaderOpener(SharedPreferences.getInstance),
       koreaderSync: KoreaderFolderSync(
@@ -650,7 +666,7 @@ class Harness {
       ),
       sources: PairedSourcesService(controller),
       peopleConsole: PairedPeopleConsole(controller),
-      admin: PairedAdminService(controller),
+      admin: PairedAdminService(controller, keySaved: keys.savedOnServer),
       quiz: ServerQuiz(controller, settings),
       details: workDetails,
       workEdit: PairedWorkEdit(controller, writes: writes),
@@ -690,6 +706,7 @@ class Harness {
     PeopleService? peopleService,
     CoverSearch? coverSearch,
     MetadataService? metadata,
+    SupplierKeys? keys,
     KoreaderService? koreader,
     KoreaderOpener? koreaderOpener,
     KoreaderFolderSync? koreaderSync,
@@ -763,6 +780,7 @@ class Harness {
       peopleService: peopleService,
       coverSearch: coverSearch,
       metadata: metadata,
+      keys: keys,
       koreader: koreader,
       koreaderOpener: koreaderOpener,
       koreaderSync: koreaderSync,

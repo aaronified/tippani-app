@@ -1,5 +1,7 @@
 import 'admin_jobs_screen.dart';
 import 'admin_screen.dart';
+import 'admin_sources_screen.dart' show sourceName;
+import 'supplier_keys_screen.dart';
 import 'checks_entry.dart';
 import 'metadata_tools_screen.dart';
 import 'source_files_screen.dart';
@@ -732,6 +734,33 @@ class SettingsScreen extends StatelessWidget {
                 service: harness.metadata!,
                 admin: controller.isAdmin,
                 onChanged: () => harness.auto?.scheduleSoon(),
+              ),
+            ),
+          ),
+        ),
+      // the suppliers' keys are kept on the phone, so this row needs no server (ADR-0155)
+      if (harness.keys != null)
+        ListTile(
+          leading: const Icon(Ti.key),
+          title: Text(context.tr('app.admin_sources.keys_and_credentials')),
+          subtitle: Text(
+            [
+              for (final s in const [
+                'tmdb',
+                'tvdb',
+                'igdb',
+                'google',
+                'amazon',
+              ])
+                sourceName(s),
+            ].join(', '),
+          ),
+          trailing: const Icon(Ti.chevronRight),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SupplierKeysScreen(
+                keys: harness.keys!,
+                controller: controller,
               ),
             ),
           ),

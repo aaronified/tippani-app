@@ -114,6 +114,8 @@ class OfflineCache {
   /// Whether the answer to a GET of [path] is worth keeping.
   static bool isCacheablePath(String path) {
     final p = Uri.parse(path).path;
+    // the supplier keys themselves: secrets, which are never kept in the plain preferences (ADR-0155)
+    if (p == '/admin/metadata-keys/values') return false;
     for (final prefix in _prefixes) {
       if (p == prefix || p.startsWith('$prefix/')) return true;
     }

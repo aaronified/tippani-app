@@ -40,7 +40,7 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 | `lib/anthologies/` | Anthologies on the server (`anthologies.dart`) and with no server (`offline_anthologies.dart`: a kept copy and an ordered queue). |
 | `lib/capture/` | Scanning a page (Tesseract), the page adjuster, word selection, and voice. |
 | `lib/quiz/`, `lib/search/`, `lib/tags/`, `lib/people/`, `lib/boards/`, `lib/share/`, `lib/speech/` | The daily quiz, search, the tag manager, people and characters, boards, share pictures, reading aloud. |
-| `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. |
+| `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. The exception is `lib/metadata/supplier_keys.dart`: the suppliers' keys, kept on the phone with or without one ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)). |
 | `lib/koreader/` | Opening a book in KOReader and reading the folder its plugin writes ([ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md)); the native half is `KoreaderChannel.kt`. |
 | `lib/pairing/` | The pairing code, the claim, and the device list. |
 | `lib/screens/` | Every screen. |

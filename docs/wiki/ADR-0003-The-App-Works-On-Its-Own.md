@@ -14,3 +14,5 @@ Checks, jobs, library folders, source files, the server log, the device list) ne
 ([ADR-0009](ADR-0009-A-Backup-Is-Checked-Whole-Before-Any-Of-It-Is-Written.md)). Home opens on the library, not on "connect to a server". Each
 function is built twice over: once against the local store, and where it needs one, against the server. Until sync exists it is push-only, and
 who wins a conflict is the owner's call.
+
+*Status note, 26 December 2026:* the suppliers' keys can be typed and kept with no server ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)).

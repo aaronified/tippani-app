@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone does not look anything up with them yet.
+
 ### Fixed
 
 - Flutter's own words are in Bengali: the text selection menu, the Back button's name and the date picker were in English.
