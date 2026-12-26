@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// Text read from a page, handed back to the quote form: [text] as the reader corrected it, and how it was
 /// captured ([source]: "ocr").
@@ -208,7 +209,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+              ErrorLine(_problem!),
             ],
             if (_page != null && !_busy) ...[
               const SizedBox(height: 16),

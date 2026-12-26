@@ -8,6 +8,7 @@ import '../../listen/listen_kit.dart';
 import '../../listen/mirror/edition_store.dart';
 import '../../listen/abs/abs_problem.dart';
 import '../../widgets/toggles.dart';
+import '../../widgets/problem_note.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -142,10 +143,7 @@ class _MirrorSectionState extends State<MirrorSection> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  context.tr(absProblemToken(_error!)),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+                child: ErrorLine(context.tr(absProblemToken(_error!))),
               ),
             for (final l in _libraries)
               AppCheckRow(
@@ -211,12 +209,11 @@ class _MirrorSectionState extends State<MirrorSection> {
             else if (m.fetchFailed > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
+                child: ErrorLine(
                   context.tr('app.listen.fetch_failed', {
                     'n': m.fetchFailed,
                     'why': m.fetchFailure,
                   }),
-                  style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
             const SizedBox(height: 8),

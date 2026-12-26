@@ -15,6 +15,7 @@ import 'listen_format.dart';
 import 'listen_settings_screen.dart';
 import 'player_screen.dart';
 import '../../text/text_direction.dart';
+import '../../widgets/problem_note.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
 String downloadProblemToken(DownloadProblem p) => switch (p) {
@@ -241,10 +242,8 @@ class DownloadTile extends StatelessWidget {
           children: [
             if (downloadCredit(item).isNotEmpty)
               LibraryText(downloadCredit(item)),
-            Text(
-              style: failed
-                  ? TextStyle(color: Theme.of(context).colorScheme.error)
-                  : null,
+            ErrorLine(
+              failed: failed,
               item.isDone
                   ? context.tr('app.listen.dl_tracks_size', {
                       'n': item.tracks,

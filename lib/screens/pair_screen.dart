@@ -6,6 +6,7 @@ import '../pairing/pairing_service.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// One plain sentence for each way a pairing can fail. Pure, so the words are tested.
 String pairFailureText(PairFailure f) => switch (f) {
@@ -91,7 +92,6 @@ class _PairScreenState extends State<PairScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.home.pair_this_phone'))),
@@ -132,7 +132,7 @@ class _PairScreenState extends State<PairScreen> {
             _pairButton(context),
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: scheme.error)),
+              ErrorLine(_problem!),
             ],
           ],
         ),

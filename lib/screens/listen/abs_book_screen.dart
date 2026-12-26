@@ -21,6 +21,7 @@ import 'downloads_screen.dart';
 import 'listen_format.dart';
 import 'play_item.dart';
 import 'progress_actions.dart';
+import '../../widgets/problem_note.dart';
 
 /// One audiobook: its cover and details, Play or Resume, the chapters and the bookmarks. A chapter or a
 /// bookmark starts the book from there.
@@ -403,10 +404,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            downloadStatusText(context, d!),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          ErrorLine(downloadStatusText(context, d!)),
           const SizedBox(height: 8),
           fetch,
           ...downloadRemedies(context, widget.kit, d, retry: false),

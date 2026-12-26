@@ -18,6 +18,7 @@ import '../../widgets/message_bar.dart';
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
 import '../../widgets/app_field.dart';
+import '../../widgets/problem_note.dart';
 
 /// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
 /// reading from there, because a portion is tuned to the second and "3 min" would hide that.
@@ -937,10 +938,7 @@ class _BookmarkPortionScreenState extends State<BookmarkPortionScreen> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              context.tr(bookmarkErrorToken(b.transcribeError)),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            child: ErrorLine(context.tr(bookmarkErrorToken(b.transcribeError))),
           ),
         ],
       ),

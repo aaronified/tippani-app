@@ -13,6 +13,7 @@ import '../theme/material_surface.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 final _windows = <(String, Duration)>[
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
@@ -247,7 +248,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
             if (_problem != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_problem!, style: TextStyle(color: scheme.error)),
+                child: ErrorLine(_problem!),
               ),
             Expanded(
               child: _lines.isEmpty && !_loading && _problem == null

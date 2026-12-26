@@ -13,6 +13,7 @@ import 'saved_words.dart';
 import 'wiki_lookup.dart';
 import '../widgets/fitting_segments.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 /// What a word means, from the dictionary of the book's language (Tippani ADR-0094). A word inside a definition is looked up in
 /// the same sheet and Back returns to the last one; a star keeps the word; the credit line is Wiktionary's licence asking.
@@ -633,9 +634,8 @@ class _DictionarySheetState extends State<DictionarySheet> {
                             case final why?)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(
+                            child: ErrorLine(
                               context.tr('app.dictionary.failed_$why'),
-                              style: TextStyle(color: scheme.error),
                             ),
                           ),
                         if (!r.found)

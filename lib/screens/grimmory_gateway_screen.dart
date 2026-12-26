@@ -515,13 +515,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   List<Widget> _form(BuildContext context, GrimmoryConnection s) {
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(
+      ErrorLine(
         s.needsLogin
             ? context.tr('app.grimmory_gateway.needs_login')
             : context.tr('app.grimmory_gateway.intro'),
-        style: s.needsLogin ? TextStyle(color: scheme.error) : null,
+        failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
       AddressFields(controller: _address),
@@ -556,10 +555,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       // what a disconnect left behind in Grimmory's database, in the server's words
       if (_message != null) ...[
         const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
+        ErrorLine(_message!, failed: _messageIsProblem),
       ],
     ];
   }
@@ -611,11 +607,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: failed
-                  ? Text(
+                  ? ErrorLine(
                       context.tr('app.grimmory_gateway.last_failed', {
                         'why': serverWords(s.lastMessage),
                       }),
-                      style: TextStyle(color: scheme.error),
                     )
                   // how many are missing is in the line above, so the server's summary does not say it again
                   : Text(
@@ -655,10 +650,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             ),
           if (_message != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _message!,
-              style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-            ),
+            ErrorLine(_message!, failed: _messageIsProblem),
           ],
         ],
       ),
@@ -830,10 +822,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         if (failed && s.dbWords.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              serverWords(s.dbWords),
-              style: TextStyle(color: scheme.error),
-            ),
+            child: ErrorLine(serverWords(s.dbWords)),
           )
         else
           Padding(
@@ -852,7 +841,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (_dbNote != null) ...[const SizedBox(height: 12), Text(_dbNote!)],
       if (_dbProblem != null && (ready || _dbBusy)) ...[
         const SizedBox(height: 12),
-        Text(_dbProblem!, style: TextStyle(color: scheme.error)),
+        ErrorLine(_dbProblem!),
       ],
     ];
   }

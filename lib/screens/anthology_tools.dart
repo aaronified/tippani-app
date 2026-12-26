@@ -17,6 +17,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -724,12 +725,7 @@ Future<bool> editFrontMatter(
               if (problem != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    problem!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                  child: ErrorLine(problem!),
                 ),
               const SizedBox(height: 12),
               if (service.hasPoster)
@@ -1103,10 +1099,7 @@ class _FillScreenState extends State<FillScreen> {
               if (_problem != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    _problem!,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  child: ErrorLine(_problem!),
                 ),
               if (_preview != null) ...[
                 const SizedBox(height: 8),

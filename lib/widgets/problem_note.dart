@@ -16,6 +16,36 @@ String serverWordsOf(Object e) => switch (e) {
   _ => '',
 };
 
+/// One line that says something failed or is wrong, in the danger colour: under a form, a button or a row. It takes
+/// the type of the place it stands in; [style] names another. [failed] is for a line that says either a failure or how
+/// things stand, and is plain while nothing is wrong. Where the failure needs its mark, the server's own words or a
+/// way to try again, that is [ProblemNote].
+class ErrorLine extends StatelessWidget {
+  const ErrorLine(
+    this.message, {
+    super.key,
+    this.failed = true,
+    this.style,
+    this.textAlign,
+  });
+
+  final String message;
+  final bool failed;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    message,
+    textAlign: textAlign,
+    style: failed
+        ? (style ?? const TextStyle()).copyWith(
+            color: Theme.of(context).colorScheme.error,
+          )
+        : style,
+  );
+}
+
 /// How a screen says something could not be done or read: a plain sentence in the danger colour with its mark, the
 /// server's own words behind "Details" (a server's raw string, "no such route" or "permission denied", is a lead for
 /// whoever runs it, not an answer for the reader), and Try again where trying again can help.

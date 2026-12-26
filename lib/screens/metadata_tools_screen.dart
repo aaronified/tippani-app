@@ -23,6 +23,7 @@ import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
@@ -857,13 +858,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
               if (!i.checked)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Text(
+                  child: ErrorLine(
                     context.tr('app.metadata_tools.not_checked_x', {
                       'x': i.error.isEmpty
                           ? context.tr('app.work.sources_unreachable')
                           : serverWords(i.error),
                     }),
-                    style: TextStyle(color: scheme.error),
                   ),
                 ),
               for (final d in i.diffs)

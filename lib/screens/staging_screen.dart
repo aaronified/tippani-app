@@ -743,13 +743,11 @@ class _GroupCard extends StatelessWidget {
                         if (work.ambiguous)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text(
+                            child: ErrorLine(
                               context.tr(
                                 'app.staging.you_have_more_than_one_title',
                               ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.error,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
                         if (work.pinned)

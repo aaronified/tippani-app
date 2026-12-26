@@ -198,8 +198,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
                       style: quiet,
                     ),
                   ],
-                  if (_problem != null)
-                    Text(_problem!, style: TextStyle(color: scheme.error)),
+                  if (_problem != null) ErrorLine(_problem!),
                 ]),
                 _Numbered(2, [
                   Text(context.tr('app.koreader.menu_label')),

@@ -6,6 +6,7 @@ import '../sync/pull_sync.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/problem_note.dart';
 
 /// What changed on both the phone and the server, waiting for the reader. Nothing here is urgent and nothing has
 /// been overwritten: they settle one, several or none, whenever they like, and the next sync keeps the rest here.
@@ -185,7 +186,7 @@ class ConflictCard extends StatelessWidget {
             ],
             if (problem != null) ...[
               const SizedBox(height: 8),
-              Text(problem!, style: TextStyle(color: theme.colorScheme.error)),
+              ErrorLine(problem!),
             ],
             const SizedBox(height: 12),
             if (busy)

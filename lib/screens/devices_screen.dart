@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/problem_note.dart';
 
 /// The devices paired with this account, so a lost phone can be unpaired from another. This phone is
 /// marked and cannot be revoked from here (that is Unpair, in Settings), so a stray tap cannot cut off
@@ -162,8 +163,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
           child: ListView(
             padding: PageHead.under(context, const EdgeInsets.all(16)),
             children: [
-              if (_problem != null)
-                Text(_problem!, style: TextStyle(color: scheme.error)),
+              if (_problem != null) ErrorLine(_problem!),
               if (devices == null && _problem == null)
                 const LinearProgressIndicator(),
               if (devices != null && devices.isEmpty)

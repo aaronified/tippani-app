@@ -6,6 +6,7 @@ import '../library/models.dart';
 import '../theme/material_surface.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// Edits what the server holds about a work beyond its title: description, genres, series, publisher, pages, ISBN
 /// and links (the ones its kind has). The record is read from the server when the form opens and written back to
@@ -172,10 +173,7 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              ErrorLine(_error!),
               const SizedBox(height: 12),
             ],
             if (!_loaded && _error == null)

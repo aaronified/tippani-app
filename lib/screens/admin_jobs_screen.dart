@@ -12,6 +12,7 @@ import '../theme/material_surface.dart';
 import '../theme/success.dart';
 import '../text/human_date.dart';
 import 'library_widgets.dart' show EmptyState;
+import '../widgets/problem_note.dart';
 
 /// What a kind of job is called, in words. A kind the app has no words for is shown as "Job".
 String jobKindName(String kind) =>
@@ -354,10 +355,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                           style: text.labelSmall,
                         ),
                       if (j.error.isNotEmpty)
-                        Text(
-                          j.error,
-                          style: text.bodySmall?.copyWith(color: scheme.error),
-                        ),
+                        ErrorLine(j.error, style: text.bodySmall),
                       if (counts.isNotEmpty && !j.live)
                         Wrap(
                           spacing: 12,

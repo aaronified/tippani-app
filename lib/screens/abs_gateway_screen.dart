@@ -374,13 +374,12 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   List<Widget> _form(BuildContext context, AbsConnection s) {
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(
+      ErrorLine(
         s.needsLogin
             ? context.tr('app.abs_gateway.needs_login')
             : context.tr('app.abs_gateway.intro'),
-        style: s.needsLogin ? TextStyle(color: scheme.error) : null,
+        failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
       AddressFields(controller: _address),
@@ -458,11 +457,10 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           Text(last),
           if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
           if (failed && s.lastMessage.isNotEmpty)
-            Text(
+            ErrorLine(
               context.tr('app.abs_gateway.last_failed', {
                 'why': serverWords(s.lastMessage),
               }),
-              style: TextStyle(color: scheme.error),
             ),
           const SizedBox(height: 8),
           Wrap(
@@ -483,10 +481,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           Text(context.tr('app.abs_gateway.disconnect_note')),
           if (_message != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _message!,
-              style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-            ),
+            ErrorLine(_message!, failed: _messageIsProblem),
           ],
         ],
       ),

@@ -9,6 +9,7 @@ import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
 import 'library_widgets.dart' show CheckCardActions, WorkRowCover, workYearKind;
+import '../widgets/problem_note.dart';
 
 /// How many series the phone can suggest, for the tab's badge.
 Future<int> countSeriesSuggestions(LibraryStore store) async =>
@@ -132,10 +133,7 @@ class _SeriesTabState extends State<SeriesTab> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              _error!,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+            child: ErrorLine(_error!),
           ),
         for (final s in list)
           SurfaceCard(

@@ -218,12 +218,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: prefInset,
                       ),
-                      child: Text(
-                        _problem!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
+                      child: ErrorLine(_problem!),
                     ),
                   ],
                 ],

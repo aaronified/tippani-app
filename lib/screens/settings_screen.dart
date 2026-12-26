@@ -47,6 +47,7 @@ import '../theme/material_surface.dart';
 import '../text/soft_breaks.dart';
 import 'server_link.dart' show retryServer;
 import '../widgets/toggles.dart';
+import '../widgets/problem_note.dart';
 
 /// Settings: the connection to the server first, then a short list of groups (the library, syncing, preferences,
 /// audiobooks, look, administration, about), each opening its own page.
@@ -332,15 +333,13 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 // a long address breaks after a dot or a slash, never inside its port number
                 BreakableText(url),
-                Text(
+                ErrorLine(
                   unpaired
                       ? context.tr(
                           'app.settings.this_phone_was_unpaired_from_the',
                         )
                       : trouble ?? serverStatusLine(context, controller),
-                  style: trouble == null && !unpaired
-                      ? null
-                      : TextStyle(color: red),
+                  failed: trouble != null || unpaired,
                 ),
                 if (unpaired)
                   Padding(
