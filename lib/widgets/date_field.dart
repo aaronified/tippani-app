@@ -21,6 +21,7 @@ import '../theme/tabler.dart';
 import 'dialogs.dart';
 import 'edge_fade_row.dart';
 import 'fitting_segments.dart';
+import 'app_field.dart';
 
 /// What a date field takes.
 class DateSpec {
@@ -382,12 +383,8 @@ class DateBox extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final theme = Theme.of(context);
       final spec = controller.spec;
       final value = controller.value;
-      final line = UnderlineInputBorder(
-        borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
-      );
       final words = value == null ? null : dateWords(value);
       final help = controller.kept.isNotEmpty
           ? context.tr('app.date.kept', {'value': controller.kept})
@@ -400,7 +397,7 @@ class DateBox extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
+          AppTextField(
             controller: controller.text,
             focusNode: focusNode,
             autofocus: autofocus,
@@ -412,22 +409,16 @@ class DateBox extends StatelessWidget {
             // room under the box for the switches when the keyboard is up
             scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 160),
             onSubmitted: (_) => onSubmitted?.call(),
-            decoration: InputDecoration(
-              labelText: inline ? null : label,
-              filled: inline ? false : null,
-              isDense: inline ? true : null,
-              border: inline ? line : null,
-              enabledBorder: inline ? line : null,
-              focusedBorder: inline ? line : null,
-              helperText: help,
-              helperMaxLines: 6,
-              errorText: controller.why,
-              errorMaxLines: 6,
-              suffixIcon: IconButton(
-                tooltip: context.tr('common.date.pick.aria', {'field': label}),
-                icon: const Icon(Ti.calendar, size: IconSizes.inline),
-                onPressed: () => _pick(context),
-              ),
+            look: inline ? AppFieldLook.underline : AppFieldLook.form,
+            label: inline ? null : label,
+            helper: help,
+            helperMaxLines: 6,
+            error: controller.why,
+            errorMaxLines: 6,
+            suffixIcon: IconButton(
+              tooltip: context.tr('common.date.pick.aria', {'field': label}),
+              icon: const Icon(Ti.calendar, size: IconSizes.inline),
+              onPressed: () => _pick(context),
             ),
           ),
           if (spec.era || spec.circa)

@@ -18,6 +18,7 @@ import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../widgets/app_field.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -524,13 +525,11 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       const SizedBox(height: 16),
       AddressFields(controller: _address),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.username'),
-        ),
+        label: context.tr('app.grimmory_gateway.username'),
       ),
       const SizedBox(height: 16),
       PasswordField(
@@ -714,14 +713,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// used once, with the Set up button (ADR-0077).
   List<Widget> _dbForm(BuildContext context, {required String button}) {
     return [
-      TextField(
+      AppTextField(
         controller: _dbHost,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_host'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_host'),
       ),
       const SizedBox(height: 8),
       Row(
@@ -729,36 +726,30 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           SizedBox(
             width: 110,
-            child: TextField(
+            child: AppTextField(
               controller: _dbPort,
               keyboardType: TextInputType.number,
               textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_port'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_port'),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
+            child: AppTextField(
               controller: _dbName,
               textCapitalization: TextCapitalization.none,
               autocorrect: false,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_name'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_name'),
             ),
           ),
         ],
       ),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _dbAdminUser,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_admin_user'),
       ),
       const SizedBox(height: 16),
       PasswordField(
@@ -950,13 +941,11 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
               ),
             ),
             if (_remove) ...[
-              TextField(
+              AppTextField(
                 controller: _user,
                 textCapitalization: TextCapitalization.none,
                 autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-                ),
+                label: context.tr('app.grimmory_gateway.db_admin_user'),
               ),
               const SizedBox(height: 16),
               PasswordField(

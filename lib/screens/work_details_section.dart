@@ -21,6 +21,7 @@ import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -698,22 +699,18 @@ class _CastRowDialogState extends State<_CastRowDialog> {
       ),
       content: DialogFields(
         children: [
-          TextField(
+          AppTextField(
             controller: _character,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.character.label'),
-            ),
+            label: context.tr('common.field.character.label'),
             onChanged: (_) => setState(() {}),
           ),
           if (widget.withActor)
-            TextField(
+            AppTextField(
               controller: _actor,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.actor.label'),
-              ),
+              label: context.tr('common.field.actor.label'),
             ),
         ],
       ),
@@ -758,14 +755,12 @@ class _ImdbDialogState extends State<_ImdbDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(context.tr('app.cast.fetch_imdb')),
-      content: TextField(
+      content: AppTextField(
         controller: _link,
         autofocus: true,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.cast.imdb_link'),
-        ),
+        label: context.tr('app.cast.imdb_link'),
         onChanged: (_) => setState(() {}),
       ),
       actions: [

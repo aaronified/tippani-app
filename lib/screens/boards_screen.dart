@@ -21,6 +21,7 @@ import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
+import '../widgets/app_field.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -153,27 +154,21 @@ class _BoardsScreenState extends State<BoardsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                AppTextField(
                   controller: name,
                   autofocus: true,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: context.tr('common.field.name.label'),
-                  ),
+                  label: context.tr('common.field.name.label'),
                 ),
                 if (onServer) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: description,
                     minLines: 1,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: context.tr(
-                        'quotes.board.form.description.label',
-                      ),
-                    ),
+                    label: context.tr('quotes.board.form.description.label'),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -212,16 +207,12 @@ class _BoardsScreenState extends State<BoardsScreen> {
                   ),
                   if (kind == 'proverb') ...[
                     const SizedBox(height: 12),
-                    TextField(
+                    AppTextField(
                       textCapitalization: TextCapitalization.none,
                       controller: languages,
-                      decoration: InputDecoration(
-                        labelText: context.tr(
-                          'metadata.section.languages.label',
-                        ),
-                        helperText: context.tr(
-                          'app.boards.separate_with_commas_bengali_hindi',
-                        ),
+                      label: context.tr('metadata.section.languages.label'),
+                      helper: context.tr(
+                        'app.boards.separate_with_commas_bengali_hindi',
                       ),
                     ),
                   ],

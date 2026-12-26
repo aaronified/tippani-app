@@ -16,6 +16,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -994,15 +995,13 @@ class _FaceDialogState extends State<_FaceDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
+        AppTextField(
           textCapitalization: TextCapitalization.none,
           controller: _name,
           enabled: widget.language == null,
           autofocus: widget.language == null,
-          decoration: InputDecoration(
-            labelText: context.tr('common.field.language.label'),
-            hintText: context.tr('vocab.font-role.bengali.label'),
-          ),
+          label: context.tr('common.field.language.label'),
+          hint: context.tr('vocab.font-role.bengali.label'),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(

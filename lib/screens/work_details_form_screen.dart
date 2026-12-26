@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../theme/material_surface.dart';
 import '../tools/work_edit_service.dart';
+import '../widgets/app_field.dart';
 
 /// Edits what the server holds about a work beyond its title: description, genres, series, publisher, pages, ISBN
 /// and links (the ones its kind has). The record is read from the server when the form opens and written back to
@@ -142,13 +143,14 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
     TextCapitalization caps = TextCapitalization.sentences,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextField(
+    child: AppTextField(
       controller: c,
       minLines: lines,
       maxLines: lines == 1 ? 1 : lines + 4,
       keyboardType: keyboard ?? (lines == 1 ? null : TextInputType.multiline),
       textCapitalization: caps,
-      decoration: InputDecoration(labelText: label, helperText: helper),
+      label: label,
+      helper: helper,
     ),
   );
 

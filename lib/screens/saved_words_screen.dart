@@ -6,6 +6,7 @@ import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'admin_widgets.dart' show confirmDialog;
 import 'prefs_widgets.dart';
+import '../widgets/app_field.dart';
 
 /// The words the reader kept, by language, newest first: the word, its first meaning, a note of their own and the book it
 /// came from. The meaning is stored with the word, so the list reads with no network and no dictionary (Tippani ADR-0094).
@@ -47,13 +48,13 @@ class _SavedWordsScreenState extends State<SavedWordsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(w.word),
-        content: TextField(
-          key: const ValueKey('word-note'),
+        content: AppTextField(
+          controlKey: const ValueKey('word-note'),
           controller: c,
           autofocus: true,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: ctx.tr('app.saved_words.note')),
+          hint: ctx.tr('app.saved_words.note'),
         ),
         actions: [
           TextButton(

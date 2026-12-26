@@ -32,6 +32,7 @@ import '../widgets/field_pair.dart';
 import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -524,12 +525,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         textCapitalization: TextCapitalization.sentences,
         options: () => _chapterHints,
       ),
-      end: TextField(
+      end: AppTextField(
         controller: _location,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.quote_form.page_or_position'),
-        ),
+        label: context.tr('app.quote_form.page_or_position'),
       ),
     ),
     const SizedBox(height: 12),
@@ -544,14 +543,14 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       TextInputType? keyboard,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: AppTextField(
         controller: c,
         textCapitalization: caps,
         minLines: 1,
         maxLines: null,
         keyboardType: keyboard ?? TextInputType.text,
         textInputAction: TextInputAction.next,
-        decoration: InputDecoration(labelText: label),
+        label: label,
       ),
     );
     return [
@@ -683,16 +682,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               controller: _text,
               languageField: _language,
               builder: (context, direction) => FieldEdgeFade(
-                child: TextField(
+                child: AppTextField(
                   controller: _text,
                   textDirection: direction,
                   minLines: 3,
                   maxLines: 10,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: context.tr('app.quote_form.the_words'),
-                    alignLabelWithHint: true,
-                  ),
+                  label: context.tr('app.quote_form.the_words'),
                 ),
               ),
             ),
@@ -789,15 +785,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             TypedDirection(
               controller: _translation,
               builder: (context, direction) => FieldEdgeFade(
-                child: TextField(
+                child: AppTextField(
                   controller: _translation,
                   textDirection: direction,
                   minLines: 1,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: context.tr('common.field.translation.label'),
-                  ),
+                  label: context.tr('common.field.translation.label'),
                 ),
               ),
             ),
@@ -812,15 +806,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             TypedDirection(
               controller: _note,
               builder: (context, direction) => FieldEdgeFade(
-                child: TextField(
+                child: AppTextField(
                   controller: _note,
                   textDirection: direction,
                   minLines: 1,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: context.tr('identity.field.note'),
-                  ),
+                  label: context.tr('identity.field.note'),
                 ),
               ),
             ),

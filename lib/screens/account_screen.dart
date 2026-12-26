@@ -15,6 +15,7 @@ import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -283,12 +284,10 @@ class _AccountScreenState extends State<AccountScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
-                child: TextField(
+                child: AppTextField(
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
-                  decoration: InputDecoration(
-                    labelText: context.tr('account.notify.user.label'),
-                  ),
+                  label: context.tr('account.notify.user.label'),
                 ),
               ),
               if (!_notify!.serverAppToken)

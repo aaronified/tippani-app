@@ -15,7 +15,7 @@ import 'listen_format.dart';
 import '../../theme/elevation.dart';
 import '../../widgets/fading_tabs.dart';
 import '../../widgets/row_card.dart';
-import '../../widgets/large_text.dart';
+import '../../widgets/app_field.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -402,17 +402,11 @@ class _AllBooksState extends State<_AllBooks>
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Raised(
             borderRadius: BorderRadius.circular(4),
-            child: TextField(
+            child: AppSearchField(
               controller: _query,
+              dense: true,
+              hint: context.tr('app.listen.search'),
               onChanged: _search,
-              textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Ti.search),
-                hintText: context.tr('app.listen.search'),
-                hintMaxLines: hintLines(context),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
             ),
           ),
         ),

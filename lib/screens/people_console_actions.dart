@@ -10,7 +10,7 @@ import '../people/people_service.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/large_text.dart';
+import '../widgets/app_field.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -75,13 +75,12 @@ Future<bool> editSpellings(
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.words,
             controller: c,
             autofocus: true,
             minLines: 3,
             maxLines: 8,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
           ),
         ],
       ),
@@ -255,14 +254,9 @@ Future<PickRow?> pickRecord(
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
+                  child: AppSearchField(
                     autofocus: true,
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(Ti.search),
-                      hintText: context.tr('common.help.topbar.search.term'),
-                      hintMaxLines: hintLines(context),
-                    ),
+                    hint: context.tr('common.help.topbar.search.term'),
                     onChanged: (v) => set(() => query = v.trim().toLowerCase()),
                   ),
                 ),
@@ -355,54 +349,46 @@ Future<CharacterEdit?> characterForm(
         children: [
           ValueListenableBuilder(
             valueListenable: n,
-            builder: (context, typed, _) => TextField(
+            builder: (context, typed, _) => AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: n,
               autofocus: name.isEmpty,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.name.label'),
-                // why the button under the form is off (ADR-0132)
-                helperText: typed.text.trim().isEmpty
-                    ? context.tr('app.people_console_actions.a_name_is_needed')
-                    : null,
-                helperMaxLines: 3,
-              ),
+              label: context.tr('common.field.name.label'),
+              // why the button under the form is off (ADR-0132)
+              helper: typed.text.trim().isEmpty
+                  ? context.tr('app.people_console_actions.a_name_is_needed')
+                  : null,
+              helperMaxLines: 3,
             ),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.sentences,
             controller: d,
             minLines: 2,
             maxLines: 6,
-            decoration: InputDecoration(
-              labelText: context.tr('app.people_console_actions.who_they_are'),
-            ),
+            label: context.tr('app.people_console_actions.who_they_are'),
           ),
           DateBox(
             controller: b,
             label: context.tr('app.people_console_actions.born_in_the_story'),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: l,
             minLines: 1,
             maxLines: 4,
             keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.links.label'),
-              helperText: context.tr(
-                'app.people_console_actions.one_address_per_line',
-              ),
+            label: context.tr('common.field.links.label'),
+            helper: context.tr(
+              'app.people_console_actions.one_address_per_line',
             ),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.sentences,
             controller: o,
             minLines: 1,
             maxLines: 4,
-            decoration: InputDecoration(
-              labelText: context.tr('identity.field.note'),
-            ),
+            label: context.tr('identity.field.note'),
           ),
         ],
       ),
@@ -527,14 +513,12 @@ Future<PictureChoice?> choosePicture(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr('app.person.from_a_link')),
-      content: TextField(
+      content: AppTextField(
         controller: field,
         autofocus: true,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.person.link_to_a_picture'),
-        ),
+        label: context.tr('app.person.link_to_a_picture'),
       ),
       actions: [
         TextButton(
@@ -587,16 +571,12 @@ Future<(LibraryWork, String)?> pickWorkForCharacter(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(work.title),
-      content: TextField(
+      content: AppTextField(
         controller: field,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: context.tr('identity.character.works.add.actor.label'),
-          helperText: context.tr(
-            'identity.character.works.add.actor.placeholder',
-          ),
-        ),
+        label: context.tr('identity.character.works.add.actor.label'),
+        helper: context.tr('identity.character.works.add.actor.placeholder'),
       ),
       actions: [
         TextButton(
@@ -632,13 +612,11 @@ Future<({String mode, String to})?> askQuotesFate(
           'name': name,
         }),
       ),
-      content: TextField(
+      content: AppTextField(
         controller: to,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: context.tr('identity.character.drop.replace.label'),
-          hintText: context.tr('identity.character.drop.replace.placeholder'),
-        ),
+        label: context.tr('identity.character.drop.replace.label'),
+        hint: context.tr('identity.character.drop.replace.placeholder'),
       ),
       actions: [
         TextButton(

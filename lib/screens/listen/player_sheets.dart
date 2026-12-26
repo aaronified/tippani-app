@@ -13,6 +13,7 @@ import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
 import '../../widgets/chip_wrap.dart';
 import '../../widgets/message_bar.dart';
+import '../../widgets/app_field.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -128,15 +129,12 @@ class _SleepSheet extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.sleep_custom')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
           keyboardType: TextInputType.number,
           textCapitalization: TextCapitalization.none,
-          decoration: InputDecoration(
-            suffixText: context.tr('app.listen.minutes_unit'),
-            border: const OutlineInputBorder(),
-          ),
+          suffixText: context.tr('app.listen.minutes_unit'),
         ),
         actions: [
           TextButton(
@@ -389,7 +387,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.new_bookmark')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
           // the date the note starts as is wider than the box on a narrow phone: it wraps, so all of it is read
@@ -398,10 +396,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           textInputAction: TextInputAction.done,
           inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: context.tr('app.listen.bookmark_note'),
-            border: const OutlineInputBorder(),
-          ),
+          label: context.tr('app.listen.bookmark_note'),
         ),
         actions: [
           TextButton(

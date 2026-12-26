@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
+import 'app_field.dart';
 
 /// The fields of a dialog, one under another with the same air between each, scrolling when large text or the
 /// keyboard leaves too little height for them (ADR-0132).
@@ -51,7 +52,7 @@ class _PasswordFieldState extends State<PasswordField> {
   bool _shown = false;
 
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) => AppTextField(
     controller: widget.controller,
     autofocus: widget.autofocus,
     obscureText: !_shown,
@@ -60,22 +61,20 @@ class _PasswordFieldState extends State<PasswordField> {
     textCapitalization: TextCapitalization.none,
     onChanged: widget.onChanged,
     onSubmitted: widget.onSubmitted,
-    decoration: InputDecoration(
-      labelText: widget.label,
-      // on the border from the start: resting inside the box beside the eye, a long label was cut short at large text
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-      errorText: widget.errorText,
-      // a server's refusal can run to several lines at large text
-      errorMaxLines: 6,
-      helperText: widget.helperText,
-      helperMaxLines: 3,
-      suffixIcon: IconButton(
-        tooltip: context.tr(
-          _shown ? 'app.common.hide_password' : 'app.common.show_password',
-        ),
-        icon: Icon(_shown ? Ti.eyeOff : Ti.eye, size: IconSizes.dense),
-        onPressed: () => setState(() => _shown = !_shown),
+    label: widget.label,
+    // on the border from the start: resting inside the box beside the eye, a long label was cut short at large text
+    floatingLabel: FloatingLabelBehavior.always,
+    error: widget.errorText,
+    // a server's refusal can run to several lines at large text
+    errorMaxLines: 6,
+    helper: widget.helperText,
+    helperMaxLines: 3,
+    suffixIcon: IconButton(
+      tooltip: context.tr(
+        _shown ? 'app.common.hide_password' : 'app.common.show_password',
       ),
+      icon: Icon(_shown ? Ti.eyeOff : Ti.eye, size: IconSizes.dense),
+      onPressed: () => setState(() => _shown = !_shown),
     ),
   );
 }

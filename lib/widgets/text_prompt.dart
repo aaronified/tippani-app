@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import 'app_field.dart';
 
 /// Asks for one line of text in a small dialog. Returns what was typed (trimmed), or null when it was cancelled;
 /// the action is not offered while the field is empty.
@@ -56,12 +57,12 @@ class _TextPromptState extends State<_TextPrompt> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: TextField(
+      content: AppTextField(
         controller: _text,
         autofocus: true,
         keyboardType: widget.keyboard,
         textCapitalization: widget.caps,
-        decoration: InputDecoration(labelText: widget.label),
+        label: widget.label,
         onChanged: (_) => setState(() {}),
         onSubmitted: (v) {
           if (v.trim().isNotEmpty) Navigator.of(context).pop(v.trim());

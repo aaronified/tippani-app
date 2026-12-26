@@ -32,6 +32,7 @@ import '../theme/elevation.dart';
 import '../theme/icon_sizes.dart';
 import '../text/text_direction.dart';
 import '../widgets/message_bar.dart';
+import '../widgets/app_field.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -1108,9 +1109,6 @@ class _ShareScreenState extends State<ShareScreen> {
     final scheme = theme.colorScheme;
     final (what, marks) = _words(_format)!;
     final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
-    final underline = UnderlineInputBorder(
-      borderSide: BorderSide(color: scheme.primary, width: 2),
-    );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1123,23 +1121,17 @@ class _ShareScreenState extends State<ShareScreen> {
         children: [
           Text(what, style: muted),
           const SizedBox(height: 8),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.sentences,
             controller: _text,
             minLines: 8,
             maxLines: 18,
+            look: AppFieldLook.underline,
+            contentPadding: const EdgeInsets.only(top: 2, bottom: 6),
             style: theme.textTheme.bodyLarge?.copyWith(
               fontFamily: 'SourceSerif4',
               fontSize: 15,
               height: 1.5,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: false,
-              contentPadding: const EdgeInsets.only(top: 2, bottom: 6),
-              border: underline,
-              enabledBorder: underline,
-              focusedBorder: underline,
             ),
           ),
           const SizedBox(height: 8),
@@ -1179,16 +1171,13 @@ class _ShareScreenState extends State<ShareScreen> {
       if (_subject is QuoteShare && _words(_format) != null)
         _wordsCard(theme)
       else
-        TextField(
+        AppTextField(
           textCapitalization: TextCapitalization.sentences,
           controller: _text,
           minLines: 8,
           maxLines: 18,
-          decoration: InputDecoration(
-            labelText: context.tr('app.share.the_text'),
-            helperText: context.tr('app.share.you_can_edit_it_before_sending'),
-            alignLabelWithHint: true,
-          ),
+          label: context.tr('app.share.the_text'),
+          helper: context.tr('app.share.you_can_edit_it_before_sending'),
         ),
     ];
   }

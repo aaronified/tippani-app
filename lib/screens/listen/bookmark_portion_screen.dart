@@ -17,6 +17,7 @@ import '../../widgets/edge_fade_row.dart' show VerticalEdgeFade;
 import '../../widgets/message_bar.dart';
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
+import '../../widgets/app_field.dart';
 
 /// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
 /// reading from there, because a portion is tuned to the second and "3 min" would hide that.
@@ -1194,8 +1195,8 @@ class _EditBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: TextField(
-            key: const Key('edit-words'),
+          child: AppTextField(
+            controlKey: const Key('edit-words'),
             controller: controller,
             autofocus: true,
             minLines: 1,

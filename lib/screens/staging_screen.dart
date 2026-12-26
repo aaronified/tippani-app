@@ -22,8 +22,8 @@ import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
-import '../widgets/large_text.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/app_field.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -1219,29 +1219,23 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final theme = Theme.of(context);
     Widget field(String label, TextEditingController c, String hint) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: AppTextField(
         textCapitalization: TextCapitalization.words,
         controller: c,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          border: const OutlineInputBorder(),
-        ),
+        label: label,
+        hint: hint,
       ),
     );
     Widget words(String label, TextEditingController c, {int min = 1}) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             controller: c,
             minLines: min,
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() => _problem = null),
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
+            label: label,
           ),
         );
     return _sheet(
@@ -1453,37 +1447,28 @@ class _FieldsSheetState extends State<_FieldsSheet> {
         for (final e in _c.entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: TextField(
+            child: AppTextField(
               textCapitalization: TextCapitalization.none,
               controller: e.value,
               onChanged: (_) => _touched.add(e.key),
-              decoration: InputDecoration(
-                labelText: context.tr(_fieldLabels[e.key]!),
-                border: const OutlineInputBorder(),
-              ),
+              label: context.tr(_fieldLabels[e.key]!),
             ),
           ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _add,
-            decoration: InputDecoration(
-              labelText: context.tr('common.action.add-tags.label'),
-              helperText: context.tr('app.staging.separate_with_commas'),
-              border: OutlineInputBorder(),
-            ),
+            label: context.tr('common.action.add-tags.label'),
+            helper: context.tr('app.staging.separate_with_commas'),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _remove,
-            decoration: InputDecoration(
-              labelText: context.tr('staging.fields.remove-tags.label'),
-              border: OutlineInputBorder(),
-            ),
+            label: context.tr('staging.fields.remove-tags.label'),
           ),
         ),
       ],
@@ -1580,18 +1565,15 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         ),
         const SizedBox(height: 12),
         if (_op != 'reset')
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _by,
             onChanged: (_) => setState(() {}),
             keyboardType: needsNumber
                 ? const TextInputType.numberWithOptions(decimal: true)
                 : TextInputType.text,
-            decoration: InputDecoration(
-              labelText: needsNumber ? 'By' : 'To',
-              hintText: needsNumber ? '5' : 'p.1',
-              border: const OutlineInputBorder(),
-            ),
+            label: needsNumber ? 'By' : 'To',
+            hint: needsNumber ? '5' : 'p.1',
           ),
         const SizedBox(height: 8),
         Text(
@@ -1664,15 +1646,9 @@ class _MoveSheetState extends State<_MoveSheet> {
                 w,
           ];
     return _sheet(context, context.tr('staging.bulk.move.label'), [
-      TextField(
-        textCapitalization: TextCapitalization.none,
+      AppSearchField(
+        hint: context.tr('app.staging.find_a_book_or_film_in'),
         onChanged: (v) => setState(() => _q = v),
-        decoration: InputDecoration(
-          prefixIcon: Icon(Ti.search),
-          hintText: context.tr('app.staging.find_a_book_or_film_in'),
-          hintMaxLines: hintLines(context),
-          border: OutlineInputBorder(),
-        ),
       ),
       const SizedBox(height: 8),
       if (_problem != null) Text(_problem!),

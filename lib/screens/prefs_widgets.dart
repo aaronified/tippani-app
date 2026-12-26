@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/section_heading.dart';
+import '../widgets/app_field.dart';
 
 /// Saves [patch] to the account's preferences and tells the reader when the server refused it, in its words.
 Future<void> savePrefs(BuildContext context, Map<String, Object?> patch) async {
@@ -436,23 +437,21 @@ class _TextDialogState extends State<_TextDialog> {
               Expanded(child: Text(widget.title)),
             ],
           ),
-    content: TextField(
+    content: AppTextField(
       textCapitalization: TextCapitalization.words,
       controller: _c,
       autofocus: true,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        helperText: widget.helper,
-        helperMaxLines: 3,
-        // past the limit the field says it in words, and the count gives its room to them
-        counterText: widget.maxLength == null || _tooLong
-            ? null
-            : '$_length/${widget.maxLength}',
-        errorText: _tooLong
-            ? context.tr('app.prefs.at_most_n_letters', {'n': widget.maxLength})
-            : null,
-        errorMaxLines: 3,
-      ),
+      hint: widget.hint,
+      helper: widget.helper,
+      helperMaxLines: 3,
+      // past the limit the field says it in words, and the count gives its room to them
+      counter: widget.maxLength == null || _tooLong
+          ? null
+          : '$_length/${widget.maxLength}',
+      error: _tooLong
+          ? context.tr('app.prefs.at_most_n_letters', {'n': widget.maxLength})
+          : null,
+      errorMaxLines: 3,
       onChanged: (_) => setState(() {}),
       onSubmitted: (_) => _done(),
     ),

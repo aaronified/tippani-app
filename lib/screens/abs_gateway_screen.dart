@@ -19,6 +19,7 @@ import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 import 'pair_screen.dart';
+import '../widgets/app_field.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -383,13 +384,11 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       const SizedBox(height: 16),
       AddressFields(controller: _address),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.abs_gateway.username'),
-        ),
+        label: context.tr('app.abs_gateway.username'),
       ),
       const SizedBox(height: 16),
       PasswordField(

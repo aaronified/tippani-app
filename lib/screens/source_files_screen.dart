@@ -13,9 +13,9 @@ import '../l10n/l10n.dart';
 import 'listen/listen_format.dart' show bytesLabel;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
-import '../widgets/large_text.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
+import '../widgets/app_field.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -316,15 +316,8 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(Ti.search),
-                        hintText: context.tr(
-                          'app.source_files.search_your_works',
-                        ),
-                        hintMaxLines: hintLines(context),
-                      ),
+                    child: AppSearchField(
+                      hint: context.tr('app.source_files.search_your_works'),
                       onChanged: (v) => set(() => q = v.trim().toLowerCase()),
                     ),
                   ),
@@ -357,15 +350,13 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         context: context,
         builder: (context) => AlertDialog(
           title: Text(context.tr('common.source.episode.title')),
-          content: TextField(
+          content: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: c,
             autofocus: true,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.episode.label'),
-              helperText: context.tr(
-                'app.source_files.like_s01e04_a_show_s_subtitles',
-              ),
+            label: context.tr('common.field.episode.label'),
+            helper: context.tr(
+              'app.source_files.like_s01e04_a_show_s_subtitles',
             ),
           ),
           actions: [

@@ -19,6 +19,7 @@ import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'library_problem.dart';
+import '../widgets/app_field.dart';
 
 String workKindLabel(WorkKind k) => switch (k) {
   WorkKind.book => tx('vocab.kind.book.label'),
@@ -322,16 +323,14 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            TextField(
+            AppTextField(
               controller: _title,
               textCapitalization: TextCapitalization.words,
               minLines: 1,
               maxLines: null,
               keyboardType: TextInputType.text,
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.title.label'),
-              ),
+              label: context.tr('common.field.title.label'),
             ),
             if (widget.lookup?.available == true) ...[
               const SizedBox(height: 8),

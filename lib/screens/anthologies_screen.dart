@@ -26,6 +26,7 @@ import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/text_direction.dart';
 import '../widgets/token_search.dart' show parseSearch;
+import '../widgets/app_field.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -44,24 +45,20 @@ Future<({String title, String intro})?> askAnthologyText(
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: t,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.title.label'),
-              ),
+              label: context.tr('common.field.title.label'),
             ),
             const SizedBox(height: 12),
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.sentences,
               controller: i,
               minLines: 2,
               maxLines: 5,
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.form.intro.label'),
-              ),
+              label: context.tr('anthologies.form.intro.label'),
             ),
           ],
         ),

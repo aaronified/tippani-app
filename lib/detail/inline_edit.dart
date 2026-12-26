@@ -9,6 +9,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import 'limit_dot.dart';
 import '../text/text_direction.dart';
+import '../widgets/app_field.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -430,9 +431,11 @@ class _InlineTextState extends State<InlineText> {
                 child: TypedDirection(
                   controller: _c,
                   language: widget.language,
-                  builder: (context, typed) => TextField(
+                  builder: (context, typed) => AppTextField(
                     controller: _c,
                     focusNode: _focus,
+                    look: AppFieldLook.bare,
+                    hint: widget.hint,
                     // the words turn as they are typed: the first Arabic letter sets an empty field right to left
                     textDirection: typed,
                     // where the value stood: at the row's end beside its label, at the start under it
@@ -451,13 +454,6 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration: InputDecoration.collapsed(hintText: widget.hint)
-                        .copyWith(
-                          // the theme's outlined boxes are for forms: in place the words keep only the line under them
-                          filled: false,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
                   ),
                 ),
               ),

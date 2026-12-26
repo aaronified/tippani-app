@@ -11,6 +11,7 @@ import 'page_selector.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/app_field.dart';
 
 /// Text read from a page, handed back to the quote form: [text] as the reader corrected it, and how it was
 /// captured ([source]: "ocr").
@@ -223,18 +224,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_image != null && !_busy) ...[
               const SizedBox(height: 16),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: _text,
                 minLines: 5,
                 maxLines: 14,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('app.capture.the_text_as_read'),
-                  helperText: context.tr(
-                    'app.capture.correct_anything_it_got_wrong_and',
-                  ),
-                  alignLabelWithHint: true,
+                label: context.tr('app.capture.the_text_as_read'),
+                helper: context.tr(
+                  'app.capture.correct_anything_it_got_wrong_and',
                 ),
               ),
               const SizedBox(height: 16),

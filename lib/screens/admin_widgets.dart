@@ -5,6 +5,7 @@ import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/section_heading.dart';
+import '../widgets/app_field.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -200,11 +201,11 @@ Future<String?> askText(
               label: label,
               onSubmitted: (v) => Navigator.pop(context, v),
             )
-          : TextField(
+          : AppTextField(
               textCapitalization: TextCapitalization.none,
               controller: c,
               autofocus: true,
-              decoration: InputDecoration(labelText: label),
+              label: label,
               onSubmitted: (v) => Navigator.pop(context, v),
             ),
       actions: [

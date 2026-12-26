@@ -21,6 +21,7 @@ import 'share_screen.dart' show openShare;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -786,11 +787,11 @@ Future<String?> askBulkText(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.words,
                 controller: c,
                 autofocus: true,
-                decoration: InputDecoration(labelText: context.tr(label)),
+                label: context.tr(label),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (v) {
                   if (allowEmpty || v.trim().isNotEmpty) {

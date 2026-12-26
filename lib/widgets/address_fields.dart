@@ -6,6 +6,7 @@ import '../settings/address_parts.dart';
 import '../theme/app_theme.dart' show flushTextButton;
 import '../theme/tabler.dart';
 import 'field_pair.dart';
+import 'app_field.dart';
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
 /// has always sent ([address]), and takes one apart again ([fill]), so a saved connection shows in the new form and a whole
@@ -170,8 +171,8 @@ class _AddressFieldsState extends State<AddressFields> {
           startWidth: MediaQuery.textScalerOf(context).scale(200),
           startLabel: context.tr('app.address.host'),
           endLabel: context.tr('app.address.port'),
-          start: TextField(
-            key: const Key('address-host'),
+          start: AppTextField(
+            controlKey: const Key('address-host'),
             controller: _c.host,
             focusNode: _hostFocus,
             enabled: widget.enabled,
@@ -186,15 +187,13 @@ class _AddressFieldsState extends State<AddressFields> {
             textInputAction: TextInputAction.next,
             onChanged: _hostTyped,
             onSubmitted: (_) => _tidy(),
-            decoration: InputDecoration(
-              labelText: context.tr('app.address.host'),
-              hintText: context.tr('app.address.host_hint'),
-              errorText: hostBad ? context.tr('app.address.bad_host') : null,
-              errorMaxLines: 3,
-            ),
+            label: context.tr('app.address.host'),
+            hint: context.tr('app.address.host_hint'),
+            error: hostBad ? context.tr('app.address.bad_host') : null,
+            errorMaxLines: 3,
           ),
-          end: TextField(
-            key: const Key('address-port'),
+          end: AppTextField(
+            controlKey: const Key('address-port'),
             controller: _c.port,
             enabled: widget.enabled,
             keyboardType: TextInputType.number,
@@ -203,13 +202,9 @@ class _AddressFieldsState extends State<AddressFields> {
             enableSuggestions: false,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: context.tr('app.address.port'),
-              errorText: portBad
-                  ? context.tr('app.address.bad_port_short')
-                  : null,
-              errorMaxLines: 3,
-            ),
+            label: context.tr('app.address.port'),
+            error: portBad ? context.tr('app.address.bad_port_short') : null,
+            errorMaxLines: 3,
           ),
         ),
         const SizedBox(height: 4),
@@ -228,8 +223,8 @@ class _AddressFieldsState extends State<AddressFields> {
         ),
         if (widget.showUrlBase)
           if (_advanced) ...[
-            TextField(
-              key: const Key('address-url-base'),
+            AppTextField(
+              controlKey: const Key('address-url-base'),
               controller: _c.urlBase,
               enabled: widget.enabled,
               keyboardType: TextInputType.url,
@@ -237,11 +232,9 @@ class _AddressFieldsState extends State<AddressFields> {
               autocorrect: false,
               enableSuggestions: false,
               onSubmitted: (_) => widget.onSubmitted?.call(),
-              decoration: InputDecoration(
-                labelText: context.tr('app.address.url_base'),
-                helperText: context.tr('app.address.url_base_hint'),
-                helperMaxLines: 2,
-              ),
+              label: context.tr('app.address.url_base'),
+              helper: context.tr('app.address.url_base_hint'),
+              helperMaxLines: 2,
             ),
           ] else
             Align(

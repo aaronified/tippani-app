@@ -27,6 +27,7 @@ import '../widgets/bar_search.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/tag_mark.dart';
+import '../widgets/app_field.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -196,14 +197,12 @@ class _TagsScreenState extends State<TagsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: TextField(
+        content: AppTextField(
           textCapitalization: TextCapitalization.none,
           controller: c,
           autofocus: true,
           maxLength: 64,
-          decoration: InputDecoration(
-            labelText: context.tr('app.tags.tag_name'),
-          ),
+          label: context.tr('app.tags.tag_name'),
           onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
         actions: [
