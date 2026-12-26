@@ -4,6 +4,8 @@ import '../harness/app_log.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
 import '../listen/portion/quote_audio.dart';
+import '../lookup/check.dart' show splitSeries;
+import '../lookup/isbn.dart' show isbnProblem;
 import 'fingerprint.dart';
 import 'paged_writes.dart';
 
@@ -130,11 +132,15 @@ class PushSync {
 
     // A work first: its quotes need its id on the server.
     for (final w in works) {
-      final outcome = await _send(
-        _controller,
-        _isScreen(w.kind) ? '/movies' : '/books',
-        _workBody(w),
-      );
+      final path = _isScreen(w.kind) ? '/movies' : '/books';
+      final body = _newWorkBody(w);
+      var outcome = await _send(_controller, path, body);
+      // another of the server's books may hold this ISBN: the work goes up without it rather than not at all
+      if (outcome.id == null &&
+          outcome.stopped == null &&
+          body.remove('isbn') != null) {
+        outcome = await _send(_controller, path, body);
+      }
       if (outcome.stopped != null) {
         stopped = outcome.stopped;
         break;
@@ -323,6 +329,27 @@ class PushSync {
           if (w.year != null) 'published_year': w.year,
           if (w.year != null) 'published_circa': w.yearCirca,
         };
+
+  /// [_workBody] and what else the phone holds of a work going up for the first time: a lookup made with no server
+  /// leaves a description, genres and the rest that the server has no other way to get (ADR-0156). Never a supplier's
+  /// id, which would have the server fetch the record over what the reader has.
+  static Map<String, Object?> _newWorkBody(Work w) {
+    final d = w.details;
+    final (series, at) = splitSeries(d.series);
+    return {
+      ..._workBody(w),
+      if (d.description.isNotEmpty) 'description': d.description,
+      if (d.genres.isNotEmpty) 'genres': d.genres,
+      if (series.isNotEmpty) 'series': series,
+      if (series.isNotEmpty && at > 0) 'series_index': at,
+      if (d.publisher.isNotEmpty) 'publisher': d.publisher,
+      if (!_isScreen(w.kind)) ...{
+        if (d.subtitle.isNotEmpty) 'subtitle': d.subtitle,
+        if (d.pages > 0) 'pages': d.pages,
+        if (d.isbn.isNotEmpty && isbnProblem(d.isbn).isEmpty) 'isbn': d.isbn,
+      },
+    };
+  }
 
   /// What a quote carries on every route, in the server's names. The server takes `manual`, `ocr` and, from the
   /// release that lists `voice-source`, `voice` as where a quote came from. The app's own word for the camera is

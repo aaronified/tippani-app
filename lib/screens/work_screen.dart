@@ -25,6 +25,9 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../lookup/check.dart' show LocalCovers;
+import '../lookup/lookups.dart' show PhoneLooks;
+import '../lookup/notes.dart' show byPhone, keysAction;
 import '../l10n/server_words.dart';
 import '../text/human_date.dart';
 import '../text/language_names.dart';
@@ -204,20 +207,24 @@ class _WorkScreenState extends State<WorkScreen> {
   Future<void> _fetchMetadata() async {
     final w = _work;
     final service = MetadataScope.of(context);
-    if (w == null || service == null || w.serverId == null) return;
+    if (w == null || service == null || !_canFetch(w)) return;
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final tr = context.tr;
+    // where this phone did the looking, the message says so
+    String said(String m) =>
+        byPhone(service) ? '$m\n${tr('app.lookup.by_phone')}' : m;
     void say(String m) => messenger
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(m)));
+      ..showSnackBar(SnackBar(content: Text(said(m))));
     List<ReverifyItem> items;
     try {
       items = await service.check([
         GapWork(
           kind: realmOfKind(w.kind) == Realm.screen ? 'movie' : 'book',
-          id: w.serverId!,
+          id: w.serverId ?? w.id,
           title: w.title,
+          local: w.serverId == null,
         ),
       ], offers: true);
     } on ServerException catch (e) {
@@ -226,13 +233,24 @@ class _WorkScreenState extends State<WorkScreen> {
     }
     if (!mounted) return;
     final it = items.isEmpty ? null : items.first;
+    if (it != null && it.needsKey) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(said(serverWords(it.error))),
+            action: keysAction(context),
+          ),
+        );
+      return;
+    }
     if (it == null || it.status == 'unpinned') {
       messenger
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            content: Text(tr('app.work.no_source_linked')),
-            action: WorkEditScope.of(context)?.available != true
+            content: Text(said(tr('app.work.no_source_linked'))),
+            action: !_canFind(w)
                 ? null
                 : SnackBarAction(
                     label: tr('app.work.find_it_online'),
@@ -263,6 +281,28 @@ class _WorkScreenState extends State<WorkScreen> {
     await AutoSyncScope.of(context)?.syncNow();
     _askedDetails = false;
     await _load();
+  }
+
+  /// Whether Fetch metadata can be asked: about a work the server has, or of any work by this phone (ADR-0156).
+  bool _canFetch(Work w) {
+    final service = MetadataScope.of(context);
+    if (service == null || !service.available) return false;
+    return w.serverId != null || service is PhoneLooks;
+  }
+
+  /// Whether Find it online can be asked: of the server about a work it has, or of this phone about any.
+  bool _canFind(Work w) {
+    final edit = WorkEditScope.of(context);
+    if (edit == null) return false;
+    return edit is PhoneLooks || (w.serverId != null && edit.available);
+  }
+
+  /// Whether a cover chosen for [w] is kept by this phone alone: the server has not got the work, or there is none.
+  bool _coversHere(Work w) {
+    final edit = WorkEditScope.of(context);
+    return CoverScope.of(context) is LocalCovers &&
+        edit is PhoneLooks &&
+        (w.serverId == null || !edit!.available);
   }
 
   /// Fetches the work's record and cast again after something was written on the server, and redraws.
@@ -604,7 +644,9 @@ class _WorkScreenState extends State<WorkScreen> {
     final source = CoverScope.of(context);
     final tr = context.tr;
     final w = _work;
-    if (w == null || w.serverId == null) return;
+    if (w == null) return;
+    final here = _coversHere(w);
+    if (w.serverId == null && !here) return;
     final messenger = ScaffoldMessenger.of(context);
     final search = CoverSearchScope.of(context);
     final edit = WorkEditScope.of(context);
@@ -720,7 +762,9 @@ class _WorkScreenState extends State<WorkScreen> {
       bytes = await (widget.readBytes ?? (p) => File(p).readAsBytes())(path);
       fileName = path.split(RegExp(r'[\\/]')).last;
     }
-    final name = await source!.upload(w, bytes, fileName);
+    final name = here
+        ? await (source! as LocalCovers).keepLocal(bytes, fileName)
+        : await source!.upload(w, bytes, fileName);
     messenger.clearSnackBars();
     if (name == null) {
       messenger.showSnackBar(
@@ -1114,9 +1158,10 @@ class _WorkScreenState extends State<WorkScreen> {
     final width = 72 - 32 * squeeze, height = 100 - 44 * squeeze;
     final tile = MonogramCover(work: w, width: width, height: height);
     final canChange =
-        w.serverId != null &&
-        (CoverScope.of(context) != null ||
-            WorkEditScope.of(context)?.available == true);
+        _coversHere(w) ||
+        (w.serverId != null &&
+            (CoverScope.of(context) != null ||
+                WorkEditScope.of(context)?.available == true));
     final small = ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
@@ -1206,8 +1251,8 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
     final all = [...derived, pasted].join('\n');
     final has = parseLinks(all).isNotEmpty;
-    final edit = WorkEditScope.of(context)?.available == true;
-    if (!_canWrite && !has) return const [];
+    final find = _work != null && _canFind(_work!);
+    if (!_canWrite && !has && !find) return const [];
     return [
       DetailLabel(context.tr('common.field.links.label')),
       if (has)
@@ -1215,19 +1260,20 @@ class _WorkScreenState extends State<WorkScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: LinkChips(all),
         ),
-      DetailCard(
-        child: InlineText(
-          key: const ValueKey('work-links'),
-          label: context.tr('common.field.links.label'),
-          value: pasted,
-          multiline: true,
-          stacked: true,
-          caps: TextCapitalization.none,
-          locked: !_canWrite,
-          onSave: (v) => _saveDetail(links: v),
+      if (_canWrite || has)
+        DetailCard(
+          child: InlineText(
+            key: const ValueKey('work-links'),
+            label: context.tr('common.field.links.label'),
+            value: pasted,
+            multiline: true,
+            stacked: true,
+            caps: TextCapitalization.none,
+            locked: !_canWrite,
+            onSave: (v) => _saveDetail(links: v),
+          ),
         ),
-      ),
-      if (_work?.serverId != null && edit)
+      if (find)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Wrap(
@@ -1582,9 +1628,7 @@ class _WorkScreenState extends State<WorkScreen> {
               ),
               DetailLabel(
                 context.tr('app.work.details'),
-                trailing:
-                    w.serverId != null &&
-                        MetadataScope.of(context)?.available == true
+                trailing: _canFetch(w)
                     ? TextButton(
                         key: const ValueKey('work-fetch-metadata'),
                         onPressed: _fetchMetadata,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
+import '../lookup/lookups.dart' show LookupProblem;
+import '../lookup/notes.dart';
 import '../library/models.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
@@ -11,7 +13,6 @@ import '../tools/work_edit_service.dart';
 import '../widgets/large_text.dart';
 import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
-import '../widgets/problem_note.dart';
 import '../widgets/row_card.dart';
 import 'library_widgets.dart' show EmptyState;
 
@@ -35,6 +36,9 @@ class WorkSourceScreen extends StatefulWidget {
 class _WorkSourceScreenState extends State<WorkSourceScreen> {
   List<SourceCandidate>? _found;
   String? _error;
+
+  /// Whether a key typed on the keys screen would help with [_error].
+  bool _needsKey = false;
   bool _linking = false;
   bool _busy = false;
 
@@ -94,11 +98,16 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
         setState(() {
           _busy = false;
           _form = true;
+          _needsKey = e is LookupProblem && e.needsKey;
           _error = e.message;
         });
       }
     }
   }
+
+  /// Whether this phone, not the server, would pull the record: it brings no cast.
+  bool get _phoneLinks =>
+      widget.work.serverId == null || !widget.service.available;
 
   Future<void> _pick(SourceCandidate c) async {
     final source = coverSourceName(c.source);
@@ -110,7 +119,9 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
           context.tr(
             _isBook
                 ? 'app.work.source_confirm'
-                : 'app.work.source_confirm_screen',
+                : (_phoneLinks
+                      ? 'app.lookup.source_confirm_screen'
+                      : 'app.work.source_confirm_screen'),
             {'source': source},
           ),
         ),
@@ -138,6 +149,7 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
       if (mounted) {
         setState(() {
           _linking = false;
+          _needsKey = e is LookupProblem && e.needsKey;
           _error = e.message;
         });
       }
@@ -201,10 +213,18 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
                   onSearch: _busy || _linking ? null : _search,
                 ),
               ),
+            PhoneNote(
+              _busy || found == null ? null : widget.service,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: ProblemNote(message: _error!),
+                child: LookupProblemNote(
+                  message: _error!,
+                  needsKey: _needsKey,
+                  again: _search,
+                ),
               ),
             if (_busy)
               const Padding(

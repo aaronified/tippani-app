@@ -269,6 +269,10 @@ class PairedWorkEdit implements WorkEditService {
         return answer is Map ? Map<String, Object?>.from(answer) : {};
       });
 
+  /// Writes [over] onto the server's record of [work] and leaves the rest as it is.
+  Future<void> setRecord(Work work, Map<String, Object?> over) =>
+      _overlay(work, over);
+
   @override
   Future<void> setFavorite(Work work, bool on) =>
       _overlay(work, {'favorite': on});

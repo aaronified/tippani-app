@@ -34,6 +34,7 @@ const lookups = [
   'No film/show source is configured — add a TheTVDB key (the default) or a TMDB key in Metadata › Sources',
   'TMDB API key not configured (add one in Metadata › Sources)',
   'TheTVDB API key not configured (set TIPPANI_TVDB_API_KEY or save a key in Metadata › Sources)',
+  'TheTVDB API key not configured (save a key in Metadata › Sources)',
   'no TheTVDB key configured',
   'this title has no TheTVDB id — set one, or use Look up to match it first',
   'IGDB needs a Twitch client id AND secret (add both in Metadata › Sources)',

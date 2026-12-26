@@ -244,6 +244,8 @@ const serverSentences = <String>[
   'app.server.grimmory.health',
   'app.server.redirected',
   'app.server.status',
+  // what a server older than tippani#256 says for error.lookup.no-tvdb-key
+  'app.server.no_tvdb_key_env',
   'app.server.abs.network',
   'app.server.abs.timeout',
   'app.server.abs.unauthorised',
