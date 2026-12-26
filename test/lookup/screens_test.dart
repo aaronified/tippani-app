@@ -155,7 +155,10 @@ void main() {
     await open(tester, (_) => page(w));
     await press(tester, find.text('Find it online'));
     expect(
-      find.text('Films and shows need a TheTVDB or TMDB key on this phone.'),
+      find.text(
+        "Couldn't fetch: Films and shows need a TheTVDB or TMDB key on this "
+        'phone',
+      ),
       findsOneWidget,
     );
     await press(tester, find.text('Keys and credentials'));

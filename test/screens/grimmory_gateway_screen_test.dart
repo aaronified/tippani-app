@@ -540,7 +540,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
     await t.pumpAndSettle();
     expect(
-      find.text('Choose at least one Grimmory library first.'),
+      find.text("Couldn't sync: Choose at least one Grimmory library first"),
       findsOneWidget,
     );
     expect(find.text('Sync started'), findsNothing);

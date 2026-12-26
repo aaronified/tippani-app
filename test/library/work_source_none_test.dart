@@ -80,7 +80,10 @@ void main() {
     final rig = await WorkPageRig.open(tester);
     rig.server.lookupRefusal = 'No source is configured.';
     await WorkPageRig.menu(tester, 'Find it online');
-    expect(find.text('No source is configured.'), findsOneWidget);
+    expect(
+      find.text("Couldn't fetch: No source is configured"),
+      findsOneWidget,
+    );
     rig.server
       ..lookupRefusal = null
       ..bookCandidates = [walden];

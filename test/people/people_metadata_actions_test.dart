@@ -220,7 +220,10 @@ void main() {
       r.server.refuseImageLink = 'that picture could not be fetched';
       await _openMenu(tester, 'Choose a portrait');
       await _pasteLink(tester, 'https://example.org/nothing.jpg');
-      expect(find.text('that picture could not be fetched'), findsOneWidget);
+      expect(
+        find.text("Couldn't fetch: that picture could not be fetched"),
+        findsOneWidget,
+      );
       expect(r.server.personDetails[3]!['image_path'], '');
     });
 
@@ -248,7 +251,10 @@ void main() {
       r.server.refuseImageLink = 'that picture could not be fetched';
       await _openMenu(tester, 'Choose a picture');
       await _pasteLink(tester, 'https://example.org/nope.jpg');
-      expect(find.text('that picture could not be fetched'), findsOneWidget);
+      expect(
+        find.text("Couldn't fetch: that picture could not be fetched"),
+        findsOneWidget,
+      );
     });
   });
 

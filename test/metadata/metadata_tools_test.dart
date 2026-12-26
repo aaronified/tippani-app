@@ -119,7 +119,7 @@ void main() {
       await open(tester, s);
       await tester.tap(find.text('Walden'));
       await tester.pumpAndSettle();
-      expect(find.text('try later'), findsOneWidget);
+      expect(find.text("Couldn't fetch: try later"), findsOneWidget);
     });
 
     testWidgets('fill and cover jobs start; covers are for an admin only', (

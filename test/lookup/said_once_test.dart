@@ -100,7 +100,13 @@ void main() {
         await settle();
 
         expect(find.text('Looked up by this phone.'), findsOneWidget);
-        expect(find.byType(SnackBar), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.textContaining('Looked up by this phone'),
+          ),
+          findsNothing,
+        );
       },
     );
   }

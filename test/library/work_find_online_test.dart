@@ -141,7 +141,10 @@ void main() {
     final rig = await WorkPageRig.open(tester, kind: WorkKind.film);
     rig.server.lookupRefusal = 'No movie source is configured.';
     await WorkPageRig.menu(tester, 'Find it online');
-    expect(find.text('No movie source is configured.'), findsOneWidget);
+    expect(
+      find.text("Couldn't fetch: No movie source is configured"),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a work that is not on the server is not offered it', (

@@ -90,7 +90,7 @@ void main() {
       ReverifyItem(type: 'book', id: 3, title: 'Walden', status: 'ok'),
     ];
     await choose(tester);
-    expect(find.textContaining('nothing new'), findsOneWidget);
+    expect(find.textContaining('Nothing new found'), findsOneWidget);
     expect(find.textContaining('Apply'), findsNothing);
   });
 
@@ -109,7 +109,7 @@ void main() {
     await open(tester);
     meta.refuse = 'The server is busy.';
     await choose(tester);
-    expect(find.text('The server is busy.'), findsOneWidget);
+    expect(find.text("Couldn't fetch: The server is busy"), findsOneWidget);
   });
 
   testWidgets('a work of the Other kind is checked among the books', (

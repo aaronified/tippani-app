@@ -449,7 +449,10 @@ void main() {
     );
     await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
     await t.pumpAndSettle();
-    expect(find.text('Audiobookshelf could not be reached.'), findsOneWidget);
+    expect(
+      find.text("Couldn't sync: Audiobookshelf could not be reached"),
+      findsOneWidget,
+    );
     expect(find.text('Sync started'), findsNothing);
   });
 

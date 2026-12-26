@@ -207,7 +207,10 @@ void main() {
       lookup.fail = const ServerException('The server could not be reached.');
       await tester.tap(find.text('Look up details'));
       await tester.pumpAndSettle();
-      expect(find.text('The server could not be reached.'), findsOneWidget);
+      expect(
+        find.text("Couldn't fetch: The server could not be reached"),
+        findsOneWidget,
+      );
     });
 
     testWidgets('backing out of the choice changes nothing', (tester) async {
