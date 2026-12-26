@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
@@ -277,7 +276,7 @@ void main() {
     });
   });
 
-  group('the calendar', () {
+  group('the wheels', () {
     testWidgets('a reader may stop at a year, a month or a day', (t) async {
       for (final (stop, box) in [
         ('year', '1938'),
@@ -292,12 +291,12 @@ void main() {
         if (stop == 'year') {
           await t.tap(find.text('Use 1938'));
         } else {
-          await t.tap(find.text('November'));
-          await t.pumpAndSettle();
+          await spin(t, 'Month', 11);
           if (stop == 'month') {
             await t.tap(find.text('Use November 1938'));
           } else {
-            await t.tap(find.text('10'));
+            await spin(t, 'Day', 10);
+            await t.tap(find.text('Use 10 November 1938'));
           }
         }
         await t.pumpAndSettle();
@@ -306,54 +305,225 @@ void main() {
       }
     });
 
-    testWidgets('it goes before the common era, with no weekdays there', (
-      t,
-    ) async {
+    testWidgets('they go before the common era', (t) async {
       final server = await person(t);
       await edit(t, 'Born');
       await t.enterText(boxOf('person-born'), '3/375');
       await t.tap(find.byTooltip('Pick Born'));
       await t.pumpAndSettle();
-      final dialog = find.byType(Dialog);
-      // a calendar of the common era names its weekdays
-      expect(
-        find.descendant(of: dialog, matching: find.text('W')),
-        findsOneWidget,
-      );
-      await t.tap(find.descendant(of: dialog, matching: find.text('BCE')));
+      await t.tap(within(find.text('BCE')));
       await t.pumpAndSettle();
-      expect(
-        find.descendant(of: dialog, matching: find.text('W')),
-        findsNothing,
-      );
       expect(find.text('March 375 BCE'), findsOneWidget);
-      await t.tap(find.descendant(of: dialog, matching: find.text('15')));
+      await spin(t, 'Day', 15);
+      await t.tap(find.text('Use 15 March 375 BCE'));
       await t.pumpAndSettle();
       await tick(t, 'Born');
       expect(sent(server, 'born'), ['-0375-03-15']);
       expect(find.text('15 March 375 BCE'), findsWidgets);
     });
 
-    testWidgets('an empty field reaches a year from the calendar alone', (
+    testWidgets('an empty field reaches any year from the wheels alone', (
       t,
     ) async {
       await person(t);
       await edit(t, 'Born');
+      final year = DateTime.now().year;
       await t.tap(find.byTooltip('Pick Born'));
       await t.pumpAndSettle();
-      final dialog = find.byType(Dialog);
-      await t.tap(find.descendant(of: dialog, matching: find.text('BCE')));
+      await t.tap(within(find.text('BCE')));
       await t.pumpAndSettle();
-      // up from the years to the centuries, and down again
-      await t.tap(find.byTooltip('Go back a level'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('300s'));
-      await t.pumpAndSettle();
-      await t.tap(find.descendant(of: dialog, matching: find.text('310')));
-      await t.pumpAndSettle();
+      await spin(t, 'Century', 3 - year ~/ 100);
+      await spin(t, 'Decade', 1 - year ~/ 10 % 10);
+      await spin(t, 'Year', 0 - year % 10);
       await t.tap(find.text('Use 310 BCE'));
       await t.pumpAndSettle();
       expect(typed(t, 'person-born'), '310');
+    });
+  });
+
+  group('each wheel', () {
+    /// A date box by itself, holding [date], with its wheels open.
+    Future<DateController> open(
+      WidgetTester t,
+      DateSpec spec, [
+      String date = '',
+    ]) async {
+      final c = DateController(spec, date: date);
+      addTearDown(c.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DateBox(controller: c, label: 'Born'),
+          ),
+        ),
+      );
+      await t.tap(find.byTooltip('Pick Born'));
+      await t.pumpAndSettle();
+      return c;
+    }
+
+    Future<void> use(WidgetTester t, String words) async {
+      await t.tap(within(find.text('Use $words')));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('takes a tap on a row as well as a turn', (t) async {
+      final c = await open(t, DateSpec.lived, '1938-11-10');
+      await t.tap(find.descendant(of: wheel('Day'), matching: find.text('12')));
+      await t.pumpAndSettle();
+      await use(t, '12 November 1938');
+      expect(c.text.text, '12/11/1938');
+    });
+
+    testWidgets('"—" drops the day, or the month and the day', (t) async {
+      await open(t, DateSpec.lived, '1938-11-10');
+      await spin(t, 'Day', -10);
+      expect(within(find.text('Use November 1938')), findsOneWidget);
+      await spin(t, 'Day', 10);
+      await spin(t, 'Month', -11);
+      expect(within(find.text('Use 1938')), findsOneWidget);
+    });
+
+    testWidgets('keeps a real day as the month and the year change', (t) async {
+      await open(t, DateSpec.lived, '2024-01-31');
+      await spin(t, 'Month', 1);
+      expect(within(find.text('Use 29 February 2024')), findsOneWidget);
+      await spin(t, 'Year', 1);
+      expect(within(find.text('Use 28 February 2025')), findsOneWidget);
+    });
+
+    testWidgets('has no year 0: with century and decade at 0 the year starts '
+        'at 1', (t) async {
+      await open(t, DateSpec.lived, '100');
+      Finder zero() =>
+          find.descendant(of: wheel('Year'), matching: find.text('0'));
+      expect(zero(), findsOneWidget);
+      // 100, and the century is turned to 00
+      await spin(t, 'Century', -1);
+      expect(within(find.text('Use 1')), findsOneWidget);
+      expect(zero(), findsNothing);
+      await spin(t, 'Century', 1);
+      expect(within(find.text('Use 101')), findsOneWidget);
+      expect(zero(), findsOneWidget);
+    });
+
+    testWidgets('turns a year of 0 into 1 when the decade takes it there', (
+      t,
+    ) async {
+      await open(t, DateSpec.lived, '10');
+      await spin(t, 'Decade', -1);
+      expect(within(find.text('Use 1')), findsOneWidget);
+    });
+
+    testWidgets('of a reading date offers nothing from the future, no year '
+        'under 1000, and no era or Circa', (t) async {
+      final c = await open(t, DateSpec.read);
+      final now = DateTime.now();
+      final limit = DateTime(now.year, now.month, now.day + 1);
+      expect(within(find.text('BCE')), findsNothing);
+      expect(within(find.text('Circa')), findsNothing);
+      // far past either end of the wheels
+      await spin(t, 'Century', 40);
+      await spin(t, 'Decade', 9);
+      await spin(t, 'Year', 9);
+      expect(within(find.text('Use ${limit.year}')), findsOneWidget);
+      await spin(t, 'Month', 13);
+      await spin(t, 'Day', 32);
+      await t.tap(within(find.textContaining('Use ')));
+      await t.pumpAndSettle();
+      expect(DateSpec.read.refusal(c.value!), isNull);
+      expect(
+        c.date,
+        '${limit.year}-${'${limit.month}'.padLeft(2, '0')}-'
+        '${'${limit.day}'.padLeft(2, '0')}',
+      );
+      await t.tap(find.byTooltip('Pick Born'));
+      await t.pumpAndSettle();
+      await spin(t, 'Century', -40);
+      await spin(t, 'Decade', -9);
+      await spin(t, 'Year', -9);
+      await spin(t, 'Month', -13);
+      expect(within(find.text('Use 1000')), findsOneWidget);
+    });
+
+    testWidgets('of a year alone is one of three', (t) async {
+      final c = await open(t, DateSpec.searchYear, '1990');
+      expect(find.byType(ListWheelScrollView), findsNWidgets(3));
+      expect(within(find.text('Month')), findsNothing);
+      expect(within(find.text('Circa')), findsNothing);
+      await spin(t, 'Decade', -1);
+      await use(t, '1980');
+      expect(c.text.text, '1980');
+    });
+
+    testWidgets('of a whole date has no "—"', (t) async {
+      await open(t, DateSpec.saved, '2025-03-04');
+      expect(within(find.text('—')), findsNothing);
+      await spin(t, 'Day', -40);
+      await spin(t, 'Month', -13);
+      expect(within(find.text('Use 1 January 2025')), findsOneWidget);
+    });
+
+    testWidgets('steps up and down for a screen reader, and says where it is', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      final c = await open(t, DateSpec.lived, '1938-11');
+      expect(
+        t.getSemantics(wheelSpoken('Month')),
+        isSemantics(
+          label: 'Month',
+          value: 'November',
+          increasedValue: 'December',
+          decreasedValue: 'October',
+          hasIncreaseAction: true,
+          hasDecreaseAction: true,
+        ),
+      );
+      expect(
+        t.getSemantics(wheelSpoken('Day')),
+        isSemantics(label: 'Day', value: 'No day', increasedValue: '1'),
+      );
+      t.semantics.increase(find.semantics.byLabel('Month'));
+      await t.pumpAndSettle();
+      t.semantics.increase(find.semantics.byLabel('Day'));
+      await t.pumpAndSettle();
+      t.semantics.decrease(find.semantics.byLabel('Year'));
+      await t.pumpAndSettle();
+      await use(t, '1 December 1937');
+      expect(c.text.text, '01/12/1937');
+      handle.dispose();
+    });
+
+    testWidgets('counts where it is when Use is pressed before it stops', (
+      t,
+    ) async {
+      final c = await open(t, DateSpec.lived, '1934');
+      final finger = await t.startGesture(t.getCenter(wheel('Year')));
+      await finger.moveBy(const Offset(0, -20));
+      await finger.moveBy(const Offset(0, -88));
+      await t.pump();
+      await t.tap(within(find.textContaining('Use ')));
+      await t.pumpAndSettle();
+      await finger.up();
+      expect(c.text.text, '1936');
+    });
+
+    testWidgets('moves without motion where the reader has asked for none', (
+      t,
+    ) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      await open(t, DateSpec.lived, '1934');
+      Finder row(String n) =>
+          find.descendant(of: wheel('Year'), matching: find.text(n));
+      final middle = t.getCenter(row('4'));
+      await t.tap(row('6'));
+      await t.pump();
+      await t.pump();
+      expect(t.getCenter(row('6')).dy, closeTo(middle.dy, 1));
+      expect(t.binding.hasScheduledFrame, isFalse);
     });
   });
 
@@ -458,10 +628,11 @@ void main() {
     expect(find.text('Nothing matches.'), findsOneWidget);
   });
 
-  testWidgets('a date box in a dialog at twice the text on a small phone '
-      'overflows nowhere, nor does its calendar', (t) async {
+  testWidgets('on a small phone at twice the text the wheels keep Cancel and '
+      'Use in sight, and draw every number one size', (t) async {
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
+    t.view.padding = const FakeViewPadding(top: 24, bottom: 48);
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearAllTestValues);
@@ -479,61 +650,54 @@ void main() {
     await t.tap(find.byTooltip('Pick Born'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    // up a level at a time, to the widest words
-    for (var i = 0; i < 3; i++) {
-      await t.tap(find.byTooltip('Go back a level'));
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
+    // no scrolling has been done
+    expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+    expect(
+      within(find.text('Use c. 10 November 1938')).hitTestable(),
+      findsOne,
+    );
+    for (final name in ['Day', 'Month', 'Century', 'Decade', 'Year']) {
+      expect(wheel(name).hitTestable(), findsOneWidget, reason: name);
     }
+    double drawn(String name, String row) => t
+        .getRect(find.descendant(of: wheel(name), matching: find.text(row)))
+        .height;
+    final one = drawn('Day', '10');
+    expect(drawn('Month', 'Nov'), closeTo(one, 0.01));
+    expect(drawn('Century', '19'), closeTo(one, 0.01));
+    expect(drawn('Year', '8'), closeTo(one, 0.01));
+    // and the switches are at most a scroll away, with the answers still there
+    await t.ensureVisible(within(find.text('Circa')));
+    await t.pumpAndSettle();
+    expect(within(find.text('Circa')).hitTestable(), findsOneWidget);
+    expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+    await spin(t, 'Year', 1);
+    expect(t.takeException(), isNull);
   });
+}
 
-  testWidgets(
-    'on a small phone at twice the text the calendar keeps Cancel and '
-    'Use in sight, shows there is more above them, and draws every day one '
-    'size',
-    (t) async {
-      t.view.physicalSize = const Size(360, 640);
-      t.view.devicePixelRatio = 1;
-      t.view.padding = const FakeViewPadding(top: 24, bottom: 48);
-      t.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(t.view.reset);
-      addTearDown(t.platformDispatcher.clearAllTestValues);
-      final c = DateController(DateSpec.lived, date: 'c. 1938-11-10');
-      addTearDown(c.dispose);
-      await t.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: DateBox(controller: c, label: 'Born'),
-            ),
-          ),
-        ),
-      );
-      await t.tap(find.byTooltip('Pick Born'));
-      await t.pumpAndSettle();
-      final dialog = find.byType(Dialog);
-      Finder within(Finder what) => find.descendant(of: dialog, matching: what);
-      // no scrolling has been done
-      expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
-      expect(within(find.text('Use c. November 1938')).hitTestable(), findsOne);
-      expect(
-        within(find.text('Use c. 10 November 1938')).hitTestable(),
-        findsOne,
-      );
-      // a fade says there is more
-      expect(t.layers.whereType<ShaderMaskLayer>(), isNotEmpty);
-      double drawn(String day) => t.getRect(within(find.text(day))).height;
-      for (final day in ['8', '10', '21', '28', '30']) {
-        expect(drawn(day), closeTo(drawn('1'), 0.01), reason: day);
-      }
-      // and the switches are a scroll away, with the answers still there
-      await t.ensureVisible(within(find.text('Circa')));
-      await t.pumpAndSettle();
-      expect(within(find.text('Circa')).hitTestable(), findsOneWidget);
-      expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
-      expect(t.takeException(), isNull);
-    },
-  );
+/// What is in the picker.
+Finder within(Finder what) =>
+    find.descendant(of: find.byType(Dialog), matching: what);
+
+/// The wheel under the heading [name].
+Finder wheel(String name) => find.descendant(
+  of: find
+      .ancestor(of: within(find.text(name)), matching: find.byType(Column))
+      .first,
+  matching: find.byType(ListWheelScrollView),
+);
+
+/// The same wheel as a screen reader meets it.
+Finder wheelSpoken(String name) =>
+    find.ancestor(of: wheel(name), matching: find.byType(Semantics)).first;
+
+/// Turns the wheel [name] by [rows], each as tall as a row at the reader's own text size or larger: down the list when
+/// positive. A turn past either end stops there.
+Future<void> spin(WidgetTester t, String name, int rows) async {
+  final extent = t.widget<ListWheelScrollView>(wheel(name)).itemExtent;
+  await t.drag(wheel(name), Offset(0, -rows * extent));
+  await t.pumpAndSettle();
 }
 
 Future<void> _settle(WidgetTester tester) async {

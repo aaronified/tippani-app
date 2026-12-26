@@ -30,9 +30,11 @@ and, of every place a date is entered:
 
 3. Only figures and `/ - .` can be typed: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and YYYY-MM-DD. A date that never was is refused with
    a sentence and the field stays open.
-4. The calendar stops at a year, a month or a day. Before the common era it shows no weekdays, and February's length goes by the year's
-   own number (4 BCE has a 29 February, 5 BCE has none), as the server and the web count it, so that no date the app takes is refused at a
-   sync. Its Cancel and Use buttons stay in sight, and what is above them scrolls under a fade.
+4. The picker beside the box is wheels: Day, Month, Century, Decade and Year. "—" on Day or Month stops at a month or a year (a field that
+   takes a whole date offers none), and a field that takes a year alone has the last three. Each wheel offers only what the field can hold.
+   There is no year 0: with century and decade at 0 the Year wheel starts at 1, and a year turned to 0 becomes 1. The chosen date is written
+   in words at the top, and one "Use" button takes it. February's length before the common era goes by the year's own number (4 BCE has a
+   29 February, 5 BCE has none), as the server and the web count it, so that no date the app takes is refused at a sync.
 5. A value is stored as `YYYY[-MM[-DD]]`, with "-" and four digits before the common era. A value the field cannot read ("Third Age 2968") is
    shown as kept and sent back unchanged until the reader types over it or removes it; one it can read is not rewritten by opening it.
 6. At rest a date is said in words by `lib/text/human_date.dart`.
@@ -40,7 +42,9 @@ and, of every place a date is entered:
 **Why.** Born and Died took any text, a quote's date checked its shape on Save, a work's year had a window of its own and reading dates used the
 platform's calendar, which has no BCE and cannot stop at a month. Each change had to be made in each. Not taken: a shared helper under
 separate fields, which leaves the next difference to be written twice; and Flutter's `showDatePicker` with a BCE switch beside it, which cannot
-hold a year alone.
+hold a year alone. A calendar grid with a level for days, months, years and centuries was built first and dropped: reaching another decade
+or century took a walk up and down its levels, behind a title that did not look pressable. A strip of buttons for −100 to +100 years on that
+grid was drawn and refused as not intuitive. The owner chose wheels from a mockup.
 
 **Consequences.**
 

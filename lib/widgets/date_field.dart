@@ -1,11 +1,13 @@
 /// The one place a date or a year is taken from the reader (ADR-0158): [DateBox] in a form, [InlineDate] on a page,
-/// and the calendar both open. What one field allows and another does not is a [DateSpec], never a second widget;
+/// and the wheels both open. What one field allows and another does not is a [DateSpec], never a second widget;
 /// `test/widgets/one_date_field_test.dart` fails when a date is asked for anywhere else.
 library;
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../detail/inline_edit.dart';
@@ -232,7 +234,7 @@ class DateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Puts a date picked from the calendar in the box.
+  /// Puts a date picked on the wheels in the box.
   void put(PartialDate d) {
     _bce = d.bce;
     _circa = d.circa;
@@ -328,7 +330,7 @@ final _dateInput = [
   LengthLimitingTextInputFormatter(10),
 ];
 
-/// The date box: digits and dividers, the calendar, and the CE/BCE and Circa switches the field allows. Forms use it
+/// The date box: digits and dividers, the picker, and the CE/BCE and Circa switches the field allows. Forms use it
 /// as it is; [InlineDate] puts it in a page's row with the tick and cross.
 class DateBox extends StatelessWidget {
   const DateBox({
@@ -356,16 +358,12 @@ class DateBox extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final read = controller.spec.reading(
-      controller.text.text,
-      bce: controller.bce,
-    );
     final picked = await showDialog<PartialDate>(
       context: context,
-      builder: (_) => _Calendar(
+      builder: (_) => _Picker(
         spec: controller.spec,
         label: label,
-        initial: read.date,
+        typed: controller.text.text,
         bce: controller.bce,
         circa: controller.circa,
       ),
@@ -452,7 +450,7 @@ class DateBox extends StatelessWidget {
   );
 }
 
-/// CE or BCE, and Circa: the same three in the field and in its calendar.
+/// CE or BCE, and Circa: the same three in the field and in its picker.
 class _Switches extends StatelessWidget {
   const _Switches({
     required this.spec,
@@ -489,130 +487,220 @@ class _Switches extends StatelessWidget {
   );
 }
 
-enum _Level { centuries, years, months, days }
+/// The month tokens a wheel is short enough for.
+const _shortMonths = [
+  'common.month.jan.label',
+  'common.month.feb.label',
+  'common.month.mar.label',
+  'common.month.apr.label',
+  'common.month.may.label',
+  'common.month.jun.label',
+  'common.month.jul.label',
+  'common.month.aug.label',
+  'common.month.sep.label',
+  'common.month.oct.label',
+  'common.month.nov.label',
+  'common.month.dec.label',
+];
 
-/// The calendar, down to as far as the reader knows: a year, then a month of it, then a day, any of which may be where
-/// they stop. It goes before the common era, where no weekday is shown: none is known.
-class _Calendar extends StatefulWidget {
-  const _Calendar({
+/// One wheel: what it offers now, which of those is chosen, how each is written and said, and what choosing does.
+class _Column {
+  const _Column({
+    required this.name,
+    required this.values,
+    required this.value,
+    required this.text,
+    required this.spoken,
+    required this.put,
+    this.flex = 2,
+  });
+
+  /// `day`, `month`, `century`, `decade` or `year`.
+  final String name;
+  final List<int> values;
+  final int value, flex;
+  final String Function(int) text, spoken;
+  final void Function(int) put;
+}
+
+/// The picker: wheels for as fine a date as the field takes. "—" on the day or the month keeps a coarser one, century,
+/// decade and year turn each by itself, each offers only what the field can hold, and there is no year 0. Nothing is
+/// written until "Use".
+class _Picker extends StatefulWidget {
+  const _Picker({
     required this.spec,
     required this.label,
-    required this.initial,
+    required this.typed,
     required this.bce,
     required this.circa,
   });
 
   final DateSpec spec;
   final String label;
-  final PartialDate? initial;
+
+  /// What the box held when the picker was opened.
+  final String typed;
   final bool bce, circa;
 
   @override
-  State<_Calendar> createState() => _CalendarState();
+  State<_Picker> createState() => _PickerState();
 }
 
-class _CalendarState extends State<_Calendar> {
-  static const _page = 20;
-
-  late bool _bce = widget.bce;
+class _PickerState extends State<_Picker> {
+  late bool _bce = widget.bce && _spec.era;
   late bool _circa = widget.circa;
-  late int _year = widget.initial?.year ?? _home;
-  late int _month = widget.initial?.month ?? 1;
-  late _Level _level = widget.initial == null
-      ? _Level.years
-      : widget.initial!.month != null
-      ? _Level.days
-      : _spec.most == DatePrecision.year
-      ? _Level.years
-      : _Level.months;
+
+  /// The month and the day are 0 where the date stops short of them.
+  late int _year, _month, _day;
+
+  /// Where each wheel still turning is, for a "Use" pressed before it comes to rest.
+  final _turning = <String, int>{};
 
   DateSpec get _spec => widget.spec;
 
-  /// Where an empty calendar opens.
-  int get _home => _bce ? 1 : min(DateTime.now().year, _spec.lastYear);
+  /// The last day a field that holds only the past may hold: tomorrow, for a phone's clock a time zone behind.
+  late final DateTime? _limit = () {
+    if (!_spec.past) return null;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + 1);
+  }();
 
-  bool _allowed(int year, [int? month, int? day]) {
-    if (year < 1) return false;
-    final d = PartialDate(year, month: month, day: day, bce: _bce);
-    // a year or a month on the way to a day is judged by the range alone
-    return DateSpec(
-          era: _spec.era,
-          firstYear: _spec.firstYear,
-          lastYear: _spec.lastYear,
-          lastBce: _spec.lastBce,
-          past: _spec.past,
-        ).refusal(d) ==
-        null;
+  @override
+  void initState() {
+    super.initState();
+    final n = PartialDate.split(widget.typed.trim());
+    final today = DateTime.now();
+    final whole = _spec.least == DatePrecision.day;
+    _year = n?.year ?? today.year;
+    _month = n == null ? (whole ? today.month : 0) : n.month ?? 0;
+    _day = n == null ? (whole ? today.day : 0) : n.day ?? 0;
+    if (_month < 0 || _month > 12) _month = 0;
+    _fit();
   }
 
-  void _done(PartialDate d) =>
-      Navigator.of(context).pop(d.copyWith(bce: _bce, circa: _circa));
+  ({int low, int high}) get _years {
+    if (_bce) return (low: 1, high: _spec.lastBce);
+    final limit = _limit;
+    return (
+      low: max(1, _spec.firstYear),
+      high: limit == null ? _spec.lastYear : min(_spec.lastYear, limit.year),
+    );
+  }
 
-  void _era(bool bce) => setState(() {
-    _bce = bce;
-    if (widget.initial == null && _level == _Level.years) _year = _home;
+  bool get _atLimit => !_bce && _year == _limit?.year;
+
+  int get _lastMonth => _atLimit ? _limit!.month : 12;
+
+  int get _lastDay {
+    final days = _month == 0 ? 31 : PartialDate.daysIn(_year, _month);
+    return _atLimit && _month == _limit!.month ? min(days, _limit.day) : days;
+  }
+
+  /// Brings what the wheels say inside what the field and the calendar allow. A year of 0 becomes 1.
+  void _fit() {
+    final years = _years;
+    _year = _year.clamp(years.low, years.high);
+    if (_spec.least != DatePrecision.year && _month == 0) _month = 1;
+    if (_spec.least == DatePrecision.day && _day == 0) _day = 1;
+    if (_spec.most == DatePrecision.year) _month = 0;
+    _month = min(_month, _lastMonth);
+    if (_spec.most != DatePrecision.day || _month == 0) _day = 0;
+    if (_day > 0) _day = max(1, min(_day, _lastDay));
+  }
+
+  void _change(VoidCallback change) => setState(() {
+    change();
+    _fit();
   });
 
-  /// One page [by] steps later in time (earlier when negative): before the common era later is a smaller number.
-  void _turn(int by) {
-    final astronomical = _bce ? 1 - _year : _year;
-    var next = astronomical;
-    var month = _month;
-    switch (_level) {
-      case _Level.days:
-        final at = astronomical * 12 + _month - 1 + by;
-        next = (at / 12).floor();
-        month = at - next * 12 + 1;
-      case _Level.months:
-        next = astronomical + by;
-      case _Level.years:
-        next = astronomical + by * _page;
-      case _Level.centuries:
-        next = astronomical + by * _page * 100;
-    }
-    var bce = next <= 0;
-    var year = bce ? 1 - next : next;
-    if (bce && !_spec.era) {
-      bce = false;
-      year = 1;
-    }
-    // paging by twenties or more stays on its own side of the era
-    if (_level == _Level.years || _level == _Level.centuries) {
-      if (bce != _bce) {
-        bce = _bce;
-        year = 1;
-      }
-    }
-    final last = bce ? _spec.lastBce : _spec.lastYear;
-    final first = bce ? 1 : _spec.firstYear;
-    setState(() {
-      _bce = bce;
-      _year = year.clamp(first, last);
-      _month = month;
-    });
+  List<_Column> get _columns {
+    final years = _years;
+    final century = _year ~/ 100;
+    List<int> span(int from, int to) => [for (var i = from; i <= to; i++) i];
+    bool within(int from, int to) => to >= years.low && from <= years.high;
+    final pad = max(2, '${years.high ~/ 100}'.length);
+    String month(int m, String token) => m == 0 ? '\u2014' : context.tr(token);
+    return [
+      if (_spec.most == DatePrecision.day)
+        _Column(
+          name: 'day',
+          values: [
+            if (_spec.least != DatePrecision.day) 0,
+            ...span(1, _lastDay),
+          ],
+          value: _day,
+          text: (v) => v == 0 ? '\u2014' : '$v',
+          spoken: (v) => v == 0 ? context.tr('app.date.no_day') : '$v',
+          // a day of no month means nothing, so choosing one starts at January
+          put: (v) {
+            _day = v;
+            if (v != 0 && _month == 0) _month = 1;
+          },
+        ),
+      if (_spec.most != DatePrecision.year)
+        _Column(
+          name: 'month',
+          flex: 3,
+          values: [
+            if (_spec.least == DatePrecision.year) 0,
+            ...span(1, _lastMonth),
+          ],
+          value: _month,
+          text: (v) => month(v, v == 0 ? '' : _shortMonths[v - 1]),
+          spoken: (v) => v == 0
+              ? context.tr('app.date.no_month')
+              : context.tr('vocab.month.$v.label'),
+          put: (v) => _month = v,
+        ),
+      _Column(
+        name: 'century',
+        values: span(years.low ~/ 100, years.high ~/ 100),
+        value: century,
+        text: (v) => '$v'.padLeft(pad, '0'),
+        spoken: (v) => '$v',
+        put: (v) => _year = v * 100 + _year % 100,
+      ),
+      _Column(
+        name: 'decade',
+        values: [
+          for (var d = 0; d < 10; d++)
+            if (within(century * 100 + d * 10, century * 100 + d * 10 + 9)) d,
+        ],
+        value: _year ~/ 10 % 10,
+        text: (v) => '$v',
+        spoken: (v) => '$v',
+        put: (v) => _year = _year ~/ 100 * 100 + v * 10 + _year % 10,
+      ),
+      _Column(
+        name: 'year',
+        values: [
+          for (var u = 0; u < 10; u++)
+            if (within(_year - _year % 10 + u, _year - _year % 10 + u)) u,
+        ],
+        value: _year % 10,
+        text: (v) => '$v',
+        spoken: (v) => '$v',
+        put: (v) => _year = _year - _year % 10 + v,
+      ),
+    ];
   }
 
-  String _words(Object year) =>
-      _bce ? context.tr('app.year.bce', {'year': year}) : '$year';
+  PartialDate get _chosen => PartialDate(
+    _year,
+    month: _month == 0 ? null : _month,
+    day: _day == 0 ? null : _day,
+    bce: _bce,
+    circa: _circa,
+  );
 
-  /// The numbers of the block of [size] that [_year] is in, in the order of time.
-  List<int> _block(int size, int step) {
-    final start = _year ~/ size * size;
-    final list = [for (var i = 0; i < _page; i++) start + i * step];
-    return _bce ? list.reversed.toList() : list;
-  }
-
-  String get _title => switch (_level) {
-    _Level.days => dateWords(PartialDate(_year, month: _month, bce: _bce)),
-    _Level.months => dateWords(PartialDate(_year, bce: _bce)),
-    _Level.years => _range(_block(_page, 1), 0),
-    _Level.centuries => _range(_block(_page * 100, 100), 99),
-  };
-
-  String _range(List<int> block, int tail) {
-    final low = max(block.reduce(min), 1);
-    final high = block.reduce(max) + tail;
-    return _words(_bce ? '$high–$low' : '$low–$high');
+  void _use() {
+    // a wheel still turning counts where it is
+    for (final c in _columns.reversed) {
+      final at = _turning[c.name];
+      if (at != null) c.put(at);
+    }
+    _fit();
+    Navigator.of(context).pop(_chosen);
   }
 
   /// How wide the widest of [labels] is drawn in [style], at the reader's text size.
@@ -634,340 +722,163 @@ class _CalendarState extends State<_Calendar> {
     return widest.ceilToDouble() + 1;
   }
 
-  /// [label] in a box as wide as the widest of its grid, so that where the grid is too narrow for that width every
-  /// label of it shrinks by the same amount.
-  Widget _sized(String label, double widest, TextStyle style) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: SizedBox(
-      width: widest,
-      child: Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        textAlign: TextAlign.center,
-        style: style,
-      ),
-    ),
-  );
-
-  Widget _cell(
-    String label, {
-    required double widest,
-    required VoidCallback? onTap,
-    bool selected = false,
-    String? spoken,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.bodyLarge!;
-    return Semantics(
-      button: true,
-      selected: selected,
-      enabled: onTap != null,
-      label: spoken,
-      excludeSemantics: spoken != null,
-      child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                child: _sized(
-                  label,
-                  widest,
-                  style.copyWith(
-                    color: selected
-                        ? scheme.onPrimary
-                        : onTap == null
-                        ? scheme.onSurface.withValues(alpha: 0.38)
-                        : scheme.onSurface,
+  /// The wheels side by side, their names over them. Every number and name is one size, and every heading is, however
+  /// narrow the narrowest wheel.
+  Widget _wheels(double width, double height, double extent) {
+    final columns = _columns;
+    final theme = Theme.of(context);
+    final flexes = columns.fold(0, (sum, c) => sum + c.flex);
+    final number = theme.textTheme.bodyLarge!.copyWith(fontSize: 18);
+    final heading = theme.textTheme.labelMedium!.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final headings = [
+      for (final c in columns) context.tr('app.date.wheel.${c.name}'),
+    ];
+    var numbers = 1.0, names = 1.0;
+    for (var i = 0; i < columns.length; i++) {
+      final room = width * columns[i].flex / flexes - 6;
+      final c = columns[i];
+      numbers = min(
+        numbers,
+        room /
+            _widest(
+              c.values.map(c.text),
+              number.copyWith(fontWeight: FontWeight.w600),
+            ),
+      );
+      names = min(names, room / _widest([headings[i]], heading));
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < columns.length; i++)
+          Expanded(
+            key: ValueKey(columns[i].name),
+            flex: columns[i].flex,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Text(
+                      headings[i],
+                      maxLines: 1,
+                      softWrap: false,
+                      style: heading.copyWith(
+                        fontSize: heading.fontSize! * names,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  _Wheel(
+                    column: columns[i],
+                    label: headings[i],
+                    height: height,
+                    extent: extent,
+                    style: number.copyWith(fontSize: 18 * numbers),
+                    onTurn: (v) => _turning[columns[i].name] = v,
+                    onPick: (v) {
+                      _turning.remove(columns[i].name);
+                      if (v != columns[i].value) {
+                        _change(() => columns[i].put(v));
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ),
+      ],
     );
-  }
-
-  Widget _grid(List<Widget> cells, int columns) => Column(
-    children: [
-      for (var i = 0; i < cells.length; i += columns)
-        Row(
-          children: [
-            for (var j = i; j < i + columns; j++)
-              Expanded(
-                child: j < cells.length ? cells[j] : const SizedBox.shrink(),
-              ),
-          ],
-        ),
-    ],
-  );
-
-  /// As many columns, up to [most], as hold a label [widest] wide in [width].
-  int _columns(double widest, double width, int most) =>
-      (width ~/ (widest + 12)).clamp(1, most);
-
-  Widget _body(double width) {
-    final large = Theme.of(context).textTheme.bodyLarge!;
-    final initial = widget.initial;
-    final here = initial != null && initial.bce == _bce;
-    switch (_level) {
-      case _Level.centuries:
-        final block = [
-          for (final c in _block(_page * 100, 100))
-            if (c <= (_bce ? _spec.lastBce : _spec.lastYear) &&
-                c + 99 >= (_bce ? 1 : _spec.firstYear))
-              c,
-        ];
-        final labels = [
-          for (final c in block)
-            c == 0 ? '1–99' : context.tr('app.date.hundred', {'year': c}),
-        ];
-        final widest = _widest(labels, large);
-        return _grid([
-          for (var i = 0; i < block.length; i++)
-            _cell(
-              labels[i],
-              widest: widest,
-              onTap: () => setState(() {
-                _year = max(block[i], _bce ? 1 : _spec.firstYear);
-                _level = _Level.years;
-              }),
-              selected: _year ~/ 100 * 100 == block[i],
-            ),
-        ], _columns(widest, width, 4));
-      case _Level.years:
-        final block = [
-          for (final y in _block(_page, 1))
-            if (y > 0) y,
-        ];
-        final widest = _widest([for (final y in block) '$y'], large);
-        return _grid([
-          for (final y in block)
-            _cell(
-              '$y',
-              widest: widest,
-              onTap: !_allowed(y)
-                  ? null
-                  : () {
-                      if (_spec.most == DatePrecision.year) {
-                        return _done(PartialDate(y));
-                      }
-                      setState(() {
-                        _year = y;
-                        _level = _Level.months;
-                      });
-                    },
-              selected: here && initial.year == y,
-            ),
-        ], _columns(widest, width, 4));
-      case _Level.months:
-        final names = [
-          for (var m = 1; m <= 12; m++) context.tr('vocab.month.$m.label'),
-        ];
-        final widest = _widest(names, large);
-        return _grid([
-          for (var m = 1; m <= 12; m++)
-            _cell(
-              names[m - 1],
-              widest: widest,
-              onTap: !_allowed(_year, m)
-                  ? null
-                  : () {
-                      if (_spec.most == DatePrecision.month) {
-                        return _done(PartialDate(_year, month: m));
-                      }
-                      setState(() {
-                        _month = m;
-                        _level = _Level.days;
-                      });
-                    },
-              selected: here && initial.year == _year && initial.month == m,
-            ),
-        ], _columns(widest, width, 3));
-      case _Level.days:
-        final words = MaterialLocalizations.of(context);
-        final first = words.firstDayOfWeekIndex;
-        // Sunday is 0 in Flutter's list of weekdays and 7 in DateTime's
-        final blanks = _bce
-            ? 0
-            : (DateTime.utc(_year, _month).weekday % 7 - first + 7) % 7;
-        final small = Theme.of(context).textTheme.labelSmall!
-            .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-        final weekday = _widest(words.narrowWeekdays, small);
-        final widest = _widest([for (var d = 1; d <= 31; d++) '$d'], large);
-        return Column(
-          children: [
-            if (!_bce)
-              _grid([
-                for (var i = 0; i < 7; i++)
-                  Center(
-                    child: _sized(
-                      words.narrowWeekdays[(first + i) % 7],
-                      weekday,
-                      small,
-                    ),
-                  ),
-              ], 7),
-            _grid([
-              for (var i = 0; i < blanks; i++) const SizedBox.shrink(),
-              for (var d = 1; d <= PartialDate.daysIn(_year, _month); d++)
-                _cell(
-                  '$d',
-                  widest: widest,
-                  spoken: dateWords(
-                    PartialDate(_year, month: _month, day: d, bce: _bce),
-                  ),
-                  onTap: !_allowed(_year, _month, d)
-                      ? null
-                      : () => _done(PartialDate(_year, month: _month, day: d)),
-                  selected:
-                      here &&
-                      initial.year == _year &&
-                      initial.month == _month &&
-                      initial.day == d,
-                ),
-            ], 7),
-          ],
-        );
-    }
-  }
-
-  /// The dates that can be taken as the calendar stands: where the reader is looking, and the finer date the box
-  /// already held if that is in view (so switching the era or "about" alone does not cost its day).
-  List<PartialDate> get _offers {
-    final initial = widget.initial;
-    PartialDate? here;
-    switch (_level) {
-      case _Level.centuries:
-        break;
-      case _Level.years:
-        if (initial != null &&
-            _block(_page, 1).contains(initial.year) &&
-            initial.precision == DatePrecision.year) {
-          here = PartialDate(initial.year);
-        }
-      case _Level.months:
-        here = PartialDate(_year);
-      case _Level.days:
-        here = PartialDate(_year, month: _month);
-    }
-    return [
-      ?here,
-      if (initial != null &&
-          _level != _Level.centuries &&
-          initial.year == _year &&
-          (_level != _Level.days || initial.month == _month) &&
-          initial.precision.index > (here?.precision.index ?? -1))
-        initial,
-    ].where((d) {
-      return _spec.refusal(d.copyWith(bce: _bce)) == null;
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context).width;
-    final width = min(screen - 32, 360.0);
+    final theme = Theme.of(context);
+    final width = min(MediaQuery.sizeOf(context).width - 32, 360.0);
+    final extent = max(44.0, MediaQuery.textScalerOf(context).scale(18) * 1.5);
     return Dialog(
       constraints: ownWidthDialog,
       insetPadding: const EdgeInsets.all(16),
+      semanticsRole: SemanticsRole.dialog,
       child: SizedBox(
         width: width,
         child: LayoutBuilder(
-          builder: (context, box) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // what is above the answers scrolls, and fades where there is more
-              Flexible(
-                child: VerticalEdgeFade(
-                  share: 0.12,
-                  child: SingleChildScrollView(
-                    // each level opens at its top
-                    key: ValueKey(_level),
-                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-                    child: _sheet(context, width - 16),
+          builder: (context, box) {
+            // five rows where they leave room for the rest, three on a short screen or at large text
+            final rows = box.maxHeight >= extent * 11 ? 5 : 3;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // the date in words and the switches give way first, and fade where there is more
+                Flexible(
+                  child: VerticalEdgeFade(
+                    share: 0.15,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // one line, so that the switches under it keep their room: "Use" says it again in full size
+                          Semantics(
+                            liveRegion: true,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                dateWords(_chosen),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_spec.era || _spec.circa)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: _Switches(
+                                spec: _spec,
+                                bce: _bce,
+                                circa: _circa,
+                                onBce: (v) => _change(() => _bce = v),
+                                onCirca: (v) => _change(() => _circa = v),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              // Cancel and Use stay in sight; they scroll only on a screen too short to hold them at all
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: box.maxHeight * 0.65),
-                child: VerticalEdgeFade(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                    child: _answers(context),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _wheels(
+                    width - 16,
+                    min(rows * extent, box.maxHeight * 0.4),
+                    extent,
                   ),
                 ),
-              ),
-            ],
-          ),
+                // Cancel and Use stay in sight; they scroll only on a screen too short to hold them at all
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
+                  child: VerticalEdgeFade(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                      child: _answers(context),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
-
-  /// The field's name, where the calendar is, its days and the switches.
-  Widget _sheet(BuildContext context, double width) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-        child: Text(
-          widget.label,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-      ),
-      Row(
-        children: [
-          IconButton(
-            tooltip: context.tr('common.date.picker.prev.tip'),
-            icon: const Icon(Ti.chevronLeft),
-            onPressed: () => _turn(-1),
-          ),
-          Expanded(
-            child: Tooltip(
-              message: _level == _Level.centuries
-                  ? ''
-                  : context.tr('common.date.picker.up.tip'),
-              child: TextButton(
-                onPressed: _level == _Level.centuries
-                    ? null
-                    : () => setState(
-                        () => _level = _Level.values[_level.index - 1],
-                      ),
-                child: Text(_title, textAlign: TextAlign.center),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: context.tr('common.date.picker.next.tip'),
-            icon: const Icon(Ti.chevronRight),
-            onPressed: () => _turn(1),
-          ),
-        ],
-      ),
-      _body(width),
-      if (_spec.era || _spec.circa)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: _Switches(
-            spec: _spec,
-            bce: _bce,
-            circa: _circa,
-            onBce: _era,
-            onCirca: (v) => setState(() => _circa = v),
-          ),
-        ),
-    ],
-  );
 
   Widget _answers(BuildContext context) => Wrap(
     alignment: WrapAlignment.end,
@@ -979,22 +890,183 @@ class _CalendarState extends State<_Calendar> {
         onPressed: () => Navigator.of(context).pop(),
         child: Text(context.tr('common.action.cancel.label')),
       ),
-      for (final d in _offers)
-        FilledButton(
-          // room above and below a date that takes two lines
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          ),
-          onPressed: () => _done(d),
-          child: Text(
-            context.tr('app.date.use', {
-              'date': dateWords(d.copyWith(bce: _bce, circa: _circa)),
-            }),
-            textAlign: TextAlign.center,
-          ),
+      FilledButton(
+        // room above and below a date that takes two lines
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
         ),
+        onPressed: _use,
+        child: Text(
+          context.tr('app.date.use', {'date': dateWords(_chosen)}),
+          textAlign: TextAlign.center,
+        ),
+      ),
     ],
   );
+}
+
+/// One column of the picker: it scrolls under a thumb and stops on a row, a row can be tapped, and to a screen reader
+/// it is one thing that steps up and down and says where it is.
+class _Wheel extends StatefulWidget {
+  const _Wheel({
+    required this.column,
+    required this.label,
+    required this.height,
+    required this.extent,
+    required this.style,
+    required this.onTurn,
+    required this.onPick,
+  });
+
+  final _Column column;
+  final String label;
+  final double height, extent;
+  final TextStyle style;
+
+  /// The row under the middle as the wheel turns, and the one it stops on or is told.
+  final ValueChanged<int> onTurn, onPick;
+
+  @override
+  State<_Wheel> createState() => _WheelState();
+}
+
+class _WheelState extends State<_Wheel> {
+  late FixedExtentScrollController _scroll = _at(_index);
+
+  /// The list the controller was made for: another list gets another controller.
+  int _list = 0;
+
+  /// The app is turning the wheel, so the rows it passes are not picks.
+  bool _driven = false;
+
+  int get _index => max(0, widget.column.values.indexOf(widget.column.value));
+
+  FixedExtentScrollController _at(int item) =>
+      FixedExtentScrollController(initialItem: item);
+
+  int _value(int item) {
+    final values = widget.column.values;
+    return values[item.clamp(0, values.length - 1)];
+  }
+
+  @override
+  void didUpdateWidget(_Wheel old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.column.values, widget.column.values)) {
+      final gone = _scroll;
+      _scroll = _at(_index);
+      _list++;
+      _driven = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
+    } else if (old.column.value != widget.column.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+    }
+  }
+
+  /// Turns to the chosen row, at once where the reader has asked for no motion.
+  void _follow() {
+    if (!mounted || !_scroll.hasClients || _scroll.selectedItem == _index) {
+      return;
+    }
+    _driven = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpToItem(_index);
+      _driven = false;
+      return;
+    }
+    _scroll
+        .animateToItem(
+          _index,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        )
+        .whenComplete(() => _driven = false);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.column;
+    final i = _index;
+    final more = i < c.values.length - 1, less = i > 0;
+    return Semantics(
+      container: true,
+      label: widget.label,
+      value: c.spoken(c.value),
+      increasedValue: more ? c.spoken(c.values[i + 1]) : null,
+      decreasedValue: less ? c.spoken(c.values[i - 1]) : null,
+      onIncrease: more ? () => widget.onPick(c.values[i + 1]) : null,
+      onDecrease: less ? () => widget.onPick(c.values[i - 1]) : null,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: widget.height,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: widget.extent,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            VerticalEdgeFade(
+              share: 0.3,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n is ScrollStartNotification && n.dragDetails != null) {
+                    _driven = false;
+                  }
+                  if (n is ScrollEndNotification && !_driven) {
+                    widget.onPick(_value(_scroll.selectedItem));
+                  }
+                  return false;
+                },
+                child: ListWheelScrollView(
+                  key: ValueKey(_list),
+                  controller: _scroll,
+                  itemExtent: widget.extent,
+                  // all but flat
+                  diameterRatio: 100,
+                  perspective: 0.0001,
+                  overAndUnderCenterOpacity: 0.6,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: (item) {
+                    if (!_driven) widget.onTurn(_value(item));
+                  },
+                  children: [
+                    for (final v in c.values)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.onPick(v),
+                        child: Center(
+                          child: Text(
+                            c.text(v),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: v == c.value
+                                ? widget.style.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  )
+                                : widget.style,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A date on a page: its words at rest, and the pencil turns them into a [DateBox] where they stood, with the tick and
