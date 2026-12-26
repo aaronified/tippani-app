@@ -176,15 +176,16 @@ String imageKind(Uint8List b) {
 /// Null when it cannot be had.
 Future<(Uint8List, String)?> fetchCatalogueImage(
   LookupHttp http,
-  String url,
-) async {
+  String url, {
+  int redirects = 2,
+}) async {
   final uri = Uri.tryParse(url);
   if (uri == null || !isCatalogueImage(uri)) return null;
   try {
     final answer = await http.get(
       uri,
       maxBytes: LookupHttp.maxImage,
-      redirects: 2,
+      redirects: redirects,
       allow: isCatalogueImage,
     );
     if (answer.status != 200) return null;

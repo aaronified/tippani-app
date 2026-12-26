@@ -68,12 +68,15 @@ class Igdb {
     _until = life > 0 ? DateTime.now().add(Duration(seconds: life - 60)) : null;
   }
 
-  Future<List<Map<Object?, Object?>>> _query(String apicalypse) async {
+  Future<List<Map<Object?, Object?>>> _query(
+    String apicalypse, [
+    String endpoint = 'games',
+  ]) async {
     if (_token.isEmpty || (_until != null && DateTime.now().isAfter(_until!))) {
       await _authenticate();
     }
     Future<LookupAnswer> ask() => http.post(
-      Uri.parse('https://api.igdb.com/v4/games'),
+      Uri.parse('https://api.igdb.com/v4/$endpoint'),
       headers: {
         'Content-Type': 'text/plain',
         'Authorization': 'Bearer $_token',
@@ -118,6 +121,42 @@ class Igdb {
           poster: _igdbThumb(_str(_map(g['cover'])['image_id'])),
         ),
     ];
+  }
+
+  /// A studio's or publisher's pages and logo, from the company IGDB calls exactly [name]: its search ranks rather
+  /// than filters, and a near miss would be another company's logo. Null when there is none.
+  Future<({Map<String, String> links, String logo})?> company(
+    String name,
+  ) async {
+    if (name.trim().isEmpty) return null;
+    final found = await _query(
+      'search ${_quoted(name)}; fields id,name,url,logo.image_id,websites.category,websites.url; limit 5;',
+      'companies',
+    );
+    for (final c in found) {
+      if (_str(c['name']).trim().toLowerCase() != name.trim().toLowerCase()) {
+        continue;
+      }
+      final links = <String, String>{
+        if (_str(c['url']).isNotEmpty) 'igdb': _str(c['url']),
+      };
+      // 1 is the company's own site and 4 is Wikipedia; the rest are shops and social accounts
+      for (final w in _maps(c['websites'])) {
+        final slot = switch (_num(w['category'])) {
+          1 => 'official',
+          4 => 'wikipedia',
+          _ => '',
+        };
+        if (slot.isNotEmpty && _str(w['url']).isNotEmpty) {
+          links.putIfAbsent(slot, () => _str(w['url']));
+        }
+      }
+      return (
+        links: links,
+        logo: igdbCoverUrl(_str(_map(c['logo'])['image_id'])),
+      );
+    }
+    return null;
   }
 
   Future<FilmRecord> details(String id) async {

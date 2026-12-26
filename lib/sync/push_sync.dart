@@ -70,6 +70,9 @@ class PushSync {
   final AppController _controller;
   final AppLog? _log;
 
+  /// Told of each work this push created on the server, for what a new work's few fields do not carry.
+  Future<void> Function(Work work, int serverId)? created;
+
   /// Whether the server lists `voice-source`, so a dictated quote can arrive as one. False for an older server and
   /// while the server has not been asked, and a dictated quote then goes up as `manual`, as it always did.
   bool get _serverTakesVoice =>
@@ -147,6 +150,7 @@ class PushSync {
       }
       if (outcome.id != null) {
         await _store.setWorkServerId(w.id, outcome.id!);
+        await created?.call(w, outcome.id!);
         // What went up is what both sides now agree on.
         await _store.markWorkSynced(w.id, fingerprint(workFields(w)));
         byId[w.id] = w.withServerId(outcome.id!);

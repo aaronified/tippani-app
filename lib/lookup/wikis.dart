@@ -1,5 +1,5 @@
 /// The keyless suppliers a check asks after the databases: Letterboxd, the work's Fandom wiki and Wikipedia
-/// (internal/metadata/letterboxd.go, fandom_details.go, wiki_lookup.go). Casts and characters are not read here.
+/// (internal/metadata/letterboxd.go, fandom_details.go, wiki_lookup.go).
 library;
 
 import 'dart:convert';

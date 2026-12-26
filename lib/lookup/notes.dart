@@ -28,8 +28,12 @@ class KeysDoor extends InheritedWidget {
 SnackBarAction? keysAction(BuildContext context) {
   final keys = KeysDoor.of(context);
   if (keys == null) return null;
+  // a snack bar's button cannot wrap, so large text takes the short name
+  final large = MediaQuery.textScalerOf(context).scale(10) > 15;
   return SnackBarAction(
-    label: context.tr('app.admin_sources.keys_and_credentials'),
+    label: context.tr(
+      large ? 'app.lookup.keys' : 'app.admin_sources.keys_and_credentials',
+    ),
     onPressed: () {
       if (context.mounted) keys(context);
     },
@@ -38,6 +42,16 @@ SnackBarAction? keysAction(BuildContext context) {
 
 /// Whether [door]'s last answer was this phone's.
 bool byPhone(Object? door) => door is PhoneLooks && door.foundByPhone;
+
+/// For [PhoneNote] over what was kept from an earlier lookup of this phone's.
+class KeptByPhone implements PhoneLooks {
+  const KeptByPhone();
+
+  @override
+  bool get foundByPhone => true;
+  @override
+  String get warning => '';
+}
 
 /// "Looked up by this phone.", and what one source could not be asked, over an answer this phone found; nothing over
 /// the server's.

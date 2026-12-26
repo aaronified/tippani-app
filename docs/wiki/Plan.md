@@ -335,7 +335,7 @@ changed from Settings, Materials.
       *Changed 26 December 2026:* the phone keeps the supplier keys
       ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)) and looks up works and
       covers itself when no server can ([ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md), issue #434).
-      People, characters and cast are not built on the phone yet.
+      People, characters and cast followed ([ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md)).
 - [ ] **All functions, phases 1 to 4 of feature 5, before any new feature** (owner's order, 6 November 2026): core, reading side,
       management, settings and admin. Phases 1 to 4 are built. What is left is the server features the app has no screen for (find and replace,
       stickers, fonts, the server's own exports, cast editing, re-reads), and which of those "all" still includes is the owner's to say.

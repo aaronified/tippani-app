@@ -204,6 +204,8 @@ class CastMember {
     this.actor = '',
     this.characterImage = '',
     this.actorImage = '',
+    this.characterImageUrl = '',
+    this.actorImageUrl = '',
   });
 
   /// The server's id for this row (0 where it is not known), which an edit or a removal names.
@@ -216,12 +218,35 @@ class CastMember {
   final String characterImage;
   final String actorImage;
 
+  /// Where a picture was found by this phone's own lookup; '' for a row the server gave. It is what tells the two
+  /// apart when the server's list comes back without the picture (ADR-0157).
+  final String characterImageUrl;
+  final String actorImageUrl;
+
+  CastMember copyWith({
+    String? characterImage,
+    String? actorImage,
+    String? characterImageUrl,
+    String? actorImageUrl,
+  }) => CastMember(
+    id: id,
+    character: character,
+    actor: actor,
+    characterImage: characterImage ?? this.characterImage,
+    actorImage: actorImage ?? this.actorImage,
+    characterImageUrl: characterImageUrl ?? this.characterImageUrl,
+    actorImageUrl: actorImageUrl ?? this.actorImageUrl,
+  );
+
   Map<String, Object?> toJson() => {
     if (id > 0) 'id': id,
     'character': character,
     'actor': actor,
     if (characterImage.isNotEmpty) 'character_image': characterImage,
     if (actorImage.isNotEmpty) 'actor_image': actorImage,
+    if (characterImageUrl.isNotEmpty)
+      'found_character_image': characterImageUrl,
+    if (actorImageUrl.isNotEmpty) 'found_actor_image': actorImageUrl,
   };
 
   static CastMember? fromJson(Object? j) {
@@ -246,6 +271,8 @@ class CastMember {
       actor: actor,
       characterImage: own,
       actorImage: img('actor_image'),
+      characterImageUrl: img('found_character_image'),
+      actorImageUrl: img('found_actor_image'),
     );
   }
 }

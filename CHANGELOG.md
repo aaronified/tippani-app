@@ -10,6 +10,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Added
 
 - Looking things up works with no server: adding a book, film, show or game, fetching a work's details and finding a cover ask the suppliers from the phone, when no server is paired or the paired one cannot be reached. The screen says the phone did the looking.
+- People and casts are looked up with no server: a person's portrait, details, links and signature, and a film's, show's or game's cast with its pictures. What the phone finds goes to the server when it answers, and never over what you typed.
 - Details and duplicates works on the phone: fill the gaps and fetch missing covers with no server. Works saved twice still need one.
 - Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone uses them when it looks something up. Films and shows need a TheTVDB or TMDB key there.
 - A new work takes its details to the server: description, genres, series, publisher, pages and ISBN are no longer left on the phone at its first sync.

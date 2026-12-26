@@ -41,7 +41,7 @@ December: *"Everything possible."* Until now every lookup went through the serve
 | Cover from a link | Yes, any host, as the server takes a link a reader typed |
 | A book by its ASIN, from Amazon's product page | No: the phone keeps no ASIN, and no screen sends one |
 | A book's facts read out of its attached file | No: the files are the server's |
-| Cast, people, portraits, character art and signatures | Not yet: the third stage |
+| Cast, people, portraits, character art and signatures | Yes: the third stage ([ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md)) |
 | Works saved twice, and merging them | No: it compares and changes the server's library, and is not a lookup |
 
 The dictionary's word lookup, the Test button for a key and a reader's own Audiobookshelf and Grimmory are not lookups of a work, and are

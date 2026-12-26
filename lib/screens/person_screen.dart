@@ -14,6 +14,10 @@ import '../theme/danger.dart';
 import '../api/server_call.dart';
 import '../capture/photo_source.dart';
 import '../library/quote_chips.dart';
+import '../lookup/kept_people.dart';
+import '../lookup/lookups.dart';
+import '../lookup/notes.dart';
+import '../lookup/people_doors.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
@@ -308,15 +312,143 @@ class _PersonScreenState extends State<PersonScreen> {
     final s = _service;
     if (s == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
     try {
       await job(s);
       await _dir?.refresh();
       await _load();
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _say(messenger, e, keys);
     }
+  }
+
+  /// The failure in its own words, with the way to the keys where a source lacked one.
+  void _say(
+    ScaffoldMessengerState messenger,
+    ServerException e,
+    SnackBarAction? keys,
+  ) => messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(e.message),
+        action: e is LookupProblem && e.needsKey ? keys : null,
+      ),
+    );
+
+  /// This phone's own lookups of who the page is about, where the app has them.
+  PersonLookups? get _lookups {
+    final Object? s = _service;
+    return s is PersonLookups ? s : null;
+  }
+
+  /// A step of a lookup this phone makes with no record to file it on.
+  Future<void> _onPhone(Future<String?> Function(PersonLookups l) step) async {
+    final l = _lookups;
+    if (l == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
+    try {
+      final said = await step(l);
+      if (said != null) {
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(said)));
+      }
+    } on ServerException catch (e) {
+      _say(messenger, e, keys);
+    }
+    await _dir?.refresh();
+    if (mounted) setState(() {});
+  }
+
+  Future<String> _role(PersonLookups l) => l.roleOf(widget.name, widget.kind);
+
+  Future<void> _lookUpHere() => _onPhone((l) async {
+    final said = context.tr('app.lookup.by_phone');
+    await l.lookUp(await _role(l), widget.name, serverId: _id);
+    return said;
+  });
+
+  /// [_lookUpSignature] for a page with no record: found, shown, and kept on the phone when accepted.
+  Future<void> _signatureHere() => _onPhone((l) async {
+    final none = context.tr('identity.signature.fetch.none');
+    final role = await _role(l);
+    final found = await l.findSignature(role, widget.name);
+    if (found == null) return none;
+    if (!mounted || !await _wantsSignature(found, widget.name)) return null;
+    await l.keepSignature(role, widget.name, found, serverId: _id);
+    return null;
+  });
+
+  Future<bool> _wantsSignature(Uint8List found, String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            context.tr('identity.signature.dialog.title', {'name': name}),
+          ),
+          content: Image.memory(found, fit: BoxFit.contain),
+          actions: [
+            TextButton(
+              style: dangerTextStyle(context),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(context.tr('app.person.discard')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(context.tr('identity.signature.save.tip')),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  /// What this phone kept about a name with no record to draw.
+  List<Widget> _keptRows(BuildContext context, KeptPerson k) {
+    final p = k.asDetail();
+    final rows = [
+      for (final (key, label, value, lived) in [
+        ('person-born', 'common.field.born.label', p.born, true),
+        ('person-died', 'common.field.died.label', p.died, true),
+        ('person-about', 'app.person.about', p.bio, false),
+      ])
+        if (value.isNotEmpty)
+          InlineText(
+            key: ValueKey(key),
+            label: context.tr(label),
+            value: value,
+            multiline: !lived,
+            stacked: !lived,
+            shown: lived ? (v) => livedYear(context, v) : null,
+            locked: true,
+            onSave: (_) async {},
+          ),
+    ];
+    return [
+      const PhoneNote(
+        KeptByPhone(),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+      ),
+      if (rows.isNotEmpty) ...[
+        DetailLabel(context.tr('app.person.about')),
+        DetailCard(child: _Parts.divided(context, rows)),
+      ],
+      if (p.links.isNotEmpty)
+        LinksSection(value: p.links, locked: true, onSave: (_) async {}),
+      if (p.signature.isNotEmpty) ...[
+        DetailLabel(context.tr('common.field.signature.label')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: StoredPicture(
+            name: p.signature,
+            height: 56,
+            fit: BoxFit.contain,
+            tint: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      ],
+    ];
   }
 
   Future<void> _choose({required bool signature}) async {
@@ -371,13 +503,12 @@ class _PersonScreenState extends State<PersonScreen> {
     final s = _service;
     if (s == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final keys = keysAction(context);
     final Uint8List? found;
     try {
       found = await s.lookUpSignature(_id);
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      _say(messenger, e, keys);
       return;
     }
     if (!mounted) return;
@@ -389,32 +520,12 @@ class _PersonScreenState extends State<PersonScreen> {
         );
       return;
     }
-    final keep = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('identity.signature.dialog.title', {
-            'name': _p?.name ?? widget.name,
-          }),
-        ),
-        content: Image.memory(found!, fit: BoxFit.contain),
-        actions: [
-          TextButton(
-            style: dangerTextStyle(context),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.person.discard')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('identity.signature.save.tip')),
-          ),
-        ],
-      ),
-    );
-    if (keep != true || !mounted) return;
+    if (!await _wantsSignature(found, _p?.name ?? widget.name) || !mounted) {
+      return;
+    }
+    final bytes = found;
     await _run(
-      (s) =>
-          s.uploadSignature(_id, found!, 'signature.png', source: 'wikidata'),
+      (s) => s.uploadSignature(_id, bytes, 'signature.png', source: 'wikidata'),
     );
   }
 
@@ -627,6 +738,10 @@ class _PersonScreenState extends State<PersonScreen> {
       setState(() => _id = id);
       await _load();
     } on ServerException catch (e) {
+      // no server to file them on: looked up here, and filed when it answers
+      if (_lookups != null && mounted && phoneShouldTry(e)) {
+        return _lookUpHere();
+      }
       messenger
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(e.message)));
@@ -639,7 +754,17 @@ class _PersonScreenState extends State<PersonScreen> {
     final scheme = theme.colorScheme;
     final p = _p;
     final name = p?.name.isNotEmpty == true ? p!.name : widget.name;
-    final image = p?.image ?? _dir?.anyPerson(widget.name)?.image ?? '';
+    // with no record, what this phone looked up itself
+    final kept = p == null ? _lookups?.kept(widget.name) : null;
+    final seen = _dir?.anyPerson(widget.name)?.image ?? '';
+    final image = p?.image ?? (seen.isNotEmpty ? seen : kept?.portrait ?? '');
+    // offered where there is no server to ask, or it did not answer
+    final error = _error;
+    final onPhone =
+        p == null &&
+        _lookups != null &&
+        (!(_service?.available ?? false) ||
+            (error != null && phoneShouldTry(error)));
     final canEdit = p != null && (_service?.available ?? false);
     final credits = [...?p?.credits]
       ..sort((a, b) {
@@ -714,6 +839,24 @@ class _PersonScreenState extends State<PersonScreen> {
             onPressed: _remove,
           ),
       ],
+      if (onPhone) ...[
+        ToolPill(
+          label: context.tr('app.person.look_up_portrait_and_details'),
+          onPressed: _lookUpHere,
+        ),
+        ToolPill(
+          label: context.tr('app.person.look_up_a_signature'),
+          onPressed: _signatureHere,
+        ),
+      ],
+      if (kept != null)
+        ToolPill(
+          label: context.tr('app.lookup.discard_kept'),
+          onPressed: () => _onPhone((l) async {
+            await l.forget(widget.name);
+            return null;
+          }),
+        ),
     ];
     // no record: the server has none, or there is no server to ask
     final noRecord = p == null && (_id == 0 || _error?.status == 404);
@@ -750,11 +893,12 @@ class _PersonScreenState extends State<PersonScreen> {
                 lines: [
                   if (p != null && p.kinds.isNotEmpty)
                     p.kinds.map((k) => roleName(context, k)).join(' · '),
+                  if (kept != null) roleName(context, kept.kind),
                   if (lived.isNotEmpty) lived,
                 ],
               ),
               // what is missing is said before what can still be done about it
-              if (p == null)
+              if (p == null && kept == null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: _missing(
@@ -835,7 +979,13 @@ class _PersonScreenState extends State<PersonScreen> {
                     ),
                   ),
                 ),
+              if (kept != null) ..._keptRows(context, kept),
               if (p != null) ...[
+                // the server's record, with what this phone added to it
+                PhoneNote(
+                  _service,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                ),
                 DetailLabel(
                   context.tr('app.person.about'),
                   trailing: _Parts.reaches(context),

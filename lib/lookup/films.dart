@@ -1,8 +1,9 @@
-/// TMDB and TheTVDB, asked as internal/metadata/tmdb.go and tvdb.go ask them. Casts are not read here.
+/// TMDB and TheTVDB, asked as internal/metadata/tmdb.go and tvdb.go ask them.
 library;
 
 import 'dart:convert';
 
+import 'casts.dart';
 import 'lookup_http.dart';
 import 'text.dart';
 
@@ -35,7 +36,7 @@ class FilmHit {
   final int tmdbId;
 }
 
-/// One supplier's full record of a work (the server's MovieDetails, cast aside).
+/// One supplier's full record of a work (the server's MovieDetails).
 class FilmRecord {
   FilmRecord({
     required this.source,
@@ -54,6 +55,7 @@ class FilmRecord {
     this.tvdbId = 0,
     this.igdbId = 0,
     this.slug = '',
+    this.cast = const [],
   });
 
   final String source, sourceId, mediaType;
@@ -73,6 +75,9 @@ class FilmRecord {
 
   /// IGDB's short name for a game.
   String slug;
+
+  /// Who is in it, as the source lists them; empty where it lists nobody.
+  List<FoundCast> cast;
 
   FilmHit hit() => FilmHit(
     source: source,
@@ -188,6 +193,7 @@ class Tmdb {
       director: director,
       poster: path.isEmpty ? '' : '$_full$path',
       thumb: path.isEmpty ? '' : '$_thumb$path',
+      cast: tmdbCast(r, show: show),
     );
   }
 }
@@ -293,6 +299,7 @@ class Tvdb {
       thumb: _str(r['image']),
       genres: _names(r['genres']),
       director: director,
+      cast: tvdbCast(r['characters']),
     );
   }
 }

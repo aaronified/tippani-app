@@ -10,6 +10,7 @@ import '../library/models.dart';
 import '../metadata/metadata_service.dart';
 import '../sync/fingerprint.dart';
 import 'books.dart';
+import 'casts.dart';
 import 'films.dart';
 import 'isbn.dart';
 import 'lookup_http.dart';
@@ -56,6 +57,9 @@ Map<String, Object?> storedFields(Work w) {
     'series': series,
     'series_index': at,
     if (isScreenKind(w.kind)) ...{
+      'cast': [
+        for (final c in d.cast) {'character': c.character, 'actor': c.actor},
+      ],
       'director': w.creator,
       'release_year': w.year ?? 0,
       'poster': w.cover,
@@ -78,11 +82,35 @@ Map<String, Object?> storedFields(Work w) {
 const lowResCoverWidth = 500;
 
 class PhoneChecks {
-  PhoneChecks(this.lookups, this.store, this.covers);
+  PhoneChecks(this.lookups, this.store, this.covers, {this.faces});
 
   final PhoneLookups lookups;
   final LibraryStore store;
   final LocalCovers? covers;
+
+  /// Told the character pictures a cast brought, so a chip and a character's page draw them.
+  final void Function(Map<String, String> faces)? faces;
+
+  /// Adds [found] to the cast this phone holds for work [workId], with its pictures. How many credits are new.
+  Future<int> keepCast(int workId, List<FoundCast> found) async {
+    final before = await store.work(workId);
+    if (before == null || found.isEmpty) return 0;
+    var rows = addCast(before.details.cast, found);
+    final added = rows.length - before.details.cast.length;
+    final c = covers;
+    if (c != null) {
+      rows = await fetchCastPictures(lookups.web, rows, c.keepLocal);
+    }
+    // read again: pictures take a while, and the work may have changed meanwhile
+    final work = await store.work(workId);
+    if (work == null) return 0;
+    await store.setWorkDetails(work.id, work.details.copyWith(cast: rows));
+    faces?.call({
+      for (final r in rows)
+        if (r.characterImage.isNotEmpty) r.character: r.characterImage,
+    });
+    return added;
+  }
 
   Future<bool> _wantsPicture(String stored) async =>
       stored.isEmpty ||
@@ -336,6 +364,22 @@ class PhoneChecks {
       if (!sameGenreSet(w.details.genres, fresh)) add1('genres', fresh);
     }
     text('series', first.series);
+    var cast = [
+      for (final f in fetched)
+        if (f.cast.isNotEmpty) f.cast,
+    ].firstOrNull;
+    if (cast == null && game) {
+      // a wiki's character list is often the only one a game has
+      final wiki = fetched.where((f) => f.source == 'fandom').firstOrNull;
+      if (wiki != null) {
+        final listed = await fandomCharacters(lookups.web, wiki.sourceId);
+        if (listed.isNotEmpty) cast = listed;
+      }
+    }
+    if (cast != null &&
+        addCast(w.details.cast, cast).length > w.details.cast.length) {
+      add1('cast', [for (final c in cast) c.toJson()]);
+    }
     final picture = await _wantsPicture(w.cover);
     if (first.poster.isNotEmpty && picture) add1('poster', first.poster);
     for (final (field, fresh) in [
@@ -421,7 +465,9 @@ class PhoneChecks {
 
     final set = {
       for (final e in item.set.entries)
-        if (!item.expect.containsKey(e.key) ||
+        // a cast is only added to, so it needs no agreement about what was there
+        if (e.key == 'cast' ||
+            !item.expect.containsKey(e.key) ||
             same(item.expect[e.key], now[e.key]))
           e.key: e.value,
     };
@@ -475,6 +521,10 @@ class PhoneChecks {
         fetchedAt: DateTime.now(),
       ),
     );
+    final cast = set['cast'];
+    if (cast is List) {
+      await keepCast(work.id, [for (final c in cast) FoundCast.fromJson(c)]);
+    }
     final picture = set[screen ? 'poster' : 'cover'];
     if (picture is String && picture.isNotEmpty) {
       if (!await keepCover(work.id, picture)) {
