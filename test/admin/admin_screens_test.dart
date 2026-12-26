@@ -474,7 +474,7 @@ void main() {
       expect(find.text('Saved'), findsWidgets);
 
       await tester.scrollUntilVisible(
-        find.text('Read Google Books pages'),
+        find.text('Google image results'),
         200,
         scrollable: find.byType(Scrollable).first,
       );

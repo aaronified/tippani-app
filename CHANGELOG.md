@@ -10,6 +10,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Fixed
 
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
+- The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.
 
 ## [0.28.0] - 2026-12-26
 
