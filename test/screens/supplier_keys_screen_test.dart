@@ -114,7 +114,7 @@ void main() {
   testWidgets('an admin sees the server\'s keys, and the ones built in', (
     t,
   ) async {
-    final server = FakeServer(admin: true);
+    final server = FakeServer(admin: true)..features.add('metadata-key-values');
     server.extra = (req, path) async => path == '/admin/metadata-keys/values'
         ? server.json({
             'tmdb_key': 'servers-key',

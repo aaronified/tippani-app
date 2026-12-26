@@ -45,6 +45,8 @@ abstract class SupplierKeyValues {
   Future<void> get ready;
 
   /// The value in effect for [field] (a [SupplierField]): the saved one, else the server's default; '' for neither.
+  /// A field that is no use alone is '' too: TheTVDB's PIN without a saved TheTVDB key (the built-in key takes none),
+  /// and either half of IGDB's id and secret without the other.
   String value(String field);
 
   /// Whether Google's image results may be read.
@@ -105,6 +107,9 @@ class SupplierKeys extends ChangeNotifier implements SupplierKeyValues {
   /// The route the admin's keys are written through, and the one that reads their values back.
   static const route = '/admin/metadata-keys';
   static const valuesRoute = '$route/values';
+
+  /// What a server that has [valuesRoute] names among its features.
+  static const valuesFeature = 'metadata-key-values';
 
   final AppController _controller;
   final KeyVault _vault;
@@ -232,6 +237,19 @@ class SupplierKeys extends ChangeNotifier implements SupplierKeyValues {
 
   @override
   String value(String field) {
+    switch (field) {
+      // a PIN belongs to the saved key it came with, never to the built-in one
+      case SupplierField.tvdbPin when saved(SupplierField.tvdbKey).isEmpty:
+        return '';
+      case SupplierField.igdbClientId || SupplierField.igdbSecret
+          when _savedOrDefault(SupplierField.igdbClientId).isEmpty ||
+              _savedOrDefault(SupplierField.igdbSecret).isEmpty:
+        return '';
+    }
+    return _savedOrDefault(field);
+  }
+
+  String _savedOrDefault(String field) {
     final v = saved(field);
     if (v.isNotEmpty || !_serverKeys) return v;
     return _defaults[field] ?? '';
@@ -398,6 +416,7 @@ class SupplierKeys extends ChangeNotifier implements SupplierKeyValues {
         await _save();
         _changed();
       }
+      if (!await _serverHasValues() || stale()) return;
       final answer = await _controller.withClient(
         (c) => c.getJsonLive(valuesRoute),
       );
@@ -410,7 +429,7 @@ class SupplierKeys extends ChangeNotifier implements SupplierKeyValues {
         final mine = _own[f] ?? '';
         if (mine.isEmpty || _offeredTo[f] == owner) continue;
         _offeredTo[f] = owner;
-        if ((_server[f] ?? '').isEmpty && !_pending.containsKey(f)) {
+        if (_theirs(f).isEmpty && _fitsTheirs(f)) {
           _pending[f] = mine;
           _again = true;
         }
@@ -427,6 +446,37 @@ class SupplierKeys extends ChangeNotifier implements SupplierKeyValues {
     } on Object {
       _log?.warn('keeping the supplier keys in step failed');
     }
+  }
+
+  /// Whether the server says it can give its keys' values. It is asked what it is if nothing has asked yet.
+  Future<bool> _serverHasValues() async {
+    var server = _controller.check?.capabilities;
+    final url = _controller.serverUrl;
+    if (server == null && url != null) {
+      server = (await _controller.probe(url)).capabilities;
+    }
+    return server != null && server.has(valuesFeature);
+  }
+
+  /// What the server has, or is about to be sent, for [field].
+  String _theirs(String field) => _pending[field] ?? _server[field] ?? '';
+
+  /// Whether what was typed for [field] belongs with the server's other half of the same credential.
+  bool _fitsTheirs(String field) {
+    bool same(String other) => _theirs(other) == (_own[other] ?? '');
+    return switch (field) {
+      // only beside the key it was typed with
+      SupplierField.tvdbPin =>
+        (_own[SupplierField.tvdbKey] ?? '').isNotEmpty &&
+            same(SupplierField.tvdbKey),
+      SupplierField.igdbClientId =>
+        _theirs(SupplierField.igdbSecret).isEmpty ||
+            same(SupplierField.igdbSecret),
+      SupplierField.igdbSecret =>
+        _theirs(SupplierField.igdbClientId).isEmpty ||
+            same(SupplierField.igdbClientId),
+      _ => true,
+    };
   }
 
   void _read(Map<Object?, Object?> answer) {

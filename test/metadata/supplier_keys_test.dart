@@ -21,7 +21,8 @@ import '../support/fake_server.dart';
 
 /// The server's side of the contract: what is saved, what it falls back on, and what it was written.
 class Sources {
-  Sources(FakeServer server, {this.hasValuesRoute = true}) {
+  Sources(FakeServer server, {this.hasValuesRoute = true, bool names = true}) {
+    if (names) server.features.add('metadata-key-values');
     server.extra = (req, path) async {
       if (path == '/admin/metadata-keys/values') {
         if (!hasValuesRoute) return server.json({'error': 'not found'}, 404);
@@ -304,6 +305,7 @@ void main() {
   test('with no server, keys are kept on the phone', () async {
     final p = await phone(FakeServer(), withServer: false);
     await p.keys.set('igdb_client_id', 'id-1');
+    await p.keys.set('igdb_secret', 'secret-1');
     await p.keys.set('google_scrape', 'true');
     await p.sync();
     final again = Phone(p.server, p.store, p.vault);
@@ -328,6 +330,81 @@ void main() {
       expect(p.log.text(), isNot(contains('supplier')));
     },
   );
+
+  test(
+    'a server that does not name the feature is not asked for the values',
+    () async {
+      final server = FakeServer(admin: true);
+      final s = Sources(server, names: false);
+      final p = await phone(server);
+      await p.pair();
+      await p.keys.set('tmdb_key', 'typed');
+      await p.sync();
+      expect(s.reads, 0);
+      expect(s.writes, [
+        {'tmdb_key': 'typed'},
+      ]);
+      expect(p.keys.value('tmdb_key'), 'typed');
+    },
+  );
+
+  test('a PIN is never used with the built-in TheTVDB key', () async {
+    final (p, s) = await admin();
+    s.saved['tvdb_pin'] = 'their-pin';
+    s.defaults['tvdb_key'] = 'built-in';
+    await p.sync();
+    expect(p.keys.value('tvdb_key'), 'built-in');
+    expect(p.keys.value('tvdb_pin'), '');
+    s.saved['tvdb_key'] = 'their-own';
+    await p.sync();
+    expect(p.keys.value('tvdb_pin'), 'their-pin');
+  });
+
+  test('IGDB is in effect only with both its id and its secret', () async {
+    final p = await phone(FakeServer(), withServer: false);
+    await p.keys.set('igdb_client_id', 'id-1');
+    expect(p.keys.value('igdb_client_id'), '');
+    await p.keys.set('igdb_secret', 'secret-1');
+    expect(p.keys.value('igdb_client_id'), 'id-1');
+    expect(p.keys.value('igdb_secret'), 'secret-1');
+    await p.keys.set('igdb_client_id', '');
+    expect(p.keys.value('igdb_secret'), '');
+  });
+
+  test('half a credential typed before pairing is not put beside the server\'s '
+      'other half', () async {
+    final server = FakeServer(admin: true);
+    final s = Sources(server);
+    s.saved.addAll({'tvdb_key': 'their-key', 'igdb_client_id': 'their-id'});
+    final p = await phone(server);
+    await p.keys.set('tvdb_key', 'my-key');
+    await p.keys.set('tvdb_pin', 'my-pin');
+    await p.keys.set('igdb_client_id', 'my-id');
+    await p.keys.set('igdb_secret', 'my-secret');
+    await p.pair();
+    await p.sync();
+    expect(s.writes, isEmpty);
+  });
+
+  test('a whole credential typed before pairing goes up to a server that has '
+      'neither half, or the same one', () async {
+    final server = FakeServer(admin: true);
+    final s = Sources(server);
+    s.saved['igdb_client_id'] = 'my-id';
+    final p = await phone(server);
+    await p.keys.set('tvdb_key', 'my-key');
+    await p.keys.set('tvdb_pin', 'my-pin');
+    await p.keys.set('igdb_client_id', 'my-id');
+    await p.keys.set('igdb_secret', 'my-secret');
+    await p.pair();
+    await p.sync();
+    expect(s.saved, {
+      'tvdb_key': 'my-key',
+      'tvdb_pin': 'my-pin',
+      'igdb_client_id': 'my-id',
+      'igdb_secret': 'my-secret',
+    });
+  });
 
   test('a key the reader never saw is not cleared on a server that was never '
       'read', () async {

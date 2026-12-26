@@ -14,10 +14,11 @@ creds. And allow the users to enter the creds on phone as well and then sync wit
 2. **Everyone may type keys.** Without a paired admin account they stay on the phone, and the page says so. A phone that is not an admin's never
    asks the server for keys or writes them.
 3. **For a paired admin they are the server's.** Each sync sends what was changed on the phone, only those fields, then reads the saved values and
-   the defaults from `GET /admin/metadata-keys/values`. A change made with no server waits. Otherwise the server's value wins. A server without that
-   route is not an error.
-4. **What was typed before pairing goes up only into fields the server has empty**, once for each account, after the server has been read. The
-   Google images switch is not sent this way: it is not a key, and the server's setting stands.
+   the defaults from `GET /admin/metadata-keys/values`, which only a server naming `metadata-key-values` among its features is asked for. A change
+   made with no server waits. Otherwise the server's value wins. A server without that route is not an error.
+4. **What was typed before pairing goes up only into fields the server has empty**, once for each account, after the server has been read. A
+   TheTVDB PIN goes only beside the key it was typed with, and half of IGDB's id and secret only where the server's other half is empty or the
+   same. The Google images switch is not sent this way: it is not a key, and the server's setting stands.
 5. **A default is never written to the server.** It is kept apart from the saved value and is in effect only while nothing is saved.
 6. **What came from the server leaves with the account:** signing out, forgetting the server, the server unpairing the phone, pairing as someone
    else, or losing admin rights removes the server's values, defaults and unsent changes. What the reader typed while not a paired admin stays.
@@ -25,7 +26,8 @@ creds. And allow the users to enter the creds on phone as well and then sync wit
    values route is never kept in the offline copy; they are not in the app's backup, its sync, or its log; a saved secret reads Saved and can be
    replaced or cleared, not read. A change the server refuses is listed on Home without the server's words, which could quote the key.
 8. **Lookup code reads one interface**, `SupplierKeyValues` (`lib/metadata/supplier_keys.dart`): the value in effect for a field, the saved one,
-   else the default.
+   else the default. A TheTVDB PIN is in effect only with a saved TheTVDB key, never with the built-in one, and IGDB's id and secret only when
+   both are there.
 
 ## Why not
 
