@@ -20,6 +20,7 @@ import 'listen_format.dart';
 import '../../widgets/app_field.dart';
 import '../../widgets/problem_note.dart';
 import '../library_widgets.dart';
+import '../../detail/inline_edit.dart' show EditKeys;
 
 /// A short stretch of time as people read it: in seconds below two minutes, as [spanWords] writes them, and a clock
 /// reading from there, because a portion is tuned to the second and "3 min" would hide that.
@@ -1179,8 +1180,8 @@ class _SentenceTile extends StatelessWidget {
   }
 }
 
-/// A sentence being corrected where it stands: the field, a cross to discard and a tick to keep.
-class _EditBox extends StatelessWidget {
+/// A sentence being corrected where it stands: the field, then the tick and the cross that end every edit.
+class _EditBox extends StatefulWidget {
   const _EditBox({
     required this.controller,
     required this.onSave,
@@ -1191,6 +1192,14 @@ class _EditBox extends StatelessWidget {
   final VoidCallback onSave, onCancel;
 
   @override
+  State<_EditBox> createState() => _EditBoxState();
+}
+
+class _EditBoxState extends State<_EditBox> {
+  // the words as they stood when the pencil was pressed: the tick lights when they differ
+  late final _was = widget.controller.text;
+
+  @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
@@ -1199,23 +1208,24 @@ class _EditBox extends StatelessWidget {
         Expanded(
           child: AppTextField(
             controlKey: const Key('edit-words'),
-            controller: controller,
+            controller: widget.controller,
             autofocus: true,
             minLines: 1,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
           ),
         ),
-        IconButton(
-          tooltip: context.tr('common.action.cancel.label'),
-          icon: Icon(Ti.x, color: Theme.of(context).colorScheme.error),
-          onPressed: onCancel,
-        ),
-        IconButton(
-          key: const Key('save-words'),
-          tooltip: context.tr('common.action.save.label'),
-          icon: const Icon(Ti.check),
-          onPressed: onSave,
+        ValueListenableBuilder(
+          valueListenable: widget.controller,
+          builder: (context, value, _) => EditKeys(
+            label: '',
+            saveTip: context.tr('common.action.save.label'),
+            discardTip: context.tr('common.action.cancel.label'),
+            tickKey: const Key('save-words'),
+            armed: value.text.trim() != _was.trim(),
+            onSave: widget.onSave,
+            onDiscard: widget.onCancel,
+          ),
         ),
       ],
     ),

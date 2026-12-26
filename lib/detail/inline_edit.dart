@@ -80,10 +80,18 @@ class EditKeys extends StatelessWidget {
     required this.armed,
     required this.onSave,
     required this.onDiscard,
+    this.saveTip,
+    this.discardTip,
+    this.tickKey = const ValueKey('edit-tick'),
+    this.crossKey = const ValueKey('edit-cross'),
   });
 
   /// What is being edited, for the buttons' names ("Save translation").
   final String label;
+
+  /// The buttons' names where "Save" and "Discard" with [label] would not be said.
+  final String? saveTip, discardTip;
+  final Key tickKey, crossKey;
   final bool armed;
   final VoidCallback onSave;
   final VoidCallback onDiscard;
@@ -101,8 +109,8 @@ class EditKeys extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton.outlined(
-            key: const ValueKey('edit-tick'),
-            tooltip: context.tr('app.detail.save_x', {'x': label}),
+            key: tickKey,
+            tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -115,8 +123,9 @@ class EditKeys extends StatelessWidget {
             onPressed: onSave,
           ),
           IconButton(
-            key: const ValueKey('edit-cross'),
-            tooltip: context.tr('app.detail.discard_x', {'x': label}),
+            key: crossKey,
+            tooltip:
+                discardTip ?? context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
