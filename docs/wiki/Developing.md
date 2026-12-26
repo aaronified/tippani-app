@@ -306,6 +306,8 @@ Nothing a reader sees is written in the code. Every string is a **token**, and t
   the screen is open. Where there is no `BuildContext` (a service wording an error), `tx('token')`. A phrase that depends on a number is
   `trn('base', n)` (the tokens `base.one` and `base.other`, with `{n}`); "5 quotes" is `countWords('quote', 5)`; a list is `andList([...])`.
   `tx` and `tr` never go in a `const`; an enum or a const table holds the token as a plain string and the widget that shows it wraps it in `context.tr`.
+- Flutter's own words (the selection menu, tooltips, the date picker) come from `flutter_localizations`, in the app's language with Western
+  figures (`lib/l10n/flutter_words.dart`, [ADR-0154](ADR-0154-Flutters-Own-Words-Follow-The-Apps-Language-And-Their-Figures-Stay-Western.md)).
 - English is compiled in (`lib/l10n/english.g.dart`, written by `dart run tool/gen_l10n.dart` from the two English files; a test fails when it is
   stale), so it is there with nothing to load. Bengali loads from the bundled files. The server's own `/locales` files override per token, and a
   token with no Bengali shows its English, never blank.

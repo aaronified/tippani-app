@@ -184,3 +184,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0151](ADR-0151-The-Catalogues-Titles-Are-Whole-At-Any-Text-Size-And-A-Clip-Is-Said-To-Be-In-Pending-Import-Only-Where-It-Was-Sent-There.md): The Catalogue's titles are whole at any text size, and a clip is said to be in Pending import only where it was sent there
 - [ADR-0152](ADR-0152-The-Native-Side-Is-Handed-The-Month-Names-And-The-Portions-Listen-Gives-A-Lines-End-Its-Room.md): The native side is handed the month names, and the portion's Listen gives a line's end its room
 - [ADR-0153](ADR-0153-The-Servers-Own-Sentences-Are-Said-In-The-Readers-Language-By-Matching-Their-Words.md): The server's own sentences are said in the reader's language by matching their words
+- [ADR-0154](ADR-0154-Flutters-Own-Words-Follow-The-Apps-Language-And-Their-Figures-Stay-Western.md): Flutter's own words follow the app's language, and their figures stay Western

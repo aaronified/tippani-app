@@ -19,6 +19,7 @@ import 'app_controller.dart';
 import 'translate/translate_service.dart';
 import 'listen/listen_scope.dart';
 import 'l10n/l10n.dart';
+import 'l10n/flutter_words.dart';
 import 'harness/harness.dart';
 import 'library/cover_cache.dart';
 import 'tools/quote_context.dart';
@@ -101,6 +102,7 @@ class _TippaniAppState extends State<TippaniApp> {
         listenable: Listenable.merge([
           harness.themeChoice,
           if (harness.prefs != null) harness.prefs!,
+          if (harness.l10n != null) harness.l10n!,
         ]),
         builder: (context, _) {
           final prefsNow = harness.prefs?.prefs;
@@ -114,8 +116,13 @@ class _TippaniAppState extends State<TippaniApp> {
             darkDynamic,
             look,
           );
+          // Flutter's own words follow the app's language (ADR-0154)
+          final words = flutterLocale(harness.l10n?.code);
           return MaterialApp(
             title: 'Tippani',
+            locale: words,
+            supportedLocales: [words],
+            localizationsDelegates: flutterWords,
             theme: light,
             darkTheme: dark,
             builder: (context, child) => OfflineScope(

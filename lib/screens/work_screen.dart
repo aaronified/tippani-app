@@ -973,7 +973,7 @@ class _WorkScreenState extends State<WorkScreen> {
       case QuoteGroup.speaker:
         return key.isEmpty ? context.tr('app.board.nobody_named') : key;
       case QuoteGroup.month:
-        // not MaterialLocalizations: the app loads none but the English one
+        // not MaterialLocalizations: the app writes its dates in its own words (ADR-0154)
         return humanPartialDate(key);
     }
   }
