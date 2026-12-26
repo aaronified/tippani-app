@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-26
+
 ### Added
 
 - Looking things up works with no server: adding a book, film, show or game, fetching a work's details and finding a cover ask the suppliers from the phone, when no server is paired or the paired one cannot be reached. The screen says the phone did the looking.
