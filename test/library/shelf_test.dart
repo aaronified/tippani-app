@@ -344,15 +344,11 @@ void main() {
       'with no server the card reads and explains, and does not send',
       (tester) async {
         await open(tester, paired: false);
-        // nothing to press that could not work: the reason stands first, with the status under it
+        // nothing to press that could not work, and nothing said of a server the phone does not have
         expect(find.byType(ChoiceChip), findsNothing);
         expect(find.byType(Slider), findsNothing);
-        final why = find.textContaining('kept on your server');
-        expect(why, findsOneWidget);
-        expect(
-          tester.getBottomLeft(why).dy,
-          lessThan(tester.getTopLeft(find.textContaining('Status')).dy),
-        );
+        expect(find.textContaining('server'), findsNothing);
+        expect(find.textContaining('Status'), findsOneWidget);
         expect(shelf.puts, isEmpty);
       },
     );

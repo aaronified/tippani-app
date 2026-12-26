@@ -1351,7 +1351,7 @@ app.shelf.finished_once = Finished once.
 app.shelf.in_progress = in progress
 app.shelf.not_started = Not started
 app.shelf.round = {round}%
-app.shelf.the_shelf_is_kept_on_your = The shelf is kept on your server. Pair this phone and sync this work to change it.
+app.shelf.the_shelf_is_kept_on_your = The shelf is kept on your server once this work is synced, and can be changed then.
 
 # --- source_files ---
 app.source_files.a_show_episode = A show · {episode}

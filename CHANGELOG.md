@@ -11,6 +11,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
 - The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.
+- A work's shelf says nothing of a server you do not have: with none set up it asked you to pair. It now shows where you are with the work and your reads, and a work with neither has no Status button. A paired phone says a work not yet synced can be changed once it is.
 
 ## [0.28.0] - 2026-12-26
 

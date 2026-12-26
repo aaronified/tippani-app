@@ -1424,12 +1424,13 @@ class _WorkScreenState extends State<WorkScreen> {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ShelfButton(
-                      work: w,
-                      store: widget.store,
-                      onChanged: _load,
-                      pill: true,
-                    ),
+                    if (ShelfButton.offered(context, w))
+                      ShelfButton(
+                        work: w,
+                        store: widget.store,
+                        onChanged: _load,
+                        pill: true,
+                      ),
                     WorkFormats(work: w, quotes: _quotes.length),
                   ],
                 ),

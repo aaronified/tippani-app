@@ -1351,7 +1351,7 @@ app.shelf.finished_once = একবার শেষ করা হয়েছে
 app.shelf.in_progress = চলছে
 app.shelf.not_started = শুরু হয়নি
 app.shelf.round = {round}%
-app.shelf.the_shelf_is_kept_on_your = তাক আপনার সার্ভারে রাখা হয়। বদলাতে এই ফোনটা যুক্ত করুন এবং এই উৎসটা সিঙ্ক করুন।
+app.shelf.the_shelf_is_kept_on_your = এই উৎসটা সিঙ্ক হলে তাক আপনার সার্ভারে রাখা হয়, আর তখন বদলানো যায়।
 
 # --- source_files ---
 app.source_files.a_show_episode = একটা শো · {episode}

@@ -2536,7 +2536,7 @@ const Map<String, String> englishTokens = {
   'app.shelf.reads_hint': 'Tap a date to change it.',
   'app.shelf.round': '{round}%',
   'app.shelf.started': 'Started',
-  'app.shelf.the_shelf_is_kept_on_your': 'The shelf is kept on your server. Pair this phone and sync this work to change it.',
+  'app.shelf.the_shelf_is_kept_on_your': 'The shelf is kept on your server once this work is synced, and can be changed then.',
   'app.source_files.a_show_episode': 'A show · {episode}',
   'app.source_files.a_work_has_one_file_a': 'A work has one file. A book takes an ebook or a text file; a film or a show\'s episode takes subtitles.',
   'app.source_files.a_work_not_on_this_phone': 'A work not on this phone',

@@ -292,11 +292,9 @@ void main() {
     // 4 above the chip is still the chip's to press
     await tester.tapAt(tester.getRect(pill).topCenter - const Offset(0, 4));
     await tester.pumpAndSettle();
-    // this work has no server, so the sheet that opened says why in place of the choices
-    expect(
-      find.textContaining('The shelf is kept on your server'),
-      findsOneWidget,
-    );
+    // the sheet that opened shows where the reader is, and says nothing of a server this phone does not have
+    expect(find.text('Status · Paused'), findsOneWidget);
+    expect(find.textContaining('server'), findsNothing);
   });
 
   testWidgets('a status the app has no word for still reads as words', (
