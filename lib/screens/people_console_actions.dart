@@ -123,28 +123,13 @@ Future<bool> splitSpelling(
   required int id,
   required String alias,
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(
-        context.tr('app.people_console_actions.make_alias_its_own_record', {
-          'alias': alias,
-        }),
-      ),
-      content: Text(
-        context.tr('app.people_console_actions.it_stops_being_a_spelling_of'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.tr('app.people_console_actions.split_it_out')),
-        ),
-      ],
-    ),
+  final ok = await confirmDialog(
+    context,
+    title: context.tr('app.people_console_actions.make_alias_its_own_record', {
+      'alias': alias,
+    }),
+    body: context.tr('app.people_console_actions.it_stops_being_a_spelling_of'),
+    yes: context.tr('app.people_console_actions.split_it_out'),
   );
   if (ok != true || !context.mounted) return false;
   return consoleCall(
@@ -290,34 +275,18 @@ Future<bool> removeRecord(
   required int id,
   required String name,
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.tr('cast.remove.confirm.prose', {'name': name})),
-      content: Text(
-        character
-            ? context.tr(
-                'app.people_console_actions.the_character_is_removed_from_every',
-              )
-            : context.tr(
-                'app.people_console_actions.the_person_is_removed_and_credits',
-              ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
+  final ok = await confirmDialog(
+    context,
+    title: context.tr('cast.remove.confirm.prose', {'name': name}),
+    body: character
+        ? context.tr(
+            'app.people_console_actions.the_character_is_removed_from_every',
+          )
+        : context.tr(
+            'app.people_console_actions.the_person_is_removed_and_credits',
           ),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.tr('common.action.remove.label')),
-        ),
-      ],
-    ),
+    yes: context.tr('common.action.remove.label'),
+    danger: true,
   );
   if (ok != true || !context.mounted) return false;
   return consoleCall(

@@ -13,6 +13,7 @@ import '../theme/material_surface.dart';
 import '../screens/prefs_widgets.dart' show prefInset;
 import '../text/human_date.dart';
 import '../widgets/toggles.dart';
+import '../widgets/dialogs.dart';
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -82,23 +83,12 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Future<void> _clear() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.log.clear_the_log')),
-        content: Text(context.tr('app.log.this_empties_the_log_on_this')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.selection.shelf.clear.label')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.log.clear_the_log'),
+      body: context.tr('app.log.this_empties_the_log_on_this'),
+      yes: context.tr('common.selection.shelf.clear.label'),
+      danger: true,
     );
     if (yes != true) return;
     await widget.log.clear();

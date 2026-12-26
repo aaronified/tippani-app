@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
@@ -19,6 +17,8 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/text_prompt.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -371,6 +371,9 @@ class ColoursScreen extends StatelessWidget {
       leading: CircleAvatar(radius: 10, backgroundColor: quoteColour(token)),
       helper: context.tr('app.prefs.leave_it_empty_for_the_built'),
       maxLength: 15,
+      action: context.tr('common.action.save.label'),
+      caps: TextCapitalization.words,
+      needed: false,
     );
     if (text == null || !context.mounted) return;
     await savePrefs(context, {'catName$n': text});
@@ -713,25 +716,12 @@ class ReviewPrefsScreen extends StatelessWidget {
   }
 
   Future<void> _reset(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('app.prefs.put_these_settings_back')),
-        content: Text(
-          ctx.tr('app.prefs.language_text_size_colours_sections_and'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(ctx.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(ctx),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('app.prefs.put_them_back')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.prefs.put_these_settings_back'),
+      body: context.tr('app.prefs.language_text_size_colours_sections_and'),
+      yes: context.tr('app.prefs.put_them_back'),
+      danger: true,
     );
     if (yes != true || !context.mounted) return;
     final source = PrefsScope.sourceOf(context);

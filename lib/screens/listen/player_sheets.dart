@@ -16,6 +16,7 @@ import '../../widgets/message_bar.dart';
 import '../../widgets/app_field.dart';
 import '../../widgets/toggles.dart';
 import '../../widgets/app_chip.dart';
+import '../../widgets/dialogs.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -436,23 +437,12 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
   }
 
   Future<void> _delete(AbsBookmark m) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.remove_bookmark')),
-        content: Text(m.title),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.remove_bookmark'),
+      body: m.title,
+      yes: context.tr('app.listen.remove'),
+      danger: true,
     );
     if (yes != true) return;
     try {

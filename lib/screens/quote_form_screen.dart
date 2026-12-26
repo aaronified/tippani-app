@@ -35,6 +35,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -483,25 +484,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   }
 
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr(deleteQuoteQuestion(widget.quote!))),
-        content: Text(
-          context.tr('app.quote_form.it_is_removed_from_this_phone'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr(deleteQuoteQuestion(widget.quote!)),
+      body: context.tr('app.quote_form.it_is_removed_from_this_phone'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     await widget.store.deleteQuote(widget.quote!.id);

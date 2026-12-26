@@ -8,6 +8,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/text_prompt.dart';
 
 /// The accounts on the server: add one, make one an admin or step them down, remove one. The server refuses to
 /// remove yourself or another admin, and says why; its words are shown as they come.
@@ -56,7 +57,9 @@ class AdminUsersScreen extends StatelessWidget {
       context,
       title: context.tr('app.admin_users.new_user'),
       label: context.tr('common.field.username.label'),
-      yes: context.tr('common.date.picker.next.aria'),
+      action: context.tr('common.date.picker.next.aria'),
+      needed: false,
+      trim: false,
     );
     if (name == null || name.trim().isEmpty || !context.mounted) return;
     final pass = await askText(
@@ -66,7 +69,9 @@ class AdminUsersScreen extends StatelessWidget {
       }),
       label: context.tr('common.field.password.label'),
       secret: true,
-      yes: context.tr('common.action.add.label'),
+      action: context.tr('common.action.add.label'),
+      needed: false,
+      trim: false,
     );
     if (pass == null || pass.isEmpty || !context.mounted) return;
     if (await attempt(context, () => service.addUser(name.trim(), pass)) &&

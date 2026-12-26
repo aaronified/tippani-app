@@ -14,6 +14,7 @@ import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
 import 'prefs_widgets.dart';
 import '../widgets/row_card.dart';
+import '../widgets/dialogs.dart';
 
 export 'stats_screen.dart';
 
@@ -72,23 +73,12 @@ class _BinScreenState extends State<BinScreen> {
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: title,
+      body: body,
+      yes: action,
+      danger: true,
     );
     return yes == true;
   }

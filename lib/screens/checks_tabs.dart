@@ -14,6 +14,7 @@ import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -198,22 +199,11 @@ Future<bool> _confirm(
   String body,
   String action,
 ) async {
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(action),
-        ),
-      ],
-    ),
+  final yes = await confirmDialog(
+    context,
+    title: title,
+    body: body,
+    yes: action,
   );
   return yes == true;
 }

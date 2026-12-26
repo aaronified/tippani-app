@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/danger.dart';
-
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
@@ -9,6 +7,7 @@ import '../../listen/mirror/edition_store.dart';
 import '../../listen/abs/abs_problem.dart';
 import '../../widgets/toggles.dart';
 import '../../widgets/problem_note.dart';
+import '../../widgets/dialogs.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -83,23 +82,12 @@ class _MirrorSectionState extends State<MirrorSection> {
   }
 
   Future<void> _undo() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.mirror_undo')),
-        content: Text(context.tr('app.listen.mirror_undo_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.mirror_undo')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.mirror_undo'),
+      body: context.tr('app.listen.mirror_undo_body'),
+      yes: context.tr('app.listen.mirror_undo'),
+      danger: true,
     );
     if (yes != true) return;
     final left = await widget.kit.mirror!.undoLast();

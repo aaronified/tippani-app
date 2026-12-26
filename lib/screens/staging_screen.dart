@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../text/human_date.dart';
-import '../theme/danger.dart';
 
 import '../api/server_call.dart';
 import '../imports/import_service.dart';
@@ -26,6 +25,7 @@ import '../widgets/problem_note.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -190,23 +190,12 @@ class _StagingScreenState extends State<StagingScreen> {
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: title,
+      body: body,
+      yes: action,
+      danger: true,
     );
     return yes == true;
   }

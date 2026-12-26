@@ -2,43 +2,74 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'app_field.dart';
+import 'dialogs.dart';
 
-/// Asks for one line of text in a small dialog. Returns what was typed (trimmed), or null when it was cancelled;
-/// the action is not offered while the field is empty.
+/// Asks for one line of text in a small dialog. Returns what was typed, or null when it was cancelled.
+///
+/// The action is not offered while the field is empty; [needed] false makes an empty answer one too (it is what puts
+/// a built-in name back). Past [maxLength], counted as the server counts, by code point, the field says so and the
+/// action is off. What comes back is trimmed unless [trim] is false. [secret] hides what is typed.
 Future<String?> askText(
   BuildContext context, {
   required String title,
-  String? label,
   required String action,
+  String? label,
+  String initial = '',
+  String? hint,
+  String? helper,
+  int? maxLength,
+  Widget? leading,
   TextInputType? keyboard,
   TextCapitalization caps = TextCapitalization.none,
-  String initial = '',
+  bool secret = false,
+  bool needed = true,
+  bool trim = true,
 }) => showDialog<String>(
   context: context,
+  // the dialog owns its field, so it can close without the field being used after
   builder: (_) => _TextPrompt(
     title: title,
-    label: label,
     action: action,
+    label: label,
+    initial: initial,
+    hint: hint,
+    helper: helper,
+    maxLength: maxLength,
+    leading: leading,
     keyboard: keyboard,
     caps: caps,
-    initial: initial,
+    secret: secret,
+    needed: needed,
+    trim: trim,
   ),
 );
 
 class _TextPrompt extends StatefulWidget {
   const _TextPrompt({
     required this.title,
-    required this.label,
     required this.action,
+    required this.label,
+    required this.initial,
+    required this.hint,
+    required this.helper,
+    required this.maxLength,
+    required this.leading,
+    required this.keyboard,
     required this.caps,
-    this.keyboard,
-    this.initial = '',
+    required this.secret,
+    required this.needed,
+    required this.trim,
   });
 
   final String title, action, initial;
-  final String? label;
+  final String? label, hint, helper;
+  final int? maxLength;
+
+  /// Drawn before the title: what is being named (a colour's own swatch).
+  final Widget? leading;
   final TextInputType? keyboard;
   final TextCapitalization caps;
+  final bool secret, needed, trim;
 
   @override
   State<_TextPrompt> createState() => _TextPromptState();
@@ -53,33 +84,65 @@ class _TextPromptState extends State<_TextPrompt> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: AppTextField(
-        controller: _text,
-        autofocus: true,
-        keyboardType: widget.keyboard,
-        textCapitalization: widget.caps,
-        label: widget.label,
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (v) {
-          if (v.trim().isNotEmpty) Navigator.of(context).pop(v.trim());
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: _text.text.trim().isEmpty
-              ? null
-              : () => Navigator.of(context).pop(_text.text.trim()),
-          child: Text(widget.action),
-        ),
-      ],
-    );
+  String get _value => widget.trim ? _text.text.trim() : _text.text;
+  int get _length => _text.text.trim().runes.length;
+  bool get _tooLong => widget.maxLength != null && _length > widget.maxLength!;
+  bool get _ready =>
+      !_tooLong && (!widget.needed || _text.text.trim().isNotEmpty);
+
+  void _done() {
+    if (_ready) Navigator.of(context).pop(_value);
   }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: widget.leading == null
+        ? Text(widget.title)
+        : Row(
+            spacing: 12,
+            children: [
+              widget.leading!,
+              Expanded(child: Text(widget.title)),
+            ],
+          ),
+    content: widget.secret
+        ? PasswordField(
+            controller: _text,
+            autofocus: true,
+            label: widget.label ?? '',
+            onSubmitted: (_) => _done(),
+          )
+        : AppTextField(
+            controller: _text,
+            autofocus: true,
+            keyboardType: widget.keyboard,
+            textCapitalization: widget.caps,
+            label: widget.label,
+            hint: widget.hint,
+            helper: widget.helper,
+            helperMaxLines: widget.helper == null ? null : 3,
+            // past the limit the field says it in words, and the count gives its room to them
+            counter: widget.maxLength == null || _tooLong
+                ? null
+                : '$_length/${widget.maxLength}',
+            error: _tooLong
+                ? context.tr('app.prefs.at_most_n_letters', {
+                    'n': widget.maxLength,
+                  })
+                : null,
+            errorMaxLines: _tooLong ? 3 : null,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _done(),
+          ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.tr('common.action.cancel.label')),
+      ),
+      FilledButton(
+        onPressed: _ready ? _done : null,
+        child: Text(widget.action),
+      ),
+    ],
+  );
 }

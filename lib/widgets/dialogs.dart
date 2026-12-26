@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../theme/danger.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'app_field.dart';
@@ -81,3 +82,34 @@ class _PasswordFieldState extends State<PasswordField> {
 
 /// Flutter's own limits for a dialog, for one that lays out its own width.
 const BoxConstraints ownWidthDialog = BoxConstraints(minWidth: 280);
+
+/// Asks a yes or no question; true when the reader pressed [yes]. [danger] is for what deletes or discards, and
+/// [no] names the way out where "Cancel" would not say what is kept.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String body,
+  String? yes,
+  String? no,
+  bool danger = false,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(no ?? context.tr('common.action.cancel.label')),
+        ),
+        FilledButton(
+          style: danger ? dangerFilledStyle(context) : null,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(yes ?? context.tr('vocab.yes.label')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}

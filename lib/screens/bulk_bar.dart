@@ -23,6 +23,7 @@ import '../theme/material_surface.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -380,25 +381,13 @@ class QuoteBulkActions {
 
   Future<void> _delete(BuildContext context) async {
     final n = quotes.length;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.bulk_bar.delete_n_quotes', {'n': n})),
-        content: Text(
-          context.tr('app.bulk_bar.they_are_removed_from_this_phone'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.bulk_bar.keep_them')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.delete_n_quotes', {'n': n}),
+      body: context.tr('app.bulk_bar.they_are_removed_from_this_phone'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.bulk_bar.keep_them'),
+      danger: true,
     );
     if (sure != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -660,24 +649,13 @@ class WorkBulkActions {
       for (final w in works)
         if (w.id != target.id) w,
     ];
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('app.bulk_bar.merge_into_title', {'title': target.title}),
-        ),
-        content: Text(context.tr('app.bulk_bar.the_quotes_of_the_others_move')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('staging.move.merge.button.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.merge_into_title', {
+        'title': target.title,
+      }),
+      body: context.tr('app.bulk_bar.the_quotes_of_the_others_move'),
+      yes: context.tr('staging.move.merge.button.label'),
     );
     if (sure != true || !context.mounted) return;
     final r = await _ops.mergeWorks(target, others);
@@ -695,27 +673,15 @@ class WorkBulkActions {
       quotes += each[w.id] ?? 0;
     }
     if (!context.mounted) return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.bulk_bar.delete_n_works', {'n': n})),
-        content: Text(
-          context.tr('app.bulk_bar.their_q_quotes_are_deleted_with', {
-            'q': quotes,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.bulk_bar.keep_them')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.delete_n_works', {'n': n}),
+      body: context.tr('app.bulk_bar.their_q_quotes_are_deleted_with', {
+        'q': quotes,
+      }),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.bulk_bar.keep_them'),
+      danger: true,
     );
     if (sure != true || !context.mounted) return;
     for (final w in works) {

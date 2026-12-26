@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../api/server_call.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -16,6 +14,7 @@ import '../theme/material_surface.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import '../widgets/app_field.dart';
+import '../widgets/dialogs.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -202,27 +201,14 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
   }
 
   Future<void> _remove(AttachedSource s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.source_files.remove_this_file')),
-        content: Text(
-          context.tr('app.source_files.the_file_is_taken_off_x', {
-            'x': _title(s.subject, s.workId, s.episode),
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.remove.label')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.source_files.remove_this_file'),
+      body: context.tr('app.source_files.the_file_is_taken_off_x', {
+        'x': _title(s.subject, s.workId, s.episode),
+      }),
+      yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await _try(context, () => widget.service.remove(s.id))) await _read();
@@ -236,32 +222,19 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
       return;
     }
     if (!mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.source_files.free_the_space_of_this_file')),
-        content: Text(
-          context.tr('app.source_files.the_file_x_is_deleted_from', {
-            'x': bytesLabel(p.bytes),
-            'x2': bytesLabel(p.keptBytes),
-            'keeps': trn('app.source_files.keeps', p.withContext),
-            'none': p.withoutContext > 0
-                ? ' ${trn('app.source_files.none_to_keep', p.withoutContext)}'
-                : '',
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.source_files.free_the_space')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.source_files.free_the_space_of_this_file'),
+      body: context.tr('app.source_files.the_file_x_is_deleted_from', {
+        'x': bytesLabel(p.bytes),
+        'x2': bytesLabel(p.keptBytes),
+        'keeps': trn('app.source_files.keeps', p.withContext),
+        'none': p.withoutContext > 0
+            ? ' ${trn('app.source_files.none_to_keep', p.withoutContext)}'
+            : '',
+      }),
+      yes: context.tr('app.source_files.free_the_space'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await _try(context, () => widget.service.prune(s.id))) await _read();

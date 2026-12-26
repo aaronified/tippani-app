@@ -10,6 +10,7 @@ import '../theme/material_surface.dart';
 import '../widgets/message_bar.dart';
 import 'admin_widgets.dart';
 import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
 /// A text field's words, by the labels the server's Metadata sources page uses.
 const _labels = {
@@ -73,7 +74,9 @@ class _SupplierKeysScreenState extends State<SupplierKeysScreen> {
       label: context.tr('app.admin_sources.value'),
       secret: secret,
       initial: secret ? '' : _keys.saved(field),
-      yes: context.tr('common.action.save.label'),
+      action: context.tr('common.action.save.label'),
+      needed: false,
+      trim: false,
     );
     // nothing typed changes nothing: clearing is its own button
     if (v == null || v.trim().isEmpty || !mounted) return;

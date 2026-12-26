@@ -17,6 +17,7 @@ import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/row_card.dart';
 import 'library_widgets.dart' show EmptyState;
+import '../widgets/dialogs.dart';
 
 /// Lists what the server's catalogues say a work might be, and links the one the reader picks. Pops true once the
 /// server has taken the link. Where nothing is found, the words searched by are there to be changed and searched
@@ -117,31 +118,18 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
 
   Future<void> _pick(SourceCandidate c) async {
     final source = coverSourceName(c.source);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(c.title),
-        content: Text(
-          context.tr(
-            _isBook
-                ? 'app.work.source_confirm'
-                : (_phoneLinks
-                      ? 'app.lookup.source_confirm_screen'
-                      : 'app.work.source_confirm_screen'),
-            {'source': source},
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('app.work.source_link')),
-          ),
-        ],
+    final sure = await confirmDialog(
+      context,
+      title: c.title,
+      body: context.tr(
+        _isBook
+            ? 'app.work.source_confirm'
+            : (_phoneLinks
+                  ? 'app.lookup.source_confirm_screen'
+                  : 'app.work.source_confirm_screen'),
+        {'source': source},
       ),
+      yes: context.tr('app.work.source_link'),
     );
     if (sure != true || !mounted) return;
     setState(() {

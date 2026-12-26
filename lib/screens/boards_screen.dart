@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../anthologies/anthologies.dart';
 import '../boards/board_service.dart';
 import '../capture/photo_source.dart';
@@ -23,6 +21,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -269,29 +268,15 @@ class _BoardsScreenState extends State<BoardsScreen> {
   }
 
   Future<void> _delete(Board b) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
-        ),
-        content: Text(
-          b.quotes == 0
-              ? context.tr('app.boards.the_board_is_removed')
-              : trn('app.boards.removed_keeps', b.quotes),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
+      body: b.quotes == 0
+          ? context.tr('app.boards.the_board_is_removed')
+          : trn('app.boards.removed_keeps', b.quotes),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure == true) await _guard(() => widget.store.deleteBoard(b.id));
   }

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../theme/danger.dart';
-import 'admin_widgets.dart' show confirmDialog;
 
 import 'package:flutter/services.dart';
 
@@ -17,6 +16,7 @@ import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -122,6 +122,9 @@ class _AccountScreenState extends State<AccountScreen> {
       context,
       title: context.tr('app.account.your_name'),
       initial: _me?.username ?? '',
+      action: context.tr('app.admin.ok'),
+      needed: false,
+      trim: false,
     );
     if (name == null || name.isEmpty || !mounted) return;
     await _run(

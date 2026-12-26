@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
 /// The name of a metadata source in words.
 String sourceName(String s) =>
@@ -135,7 +136,9 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
           : context.tr('app.admin_sources.value'),
       secret: f.secret,
       initial: f.secret ? '' : (_keys?.text(f.field) ?? ''),
-      yes: context.tr('common.action.save.label'),
+      action: context.tr('common.action.save.label'),
+      needed: false,
+      trim: false,
     );
     if (v == null || !mounted) return;
     final ok = await attempt(context, () async {

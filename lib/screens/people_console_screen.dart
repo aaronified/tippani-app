@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../widgets/message_bar.dart';
 import '../detail/detail_frame.dart';
 
-import '../theme/danger.dart';
-
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../library/quote_chips.dart';
@@ -23,6 +21,7 @@ import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -200,29 +199,16 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
 
   Future<void> _prune() async {
     final n = _orphans.total;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.people_console.remove_what_nothing_uses')),
-        content: Text(
-          context.tr('app.people_console.orphans', {
-            'people': countWords('person', _orphans.people),
-            'characters': countWords('character', _orphans.characters),
-            'n': n,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.remove.label')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.people_console.remove_what_nothing_uses'),
+      body: context.tr('app.people_console.orphans', {
+        'people': countWords('person', _orphans.people),
+        'characters': countWords('character', _orphans.characters),
+        'n': n,
+      }),
+      yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await consoleCall(context, widget.console.prune)) await _changed();

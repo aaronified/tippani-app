@@ -9,6 +9,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
 String _slug(String s) {
   final out = s
@@ -66,7 +67,9 @@ class AdminFoldersScreen extends StatelessWidget {
       context,
       title: context.tr('app.admin_folders.a_folder_on_the_server'),
       label: context.tr('app.admin_folders.path_on_the_server_like_books'),
-      yes: context.tr('common.date.picker.next.aria'),
+      action: context.tr('common.date.picker.next.aria'),
+      needed: false,
+      trim: false,
     );
     if (path == null || path.trim().isEmpty || !context.mounted) return;
     final guess = path.trim().split('/').where((p) => p.isNotEmpty).lastOrNull;
@@ -75,7 +78,9 @@ class AdminFoldersScreen extends StatelessWidget {
       title: context.tr('app.admin_folders.what_to_call_it'),
       label: context.tr('common.field.name.label'),
       initial: guess ?? path.trim(),
-      yes: context.tr('common.action.add.label'),
+      action: context.tr('common.action.add.label'),
+      needed: false,
+      trim: false,
     );
     if (label == null || !context.mounted) return;
     final name = label.trim().isEmpty ? (guess ?? path.trim()) : label.trim();

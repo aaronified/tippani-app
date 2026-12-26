@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
-import '../widgets/dialogs.dart';
+
+export '../widgets/dialogs.dart' show confirmDialog;
+
 import '../widgets/section_heading.dart';
-import '../widgets/app_field.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -144,80 +145,4 @@ Future<bool> attempt(
     if (context.mounted) say(context, e.message);
     return false;
   }
-}
-
-/// Asks "are you sure" with a [title] and [body]; true when the reader pressed [yes].
-Future<bool> confirmDialog(
-  BuildContext context, {
-  required String title,
-  required String body,
-  String? yes,
-  bool danger = false,
-}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          style: danger
-              ? FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  foregroundColor: Theme.of(context).colorScheme.onError,
-                )
-              : null,
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(yes ?? context.tr('vocab.yes.label')),
-        ),
-      ],
-    ),
-  );
-  return ok == true;
-}
-
-/// Asks for one line of text; null when cancelled.
-Future<String?> askText(
-  BuildContext context, {
-  required String title,
-  String label = '',
-  String initial = '',
-  bool secret = false,
-  String? yes,
-}) {
-  final c = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: secret
-          ? PasswordField(
-              controller: c,
-              autofocus: true,
-              label: label,
-              onSubmitted: (v) => Navigator.pop(context, v),
-            )
-          : AppTextField(
-              textCapitalization: TextCapitalization.none,
-              controller: c,
-              autofocus: true,
-              label: label,
-              onSubmitted: (v) => Navigator.pop(context, v),
-            ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, c.text),
-          child: Text(yes ?? context.tr('app.admin.ok')),
-        ),
-      ],
-    ),
-  );
 }

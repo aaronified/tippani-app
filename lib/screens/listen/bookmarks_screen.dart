@@ -12,6 +12,7 @@ import '../../theme/material_surface.dart';
 import 'bookmark_portion_screen.dart';
 import 'listen_format.dart';
 import '../../widgets/problem_note.dart';
+import '../../widgets/dialogs.dart';
 
 /// The words for where a bookmark has got to. Pure, so each is tested.
 String bookmarkStageToken(BookmarkStage s) => switch (s) {
@@ -47,23 +48,12 @@ class BookmarksList extends StatelessWidget {
   final ListenKit kit;
 
   Future<void> _delete(BuildContext context, BookmarkClip b) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.bm_delete')),
-        content: Text(context.tr('app.listen.bm_delete_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.bm_delete'),
+      body: context.tr('app.listen.bm_delete_body'),
+      yes: context.tr('app.listen.remove'),
+      danger: true,
     );
     if (yes == true) await kit.player.deleteClip(b.uuid);
   }
