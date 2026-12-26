@@ -3026,7 +3026,6 @@ const Map<String, String> englishTokens = {
   'app.work.remove_cover_body': 'The picture is taken off this work. The work and its quotes stay.',
   'app.work.reverse_order': 'Reverse the order',
   'app.work.search_by_title_author_or_isbn': 'Search by title, author or ISBN',
-  'app.work.server_keeps_this': 'The server keeps this. Pair the phone to change it.',
   'app.work.show_the_cover': 'Show the cover',
   'app.work.sites_rating': 'Sites: {list}',
   'app.work.sort_position': 'Position',

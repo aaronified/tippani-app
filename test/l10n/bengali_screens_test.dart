@@ -403,4 +403,25 @@ void main() {
     expect(find.textContaining('· উদ্ধৃতি'), findsOneWidget);
     expect(find.textContaining('Quote'), findsNothing);
   });
+  testWidgets('the source keys are named in the language chosen, after being '
+      'shown in English first', (t) async {
+    t.view.physicalSize = const Size(800, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(home: AdminSourcesScreen(service: FakeAdmin())),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Google Books key'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+
+    await open(t, AdminSourcesScreen(service: FakeAdmin()));
+    for (final english in [
+      'Google Books key',
+      'Amazon cookie',
+      'Amazon domain',
+    ]) {
+      expect(find.text(english), findsNothing);
+    }
+  });
 }

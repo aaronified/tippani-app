@@ -9,6 +9,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- KOReader Shelf needs a server: with none set up the button on a work's page is gone, where pressing it told you to pair.
+- Choices follow the language: the Google Books and Amazon rows under Metadata, Sources stayed in English in the Bengali app, and some other lists of choices kept the words of the first language shown.
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
 - The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.
 - A work's shelf says nothing of a server you do not have: with none set up it asked you to pair. It now shows where you are with the work and your reads, and a work with neither has no Status button. A paired phone says a work not yet synced can be changed once it is.

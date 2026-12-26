@@ -1292,19 +1292,20 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
   }
 
-  /// KOReader shelves are for books, and for a phone that has no server to keep them they are shown and greyed (ADR-0098).
+  /// KOReader shelves are for books, and are kept by the server: with none set up, or one that has no shelves, there is
+  /// nothing to press (A-310).
   bool _koreaderOffered(BuildContext context, Work w) {
     final k = KoreaderScope.of(context);
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-    return k != null && isBook && k.offered;
+    return k != null && isBook && k.shelfAvailable;
   }
 
-  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet, or a
-  /// phone with no server, gets the page's usual reason instead (the button is greyed, and pressing it says why).
+  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet gets
+  /// the reason instead (the button is greyed, and pressing it says why).
   Widget _koreaderPill(BuildContext context, Work w) {
     final k = KoreaderScope.of(context)!;
     final id = w.serverId;
-    final usable = k.shelfAvailable && id != null;
+    final usable = id != null;
     final grey = Theme.of(context).colorScheme.onSurface
         .withValues(alpha: 0.38);
     return Builder(
@@ -1314,13 +1315,13 @@ class _WorkScreenState extends State<WorkScreen> {
           if (usable) {
             offerKoreaderShelf(anchor, k, bookId: id);
           } else {
-            // a paired phone's book that has not synced is missing from the server, not kept from the reader
-            final why = k.shelfAvailable
-                ? 'app.work.not_on_server_yet'
-                : 'app.work.server_keeps_this';
             ScaffoldMessenger.of(anchor)
               ..clearSnackBars()
-              ..showSnackBar(SnackBar(content: Text(context.tr(why))));
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.not_on_server_yet')),
+                ),
+              );
           }
         },
         icon: Icon(Ti.bookmark, size: IconSizes.inline),

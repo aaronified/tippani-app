@@ -131,7 +131,8 @@ class PageLink {
 }
 
 /// The providers a link is recognised by, in the order the web lists them: a name for the chip.
-final _providers = <(String, String, String)>[
+// a getter, so the words follow a change of language
+List<(String, String, String)> get _providers => [
   (r'(^|\.)imdb\.com$', 'IMDb', 'imdb'),
   (r'(^|\.)themoviedb\.org$', 'TMDB', 'tmdb'),
   (r'(^|\.)thetvdb\.com$', 'TheTVDB', 'tvdb'),
