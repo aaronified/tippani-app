@@ -332,6 +332,8 @@ changed from Settings, Materials.
 - [x] **Metadata lookups through the server** (owner, 6 November 2026; the lookups and cover search are built, see *Metadata lookup, first slice* above): the app uses the server's own routes for TMDB, TVDB and the other
       suppliers (`/books/lookup`, `/movies/lookup`, the cast and people routes), so the provider keys live only on the server and are set
       up there. The app holds no supplier key. These need a paired server and are part of phase 3 (metadata and people).
+      *Changed 26 December 2026:* the phone keeps the supplier keys, so that it can look things up itself; the lookups are not
+      built yet ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md), issue #434).
 - [ ] **All functions, phases 1 to 4 of feature 5, before any new feature** (owner's order, 6 November 2026): core, reading side,
       management, settings and admin. Phases 1 to 4 are built. What is left is the server features the app has no screen for (find and replace,
       stickers, fonts, the server's own exports, cast editing, re-reads), and which of those "all" still includes is the owner's to say.

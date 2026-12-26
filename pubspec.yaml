@@ -30,6 +30,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Flutter's own words (the text selection menu, the Back tooltip, the date picker) in the app's language (ADR-0154)
+  flutter_localizations:
+    sdk: flutter
+  # for the figures in those words (lib/l10n/flutter_words.dart); Flutter's SDK sets the version
+  intl: any
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

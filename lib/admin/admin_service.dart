@@ -329,9 +329,12 @@ abstract class AdminService {
 
 /// The paired server's administration.
 class PairedAdminService implements AdminService {
-  PairedAdminService(this._controller);
+  PairedAdminService(this._controller, {this.keySaved});
 
   final AppController _controller;
+
+  /// Told of a key saved on the server from here, for the phone's own copy of the keys (ADR-0155).
+  final Future<void> Function(String field, String value)? keySaved;
 
   @override
   bool get available => _controller.paired && _controller.isAdmin;
@@ -657,6 +660,11 @@ class PairedAdminService implements AdminService {
   Future<MetadataKeys> saveMetadataKey(String field, Object value) =>
       serverCall(_controller, (c) async {
         await c.putJson('/admin/metadata-keys', {field: value});
+        await keySaved?.call(field, switch (value) {
+          true => 'true',
+          false => '',
+          _ => '$value',
+        });
         final r = await c.getJsonLive('/admin/metadata-keys');
         return MetadataKeys(asMap(r));
       });

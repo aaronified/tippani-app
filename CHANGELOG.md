@@ -7,8 +7,13 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Keys and credentials: Settings, under Library, has a page for the suppliers' keys, with or without a server; an admin's are kept in step with the server's. The phone does not look anything up with them yet.
+
 ### Fixed
 
+- Flutter's own words are in Bengali: the text selection menu, the Back button's name and the date picker were in English.
 - The server's reasons are in Bengali: why a sync, a download or a check failed, and what a Grimmory sync did, were shown in English.
 - Updating the server works in Bengali: a lost answer while the server restarted was shown as a refusal.
 - Syncing asks the server far less: the app asked about each work's source file, one request a work; now it asks only about works whose file gave a quote its context.

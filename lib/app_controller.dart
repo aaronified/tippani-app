@@ -117,6 +117,9 @@ class AppController extends ChangeNotifier {
   /// the next time the app opens, not whenever a stored flag is cleared.
   bool get isAdmin => paired && _isAdmin;
 
+  /// Whether the server has said the paired account is not an admin: [isAdmin] is also false before it is asked.
+  bool get notAdmin => paired && _settings.read(_adminKey) == 'no';
+
   static const _adminKey = 'paired_admin';
 
   bool _loaded = false;
