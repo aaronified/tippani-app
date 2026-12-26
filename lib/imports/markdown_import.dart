@@ -134,6 +134,9 @@ Future<MarkdownImportResult> importMarkdown(
             year: year,
             // the guess goes with the year it qualifies: with no year it is dropped
             yearCirca: year != null && _circa(b.fields),
+            // `month_day:` as a Tippani export writes it; one the year does not have is left out
+            monthDay: (b.fields['month_day'] ?? b.fields['month day'] ?? '')
+                .trim(),
             language: (b.fields['language'] ?? '').trim(),
           ),
         );

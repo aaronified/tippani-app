@@ -41,6 +41,8 @@ String fieldName(String f) =>
       'year': tx('common.field.year.label'),
       'published_year': tx('common.field.year.label'),
       'release_year': tx('common.field.year.label'),
+      'published_md': tx('app.date.month_day'),
+      'release_md': tx('app.date.month_day'),
       'genres': tx('common.field.genres.label'),
       'series': tx('common.field.series.label'),
       'series_index': tx('app.metadata_tools.place_in_the_series'),
@@ -74,6 +76,11 @@ String valueText(Object? v, {String field = ''}) {
       v is num &&
       v != 0) {
     return yearText(v.toInt());
+  }
+  if (const {'published_md', 'release_md'}.contains(field) &&
+      v is String &&
+      v.isNotEmpty) {
+    return humanPartialDate(v);
   }
   if (v is String) return v.trim().isEmpty ? empty : v.trim();
   if (v is num) return v == 0 ? empty : '$v';
@@ -731,7 +738,19 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
     for (final i in widget.items) {
       for (final d in i.diffs) {
         // fill what is empty by default; replacing something the reader has is theirs to tick
-        _on[_k(i, d)] = _isEmpty(d.stored) && d.field != 'identity';
+        // nor a month and day the reader set or cleared, nor one whose year would replace theirs
+        final yearTaken =
+            d.field.endsWith('_md') &&
+            i.diffs.any(
+              (y) =>
+                  y.field == d.field.replaceFirst('_md', '_year') &&
+                  !_isEmpty(y.stored),
+            );
+        _on[_k(i, d)] =
+            _isEmpty(d.stored) &&
+            d.field != 'identity' &&
+            !d.yours &&
+            !yearTaken;
       }
     }
   }

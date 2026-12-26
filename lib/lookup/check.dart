@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
+import '../text/partial_date.dart';
 import '../metadata/metadata_service.dart';
 import '../sync/fingerprint.dart';
 import 'books.dart';
@@ -62,6 +63,7 @@ Map<String, Object?> storedFields(Work w) {
       ],
       'director': w.creator,
       'release_year': w.year ?? 0,
+      'release_md': PartialDate.workDate(w.year, w.monthDay),
       'poster': w.cover,
       'tmdb_id': id('tmdb'),
       'tvdb_id': id('tvdb'),
@@ -69,6 +71,7 @@ Map<String, Object?> storedFields(Work w) {
     } else ...{
       'author': w.creator,
       'published_year': w.year ?? 0,
+      'published_md': PartialDate.workDate(w.year, w.monthDay),
       'isbn': d.isbn,
       'subtitle': d.subtitle,
       'publisher': d.publisher,
@@ -76,6 +79,27 @@ Map<String, Object?> storedFields(Work w) {
       'cover': w.cover,
     },
   };
+}
+
+/// Offers a supplier's month and day as a field of its own whose value is the whole date: only where the work has
+/// none, or the supplier's year is another one (the server's dateDiff).
+void _dateDiff(
+  List<FieldDiff> diffs,
+  String field,
+  Work w,
+  int year,
+  String md,
+) {
+  if (md.isEmpty || year == 0) return;
+  if (year == w.year && w.monthDay.isNotEmpty) return;
+  diffs.add(
+    FieldDiff(
+      field: field,
+      stored: PartialDate.workDate(w.year, w.monthDay),
+      fresh: PartialDate.workDate(year, md),
+      yours: w.monthDayMine,
+    ),
+  );
 }
 
 /// Covers narrower than this are offered a better one.
@@ -207,6 +231,7 @@ class PhoneChecks {
     if (c.publishedYear != 0 && c.publishedYear != st['published_year']) {
       add('published_year', c.publishedYear);
     }
+    _dateDiff(diffs, 'published_md', w, c.publishedYear, c.publishedMd);
     if (c.genres.isNotEmpty) {
       final fresh = cappedGenres(c.genres);
       if (!sameGenreSet(w.details.genres, fresh)) add('genres', fresh);
@@ -359,6 +384,7 @@ class PhoneChecks {
     if (first.year != 0 && first.year != st['release_year']) {
       add1('release_year', first.year);
     }
+    _dateDiff(diffs, 'release_md', w, first.year, first.monthDay);
     if (first.genres.isNotEmpty) {
       final fresh = cappedGenres(first.genres);
       if (!sameGenreSet(w.details.genres, fresh)) add1('genres', fresh);
@@ -480,9 +506,24 @@ class PhoneChecks {
     final screen = isScreenKind(work.kind);
     final creator = screen ? 'director' : 'author';
     final year = screen ? 'release_year' : 'published_year';
+    // the month and day are written only beside their own year, and never over ones already there
+    final offered = PartialDate.read(
+      '${set[screen ? 'release_md' : 'published_md'] ?? ''}',
+    );
+    String? monthDay;
+    var dateLeft = '';
+    if (offered != null) {
+      final kept = number(year) == (work.year ?? 0) ? work.monthDay : '';
+      if (offered.signedYear == number(year) && kept.isEmpty) {
+        monthDay = offered.monthDay;
+      } else {
+        dateLeft = tx('app.server.note_month_day');
+      }
+    }
     if (set.containsKey('title') ||
         set.containsKey(creator) ||
-        set.containsKey(year)) {
+        set.containsKey(year) ||
+        monthDay != null) {
       await store.updateWork(
         work.id,
         WorkDraft(
@@ -492,6 +533,9 @@ class PhoneChecks {
           year: number(year),
           yearCirca: set.containsKey(year) ? false : work.yearCirca,
           language: work.language,
+          monthDay: monthDay,
+          // the reader ticked it: it is no longer the one they set or cleared
+          monthDayMine: monthDay == null ? null : false,
         ),
       );
     }
@@ -528,10 +572,16 @@ class PhoneChecks {
     final picture = set[screen ? 'poster' : 'cover'];
     if (picture is String && picture.isNotEmpty) {
       if (!await keepCover(work.id, picture)) {
-        return said(true, tx('app.cover_search.could_not_fetch'));
+        return said(
+          true,
+          [
+            if (dateLeft.isNotEmpty) dateLeft,
+            tx('app.cover_search.could_not_fetch'),
+          ].join('; '),
+        );
       }
     }
-    return said(true);
+    return said(true, dateLeft);
   }
 
   /// Fetches the picture at [url] and makes it the work's cover on this phone.

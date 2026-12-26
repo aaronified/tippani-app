@@ -153,6 +153,7 @@ String serverRunSummary(String words) {
 /// The words the server's note lists a changed field by, where they are not the field's own name.
 const _notedAs = {
   'year': 'published_year',
+  'month and day': 'published_md',
   'series number': 'series_index',
   'ISBN': 'isbn',
   'TMDB id': 'tmdb_id',
@@ -227,6 +228,7 @@ const serverSentences = <String>[
   'reverify.note.cover',
   'reverify.note.poster',
   'reverify.note.portrait',
+  'app.server.note_month_day',
   'app.server.grimmory.network',
   'app.server.grimmory.timeout',
   'app.server.grimmory.unauthorised',

@@ -50,12 +50,19 @@ class DateSpec {
   final bool past;
 
   /// A person's or a character's born and died.
-  static const lived = DateSpec(prefixCirca: true);
+  static const lived = DateSpec(
+    prefixCirca: true,
+    lastYear: 3000,
+    lastBce: 3000,
+  );
 
   /// When a quote was said.
   static const said = DateSpec(lastYear: 3000, lastBce: 3000);
 
-  /// A work's year.
+  /// A work's year with the month and day where they are known (ADR-0158).
+  static const workDate = DateSpec(lastYear: 3000, lastBce: 4000);
+
+  /// A work's year where only the year is taken: many works given one at once, which the server sets as a year.
   static const workYear = DateSpec(
     most: DatePrecision.year,
     lastYear: 3000,
