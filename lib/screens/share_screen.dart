@@ -34,6 +34,7 @@ import '../text/text_direction.dart';
 import '../widgets/message_bar.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -550,13 +551,13 @@ class _ShareScreenState extends State<ShareScreen> {
     String? tooltip,
     bool choice = false,
   }) => choice
-      ? ChoiceChip(
+      ? AppChip.choice(
           label: Text(label),
           selected: selected,
           onSelected: onSelected,
           tooltip: tooltip,
         )
-      : FilterChip(
+      : AppChip.filter(
           label: Text(label),
           selected: selected,
           onSelected: onSelected,

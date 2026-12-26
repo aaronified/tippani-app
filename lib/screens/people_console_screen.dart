@@ -22,6 +22,7 @@ import '../widgets/page_foot.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
+import '../widgets/app_chip.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -411,12 +412,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
       children: [
         _filters([
           for (final k in kinds)
-            FilterChip(
+            AppChip.filter(
               label: Text(_kindName(k)),
               selected: _kind == k,
               onSelected: (v) => setState(() => _kind = v ? k : ''),
             ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_photo_n', {
                 'n': all.where((p) => p.noPhoto).length,
@@ -426,7 +427,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             onSelected: (v) =>
                 setState(() => _show = v ? _Show.noPhoto : _Show.all),
           ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_links_n', {
                 'n': all.where((p) => p.noLinks).length,
@@ -493,7 +494,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     return Column(
       children: [
         _filters([
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_picture_n', {
                 'n': all.where((c) => c.image.isEmpty).length,

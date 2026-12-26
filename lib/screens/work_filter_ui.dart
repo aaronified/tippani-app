@@ -16,6 +16,7 @@ import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// What a shelf calls its works where it counts them: books on the Library, titles on the Catalogue, and works only
 /// where the two are mixed. Home's two tiles say the same two words, so a count reads the same on both screens.
@@ -427,12 +428,11 @@ List<Widget> workFilterChips(
   ValueChanged<WorkFilters> onChanged, {
   String keyPrefix = 'works-chip',
 }) {
-  Widget chip(String key, String label, WorkFilters without) => InputChip(
-    key: ValueKey('$keyPrefix-$key'),
+  Widget chip(String key, String label, WorkFilters without) => AppChip.input(
+    controlKey: ValueKey('$keyPrefix-$key'),
     label: Text(label),
     onDeleted: () => onChanged(without),
-    deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
-    deleteButtonTooltipMessage: context.tr('app.filters.remove_one'),
+    deleteTooltip: context.tr('app.filters.remove_one'),
   );
   return [
     for (final v in filters.forms)
@@ -889,8 +889,8 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
       required bool on,
       required VoidCallback onTap,
       Widget? lead,
-    }) => FilterChip(
-      key: ValueKey('filter-$id'),
+    }) => AppChip.filter(
+      controlKey: ValueKey('filter-$id'),
       selected: on,
       showCheckmark: false,
       avatar: lead,
@@ -1150,8 +1150,8 @@ class _WorkFilterSheetState extends State<WorkFilterSheet> {
           },
         ),
         if (none > 0 || _f.eras.contains(EraBand.noYear))
-          FilterChip(
-            key: const ValueKey('filter-era-none'),
+          AppChip.filter(
+            controlKey: const ValueKey('filter-era-none'),
             selected: _f.eras.contains(EraBand.noYear),
             showCheckmark: false,
             label: Text('${eraLabel(context, EraBand.noYear)}  $none'),

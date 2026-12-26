@@ -12,6 +12,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/app_chip.dart';
 
 final _windows = <(String, Duration)>[
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
@@ -204,7 +205,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                     for (final (label, span) in _windows)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
+                        child: AppChip.choice(
                           label: Text(label),
                           selected: _filter.since == span,
                           onSelected: (_) =>
@@ -224,7 +225,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                     for (final level in serverLogLevels)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
+                        child: AppChip.filter(
                           label: Text(_levelName(level)),
                           selected: _filter.levels.contains(level),
                           onSelected: (on) {

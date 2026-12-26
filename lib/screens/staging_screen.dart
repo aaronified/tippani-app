@@ -25,6 +25,7 @@ import '../widgets/colour_swatch.dart';
 import '../widgets/problem_note.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -471,7 +472,7 @@ class _StagingScreenState extends State<StagingScreen> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   context.tr('app.staging.all_files_pending', {
                                     'pending': pending,
@@ -488,7 +489,7 @@ class _StagingScreenState extends State<StagingScreen> {
                             for (final b in batches)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
+                                child: AppChip.choice(
                                   label: Text(
                                     context.tr('app.staging.filename_quotes', {
                                       'filename': b.filename.isEmpty
@@ -1554,7 +1555,7 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               'set',
               'reset',
             ])
-              ChoiceChip(
+              AppChip.choice(
                 label: Text(switch (o) {
                   'set' => context.tr('app.staging.set_to'),
                   _ => o,

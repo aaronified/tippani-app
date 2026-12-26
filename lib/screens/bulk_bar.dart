@@ -22,6 +22,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -805,9 +806,9 @@ Future<String?> askBulkText(
                   compact: true,
                   children: [
                     for (final o in offer.take(24))
-                      ActionChip(
+                      AppChip.action(
                         label: Text(o),
-                        visualDensity: VisualDensity.compact,
+                        compact: true,
                         onPressed: () => setState(() => c.text = o),
                       ),
                   ],

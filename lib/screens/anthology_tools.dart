@@ -16,6 +16,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -1043,7 +1044,7 @@ class _FillScreenState extends State<FillScreen> {
               ChipWrap(
                 children: [
                   for (final s in FillSource.values)
-                    ChoiceChip(
+                    AppChip.choice(
                       label: Text(context.tr(s.label)),
                       selected: _source == s,
                       onSelected: (_) => setState(() {

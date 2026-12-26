@@ -29,6 +29,7 @@ import '../widgets/colour_swatch.dart';
 import '../widgets/tag_mark.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -314,7 +315,7 @@ class _TagsScreenState extends State<TagsScreen> {
                         ChipWrap(
                           children: [
                             for (final s in tagStyles)
-                              ChoiceChip(
+                              AppChip.choice(
                                 label: Text(
                                   context.tr('vocab.tag-style.$s.label'),
                                 ),

@@ -22,6 +22,7 @@ import 'dialogs.dart';
 import 'edge_fade_row.dart';
 import 'fitting_segments.dart';
 import 'app_field.dart';
+import 'app_chip.dart';
 
 /// What a date field takes.
 class DateSpec {
@@ -476,7 +477,7 @@ class _Switches extends StatelessWidget {
           onChanged: onBce,
         ),
       if (spec.circa)
-        FilterChip(
+        AppChip.filter(
           label: Text(context.tr('app.detail.circa')),
           selected: circa,
           onSelected: onCirca,

@@ -48,6 +48,7 @@ import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -1010,7 +1011,7 @@ class _TagChipsState extends State<_TagChips> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ChipWrap(children: [for (final t in tags) Chip(label: Text('#$t'))]),
+        ChipWrap(children: [for (final t in tags) AppChip(label: Text('#$t'))]),
         if (folds)
           TextButton(
             onPressed: () => setState(() => _all = !_all),

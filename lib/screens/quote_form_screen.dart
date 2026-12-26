@@ -34,6 +34,7 @@ import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -839,8 +840,8 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                   children: [
                     for (final c in quoteColors)
                       if (c == _color || !PrefsEffects.current.colourHidden(c))
-                        ChoiceChip(
-                          key: ValueKey('colour-$c'),
+                        AppChip.choice(
+                          controlKey: ValueKey('colour-$c'),
                           // a long category name wraps (a chip's label is one unwrapped line by default) and, past three lines, ends in
                           // an ellipsis rather than mid-letter
                           label: ConstrainedBox(

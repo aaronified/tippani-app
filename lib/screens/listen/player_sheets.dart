@@ -15,6 +15,7 @@ import '../../widgets/chip_wrap.dart';
 import '../../widgets/message_bar.dart';
 import '../../widgets/app_field.dart';
 import '../../widgets/toggles.dart';
+import '../../widgets/app_chip.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -97,7 +98,7 @@ class _SpeedSheet extends StatelessWidget {
                 child: ChipWrap(
                   children: [
                     for (final p in presets)
-                      ChoiceChip(
+                      AppChip.choice(
                         label: Text(speedLabel(p)),
                         selected: (speed - p).abs() < 0.05,
                         onSelected: (_) => set(p),
@@ -210,7 +211,7 @@ class _SleepSheet extends StatelessWidget {
                   child: ChipWrap(
                     children: [
                       for (final m in minutes)
-                        ActionChip(
+                        AppChip.action(
                           label: Text(
                             context.tr('app.listen.sleep_minutes', {'n': m}),
                           ),
@@ -220,14 +221,14 @@ class _SleepSheet extends StatelessWidget {
                           },
                         ),
                       if (s?.hasChapters ?? false)
-                        ActionChip(
+                        AppChip.action(
                           label: Text(context.tr('app.listen.sleep_chapter')),
                           onPressed: () async {
                             await kit.player.setSleepTimer(endOfChapter: true);
                             if (context.mounted) Navigator.pop(context);
                           },
                         ),
-                      ActionChip(
+                      AppChip.action(
                         label: Text(context.tr('app.listen.sleep_custom')),
                         onPressed: () => _custom(context),
                       ),

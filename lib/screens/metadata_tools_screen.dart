@@ -22,6 +22,7 @@ import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
@@ -373,7 +374,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                   for (final g in gaps)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
+                      child: AppChip.filter(
                         label: Text(
                           context.tr('app.metadata_tools.no_g_n', {
                             // "No author", not "No Author": the gap's name is inside a sentence here
@@ -900,10 +901,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                               compact: true,
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
-                                  ChoiceChip(
+                                  AppChip.choice(
                                     label: Text(sourceName(d.alts[n].source)),
                                     selected: (_alt[_k(i, d)] ?? 0) == n,
-                                    visualDensity: VisualDensity.compact,
+                                    compact: true,
                                     onSelected: (_) =>
                                         setState(() => _alt[_k(i, d)] = n),
                                   ),

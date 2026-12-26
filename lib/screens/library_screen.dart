@@ -49,6 +49,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/page_foot.dart';
 import '../text/soft_breaks.dart';
+import '../widgets/app_chip.dart';
 
 enum _Mode { quotes, works }
 
@@ -961,9 +962,9 @@ class _LibraryScreenState extends State<LibraryScreen>
                   }),
                 ),
               for (final t in _tagHits)
-                ActionChip(
+                AppChip.action(
                   label: BreakableText('#$t'),
-                  visualDensity: VisualDensity.compact,
+                  compact: true,
                   onPressed: () {
                     setState(() {
                       _mode = _Mode.quotes;
@@ -1016,7 +1017,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           // fade lay on the gap and a chip's round end, and nothing said there was more
           fade: 2 * edgeFadeX,
           children: [
-            FilterChip(
+            AppChip.filter(
               label: Text(context.tr('stats.overview.favourites.label')),
               selected: _favourites,
               onSelected: (v) {
@@ -1024,13 +1025,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                 _load();
               },
             ),
-            InputChip(
+            AppChip.input(
               label: Text(
                 _tag == null ? context.tr('common.field.tag.label') : '#$_tag',
               ),
               selected: _tag != null,
               onPressed: _pickTag,
-              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
               onDeleted: _tag == null
                   ? null
                   : () {
@@ -1038,7 +1038,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       _load();
                     },
             ),
-            InputChip(
+            AppChip.input(
               label: Text(
                 _boardFilter == null
                     ? context.tr('common.field.board.label')
@@ -1052,7 +1052,6 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
               selected: _boardFilter != null,
               onPressed: _pickBoard,
-              deleteIcon: const Icon(Ti.x, size: IconSizes.inline),
               onDeleted: _boardFilter == null
                   ? null
                   : () {
@@ -1060,7 +1059,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       _load();
                     },
             ),
-            FilterChip(
+            AppChip.filter(
               label: Text(context.tr('app.library.group_by_board')),
               selected: _groupByBoard,
               onSelected: (v) {
@@ -1070,7 +1069,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             ),
             if (widget.embedded)
-              ActionChip(
+              AppChip.action(
                 avatar: const Icon(Ti.layoutBoard, size: IconSizes.inline),
                 label: Text(context.tr('app.library.manage_boards')),
                 onPressed: _manageBoards,

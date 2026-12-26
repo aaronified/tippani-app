@@ -16,6 +16,7 @@ import '../widgets/edge_fade_row.dart';
 import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
 import 'library_widgets.dart' show EmptyState;
+import '../widgets/app_chip.dart';
 
 /// Finds a cover or poster online: search by title, creator or ISBN (the work's own are filled in), see what the
 /// catalogues and picture suppliers have with the name of each, and press one to use it. Pops the chosen picture's
@@ -214,7 +215,7 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
                         for (final s in sources)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: FilterChip(
+                            child: AppChip.filter(
                               label: Text(s),
                               selected: _source == s,
                               onSelected: (v) =>

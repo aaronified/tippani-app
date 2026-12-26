@@ -21,6 +21,7 @@ import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../widgets/message_bar.dart';
+import '../widgets/app_chip.dart';
 
 const _green = Color(0xFF6BAA75);
 const _amber = Color(0xFFE59A4A);
@@ -1305,7 +1306,7 @@ class _BreakdownCardState extends State<_BreakdownCard> {
                   for (final k in have)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
+                      child: AppChip.choice(
                         label: Text(context.tr(_kindLabel(k.$1))),
                         selected: k == current,
                         onSelected: (_) => setState(() => _kind = k.$1),

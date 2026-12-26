@@ -18,6 +18,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -135,8 +136,8 @@ class ReadingScreen extends StatelessWidget {
                     ('amp', '&'),
                     ('and', context.tr('app.prefs.the_word_and')),
                   ])
-                    FilterChip(
-                      key: ValueKey('sep-$token'),
+                    AppChip.filter(
+                      controlKey: ValueKey('sep-$token'),
                       label: Text(label),
                       selected: p.creditSeparators.contains(token),
                       onSelected: (on) {
@@ -540,8 +541,8 @@ class ReviewPrefsScreen extends StatelessWidget {
                         ('movies', context.tr('nav.tab.movies.label')),
                         ('quotes', context.tr('nav.tab.quotes.label')),
                       ])
-                        FilterChip(
-                          key: ValueKey('scope-$m'),
+                        AppChip.filter(
+                          controlKey: ValueKey('scope-$m'),
                           label: Text(label),
                           selected: on.contains(m),
                           // the deck cannot be emptied of every medium

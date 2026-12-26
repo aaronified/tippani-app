@@ -13,6 +13,7 @@ import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -432,7 +433,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
+                        child: AppChip.choice(
                           label: Text(
                             context.tr('app.checks_tabs.all_x', {
                               'x': countText(listed),
@@ -445,7 +446,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                       for (final r in chips)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
+                          child: AppChip.choice(
                             label: Text(
                               '${cleanupRuleWords[r]?.$1 ?? r} (${countText(hits[r]!)})',
                             ),
@@ -898,7 +899,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
+                            child: AppChip.choice(
                               label: Text(
                                 context.tr('app.checks_tabs.all_n', {
                                   'n': proposals.length,
@@ -912,7 +913,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                           for (final b in order)
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   '${correctionBuckets[b]?.$1 ?? b} (${byBucket[b]!.length})',
                                 ),

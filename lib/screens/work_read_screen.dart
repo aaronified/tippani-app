@@ -15,6 +15,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/message_bar.dart';
+import '../widgets/app_chip.dart';
 
 /// A work's quotes as one document to read straight through, by chapter, in reading order. The reader sets
 /// the text size and whether translations and their own notes show, and can send the whole thing as text.
@@ -157,12 +158,12 @@ class _WorkReadScreenState extends State<WorkReadScreen> {
                     ),
                     ChipWrap(
                       children: [
-                        FilterChip(
+                        AppChip.filter(
                           label: Text(context.tr('app.work_read.translations')),
                           selected: _translations,
                           onSelected: (v) => setState(() => _translations = v),
                         ),
-                        FilterChip(
+                        AppChip.filter(
                           label: Text(context.tr('app.work_read.my_notes')),
                           selected: _notes,
                           onSelected: (v) => setState(() => _notes = v),
