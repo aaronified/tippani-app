@@ -19,3 +19,9 @@ Widgets shared by more than one screen. This README lists only the file added wi
 - `field_edge_fade.dart`: `FieldEdgeFade`, round a `TextField` of several lines: the words fade at the end of the box that holds more, and the outline and label stay whole. Used by the quote form's words, translation and note, and by Speak a quote.
 - `fitting_segments.dart`: `FittingSegments`, one choice of a few as a segmented button at any size: where a word would not fit, the icons and the tick go, then the segments take less padding, then a label breaks between its words, and past that the button scrolls under the sideways fade, opening on the chosen one. It may stand in a dialog. Every segmented button in the app is one (ADR-0142); `test/widgets/segments_rule_test.dart` fails on a bare `SegmentedButton`.
 - `large_text.dart`: what a name and a search hint do above normal text size: `nameLines` and `nameOverflow` let a name take the lines it needs, `hintLines` a hint (ADR-0142). `isShortAtLargeText` says where the top and the mini player hold their text to `barTextScale` (ADR-0143). `isSideways` says where the player stands beside the tabs (ADR-0149).
+- `app_field.dart`: the app's boxes (ADR-0158). `AppTextField`, every box for words or numbers, with its three looks (a filled box in a form, a line under words edited where they stand, nothing at all inside a row's value); `AppSearchField`, the box that narrows a list; `AppDropdown`, one of a list of choices, `.inline` at the end of a row.
+- `toggles.dart`: `AppSwitchRow`, `AppSwitch`, `AppCheckBox`, `AppCheckRow` (the box leads) and `AppRadioRow`.
+- `app_chip.dart`: `AppChip`: a word on a thing, `.choice`, `.filter`, `.action` and `.input`.
+- `dialogs.dart`: `confirmDialog`, every yes-or-no question (`danger` for what deletes or discards, `no` where Cancel would not say what is kept), and `PasswordField`, a hidden value with an eye.
+- `text_prompt.dart`: `askText`, one line asked for in a small dialog.
+

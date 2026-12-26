@@ -17,6 +17,7 @@ import '../../widgets/fading_tabs.dart';
 import '../../widgets/row_card.dart';
 import '../../widgets/app_field.dart';
 import '../library_widgets.dart';
+import '../../widgets/problem_note.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -68,40 +69,32 @@ class AbsBookTile extends StatelessWidget {
   }
 }
 
-/// A server problem in words, with Try again, for any screen that loads from ABS.
+/// A server problem in words, with Try again, for any screen that loads from ABS. [inline] is for one part of a page
+/// that could not be read; else it is the page. A refused sign-in offers no Try again: it needs a new sign-in.
 class AbsProblem extends StatelessWidget {
-  const AbsProblem({super.key, required this.error, required this.onRetry});
+  const AbsProblem({
+    super.key,
+    required this.error,
+    required this.onRetry,
+    this.inline = false,
+  });
 
   final Object error;
   final VoidCallback onRetry;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final unauth =
         error is AbsException &&
         (error as AbsException).failure == AbsFailure.unauthorised;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr(
-                unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            if (!unauth)
-              OutlinedButton(
-                onPressed: onRetry,
-                child: Text(context.tr('app.listen.try_again')),
-              ),
-          ],
-        ),
-      ),
+    final words = context.tr(
+      unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
     );
+    final again = unauth ? null : onRetry;
+    return inline
+        ? ProblemNote(message: words, onRetry: again)
+        : ProblemState(cause: words, onRetry: again);
   }
 }
 

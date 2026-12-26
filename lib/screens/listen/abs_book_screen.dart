@@ -288,7 +288,7 @@ class _AbsBookScreenState extends State<AbsBookScreen> {
                     ],
                     if (_error != null && _detail == null) ...[
                       const SizedBox(height: 16),
-                      AbsProblem(error: _error!, onRetry: _load),
+                      AbsProblem(error: _error!, onRetry: _load, inline: true),
                     ],
                     if (_detail != null) ..._more(context, _detail!),
                   ],
