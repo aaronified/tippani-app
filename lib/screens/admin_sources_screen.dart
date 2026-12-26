@@ -74,7 +74,8 @@ final _keyFields = [
 ];
 
 /// Who the server asks for details (books, films, people, pictures) and the keys it asks with. Each source can be
-/// tested, a key can be set or cleared (a secret is never shown back), and Google Books' page reading switched on.
+/// tested, a key can be set or cleared (a secret is never shown back), and the reading of Google's image results
+/// switched on.
 class AdminSourcesScreen extends StatefulWidget {
   const AdminSourcesScreen({super.key, required this.service});
 
@@ -309,14 +310,15 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                             ),
                             child: SurfaceCard(
                               child: SwitchListTile(
+                                // the server web's own words for this switch, as on the phone's keys page
                                 title: Text(
                                   context.tr(
-                                    'app.admin_sources.read_google_books_pages',
+                                    'settings.keys.google-scrape.title',
                                   ),
                                 ),
                                 subtitle: Text(
                                   context.tr(
-                                    'app.admin_sources.without_a_key_read_the_public',
+                                    'settings.keys.google-scrape.info.body',
                                   ),
                                 ),
                                 value: keys.flag('google_scrape'),

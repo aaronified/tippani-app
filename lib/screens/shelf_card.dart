@@ -44,9 +44,14 @@ String shelfStatusLabel(
   _ => _cap(status.replaceAll(RegExp(r'[-_]+'), ' ').trim()),
 };
 
+/// Whether there is a server to keep a shelf on: none where no server is paired, or one was forgotten.
+bool _hasServer(BuildContext context) =>
+    DetailsScope.of(context) != null &&
+    (WorkEditScope.of(context)?.available ?? true);
+
 /// Where the reader is with a work: not started, in progress, paused, abandoned or finished, how far along, and
 /// every time it was finished. The server owns the shelf (the same one the web shows), so a change goes there
-/// first and the phone keeps the answer; offline, or for a work the server does not have, it is read-only.
+/// first and the phone keeps the answer; with no server, or for a work the server does not have, it is read-only.
 class ShelfCard extends StatefulWidget {
   const ShelfCard({
     super.key,
@@ -125,8 +130,9 @@ class _ShelfCardState extends State<ShelfCard> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final w = widget.work;
-    final source = DetailsScope.of(context);
-    final canSet = source != null && w.serverId != null;
+    // a work keeps its server id after the server is forgotten, so the id alone does not say it can be changed
+    final server = _hasServer(context);
+    final canSet = server && w.serverId != null;
     final active = activeStatusOf(w.kind);
     final status = _statusNow;
     final inProgress = status == active || status == 'paused';
@@ -139,8 +145,9 @@ class _ShelfCardState extends State<ShelfCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // why nothing here can be changed comes first, in the body's own size; the choices are not drawn at all
-          if (!canSet)
+          // why nothing here can be changed comes first, in the body's own size; the choices are not drawn at all.
+          // With no server there is nothing to explain: what is recorded is only shown.
+          if (server && !canSet)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
@@ -295,6 +302,16 @@ class ShelfButton extends StatelessWidget {
 
   /// Draws the small status pill a popup's hero carries instead of the full-size tonal button; it opens the same card.
   final bool pill;
+
+  /// Whether the button has anything to open. With no server nothing can be chosen, so a work with no status and no
+  /// reads has no button: it would open an empty sheet.
+  static bool offered(BuildContext context, Work work) {
+    final d = work.details;
+    return _hasServer(context) ||
+        d.status.isNotEmpty ||
+        d.audioStatus.isNotEmpty ||
+        d.reads.isNotEmpty;
+  }
 
   @override
   Widget build(BuildContext context) {

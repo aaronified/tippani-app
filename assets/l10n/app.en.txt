@@ -194,7 +194,6 @@ app.admin_sources.keys_and_credentials = Keys and credentials
 app.admin_sources.needs_a_key = Needs a key
 app.admin_sources.new_value_kept_secret = New value (kept secret)
 app.admin_sources.not_set = Not set
-app.admin_sources.read_google_books_pages = Read Google Books pages
 app.admin_sources.rebuild_the_search_index = Rebuild the search index
 app.admin_sources.supplied = {works}, {people} supplied
 app.admin_sources.test_every_source = Test every source
@@ -202,7 +201,6 @@ app.admin_sources.test = Test
 app.admin_sources.test_x = Test {x}
 app.admin_sources.the_search_index_is_rebuilt = The search index is rebuilt.
 app.admin_sources.who_the_server_asks = Who the server asks
-app.admin_sources.without_a_key_read_the_public = Without a key, read the public page of a book for its details.
 app.admin_sources.works_without_a_key = Works without a key
 app.admin_sources.working = Working
 app.admin_sources.tmdb_key = TMDB key
@@ -1353,7 +1351,7 @@ app.shelf.finished_once = Finished once.
 app.shelf.in_progress = in progress
 app.shelf.not_started = Not started
 app.shelf.round = {round}%
-app.shelf.the_shelf_is_kept_on_your = The shelf is kept on your server. Pair this phone and sync this work to change it.
+app.shelf.the_shelf_is_kept_on_your = The shelf is kept on your server once this work is synced, and can be changed then.
 
 # --- source_files ---
 app.source_files.a_show_episode = A show · {episode}

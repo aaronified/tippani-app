@@ -693,7 +693,7 @@ class _Calendar extends StatelessWidget {
                             child: Semantics(
                               label: context.tr('app.stats.n_on_k', {
                                 'n': n,
-                                'k': k,
+                                'k': humanDay(day),
                               }),
                               child: GestureDetector(
                                 onTap: () => onDay(DayCount(k, n)),

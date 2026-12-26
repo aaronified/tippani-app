@@ -183,7 +183,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('4 saved in all'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('3 on ${_day(0)}'));
+    await tester.tap(
+      find.bySemanticsLabel('3 on ${humanDay(DateTime.parse(_day(0)))}'),
+    );
     await tester.pump();
     expect(
       find.text('3 saved on ${humanDay(DateTime.parse(_day(0)))}'),
@@ -209,7 +211,9 @@ void main() {
     await tester.pumpAndSettle();
     final less = tester.getRect(find.text('Less'));
     final more = tester.getRect(find.text('More'));
-    final today = tester.getRect(find.bySemanticsLabel('3 on ${_day(0)}'));
+    final today = tester.getRect(
+      find.bySemanticsLabel('3 on ${humanDay(DateTime.parse(_day(0)))}'),
+    );
     expect(less.right, lessThan(more.left), reason: 'less, then more');
     expect(less.top, greaterThan(today.bottom), reason: 'under the squares');
   });
