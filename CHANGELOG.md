@@ -19,6 +19,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - A person's page starts at the top: the tall blank band above the name, on a person's and a character's page, is gone. The name still appears up there once you scroll past it.
 - Looked up is said once: after the phone looked a person up, it said so both on the page and in a message at the bottom. The page says it.
+- A work's page tells the truth with no server: it said fields were kept on your server, and asked you to pair, with none set up. Only a paired phone says so now, for a work not yet synced.
 - A missing TheTVDB key is said in Bengali: a server now words it differently, and both the new and the old sentence are translated.
 - Flutter's own words are in Bengali: the text selection menu, the Back button's name and the date picker were in English.
 - The server's reasons are in Bengali: why a sync, a download or a check failed, and what a Grimmory sync did, were shown in English.

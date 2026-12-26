@@ -3005,7 +3005,7 @@ const Map<String, String> englishTokens = {
   'app.work.imports_waiting.other': '{n} pending imports for this work',
   'app.work.in_reading_order': 'In reading order',
   'app.work.it_is_removed_from_this_phone': 'It is removed from this phone.',
-  'app.work.kept_on_server': 'Anything without a pencil is kept on your server. Pair this phone and sync this work to change it.',
+  'app.work.kept_on_server': 'Anything without a pencil is kept on your server once this work is synced, and can be changed then.',
   'app.work.no_favourites_in_this_work_yet': 'No favourites in this work yet.',
   'app.work.no_quotes_saved': 'No quotes saved',
   'app.work.no_source_linked': 'No source is linked to this work yet, so there is nothing to check against. Use Find it online to link one.',
