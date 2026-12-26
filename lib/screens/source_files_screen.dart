@@ -574,11 +574,9 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         ),
       );
     }
-    final choice = DropdownButtonFormField<String>(
-      key: ValueKey(_mount),
-      icon: const Icon(Ti.chevronDown),
-      isExpanded: true,
-      initialValue: _mount,
+    final choice = AppDropdown<String>(
+      controlKey: ValueKey(_mount),
+      value: _mount,
       items: [
         for (final m in mounts)
           DropdownMenuItem(

@@ -648,10 +648,8 @@ class _JumpTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
-    trailing: DropdownButton<int>(
-      icon: const Icon(Ti.chevronDown),
+    trailing: AppDropdown<int>.inline(
       value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
-      underline: const SizedBox.shrink(),
       items: [
         for (final s in ListenPrefs.jumpChoices)
           DropdownMenuItem(value: s, child: Text(jumpLabel(context.tr, s))),

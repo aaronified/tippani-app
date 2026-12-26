@@ -1006,12 +1006,9 @@ class _FaceDialogState extends State<_FaceDialog> {
           hint: context.tr('vocab.font-role.bengali.label'),
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          icon: const Icon(Ti.chevronDown),
-          initialValue: _face,
-          decoration: InputDecoration(
-            labelText: context.tr('app.prefs.typeface'),
-          ),
+        AppDropdown<String>(
+          value: _face,
+          label: context.tr('app.prefs.typeface'),
           items: [
             for (final t in quoteFaces.keys)
               DropdownMenuItem(

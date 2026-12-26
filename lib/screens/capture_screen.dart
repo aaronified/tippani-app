@@ -160,12 +160,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _language,
-              decoration: InputDecoration(
-                labelText: context.tr('app.capture.language_of_the_page'),
-              ),
+            AppDropdown<String>(
+              value: _language,
+              label: context.tr('app.capture.language_of_the_page'),
               items: [
                 for (final e in captureLanguages.entries)
                   DropdownMenuItem(

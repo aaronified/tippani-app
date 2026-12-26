@@ -8,6 +8,7 @@ import '../widgets/problem_note.dart';
 import 'listen/listen_format.dart' show speedLabel;
 import 'prefs_widgets.dart';
 import '../widgets/toggles.dart';
+import '../widgets/app_field.dart';
 
 /// Chooses how the app reads aloud: which voice, how fast, how high. The voices are the ones Android's speech
 /// service offers, so the natural-sounding ones appear after installing them in Android's own settings.
@@ -296,12 +297,9 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                             ),
                     )
                   else ...[
-                    DropdownButtonFormField<String>(
-                      icon: const Icon(Ti.chevronDown),
-                      initialValue: _language,
-                      decoration: InputDecoration(
-                        labelText: context.tr('common.field.language.label'),
-                      ),
+                    AppDropdown<String>(
+                      value: _language,
+                      label: context.tr('common.field.language.label'),
                       items: [
                         for (final l in languages)
                           DropdownMenuItem(value: l, child: Text(l)),

@@ -559,12 +559,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       // the same field as From and Board above it: one kind of control, drawn one way (F-047)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: DropdownButtonFormField<String>(
-          key: const ValueKey('form-kind'),
-          icon: const Icon(Ti.chevronDown),
-          initialValue: quoteKinds.contains(_kind) ? _kind : '',
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.tr('app.detail.kind')),
+        child: AppDropdown<String>(
+          controlKey: const ValueKey('form-kind'),
+          value: quoteKinds.contains(_kind) ? _kind : '',
+          label: context.tr('app.detail.kind'),
           items: [
             for (final k in quoteKinds)
               DropdownMenuItem<String>(
@@ -712,15 +710,9 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _offered.any((w) => w.id == _workId)
-                  ? _workId
-                  : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.fill.from.label'),
-              ),
+            AppDropdown<int?>(
+              value: _offered.any((w) => w.id == _workId) ? _workId : null,
+              label: context.tr('anthologies.fill.from.label'),
               items: [
                 if (!_fromWork)
                   DropdownMenuItem<int?>(
@@ -757,15 +749,9 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ),
             ),
             if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
-              DropdownButtonFormField<int?>(
-                icon: const Icon(Ti.chevronDown),
-                initialValue: _boards.any((b) => b.id == _boardId)
-                    ? _boardId
-                    : null,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: context.tr('common.field.board.label'),
-                ),
+              AppDropdown<int?>(
+                value: _boards.any((b) => b.id == _boardId) ? _boardId : null,
+                label: context.tr('common.field.board.label'),
                 items: [
                   DropdownMenuItem<int?>(
                     value: null,
