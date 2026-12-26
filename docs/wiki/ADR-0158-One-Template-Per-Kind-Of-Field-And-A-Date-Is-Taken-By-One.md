@@ -51,8 +51,37 @@ grid was drawn and refused as not intuitive. The owner chose wheels from a mocku
 
 - `test/widgets/one_date_field_test.dart` reads `lib/` and fails on a platform date picker, a datetime keyboard, or a text field for a date or
   a year outside `date_field.dart`. A new difference is a `DateSpec` field, not a new widget.
-- The same rule binds any other kind of control; `CLAUDE.md` carries it.
+- The same rule binds every other kind of control (below); `CLAUDE.md` carries it.
 - The web app has its own component to build (issue #453).
+
+## The other controls
+
+| Kind | Template |
+|---|---|
+| A box for words or numbers; a box that narrows a list; one of a list | `AppTextField`, `AppSearchField`, `AppDropdown` (`lib/widgets/app_field.dart`) |
+| A switch, a tick box, a radio row | `lib/widgets/toggles.dart` |
+| A chip | `AppChip` (`lib/widgets/app_chip.dart`) |
+| The tick and cross that end an edit | `EditKeys` (`lib/detail/inline_edit.dart`) |
+| A line that says something failed | `ErrorLine`; with Details or Try again, `ProblemNote` (`lib/widgets/problem_note.dart`) |
+| A yes-or-no question; one line asked for | `confirmDialog` (`lib/widgets/dialogs.dart`), `askText` (`lib/widgets/text_prompt.dart`) |
+| An empty page; a page that could not be read | `EmptyState` (`lib/screens/library_widgets.dart`), `ProblemState` |
+
+`test/widgets/one_template_test.dart` reads `lib/` and fails on any of these written by hand. Where a place is a different thing, the test
+counts it and says why.
+
+**Where two copies differed, one was kept:**
+
+- Audiobookshelf's mirrored libraries are ticked at the start of the row, as on the two server pages; they were at the end.
+- A dropdown's chevron stands at the end of its box; in some it followed the words.
+- The words of an audiobook bookmark end with the tick then the cross, the tick lit only when they changed; it was cross then tick.
+- A search box shows the search key on the keyboard and its magnifier at one size.
+- A label of a box of several lines rests by its first line.
+- An empty page shows a glyph in a circle over its words; some twenty showed a bare line.
+- A page that could not be read shows the alert glyph over the sentence, and its button is filled; it was outlined.
+
+**Left as they are**, being other controls: the home page's search of pills (`token_search.dart`), the search pill in a page's bar
+(`BarSearch`), a dropdown that is typed into (an anthology picked to fill from), a dialog with several fields, a choice or a picture, a
+sentence saying one section of a page has nothing, and a button that reads one row or section again.
 
 ## A work's month and day
 
