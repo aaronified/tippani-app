@@ -3,10 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
 import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
-import '../detail/year_dialog.dart' show livedYear, yearText;
 import '../detail/inline_edit.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
@@ -414,16 +415,24 @@ class _PersonScreenState extends State<PersonScreen> {
         ('person-about', 'app.person.about', p.bio, false),
       ])
         if (value.isNotEmpty)
-          InlineText(
-            key: ValueKey(key),
-            label: context.tr(label),
-            value: value,
-            multiline: !lived,
-            stacked: !lived,
-            shown: lived ? (v) => livedYear(context, v) : null,
-            locked: true,
-            onSave: (_) async {},
-          ),
+          lived
+              ? InlineDate(
+                  key: ValueKey(key),
+                  label: context.tr(label),
+                  value: value,
+                  spec: DateSpec.lived,
+                  locked: true,
+                  onSave: (_, _) async {},
+                )
+              : InlineText(
+                  key: ValueKey(key),
+                  label: context.tr(label),
+                  value: value,
+                  multiline: true,
+                  stacked: true,
+                  locked: true,
+                  onSave: (_) async {},
+                ),
     ];
     return [
       const PhoneNote(
@@ -648,25 +657,21 @@ class _PersonScreenState extends State<PersonScreen> {
           locked: lock,
           onSave: (v) => _saveField(PersonEdit(sortName: v)),
         ),
-        InlineText(
+        InlineDate(
           key: const ValueKey('person-born'),
           label: context.tr('common.field.born.label'),
           value: p.born,
-          caps: TextCapitalization.none,
-          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-          shown: (v) => livedYear(context, v),
+          spec: DateSpec.lived,
           locked: lock,
-          onSave: (v) => _saveField(PersonEdit(born: v)),
+          onSave: (v, _) => _saveField(PersonEdit(born: v)),
         ),
-        InlineText(
+        InlineDate(
           key: const ValueKey('person-died'),
           label: context.tr('common.field.died.label'),
           value: p.died,
-          caps: TextCapitalization.none,
-          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-          shown: (v) => livedYear(context, v),
+          spec: DateSpec.lived,
           locked: lock,
-          onSave: (v) => _saveField(PersonEdit(died: v)),
+          onSave: (v, _) => _saveField(PersonEdit(died: v)),
         ),
         InlineText(
           key: const ValueKey('person-about'),
@@ -774,14 +779,14 @@ class _PersonScreenState extends State<PersonScreen> {
     final scope = _scope >= 0 && _scope < credits.length ? _scope : -1;
     String creditLine(PersonCredit c) => [
       if (c.role.isNotEmpty) roleName(context, c.role),
-      if (c.year != 0) yearText(context, c.year),
+      if (c.year != 0) yearText(c.year),
     ].join(' · ');
     final lived = p == null
         ? ''
         : p.died.isNotEmpty
-        ? '${p.born.isEmpty ? '?' : livedYear(context, p.born)} – '
-              '${livedYear(context, p.died)}'
-        : livedYear(context, p.born);
+        ? '${p.born.isEmpty ? '?' : humanPartialDate(p.born)} – '
+              '${humanPartialDate(p.died)}'
+        : humanPartialDate(p.born);
     final pills = <Widget>[
       if (canEdit) ...[
         ToolPill(
@@ -1192,15 +1197,13 @@ class _CharacterScreenState extends State<CharacterScreen> {
           locked: lock,
           onSave: (v) => _saveField(CharacterEdit(sortName: v)),
         ),
-        InlineText(
+        InlineDate(
           key: const ValueKey('character-born'),
           label: context.tr('common.field.born.label'),
           value: ch.born,
-          caps: TextCapitalization.none,
-          // a year before the common era is kept as "-375" and read as "375 BCE", as the header reads it (F-036)
-          shown: (v) => livedYear(context, v),
+          spec: DateSpec.lived,
           locked: lock,
-          onSave: (v) => _saveField(CharacterEdit(born: v)),
+          onSave: (v, _) => _saveField(CharacterEdit(born: v)),
         ),
         InlineText(
           key: const ValueKey('character-about'),

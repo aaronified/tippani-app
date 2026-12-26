@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
 import '../theme/danger.dart';
@@ -860,7 +861,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
     String line(String part, Map<String, String> values) => [
       for (final sw in anthologySwitches.where((x) => x.part == part))
         if (eff(sw.name) && (values[sw.name] ?? '').trim().isNotEmpty)
-          '${sw.label}: ${values[sw.name]!.trim()}',
+          '${sw.label}: ${_partShown(sw.name, values[sw.name]!.trim())}',
     ].join(' · ');
     final workLine = line('work', e.work);
     final personLine = line('person', e.person);
@@ -957,7 +958,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
                       if (eff('date') && e.date.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(e.date, style: theme.textTheme.bodySmall),
+                          child: Text(
+                            humanPartialDate(e.date),
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ),
                       if (eff('translation') && e.translation.trim().isNotEmpty)
                         quiet(e.translation.trim(), italic: true),
@@ -1310,3 +1314,13 @@ Future<void> addToAnthologyDialog(
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
 }
+
+/// A passage's born, died and year read as dates and years do everywhere.
+String _partShown(String name, String value) => switch (name) {
+  'born' || 'died' => humanPartialDate(value),
+  'year' => switch (int.tryParse(value)) {
+    final int y when y != 0 => yearText(y),
+    _ => value,
+  },
+  _ => value,
+};

@@ -8,6 +8,8 @@ import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
 import '../text/language_names.dart';
+import '../text/partial_date.dart';
+import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
@@ -71,9 +73,15 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     text: widget.work?.title ?? widget.initialTitle,
   );
   late final _creator = TextEditingController(text: widget.work?.creator);
-  late final _year = TextEditingController(
-    text: widget.work?.year?.toString() ?? '',
+  late final _year = DateController(
+    DateSpec.workYear,
+    date: _keptYear(widget.work?.year),
+    circa: widget.work?.yearCirca ?? false,
   );
+
+  static String _keptYear(int? year) => year == null || year == 0
+      ? ''
+      : PartialDate(year.abs(), bce: year < 0).stored;
 
   /// The language by its name, as the work's page says it; [languageStored] turns it back into what is kept.
   late final _language = TextEditingController(
@@ -81,7 +89,6 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   );
   String get _languageKept =>
       languageStored(_language.text, was: widget.work?.language ?? '');
-  late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
   late final _typed = Listenable.merge([_title, _creator, _year, _language]);
 
@@ -91,12 +98,11 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     final title = _title.text.trim();
     if (title.isEmpty) return false;
     if (w == null) return true;
+    if (_year.changed) return true;
     return title != w.title.trim() ||
         _creator.text.trim() != w.creator.trim() ||
-        _year.text.trim() != (w.year?.toString() ?? '') ||
         _languageKept != w.language.trim() ||
-        _kind != w.kind ||
-        _circa != w.yearCirca;
+        _kind != w.kind;
   }
 
   String? _error;
@@ -182,7 +188,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     setState(() {
       _title.text = chosen.title;
       if (chosen.creator.isNotEmpty) _creator.text = chosen.creator;
-      if (chosen.year != null) _year.text = '${chosen.year}';
+      final found = chosen.year;
+      if (found != null && found != 0) {
+        _year.put(PartialDate(found.abs(), bce: found < 0, circa: _year.circa));
+      }
     });
   }
 
@@ -190,14 +199,13 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       n == n.truncateToDouble() ? '${n.toInt()}' : '$n';
 
   Future<void> _save() async {
-    final yearText = _year.text.trim();
-    final year = yearText.isEmpty ? null : int.tryParse(yearText);
-    if (yearText.isNotEmpty && year == null) {
-      setState(
-        () => _error = context.tr('app.work_form.the_year_must_be_a_number'),
-      );
+    if (!_year.check()) {
+      setState(() => _error = _year.fault);
       return;
     }
+    final year = !_year.changed
+        ? widget.work?.year
+        : PartialDate.read(_year.date)?.signedYear;
     setState(() {
       _saving = true;
       _error = null;
@@ -207,7 +215,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       kind: _kind,
       creator: _creator.text,
       year: year,
-      yearCirca: year != null && _circa,
+      yearCirca: year != null && _year.isCirca,
       language: _languageKept,
     );
     try {
@@ -329,23 +337,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              textCapitalization: TextCapitalization.none,
+            DateBox(
               controller: _year,
-              keyboardType: TextInputType.numberWithOptions(signed: true),
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.year.label'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilterChip(
-                key: const ValueKey('form-year-circa'),
-                label: Text(context.tr('app.detail.circa')),
-                selected: _circa,
-                onSelected: (v) => setState(() => _circa = v),
-              ),
+              label: context.tr('common.field.year.label'),
+              action: TextInputAction.next,
             ),
             const SizedBox(height: 12),
             ComboField(

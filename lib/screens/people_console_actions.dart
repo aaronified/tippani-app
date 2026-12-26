@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
 import '../theme/danger.dart';
 
-import '../detail/year_dialog.dart' show workYearText;
 import '../api/server_call.dart';
 import '../people/people_console.dart';
 import '../people/people_service.dart';
@@ -343,7 +344,7 @@ Future<CharacterEdit?> characterForm(
 }) {
   final n = TextEditingController(text: name);
   final d = TextEditingController(text: description);
-  final b = TextEditingController(text: born);
+  final b = DateController(DateSpec.lived, date: born);
   final l = TextEditingController(text: links);
   final o = TextEditingController(text: note);
   return showDialog<CharacterEdit>(
@@ -377,14 +378,9 @@ Future<CharacterEdit?> characterForm(
               labelText: context.tr('app.people_console_actions.who_they_are'),
             ),
           ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
+          DateBox(
             controller: b,
-            decoration: InputDecoration(
-              labelText: context.tr(
-                'app.people_console_actions.born_in_the_story',
-              ),
-            ),
+            label: context.tr('app.people_console_actions.born_in_the_story'),
           ),
           TextField(
             textCapitalization: TextCapitalization.none,
@@ -420,16 +416,20 @@ Future<CharacterEdit?> characterForm(
           builder: (context, typed, _) => FilledButton(
             onPressed: typed.text.trim().isEmpty
                 ? null
-                : () => Navigator.pop(
-                    context,
-                    CharacterEdit(
-                      name: n.text.trim(),
-                      description: d.text.trim(),
-                      born: b.text.trim(),
-                      links: l.text.trim(),
-                      note: o.text.trim(),
-                    ),
-                  ),
+                : () {
+                    // a date that never was keeps the form open, saying why under it
+                    if (!b.check()) return;
+                    Navigator.pop(
+                      context,
+                      CharacterEdit(
+                        name: n.text.trim(),
+                        description: d.text.trim(),
+                        born: b.date.trim(),
+                        links: l.text.trim(),
+                        note: o.text.trim(),
+                      ),
+                    );
+                  },
             child: Text(yes),
           ),
         ),
@@ -573,7 +573,7 @@ Future<(LibraryWork, String)?> pickWorkForCharacter(
                 : context.tr('app.person.kind_book'),
             // the year as every other place prints a work's: "375 BCE", "c. 1558" (ADR-0116)
             if (works[i].year != 0)
-              workYearText(context, works[i].year, circa: works[i].circa),
+              yearText(works[i].year, circa: works[i].circa),
             if (works[i].creator.isNotEmpty) works[i].creator,
           ].join(' · '),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -500,13 +501,27 @@ class WorkBulkActions {
     if (pick == null || !context.mounted) return;
     if (pick is _SeriesField) return _seriesField(context, pick);
     final field = pick as WorkField;
+    if (field == WorkField.year) {
+      final year = await askBulkYear(context);
+      if (year == null || !context.mounted) return;
+      final r = await _ops.setWorkField(
+        works,
+        field,
+        year.date,
+        circa: year.circa,
+      );
+      if (!context.mounted) return;
+      _say(context, _done(context, r, '{n} changed.'));
+      done();
+      return;
+    }
     final value = await askBulkText(
       context,
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
       action: context.tr('app.bulk_bar.set'),
-      allowEmpty: field != WorkField.year,
+      allowEmpty: true,
     );
     if (value == null || !context.mounted) return;
     final r = await _ops.setWorkField(works, field, value);
@@ -706,6 +721,49 @@ class WorkBulkActions {
     }
     done();
   }
+}
+
+/// Asks for the year to give many works: the same box, with the same CE/BCE and Circa, as one work's year. Returns
+/// it as stored ("-0375") with its "about", or null if the reader cancels.
+Future<({String date, bool circa})?> askBulkYear(BuildContext context) async {
+  final year = DateController(DateSpec.workYear);
+  void set(BuildContext dialog) {
+    if (year.value == null) {
+      year.check();
+      return;
+    }
+    Navigator.of(dialog).pop((date: year.date, circa: year.isCirca));
+  }
+
+  return showDialog<({String date, bool circa})>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.tr('app.bulk_bar.set_one_field_2')),
+      content: SingleChildScrollView(
+        child: DateBox(
+          controller: year,
+          label: context.tr(WorkField.year.label),
+          autofocus: true,
+          onSubmitted: () => set(context),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('common.action.cancel.label')),
+        ),
+        ListenableBuilder(
+          listenable: year,
+          builder: (context, _) => FilledButton(
+            onPressed: year.text.text.trim().isEmpty
+                ? null
+                : () => set(context),
+            child: Text(context.tr('app.bulk_bar.set')),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Asks for one line of text, with [offer] as chips to fill it in. Returns null if the reader cancels.

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
 import '../anthologies/anthologies.dart';
 import '../capture/photo_source.dart';
 import '../library/cover_cache.dart';
@@ -947,7 +948,8 @@ class _FillScreenState extends State<FillScreen> {
   FillVocabulary _vocab = const FillVocabulary();
   FillSource _source = FillSource.all;
   String _value = '';
-  String _from = '', _to = '';
+  final _from = DateController(DateSpec.saved);
+  final _to = DateController(DateSpec.saved);
   bool _auto = false;
   bool _busy = false;
   String? _problem;
@@ -958,6 +960,8 @@ class _FillScreenState extends State<FillScreen> {
   void initState() {
     super.initState();
     _auto = widget.anthology.ruleAuto;
+    _from.addListener(_dated);
+    _to.addListener(_dated);
     widget.service.vocabulary().then(
       (v) {
         if (mounted) setState(() => _vocab = v);
@@ -968,7 +972,22 @@ class _FillScreenState extends State<FillScreen> {
     );
   }
 
-  String get _rule => fillRule(_source, value: _value, from: _from, to: _to);
+  String get _rule => fillRule(
+    _source,
+    value: _value,
+    from: _from.value?.stored ?? '',
+    to: _to.value?.stored ?? '',
+  );
+
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    super.dispose();
+  }
+
+  /// A date typed or picked: what the last preview showed is no longer what is asked for.
+  void _dated() => setState(() => _preview = null);
 
   List<({String key, String name})> get _options => switch (_source) {
     FillSource.book => _vocab.books,
@@ -1006,33 +1025,15 @@ class _FillScreenState extends State<FillScreen> {
     }
   }
 
-  Future<void> _pickDate(bool from) async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      builder: ownDialogWidth,
-      firstDate: DateTime(2000),
-      lastDate: now,
-      initialDate: now,
-    );
-    if (d == null) return;
-    final s =
-        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    setState(() {
-      if (from) {
-        _from = s;
-      } else {
-        _to = s;
-      }
-      _preview = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final options = _options;
-    final ready = _rule.isNotEmpty;
+    // a date that never was is said under its box, and nothing is asked for until it is put right
+    final ready =
+        _rule.isNotEmpty &&
+        (_source != FillSource.dates ||
+            (_from.fault == null && _to.fault == null));
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -1087,36 +1088,18 @@ class _FillScreenState extends State<FillScreen> {
                     _preview = null;
                   }),
                 ),
-              if (_source == FillSource.dates)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _pickDate(true),
-                        child: Text(
-                          _from.isEmpty
-                              ? context.tr('anthologies.fill.from.label')
-                              : context.tr('app.anthology_tools.from_from', {
-                                  'from': _from,
-                                }),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _pickDate(false),
-                        child: Text(
-                          _to.isEmpty
-                              ? 'To'
-                              : context.tr('app.anthology_tools.to_to', {
-                                  'to': _to,
-                                }),
-                        ),
-                      ),
-                    ),
-                  ],
+              if (_source == FillSource.dates) ...[
+                DateBox(
+                  controller: _from,
+                  label: context.tr('anthologies.fill.from.label'),
+                  action: TextInputAction.next,
                 ),
+                const SizedBox(height: 8),
+                DateBox(
+                  controller: _to,
+                  label: context.tr('anthologies.fill.to.label'),
+                ),
+              ],
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

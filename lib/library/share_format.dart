@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'quote_text.dart' show placeWords;
+import '../text/human_date.dart';
 import '../l10n/l10n.dart';
 import '../text/text_direction.dart';
 
@@ -58,7 +59,7 @@ List<ShareField> shareFieldsOf(Quote q, Work? w) {
     add(
       'year',
       tx('common.field.year.label'),
-      w.year == null ? '' : '${w.year}',
+      w.year == null || w.year == 0 ? '' : yearText(w.year!),
     );
   }
   add('chapter', tx('board.sort.chapter.label'), q.chapter);

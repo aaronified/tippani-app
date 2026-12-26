@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
+import '../detail/inline_edit.dart';
 import '../theme/danger.dart';
 import 'admin_widgets.dart' show confirmDialog;
 
@@ -17,7 +20,6 @@ import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
-import '../widgets/dialogs.dart';
 import '../widgets/fitting_segments.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
@@ -452,7 +454,7 @@ String shelfFormatFirst(WorkDetails d, bool hasAudio) {
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-String _shown(String date) => date.isEmpty ? '—' : date;
+String _shown(String date) => date.isEmpty ? '—' : humanPartialDate(date);
 
 /// The past reads of a work, each one changeable: its dates (a tap opens the date picker), how it ended, and a
 /// button to take it out; and "Add a read" for one that was never logged. The read in progress is the shelf
@@ -485,11 +487,12 @@ class _ReadsEditor extends StatefulWidget {
 class _ReadsEditorState extends State<_ReadsEditor> {
   bool _busy = false;
 
-  Future<void> _do(Future<void> Function(WorkEditService svc) change) async {
+  /// Makes one change and reads the work again; false when it was not made.
+  Future<bool> _do(Future<void> Function(WorkEditService svc) change) async {
     final svc = WorkEditScope.of(context);
     final source = DetailsScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    if (svc == null || source == null || _busy) return;
+    if (svc == null || source == null || _busy) return false;
     setState(() => _busy = true);
     try {
       await change(svc);
@@ -498,48 +501,40 @@ class _ReadsEditorState extends State<_ReadsEditor> {
         await widget.store.setWorkDetails(widget.work.id, d);
         widget.fresh(d);
       }
+      return true;
     } on ServerException catch (e) {
       messenger
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text(e.message)));
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  static DateTime? _parse(String s) {
-    final m = RegExp(r'^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$').firstMatch(s);
-    if (m == null) return null;
-    return DateTime(
-      int.parse(m[1]!),
-      int.tryParse(m[2] ?? '') ?? 1,
-      int.tryParse(m[3] ?? '') ?? 1,
-    );
-  }
-
   static String _iso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  Future<String?> _pick(String current) => showDatePicker(
-    context: context,
-    builder: ownDialogWidth,
-    initialDate: _parse(current) ?? DateTime.now(),
-    firstDate: DateTime(1900),
-    lastDate: DateTime.now().add(const Duration(days: 1)),
-  ).then((d) => d == null ? null : _iso(d));
-
-  Future<void> _changeDate(ReadEntry r, {required bool start}) async {
-    final picked = await _pick(start ? r.startedAt : r.finishedAt);
-    if (picked == null || !mounted) return;
-    await _do(
-      (svc) => svc.updateRead(
-        r.id,
-        startedAt: start ? picked : r.startedAt,
-        finishedAt: start ? r.finishedAt : picked,
-        outcome: r.outcome,
-      ),
-    );
-  }
+  Widget _date(ReadEntry r, {required bool start, required bool canEdit}) =>
+      InlineDate(
+        key: ValueKey('read-${start ? 'started' : 'ended'}-${r.id}'),
+        label: context.tr(start ? 'app.shelf.started' : 'app.shelf.ended'),
+        value: start ? r.startedAt : r.finishedAt,
+        spec: DateSpec.read,
+        locked: !canEdit || r.id <= 0,
+        tapToEdit: true,
+        onSave: (date, _) async {
+          final done = await _do(
+            (svc) => svc.updateRead(
+              r.id,
+              startedAt: start ? date : r.startedAt,
+              finishedAt: start ? r.finishedAt : date,
+              outcome: r.outcome,
+            ),
+          );
+          if (!done) throw const KeepOpen();
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -594,141 +589,129 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                  // one line where it fits; at large text or on a narrow phone, how it ended goes under the dates
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 4,
-                      children: [
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          children: [
-                            _DateField(
-                              label: context.tr('app.shelf.started'),
-                              value: _shown(r.startedAt),
-                              onTap: canEdit && r.id > 0 && !_busy
-                                  ? () => _changeDate(r, start: true)
-                                  : null,
-                            ),
-                            _DateField(
-                              label: context.tr('app.shelf.ended'),
-                              value: _shown(r.finishedAt),
-                              onTap: canEdit && r.id > 0 && !_busy
-                                  ? () => _changeDate(r, start: false)
-                                  : null,
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            PopupMenuButton<String>(
-                              key: ValueKey('read-outcome-${r.id}'),
-                              enabled: canEdit && r.id > 0 && !_busy,
-                              tooltip: context.tr('app.shelf.how_it_ended'),
-                              initialValue: r.outcome,
-                              onSelected: (v) => _do(
-                                (s) => s.updateRead(
-                                  r.id,
-                                  startedAt: r.startedAt,
-                                  finishedAt: r.finishedAt,
-                                  outcome: v,
-                                ),
-                              ),
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'finished',
-                                  key: const ValueKey('read-outcome-finished'),
-                                  child: Text(
-                                    _cap(
-                                      context.tr(
-                                        'common.read-log.outcome.finished.label',
-                                      ),
-                                    ),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _date(r, start: true, canEdit: canEdit),
+                      _date(r, start: false, canEdit: canEdit),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PopupMenuButton<String>(
+                                key: ValueKey('read-outcome-${r.id}'),
+                                enabled: canEdit && r.id > 0 && !_busy,
+                                tooltip: context.tr('app.shelf.how_it_ended'),
+                                initialValue: r.outcome,
+                                onSelected: (v) => _do(
+                                  (s) => s.updateRead(
+                                    r.id,
+                                    startedAt: r.startedAt,
+                                    finishedAt: r.finishedAt,
+                                    outcome: v,
                                   ),
                                 ),
-                                PopupMenuItem(
-                                  value: 'abandoned',
-                                  key: const ValueKey('read-outcome-abandoned'),
-                                  child: Text(
-                                    _cap(
-                                      context.tr(
-                                        'common.read-log.outcome.abandoned.label',
-                                      ),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'finished',
+                                    key: const ValueKey(
+                                      'read-outcome-finished',
                                     ),
-                                  ),
-                                ),
-                              ],
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
+                                    child: Text(
                                       _cap(
-                                        r.outcome == 'abandoned'
-                                            ? context.tr(
-                                                'common.read-log.outcome.abandoned.label',
-                                              )
-                                            : context.tr(
-                                                'common.read-log.outcome.finished.label',
-                                              ),
+                                        context.tr(
+                                          'common.read-log.outcome.finished.label',
+                                        ),
                                       ),
-                                      style: theme.textTheme.labelLarge
-                                          ?.copyWith(
-                                            color: theme.colorScheme.tertiary,
-                                          ),
                                     ),
-                                    if (canEdit)
-                                      const Icon(
-                                        Ti.chevronDown,
-                                        size: IconSizes.dense,
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'abandoned',
+                                    key: const ValueKey(
+                                      'read-outcome-abandoned',
+                                    ),
+                                    child: Text(
+                                      _cap(
+                                        context.tr(
+                                          'common.read-log.outcome.abandoned.label',
+                                        ),
                                       ),
-                                  ],
+                                    ),
+                                  ),
+                                ],
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _cap(
+                                          r.outcome == 'abandoned'
+                                              ? context.tr(
+                                                  'common.read-log.outcome.abandoned.label',
+                                                )
+                                              : context.tr(
+                                                  'common.read-log.outcome.finished.label',
+                                                ),
+                                        ),
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                              color: theme.colorScheme.tertiary,
+                                            ),
+                                      ),
+                                      if (canEdit)
+                                        const Icon(
+                                          Ti.chevronDown,
+                                          size: IconSizes.dense,
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (canEdit)
-                              IconButton(
-                                tooltip: context.tr(
-                                  'common.action.delete.label',
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(
-                                  Ti.trash,
-                                  size: IconSizes.dense,
-                                  color: dangerColor(context),
-                                ),
-                                onPressed: r.id > 0 && !_busy
-                                    ? () async {
-                                        if (await confirmDialog(
-                                          context,
-                                          title: context.tr(
-                                            'app.read.delete_title',
-                                          ),
-                                          body: context.tr(
-                                            'app.read.delete_body',
-                                          ),
-                                          yes: context.tr(
-                                            'common.action.delete.label',
-                                          ),
-                                          danger: true,
-                                        )) {
-                                          await _do((s) => s.deleteRead(r.id));
+                              if (canEdit)
+                                IconButton(
+                                  tooltip: context.tr(
+                                    'common.action.delete.label',
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    Ti.trash,
+                                    size: IconSizes.dense,
+                                    color: dangerColor(context),
+                                  ),
+                                  onPressed: r.id > 0 && !_busy
+                                      ? () async {
+                                          if (await confirmDialog(
+                                            context,
+                                            title: context.tr(
+                                              'app.read.delete_title',
+                                            ),
+                                            body: context.tr(
+                                              'app.read.delete_body',
+                                            ),
+                                            yes: context.tr(
+                                              'common.action.delete.label',
+                                            ),
+                                            danger: true,
+                                          )) {
+                                            await _do(
+                                              (s) => s.deleteRead(r.id),
+                                            );
+                                          }
                                         }
-                                      }
-                                    : null,
-                              ),
-                          ],
+                                      : null,
+                                ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -756,41 +739,6 @@ class _ReadsEditorState extends State<_ReadsEditor> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DateField extends StatelessWidget {
-  const _DateField({required this.label, required this.value, this.onTap});
-
-  final String label, value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              letterSpacing: 0.6,
-            ),
-          ),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              decoration: onTap == null ? null : TextDecoration.underline,
-              decorationColor: theme.colorScheme.outline,
-            ),
-          ),
         ],
       ),
     );

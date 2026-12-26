@@ -7,6 +7,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- One date field everywhere: born, died, a quote's date, a work's year, reading dates and the fill by saved dates are all typed the same way, in place. It takes figures and / - . only, day first or year first, down to whatever you know: a year, a month or a day. A date that never was says why and stays open. A work's Year no longer opens a window of its own.
+- A calendar that goes before the common era: the button in a date field opens it. Stop at a year, a month or a day, and switch CE, BCE and Circa there or in the field. Reading dates have no BCE or Circa, because the server cannot keep them.
+- Dates read in words: "10 November 1938" and "c. 375 BCE" in a person's lifespan, the reads of a work, quizzes, anthologies and the rest, where some showed figures like 2025-01-02.
+
 ### Fixed
 
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.

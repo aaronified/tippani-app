@@ -1,0 +1,546 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/app_controller.dart';
+import 'package:tippani/library/cover_cache.dart';
+import 'package:tippani/library/models.dart';
+import 'package:tippani/people/people_console.dart';
+import 'package:tippani/people/people_directory.dart';
+import 'package:tippani/people/people_service.dart';
+import 'package:tippani/screens/anthology_tools.dart';
+import 'package:tippani/screens/person_screen.dart';
+import 'package:tippani/screens/quote_form_screen.dart';
+import 'package:tippani/screens/shelf_card.dart';
+import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/tools/work_details_source.dart';
+import 'package:tippani/tools/work_edit_service.dart';
+import 'package:tippani/widgets/date_field.dart';
+
+import '../support/fake_anthologies.dart';
+import '../support/fake_server.dart';
+import '../support/memory_library.dart';
+
+/// A reader gives a date: a birth, a quote's day, a day a book was finished. Every one is taken by the same field, which
+/// accepts figures and dividers, has a calendar that goes before the common era, and keeps what it was not asked to
+/// change.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  /// The person page of a record born and died as given, over a fake server.
+  Future<FakeServer> person(
+    WidgetTester tester, {
+    String born = '',
+    String died = '',
+  }) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late FakeServer server;
+    late AppController controller;
+    late PairedPeopleDirectory directory;
+    await tester.runAsync(() async {
+      SharedPreferences.setMockInitialValues({
+        'server_url': 'https://q.example.org',
+      });
+      server = FakeServer();
+      controller = AppController(
+        SettingsStore(
+          await SharedPreferences.getInstance(),
+          MemoryTokenVault(),
+        ),
+        clientFactory: server.factory,
+      );
+      await controller.load();
+      await controller.pair('ABCD2345', 'My phone');
+      final dir = await Directory.systemTemp.createTemp('tippani_date');
+      addTearDown(() async {
+        try {
+          await dir.delete(recursive: true);
+        } on FileSystemException {
+          // Windows may still hold a file
+        }
+      });
+      server.people['author'] = [
+        {'id': 3, 'name': 'Plato', 'image_path': ''},
+      ];
+      server.personDetails[3] = {
+        'id': 3,
+        'name': 'Plato',
+        'kinds': ['author'],
+        'bio': 'Wrote dialogues.',
+        'born': born,
+        'died': died,
+        'links': '',
+        'note': 'n',
+        'aliases': ['Aristocles'],
+        'credits': [],
+        'roles': [],
+        'lines': [],
+      };
+      directory = PairedPeopleDirectory(
+        controller,
+        CoverCache(controller, folder: Directory('${dir.path}/covers')),
+        folder: Directory('${dir.path}/people'),
+      );
+      await directory.ready();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, page) => PeopleDirectoryScope(
+          directory: directory,
+          child: PeopleServiceScope(
+            service: PairedPeopleService(controller),
+            child: PeopleConsoleScope(
+              console: PairedPeopleConsole(controller),
+              child: page!,
+            ),
+          ),
+        ),
+        home: Scaffold(
+          body: PersonScreen(id: 3, name: 'Plato', onFilter: (_) {}),
+        ),
+      ),
+    );
+    await _until(tester, find.text('Born'));
+    final folded = find.text('Show empty fields');
+    if (folded.evaluate().isNotEmpty) {
+      await tester.tap(folded);
+      await tester.pumpAndSettle();
+    }
+    return server;
+  }
+
+  Finder row(String key) => find.byKey(ValueKey(key));
+  Finder boxOf(String key) =>
+      find.descendant(of: row(key), matching: find.byType(TextField));
+  String typed(WidgetTester t, String key) =>
+      t.widget<TextField>(boxOf(key)).controller!.text;
+  bool armed(WidgetTester t, String label) {
+    final button = t.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Save $label'),
+        matching: find.byType(IconButton),
+      ),
+    );
+    return button.style?.backgroundColor?.resolve({}) != null;
+  }
+
+  Future<void> edit(WidgetTester t, String label) async {
+    await t.tap(find.byTooltip('Edit $label'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tick(WidgetTester t, String label) async {
+    await t.tap(find.byTooltip('Save $label'));
+    await t.pump();
+    await _settle(t);
+    await t.pumpAndSettle();
+  }
+
+  List<Object?> sent(FakeServer s, String field) => [
+    for (final (_, body) in s.personWrites)
+      if ((body as Map).containsKey(field)) body[field],
+  ];
+
+  testWidgets('a year in the thousands before the common era is written as a '
+      'year, with no comma', (t) async {
+    await person(t, born: '-1900');
+    expect(find.text('1900 BCE'), findsWidgets);
+  });
+
+  group('born and died', () {
+    testWidgets('only figures and dividers can be typed', (t) async {
+      final server = await person(t);
+      await edit(t, 'Born');
+      await t.enterText(boxOf('person-born'), 'c. kkk1881');
+      await t.pump();
+      expect(typed(t, 'person-born'), '1881');
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['1881']);
+    });
+
+    testWidgets('a rough year before the common era is two switches, and is '
+        'read back in words', (t) async {
+      final server = await person(t);
+      await edit(t, 'Born');
+      await t.enterText(boxOf('person-born'), '375');
+      await t.tap(find.text('BCE'));
+      await t.tap(find.text('Circa'));
+      await t.pump();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['c. -0375']);
+      expect(
+        find.descendant(
+          of: row('person-born'),
+          matching: find.text('c. 375 BCE'),
+        ),
+        findsOneWidget,
+      );
+      // and the line under the name says it the same way
+      expect(find.text('c. 375 BCE'), findsNWidgets(2));
+    });
+
+    testWidgets('a day that never was is refused, saying why, and the field '
+        'stays open', (t) async {
+      final server = await person(t);
+      await edit(t, 'Born');
+      await t.enterText(boxOf('person-born'), '31/02/1900');
+      await t.pump();
+      await tick(t, 'Born');
+      expect(find.text('February 1900 has no day 31.'), findsOneWidget);
+      expect(boxOf('person-born'), findsOneWidget);
+      expect(sent(server, 'born'), isEmpty);
+      await t.enterText(boxOf('person-born'), '29/02/1896');
+      await t.pump();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['1896-02-29']);
+      expect(find.text('29 February 1896'), findsWidgets);
+    });
+
+    testWidgets('before the common era the leap years are still every '
+        'fourth, counted across year 1', (t) async {
+      final server = await person(t);
+      await edit(t, 'Born');
+      await t.tap(find.text('BCE'));
+      await t.enterText(boxOf('person-born'), '29/02/4');
+      await t.pump();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), isEmpty);
+      // 5 BCE is the year four before 1 BCE, which is a leap year
+      await t.enterText(boxOf('person-born'), '29/02/5');
+      await t.pump();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['-0005-02-29']);
+    });
+
+    for (final (kept, shown, box) in [
+      ('c. 1881', 'c. 1881', '1881'),
+      ('384 BCE', '384 BCE', '384'),
+      ('c. 384 BCE', 'c. 384 BCE', '384'),
+      ('-375', '375 BCE', '375'),
+      ('-0375', '375 BCE', '375'),
+      ('10/11/1938', '10 November 1938', '10/11/1938'),
+      ('1938-11-10', '10 November 1938', '10/11/1938'),
+    ]) {
+      testWidgets('"$kept" reads "$shown", and opening it and ticking rewrites '
+          'nothing', (t) async {
+        final server = await person(t, born: kept);
+        expect(
+          find.descendant(of: row('person-born'), matching: find.text(shown)),
+          findsOneWidget,
+        );
+        await edit(t, 'Born');
+        expect(typed(t, 'person-born'), box);
+        expect(armed(t, 'Born'), isFalse);
+        await tick(t, 'Born');
+        expect(sent(server, 'born'), isEmpty);
+      });
+    }
+
+    testWidgets('the tick lights only for a real change', (t) async {
+      await person(t, born: '1938-11-10');
+      await edit(t, 'Born');
+      await t.enterText(boxOf('person-born'), '1938-11-10');
+      await t.pump();
+      expect(
+        armed(t, 'Born'),
+        isFalse,
+        reason: 'the same day, typed otherwise',
+      );
+      await t.enterText(boxOf('person-born'), '11/11/1938');
+      await t.pump();
+      expect(armed(t, 'Born'), isTrue);
+      await t.enterText(boxOf('person-born'), '10/11/1938');
+      await t.tap(find.text('Circa'));
+      await t.pump();
+      expect(armed(t, 'Born'), isTrue);
+    });
+
+    testWidgets('a value no date can be made of is shown as kept, and only the '
+        'reader changes it', (t) async {
+      final server = await person(t, born: 'Third Age 2968');
+      expect(find.text('Third Age 2968'), findsWidgets);
+      await edit(t, 'Born');
+      expect(find.textContaining('Kept as “Third Age 2968”'), findsOneWidget);
+      expect(armed(t, 'Born'), isFalse);
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), isEmpty);
+      await edit(t, 'Born');
+      await t.tap(find.text('Remove Third Age 2968'));
+      await t.pump();
+      expect(armed(t, 'Born'), isTrue);
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['']);
+    });
+  });
+
+  group('the calendar', () {
+    testWidgets('a reader may stop at a year, a month or a day', (t) async {
+      for (final (stop, box) in [
+        ('year', '1938'),
+        ('month', '11/1938'),
+        ('day', '10/11/1938'),
+      ]) {
+        await person(t);
+        await edit(t, 'Born');
+        await t.enterText(boxOf('person-born'), '1938');
+        await t.tap(find.byTooltip('Pick Born'));
+        await t.pumpAndSettle();
+        if (stop == 'year') {
+          await t.tap(find.text('Use 1938'));
+        } else {
+          await t.tap(find.text('November'));
+          await t.pumpAndSettle();
+          if (stop == 'month') {
+            await t.tap(find.text('Use November 1938'));
+          } else {
+            await t.tap(find.text('10'));
+          }
+        }
+        await t.pumpAndSettle();
+        expect(typed(t, 'person-born'), box, reason: stop);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('it goes before the common era, with no weekdays there', (
+      t,
+    ) async {
+      final server = await person(t);
+      await edit(t, 'Born');
+      await t.enterText(boxOf('person-born'), '3/375');
+      await t.tap(find.byTooltip('Pick Born'));
+      await t.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      // a calendar of the common era names its weekdays
+      expect(
+        find.descendant(of: dialog, matching: find.text('W')),
+        findsOneWidget,
+      );
+      await t.tap(find.descendant(of: dialog, matching: find.text('BCE')));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(of: dialog, matching: find.text('W')),
+        findsNothing,
+      );
+      expect(find.text('March 375 BCE'), findsOneWidget);
+      await t.tap(find.descendant(of: dialog, matching: find.text('15')));
+      await t.pumpAndSettle();
+      await tick(t, 'Born');
+      expect(sent(server, 'born'), ['-0375-03-15']);
+      expect(find.text('15 March 375 BCE'), findsWidgets);
+    });
+
+    testWidgets('an empty field reaches a year from the calendar alone', (
+      t,
+    ) async {
+      await person(t);
+      await edit(t, 'Born');
+      await t.tap(find.byTooltip('Pick Born'));
+      await t.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      await t.tap(find.descendant(of: dialog, matching: find.text('BCE')));
+      await t.pumpAndSettle();
+      // up from the years to the centuries, and down again
+      await t.tap(find.byTooltip('Go back a level'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('300s'));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: dialog, matching: find.text('310')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Use 310 BCE'));
+      await t.pumpAndSettle();
+      expect(typed(t, 'person-born'), '310');
+    });
+  });
+
+  testWidgets('a quote said before the common era is kept in the server\'s '
+      'form', (t) async {
+    t.view.physicalSize = const Size(800, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final lib = MemoryLibrary();
+    await t.pumpWidget(MaterialApp(home: QuoteFormScreen(store: lib)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Kind'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Letter').last);
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.widgetWithText(TextField, 'The words'),
+      'Carthage must be destroyed.',
+    );
+    await t.enterText(find.widgetWithText(TextField, 'Date'), '150');
+    await t.tap(find.text('BCE'));
+    await t.tap(find.text('Circa'));
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final said = (await lib.quotes()).single.kindFields;
+    expect((said.occasionDate, said.occasionCirca), ('-0150', true));
+  });
+
+  testWidgets('a read takes a month, with no era and no Circa, and nothing '
+      'from the future', (t) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final edit = _Edit();
+    await t.pumpWidget(
+      MaterialApp(
+        home: DetailsScope(
+          source: _Source(),
+          child: WorkEditScope(
+            service: edit,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ShelfCard(
+                  work: _read,
+                  store: MemoryLibrary(),
+                  onChanged: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    // the dates are words, not the server's digits
+    expect(find.text('3 January 2016'), findsOneWidget);
+    expect(find.text('2016-01-28'), findsNothing);
+    await t.tap(find.byTooltip('Edit Started'));
+    await t.pumpAndSettle();
+    expect(find.text('BCE'), findsNothing);
+    expect(find.text('Circa'), findsNothing);
+    final box = find.byType(TextField);
+    await t.enterText(box, '1/1/2999');
+    await t.tap(find.byTooltip('Save Started'));
+    await t.pumpAndSettle();
+    expect(find.text('That day has not come yet.'), findsOneWidget);
+    expect(edit.writes, isEmpty);
+    await t.enterText(box, '12/2015');
+    await t.tap(find.byTooltip('Save Started'));
+    await t.pumpAndSettle();
+    expect(edit.writes, [('2015-12', '2016-01-28')]);
+  });
+
+  testWidgets('a fill by the days quotes were saved takes whole dates, typed '
+      'day first', (t) async {
+    t.view.physicalSize = const Size(900, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final service = FakeAnthologies();
+    final a = service.seed('Openings');
+    final asked = 'scope=all&added_from=2026-02-01';
+    service.fills[asked] = const [];
+    await t.pumpWidget(
+      MaterialApp(
+        home: FillScreen(service: service, anthology: a),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Saved between'));
+    await t.pump();
+    final from = find.widgetWithText(TextField, 'From');
+    FilledButton fill() =>
+        t.widget(find.widgetWithText(FilledButton, 'Fill now'));
+    await t.enterText(from, '2/2026');
+    await t.pump();
+    expect(fill().onPressed, isNull, reason: 'a month is not a day');
+    await t.enterText(from, '1/2/2026');
+    await t.pump();
+    await t.tap(find.text('Preview'));
+    await t.pumpAndSettle();
+    expect(find.text('Nothing matches.'), findsOneWidget);
+  });
+
+  testWidgets('a date box in a dialog at twice the text on a small phone '
+      'overflows nowhere, nor does its calendar', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    final c = DateController(DateSpec.lived, date: 'c. 1938-11-10');
+    addTearDown(c.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DateBox(controller: c, label: 'Born'),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byTooltip('Pick Born'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    // up a level at a time, to the widest words
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.byTooltip('Go back a level'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+  });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await tester.pump();
+  }
+}
+
+Future<void> _until(WidgetTester tester, Finder what) async {
+  for (var i = 0; i < 40 && what.evaluate().isEmpty; i++) {
+    await _settle(tester);
+  }
+}
+
+final _read = Work(
+  id: 1,
+  kind: WorkKind.book,
+  title: 'Walden',
+  creator: 'Thoreau',
+  year: 1854,
+  language: '',
+  createdAt: DateTime.utc(2026),
+  updatedAt: DateTime.utc(2026),
+  serverId: 3,
+  details: const WorkDetails(
+    status: 'completed',
+    reads: [
+      ReadEntry(
+        id: 11,
+        startedAt: '2016-01-03',
+        finishedAt: '2016-01-28',
+        outcome: 'finished',
+      ),
+    ],
+  ),
+);
+
+class _Source extends Fake implements WorkDetailsSource {
+  @override
+  Future<WorkDetails?> fetch(Work work) async => null;
+}
+
+class _Edit extends Fake implements WorkEditService {
+  final writes = <(String, String)>[];
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<void> updateRead(
+    int id, {
+    required String startedAt,
+    required String finishedAt,
+    required String outcome,
+  }) async => writes.add((startedAt, finishedAt));
+}

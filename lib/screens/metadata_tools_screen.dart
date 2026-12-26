@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../detail/year_dialog.dart' show yearText;
+import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
 import '../api/cached_read.dart';
@@ -63,9 +63,18 @@ String fieldName(String f) =>
     f.replaceAll('_', ' ');
 
 /// A field's value in words: a list joined, nothing as "(empty)", a list of records as a count.
-String valueText(Object? v) {
+String valueText(Object? v, {String field = ''}) {
   final empty = tx('app.metadata_tools.empty');
   if (v == null) return empty;
+  // dates and years read as they do everywhere else
+  if (const {'born', 'died'}.contains(field) && v is String && v.isNotEmpty) {
+    return humanPartialDate(v);
+  }
+  if (const {'year', 'published_year', 'release_year'}.contains(field) &&
+      v is num &&
+      v != 0) {
+    return yearText(v.toInt());
+  }
   if (v is String) return v.trim().isEmpty ? empty : v.trim();
   if (v is num) return v == 0 ? empty : '$v';
   if (v is List) {
@@ -282,7 +291,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                         subtitle: Text(
                           [
                             if (w.creator.isNotEmpty) w.creator,
-                            if (w.year != 0) yearText(context, w.year),
+                            if (w.year != 0) yearText(w.year),
                             countWords('quote', w.quotes),
                             if (w.hasCover)
                               tx('app.metadata_tools.has_a_cover'),
@@ -516,7 +525,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             [
                               w.title,
                               if (w.creator.isNotEmpty) w.creator,
-                              if (w.year != 0) yearText(context, w.year),
+                              if (w.year != 0) yearText(w.year),
                               countWords('quote', w.quotes),
                             ].join(' · '),
                           ),
@@ -854,7 +863,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                         children: [
                           Text(
                             context.tr('app.checks_tabs.now_x', {
-                              'x': valueText(d.stored),
+                              'x': valueText(d.stored, field: d.field),
                             }),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
@@ -862,7 +871,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                           ),
                           Text(
                             context.tr('app.metadata_tools.web_x', {
-                              'x': valueText(_pick(i, d).value),
+                              'x': valueText(_pick(i, d).value, field: d.field),
                             }),
                             maxLines: 6,
                             overflow: TextOverflow.ellipsis,

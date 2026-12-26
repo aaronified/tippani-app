@@ -381,6 +381,11 @@ key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself o
 `ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
 the same `PasswordField` for a password or a key.
 
+**A date or a year is taken by one field** (ADR-0158, `lib/widgets/date_field.dart`): `DateBox` with a `DateController` in a form or a
+dialog, `InlineDate` in a page's row. Where one field differs from another (how fine, BCE, Circa, the range) it is a `DateSpec`, never a second
+widget; `test/widgets/one_date_field_test.dart` fails on a date asked for any other way. The value itself is a `PartialDate`
+(`lib/text/partial_date.dart`), and `lib/text/human_date.dart` says it in words.
+
 **A list under a bar searches and switches in the bar** (ADR-0137): the search is a `BarSearch` (`lib/widgets/bar_search.dart`), tabs whose names
 must be read whole are `SharingTabs` (`lib/widgets/sharing_tabs.dart`), a figure is kept with its noun by `unbroken` (`lib/l10n/l10n.dart`), and
 deleting one thing for good is in the row's menu.
