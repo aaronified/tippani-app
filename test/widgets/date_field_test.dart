@@ -178,8 +178,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      // and the line under the name says it the same way
-      expect(find.text('c. 375 BCE'), findsNWidgets(2));
+      // and the line under the name says it the same way, once the page has read the record again
+      final said = find.text('c. 375 BCE');
+      for (var i = 0; i < 40 && said.evaluate().length < 2; i++) {
+        await _settle(t);
+      }
+      expect(said, findsNWidgets(2));
     });
 
     testWidgets('a day that never was is refused, saying why, and the field '
