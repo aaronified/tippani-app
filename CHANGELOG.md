@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Fixed
+
+- The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
+
 ## [0.28.0] - 2026-12-26
 
 ### Added
