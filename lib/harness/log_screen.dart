@@ -12,6 +12,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../screens/prefs_widgets.dart' show prefInset;
 import '../text/human_date.dart';
+import '../widgets/toggles.dart';
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -129,7 +130,7 @@ class _LogScreenState extends State<LogScreen> {
           // a short log starts at the margin too, rather than standing in the middle
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.log.include_earlier_runs')),
               value: _history,
               onChanged: (v) => setState(() => _history = v),

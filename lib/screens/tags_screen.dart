@@ -28,6 +28,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/tag_mark.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -412,7 +413,7 @@ class _TagsScreenState extends State<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final r in rows)
-                  RadioListTile<_Row>(
+                  AppRadioRow<_Row>(
                     value: r,
                     title: BreakableText(
                       context.tr('app.search.name', {'name': r.name}),
@@ -626,7 +627,7 @@ class _TagsScreenState extends State<TagsScreen> {
         color: on ? scheme.secondaryContainer : null,
         child: ListTile(
           leading: selecting
-              ? Checkbox(value: on, onChanged: (_) => _toggle(r))
+              ? AppCheckBox(value: on, onChanged: (_) => _toggle(r))
               : TagMark(colour: colour, style: r.server?.style ?? ''),
           title: BreakableText(context.tr('app.search.name', {'name': r.name})),
           subtitle: Text(_count(r.count)),

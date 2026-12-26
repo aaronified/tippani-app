@@ -9,6 +9,7 @@ import '../theme/danger.dart';
 import '../theme/material_surface.dart';
 import '../widgets/message_bar.dart';
 import 'admin_widgets.dart';
+import '../widgets/toggles.dart';
 
 /// A text field's words, by the labels the server's Metadata sources page uses.
 const _labels = {
@@ -215,7 +216,7 @@ class _SupplierKeysScreenState extends State<SupplierKeysScreen> {
                 for (final f in SupplierField.texts) _field(context, f),
                 _card(
                   context,
-                  SwitchListTile(
+                  AppSwitchRow(
                     title: Text(
                       context.tr('settings.keys.google-scrape.title'),
                     ),

@@ -24,6 +24,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/problem_note.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -706,7 +707,7 @@ class _GroupCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Checkbox(
+                AppCheckBox(
                   value: allPicked,
                   onChanged: quotes.isEmpty
                       ? null
@@ -861,10 +862,10 @@ class _QuoteRow extends StatelessWidget {
             // as wide as the group's own box, so the two ticks and the two columns of words line up
             SizedBox(
               width: 48,
-              child: Checkbox(
+              child: AppCheckBox(
                 value: selected,
                 onChanged: (_) => onToggle(),
-                visualDensity: VisualDensity.compact,
+                compact: true,
               ),
             ),
             Expanded(
@@ -1291,7 +1292,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               ),
           ],
         ),
-        SwitchListTile(
+        AppSwitchRow(
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr('common.field.favourite.label')),
           value: _fav,

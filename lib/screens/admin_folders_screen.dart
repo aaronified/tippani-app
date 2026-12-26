@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
+import '../widgets/toggles.dart';
 
 String _slug(String s) {
   final out = s
@@ -219,7 +220,7 @@ class _Folders extends StatelessWidget {
           AdminHeading(context.tr('account.notify.event.backup.title')),
           SurfaceCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),
-            child: SwitchListTile(
+            child: AppSwitchRow(
               title: Text(
                 context.tr('app.admin_folders.put_the_saved_files_in_backups'),
               ),

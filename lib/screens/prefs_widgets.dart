@@ -7,6 +7,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/section_heading.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// Saves [patch] to the account's preferences and tells the reader when the server refused it, in its words.
 Future<void> savePrefs(BuildContext context, Map<String, Object?> patch) async {
@@ -201,7 +202,7 @@ class ChoiceTile<T> extends StatelessWidget {
                     child: Column(
                       children: [
                         for (final c in choices)
-                          RadioListTile<T>(
+                          AppRadioRow<T>(
                             value: c.value,
                             title: Text(c.label),
                             subtitle: c.hint == null ? null : Text(c.hint!),

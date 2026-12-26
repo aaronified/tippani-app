@@ -20,6 +20,7 @@ import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 import 'pair_screen.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -502,9 +503,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
               child: Text(context.tr('app.abs_gateway.no_libraries')),
             ),
           for (final l in _libraries)
-            CheckboxListTile(
+            AppCheckRow(
               contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
               title: Text(l.name),
               value: _chosen.contains(l.id),
               onChanged: (v) => _toggle(l, v ?? false),

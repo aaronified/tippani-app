@@ -33,6 +33,7 @@ import '../theme/icon_sizes.dart';
 import '../text/text_direction.dart';
 import '../widgets/message_bar.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// Puts text on the clipboard. A function so a test can stand in for the clipboard.
 typedef CopyText = Future<void> Function(String text);
@@ -1026,7 +1027,7 @@ class _ShareScreenState extends State<ShareScreen> {
           // a switch says on or off by itself, with what it does under its name
           Material(
             type: MaterialType.transparency,
-            child: SwitchListTile(
+            child: AppSwitchRow(
               contentPadding: EdgeInsets.zero,
               title: Text(
                 context.tr('share.image.colour.info.title'),

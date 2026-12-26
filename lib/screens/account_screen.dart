@@ -16,6 +16,7 @@ import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -307,24 +308,24 @@ class _AccountScreenState extends State<AccountScreen> {
                         : null,
                   ),
                 ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.daily_review_is_ready')),
                 value: _onDaily,
                 onChanged: (v) => setState(() => _onDaily = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.an_import_is_waiting')),
                 value: _onImport,
                 onChanged: (v) => setState(() => _onImport = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(
                   context.tr('app.account.a_metadata_fetch_finished'),
                 ),
                 value: _onFetch,
                 onChanged: (v) => setState(() => _onFetch = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.a_backup_finished')),
                 value: _onBackup,
                 onChanged: (v) => setState(() => _onBackup = v),

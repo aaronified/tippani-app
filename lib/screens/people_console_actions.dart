@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -181,7 +182,7 @@ Future<bool> mergeTwo(
               child: Column(
                 children: [
                   for (final r in [a, b])
-                    RadioListTile<int>(
+                    AppRadioRow<int>(
                       value: r.id,
                       title: Text(r.name),
                       subtitle: r.hint.isEmpty ? null : Text(r.hint),

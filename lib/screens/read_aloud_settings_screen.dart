@@ -7,6 +7,7 @@ import '../theme/tabler.dart';
 import '../widgets/problem_note.dart';
 import 'listen/listen_format.dart' show speedLabel;
 import 'prefs_widgets.dart';
+import '../widgets/toggles.dart';
 
 /// Chooses how the app reads aloud: which voice, how fast, how high. The voices are the ones Android's speech
 /// service offers, so the natural-sounding ones appear after installing them in Android's own settings.
@@ -257,7 +258,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  RadioListTile<String>(
+                  AppRadioRow<String>(
                     value: '',
                     title: Text(
                       context.tr('app.read_aloud_settings.automatic'),
@@ -308,7 +309,7 @@ class _ReadAloudSettingsScreenState extends State<ReadAloudSettingsScreen> {
                       onChanged: (v) => setState(() => _language = v),
                     ),
                     for (final v in shown)
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: _key(v.locale, v.name),
                         title: Text(
                           context.tr('app.read_aloud_settings.locale_name', {

@@ -46,6 +46,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../text/soft_breaks.dart';
 import 'server_link.dart' show retryServer;
+import '../widgets/toggles.dart';
 
 /// Settings: the connection to the server first, then a short list of groups (the library, syncing, preferences,
 /// audiobooks, look, administration, about), each opening its own page.
@@ -581,8 +582,8 @@ class SettingsScreen extends StatelessWidget {
       ),
     if (controller.paired)
       StatefulBuilder(
-        builder: (context, set) => SwitchListTile(
-          key: const ValueKey('keep-all-offline'),
+        builder: (context, set) => AppSwitchRow(
+          controlKey: const ValueKey('keep-all-offline'),
           secondary: const Icon(Ti.download),
           title: Text(context.tr('app.settings.keep_all_offline')),
           subtitle: Text(context.tr('app.settings.keep_all_offline_note')),

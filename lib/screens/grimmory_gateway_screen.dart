@@ -19,6 +19,7 @@ import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -674,9 +675,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
               child: Text(context.tr('app.grimmory_gateway.no_libraries')),
             ),
           for (final l in _libraries)
-            CheckboxListTile(
+            AppCheckRow(
               contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
               title: Text(l.name),
               value: _chosen.contains(l.id),
               onChanged: (v) => _toggle(l, v ?? false),
@@ -696,7 +696,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   List<Widget> _ratings(BuildContext context, GrimmoryConnection s) {
     final theme = Theme.of(context);
     return [
-      SwitchListTile(
+      AppSwitchRow(
         contentPadding: EdgeInsets.zero,
         title: Text(context.tr('app.grimmory_gateway.push')),
         value: s.push,
@@ -915,7 +915,7 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
               onChanged: (v) => setState(() => _remove = v ?? true),
               child: Column(
                 children: [
-                  RadioListTile<bool>(
+                  AppRadioRow<bool>(
                     contentPadding: EdgeInsets.zero,
                     value: true,
                     title: Text(
@@ -927,7 +927,7 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
                       }),
                     ),
                   ),
-                  RadioListTile<bool>(
+                  AppRadioRow<bool>(
                     contentPadding: EdgeInsets.zero,
                     value: false,
                     title: Text(context.tr('app.grimmory_gateway.db_off_only')),

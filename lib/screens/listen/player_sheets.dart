@@ -14,6 +14,7 @@ import 'listen_format.dart';
 import '../../widgets/chip_wrap.dart';
 import '../../widgets/message_bar.dart';
 import '../../widgets/app_field.dart';
+import '../../widgets/toggles.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -590,17 +591,17 @@ class _SettingsSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _SheetTitle(context.tr('app.listen.player_settings')),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.total_track')),
               value: p.totalTrack,
               onChanged: p.setTotalTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.chapter_track')),
               value: p.chapterTrack,
               onChanged: p.setChapterTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.scale_elapsed')),
               value: p.scaleBySpeed,
               onChanged: p.setScaleBySpeed,
@@ -615,13 +616,13 @@ class _SettingsSheet extends StatelessWidget {
               value: p.jumpForward,
               onChanged: p.setJumpForward,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.auto_rewind')),
               // kept as "turned off" so a stored choice reads the same; shown as what it does when on
               value: !p.disableAutoRewind,
               onChanged: (on) => p.setDisableAutoRewind(!on),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.fade_before_sleep')),
               value: !p.disableFade,
               onChanged: (on) => p.setDisableFade(!on),

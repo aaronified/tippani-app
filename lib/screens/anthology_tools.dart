@@ -15,6 +15,7 @@ import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -244,7 +245,7 @@ Future<String?> askGrouping(BuildContext context, String current) =>
                   ('person', context.tr('bin.kind.person.label')),
                   ('character', context.tr('common.field.character.label')),
                 ])
-                  RadioListTile<String>(value: value, title: Text(label)),
+                  AppRadioRow<String>(value: value, title: Text(label)),
               ],
             ),
           ),
@@ -324,8 +325,8 @@ Future<Map<String, bool>?> askSwitches(
                       for (final s in anthologySwitches.where(
                         (x) => x.part == part,
                       ))
-                        SwitchListTile(
-                          key: ValueKey('switch-${s.key}'),
+                        AppSwitchRow(
+                          controlKey: ValueKey('switch-${s.key}'),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 24,
                           ),
@@ -1085,7 +1086,7 @@ class _FillScreenState extends State<FillScreen> {
                 ),
               ],
               const SizedBox(height: 8),
-              SwitchListTile(
+              AppSwitchRow(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   context.tr(

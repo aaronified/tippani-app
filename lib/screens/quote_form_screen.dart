@@ -33,6 +33,7 @@ import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -877,7 +878,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 );
               },
             ),
-            SwitchListTile(
+            AppSwitchRow(
               contentPadding: EdgeInsets.zero,
               title: Text(context.tr('common.field.favourite.label')),
               value: _favourite,

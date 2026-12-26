@@ -13,6 +13,7 @@ import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import 'admin_widgets.dart' show confirmDialog;
 import 'library_widgets.dart';
+import '../widgets/toggles.dart';
 
 /// How many groups of duplicate works the phone holds, for the tab's badge.
 Future<int> countDuplicates(LibraryStore store, EditionStore? editions) async =>
@@ -162,7 +163,7 @@ class _DuplicatesTabState extends State<DuplicatesTab> {
                     child: Column(
                       children: [
                         for (final w in g.works)
-                          RadioListTile<int>(
+                          AppRadioRow<int>(
                             value: w.id,
                             dense: true,
                             contentPadding: EdgeInsets.zero,

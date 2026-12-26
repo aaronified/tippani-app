@@ -21,6 +21,7 @@ import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
+import '../widgets/toggles.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
@@ -292,7 +293,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 child: Column(
                   children: [
                     for (final w in group)
-                      RadioListTile<int>(
+                      AppRadioRow<int>(
                         value: w.id,
                         title: Text(w.title),
                         subtitle: Text(
@@ -871,11 +872,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                     vertical: 4,
                   ),
                   child: SurfaceCard(
-                    child: CheckboxListTile(
+                    child: AppCheckRow(
                       value: _on[_k(i, d)] ?? false,
                       onChanged: (v) =>
                           setState(() => _on[_k(i, d)] = v ?? false),
-                      controlAffinity: ListTileControlAffinity.leading,
                       title: Text(fieldName(d.field)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

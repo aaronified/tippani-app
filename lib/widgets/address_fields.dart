@@ -7,6 +7,7 @@ import '../theme/app_theme.dart' show flushTextButton;
 import '../theme/tabler.dart';
 import 'field_pair.dart';
 import 'app_field.dart';
+import 'toggles.dart';
 
 /// What an address form holds: the host, the port, the HTTPS switch and the URL base (ADR-0078). It makes the address the app
 /// has always sent ([address]), and takes one apart again ([fill]), so a saved connection shows in the new form and a whole
@@ -214,8 +215,8 @@ class _AddressFieldsState extends State<AddressFields> {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        SwitchListTile(
-          key: const Key('address-https'),
+        AppSwitchRow(
+          controlKey: const Key('address-https'),
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr('app.address.use_https')),
           value: _c.https,

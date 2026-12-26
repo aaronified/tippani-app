@@ -12,6 +12,7 @@ import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
+import '../widgets/toggles.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -656,10 +657,10 @@ class _FindingRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Checkbox(
+          AppCheckBox(
             value: selected,
             onChanged: (v) => onSelect(v ?? false),
-            visualDensity: VisualDensity.compact,
+            compact: true,
           ),
           Expanded(
             child: Column(

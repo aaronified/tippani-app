@@ -7,6 +7,7 @@ import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/toggles.dart';
 
 /// The name of a metadata source in words.
 String sourceName(String s) =>
@@ -309,7 +310,7 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                               vertical: 4,
                             ),
                             child: SurfaceCard(
-                              child: SwitchListTile(
+                              child: AppSwitchRow(
                                 // the server web's own words for this switch, as on the phone's keys page
                                 title: Text(
                                   context.tr(

@@ -17,6 +17,7 @@ import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -288,7 +289,7 @@ class ColoursScreen extends StatelessWidget {
       onTap: i == 0 ? null : () => _name(context, p, n, token),
       trailing: i == 0
           ? null
-          : Switch(
+          : AppSwitch(
               value: !p.colourHidden(token),
               onChanged: (on) => savePrefs(context, {'catHidden$n': !on}),
             ),
@@ -391,8 +392,8 @@ class SectionsScreen extends StatelessWidget {
         1;
     Widget section(String key, String title, String hint, bool hidden) {
       final onlyOne = lastShown && !hidden;
-      return SwitchListTile(
-        key: ValueKey('section-$key'),
+      return AppSwitchRow(
+        controlKey: ValueKey('section-$key'),
         title: Text(title),
         subtitle: Text(
           onlyOne ? context.tr('app.prefs.at_least_one_of_these_three') : hint,
@@ -426,8 +427,8 @@ class SectionsScreen extends StatelessWidget {
               context.tr('nav.section.quotes.what'),
               p.hideQuotes,
             ),
-            SwitchListTile(
-              key: const ValueKey('section-showAnthologies'),
+            AppSwitchRow(
+              controlKey: const ValueKey('section-showAnthologies'),
               title: Text(context.tr('nav.tab.anthologies.label')),
               subtitle: Text(context.tr('nav.section.anthologies.what')),
               value: p.showAnthologies || !p.known,
@@ -611,7 +612,7 @@ class ReviewPrefsScreen extends StatelessWidget {
               ],
               onChanged: (v) => savePrefs(context, {'srStart': v}),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('settings.quiz.submit.aria')),
               subtitle: Text(context.tr('app.prefs.tap_to_choose_then_submit')),
               value: p.srSubmit,
@@ -671,7 +672,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('settings.quiz.practice-counts.title')),
               subtitle: Text(
                 context.tr('app.prefs.practice_answers_count_too'),
@@ -812,7 +813,7 @@ class _ContextRulesScreenState extends State<ContextRulesScreen> {
     ValueChanged<int?> onChanged,
   ) => Column(
     children: [
-      SwitchListTile(
+      AppSwitchRow(
         title: Text(label),
         subtitle: Text(
           value == null
@@ -867,7 +868,7 @@ Future<void> showWorkContextRule(
       builder: (ctx, set) {
         Widget half(String label, int? v, ValueChanged<int?> on) => Column(
           children: [
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(label),
               subtitle: Text(
                 v == null
@@ -910,19 +911,19 @@ Future<void> showWorkContextRule(
                   onChanged: (v) => set(() => enforce = v ?? ''),
                   child: Column(
                     children: [
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: '',
                         title: Text(
                           ctx.tr('app.prefs.leave_quotes_already_adjusted'),
                         ),
                       ),
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: 'clamp',
                         title: Text(
                           ctx.tr('app.prefs.bring_wider_ones_down_to_this'),
                         ),
                       ),
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: 'clear',
                         title: Text(ctx.tr('app.prefs.clear_every_adjustment')),
                       ),
@@ -1057,7 +1058,7 @@ class _QuestionSwitch extends StatelessWidget {
         if (next.contains(k)) k,
     ];
     final leavesNothing = !ordered.any(ServerPrefs.universalQuestions.contains);
-    return SwitchListTile(
+    return AppSwitchRow(
       title: Text(context.tr('quiz.question.$kind.label')),
       subtitle: Text(context.tr('app.prefs.hint_$kind')),
       value: asked,

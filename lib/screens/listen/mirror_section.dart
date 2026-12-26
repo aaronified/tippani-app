@@ -7,6 +7,7 @@ import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/mirror/edition_store.dart';
 import '../../listen/abs/abs_problem.dart';
+import '../../widgets/toggles.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -147,7 +148,7 @@ class _MirrorSectionState extends State<MirrorSection> {
                 ),
               ),
             for (final l in _libraries)
-              CheckboxListTile(
+              AppCheckRow(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.name),
                 subtitle: Text(countWords('book', _counts[l.id] ?? 0)),
