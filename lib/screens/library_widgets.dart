@@ -973,14 +973,19 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disc = math.max(
+      88.0,
+      MediaQuery.textScalerOf(context).scale(IconSizes.empty) + 40,
+    );
     final body = Padding(
       padding: const EdgeInsets.all(40),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 88,
-            height: 88,
+            // the circle grows with the glyph, which grows with the text: at twice the size it spilled out
+            width: disc,
+            height: disc,
             decoration: BoxDecoration(
               color: problem
                   ? scheme.errorContainer
