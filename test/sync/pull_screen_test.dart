@@ -246,6 +246,29 @@ void main() {
       expect((await lib.quotes()).single.text, 'Fear.');
     });
 
+    testWidgets('sync now says Synced, or why not and that the phone keeps it', (
+      tester,
+    ) async {
+      late FakeServer world;
+      await open(tester, seed: (lib, server) async => world = server);
+      await tester.tap(find.text('Sync with server'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Synced'), findsOneWidget);
+
+      world.unreachable = true;
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't sync: The server could not be reached, kept on this phone",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Synced'), findsNothing);
+    });
+
     testWidgets(
       'a clash shows both versions and nothing changes until a choice is made; keep the server\'s changes the phone only',
       (tester) async {

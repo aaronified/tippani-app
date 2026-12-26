@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import '../../theme/danger.dart';
 
 import '../../l10n/l10n.dart';
+import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/mirror/edition_store.dart';
+import '../../listen/mirror/mirror_controller.dart';
 import '../../listen/abs/abs_problem.dart';
+import '../../widgets/outcome.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -80,6 +83,44 @@ class _MirrorSectionState extends State<MirrorSection> {
     }
   }
 
+  /// Why the last cover or details did not come, in words.
+  String _whyNot(MirrorController m) => switch (m.fetchError) {
+    null => context.tr('app.outcome.no_cover'),
+    final AbsException e => context.tr(absProblemToken(e)),
+    _ => context.tr('app.outcome.unknown'),
+  };
+
+  /// A run the reader asked for, and then how it went.
+  Future<void> _run(MirrorController m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await m.run() || !mounted) return;
+    final e = m.error;
+    sayOutcome(
+      messenger,
+      syncedWords(why: e == null ? null : context.tr(absProblemToken(e))),
+    );
+  }
+
+  Future<void> _fetch(MirrorController m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await m.fetchMetadata() || !mounted) return;
+    final e = m.error;
+    final missed = m.fetchFailed > 0
+        ? trn('app.outcome.unfetched', m.fetchFailed)
+        : '';
+    sayOutcome(
+      messenger,
+      e != null
+          ? notFetchedWords(context.tr(absProblemToken(e)))
+          : m.fetched == 0 && m.fetchFailed > 0
+          ? notFetchedWords(_whyNot(m))
+          : fetchedWords([
+              if (m.fetched > 0) trn('app.outcome.books', m.fetched),
+            ]),
+      notes: [if (e == null && m.fetched > 0) missed],
+    );
+  }
+
   Future<void> _undo() async {
     final yes = await showDialog<bool>(
       context: context,
@@ -102,15 +143,20 @@ class _MirrorSectionState extends State<MirrorSection> {
     if (yes != true) return;
     final left = await widget.kit.mirror!.undoLast();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          left.isEmpty
-              ? context.tr('app.listen.mirror_undone')
-              : context.tr('app.listen.mirror_undone_left', {'n': left.length}),
+    ScaffoldMessenger.of(context)
+      // over the message of the run being undone, not queued behind it
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            left.isEmpty
+                ? context.tr('app.listen.mirror_undone')
+                : context.tr('app.listen.mirror_undone_left', {
+                    'n': left.length,
+                  }),
+          ),
         ),
-      ),
-    );
+      );
   }
 
   @override
@@ -156,7 +202,7 @@ class _MirrorSectionState extends State<MirrorSection> {
                     ? null
                     : (on) async {
                         await m.choose(l.id, on ?? false);
-                        await m.run();
+                        if (mounted) await _run(m);
                       },
               ),
             if (m.chosen.isNotEmpty)
@@ -213,7 +259,7 @@ class _MirrorSectionState extends State<MirrorSection> {
                 child: Text(
                   context.tr('app.listen.fetch_failed', {
                     'n': m.fetchFailed,
-                    'why': m.fetchFailure,
+                    'why': _whyNot(m),
                   }),
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
@@ -224,12 +270,12 @@ class _MirrorSectionState extends State<MirrorSection> {
               children: [
                 if (m.chosen.isNotEmpty)
                   OutlinedButton(
-                    onPressed: m.running ? null : m.run,
+                    onPressed: m.running ? null : () => _run(m),
                     child: Text(context.tr('app.listen.mirror_refresh')),
                   ),
                 OutlinedButton(
                   key: const ValueKey('fetch-metadata'),
-                  onPressed: m.running || m.filling ? null : m.fetchMetadata,
+                  onPressed: m.running || m.filling ? null : () => _fetch(m),
                   child: Text(context.tr('app.listen.fetch_metadata')),
                 ),
                 if (_batch != null && !m.running)

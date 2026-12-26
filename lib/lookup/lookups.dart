@@ -27,6 +27,11 @@ class LookupProblem extends ServerException {
   final bool needsKey;
 }
 
+/// Every source answered and none had anything: not a failure, so a screen says nothing new was found.
+class NothingFound extends LookupProblem {
+  const NothingFound(super.message);
+}
+
 /// A door to the sources that can answer from this phone, and says when it did.
 abstract interface class PhoneLooks {
   /// Whether the last answer was looked up by this phone rather than the server.

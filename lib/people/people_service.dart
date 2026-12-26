@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 
 /// One work a person is credited on (a book they wrote, a film they directed).
 class PersonCredit {
@@ -380,7 +381,8 @@ abstract class PeopleService {
   /// Takes the portrait away.
   Future<void> clearPortrait(int id);
 
-  /// Asks the server's sources for a portrait, bio and dates; returns what it says it found.
+  /// Asks the server's sources for a portrait, bio and dates; returns the sentence for the reader saying what was
+  /// filled.
   Future<String> fetch(int id);
 
   /// Sets the signature from a picture the reader chose. [source] credits where it came from ('wikidata' for one
@@ -451,11 +453,17 @@ class PairedPeopleService implements PeopleService {
 
   @override
   Future<String> fetch(int id) => serverCall<String>(_controller, (c) async {
+    Future<PersonDetail?> read() async =>
+        PersonDetail.fromJson(await c.getJsonLive('/people/id/$id'));
+    // what the server holds now, not a copy the phone kept: the answer is said by what it adds to this
+    final before = await read();
     final r = await c.postJson('/people/id/$id/fetch', const {});
-    final p = r is Map ? r['person'] : null;
-    return p is Map
-        ? tx('app.people_service.fetched_what_the_server_could_find')
-        : 'Done.';
+    final after =
+        PersonDetail.fromJson(r is Map ? r['person'] : null) ?? await read();
+    if (after == null) {
+      throw ServerException(tx('app.server_call.unexpected'));
+    }
+    return fetchedWords(filledOnPerson(before, after));
   });
 
   @override

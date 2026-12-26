@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../sync/push_sync.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/material_surface.dart';
 
 /// What a push did, in plain words, for the screen. Counts and the phone's own item numbers only: it never
-/// repeats what anything said.
-List<String> describePush(PushResult r) {
+/// repeats what anything said. A screen that has already said why it stopped leaves that line out ([why]).
+List<String> describePush(PushResult r, {bool why = true}) {
   final lines = <String>[];
   if (r.sent == 0 &&
       r.alreadyThere == 0 &&
@@ -27,7 +28,7 @@ List<String> describePush(PushResult r) {
       lines.add(trn('app.sync.already_there', r.alreadyThere));
     }
   }
-  switch (r.stoppedBy) {
+  switch (why ? r.stoppedBy : null) {
     case null:
       break;
     case ApiFailure.network || ApiFailure.timeout:
@@ -151,7 +152,13 @@ class _SyncScreenState extends State<SyncScreen> {
               ),
             if (_result != null) ...[
               const SizedBox(height: 24),
-              for (final line in describePush(_result!))
+              for (final line in [
+                syncResultWords(
+                  stoppedBy: _result!.stoppedBy,
+                  refused: _result!.refused.length,
+                ),
+                ...describePush(_result!, why: false),
+              ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(line),

@@ -32,6 +32,18 @@ class ServerException implements Exception {
   String toString() => message;
 }
 
+/// The sentence for a kind of failure, where the server said nothing of its own.
+String failureWords(ApiFailure failure) => tx(switch (failure) {
+  ApiFailure.network => 'app.admin_service.the_server_could_not_be_reached',
+  ApiFailure.timeout => 'app.admin_service.the_server_took_too_long_to',
+  ApiFailure.unauthorised =>
+    'app.board_service.the_server_no_longer_accepts_this',
+  ApiFailure.forbidden => 'app.account_service.the_server_does_not_allow_that',
+  ApiFailure.rateLimited => 'app.board_service.the_server_asks_you_to_wait',
+  ApiFailure.server ||
+  ApiFailure.badResponse => 'app.admin_service.the_server_could_not_do_that',
+});
+
 /// Runs [run] against the paired server and turns every way it can fail into a [ServerException] with a
 /// plain message. A call that returns nothing (a delete) is fine: "not paired" is decided by [AppController.paired],
 /// never by what [run] returns.
@@ -47,25 +59,10 @@ Future<T> serverCall<T>(
   } on ApiException catch (e) {
     throw ServerException(
       switch (e.failure) {
-        ApiFailure.network => tx(
-          'app.admin_service.the_server_could_not_be_reached',
-        ),
-        ApiFailure.timeout => tx(
-          'app.admin_service.the_server_took_too_long_to',
-        ),
-        ApiFailure.unauthorised => tx(
-          'app.board_service.the_server_no_longer_accepts_this',
-        ),
-        ApiFailure.forbidden => tx(
-          'app.account_service.the_server_does_not_allow_that',
-        ),
-        ApiFailure.rateLimited => tx(
-          'app.board_service.the_server_asks_you_to_wait',
-        ),
-        ApiFailure.server || ApiFailure.badResponse =>
-          e.detail.trim().isNotEmpty
-              ? serverWords(e.detail.trim())
-              : tx('app.admin_service.the_server_could_not_do_that'),
+        ApiFailure.server || ApiFailure.badResponse
+            when e.detail.trim().isNotEmpty =>
+          serverWords(e.detail.trim()),
+        _ => failureWords(e.failure),
       },
       detail: e.detail.trim(),
       status: e.status,

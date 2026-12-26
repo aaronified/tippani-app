@@ -7,6 +7,7 @@ import '../api/server_call.dart';
 import '../people/people_console.dart';
 import '../people/people_service.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/large_text.dart';
@@ -17,16 +18,20 @@ void _say(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// Runs [job] and says what the server refused with. True when it worked.
+/// Runs [job] and says what the server refused with (with [fetching], as a fetch that could not be done). True when
+/// it worked.
 Future<bool> consoleCall(
   BuildContext context,
-  Future<void> Function() job,
-) async {
+  Future<void> Function() job, {
+  bool fetching = false,
+}) async {
   try {
     await job();
     return true;
   } on ServerException catch (e) {
-    if (context.mounted) _say(context, e.message);
+    if (context.mounted) {
+      _say(context, fetching ? notFetchedWords(e) : e.message);
+    }
     return false;
   }
 }

@@ -9,6 +9,7 @@ import '../api/capabilities.dart';
 import '../api/speech_models.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../l10n/server_words.dart';
 import '../widgets/page_foot.dart';
 import '../theme/material_surface.dart';
@@ -74,6 +75,9 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
 
   /// Per model: the words of the last refused action, kept until the next action on that model.
   final Map<String, String> _problems = {};
+
+  /// Models whose fetch was asked for here, to say how each one went.
+  final Set<String> _asked = {};
 
   /// Models with an action in flight: a second tap on the same model is ignored (ADR-0041).
   final Set<String> _running = {};
@@ -141,10 +145,29 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
       final list = await widget.call((a) => a.list());
       if (!mounted) return;
       setState(() => _models = list);
+      _sayFetched(list);
     } on Object {
       // keep what is shown; the next read tries again
     }
     if (mounted) _schedule();
+  }
+
+  /// Says how a fetch asked for here went, once the server has finished with it.
+  void _sayFetched(List<SpeechModelInfo> list) {
+    for (final m in list) {
+      final ready = m.state == ServerModelState.ready;
+      if (!ready && m.state != ServerModelState.failed) continue;
+      if (!_asked.remove(m.id)) continue;
+      final why = serverWords(m.message.trim());
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        ready
+            ? fetchedWords([_name(context, m)])
+            : notFetchedWords(
+                why.isEmpty ? context.tr('app.outcome.unknown') : why,
+              ),
+      );
+    }
   }
 
   /// Reads again in a few seconds while any model is being fetched; with none being fetched, nothing is scheduled.
@@ -184,6 +207,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     ServerModelState now,
     Future<void> Function(SpeechModelsApi api) run,
   ) async {
+    final fetching = now == ServerModelState.fetching;
     if (!_running.add(m.id)) return;
     setState(() {
       _problems.remove(m.id);
@@ -191,8 +215,15 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
     });
     try {
       await widget.call(run);
+      if (fetching) _asked.add(m.id);
     } on Object catch (e) {
-      if (mounted) setState(() => _problems[m.id] = _words(e));
+      if (mounted) {
+        setState(
+          () => _problems[m.id] = fetching
+              ? notFetchedWords(_words(e))
+              : _words(e),
+        );
+      }
     } finally {
       _running.remove(m.id);
     }

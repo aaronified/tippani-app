@@ -301,7 +301,8 @@ class SettingsScreen extends StatelessWidget {
 
   bool _serverTrouble(BuildContext context) => _troubleLine(context) != null;
 
-  Future<void> _tryAgain() => retryServer(controller, harness.auto);
+  Future<void> _tryAgain(BuildContext context) =>
+      retryServer(controller, harness.auto, ScaffoldMessenger.of(context));
 
   /// The Server row: the address and how the server is. A failure (the server does not answer, is too old or too new,
   /// refused the question, or fails the reads) is said in a sentence in the danger colour with the warning mark and a
@@ -354,7 +355,9 @@ class SettingsScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: OutlinedButton.icon(
-                      onPressed: controller.checking ? null : _tryAgain,
+                      onPressed: controller.checking
+                          ? null
+                          : () => _tryAgain(context),
                       icon: const Icon(Ti.refresh),
                       label: Text(context.tr('app.listen.try_again')),
                     ),

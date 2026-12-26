@@ -282,8 +282,6 @@ app.lookup.books_key = Your Google Books key was rejected or is out of quota, an
 app.lookup.books_quota = Google Books' free quota is used up for today, and Open Library had no match. A free Google Books key of your own gives you a private quota.
 app.lookup.by_phone = Looked up by this phone.
 app.lookup.cast_not_sent = The cast is on this phone; the server would not take it.
-app.lookup.changed.one = This phone changed {n} work.
-app.lookup.changed.other = This phone changed {n} works.
 app.lookup.discard_kept = Discard what this phone looked up
 app.lookup.fetching_covers = This phone is fetching the missing covers.
 app.lookup.filling = This phone is filling in what it can.
@@ -876,7 +874,6 @@ app.metadata_tools.no_id.one = 1 has no id to look up by
 app.metadata_tools.no_id.other = {n} have no id to look up by
 app.metadata_tools.no_work_looks_saved_twice = No work looks saved twice.
 app.metadata_tools.no_work_matches = No work matches.
-app.metadata_tools.nothing_to_change_summary = Nothing to change: {summary}.
 app.metadata_tools.place_in_the_series = Place in the series
 app.metadata_tools.quotes_tags_and_credits_move_to = Quotes, tags and credits move to the one you keep. The others go to the Bin.
 app.metadata_tools.re_check = Re-check
@@ -885,7 +882,6 @@ app.metadata_tools.search_titles_and_creators = Title or creator
 app.metadata_tools.small_cover = small cover
 app.metadata_tools.source_link = Source link
 app.metadata_tools.the_server_is_fetching_the_missing = The server is fetching the missing covers.
-app.metadata_tools.the_web_had_nothing_new = The web had nothing new.
 app.metadata_tools.web_x = Web: {x}
 app.metadata_tools.not_checked_x = Could not be checked: {x}
 app.metadata_tools.what_the_web_says = What the web says
@@ -910,6 +906,24 @@ app.metadata_tools.apply_n = Apply {n}
 app.page_selector.tap_a_word_to_take_it = Tap a word to take it or leave it out. Drag a box across words to take them.
 
 # --- pair ---
+app.outcome.books.one = covers and details for 1 book
+app.outcome.books.other = covers and details for {n} books
+app.outcome.covers.one = 1 cover
+app.outcome.covers.other = {n} covers
+app.outcome.details.one = details for 1 work
+app.outcome.details.other = details for {n} works
+app.outcome.fetch_failed = Couldn't fetch: {why}
+app.outcome.fetched = Fetched: {what}
+app.outcome.no_cover = no cover came back
+app.outcome.nothing_new = Nothing new found
+app.outcome.refused.one = the server refused 1 item
+app.outcome.refused.other = the server refused {n} items
+app.outcome.sync_failed = Couldn't sync: {why}
+app.outcome.sync_failed_kept = Couldn't sync: {why}, kept on this phone
+app.outcome.synced = Synced
+app.outcome.unfetched.one = 1 cover or detail could not be fetched
+app.outcome.unfetched.other = {n} covers or details could not be fetched
+app.outcome.unknown = something went wrong
 app.pair.a_pairing_code_is_pairing_code = A code is {pairing_code_length} letters and numbers, like 7K2M9QXD.
 app.pair.could_not_reach_the_server_check = Could not reach the server.
 app.pair.my_android_phone = My Android phone
@@ -961,7 +975,6 @@ app.people_console_actions.the_person_is_removed_and_credits = The person is rem
 app.people_console_actions.who_they_are = Who they are
 
 # --- people_service ---
-app.people_service.fetched_what_the_server_could_find = Fetched what the server could find.
 
 # --- person ---
 app.person.about = About

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/problem_note.dart';
@@ -14,6 +16,7 @@ import '../widgets/address_fields.dart';
 import '../widgets/account_line.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/group_card.dart';
+import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
@@ -104,9 +107,15 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// Under the password: why the server turned the sign-in down.
   String? _formProblem;
 
-  /// One line under the buttons that stays until the next action: "Sync started", or why an action failed.
+  /// One line under the buttons that stays until the next action: how a sync went, or why an action failed.
   String? _message;
   bool _messageIsProblem = false;
+
+  /// The press of Sync now being followed, so only the latest says how it went.
+  int _press = 0;
+
+  /// How a followed run failed, as said under the buttons: the card's line about the last run says nothing twice.
+  String? _runSaid;
 
   bool get _gateway => serverHasAbsGateway(widget.capabilities);
 
@@ -291,7 +300,15 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
 
   void _syncNow() {
     setState(() => _message = null);
+    final press = ++_press;
     _queue.add(() async {
+      var before = _status?.lastRunAt ?? '';
+      try {
+        // a run since this one is what the press asked for
+        before = (await widget.call((a) => a.status())).lastRunAt;
+      } on Object {
+        // the one on the screen will do
+      }
       try {
         await widget.call((a) => a.syncNow());
         if (!mounted) return;
@@ -299,9 +316,39 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           _message = context.tr('app.abs_gateway.sync_started');
           _messageIsProblem = false;
         });
+        unawaited(_follow(press, before));
       } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
+        if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
       }
+    });
+  }
+
+  /// Says how the sync just asked for went, once the server has run it.
+  Future<void> _follow(int press, String before) async {
+    bool wanted() => mounted && press == _press;
+    final end = await syncOutcome(
+      before: before,
+      alive: wanted,
+      read: () async {
+        final s = await widget.call((a) => a.status());
+        // a change still going out is drawn from the screen's own state until it lands
+        if (!s.syncing && wanted() && !_queue.working) {
+          setState(() => _status = s);
+        }
+        return (
+          running: s.syncing,
+          ranAt: s.lastRunAt,
+          failed: s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok',
+          why: s.lastMessage,
+        );
+      },
+    );
+    // nothing else has been done on the screen in the meantime
+    if (end == null || !wanted()) return;
+    setState(() {
+      _message = end.words;
+      _messageIsProblem = end.failed;
+      _runSaid = end.failed ? end.words : null;
     });
   }
 
@@ -457,7 +504,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           const SizedBox(height: 4),
           Text(last),
           if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
-          if (failed && s.lastMessage.isNotEmpty)
+          if (failed &&
+              s.lastMessage.isNotEmpty &&
+              (_message == null || _message != _runSaid))
             Text(
               context.tr('app.abs_gateway.last_failed', {
                 'why': serverWords(s.lastMessage),

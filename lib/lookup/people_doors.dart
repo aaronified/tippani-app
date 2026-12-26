@@ -12,6 +12,7 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../people/people_directory.dart' show foldName;
 import '../people/people_service.dart';
+import '../widgets/outcome.dart';
 import 'check.dart' show LocalCovers;
 import 'kept_people.dart';
 import 'lookups.dart';
@@ -29,8 +30,9 @@ abstract class PersonLookups {
   /// The role [name] has in the library on this phone, which decides where they are looked for.
   Future<String> roleOf(String name, String otherwise);
 
-  /// Looks [name] up and keeps what was found. Throws a [LookupProblem] when nothing could be.
-  Future<void> lookUp(String kind, String name, {int serverId = 0});
+  /// Looks [name] up and keeps what was found, returning the names of what that filled on the page. Throws
+  /// [NothingFound] when no source has anything, and a [LookupProblem] when one could not be asked.
+  Future<List<String>> lookUp(String kind, String name, {int serverId = 0});
 
   /// Their signature, shown to the reader before it is kept; null when none was found.
   Future<Uint8List?> findSignature(String kind, String name);
@@ -69,6 +71,9 @@ class FallbackPeopleService
 
   /// Whom each record the pages read is, for a lookup when the server then cannot do it.
   final _who = <int, ({String name, String kind})>{};
+
+  /// The server's own record of each, as last read: what a lookup of this phone's is measured against.
+  final _held = <int, PersonDetail>{};
   bool _byPhone = false;
 
   @override
@@ -130,7 +135,11 @@ class FallbackPeopleService
   }
 
   @override
-  Future<void> lookUp(String kind, String name, {int serverId = 0}) async {
+  Future<List<String>> lookUp(
+    String kind,
+    String name, {
+    int serverId = 0,
+  }) async {
     final titles = [
       for (final w in await _worksOf(name))
         if (w.kind == WorkKind.book) w.title,
@@ -139,24 +148,34 @@ class FallbackPeopleService
     final portrait = await _keepPicture(found.portrait, 'portrait');
     final signature = await _keepPicture(found.signature, 'signature');
     if (found.isEmpty) {
-      throw LookupProblem(tx('app.lookup.person_none', {'name': name}));
+      throw NothingFound(tx('app.lookup.person_none', {'name': name}));
     }
     await people.ready;
-    final old = people.find(name) ?? KeptPerson(name: name, kind: kind);
+    final kept = people.find(name);
+    final old = kept ?? KeptPerson(name: name, kind: kind);
     String newer(String a, String b) => a.isEmpty ? b : a;
-    await people.put(
-      old.copyWith(
-        serverId: serverId > 0 ? serverId : null,
-        bio: newer(found.bio, old.bio),
-        born: newer(found.born, old.born),
-        died: newer(found.died, old.died),
-        links: {...old.links, ...found.links},
-        portrait: newer(portrait, old.portrait),
-        signature: newer(signature, old.signature),
-        unsent: true,
-      ),
+    final next = old.copyWith(
+      serverId: serverId > 0 ? serverId : null,
+      bio: newer(found.bio, old.bio),
+      born: newer(found.born, old.born),
+      died: newer(found.died, old.died),
+      links: {...old.links, ...found.links},
+      portrait: newer(portrait, old.portrait),
+      signature: newer(signature, old.signature),
+      unsent: true,
     );
+    final record = _held[serverId];
+    // what the page drew before, and what it draws now
+    PersonDetail? drawn(KeptPerson? k) =>
+        record == null ? k?.asDetail() : k?.over(record) ?? record;
+    final filled = filledOnPerson(
+      drawn(kept),
+      drawn(next)!,
+      newPicturesOnly: true,
+    );
+    await people.put(next);
     await send?.call();
+    return filled;
   }
 
   @override
@@ -219,6 +238,7 @@ class FallbackPeopleService
     final p = await server.person(id);
     if (p == null) return null;
     _who[id] = (name: p.name, kind: _kindOf(p));
+    _held[id] = p;
     await people.ready;
     return people.find(p.name)?.over(p) ?? p;
   }
@@ -234,9 +254,12 @@ class FallbackPeopleService
     } on ServerException catch (e) {
       final who = _who[id];
       if (who == null || !phoneShouldTry(e)) rethrow;
-      await lookUp(who.kind, who.name, serverId: id);
       _byPhone = true;
-      return tx('app.lookup.by_phone');
+      try {
+        return fetchedWords(await lookUp(who.kind, who.name, serverId: id));
+      } on NothingFound {
+        return fetchedWords(const []);
+      }
     }
   }
 

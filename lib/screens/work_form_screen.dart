@@ -12,6 +12,7 @@ import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../lookup/lookups.dart' show LookupProblem;
 import '../lookup/notes.dart';
 import '../theme/tabler.dart';
@@ -142,8 +143,8 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
-          _keyError = e is LookupProblem && e.needsKey ? e.message : null;
-          _error = e.message;
+          _error = notFetchedWords(e);
+          _keyError = e is LookupProblem && e.needsKey ? _error : null;
         });
       }
     }
@@ -179,11 +180,31 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       ),
     );
     if (chosen == null || !mounted) return;
+    final filled = <String>[];
+    void fill(TextEditingController field, String value, String name) {
+      if (value.isEmpty || field.text.trim() == value) return;
+      field.text = value;
+      filled.add(name);
+    }
+
     setState(() {
-      _title.text = chosen.title;
-      if (chosen.creator.isNotEmpty) _creator.text = chosen.creator;
-      if (chosen.year != null) _year.text = '${chosen.year}';
+      fill(_title, chosen.title, context.tr('common.field.title.label'));
+      fill(
+        _creator,
+        chosen.creator,
+        context.tr(
+          _kind == WorkKind.film || _kind == WorkKind.show
+              ? 'common.field.director.label'
+              : 'common.field.author.label',
+        ),
+      );
+      fill(
+        _year,
+        '${chosen.year ?? ''}',
+        context.tr('common.field.year.label'),
+      );
     });
+    sayOutcome(ScaffoldMessenger.of(context), fetchedWords(filled));
   }
 
   static String _seriesNumber(double n) =>

@@ -496,6 +496,40 @@ void main() {
     expect(find.text('Sync started'), findsOneWidget);
   });
 
+  testWidgets('Sync now says Synced, or why not, once the server has run it', (
+    t,
+  ) async {
+    for (final (ran, outcome, why, said) in [
+      ('2030-01-01T00:00:00Z', 'ok', '', 'Synced'),
+      (
+        '2030-01-02T00:00:00Z',
+        'failed',
+        'The disk is full.',
+        "Couldn't sync: The disk is full",
+      ),
+    ]) {
+      server.status = connectedStatus();
+      await show(t);
+      await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+      // the server is running it
+      server.status = {...connectedStatus(), 'syncing': true};
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Sync started'), findsOneWidget);
+      server.status = {
+        ...connectedStatus(),
+        'last_run_at': ran,
+        'last_outcome': outcome,
+        'last_message': why,
+      };
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(find.text(said), findsOneWidget);
+      expect(find.text('Sync started'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a refused Sync now says why and stays on screen', (t) async {
     server.status = connectedStatus();
     await show(t);

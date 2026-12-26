@@ -27,6 +27,7 @@ import '../theme/app_theme.dart';
 import 'people_console_actions.dart';
 import 'role_name.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -308,7 +309,10 @@ class _PersonScreenState extends State<PersonScreen> {
     if (mounted) setState(() => _framable = ok ? image : '');
   }
 
-  Future<void> _run(Future<void> Function(PeopleService s) job) async {
+  Future<void> _run(
+    Future<void> Function(PeopleService s) job, {
+    bool fetching = false,
+  }) async {
     final s = _service;
     if (s == null) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -318,23 +322,22 @@ class _PersonScreenState extends State<PersonScreen> {
       await _dir?.refresh();
       await _load();
     } on ServerException catch (e) {
-      _say(messenger, e, keys);
+      _say(messenger, e, keys, fetching: fetching);
     }
   }
 
-  /// The failure in its own words, with the way to the keys where a source lacked one.
+  /// The failure in its own words (with [fetching], as a fetch that could not be done), with the way to the keys
+  /// where a source lacked one.
   void _say(
     ScaffoldMessengerState messenger,
     ServerException e,
-    SnackBarAction? keys,
-  ) => messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(e.message),
-        action: e is LookupProblem && e.needsKey ? keys : null,
-      ),
-    );
+    SnackBarAction? keys, {
+    bool fetching = false,
+  }) => sayOutcome(
+    messenger,
+    fetching ? notFetchedWords(e) : e.message,
+    action: e is LookupProblem && e.needsKey ? keys : null,
+  );
 
   /// This phone's own lookups of who the page is about, where the app has them.
   PersonLookups? get _lookups {
@@ -350,13 +353,11 @@ class _PersonScreenState extends State<PersonScreen> {
     final keys = keysAction(context);
     try {
       final said = await step(l);
-      if (said != null) {
-        messenger
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(said)));
-      }
+      if (said != null) sayOutcome(messenger, said);
+    } on NothingFound {
+      sayOutcome(messenger, fetchedWords(const []));
     } on ServerException catch (e) {
-      _say(messenger, e, keys);
+      _say(messenger, e, keys, fetching: true);
     }
     await _dir?.refresh();
     if (mounted) setState(() {});
@@ -364,21 +365,23 @@ class _PersonScreenState extends State<PersonScreen> {
 
   Future<String> _role(PersonLookups l) => l.roleOf(widget.name, widget.kind);
 
-  // what it found is drawn with its own line saying this phone looked (PhoneNote), so no message says it again
-  Future<void> _lookUpHere() => _onPhone((l) async {
-    await l.lookUp(await _role(l), widget.name, serverId: _id);
-    return null;
-  });
+  // that this phone looked is said by the line on the page (PhoneNote), so the message says only what was filled
+  Future<void> _lookUpHere() => _onPhone(
+    (l) async => fetchedWords(
+      await l.lookUp(await _role(l), widget.name, serverId: _id),
+    ),
+  );
 
   /// [_lookUpSignature] for a page with no record: found, shown, and kept on the phone when accepted.
   Future<void> _signatureHere() => _onPhone((l) async {
     final none = context.tr('identity.signature.fetch.none');
+    final kept = fetchedWords([context.tr('common.field.signature.label')]);
     final role = await _role(l);
     final found = await l.findSignature(role, widget.name);
     if (found == null) return none;
     if (!mounted || !await _wantsSignature(found, widget.name)) return null;
     await l.keepSignature(role, widget.name, found, serverId: _id);
-    return null;
+    return kept;
   });
 
   Future<bool> _wantsSignature(Uint8List found, String name) async =>
@@ -459,7 +462,14 @@ class _PersonScreenState extends State<PersonScreen> {
       );
       if (pick == null || !mounted) return;
       if (pick is FromLink) {
-        await _run((s) => s.setPortraitFromLink(_id, pick.url));
+        final messenger = ScaffoldMessenger.of(context);
+        final got = fetchedWords([
+          context.tr('app.metadata_tools.field_portrait'),
+        ]);
+        await _run((s) async {
+          await s.setPortraitFromLink(_id, pick.url);
+          sayOutcome(messenger, got);
+        }, fetching: true);
         return;
       }
     }
@@ -508,7 +518,7 @@ class _PersonScreenState extends State<PersonScreen> {
     try {
       found = await s.lookUpSignature(_id);
     } on ServerException catch (e) {
-      _say(messenger, e, keys);
+      _say(messenger, e, keys, fetching: true);
       return;
     }
     if (!mounted) return;
@@ -524,9 +534,11 @@ class _PersonScreenState extends State<PersonScreen> {
       return;
     }
     final bytes = found;
-    await _run(
-      (s) => s.uploadSignature(_id, bytes, 'signature.png', source: 'wikidata'),
-    );
+    final kept = fetchedWords([context.tr('common.field.signature.label')]);
+    await _run((s) async {
+      await s.uploadSignature(_id, bytes, 'signature.png', source: 'wikidata');
+      sayOutcome(messenger, kept);
+    });
   }
 
   PeopleConsole? get _console {
@@ -728,15 +740,18 @@ class _PersonScreenState extends State<PersonScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final id = await s.ensure(widget.kind, widget.name);
+      String said;
       try {
-        await s.fetch(id);
-      } on ServerException {
-        // the record is made; a source that has nothing, or is down, leaves it plain for now
+        said = await s.fetch(id);
+      } on ServerException catch (e) {
+        // the record is made all the same: a source that is down leaves it plain for now
+        said = notFetchedWords(e);
       }
       await _dir?.refresh();
       if (!mounted) return;
       setState(() => _id = id);
       await _load();
+      sayOutcome(messenger, said);
     } on ServerException catch (e) {
       // no server to file them on: looked up here, and filed when it answers
       if (_lookups != null && mounted && phoneShouldTry(e)) {
@@ -802,12 +817,10 @@ class _PersonScreenState extends State<PersonScreen> {
           label: context.tr('app.person.look_up_portrait_and_details'),
           onPressed: () {
             final messenger = ScaffoldMessenger.of(context);
-            _run((s) async {
-              final said = await s.fetch(_id);
-              // this phone's own lookup is said by the line on the page (PhoneNote); a server's answer has none
-              if (byPhone(s)) return;
-              messenger.showSnackBar(SnackBar(content: Text(said)));
-            });
+            _run(
+              (s) async => sayOutcome(messenger, await s.fetch(_id)),
+              fetching: true,
+            );
           },
         ),
         ToolPill(
@@ -1289,10 +1302,16 @@ class _CharacterScreenState extends State<CharacterScreen> {
       return;
     }
     if (pick is FromLink) {
+      final messenger = ScaffoldMessenger.of(context);
+      final got = fetchedWords([
+        context.tr('app.metadata_tools.field_portrait'),
+      ]);
       if (await consoleCall(
         context,
         () => c.setCharacterImageFromLink(ch.id, pick.url),
+        fetching: true,
       )) {
+        sayOutcome(messenger, got);
         await _afterChange();
       }
       return;
