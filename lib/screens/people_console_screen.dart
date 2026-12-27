@@ -184,7 +184,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
   }
 
   Future<void> _fetch() async {
-    if (await consoleCall(context, widget.console.fetchMissing) && mounted) {
+    if (await consoleCall(
+          context,
+          widget.console.fetchMissing,
+          fetching: true,
+        ) &&
+        mounted) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(

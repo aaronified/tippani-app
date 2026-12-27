@@ -16,7 +16,8 @@ import '../widgets/app_chip.dart';
 import '../widgets/problem_note.dart';
 import '../screens/library_widgets.dart';
 
-final _windows = <(String, Duration)>[
+// a getter, so the words follow a change of language
+List<(String, Duration)> get _windows => [
   (tx('settings.logs.range.hour.label'), Duration(hours: 1)),
   (tx('settings.logs.range.day.label'), Duration(days: 1)),
   (tx('settings.logs.range.week.label'), Duration(days: 7)),

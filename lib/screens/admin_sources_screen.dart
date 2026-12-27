@@ -62,15 +62,11 @@ final _keyFields = [
   _KeyField('tvdb_pin', 'app.admin_sources.tvdb_pin', 'tvdb'),
   _KeyField('igdb_client_id', 'app.admin_sources.igdb_client_id', 'igdb'),
   _KeyField('igdb_secret', 'app.admin_sources.igdb_secret', 'igdb'),
-  _KeyField(
-    'google_books_key',
-    tx('app.admin_sources.google_books_key'),
-    'google',
-  ),
-  _KeyField('amazon_cookie', tx('app.admin_sources.amazon_cookie'), 'amazon'),
+  _KeyField('google_books_key', 'app.admin_sources.google_books_key', 'google'),
+  _KeyField('amazon_cookie', 'app.admin_sources.amazon_cookie', 'amazon'),
   _KeyField(
     'amazon_domain',
-    tx('app.admin_sources.amazon_domain'),
+    'app.admin_sources.amazon_domain',
     'amazon',
     secret: false,
   ),

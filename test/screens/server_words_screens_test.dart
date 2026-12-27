@@ -266,7 +266,7 @@ void main() {
     await t.tap(find.text('এখনই সিঙ্ক করুন'));
     await t.pumpAndSettle();
     expect(
-      find.text('আগে অন্তত একটা Grimmory লাইব্রেরি বেছে নিন।'),
+      find.text('সিঙ্ক করা যায়নি: আগে অন্তত একটা Grimmory লাইব্রেরি বেছে নিন'),
       findsOneWidget,
     );
   });

@@ -4,16 +4,26 @@ import '../api/offline_cache.dart';
 import '../app_controller.dart';
 import '../sync/auto_sync.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/top_bar.dart';
 
 /// Asks the server again, as far as the reads: the server, the account, and the library's sync, whose requests are the
-/// ones that failed. The one Try again, for the Settings card and the offline note.
-Future<void> retryServer(AppController controller, AutoSync? auto) async {
+/// ones that failed. The one Try again, for the Settings card and the offline note. A sync that still fails says so
+/// on [messenger], since nothing else on the screen changes; one that works is said by the server coming back.
+Future<void> retryServer(
+  AppController controller,
+  AutoSync? auto,
+  ScaffoldMessengerState? messenger,
+) async {
   await controller.retry();
-  if (controller.paired) await auto?.syncNow();
+  if (!controller.paired) return;
+  final stopped = (await auto?.syncNow())?.stoppedBy;
+  if (stopped != null && messenger != null && messenger.mounted) {
+    sayOutcome(messenger, syncResultWords(stoppedBy: stopped));
+  }
 }
 
 /// Hands the phone's kept answers to every screen below it, so the broken-link mark can say whether the phone is

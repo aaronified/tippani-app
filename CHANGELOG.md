@@ -22,6 +22,9 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Fetching, looking up and syncing say what happened: what was filled ("Fetched: Born, About"), that nothing new was found, or why it could not be done, instead of "Fetched what the server could find". A sync says Synced or why not, and that your changes are kept on the phone; Sync now for Audiobookshelf and Grimmory says how it went once the server has run it. A cover that did not come from Audiobookshelf says why in words, where an error's own text was shown.
+- KOReader Shelf needs a server: with none set up the button on a work's page is gone, where pressing it told you to pair.
+- Choices follow the language: the Google Books and Amazon rows under Metadata, Sources stayed in English in the Bengali app, and some other lists of choices kept the words of the first language shown.
 - Large text on an empty page: the picture's circle grows with the picture, which used to spill out of it.
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
 - The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.

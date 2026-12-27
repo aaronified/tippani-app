@@ -80,11 +80,11 @@ class MirrorController extends ChangeNotifier {
   Future<MirrorBatch?> lastBatch() => editions.lastBatch(mirror.sourceId);
 
   /// Mirrors the chosen libraries now. Quiet when none is chosen or the person is not signed in; a run already
-  /// going is not started twice.
-  Future<void> run() async {
-    if (_running || _chosen.isEmpty) return;
+  /// going is not started twice. True when a run was made, however it went ([error] says).
+  Future<bool> run() async {
+    if (_running || _chosen.isEmpty) return false;
     final client = abs.client();
-    if (client == null) return;
+    if (client == null) return false;
     _running = true;
     _seen = 0;
     _error = null;
@@ -108,6 +108,7 @@ class MirrorController extends ChangeNotifier {
       _running = false;
       notifyListeners();
     }
+    return true;
   }
 
   Future<void> _fill(AbsClient client) async {
@@ -147,14 +148,17 @@ class MirrorController extends ChangeNotifier {
 
   /// How many fetches failed this session, and what the last failure said (empty when none).
   int get fetchFailed => mirror.failed;
-  String get fetchFailure => mirror.lastFailure;
+  Object? get fetchError => mirror.lastError;
+  int get fetched => mirror.filled;
 
   /// Fetches the covers and details of the mirrored books now, every one again, whatever was tried this session.
-  Future<void> fetchMetadata() async {
-    if (_running || _filling) return;
+  /// True when a fetch was made, however it went ([error], [fetched] and [fetchFailed] say).
+  Future<bool> fetchMetadata() async {
+    if (_running || _filling) return false;
     final client = abs.client();
-    if (client == null) return;
+    if (client == null) return false;
     mirror.forgetTried();
+    _error = null;
     try {
       await _fill(client);
     } on AbsException catch (e) {
@@ -163,6 +167,7 @@ class MirrorController extends ChangeNotifier {
       client.close();
       notifyListeners();
     }
+    return true;
   }
 
   /// Takes back the last run; returns the titles it left because the reader had touched them.

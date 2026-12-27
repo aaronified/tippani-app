@@ -95,14 +95,9 @@ void main() {
     expect(find.textContaining('No KOReader has paired yet'), findsOneWidget);
   });
 
-  testWidgets('a phone with no server shows the button greyed and says the '
-      'server keeps this', (t) async {
+  testWidgets('a phone with no server shows no Shelf button', (t) async {
     final rig = await open(t, paired: false);
-    await WorkPageRig.press(t, 'Shelf');
-    expect(
-      find.text('The server keeps this. Pair the phone to change it.'),
-      findsOneWidget,
-    );
+    expect(await WorkPageRig.offers(t, 'Shelf'), isFalse);
     expect(rig.server.paths.where((p) => p.contains('/koreader/')), isEmpty);
   });
 

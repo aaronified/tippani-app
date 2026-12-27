@@ -7,6 +7,7 @@ import '../api/server_call.dart';
 import '../library/models.dart';
 import '../tools/cover_search.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../lookup/lookups.dart' show LookupProblem;
 import '../lookup/notes.dart';
 import '../theme/tabler.dart';
@@ -83,7 +84,7 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
       if (mounted) {
         setState(() {
           _needsKey = e is LookupProblem && e.needsKey;
-          _problem = e.message;
+          _problem = notFetchedWords(e);
         });
       }
     }
@@ -138,9 +139,7 @@ class _CoverSearchScreenState extends State<CoverSearchScreen> {
     } on ServerException catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        sayOutcome(ScaffoldMessenger.of(context), notFetchedWords(e));
       }
     }
   }

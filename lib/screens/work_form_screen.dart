@@ -14,6 +14,7 @@ import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../lookup/lookups.dart' show LookupProblem;
 import '../lookup/notes.dart';
 import '../theme/tabler.dart';
@@ -153,8 +154,8 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
-          _keyError = e is LookupProblem && e.needsKey ? e.message : null;
-          _error = e.message;
+          _error = notFetchedWords(e);
+          _keyError = e is LookupProblem && e.needsKey ? _error : null;
         });
       }
     }
@@ -190,9 +191,25 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       ),
     );
     if (chosen == null || !mounted) return;
+    final filled = <String>[];
+    void fill(TextEditingController field, String value, String name) {
+      if (value.isEmpty || field.text.trim() == value) return;
+      field.text = value;
+      filled.add(name);
+    }
+
     setState(() {
-      _title.text = chosen.title;
-      if (chosen.creator.isNotEmpty) _creator.text = chosen.creator;
+      fill(_title, chosen.title, context.tr('common.field.title.label'));
+      fill(
+        _creator,
+        chosen.creator,
+        context.tr(
+          _kind == WorkKind.film || _kind == WorkKind.show
+              ? 'common.field.director.label'
+              : 'common.field.author.label',
+        ),
+      );
+      final before = _year.date;
       final found = chosen.year;
       if (found != null && found != 0) {
         // in the same year the box's month and day stay, and ones the reader cleared are not filled again
@@ -206,7 +223,11 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
         if (md != kept) _offered = (found, md);
         _year.put(PartialDate.ofWork(found, md, circa: _year.circa)!);
       }
+      if (_year.date != before) {
+        filled.add(context.tr('common.field.year.label'));
+      }
     });
+    sayOutcome(ScaffoldMessenger.of(context), fetchedWords(filled));
   }
 
   /// Whether the month and day being saved are now the reader's own: typed, changed or taken out by hand. Null keeps

@@ -371,7 +371,8 @@ boards share (`TopBarSearch`) and what the board on screen adds through its `Boa
 `PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every floating add button is a
 `FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to: a small round one,
 placed with `FloatingButton.location`, while a list whose rows carry buttons at their end adds from its top bar (ADR-0128, and a board's list
-of quotes, ADR-0144). A message is raised with `ScaffoldMessenger` as anywhere; `AppMessenger` (`lib/widgets/message_bar.dart`) times it and tells the pages the room it takes, and a page with its
+of quotes, ADR-0144). What a fetch, a lookup or a sync came to is worded and raised by `lib/widgets/outcome.dart` and nowhere else
+(ADR-0159). A message is raised with `ScaffoldMessenger` as anywhere; `AppMessenger` (`lib/widgets/message_bar.dart`) times it and tells the pages the room it takes, and a page with its
 own `Scaffold` and neither `UnderTheBar` nor `DetailFrame` puts its body in `AboveTheMessage` (ADR-0141). While the server cannot be
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
 last row, or as a top of its own on Home (ADR-0122), and a popup (`DetailFrame`) carries it under its header (ADR-0138).

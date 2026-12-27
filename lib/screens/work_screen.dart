@@ -25,6 +25,7 @@ import '../theme/danger.dart';
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../lookup/check.dart' show LocalCovers;
 import '../lookup/lookups.dart' show PhoneLooks;
 import '../lookup/notes.dart' show byPhone, keysAction;
@@ -215,9 +216,8 @@ class _WorkScreenState extends State<WorkScreen> {
     // where this phone did the looking, the message says so
     String said(String m) =>
         byPhone(service) ? '$m\n${tr('app.lookup.by_phone')}' : m;
-    void say(String m) => messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(said(m))));
+    void say(String m, {SnackBarAction? action}) =>
+        sayOutcome(messenger, said(m), action: action);
     List<ReverifyItem> items;
     try {
       items = await service.check([
@@ -229,48 +229,39 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
       ], offers: true);
     } on ServerException catch (e) {
-      say(e.message);
+      say(notFetchedWords(e));
       return;
     }
     if (!mounted) return;
     final it = items.isEmpty ? null : items.first;
     if (it != null && it.needsKey) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(said(serverWords(it.error))),
-            action: keysAction(context),
-          ),
-        );
+      say(notFetchedWords(serverWords(it.error)), action: keysAction(context));
       return;
     }
     if (it == null || it.status == 'unpinned') {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(said(tr('app.work.no_source_linked'))),
-            action: !_canFind(w)
-                ? null
-                : SnackBarAction(
-                    label: tr('app.work.find_it_online'),
-                    onPressed: _findOnline,
-                  ),
-          ),
-        );
+      say(
+        notFetchedWords(tr('app.work.no_source_linked')),
+        action: !_canFind(w)
+            ? null
+            : SnackBarAction(
+                label: tr('app.work.find_it_online'),
+                onPressed: _findOnline,
+              ),
+      );
       return;
     }
     if (!it.checked) {
       say(
-        it.error.isEmpty
-            ? tr('app.work.sources_unreachable')
-            : serverWords(it.error),
+        notFetchedWords(
+          it.error.isEmpty
+              ? tr('app.work.sources_unreachable')
+              : serverWords(it.error),
+        ),
       );
       return;
     }
     if (it.diffs.isEmpty) {
-      say(tr('app.metadata_tools.the_web_had_nothing_new'));
+      say(fetchedWords(const []));
       return;
     }
     final applied = await nav.push<int>(
@@ -330,10 +321,22 @@ class _WorkScreenState extends State<WorkScreen> {
       ),
     );
     if (linked != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     await _refetchDetails();
     if (!mounted) return;
-    await AutoSyncScope.of(context)?.syncNow();
-    if (mounted) await _load();
+    final synced = await AutoSyncScope.of(context)?.syncNow();
+    if (!mounted) return;
+    await _load();
+    final after = _work;
+    if (after == null) return;
+    final filled = filledOnWork(w, after);
+    final stopped = synced?.stoppedBy;
+    sayOutcome(
+      messenger,
+      filled.isEmpty && stopped != null
+          ? notFetchedWords(failureWords(stopped))
+          : fetchedWords(filled),
+    );
   }
 
   /// The server's whole record for this work, read once the page is open and the server can be asked. A detail is
@@ -721,13 +724,17 @@ class _WorkScreenState extends State<WorkScreen> {
             name = await edit!.setCoverFromLink(w, url);
           }
         } on ServerException catch (e) {
-          messenger
-            ..clearSnackBars()
-            ..showSnackBar(SnackBar(content: Text(e.message)));
+          sayOutcome(messenger, url == null ? e.message : notFetchedWords(e));
           return;
         }
         await widget.store.setWorkCover(w.id, name);
         if (mounted) await _load();
+        if (url != null) {
+          sayOutcome(
+            messenger,
+            fetchedWords([if (name.isNotEmpty) tr('common.field.cover.label')]),
+          );
+        }
         return;
       }
       online = from == 'online';
@@ -770,6 +777,9 @@ class _WorkScreenState extends State<WorkScreen> {
     }
     await widget.store.setWorkCover(w.id, name);
     await _load();
+    if (online) {
+      sayOutcome(messenger, fetchedWords([tr('common.field.cover.label')]));
+    }
   }
 
   Future<void> _open(Quote q) async {
@@ -1271,19 +1281,20 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
   }
 
-  /// KOReader shelves are for books, and for a phone that has no server to keep them they are shown and greyed (ADR-0098).
+  /// KOReader shelves are for books, and are kept by the server: with none set up, or one that has no shelves, there is
+  /// nothing to press (A-310).
   bool _koreaderOffered(BuildContext context, Work w) {
     final k = KoreaderScope.of(context);
     final isBook = w.kind == WorkKind.book || w.kind == WorkKind.other;
-    return k != null && isBook && k.offered;
+    return k != null && isBook && k.shelfAvailable;
   }
 
-  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet, or a
-  /// phone with no server, gets the page's usual reason instead (the button is greyed, and pressing it says why).
+  /// "KOReader": opens the list of devices to put this book on or take it off. A book the server does not hold yet gets
+  /// the reason instead (the button is greyed, and pressing it says why).
   Widget _koreaderPill(BuildContext context, Work w) {
     final k = KoreaderScope.of(context)!;
     final id = w.serverId;
-    final usable = k.shelfAvailable && id != null;
+    final usable = id != null;
     final grey = Theme.of(context).colorScheme.onSurface
         .withValues(alpha: 0.38);
     return Builder(
@@ -1293,13 +1304,13 @@ class _WorkScreenState extends State<WorkScreen> {
           if (usable) {
             offerKoreaderShelf(anchor, k, bookId: id);
           } else {
-            // a paired phone's book that has not synced is missing from the server, not kept from the reader
-            final why = k.shelfAvailable
-                ? 'app.work.not_on_server_yet'
-                : 'app.work.server_keeps_this';
             ScaffoldMessenger.of(anchor)
               ..clearSnackBars()
-              ..showSnackBar(SnackBar(content: Text(context.tr(why))));
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.tr('app.work.not_on_server_yet')),
+                ),
+              );
           }
         },
         icon: Icon(Ti.bookmark, size: IconSizes.inline),

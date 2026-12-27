@@ -8,6 +8,7 @@ import '../api/server_call.dart';
 import '../metadata/metadata_service.dart';
 import '../people/picture.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../l10n/server_words.dart';
 import '../lookup/doors.dart' show FallbackMetadataService;
 import '../lookup/notes.dart';
@@ -26,11 +27,8 @@ import '../widgets/app_chip.dart';
 import '../widgets/problem_note.dart';
 import 'library_widgets.dart';
 
-void _say(BuildContext context, String text, [SnackBarAction? action]) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text), action: action));
-}
+void _say(BuildContext context, String text, [SnackBarAction? action]) =>
+    sayOutcome(ScaffoldMessenger.of(context), text, action: action);
 
 /// What a field of a work is called in words.
 String fieldName(String f) =>
@@ -176,11 +174,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
       );
 
   /// Starts a job over the whole library: [said] where the server takes it, [mine] while this phone does it itself,
-  /// and then how many works it changed.
+  /// and then what it fetched, counted with the words [got].
   Future<void> _job(
     Future<void> Function() start,
     String said,
     String mine,
+    String got,
   ) async {
     final service = widget.service;
     try {
@@ -193,12 +192,15 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
       if (service is FallbackMetadataService && service.foundByPhone) {
         widget.onChanged?.call();
         await _read(live: true);
-        if (mounted) _say(context, trn('app.lookup.changed', service.changed));
+        final n = service.changed;
+        if (mounted) {
+          _say(context, fetchedWords([if (n > 0) trn(got, n)]));
+        }
       } else {
         _say(context, said);
       }
     } on ServerException catch (e) {
-      if (mounted) _say(context, e.message);
+      if (mounted) _say(context, notFetchedWords(e));
     } finally {
       if (mounted && _checking) setState(() => _checking = false);
     }
@@ -213,7 +215,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     } on ServerException catch (e) {
       if (mounted) {
         setState(() => _checking = false);
-        _say(context, e.message);
+        _say(context, notFetchedWords(e));
       }
       return;
     }
@@ -241,21 +243,19 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         if (!i.checked && i.status != 'unpinned') i,
     ];
     if (withChanges.isEmpty) {
-      final said = summary.isEmpty
-          ? context.tr('app.metadata_tools.the_web_had_nothing_new')
-          : context.tr('app.metadata_tools.nothing_to_change_summary', {
-              'summary': summary,
-            });
+      // nothing was fetched where not one of them could be asked about
+      final asked = items.isEmpty || items.any((i) => i.checked);
       // what this phone could not ask for want of a key is said, with the way to type one
       final keyless = items.where((i) => i.needsKey).firstOrNull;
-      _say(
-        context,
-        [
-          said,
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        asked ? fetchedWords(const []) : notFetchedWords(summary),
+        notes: [
+          if (asked && unpinned + failed > 0) summary,
           if (keyless != null) serverWords(keyless.error),
           if (byPhone(widget.service)) context.tr('app.lookup.by_phone'),
-        ].join('\n'),
-        keyless == null ? null : keysAction(context),
+        ],
+        action: keyless == null ? null : keysAction(context),
       );
       return;
     }
@@ -598,6 +598,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                     widget.service.fillAll,
                     tx('app.metadata_tools.filling_in'),
                     tx('app.lookup.filling'),
+                    'app.outcome.details',
                   );
                 } else if (v == 'covers') {
                   _job(
@@ -606,6 +607,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                       'app.metadata_tools.the_server_is_fetching_the_missing',
                     ),
                     tx('app.lookup.fetching_covers'),
+                    'app.outcome.covers',
                   );
                 }
               },
@@ -782,17 +784,30 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
       final ok = results.where((r) => r.ok).length;
       final bad = results.where((r) => !r.ok).toList();
       final notes = results.where((r) => r.note.isNotEmpty).toList();
-      _say(
-        context,
-        [
-          trn('app.metadata_tools.works_updated', ok),
+      final written = {
+        for (final r in results)
+          if (r.ok) '${r.type}:${r.id}',
+      };
+      final filled = <String>{
+        for (final a in out)
+          if (written.contains('${a.type}:${a.id}'))
+            for (final f in a.set.keys) fieldName(f),
+      };
+      sayOutcome(
+        ScaffoldMessenger.of(context),
+        ok > 0
+            ? fetchedWords(filled)
+            : trn('app.metadata_tools.works_updated', ok),
+        notes: [
+          // one work's fields say enough; for more, how many works too
+          if (ok > 1) trn('app.metadata_tools.works_updated', ok),
           if (bad.isNotEmpty)
             context.tr('app.metadata_tools.n_could_not_be', {
               'n': bad.length,
               'why': serverWords(bad.first.error),
             }),
           if (notes.isNotEmpty) serverNote(notes.first.note, fieldName),
-        ].join(' '),
+        ],
       );
       Navigator.of(context).pop(ok);
     } on ServerException catch (e) {

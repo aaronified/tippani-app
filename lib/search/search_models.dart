@@ -27,7 +27,7 @@ class SearchFacet {
   final String value;
 
   /// The facets the page offers, with the word each is called.
-  static final fields = {
+  static Map<String, String> get fields => {
     'author': tx('common.field.author.label'),
     'director': tx('common.field.director.label'),
     'studio': tx('common.field.studio.label'),

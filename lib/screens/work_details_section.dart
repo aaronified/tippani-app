@@ -17,6 +17,7 @@ import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
 import 'person_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
@@ -93,44 +94,50 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     if (service == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final keys = keysAction(context);
-    final said = context.tr('app.lookup.by_phone');
+    final phone = context.tr('app.lookup.by_phone');
+    final before = widget.work.details.cast;
     try {
       await op(service);
     } on ServerException catch (e) {
-      _refused(messenger, e, keys);
+      _refused(messenger, e, keys, fetching: lookup);
       return;
     }
-    if (lookup) _saidByPhone(messenger, service, said);
-    if (mounted) await widget.onChanged!();
+    if (!mounted) return;
+    await widget.onChanged!();
+    if (lookup) await _saidFetched(messenger, service, before, phone);
   }
 
   void _refused(
     ScaffoldMessengerState messenger,
     ServerException e,
-    SnackBarAction? keys,
-  ) => messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(e.message),
-        action: e is LookupProblem && e.needsKey ? keys : null,
-      ),
-    );
+    SnackBarAction? keys, {
+    bool fetching = false,
+  }) => sayOutcome(
+    messenger,
+    fetching ? notFetchedWords(e) : e.message,
+    action: e is LookupProblem && e.needsKey ? keys : null,
+  );
 
-  void _saidByPhone(
+  /// Says whether the fetched cast added anything to [before], and where this phone did the looking, that too.
+  Future<void> _saidFetched(
     ScaffoldMessengerState messenger,
     WorkEditService service,
-    String said,
-  ) {
+    List<CastMember> before,
+    String phone,
+  ) async {
+    // the page hands the work it read again down with its next frame
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final Object s = service;
-    if (s is! PhoneLooks || !s.foundByPhone) return;
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text([said, if (s.warning.isNotEmpty) s.warning].join('\n')),
-        ),
-      );
+    final byPhone = s is PhoneLooks && s.foundByPhone;
+    sayOutcome(
+      messenger,
+      fetchedWords([
+        if (castGrew(before, widget.work.details.cast))
+          context.tr('app.metadata_tools.field_cast'),
+      ]),
+      notes: [if (byPhone) phone, if (byPhone) s.warning],
+    );
   }
 
   Future<void> _editRow([CastMember? row]) async {
@@ -159,6 +166,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     final messenger = ScaffoldMessenger.of(context);
     final keys = keysAction(context);
     final tr = context.tr;
+    final before = widget.work.details.cast;
     try {
       try {
         await service.fetchCastFromTvdb(widget.work);
@@ -184,11 +192,12 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         await service.fetchCastFromTvdb(widget.work, tvdbId: id);
       }
     } on ServerException catch (e) {
-      _refused(messenger, e, keys);
+      _refused(messenger, e, keys, fetching: true);
       return;
     }
-    _saidByPhone(messenger, service, tr('app.lookup.by_phone'));
-    if (mounted) await widget.onChanged!();
+    if (!mounted) return;
+    await widget.onChanged!();
+    await _saidFetched(messenger, service, before, tr('app.lookup.by_phone'));
   }
 
   Future<void> _fromImdb() async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../lookup/lookups.dart' show LookupProblem;
 import '../lookup/notes.dart';
 import '../library/models.dart';
@@ -106,7 +107,7 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
           _busy = false;
           _form = true;
           _needsKey = e is LookupProblem && e.needsKey;
-          _error = e.message;
+          _error = notFetchedWords(e);
         });
       }
     }
@@ -144,7 +145,7 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
         setState(() {
           _linking = false;
           _needsKey = e is LookupProblem && e.needsKey;
-          _error = e.message;
+          _error = notFetchedWords(e);
         });
       }
     }

@@ -16,13 +16,6 @@ abstract class KoreaderService {
   /// Whether the phone is paired and the server can walk through the plugin's setup.
   bool get setupAvailable;
 
-  /// Whether the phone is paired at all: what decides between "greyed, the server keeps this" and not shown.
-  bool get paired;
-
-  /// Whether the book page shows the KOReader button at all: while unpaired it is shown greyed (the server keeps this),
-  /// and a paired phone whose server has no shelves shows nothing.
-  bool get offered;
-
   Future<List<KoreaderDevice>> devices();
   Future<List<ShelfBook>> shelf(int device);
   Future<ShelfOutcome> put(int device, int book);
@@ -44,16 +37,12 @@ class PairedKoreader implements KoreaderService {
   Capabilities? get _caps => _controller.check?.capabilities;
 
   @override
-  bool get paired => _controller.paired;
+  bool get shelfAvailable =>
+      _controller.paired && serverHasKoreaderShelf(_caps);
 
   @override
-  bool get offered => !paired || shelfAvailable;
-
-  @override
-  bool get shelfAvailable => paired && serverHasKoreaderShelf(_caps);
-
-  @override
-  bool get setupAvailable => paired && serverHasKoreaderSetup(_caps);
+  bool get setupAvailable =>
+      _controller.paired && serverHasKoreaderSetup(_caps);
 
   Future<T> _run<T>(Future<T> Function(KoreaderApi api) run) =>
       serverCall<T>(_controller, (c) => run(KoreaderApi(c)));
@@ -79,7 +68,7 @@ class PairedKoreader implements KoreaderService {
   Future<KoreaderSetup> mintCode() => _run((a) => a.mintCode());
 
   @override
-  bool get kosyncAvailable => paired && serverHasKosync(_caps);
+  bool get kosyncAvailable => _controller.paired && serverHasKosync(_caps);
 
   @override
   Future<ReadestAccess> readestAccess() => _run((a) => a.readestAccess());

@@ -5,11 +5,13 @@ import '../sync/auto_sync.dart';
 import '../sync/pull_sync.dart';
 import 'conflicts_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/outcome.dart';
 import '../theme/material_surface.dart';
 import '../widgets/toggles.dart';
 
-/// What a sync did, in plain words. Counts only: it never repeats what anything said.
-List<String> describePull(PullResult r) {
+/// What a sync did, in plain words. Counts only: it never repeats what anything said. A screen that has already said
+/// why it stopped leaves that line out ([why]).
+List<String> describePull(PullResult r, {bool why = true}) {
   final lines = <String>[];
   if (r.brought == 0 &&
       r.sent == 0 &&
@@ -61,7 +63,7 @@ List<String> describePull(PullResult r) {
   for (final x in r.refused) {
     lines.add(tx('app.pull.refused', {'what': x.what, 'reason': x.reason}));
   }
-  switch (r.stoppedBy) {
+  switch (why ? r.stoppedBy : null) {
     case null:
       break;
     case ApiFailure.network || ApiFailure.timeout:
@@ -141,9 +143,15 @@ class PullScreen extends StatelessWidget {
                     child: Text(trn('app.pull.conflicts_waiting', n)),
                   ),
                 ],
-                if (r != null) ...[
+                if (r != null && !auto.syncing) ...[
                   const SizedBox(height: 16),
-                  for (final line in describePull(r))
+                  for (final line in [
+                    syncResultWords(
+                      stoppedBy: r.stoppedBy,
+                      refused: r.refused.length,
+                    ),
+                    ...describePull(r, why: false),
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(line),
