@@ -21,6 +21,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/fading_tabs.dart';
+import '../widgets/app_field.dart';
 
 /// The tab Import and checks opens on.
 enum ChecksTab { imports, bookmarks }
@@ -576,14 +577,9 @@ class _ResultCardState extends State<_ResultCard> {
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      icon: const Icon(Ti.chevronDown),
-                      initialValue: _as,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: context.tr('import.read-as.label'),
-                        border: OutlineInputBorder(),
-                      ),
+                    child: AppDropdown<String>(
+                      value: _as,
+                      label: context.tr('import.read-as.label'),
                       items: [
                         for (final s in importSources)
                           DropdownMenuItem(value: s.kind, child: Text(s.title)),

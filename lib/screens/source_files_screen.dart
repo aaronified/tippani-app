@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../api/server_call.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -13,9 +11,12 @@ import '../l10n/l10n.dart';
 import 'listen/listen_format.dart' show bytesLabel;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
-import '../widgets/large_text.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -202,27 +203,14 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
   }
 
   Future<void> _remove(AttachedSource s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.source_files.remove_this_file')),
-        content: Text(
-          context.tr('app.source_files.the_file_is_taken_off_x', {
-            'x': _title(s.subject, s.workId, s.episode),
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.remove.label')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.source_files.remove_this_file'),
+      body: context.tr('app.source_files.the_file_is_taken_off_x', {
+        'x': _title(s.subject, s.workId, s.episode),
+      }),
+      yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await _try(context, () => widget.service.remove(s.id))) await _read();
@@ -236,32 +224,19 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
       return;
     }
     if (!mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.source_files.free_the_space_of_this_file')),
-        content: Text(
-          context.tr('app.source_files.the_file_x_is_deleted_from', {
-            'x': bytesLabel(p.bytes),
-            'x2': bytesLabel(p.keptBytes),
-            'keeps': trn('app.source_files.keeps', p.withContext),
-            'none': p.withoutContext > 0
-                ? ' ${trn('app.source_files.none_to_keep', p.withoutContext)}'
-                : '',
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.source_files.free_the_space')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.source_files.free_the_space_of_this_file'),
+      body: context.tr('app.source_files.the_file_x_is_deleted_from', {
+        'x': bytesLabel(p.bytes),
+        'x2': bytesLabel(p.keptBytes),
+        'keeps': trn('app.source_files.keeps', p.withContext),
+        'none': p.withoutContext > 0
+            ? ' ${trn('app.source_files.none_to_keep', p.withoutContext)}'
+            : '',
+      }),
+      yes: context.tr('app.source_files.free_the_space'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await _try(context, () => widget.service.prune(s.id))) await _read();
@@ -316,15 +291,8 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      textCapitalization: TextCapitalization.none,
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(Ti.search),
-                        hintText: context.tr(
-                          'app.source_files.search_your_works',
-                        ),
-                        hintMaxLines: hintLines(context),
-                      ),
+                    child: AppSearchField(
+                      hint: context.tr('app.source_files.search_your_works'),
                       onChanged: (v) => set(() => q = v.trim().toLowerCase()),
                     ),
                   ),
@@ -357,15 +325,13 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         context: context,
         builder: (context) => AlertDialog(
           title: Text(context.tr('common.source.episode.title')),
-          content: TextField(
+          content: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: c,
             autofocus: true,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.episode.label'),
-              helperText: context.tr(
-                'app.source_files.like_s01e04_a_show_s_subtitles',
-              ),
+            label: context.tr('common.field.episode.label'),
+            helper: context.tr(
+              'app.source_files.like_s01e04_a_show_s_subtitles',
             ),
           ),
           actions: [
@@ -583,11 +549,9 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
         ),
       );
     }
-    final choice = DropdownButtonFormField<String>(
-      key: ValueKey(_mount),
-      icon: const Icon(Ti.chevronDown),
-      isExpanded: true,
-      initialValue: _mount,
+    final choice = AppDropdown<String>(
+      controlKey: ValueKey(_mount),
+      value: _mount,
       items: [
         for (final m in mounts)
           DropdownMenuItem(
@@ -830,21 +794,10 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
       ),
       body: UnderTheBar.padded(
         child: _problem != null && attached == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _read,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
+            ? ProblemState(
+                cause: _problem!,
+                onRetry: _read,
+                retryLabel: context.tr('common.source.retry'),
               )
             : attached == null || _mounts == null
             ? const Center(child: CircularProgressIndicator())
@@ -955,20 +908,17 @@ class _BrowseScreenState extends State<_BrowseScreen> {
       ),
       body: UnderTheBar(
         builder: (context) => _problem != null
-            ? Center(child: Text(_problem!))
+            ? ProblemState(cause: _problem!)
             : l == null
             ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: PageHead.under(context),
                 children: [
                   if (l.entries.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Text(
-                        context.tr(
-                          'app.source_files.nothing_here_an_ebook_or_subtitle',
-                        ),
-                        textAlign: TextAlign.center,
+                    EmptyState(
+                      icon: Ti.fileText,
+                      title: context.tr(
+                        'app.source_files.nothing_here_an_ebook_or_subtitle',
                       ),
                     ),
                   for (final e in l.entries)

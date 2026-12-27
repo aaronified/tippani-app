@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../account/account_service.dart';
 import '../account/preferences.dart';
 import '../l10n/l10n.dart';
@@ -16,6 +14,11 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/text_prompt.dart';
 
 const _sizes = [75, 100, 125, 150, 175, 200];
 
@@ -133,8 +136,8 @@ class ReadingScreen extends StatelessWidget {
                     ('amp', '&'),
                     ('and', context.tr('app.prefs.the_word_and')),
                   ])
-                    FilterChip(
-                      key: ValueKey('sep-$token'),
+                    AppChip.filter(
+                      controlKey: ValueKey('sep-$token'),
                       label: Text(label),
                       selected: p.creditSeparators.contains(token),
                       onSelected: (on) {
@@ -287,7 +290,7 @@ class ColoursScreen extends StatelessWidget {
       onTap: i == 0 ? null : () => _name(context, p, n, token),
       trailing: i == 0
           ? null
-          : Switch(
+          : AppSwitch(
               value: !p.colourHidden(token),
               onChanged: (on) => savePrefs(context, {'catHidden$n': !on}),
             ),
@@ -368,6 +371,9 @@ class ColoursScreen extends StatelessWidget {
       leading: CircleAvatar(radius: 10, backgroundColor: quoteColour(token)),
       helper: context.tr('app.prefs.leave_it_empty_for_the_built'),
       maxLength: 15,
+      action: context.tr('common.action.save.label'),
+      caps: TextCapitalization.words,
+      needed: false,
     );
     if (text == null || !context.mounted) return;
     await savePrefs(context, {'catName$n': text});
@@ -390,8 +396,8 @@ class SectionsScreen extends StatelessWidget {
         1;
     Widget section(String key, String title, String hint, bool hidden) {
       final onlyOne = lastShown && !hidden;
-      return SwitchListTile(
-        key: ValueKey('section-$key'),
+      return AppSwitchRow(
+        controlKey: ValueKey('section-$key'),
         title: Text(title),
         subtitle: Text(
           onlyOne ? context.tr('app.prefs.at_least_one_of_these_three') : hint,
@@ -425,8 +431,8 @@ class SectionsScreen extends StatelessWidget {
               context.tr('nav.section.quotes.what'),
               p.hideQuotes,
             ),
-            SwitchListTile(
-              key: const ValueKey('section-showAnthologies'),
+            AppSwitchRow(
+              controlKey: const ValueKey('section-showAnthologies'),
               title: Text(context.tr('nav.tab.anthologies.label')),
               subtitle: Text(context.tr('nav.section.anthologies.what')),
               value: p.showAnthologies || !p.known,
@@ -538,8 +544,8 @@ class ReviewPrefsScreen extends StatelessWidget {
                         ('movies', context.tr('nav.tab.movies.label')),
                         ('quotes', context.tr('nav.tab.quotes.label')),
                       ])
-                        FilterChip(
-                          key: ValueKey('scope-$m'),
+                        AppChip.filter(
+                          controlKey: ValueKey('scope-$m'),
                           label: Text(label),
                           selected: on.contains(m),
                           // the deck cannot be emptied of every medium
@@ -610,7 +616,7 @@ class ReviewPrefsScreen extends StatelessWidget {
               ],
               onChanged: (v) => savePrefs(context, {'srStart': v}),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('settings.quiz.submit.aria')),
               subtitle: Text(context.tr('app.prefs.tap_to_choose_then_submit')),
               value: p.srSubmit,
@@ -670,7 +676,7 @@ class ReviewPrefsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('settings.quiz.practice-counts.title')),
               subtitle: Text(
                 context.tr('app.prefs.practice_answers_count_too'),
@@ -710,25 +716,12 @@ class ReviewPrefsScreen extends StatelessWidget {
   }
 
   Future<void> _reset(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('app.prefs.put_these_settings_back')),
-        content: Text(
-          ctx.tr('app.prefs.language_text_size_colours_sections_and'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(ctx.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(ctx),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('app.prefs.put_them_back')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.prefs.put_these_settings_back'),
+      body: context.tr('app.prefs.language_text_size_colours_sections_and'),
+      yes: context.tr('app.prefs.put_them_back'),
+      danger: true,
     );
     if (yes != true || !context.mounted) return;
     final source = PrefsScope.sourceOf(context);
@@ -811,7 +804,7 @@ class _ContextRulesScreenState extends State<ContextRulesScreen> {
     ValueChanged<int?> onChanged,
   ) => Column(
     children: [
-      SwitchListTile(
+      AppSwitchRow(
         title: Text(label),
         subtitle: Text(
           value == null
@@ -866,7 +859,7 @@ Future<void> showWorkContextRule(
       builder: (ctx, set) {
         Widget half(String label, int? v, ValueChanged<int?> on) => Column(
           children: [
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(label),
               subtitle: Text(
                 v == null
@@ -909,19 +902,19 @@ Future<void> showWorkContextRule(
                   onChanged: (v) => set(() => enforce = v ?? ''),
                   child: Column(
                     children: [
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: '',
                         title: Text(
                           ctx.tr('app.prefs.leave_quotes_already_adjusted'),
                         ),
                       ),
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: 'clamp',
                         title: Text(
                           ctx.tr('app.prefs.bring_wider_ones_down_to_this'),
                         ),
                       ),
-                      RadioListTile<String>(
+                      AppRadioRow<String>(
                         value: 'clear',
                         title: Text(ctx.tr('app.prefs.clear_every_adjustment')),
                       ),
@@ -994,23 +987,18 @@ class _FaceDialogState extends State<_FaceDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
+        AppTextField(
           textCapitalization: TextCapitalization.none,
           controller: _name,
           enabled: widget.language == null,
           autofocus: widget.language == null,
-          decoration: InputDecoration(
-            labelText: context.tr('common.field.language.label'),
-            hintText: context.tr('vocab.font-role.bengali.label'),
-          ),
+          label: context.tr('common.field.language.label'),
+          hint: context.tr('vocab.font-role.bengali.label'),
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          icon: const Icon(Ti.chevronDown),
-          initialValue: _face,
-          decoration: InputDecoration(
-            labelText: context.tr('app.prefs.typeface'),
-          ),
+        AppDropdown<String>(
+          value: _face,
+          label: context.tr('app.prefs.typeface'),
           items: [
             for (final t in quoteFaces.keys)
               DropdownMenuItem(
@@ -1058,7 +1046,7 @@ class _QuestionSwitch extends StatelessWidget {
         if (next.contains(k)) k,
     ];
     final leavesNothing = !ordered.any(ServerPrefs.universalQuestions.contains);
-    return SwitchListTile(
+    return AppSwitchRow(
       title: Text(context.tr('quiz.question.$kind.label')),
       subtitle: Text(context.tr('app.prefs.hint_$kind')),
       value: asked,

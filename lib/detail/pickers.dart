@@ -8,7 +8,7 @@ import '../widgets/combo_field.dart' show rankOptions;
 import '../account/prefs_effects.dart';
 import '../library/models.dart' show quoteColors;
 import 'anchored_popup.dart';
-import '../widgets/large_text.dart';
+import '../widgets/app_field.dart';
 
 /// The colour categories by name, in a list floating beside the field. Choosing one closes it and returns the token.
 /// A colour the reader hid in Settings is left out unless it is the one the quote already wears.
@@ -113,17 +113,14 @@ Future<void> editParts(
         for (var i = 0; i < parts.length; i++)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: TextField(
-              key: ValueKey('part-${parts[i].label}'),
+            child: AppTextField(
+              controlKey: ValueKey('part-${parts[i].label}'),
               controller: controllers[i],
               autofocus: i == 0,
               textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                labelText: parts[i].label,
-                hintText: parts[i].hint,
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
+              label: parts[i].label,
+              hint: parts[i].hint,
+              dense: true,
               onChanged: (v) {
                 values[i] = v;
                 onChanged(List.of(values));
@@ -221,19 +218,13 @@ class _SearchableState extends State<_Searchable> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            key: const ValueKey('picker-search'),
+          child: AppSearchField(
+            controlKey: const ValueKey('picker-search'),
             controller: _q,
             autofocus: true,
-            textCapitalization: TextCapitalization.none,
+            dense: true,
+            hint: widget.title,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Ti.search, size: IconSizes.inline),
-              hintText: widget.title,
-              hintMaxLines: hintLines(context),
-              isDense: true,
-              border: const OutlineInputBorder(),
-            ),
           ),
         ),
         Flexible(

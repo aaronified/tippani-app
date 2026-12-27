@@ -21,6 +21,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/fitting_segments.dart';
+import '../widgets/app_chip.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -204,8 +205,8 @@ class _ShelfCardState extends State<ShelfCard> {
             ChipWrap(
               children: [
                 for (final o in options)
-                  ChoiceChip(
-                    key: ValueKey('shelf-$o'),
+                  AppChip.choice(
+                    controlKey: ValueKey('shelf-$o'),
                     label: Text(_label(o)),
                     selected: status == o,
                     onSelected: !_busy

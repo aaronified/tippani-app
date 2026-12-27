@@ -7,6 +7,7 @@ import '../prefs_widgets.dart';
 import 'listen_format.dart';
 import 'speech_check_screen.dart';
 import '../../theme/tabler.dart';
+import '../../widgets/toggles.dart';
 
 /// Settings > Audiobooks and voice > Listening: what the player and the downloads do. The player's own sheet holds the
 /// same jump and bar choices for use mid-book; these are the ones that are not for mid-book.
@@ -57,13 +58,13 @@ class ListenSettingsScreen extends StatelessWidget {
                 label: (s) => jumpLabel(context.tr, s),
                 onChanged: p.setJumpForward,
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.listen.auto_rewind')),
                 // kept as "turned off" so a stored choice reads the same; shown as what it does when on
                 value: !p.disableAutoRewind,
                 onChanged: (on) => p.setDisableAutoRewind(!on),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.listen.fade_before_sleep')),
                 value: !p.disableFade,
                 onChanged: (on) => p.setDisableFade(!on),
@@ -128,7 +129,7 @@ class ListenSettingsScreen extends StatelessWidget {
                 label: seconds,
                 onChanged: p.setWindowAfter,
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.listen.allow_online_speech')),
                 subtitle: Text(
                   context.tr('app.listen.allow_online_speech_note'),
@@ -152,7 +153,7 @@ class ListenSettingsScreen extends StatelessWidget {
           PrefGroup(
             title: context.tr('app.listen.settings_widgets'),
             children: [
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.listen.widget_mono')),
                 subtitle: Text(context.tr('app.listen.widget_mono_note')),
                 value: p.widgetMonochrome,
@@ -164,7 +165,7 @@ class ListenSettingsScreen extends StatelessWidget {
             PrefGroup(
               title: context.tr('app.listen.settings_downloads'),
               children: [
-                SwitchListTile(
+                AppSwitchRow(
                   title: Text(context.tr('app.listen.wifi_only')),
                   subtitle: Text(context.tr('app.listen.wifi_only_note')),
                   value: p.wifiOnly,
@@ -180,7 +181,7 @@ class ListenSettingsScreen extends StatelessWidget {
                   label: (g) => bytesLabel(g * 1024 * 1024 * 1024),
                   onChanged: p.setStorageGb,
                 ),
-                SwitchListTile(
+                AppSwitchRow(
                   title: Text(context.tr('app.listen.delete_after_finishing')),
                   subtitle: Text(
                     context.tr('app.listen.delete_after_finishing_note'),

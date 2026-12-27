@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
 import '../widgets/address_fields.dart';
 import 'server_link.dart' show serverLinkWords;
+import '../widgets/problem_note.dart';
 
 /// Where the reader says which Tippani server is theirs. It asks the server what it is before it keeps
 /// anything, so a typo, a sleeping NAS, a web page that is not Tippani and a server too old or too new
@@ -78,7 +79,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -111,7 +111,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: scheme.error)),
+              ErrorLine(_problem!),
             ],
             if (_warning != null) ...[
               const SizedBox(height: 16),

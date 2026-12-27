@@ -14,6 +14,10 @@ import '../theme/material_surface.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -158,26 +162,20 @@ Future<({String title, String prose})?> askSection(
         title: Text(heading),
         content: DialogFields(
           children: [
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: t,
               autofocus: true,
               maxLength: 200,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.section.heading.label'),
-              ),
+              label: context.tr('anthologies.section.heading.label'),
             ),
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.sentences,
               controller: p,
               minLines: 2,
               maxLines: 6,
-              decoration: InputDecoration(
-                labelText: context.tr(
-                  'app.anthology_tools.words_under_it_optional',
-                ),
-              ),
+              label: context.tr('app.anthology_tools.words_under_it_optional'),
             ),
           ],
         ),
@@ -207,16 +205,14 @@ Future<String?> askCommentary(BuildContext context, String note) {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr('app.anthologies.commentary')),
-      content: TextField(
+      content: AppTextField(
         controller: c,
         autofocus: true,
         minLines: 3,
         maxLines: 8,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          hintText: context.tr(
-            'app.anthology_tools.your_words_for_this_passage_shown',
-          ),
+        hint: context.tr(
+          'app.anthology_tools.your_words_for_this_passage_shown',
         ),
       ),
       actions: [
@@ -251,7 +247,7 @@ Future<String?> askGrouping(BuildContext context, String current) =>
                   ('person', context.tr('bin.kind.person.label')),
                   ('character', context.tr('common.field.character.label')),
                 ])
-                  RadioListTile<String>(value: value, title: Text(label)),
+                  AppRadioRow<String>(value: value, title: Text(label)),
               ],
             ),
           ),
@@ -331,8 +327,8 @@ Future<Map<String, bool>?> askSwitches(
                       for (final s in anthologySwitches.where(
                         (x) => x.part == part,
                       ))
-                        SwitchListTile(
-                          key: ValueKey('switch-${s.key}'),
+                        AppSwitchRow(
+                          controlKey: ValueKey('switch-${s.key}'),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 24,
                           ),
@@ -496,30 +492,27 @@ askEntryDisplay(BuildContext context, Anthology a, AnthologyEntry e) {
                       ),
                       for (final entry in texts.entries) ...[
                         const SizedBox(height: 8),
-                        TextField(
-                          key: ValueKey('say-${entry.key}'),
+                        AppTextField(
+                          controlKey: ValueKey('say-${entry.key}'),
                           controller: entry.value,
                           textCapitalization: TextCapitalization.sentences,
                           minLines: 1,
                           maxLines: 6,
                           onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            labelText: labels[entry.key],
-                            suffixIcon: entry.value.text == original(entry.key)
-                                ? null
-                                : IconButton(
-                                    key: ValueKey('put-back-${entry.key}'),
-                                    tooltip: context.tr(
-                                      'anthologies.display.put-back.label',
-                                    ),
-                                    icon: const Icon(Ti.history),
-                                    onPressed: () => setState(
-                                      () => entry.value.text = original(
-                                        entry.key,
-                                      ),
-                                    ),
+                          label: labels[entry.key],
+                          suffixIcon: entry.value.text == original(entry.key)
+                              ? null
+                              : IconButton(
+                                  key: ValueKey('put-back-${entry.key}'),
+                                  tooltip: context.tr(
+                                    'anthologies.display.put-back.label',
                                   ),
-                          ),
+                                  icon: const Icon(Ti.history),
+                                  onPressed: () => setState(
+                                    () =>
+                                        entry.value.text = original(entry.key),
+                                  ),
+                                ),
                         ),
                       ],
                     ],
@@ -732,44 +725,33 @@ Future<bool> editFrontMatter(
               if (problem != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    problem!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
+                  child: ErrorLine(problem!),
                 ),
               const SizedBox(height: 12),
               if (service.hasPoster)
-                TextField(
+                AppTextField(
                   textCapitalization: TextCapitalization.sentences,
                   controller: description,
                   minLines: 3,
                   maxLines: 8,
                   maxLength: 4000,
-                  decoration: InputDecoration(
-                    labelText: context.tr('app.anthology_tools.description'),
-                  ),
+                  label: context.tr('app.anthology_tools.description'),
                 ),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: epigraph,
                 minLines: 2,
                 maxLines: 4,
                 maxLength: 1000,
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.front.epigraph.label'),
-                ),
+                label: context.tr('anthologies.front.epigraph.label'),
               ),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: dedication,
                 minLines: 1,
                 maxLines: 3,
                 maxLength: 1000,
-                decoration: InputDecoration(
-                  labelText: context.tr('anthologies.front.dedication.label'),
-                ),
+                label: context.tr('anthologies.front.dedication.label'),
               ),
             ],
           ),
@@ -876,7 +858,7 @@ class _RemovedScreenState extends State<RemovedScreen> {
         ),
         body: UnderTheBar(
           builder: (context) => _problem != null
-              ? Center(child: Text(_problem!))
+              ? ProblemState(cause: _problem!)
               : all == null
               ? const Center(child: CircularProgressIndicator())
               : all.isEmpty
@@ -1058,7 +1040,7 @@ class _FillScreenState extends State<FillScreen> {
               ChipWrap(
                 children: [
                   for (final s in FillSource.values)
-                    ChoiceChip(
+                    AppChip.choice(
                       label: Text(context.tr(s.label)),
                       selected: _source == s,
                       onSelected: (_) => setState(() {
@@ -1101,7 +1083,7 @@ class _FillScreenState extends State<FillScreen> {
                 ),
               ],
               const SizedBox(height: 8),
-              SwitchListTile(
+              AppSwitchRow(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   context.tr(
@@ -1117,10 +1099,7 @@ class _FillScreenState extends State<FillScreen> {
               if (_problem != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    _problem!,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  child: ErrorLine(_problem!),
                 ),
               if (_preview != null) ...[
                 const SizedBox(height: 8),

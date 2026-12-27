@@ -11,6 +11,7 @@ import '../theme/tabler.dart';
 import '../text/human_date.dart';
 import '../theme/material_surface.dart';
 import '../widgets/fitting_segments.dart';
+import '../widgets/problem_note.dart';
 
 /// The server's own version: what it runs, what is newest on the release line it follows (stable or pre-release),
 /// and, where the server can update itself, a button that does it. Where it cannot, the command to run on the
@@ -164,7 +165,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
             if (_problem != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_problem!, style: TextStyle(color: scheme.error)),
+                child: ErrorLine(_problem!),
               ),
             if (_applying != null)
               SurfaceCard(

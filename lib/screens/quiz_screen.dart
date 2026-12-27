@@ -20,6 +20,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
 import '../widgets/edge_fade_row.dart' show VerticalEdgeFade;
 import '../widgets/message_bar.dart';
+import '../widgets/app_field.dart';
 
 /// Which deck a round is.
 enum QuizMode { daily, practice }
@@ -773,17 +774,15 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Widget _clozeInput(BuildContext context, QuizCard c) {
-    return TextField(
+    return AppTextField(
       textCapitalization: TextCapitalization.none,
       controller: _field,
       enabled: !_graded && !_sending,
       textInputAction: TextInputAction.done,
       onChanged: (v) => setState(() => _typed = v),
       onSubmitted: (_) => _checkTyped(c),
-      decoration: InputDecoration(
-        labelText: context.tr('quiz.cloze.field.label'),
-        hintText: context.tr('quiz.cloze.placeholder'),
-      ),
+      label: context.tr('quiz.cloze.field.label'),
+      hint: context.tr('quiz.cloze.placeholder'),
     );
   }
 

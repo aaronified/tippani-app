@@ -27,6 +27,10 @@ import '../widgets/bar_search.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
 import '../widgets/tag_mark.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 class _Row {
   _Row(this.name, this.local, this.server);
@@ -196,14 +200,12 @@ class _TagsScreenState extends State<TagsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: TextField(
+        content: AppTextField(
           textCapitalization: TextCapitalization.none,
           controller: c,
           autofocus: true,
           maxLength: 64,
-          decoration: InputDecoration(
-            labelText: context.tr('app.tags.tag_name'),
-          ),
+          label: context.tr('app.tags.tag_name'),
           onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
         actions: [
@@ -314,7 +316,7 @@ class _TagsScreenState extends State<TagsScreen> {
                         ChipWrap(
                           children: [
                             for (final s in tagStyles)
-                              ChoiceChip(
+                              AppChip.choice(
                                 label: Text(
                                   context.tr('vocab.tag-style.$s.label'),
                                 ),
@@ -357,27 +359,14 @@ class _TagsScreenState extends State<TagsScreen> {
     final what = rows.length == 1
         ? '#${rows.single.name}'
         : '${rows.length} tags';
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.tags.delete_what', {'what': what})),
-        content: Text(
-          n == 0
-              ? context.tr('app.tags.no_quote_wears_it')
-              : trn('app.tags.comes_off', n),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.tags.delete_what', {'what': what}),
+      body: n == 0
+          ? context.tr('app.tags.no_quote_wears_it')
+          : trn('app.tags.comes_off', n),
+      yes: context.tr('common.action.delete.label'),
+      danger: true,
     );
     if (sure != true) return;
     _hide([for (final r in rows) r.name]);
@@ -413,7 +402,7 @@ class _TagsScreenState extends State<TagsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final r in rows)
-                  RadioListTile<_Row>(
+                  AppRadioRow<_Row>(
                     value: r,
                     title: BreakableText(
                       context.tr('app.search.name', {'name': r.name}),
@@ -627,7 +616,7 @@ class _TagsScreenState extends State<TagsScreen> {
         color: on ? scheme.secondaryContainer : null,
         child: ListTile(
           leading: selecting
-              ? Checkbox(value: on, onChanged: (_) => _toggle(r))
+              ? AppCheckBox(value: on, onChanged: (_) => _toggle(r))
               : TagMark(colour: colour, style: r.server?.style ?? ''),
           title: BreakableText(context.tr('app.search.name', {'name': r.name})),
           subtitle: Text(_count(r.count)),

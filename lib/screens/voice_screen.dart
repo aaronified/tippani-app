@@ -7,6 +7,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/field_edge_fade.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/app_field.dart';
 
 /// Turns speech into words: press the microphone, say them, press again, and correct the text. Pops a
 /// [CapturedText] for the quote form to put in the words. The app keeps no audio.
@@ -97,12 +98,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
         builder: (context) => ListView(
           padding: PageHead.under(context, const EdgeInsets.all(16)),
           children: [
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _locale,
-              decoration: InputDecoration(
-                labelText: context.tr('app.voice.language_you_will_speak'),
-              ),
+            AppDropdown<String>(
+              value: _locale,
+              label: context.tr('app.voice.language_you_will_speak'),
               items: [
                 for (final e in voiceLocales.entries)
                   DropdownMenuItem(
@@ -142,20 +140,17 @@ class _VoiceScreenState extends State<VoiceScreen> {
             ],
             const SizedBox(height: 16),
             FieldEdgeFade(
-              child: TextField(
+              child: AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: _text,
                 minLines: 4,
                 maxLines: 12,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('app.quote_form.the_words'),
-                  // nothing to correct before anything is heard, and new words would overwrite a correction
-                  helperText: _listening || _text.text.trim().isEmpty
-                      ? null
-                      : context.tr('app.voice.correct_anything_it_got_wrong'),
-                  alignLabelWithHint: true,
-                ),
+                label: context.tr('app.quote_form.the_words'),
+                // nothing to correct before anything is heard, and new words would overwrite a correction
+                helper: _listening || _text.text.trim().isEmpty
+                    ? null
+                    : context.tr('app.voice.correct_anything_it_got_wrong'),
               ),
             ),
             if (_text.text.trim().isNotEmpty) ...[

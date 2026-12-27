@@ -14,6 +14,7 @@ import 'listen/book_files_section.dart';
 import 'listen/downloads_screen.dart';
 import 'listen/listen_format.dart';
 import 'listen/player_screen.dart';
+import 'library_widgets.dart';
 
 /// Everything this phone has downloaded, whichever source it came from, as one list grouped by source: the audiobooks
 /// from Audiobookshelf, then the speech model that reads quotes aloud. A group with nothing in it is not drawn.
@@ -82,14 +83,9 @@ class _DownloadsTabState extends State<DownloadsTab> {
           body: UnderTheBar(
             builder: (context) =>
                 books.isEmpty && !hasModel && files.isEmpty && flying.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        context.tr('app.listen.no_downloads'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                ? EmptyState(
+                    icon: Ti.download,
+                    hint: context.tr('app.listen.no_downloads'),
                   )
                 : ListView(
                     padding: PageHead.under(

@@ -969,31 +969,17 @@ class _WorkScreenState extends State<WorkScreen> {
 
   Future<void> _delete() async {
     final n = _quotes.length;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {
-            'name': _work!.title,
-          }),
-        ),
-        content: Text(
-          n == 0
-              ? context.tr('app.work.it_is_removed_from_this_phone')
-              : trn('app.work.quotes_deleted_with_it', n),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {
+        'name': _work!.title,
+      }),
+      body: n == 0
+          ? context.tr('app.work.it_is_removed_from_this_phone')
+          : trn('app.work.quotes_deleted_with_it', n),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     await widget.store.deleteWork(widget.workId);
@@ -1507,8 +1493,9 @@ class _WorkScreenState extends State<WorkScreen> {
     if (_loaded && w == null) {
       return Scaffold(
         appBar: ShellAppBar(),
-        body: Center(
-          child: Text(context.tr('app.work.this_work_is_no_longer_in')),
+        body: EmptyState(
+          icon: Ti.book2,
+          title: context.tr('app.work.this_work_is_no_longer_in'),
         ),
       );
     }

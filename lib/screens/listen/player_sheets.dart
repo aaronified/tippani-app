@@ -13,6 +13,10 @@ import '../library_widgets.dart' show EmptyState;
 import 'listen_format.dart';
 import '../../widgets/chip_wrap.dart';
 import '../../widgets/message_bar.dart';
+import '../../widgets/app_field.dart';
+import '../../widgets/toggles.dart';
+import '../../widgets/app_chip.dart';
+import '../../widgets/dialogs.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
@@ -95,7 +99,7 @@ class _SpeedSheet extends StatelessWidget {
                 child: ChipWrap(
                   children: [
                     for (final p in presets)
-                      ChoiceChip(
+                      AppChip.choice(
                         label: Text(speedLabel(p)),
                         selected: (speed - p).abs() < 0.05,
                         onSelected: (_) => set(p),
@@ -128,15 +132,12 @@ class _SleepSheet extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.sleep_custom')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
           keyboardType: TextInputType.number,
           textCapitalization: TextCapitalization.none,
-          decoration: InputDecoration(
-            suffixText: context.tr('app.listen.minutes_unit'),
-            border: const OutlineInputBorder(),
-          ),
+          suffixText: context.tr('app.listen.minutes_unit'),
         ),
         actions: [
           TextButton(
@@ -211,7 +212,7 @@ class _SleepSheet extends StatelessWidget {
                   child: ChipWrap(
                     children: [
                       for (final m in minutes)
-                        ActionChip(
+                        AppChip.action(
                           label: Text(
                             context.tr('app.listen.sleep_minutes', {'n': m}),
                           ),
@@ -221,14 +222,14 @@ class _SleepSheet extends StatelessWidget {
                           },
                         ),
                       if (s?.hasChapters ?? false)
-                        ActionChip(
+                        AppChip.action(
                           label: Text(context.tr('app.listen.sleep_chapter')),
                           onPressed: () async {
                             await kit.player.setSleepTimer(endOfChapter: true);
                             if (context.mounted) Navigator.pop(context);
                           },
                         ),
-                      ActionChip(
+                      AppChip.action(
                         label: Text(context.tr('app.listen.sleep_custom')),
                         onPressed: () => _custom(context),
                       ),
@@ -389,7 +390,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.tr('app.listen.new_bookmark')),
-        content: TextField(
+        content: AppTextField(
           controller: field,
           autofocus: true,
           // the date the note starts as is wider than the box on a narrow phone: it wraps, so all of it is read
@@ -398,10 +399,7 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
           textInputAction: TextInputAction.done,
           inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: context.tr('app.listen.bookmark_note'),
-            border: const OutlineInputBorder(),
-          ),
+          label: context.tr('app.listen.bookmark_note'),
         ),
         actions: [
           TextButton(
@@ -439,23 +437,12 @@ class _BookmarksSheetState extends State<_BookmarksSheet> {
   }
 
   Future<void> _delete(AbsBookmark m) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.remove_bookmark')),
-        content: Text(m.title),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.remove_bookmark'),
+      body: m.title,
+      yes: context.tr('app.listen.remove'),
+      danger: true,
     );
     if (yes != true) return;
     try {
@@ -595,17 +582,17 @@ class _SettingsSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _SheetTitle(context.tr('app.listen.player_settings')),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.total_track')),
               value: p.totalTrack,
               onChanged: p.setTotalTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.chapter_track')),
               value: p.chapterTrack,
               onChanged: p.setChapterTrack,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.scale_elapsed')),
               value: p.scaleBySpeed,
               onChanged: p.setScaleBySpeed,
@@ -620,13 +607,13 @@ class _SettingsSheet extends StatelessWidget {
               value: p.jumpForward,
               onChanged: p.setJumpForward,
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.auto_rewind')),
               // kept as "turned off" so a stored choice reads the same; shown as what it does when on
               value: !p.disableAutoRewind,
               onChanged: (on) => p.setDisableAutoRewind(!on),
             ),
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.listen.fade_before_sleep')),
               value: !p.disableFade,
               onChanged: (on) => p.setDisableFade(!on),
@@ -651,10 +638,8 @@ class _JumpTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     title: Text(title),
-    trailing: DropdownButton<int>(
-      icon: const Icon(Ti.chevronDown),
+    trailing: AppDropdown<int>.inline(
       value: ListenPrefs.jumpChoices.contains(value) ? value : 10,
-      underline: const SizedBox.shrink(),
       items: [
         for (final s in ListenPrefs.jumpChoices)
           DropdownMenuItem(value: s, child: Text(jumpLabel(context.tr, s))),

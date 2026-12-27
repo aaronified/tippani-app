@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/elevation.dart';
+import 'app_field.dart';
 
 /// Puts [options] in the order they suit what is typed: those that start with it, then those with a word that starts with
 /// it, then those that only contain it. Case and accents do not matter, and options keep their own order within a group.
@@ -128,7 +129,7 @@ class _ComboFieldState extends State<ComboField> {
       optionsBuilder: _suggest,
       displayStringForOption: _shown,
       onSelected: (_) => widget.onChanged?.call(widget.controller.text),
-      fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+      fieldViewBuilder: (context, controller, focus, onSubmit) => AppTextField(
         controller: controller,
         focusNode: focus,
         textCapitalization: widget.textCapitalization,
@@ -139,10 +140,8 @@ class _ComboFieldState extends State<ComboField> {
         keyboardType: widget.keyboardType ?? TextInputType.text,
         textInputAction: TextInputAction.next,
         onChanged: widget.onChanged,
-        decoration: InputDecoration(
-          labelText: widget.labelText,
-          helperText: widget.helperText,
-        ),
+        label: widget.labelText,
+        helper: widget.helperText,
       ),
       optionsViewBuilder: (context, onSelected, options) {
         final scheme = Theme.of(context).colorScheme;

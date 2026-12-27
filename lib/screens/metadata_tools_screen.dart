@@ -21,6 +21,10 @@ import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) {
   ScaffoldMessenger.of(context)
@@ -292,7 +296,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 child: Column(
                   children: [
                     for (final w in group)
-                      RadioListTile<int>(
+                      AppRadioRow<int>(
                         value: w.id,
                         title: Text(w.title),
                         subtitle: Text(
@@ -372,7 +376,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                   for (final g in gaps)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
+                      child: AppChip.filter(
                         label: Text(
                           context.tr('app.metadata_tools.no_g_n', {
                             // "No author", not "No Author": the gap's name is inside a sentence here
@@ -395,18 +399,15 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.every((w) => w.gaps.isEmpty)
-                              ? context.tr(
-                                  'app.metadata_tools.every_work_has_all_its_details',
-                                )
-                              : context.tr(
-                                  'app.metadata_tools.no_work_matches',
-                                ),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: all.every((w) => w.gaps.isEmpty)
+                            ? Ti.circleCheck
+                            : Ti.search,
+                        title: all.every((w) => w.gaps.isEmpty)
+                            ? context.tr(
+                                'app.metadata_tools.every_work_has_all_its_details',
+                              )
+                            : context.tr('app.metadata_tools.no_work_matches'),
                       ),
                     ],
                   )
@@ -484,15 +485,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (_phoneListed) {
       return ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(48),
-            child: Text(
-              context.tr(
-                service is FallbackMetadataService && service.phoneOnly
-                    ? 'app.settings.needs_pairing'
-                    : 'app.admin_service.the_server_could_not_be_reached',
-              ),
-              textAlign: TextAlign.center,
+          EmptyState(
+            icon: Ti.cloudOff,
+            hint: context.tr(
+              service is FallbackMetadataService && service.phoneOnly
+                  ? 'app.settings.needs_pairing'
+                  : 'app.admin_service.the_server_could_not_be_reached',
             ),
           ),
         ],
@@ -501,12 +499,9 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (groups.isEmpty) {
       return ListView(
         children: [
-          Padding(
-            padding: EdgeInsets.all(48),
-            child: Text(
-              context.tr('app.metadata_tools.no_work_looks_saved_twice'),
-              textAlign: TextAlign.center,
-            ),
+          EmptyState(
+            icon: Ti.copy,
+            title: context.tr('app.metadata_tools.no_work_looks_saved_twice'),
           ),
         ],
       );
@@ -674,21 +669,10 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         children: [
           Expanded(
             child: _problem != null && works == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
-                    ),
+                ? ProblemState(
+                    cause: _problem!,
+                    onRetry: _read,
+                    retryLabel: context.tr('common.source.retry'),
                   )
                 : works == null || _dups == null
                 ? const Center(child: CircularProgressIndicator())
@@ -855,13 +839,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
               if (!i.checked)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Text(
+                  child: ErrorLine(
                     context.tr('app.metadata_tools.not_checked_x', {
                       'x': i.error.isEmpty
                           ? context.tr('app.work.sources_unreachable')
                           : serverWords(i.error),
                     }),
-                    style: TextStyle(color: scheme.error),
                   ),
                 ),
               for (final d in i.diffs)
@@ -871,11 +854,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                     vertical: 4,
                   ),
                   child: SurfaceCard(
-                    child: CheckboxListTile(
+                    child: AppCheckRow(
                       value: _on[_k(i, d)] ?? false,
                       onChanged: (v) =>
                           setState(() => _on[_k(i, d)] = v ?? false),
-                      controlAffinity: ListTileControlAffinity.leading,
                       title: Text(fieldName(d.field)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -900,10 +882,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                               compact: true,
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
-                                  ChoiceChip(
+                                  AppChip.choice(
                                     label: Text(sourceName(d.alts[n].source)),
                                     selected: (_alt[_k(i, d)] ?? 0) == n,
-                                    visualDensity: VisualDensity.compact,
+                                    compact: true,
                                     onSelected: (_) =>
                                         setState(() => _alt[_k(i, d)] = n),
                                   ),

@@ -8,6 +8,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 import 'prefs_widgets.dart';
+import '../widgets/problem_note.dart';
 
 /// "Readest" on the KOReader setup screen: makes the address, name and password Readest's KOReader sync asks for, so the
 /// place a book is at is the same in Readest and in KOReader (ADR-0103). The password is made on a press, shown here, and
@@ -68,8 +69,7 @@ class _ReadestAccessSectionState extends State<ReadestAccessSection> {
                 icon: const Icon(Ti.key, size: IconSizes.inline),
                 label: Text(context.tr('app.readest.make')),
               ),
-              if (_problem != null)
-                Text(_problem!, style: TextStyle(color: scheme.error)),
+              if (_problem != null) ErrorLine(_problem!),
               if (a != null) ...[
                 const SizedBox(height: 8),
                 _Field('app.readest.address', a.address, 'readest-address'),

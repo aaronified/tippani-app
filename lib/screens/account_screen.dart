@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../theme/danger.dart';
-import 'admin_widgets.dart' show confirmDialog;
 
 import 'package:flutter/services.dart';
 
@@ -15,6 +14,9 @@ import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
 
 /// The reader's account on the server: picture and name, password, notifications and the widget key.
 class AccountScreen extends StatefulWidget {
@@ -120,6 +122,9 @@ class _AccountScreenState extends State<AccountScreen> {
       context,
       title: context.tr('app.account.your_name'),
       initial: _me?.username ?? '',
+      action: context.tr('app.admin.ok'),
+      needed: false,
+      trim: false,
     );
     if (name == null || name.isEmpty || !mounted) return;
     await _run(
@@ -283,12 +288,10 @@ class _AccountScreenState extends State<AccountScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
-                child: TextField(
+                child: AppTextField(
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
-                  decoration: InputDecoration(
-                    labelText: context.tr('account.notify.user.label'),
-                  ),
+                  label: context.tr('account.notify.user.label'),
                 ),
               ),
               if (!_notify!.serverAppToken)
@@ -308,24 +311,24 @@ class _AccountScreenState extends State<AccountScreen> {
                         : null,
                   ),
                 ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.daily_review_is_ready')),
                 value: _onDaily,
                 onChanged: (v) => setState(() => _onDaily = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.an_import_is_waiting')),
                 value: _onImport,
                 onChanged: (v) => setState(() => _onImport = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(
                   context.tr('app.account.a_metadata_fetch_finished'),
                 ),
                 value: _onFetch,
                 onChanged: (v) => setState(() => _onFetch = v),
               ),
-              SwitchListTile(
+              AppSwitchRow(
                 title: Text(context.tr('app.account.a_backup_finished')),
                 value: _onBackup,
                 onChanged: (v) => setState(() => _onBackup = v),

@@ -6,6 +6,7 @@ import '../sync/pull_sync.dart';
 import 'conflicts_screen.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../widgets/toggles.dart';
 
 /// What a sync did, in plain words. Counts only: it never repeats what anything said.
 List<String> describePull(PullResult r) {
@@ -105,7 +106,7 @@ class PullScreen extends StatelessWidget {
               padding: PageHead.under(context, const EdgeInsets.all(16)),
               children: [
                 Text(context.tr('app.pull.brings_down_what_is_new_or')),
-                SwitchListTile(
+                AppSwitchRow(
                   contentPadding: EdgeInsets.zero,
                   title: Text(context.tr('app.pull.sync_automatically')),
                   subtitle: Text(

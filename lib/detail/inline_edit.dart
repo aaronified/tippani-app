@@ -9,6 +9,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import 'limit_dot.dart';
 import '../text/text_direction.dart';
+import '../widgets/app_field.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -79,10 +80,18 @@ class EditKeys extends StatelessWidget {
     required this.armed,
     required this.onSave,
     required this.onDiscard,
+    this.saveTip,
+    this.discardTip,
+    this.tickKey = const ValueKey('edit-tick'),
+    this.crossKey = const ValueKey('edit-cross'),
   });
 
   /// What is being edited, for the buttons' names ("Save translation").
   final String label;
+
+  /// The buttons' names where "Save" and "Discard" with [label] would not be said.
+  final String? saveTip, discardTip;
+  final Key tickKey, crossKey;
   final bool armed;
   final VoidCallback onSave;
   final VoidCallback onDiscard;
@@ -100,8 +109,8 @@ class EditKeys extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton.outlined(
-            key: const ValueKey('edit-tick'),
-            tooltip: context.tr('app.detail.save_x', {'x': label}),
+            key: tickKey,
+            tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -114,8 +123,9 @@ class EditKeys extends StatelessWidget {
             onPressed: onSave,
           ),
           IconButton(
-            key: const ValueKey('edit-cross'),
-            tooltip: context.tr('app.detail.discard_x', {'x': label}),
+            key: crossKey,
+            tooltip:
+                discardTip ?? context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -430,9 +440,11 @@ class _InlineTextState extends State<InlineText> {
                 child: TypedDirection(
                   controller: _c,
                   language: widget.language,
-                  builder: (context, typed) => TextField(
+                  builder: (context, typed) => AppTextField(
                     controller: _c,
                     focusNode: _focus,
+                    look: AppFieldLook.bare,
+                    hint: widget.hint,
                     // the words turn as they are typed: the first Arabic letter sets an empty field right to left
                     textDirection: typed,
                     // where the value stood: at the row's end beside its label, at the start under it
@@ -451,13 +463,6 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration: InputDecoration.collapsed(hintText: widget.hint)
-                        .copyWith(
-                          // the theme's outlined boxes are for forms: in place the words keep only the line under them
-                          filled: false,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
                   ),
                 ),
               ),

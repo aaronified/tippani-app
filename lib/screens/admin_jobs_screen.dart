@@ -12,6 +12,7 @@ import '../theme/material_surface.dart';
 import '../theme/success.dart';
 import '../text/human_date.dart';
 import 'library_widgets.dart' show EmptyState;
+import '../widgets/problem_note.dart';
 
 /// What a kind of job is called, in words. A kind the app has no words for is shown as "Job".
 String jobKindName(String kind) =>
@@ -354,10 +355,7 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                           style: text.labelSmall,
                         ),
                       if (j.error.isNotEmpty)
-                        Text(
-                          j.error,
-                          style: text.bodySmall?.copyWith(color: scheme.error),
-                        ),
+                        ErrorLine(j.error, style: text.bodySmall),
                       if (counts.isNotEmpty && !j.live)
                         Wrap(
                           spacing: 12,
@@ -506,21 +504,10 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
         ),
         body: AboveTheMessage(
           child: _problem != null && cur == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_problem!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: _read,
-                          child: Text(context.tr('common.source.retry')),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? ProblemState(
+                  cause: _problem!,
+                  onRetry: _read,
+                  retryLabel: context.tr('common.source.retry'),
                 )
               : cur == null || past == null || common == null
               ? const Center(child: CircularProgressIndicator())

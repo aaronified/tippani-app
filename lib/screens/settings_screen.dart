@@ -46,6 +46,9 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../text/soft_breaks.dart';
 import 'server_link.dart' show retryServer;
+import '../widgets/toggles.dart';
+import '../widgets/problem_note.dart';
+import '../widgets/dialogs.dart';
 
 /// Settings: the connection to the server first, then a short list of groups (the library, syncing, preferences,
 /// audiobooks, look, administration, about), each opening its own page.
@@ -70,47 +73,23 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback? onTakeTour;
 
   Future<void> _forget(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.settings.forget_this_server')),
-        content: Text(
-          context.tr('app.settings.the_app_forgets_the_server_address'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.settings.forget')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.settings.forget_this_server'),
+      body: context.tr('app.settings.the_app_forgets_the_server_address'),
+      yes: context.tr('app.settings.forget'),
+      danger: true,
     );
     if (yes == true) await controller.forget();
   }
 
   Future<void> _unpair(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.settings.unpair_this_phone')),
-        content: Text(context.tr('app.settings.the_server_is_told_to_forget')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.devices.unpair')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.settings.unpair_this_phone'),
+      body: context.tr('app.settings.the_server_is_told_to_forget'),
+      yes: context.tr('app.devices.unpair'),
+      danger: true,
     );
     if (yes == true) await controller.unpair();
   }
@@ -331,15 +310,13 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 // a long address breaks after a dot or a slash, never inside its port number
                 BreakableText(url),
-                Text(
+                ErrorLine(
                   unpaired
                       ? context.tr(
                           'app.settings.this_phone_was_unpaired_from_the',
                         )
                       : trouble ?? serverStatusLine(context, controller),
-                  style: trouble == null && !unpaired
-                      ? null
-                      : TextStyle(color: red),
+                  failed: trouble != null || unpaired,
                 ),
                 if (unpaired)
                   Padding(
@@ -581,8 +558,8 @@ class SettingsScreen extends StatelessWidget {
       ),
     if (controller.paired)
       StatefulBuilder(
-        builder: (context, set) => SwitchListTile(
-          key: const ValueKey('keep-all-offline'),
+        builder: (context, set) => AppSwitchRow(
+          controlKey: const ValueKey('keep-all-offline'),
           secondary: const Icon(Ti.download),
           title: Text(context.tr('app.settings.keep_all_offline')),
           subtitle: Text(context.tr('app.settings.keep_all_offline_note')),

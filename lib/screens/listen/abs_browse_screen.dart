@@ -15,7 +15,9 @@ import 'listen_format.dart';
 import '../../theme/elevation.dart';
 import '../../widgets/fading_tabs.dart';
 import '../../widgets/row_card.dart';
-import '../../widgets/large_text.dart';
+import '../../widgets/app_field.dart';
+import '../library_widgets.dart';
+import '../../widgets/problem_note.dart';
 
 /// One book in a list: cover, title, author, length, and how far the listener is.
 class AbsBookTile extends StatelessWidget {
@@ -67,40 +69,32 @@ class AbsBookTile extends StatelessWidget {
   }
 }
 
-/// A server problem in words, with Try again, for any screen that loads from ABS.
+/// A server problem in words, with Try again, for any screen that loads from ABS. [inline] is for one part of a page
+/// that could not be read; else it is the page. A refused sign-in offers no Try again: it needs a new sign-in.
 class AbsProblem extends StatelessWidget {
-  const AbsProblem({super.key, required this.error, required this.onRetry});
+  const AbsProblem({
+    super.key,
+    required this.error,
+    required this.onRetry,
+    this.inline = false,
+  });
 
   final Object error;
   final VoidCallback onRetry;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final unauth =
         error is AbsException &&
         (error as AbsException).failure == AbsFailure.unauthorised;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr(
-                unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            if (!unauth)
-              OutlinedButton(
-                onPressed: onRetry,
-                child: Text(context.tr('app.listen.try_again')),
-              ),
-          ],
-        ),
-      ),
+    final words = context.tr(
+      unauth ? 'app.listen.sign_in_again' : absProblemToken(error),
     );
+    final again = unauth ? null : onRetry;
+    return inline
+        ? ProblemNote(message: words, onRetry: again)
+        : ProblemState(cause: words, onRetry: again);
   }
 }
 
@@ -210,7 +204,10 @@ class _AbsBrowseScreenState extends State<AbsBrowseScreen> {
               : _error != null
               ? AbsProblem(error: _error!, onRetry: _load)
               : c == null || lib == null
-              ? Center(child: Text(context.tr('app.listen.no_book_library')))
+              ? EmptyState(
+                  icon: Ti.headphones,
+                  title: context.tr('app.listen.no_book_library'),
+                )
               : TabBarView(
                   children: [
                     _InProgress(client: c, progress: _progress, onOpen: _open),
@@ -278,7 +275,10 @@ class _InProgressState extends State<_InProgress>
         }
         final books = snap.data!;
         if (books.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.nothing_started')));
+          return EmptyState(
+            icon: Ti.headphones,
+            title: context.tr('app.listen.nothing_started'),
+          );
         }
         return ListView(
           padding: _listRoom(context),
@@ -402,17 +402,11 @@ class _AllBooksState extends State<_AllBooks>
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Raised(
             borderRadius: BorderRadius.circular(4),
-            child: TextField(
+            child: AppSearchField(
               controller: _query,
+              dense: true,
+              hint: context.tr('app.listen.search'),
               onChanged: _search,
-              textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Ti.search),
-                hintText: context.tr('app.listen.search'),
-                hintMaxLines: hintLines(context),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
             ),
           ),
         ),
@@ -426,7 +420,10 @@ class _AllBooksState extends State<_AllBooks>
                   },
                 )
               : found != null && shown.isEmpty
-              ? Center(child: Text(context.tr('app.listen.nothing_found')))
+              ? EmptyState(
+                  icon: Ti.search,
+                  title: context.tr('app.listen.nothing_found'),
+                )
               : ListView.builder(
                   controller: _scroll,
                   itemCount: shown.length + (_loading ? 1 : 0),
@@ -497,7 +494,10 @@ class _SeriesListState extends State<_SeriesList>
         }
         final list = snap.data!;
         if (list.isEmpty) {
-          return Center(child: Text(context.tr('app.listen.no_series')));
+          return EmptyState(
+            icon: Ti.books,
+            title: context.tr('app.listen.no_series'),
+          );
         }
         return ListView(
           padding: _listRoom(context),

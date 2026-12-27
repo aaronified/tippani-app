@@ -18,6 +18,8 @@ import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -513,24 +515,21 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   List<Widget> _form(BuildContext context, GrimmoryConnection s) {
-    final scheme = Theme.of(context).colorScheme;
     return [
-      Text(
+      ErrorLine(
         s.needsLogin
             ? context.tr('app.grimmory_gateway.needs_login')
             : context.tr('app.grimmory_gateway.intro'),
-        style: s.needsLogin ? TextStyle(color: scheme.error) : null,
+        failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
       AddressFields(controller: _address),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.username'),
-        ),
+        label: context.tr('app.grimmory_gateway.username'),
       ),
       const SizedBox(height: 16),
       PasswordField(
@@ -556,10 +555,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       // what a disconnect left behind in Grimmory's database, in the server's words
       if (_message != null) ...[
         const SizedBox(height: 12),
-        Text(
-          _message!,
-          style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-        ),
+        ErrorLine(_message!, failed: _messageIsProblem),
       ],
     ];
   }
@@ -611,11 +607,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: failed
-                  ? Text(
+                  ? ErrorLine(
                       context.tr('app.grimmory_gateway.last_failed', {
                         'why': serverWords(s.lastMessage),
                       }),
-                      style: TextStyle(color: scheme.error),
                     )
                   // how many are missing is in the line above, so the server's summary does not say it again
                   : Text(
@@ -655,10 +650,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             ),
           if (_message != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _message!,
-              style: _messageIsProblem ? TextStyle(color: scheme.error) : null,
-            ),
+            ErrorLine(_message!, failed: _messageIsProblem),
           ],
         ],
       ),
@@ -675,9 +667,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
               child: Text(context.tr('app.grimmory_gateway.no_libraries')),
             ),
           for (final l in _libraries)
-            CheckboxListTile(
+            AppCheckRow(
               contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
               title: Text(l.name),
               value: _chosen.contains(l.id),
               onChanged: (v) => _toggle(l, v ?? false),
@@ -697,7 +688,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   List<Widget> _ratings(BuildContext context, GrimmoryConnection s) {
     final theme = Theme.of(context);
     return [
-      SwitchListTile(
+      AppSwitchRow(
         contentPadding: EdgeInsets.zero,
         title: Text(context.tr('app.grimmory_gateway.push')),
         value: s.push,
@@ -714,14 +705,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// used once, with the Set up button (ADR-0077).
   List<Widget> _dbForm(BuildContext context, {required String button}) {
     return [
-      TextField(
+      AppTextField(
         controller: _dbHost,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_host'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_host'),
       ),
       const SizedBox(height: 8),
       Row(
@@ -729,36 +718,30 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           SizedBox(
             width: 110,
-            child: TextField(
+            child: AppTextField(
               controller: _dbPort,
               keyboardType: TextInputType.number,
               textCapitalization: TextCapitalization.none,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_port'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_port'),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: TextField(
+            child: AppTextField(
               controller: _dbName,
               textCapitalization: TextCapitalization.none,
               autocorrect: false,
-              decoration: InputDecoration(
-                labelText: context.tr('app.grimmory_gateway.db_name'),
-              ),
+              label: context.tr('app.grimmory_gateway.db_name'),
             ),
           ),
         ],
       ),
       const SizedBox(height: 8),
-      TextField(
+      AppTextField(
         controller: _dbAdminUser,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
-        decoration: InputDecoration(
-          labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-        ),
+        label: context.tr('app.grimmory_gateway.db_admin_user'),
       ),
       const SizedBox(height: 16),
       PasswordField(
@@ -839,10 +822,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         if (failed && s.dbWords.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              serverWords(s.dbWords),
-              style: TextStyle(color: scheme.error),
-            ),
+            child: ErrorLine(serverWords(s.dbWords)),
           )
         else
           Padding(
@@ -861,7 +841,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (_dbNote != null) ...[const SizedBox(height: 12), Text(_dbNote!)],
       if (_dbProblem != null && (ready || _dbBusy)) ...[
         const SizedBox(height: 12),
-        Text(_dbProblem!, style: TextStyle(color: scheme.error)),
+        ErrorLine(_dbProblem!),
       ],
     ];
   }
@@ -924,7 +904,7 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
               onChanged: (v) => setState(() => _remove = v ?? true),
               child: Column(
                 children: [
-                  RadioListTile<bool>(
+                  AppRadioRow<bool>(
                     contentPadding: EdgeInsets.zero,
                     value: true,
                     title: Text(
@@ -936,7 +916,7 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
                       }),
                     ),
                   ),
-                  RadioListTile<bool>(
+                  AppRadioRow<bool>(
                     contentPadding: EdgeInsets.zero,
                     value: false,
                     title: Text(context.tr('app.grimmory_gateway.db_off_only')),
@@ -950,13 +930,11 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
               ),
             ),
             if (_remove) ...[
-              TextField(
+              AppTextField(
                 controller: _user,
                 textCapitalization: TextCapitalization.none,
                 autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: context.tr('app.grimmory_gateway.db_admin_user'),
-                ),
+                label: context.tr('app.grimmory_gateway.db_admin_user'),
               ),
               const SizedBox(height: 16),
               PasswordField(

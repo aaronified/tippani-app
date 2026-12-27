@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../detail/detail_frame.dart' show showDetailSheet;
 
-import '../theme/danger.dart';
-
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../anthologies/anthologies.dart';
@@ -26,6 +24,7 @@ import '../share/share_subject.dart';
 import 'share_screen.dart';
 import 'work_screen.dart';
 import '../theme/icon_sizes.dart';
+import '../widgets/dialogs.dart';
 
 /// Everything a quote can be made to do, from anywhere it is drawn. The card shows [quoteCardButtons] as buttons;
 /// the rest are in its menu.
@@ -336,23 +335,13 @@ Future<bool> deleteQuoteWithUndo(
   final restoredAsNew = context.tr('app.quote.quote_restored_as_new');
   // the messenger belongs to the app, so the Undo outlives this screen
   final messenger = ScaffoldMessenger.of(context);
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.tr(deleteQuoteQuestion(gone))),
-      content: Text(context.tr('app.quote_form.it_is_removed_from_this_phone')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.tr('app.anthologies.keep_it')),
-        ),
-        FilledButton(
-          style: dangerFilledStyle(context),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.tr('common.action.delete.label')),
-        ),
-      ],
-    ),
+  final sure = await confirmDialog(
+    context,
+    title: context.tr(deleteQuoteQuestion(gone)),
+    body: context.tr('app.quote_form.it_is_removed_from_this_phone'),
+    yes: context.tr('common.action.delete.label'),
+    no: context.tr('app.anthologies.keep_it'),
+    danger: true,
   );
   if (sure != true) return false;
   await store.deleteQuote(gone.id);

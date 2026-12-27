@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
-import '../theme/danger.dart';
-
 import '../anthologies/anthologies.dart';
 import '../anthologies/offline_anthologies.dart';
 import '../api/api_client.dart' show readWithCopyShown;
@@ -26,6 +24,9 @@ import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../text/text_direction.dart';
 import '../widgets/token_search.dart' show parseSearch;
+import '../widgets/app_field.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -44,24 +45,20 @@ Future<({String title, String intro})?> askAnthologyText(
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: t,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.title.label'),
-              ),
+              label: context.tr('common.field.title.label'),
             ),
             const SizedBox(height: 12),
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.sentences,
               controller: i,
               minLines: 2,
               maxLines: 5,
-              decoration: InputDecoration(
-                labelText: context.tr('anthologies.form.intro.label'),
-              ),
+              label: context.tr('anthologies.form.intro.label'),
             ),
           ],
         ),
@@ -296,21 +293,10 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
   /// Why there is no list: what went wrong, that it is still coming, that there are none, or that none is named so.
   Widget _state(BuildContext context, List<Anthology>? all) {
     return _problem != null
-        ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_problem!, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _load,
-                    child: Text(context.tr('common.source.retry')),
-                  ),
-                ],
-              ),
-            ),
+        ? ProblemState(
+            cause: _problem!,
+            onRetry: _load,
+            retryLabel: context.tr('common.source.retry'),
           )
         : all == null
         ? const Center(child: CircularProgressIndicator())
@@ -555,29 +541,15 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
   }
 
   Future<void> _delete() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {
-            'name': anthologyName(context, _detail!.anthology.title),
-          }),
-        ),
-        content: Text(
-          context.tr('app.anthologies.the_anthology_is_removed_from_the'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {
+        'name': anthologyName(context, _detail!.anthology.title),
+      }),
+      body: context.tr('app.anthologies.the_anthology_is_removed_from_the'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure != true) return;
     try {
@@ -1159,21 +1131,10 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
           children: [
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _load,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _load,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : d == null
                   ? const Center(child: CircularProgressIndicator())

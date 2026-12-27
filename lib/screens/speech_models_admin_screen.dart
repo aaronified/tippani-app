@@ -357,10 +357,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
                 ),
               if (failed && m.message.trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(
-                  serverWords(m.message.trim()),
-                  style: TextStyle(color: scheme.error),
-                ),
+                ErrorLine(serverWords(m.message.trim())),
               ],
               if (!widget.admin) ...[
                 const SizedBox(height: 8),
@@ -375,7 +372,7 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
             ],
             if (problem != null) ...[
               const SizedBox(height: 8),
-              Text(problem, style: TextStyle(color: scheme.error)),
+              ErrorLine(problem),
             ],
             if (widget.admin && m.state != ServerModelState.fetching) ...[
               const SizedBox(height: 12),

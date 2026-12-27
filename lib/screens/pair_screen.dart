@@ -5,6 +5,8 @@ import '../pairing/pairing_code.dart';
 import '../pairing/pairing_service.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
+import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// One plain sentence for each way a pairing can fail. Pure, so the words are tested.
 String pairFailureText(PairFailure f) => switch (f) {
@@ -90,7 +92,6 @@ class _PairScreenState extends State<PairScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.home.pair_this_phone'))),
@@ -100,7 +101,7 @@ class _PairScreenState extends State<PairScreen> {
           children: [
             Text(context.tr('app.pair.on_a_computer_open_tippani_go')),
             const SizedBox(height: 16),
-            TextField(
+            AppTextField(
               controller: _code,
               enabled: !_busy,
               autocorrect: false,
@@ -109,35 +110,29 @@ class _PairScreenState extends State<PairScreen> {
               onChanged: (_) {
                 if (_codeProblem != null) setState(() => _codeProblem = null);
               },
-              decoration: InputDecoration(
-                labelText: context.tr('settings.devices.code.info.title'),
-                helperText: context.tr('app.pair.sample_code'),
-                helperMaxLines: 3,
-                errorText: _codeProblem,
-                errorMaxLines: 3,
-                border: OutlineInputBorder(),
-              ),
+              label: context.tr('settings.devices.code.info.title'),
+              helper: context.tr('app.pair.sample_code'),
+              helperMaxLines: 3,
+              error: _codeProblem,
+              errorMaxLines: 3,
             ),
             const SizedBox(height: 12),
-            TextField(
+            AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: _name,
               enabled: !_busy,
               maxLength: 64,
               textInputAction: TextInputAction.go,
               onSubmitted: (_) => _pair(),
-              decoration: InputDecoration(
-                labelText: context.tr('app.pair.name_for_this_phone'),
-                // the limit holds; a running count of it says nothing to someone naming a phone
-                counterText: '',
-                border: OutlineInputBorder(),
-              ),
+              label: context.tr('app.pair.name_for_this_phone'),
+              // the limit holds; a running count of it says nothing to someone naming a phone
+              counter: '',
             ),
             const SizedBox(height: 16),
             _pairButton(context),
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: scheme.error)),
+              ErrorLine(_problem!),
             ],
           ],
         ),

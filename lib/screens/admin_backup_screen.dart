@@ -14,6 +14,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/fitting_segments.dart';
+import '../widgets/problem_note.dart';
 
 /// What the reader typed to open or seal a backup: the account's password, or a passphrase.
 typedef BackupSecret = ({String password, String passphrase});
@@ -363,21 +364,10 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
           children: [
             Expanded(
               child: _problem != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _read,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : !_loaded
                   ? const Center(child: CircularProgressIndicator())

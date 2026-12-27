@@ -13,6 +13,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
+- One look for each control: every text box, search box, dropdown, switch, tick box, chip, question, empty page and failed page is now drawn by one part, so a change to it reaches all of them. Where two places differed, they now match: empty pages show a picture above the words, a page that could not be read has a filled Try again button, the mirrored Audiobookshelf libraries are ticked at the start of the row, and a dropdown's arrow stands at the end of its box.
+- Correcting a bookmark's words: the buttons are a tick and then a cross, as everywhere else, and the tick lights once the words differ.
 - One date field everywhere: born, died, a quote's date, a work's year, reading dates and the fill by saved dates are all typed the same way, in place. It takes figures and / - . only, day first or year first, down to whatever you know: a year, a month or a day. A date that never was says why and stays open. A work's Year no longer opens a window of its own.
 - Pick a date on wheels: the button in a date field opens Day, Month, Century, Decade and Year, so another century is one turn away. "—" on Day or Month keeps a coarser date. It goes before the common era, with CE, BCE and Circa there or in the field. Reading dates have no BCE or Circa, because the server cannot keep them.
 - Born and died take years from 3000 BCE to 3000.
@@ -20,6 +22,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Fixed
 
+- Large text on an empty page: the picture's circle grows with the picture, which used to spill out of it.
 - The activity calendar reads dates in words: a screen reader said each square's day as a number like 2026-12-25.
 - The Google images switch is named for what it does: Sources, under an admin's settings, called it "Read Google Books pages" and said it read a book's page. It reads Google's image results, when no other source finds a picture.
 - A work's shelf says nothing of a server you do not have: with none set up it asked you to pair. It now shows where you are with the work and your reads, and a work with neither has no Status button. A paired phone says a work not yet synced can be changed once it is.
