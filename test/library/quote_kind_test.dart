@@ -103,14 +103,29 @@ void main() {
     (tester) async {
       await open(tester);
       await setKind(tester, 'Essay');
-      await change(tester, 'Date', 'last spring');
-      expect(find.textContaining('Write the date as'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit Date'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'last spring');
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+        reason: 'words cannot be typed',
+      );
+      await tester.enterText(find.byType(TextField), '31/02/1854');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save Date'));
+      await tester.pumpAndSettle();
+      expect(find.text('February 1854 has no day 31.'), findsOneWidget);
       expect(find.byTooltip('Save Date'), findsOneWidget, reason: 'stays open');
       await tester.enterText(find.byType(TextField), '1854-08');
       await tester.pump();
       await tester.tap(find.byTooltip('Save Date'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit Date'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Circa'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save Date'));
       await tester.pumpAndSettle();
       final k = (await lib.quote(quote.id))!.kindFields;
       expect(k.occasionDate, '1854-08');

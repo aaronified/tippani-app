@@ -14,7 +14,6 @@ import '../text/soft_breaks.dart';
 import '../tools/server_tools.dart';
 import 'filtered_quotes_screen.dart';
 import 'quote_form_screen.dart' show quoteColour, quoteColourName;
-import '../detail/year_dialog.dart' show yearText;
 import '../text/human_date.dart';
 import '../l10n/l10n.dart';
 import '../theme/material_surface.dart';
@@ -1120,12 +1119,12 @@ class _Timeline extends StatelessWidget {
     final keys = buckets.keys.toList()..sort();
     final peak = buckets.values.fold<int>(1, (a, b) => b.$2 > a ? b.$2 : a);
     String name(int k) {
-      if (size == 1) return yearText(context, k);
+      if (size == 1) return yearText(k);
       final bce = k < 0;
       final decade = bce ? -k - 1 : k;
       // there is no "0s": the first decade is said by its years
       if (decade == 0) {
-        return bce ? context.tr('app.year.bce', {'n': '1–9'}) : '1–9';
+        return bce ? context.tr('app.year.bce', {'year': '1–9'}) : '1–9';
       }
       return context.tr(
         bce ? 'common.year.decade.bce.label' : 'common.year.decade.label',

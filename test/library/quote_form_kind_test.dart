@@ -69,6 +69,12 @@ void main() {
     await kind(tester, 'Letter');
     await tester.enterText(box('The words'), 'Dear Theo,');
     await tester.enterText(box('Date'), 'last spring');
+    expect(
+      tester.widget<TextField>(box('Date')).controller!.text,
+      isEmpty,
+      reason: 'words cannot be typed',
+    );
+    await tester.enterText(box('Date'), '31/02/1888');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await lib.quotes(), isEmpty);

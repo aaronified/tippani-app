@@ -188,3 +188,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md): The suppliers' keys are kept on the phone, and an admin's are kept in step with the server's
 - [ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md): The phone looks up works and covers itself when no server can
 - [ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md): The phone looks up people and casts itself when no server can
+- [ADR-0158](ADR-0158-One-Template-Per-Kind-Of-Field-And-A-Date-Is-Taken-By-One.md): One template per kind of field, and a date is taken by one

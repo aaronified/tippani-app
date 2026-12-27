@@ -703,7 +703,7 @@ class _WorksViewState extends State<WorksView> {
         final decade = k < 0 ? -k - 1 : k;
         // there is no "0s": the first decade is said by its years
         if (decade == 0) {
-          return k < 0 ? context.tr('app.year.bce', {'n': '1–9'}) : '1–9';
+          return k < 0 ? context.tr('app.year.bce', {'year': '1–9'}) : '1–9';
         }
         return context.tr(
           k < 0 ? 'common.year.decade.bce.label' : 'common.group.decade.label',

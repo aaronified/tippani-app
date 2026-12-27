@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../text/human_date.dart';
 import '../api/offline_writes.dart';
 import '../api/server_call.dart';
 import '../api/api_client.dart' show ApiException;
@@ -130,8 +131,10 @@ class SourceCandidate {
   final int tmdbId;
   final String googleId, openLibraryId;
 
-  String get summary =>
-      [if (creator.isNotEmpty) creator, if (year != null) '$year'].join(' · ');
+  String get summary => [
+    if (creator.isNotEmpty) creator,
+    if (year != null) yearText(year!),
+  ].join(' · ');
 
   static SourceCandidate? fromJson(Object? j, {required bool book}) {
     if (j is! Map) return null;

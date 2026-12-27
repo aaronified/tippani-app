@@ -191,8 +191,9 @@ class BulkOps {
   Future<BulkResult> setWorkField(
     List<Work> works,
     WorkField field,
-    String value,
-  ) async => _together(() async {
+    String value, {
+    bool circa = false,
+  }) async => _together(() async {
     final v = value.trim();
     final year = field == WorkField.year ? int.tryParse(v) : null;
     if (field == WorkField.year && v.isNotEmpty && year == null) {
@@ -207,9 +208,8 @@ class BulkOps {
       final same = switch (field) {
         WorkField.creator => w.creator == v,
         WorkField.language => w.language == v,
-        // A year typed here is the whole statement of it, so it is exact: a work that had the same number as a
-        // guess changes too (ADR-0116, where the year and its circa are one edit). The sheet has no Circa switch.
-        WorkField.year => w.year == year && !w.yearCirca,
+        // a year and its circa are one edit (ADR-0116): a work that had the same number as a guess changes too
+        WorkField.year => w.year == year && w.yearCirca == circa,
       };
       if (same) continue;
       await store.updateWork(w.id, switch (field) {
@@ -217,7 +217,7 @@ class BulkOps {
         WorkField.language => w.toDraft(language: v),
         WorkField.year => w.toDraft(
           year: year,
-          yearCirca: false,
+          yearCirca: year != null && circa,
           clearYear: year == null,
         ),
       });

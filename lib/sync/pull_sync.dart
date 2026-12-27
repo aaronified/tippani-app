@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../text/human_date.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
@@ -1652,11 +1653,16 @@ class PullSync {
     return '$v';
   }
 
-  List<FieldDiff> _diffs(Fields phone, Fields server) => [
-    for (final k in phone.keys)
-      if (_show(phone[k]) != _show(server[k]))
-        FieldDiff(_labels[k] ?? k, _show(phone[k]), _show(server[k])),
-  ];
+  List<FieldDiff> _diffs(Fields phone, Fields server) {
+    // a year reads as it does everywhere: "375 BCE", never "-375"
+    String said(String k, Object? v) =>
+        k == 'year' && v is int && v != 0 ? yearText(v) : _show(v);
+    return [
+      for (final k in phone.keys)
+        if (_show(phone[k]) != _show(server[k]))
+          FieldDiff(_labels[k] ?? k, said(k, phone[k]), said(k, server[k])),
+    ];
+  }
 
   // ---- resolving a conflict ---------------------------------------------------------------------
 

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import '../text/text_direction.dart';
 import '../library/quote_text.dart' show placeWords;
-import '../detail/year_dialog.dart';
+import '../text/human_date.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
@@ -33,7 +33,6 @@ import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
-import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -679,8 +678,7 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null)
-        workYearText(context, work.year!, circa: work.yearCirca),
+      if (work.year != null) yearText(work.year!, circa: work.yearCirca),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -907,8 +905,7 @@ class WorkRowCover extends StatelessWidget {
 
 /// "1897 · Book": the year, where there is one, and the kind.
 String workYearKind(BuildContext context, Work work) => [
-  if (work.year != null)
-    workYearText(context, work.year!, circa: work.yearCirca),
+  if (work.year != null) yearText(work.year!, circa: work.yearCirca),
   workKindLabel(work.kind),
 ].join(' \u00b7 ');
 

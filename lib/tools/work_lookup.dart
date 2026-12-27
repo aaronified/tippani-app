@@ -1,3 +1,4 @@
+import '../text/human_date.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../library/models.dart';
@@ -12,8 +13,10 @@ class WorkMatch {
   final String creator;
   final int? year;
 
-  String get summary =>
-      [if (creator.isNotEmpty) creator, if (year != null) '$year'].join(' · ');
+  String get summary => [
+    if (creator.isNotEmpty) creator,
+    if (year != null) yearText(year!),
+  ].join(' · ');
 }
 
 /// Finds what a title most likely is, through the paired server (which holds the keys for TMDB, TheTVDB and the

@@ -14,8 +14,8 @@ import '../library/library_store.dart';
 import '../library/models.dart';
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
-import '../text/human_date.dart';
 import '../text/language_names.dart';
+import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
@@ -143,8 +143,11 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   // and nothing typed is lost.
   late final _kf0 = widget.quote?.kindFields ?? KindFields.none;
   late String _kind = _kf0.kind;
-  late bool _circa = _kf0.occasionCirca;
-  late final _date = TextEditingController(text: _kf0.occasionDate);
+  late final _date = DateController(
+    DateSpec.said,
+    date: _kf0.occasionDate,
+    circa: _kf0.occasionCirca,
+  );
   late final _region = TextEditingController(text: _kf0.region);
   late final _recipient = TextEditingController(text: _kf0.recipient);
   late final _workTitle = TextEditingController(text: _kf0.workTitle);
@@ -192,7 +195,8 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   /// is stored.
   bool get _savable =>
       _text.text.trim().isNotEmpty &&
-      (widget.quote == null || _held() != _opened);
+      // a date that cannot be kept still counts as a change: Save then says what is wrong with it
+      (widget.quote == null || _held() != _opened || _date.fault != null);
 
   /// What a save would write, as the store trims it.
   String _held() {
@@ -418,16 +422,14 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
 
   KindFields _kindFields() => KindFields(
     kind: _kind,
-    occasionDate: _date.text.trim(),
-    occasionCirca: _circa && _date.text.trim().isNotEmpty,
+    occasionDate: _date.date,
+    occasionCirca: _date.date.isNotEmpty && _date.isCirca,
     region: _region.text.trim(),
     recipient: _recipient.text.trim(),
     workTitle: _workTitle.text.trim(),
     locator: _locator.text.trim(),
     sourceAuthor: _sourceAuthor.text.trim(),
   );
-
-  static final _dateShape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
 
   QuoteDraft _draft() => QuoteDraft(
     kindFields: _workId == null ? _kindFields() : null,
@@ -447,24 +449,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     boardId: _workId == null ? _boardId : null,
   );
 
-  /// Under the date: how what is typed reads ("November 1913"), and until it does, the shape asked for.
-  String _dateHelp(BuildContext context) {
-    final typed = _date.text.trim();
-    if (typed.length > 4 && _dateShape.hasMatch(typed)) {
-      final said = humanPartialDate(typed);
-      if (said != typed) return said;
-    }
-    return context.tr('common.field.date.placeholder');
-  }
-
   Future<void> _save() async {
-    final when = _date.text.trim();
     if (_fromWork && _workId == null) {
       setState(() => _error = context.tr('app.quote_form.choose_the_work'));
       return;
     }
-    if (_workId == null && when.isNotEmpty && !_dateShape.hasMatch(when)) {
-      setState(() => _error = context.tr('app.detail.date_shape'));
+    if (_workId == null && !_date.check()) {
+      setState(() => _error = _date.fault);
       return;
     }
     setState(() {
@@ -551,7 +542,6 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       String label, {
       TextCapitalization caps = TextCapitalization.sentences,
       TextInputType? keyboard,
-      String? help,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
@@ -561,7 +551,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         maxLines: null,
         keyboardType: keyboard ?? TextInputType.text,
         textInputAction: TextInputAction.next,
-        decoration: InputDecoration(labelText: label, helperText: help),
+        decoration: InputDecoration(labelText: label),
       ),
     );
     return [
@@ -632,29 +622,12 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             context.tr('common.field.source-author.label'),
             caps: TextCapitalization.words,
           ),
-          KindField.when => ListenableBuilder(
-            listenable: _date,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                box(
-                  _date,
-                  context.tr('app.detail.date'),
-                  caps: TextCapitalization.none,
-                  keyboard: TextInputType.datetime,
-                  help: _dateHelp(context),
-                ),
-                if (_date.text.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: FilterChip(
-                      key: const ValueKey('form-circa'),
-                      label: Text(context.tr('app.detail.circa')),
-                      selected: _circa,
-                      onSelected: (v) => setState(() => _circa = v),
-                    ),
-                  ),
-              ],
+          KindField.when => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DateBox(
+              controller: _date,
+              label: context.tr('app.detail.date'),
+              action: TextInputAction.next,
             ),
           ),
         },

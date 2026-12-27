@@ -40,6 +40,8 @@ import '../library/cover_cache.dart';
 import '../tools/work_details_source.dart';
 import '../tools/work_edit_service.dart';
 import 'work_source_screen.dart';
+import '../text/partial_date.dart';
+import '../widgets/date_field.dart';
 import '../widgets/check_item.dart';
 import '../widgets/text_prompt.dart';
 import 'work_details_section.dart';
@@ -47,7 +49,6 @@ import 'work_details_section.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../library/library_store.dart';
 import '../anthologies/anthologies.dart';
-import '../detail/year_dialog.dart';
 import '../library/models.dart';
 import '../library/work_stacks.dart' show seriesNameOf, seriesNumberOf;
 import '../library/quote_chips.dart';
@@ -473,31 +474,26 @@ class _WorkScreenState extends State<WorkScreen> {
           locked: lock,
           onSave: (v) => _saveDetail(subtitle: v),
         ),
-      InlineDraft<({int? year, bool circa})>(
+      InlineDate(
         key: const ValueKey('work-year'),
         limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
-        saved: (year: w.year, circa: w.yearCirca),
-        view: (ctx, v, editing) => v.year == null
-            ? const NotSaid(textAlign: TextAlign.end)
-            : Text(
-                workYearText(ctx, v.year!, circa: v.circa),
-                textAlign: TextAlign.end,
-              ),
-        // digits and CE / BCE: a date picker stops at 1000, and a BCE year is a negative number on the server
-        pickerSaves: true,
-        open: (anchor, draft, set) async {
-          final got = await askYear(anchor, draft.year, circa: draft.circa);
-          if (got != null) set((year: got.year, circa: got.circa));
+        value: w.year == null || w.year == 0
+            ? ''
+            : PartialDate(w.year!.abs(), bce: w.year! < 0).stored,
+        circa: w.yearCirca,
+        spec: DateSpec.workYear,
+        // the year and its flag are one edit: one tick, one write
+        onSave: (date, circa) {
+          final year = PartialDate.read(date)?.signedYear;
+          return _saveLocal(
+            (w) => w.toDraft(
+              year: year,
+              yearCirca: year != null && circa,
+              clearYear: year == null,
+            ),
+          );
         },
-        // the year and its flag are one edit: one Save, one write
-        onSave: (y) => _saveLocal(
-          (w) => w.toDraft(
-            year: y.year,
-            yearCirca: y.circa,
-            clearYear: y.year == null,
-          ),
-        ),
       ),
       InlineText(
         key: const ValueKey('work-language'),
@@ -606,11 +602,7 @@ class _WorkScreenState extends State<WorkScreen> {
     ];
     final scheme = Theme.of(context).colorScheme;
     bool blank(Widget row) => switch (row) {
-      InlineDraft(:final limitedWhy) =>
-        limitedWhy == null &&
-            (row.key == const ValueKey('work-year')
-                ? w.year == null
-                : d.genres.isEmpty),
+      InlineDraft(:final limitedWhy) => limitedWhy == null && d.genres.isEmpty,
       _ => emptyText(row),
     };
     final shown = _emptyDetails.apply(
@@ -1545,16 +1537,14 @@ class _WorkScreenState extends State<WorkScreen> {
           ? null
           : [
               workKindLabel(w.kind),
-              if (w.year != null)
-                workYearText(context, w.year!, circa: w.yearCirca),
+              if (w.year != null) yearText(w.year!, circa: w.yearCirca),
               if (w.language.isNotEmpty) languageName(w.language),
             ].join(' · '),
       squeezedSubtitle: w == null
           ? null
           : [
               if (w.creator.trim().isNotEmpty) w.creator.trim(),
-              if (w.year != null)
-                workYearText(context, w.year!, circa: w.yearCirca),
+              if (w.year != null) yearText(w.year!, circa: w.yearCirca),
             ].join(' · '),
       leading: w == null || !_loaded
           ? null

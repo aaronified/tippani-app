@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../text/human_date.dart';
 import '../library/quote_text.dart' show placeWords;
 import '../account/preferences.dart';
 import '../people/file_art.dart';
@@ -743,8 +744,8 @@ class _QuizScreenState extends State<QuizScreen> {
         context.tr('app.quiz.from_source', {'source': m.source}),
       [
         if (m.creator.isNotEmpty) m.creator,
-        if (m.year != 0) '${m.year}',
-        if (m.date.isNotEmpty) m.date,
+        if (m.year != 0) yearText(m.year),
+        if (m.date.isNotEmpty) humanPartialDate(m.date),
       ].join(' · '),
       if (m.speaker.isNotEmpty) m.speaker,
     ].where((s) => s.isNotEmpty).toList();
@@ -824,7 +825,8 @@ class _QuizScreenState extends State<QuizScreen> {
       // the server sends a location for a book's card only
       if (c.location.isNotEmpty) placeWords(c.location, book: true),
       if (c.timestamp.isNotEmpty) c.timestamp,
-      if (c.occasionDate.isNotEmpty) c.occasionDate,
+      if (c.occasionDate.isNotEmpty)
+        humanPartialDate(c.occasionDate, circa: c.occasionCirca),
     ];
     return SurfaceCard(
       color: scheme.surfaceContainerHigh,

@@ -47,7 +47,7 @@ class NotSaid extends StatelessWidget {
 
 /// Whether [words] need more than the one line a labelled row of width [rowWidth] has beside its label: such a value
 /// goes under the label, across the card.
-bool _wrapsBesideLabel(
+bool wrapsBesideLabel(
   BuildContext context,
   String words,
   TextStyle? style,
@@ -136,7 +136,7 @@ class EditKeys extends StatelessWidget {
 
 /// A pencil's room with no pencil in it: a value the server keeps, with no server to write to, offers nothing to press
 /// (ADR-0132), and keeps its place in the column of values above and below it.
-const Widget _noKey = SizedBox(width: _keyHeight, height: _keyHeight);
+const Widget noKey = SizedBox(width: _keyHeight, height: _keyHeight);
 
 /// The one line at the top of a card with rows that cannot be changed from here, saying why.
 class ServerKeptNote extends StatelessWidget {
@@ -383,7 +383,7 @@ class _InlineTextState extends State<InlineText> {
     return LayoutBuilder(
       builder: (context, box) => _layout(
         context,
-        _wrapsBesideLabel(
+        wrapsBesideLabel(
           context,
           widget.quoted
               ? inQuoteMarks(widget.value, _direction(widget.value))
@@ -542,7 +542,7 @@ class _InlineTextState extends State<InlineText> {
             ),
           )
         : widget.locked
-        ? _noKey
+        ? noKey
         : PencilKey(label: widget.label, onPressed: _begin);
     final label = widget.showLabel
         ? LimitedLabel(
@@ -733,7 +733,7 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
     return LayoutBuilder(
       builder: (context, box) => _row(
         context,
-        _wrapsBesideLabel(
+        wrapsBesideLabel(
           context,
           words(widget.saved),
           Theme.of(context).textTheme.bodyLarge,
@@ -761,7 +761,7 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
             onDiscard: _discard,
           )
         : widget.locked
-        ? _noKey
+        ? noKey
         : PencilKey(label: widget.label, onPressed: _begin);
     final value = KeyedSubtree(
       key: _anchor,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../text/human_date.dart';
 import '../theme/danger.dart';
 
 import '../api/server_call.dart';
@@ -687,12 +688,12 @@ class _GroupCard extends StatelessWidget {
         : work.targetId > 0
         ? tx('app.staging.joins_your_target_titlex', {
             'target_title': work.targetTitle,
-            'x': work.targetYear > 0 ? ' (${work.targetYear})' : '',
+            'x': work.targetYear != 0 ? ' (${yearText(work.targetYear)})' : '',
           })
         : tx('app.staging.will_be_added_as_a_new', {'x': _kindWord(work.kind)});
     final who = [
       if (work.author.isNotEmpty) work.author,
-      if (work.year > 0) '${work.year}',
+      if (work.year != 0) yearText(work.year),
     ].join(' · ');
     return SurfaceCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1699,7 +1700,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                 subtitle: Text(
                   [
                     if (w.creator.isNotEmpty) w.creator,
-                    if (w.year > 0) '${w.year}',
+                    if (w.year != 0) yearText(w.year),
                   ].join(' · '),
                 ),
                 onTap: () => Navigator.of(context).pop(w),

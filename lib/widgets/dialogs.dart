@@ -80,14 +80,5 @@ class _PasswordFieldState extends State<PasswordField> {
   );
 }
 
-/// For `showDatePicker`'s builder: the picker is a dialog with a calendar of its own size, so it keeps it and does not
-/// take the width the app's dialogs share.
-Widget ownDialogWidth(BuildContext context, Widget? child) => Theme(
-  data: Theme.of(context).copyWith(
-    dialogTheme: DialogTheme.of(context).copyWith(constraints: ownWidthDialog),
-  ),
-  child: child!,
-);
-
 /// Flutter's own limits for a dialog, for one that lays out its own width.
 const BoxConstraints ownWidthDialog = BoxConstraints(minWidth: 280);
