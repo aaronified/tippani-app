@@ -5,13 +5,21 @@ import '../library/models.dart';
 
 /// One possible match for a work the reader is describing.
 class WorkMatch {
-  const WorkMatch({required this.title, required this.creator, this.year});
+  const WorkMatch({
+    required this.title,
+    required this.creator,
+    this.year,
+    this.monthDay = '',
+  });
 
   final String title;
 
   /// The author, where the source gives one (books do; films and shows do not).
   final String creator;
   final int? year;
+
+  /// The month and day of [year], "", "MM" or "MM-DD", where the source gives them.
+  final String monthDay;
 
   String get summary => [
     if (creator.isNotEmpty) creator,
@@ -70,6 +78,7 @@ class PairedWorkLookup implements WorkLookup {
             year: ((m['published_year'] ?? m['release_year']) as num?)
                 ?.toInt()
                 .let((y) => y > 0 ? y : null),
+            monthDay: '${m['published_md'] ?? m['release_md'] ?? ''}',
           ),
     ];
   });

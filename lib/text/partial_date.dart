@@ -66,6 +66,61 @@ class PartialDate {
     return const [4, 6, 9, 11].contains(month) ? 30 : 31;
   }
 
+  /// The month and day alone as the server keeps them beside a work's year (its ADR-0993): "", "11" or "11-10".
+  String get monthDay => [
+    if (month != null) _two(month!),
+    if (month != null && day != null) _two(day!),
+  ].join('-');
+
+  /// A work's year (negative before the common era) with the month and day kept beside it; null with no year. A month
+  /// and day the year does not have are left out.
+  static PartialDate? ofWork(int? year, String monthDay, {bool circa = false}) {
+    if (year == null || year == 0) return null;
+    final md = isMonthDay(monthDay, year) ? monthDay.split('-') : const [''];
+    return PartialDate(
+      year.abs(),
+      month: int.tryParse(md[0]),
+      day: md.length > 1 ? int.parse(md[1]) : null,
+      bce: year < 0,
+      circa: circa,
+    );
+  }
+
+  /// A year and its month and day as one partial date, "-0399-03-04" or "1938-11", and "" with no month: how a check
+  /// shows the pair and takes it back, so that a month and day never travel without their year (the server's workDate).
+  static String workDate(int? year, String md) =>
+      md.isEmpty ? '' : ofWork(year, md)?.stored ?? '';
+
+  static final _monthDay = RegExp(r'^\d{2}(-\d{2})?$');
+
+  /// Whether [md] is a month, or a month and day, that [year] has: the server's own test before it keeps one.
+  static bool isMonthDay(String md, int year) {
+    if (year == 0 || !_monthDay.hasMatch(md)) return false;
+    final month = int.parse(md.substring(0, 2));
+    if (month < 1 || month > 12) return false;
+    if (md.length == 2) return true;
+    final day = int.parse(md.substring(3));
+    return day >= 1 && day <= daysIn(year.abs(), month);
+  }
+
+  static final _supplied = RegExp(
+    r'^\s*(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[T ].*)?\s*$',
+  );
+
+  /// The month and day a supplier's date ("1954-07-29", "1954-07") gives for [year], as far as it goes and never
+  /// further: "" for a bare year, for another year's date, and for a month the calendar lacks (the server's MonthDay).
+  static String monthDayIn(String supplied, int year) {
+    final m = _supplied.firstMatch(supplied);
+    if (m == null || m[2] == null) return '';
+    if (year == 0 || int.parse(m[1]!) != year) return '';
+    if (!isMonthDay(m[2]!, year)) return '';
+    final full = '${m[2]}-${m[3]}';
+    return m[3] != null && isMonthDay(full, year) ? full : m[2]!;
+  }
+
+  /// The fuller of two answers about one year: a day over a month, a month over nothing.
+  static String fuller(String a, String b) => b.length > a.length ? b : a;
+
   static final _parts = RegExp(r'^(\d+)(?:([/.\-])(\d+)(?:\2(\d+))?)?$');
 
   /// The numbers in [text] by the shapes a date is written in: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and

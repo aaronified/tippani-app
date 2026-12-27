@@ -52,6 +52,9 @@ extension WorkAsDraft on Work {
     int? year,
     bool? yearCirca,
     bool clearYear = false,
+    String? monthDay,
+    bool? monthDayMine,
+    bool byReader = false,
   }) => WorkDraft(
     title: title ?? this.title,
     kind: kind ?? this.kind,
@@ -59,6 +62,9 @@ extension WorkAsDraft on Work {
     year: clearYear ? null : (year ?? this.year),
     // a year that is gone has nothing to be a guess about
     yearCirca: clearYear ? false : (yearCirca ?? this.yearCirca),
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
+    byReader: byReader,
     language: language ?? this.language,
   );
 }
@@ -219,6 +225,7 @@ class BulkOps {
           year: year,
           yearCirca: year != null && circa,
           clearYear: year == null,
+          byReader: true,
         ),
       });
       n++;

@@ -478,19 +478,20 @@ class _WorkScreenState extends State<WorkScreen> {
         key: const ValueKey('work-year'),
         limitedWhy: w.details.limitedWhy('published_year'),
         label: context.tr('common.field.year.label'),
-        value: w.year == null || w.year == 0
-            ? ''
-            : PartialDate(w.year!.abs(), bce: w.year! < 0).stored,
+        value: PartialDate.ofWork(w.year, w.monthDay)?.stored ?? '',
         circa: w.yearCirca,
-        spec: DateSpec.workYear,
-        // the year and its flag are one edit: one tick, one write
+        spec: DateSpec.workDate,
+        // the date and its flag are one edit: one tick, one write
         onSave: (date, circa) {
-          final year = PartialDate.read(date)?.signedYear;
+          final read = PartialDate.read(date);
+          final year = read?.signedYear;
           return _saveLocal(
             (w) => w.toDraft(
               year: year,
               yearCirca: year != null && circa,
               clearYear: year == null,
+              monthDay: read?.monthDay ?? '',
+              byReader: true,
             ),
           );
         },

@@ -1,4 +1,5 @@
 import '../listen/portion/quote_audio.dart';
+import '../text/partial_date.dart';
 import 'kind_fields.dart';
 import 'work_rating.dart';
 
@@ -32,6 +33,8 @@ class Work {
     this.cover = '',
     this.details = const WorkDetails(),
     this.yearCirca = false,
+    this.monthDay = '',
+    this.monthDayMine = false,
   });
 
   final int id;
@@ -45,6 +48,13 @@ class Work {
   /// That the year is a guess ("c. 300 BCE"): the server's `published_circa` / `release_circa`. Only said of a year that
   /// is there.
   final bool yearCirca;
+
+  /// The month and day beside [year], "", "MM" or "MM-DD": the server's `published_md` / `release_md` (ADR-0158). Only
+  /// said of a year that is there.
+  final String monthDay;
+
+  /// The reader set or cleared [monthDay], so no lookup fills or replaces it (the server's own mark).
+  final bool monthDayMine;
   final String language;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -72,6 +82,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -94,6 +106,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -110,6 +124,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -126,6 +142,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -142,6 +160,8 @@ class Work {
     creator: creator,
     year: year,
     yearCirca: yearCirca,
+    monthDay: monthDay,
+    monthDayMine: monthDayMine,
     language: language,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -158,6 +178,8 @@ class Work {
     'creator': creator,
     'year': year,
     'year_circa': yearCirca,
+    'month_day': monthDay,
+    'month_day_mine': monthDayMine,
     'language': language,
     'created_at': createdAt.toUtc().toIso8601String(),
     'updated_at': updatedAt.toUtc().toIso8601String(),
@@ -734,6 +756,9 @@ class WorkDraft {
     int? year,
     this.yearCirca = false,
     this.language = '',
+    this.monthDay,
+    this.monthDayMine,
+    this.byReader = false,
   }) : year = year == 0 ? null : year;
 
   final String title;
@@ -745,6 +770,33 @@ class WorkDraft {
   final int? year;
   final bool yearCirca;
   final String language;
+
+  /// The month and day of [year]. Null says nothing of them: they are kept while the year is the same year, and go with
+  /// it when it changes, as on the server.
+  final String? monthDay;
+
+  /// Whether they are the reader's own; null keeps what is known.
+  final bool? monthDayMine;
+
+  /// The reader made this change by hand, so a date it leaves different is theirs.
+  final bool byReader;
+
+  /// The month and day, and whose they are, that a work holding this draft keeps, over [was].
+  ({String monthDay, bool mine}) dated(Work? was) {
+    final y = year;
+    final sameYear = was != null && was.year == y;
+    var md = monthDay ?? (sameYear ? was.monthDay : '');
+    if (y == null || !PartialDate.isMonthDay(md, y)) md = '';
+    String date(int? year, String md) => md.isEmpty ? '' : '$year-$md';
+    return (
+      monthDay: md,
+      mine:
+          monthDayMine ??
+          ((was?.monthDayMine ?? false) ||
+              (byReader &&
+                  date(was?.year, was?.monthDay ?? '') != date(y, md))),
+    );
+  }
 }
 
 /// A quote, kept on the phone. [workId] is null for a standalone quote.

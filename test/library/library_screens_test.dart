@@ -501,10 +501,10 @@ void main() {
         isEmpty,
         reason: 'words cannot be typed',
       );
-      await tester.enterText(field('Year'), '12/1854');
+      await tester.enterText(field('Year'), '13/1854');
       await tapText(tester, 'Save');
       expect(
-        find.widgetWithText(ProblemNote, 'Write a year, such as 1938.'),
+        find.widgetWithText(ProblemNote, 'There is no month 13.'),
         findsOneWidget,
       );
       expect(await lib.works(), isEmpty);

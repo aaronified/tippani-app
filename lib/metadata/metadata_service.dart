@@ -72,12 +72,16 @@ class FieldDiff {
     this.fresh,
     this.source = '',
     this.alts = const [],
+    this.yours = false,
   });
 
   final String field;
   final Object? stored, fresh;
   final String source;
   final List<FieldAlt> alts;
+
+  /// A month and day the reader set or cleared: offered, never ticked for them.
+  final bool yours;
 
   static FieldDiff? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -88,6 +92,7 @@ class FieldDiff {
       stored: j['stored'],
       fresh: j['fresh'],
       source: _s(j['source']),
+      yours: j['yours'] == true,
       alts: [
         if (j['alts'] is List)
           for (final a in j['alts'] as List)

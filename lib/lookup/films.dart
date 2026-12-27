@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 
+import '../text/partial_date.dart';
 import 'casts.dart';
 import 'lookup_http.dart';
 import 'text.dart';
@@ -17,6 +18,7 @@ class FilmHit {
     required this.mediaType,
     required this.title,
     this.year = 0,
+    this.monthDay = '',
     this.overview = '',
     this.poster = '',
     this.tmdbId = 0,
@@ -29,6 +31,9 @@ class FilmHit {
   final String mediaType;
   final String title;
   final int year;
+
+  /// The month and day of [year], "", "MM" or "MM-DD", as far as the supplier gave them.
+  final String monthDay;
   final String overview;
 
   /// A picture to show in a picker; '' when the hit has none.
@@ -46,6 +51,7 @@ class FilmRecord {
     this.director = '',
     this.publisher = '',
     this.year = 0,
+    this.monthDay = '',
     this.overview = '',
     this.genres = const [],
     this.series = '',
@@ -65,6 +71,7 @@ class FilmRecord {
   String director;
   String publisher;
   int year;
+  String monthDay;
   String overview;
   List<String> genres;
   String series;
@@ -85,6 +92,7 @@ class FilmRecord {
     mediaType: mediaType,
     title: title,
     year: year,
+    monthDay: monthDay,
     overview: overview,
     poster: thumb.isEmpty ? poster : thumb,
     tmdbId: tmdbId,
@@ -104,6 +112,10 @@ List<String> _names(Object? v) => [
   for (final x in _maps(v))
     if (_str(x['name']).isNotEmpty) _str(x['name']),
 ];
+
+/// TMDB's date, month and day.
+String _monthDay(String date) =>
+    PartialDate.monthDayIn(date, leadingYear(date));
 
 class Tmdb {
   const Tmdb(this.http, this.key);
@@ -153,6 +165,9 @@ class Tmdb {
           tmdbId: _num(m['id']),
           title: _str(m[show ? 'name' : 'title']),
           year: leadingYear(_str(m[show ? 'first_air_date' : 'release_date'])),
+          monthDay: _monthDay(
+            _str(m[show ? 'first_air_date' : 'release_date']),
+          ),
           overview: _str(m['overview']),
           poster: _str(m['poster_path']).isEmpty
               ? ''
@@ -188,6 +203,7 @@ class Tmdb {
       title: _str(r[show ? 'name' : 'title']),
       overview: _str(r['overview']),
       year: leadingYear(_str(r[show ? 'first_air_date' : 'release_date'])),
+      monthDay: _monthDay(_str(r[show ? 'first_air_date' : 'release_date'])),
       series: show ? '' : _str(_map(r['belongs_to_collection'])['name']),
       genres: _names(r['genres']),
       director: director,
@@ -295,6 +311,11 @@ class Tvdb {
       title: _str(r['name']),
       overview: _str(r['overview']),
       year: year != 0 ? year : leadingYear(_str(r['firstAired'])),
+      // only where the first airing is in the year kept: monthDayIn asks
+      monthDay: PartialDate.monthDayIn(
+        _str(r['firstAired']),
+        year != 0 ? year : leadingYear(_str(r['firstAired'])),
+      ),
       poster: _str(r['image']),
       thumb: _str(r['image']),
       genres: _names(r['genres']),

@@ -7,10 +7,15 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- A work can hold its month and day: the Year of a book, film, show or game takes a whole date, such as a first publication day, and says it in words on the work's page. Day and Month start on "—". Lookups and checks fill them where the source gives them, never over what you typed or cleared. They sync with a server that has them; with an older one they stay on the phone.
+
 ### Changed
 
 - One date field everywhere: born, died, a quote's date, a work's year, reading dates and the fill by saved dates are all typed the same way, in place. It takes figures and / - . only, day first or year first, down to whatever you know: a year, a month or a day. A date that never was says why and stays open. A work's Year no longer opens a window of its own.
 - Pick a date on wheels: the button in a date field opens Day, Month, Century, Decade and Year, so another century is one turn away. "—" on Day or Month keeps a coarser date. It goes before the common era, with CE, BCE and Circa there or in the field. Reading dates have no BCE or Circa, because the server cannot keep them.
+- Born and died take years from 3000 BCE to 3000.
 - Dates read in words: "10 November 1938" and "c. 375 BCE" in a person's lifespan, the reads of a work, quizzes, anthologies and the rest, where some showed figures like 2025-01-02.
 
 ### Fixed

@@ -74,14 +74,18 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   );
   late final _creator = TextEditingController(text: widget.work?.creator);
   late final _year = DateController(
-    DateSpec.workYear,
-    date: _keptYear(widget.work?.year),
+    DateSpec.workDate,
+    date:
+        PartialDate.ofWork(
+          widget.work?.year,
+          widget.work?.monthDay ?? '',
+        )?.stored ??
+        '',
     circa: widget.work?.yearCirca ?? false,
   );
 
-  static String _keptYear(int? year) => year == null || year == 0
-      ? ''
-      : PartialDate(year.abs(), bce: year < 0).stored;
+  /// The month and day a catalogue's match last put in the box: saved as they came, they are not the reader's own.
+  (int, String)? _offered;
 
   /// The language by its name, as the work's page says it; [languageStored] turns it back into what is kept.
   late final _language = TextEditingController(
@@ -190,9 +194,29 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       if (chosen.creator.isNotEmpty) _creator.text = chosen.creator;
       final found = chosen.year;
       if (found != null && found != 0) {
-        _year.put(PartialDate(found.abs(), bce: found < 0, circa: _year.circa));
+        // in the same year the box's month and day stay, and ones the reader cleared are not filled again
+        final held = _year.value;
+        final kept = held != null && held.signedYear == found
+            ? held.monthDay
+            : '';
+        final w = widget.work;
+        final cleared = w != null && w.monthDayMine && w.year == found;
+        final md = kept.isNotEmpty || cleared ? kept : chosen.monthDay;
+        if (md != kept) _offered = (found, md);
+        _year.put(PartialDate.ofWork(found, md, circa: _year.circa)!);
       }
     });
+  }
+
+  /// Whether the month and day being saved are now the reader's own: typed, changed or taken out by hand. Null keeps
+  /// what is known.
+  bool? _readers(int? year, String monthDay) {
+    final was = widget.work?.monthDay ?? '';
+    if (year == widget.work?.year && monthDay == was) return null;
+    final offered = _offered;
+    if (monthDay.isNotEmpty) return offered != (year, monthDay);
+    final declined = offered != null && offered.$1 == year;
+    return was.isNotEmpty || declined ? true : null;
   }
 
   static String _seriesNumber(double n) =>
@@ -203,9 +227,9 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       setState(() => _error = _year.fault);
       return;
     }
-    final year = !_year.changed
-        ? widget.work?.year
-        : PartialDate.read(_year.date)?.signedYear;
+    final read = !_year.changed ? null : PartialDate.read(_year.date);
+    final year = !_year.changed ? widget.work?.year : read?.signedYear;
+    final monthDay = !_year.changed ? null : read?.monthDay ?? '';
     setState(() {
       _saving = true;
       _error = null;
@@ -217,6 +241,8 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       year: year,
       yearCirca: year != null && _year.isCirca,
       language: _languageKept,
+      monthDay: monthDay,
+      monthDayMine: monthDay == null ? null : _readers(year, monthDay),
     );
     try {
       final saved = widget.work == null

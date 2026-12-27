@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 
+import '../text/partial_date.dart';
 import 'films.dart';
 import 'lookup_http.dart';
 import 'text.dart';
@@ -68,6 +69,7 @@ FilmRecord? parseLetterboxd(String page, String slug) {
     ].join(', '),
     publisher: companies.isEmpty ? '' : _str(companies.first['name']).trim(),
     year: year,
+    monthDay: PartialDate.monthDayIn(_str(ld['dateCreated']), year),
   );
 }
 

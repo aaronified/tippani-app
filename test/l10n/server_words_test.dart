@@ -58,6 +58,7 @@ const lookups = [
   'cover: fetch failed — other fields applied',
   'poster: fetch failed — other fields applied',
   'portrait: fetch failed — other fields applied',
+  'month and day left: the year kept is another, or the date is already there',
   'duplicate — another book already carries that isbn',
   'invalid isbn',
   'write failed',

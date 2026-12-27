@@ -263,12 +263,21 @@ class PairedWorkEdit implements WorkEditService {
         final cur = asMap(await c.getJsonLive(path));
         // `ratings` and `formats` are the server's to keep and tell (a rating goes by its own route, setRatings), not
         // part of a save: the record is sent back without them.
-        final answer = await c.putJson(
-          path,
-          {...cur, ...over}
-            ..remove('ratings')
-            ..remove('formats'),
-        );
+        final body = {...cur, ...over}
+          ..remove('ratings')
+          ..remove('formats');
+        // a month and day belong to their year: a new year sent without its own does not take the old one's along
+        for (final (year, md) in const [
+          ('published_year', 'published_md'),
+          ('release_year', 'release_md'),
+        ]) {
+          if (over.containsKey(year) &&
+              over[year] != cur[year] &&
+              !over.containsKey(md)) {
+            body.remove(md);
+          }
+        }
+        final answer = await c.putJson(path, body);
         return answer is Map ? Map<String, Object?>.from(answer) : {};
       });
 

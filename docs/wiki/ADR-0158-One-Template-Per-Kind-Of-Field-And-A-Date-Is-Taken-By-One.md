@@ -21,9 +21,10 @@ and, of every place a date is entered:
 
 | Field | Finest | BCE | Circa | Years |
 |---|---|---|---|---|
-| Born, died (person, character) | day | yes | kept as "c. " in the value | 1 to 9999 |
-| A quote's date | day | yes | yes | 1 to 3000 |
-| A work's year, and setting it on several works | year | yes | yes | 1 to 3000, BCE to 4000 |
+| Born, died (person, character) | day | yes | kept as "c. " in the value | 1 to 3000, BCE to 3000 |
+| A quote's date | day | yes | yes | 1 to 3000, BCE to 3000 |
+| A work's date, on its form and its page | day | yes | yes | 1 to 3000, BCE to 4000 |
+| The year set on several works at once | year | yes | yes | 1 to 3000, BCE to 4000 |
 | Started, finished | day | no | no | 1000 to 3000, not after tomorrow |
 | Fill an anthology by the dates saved (From, To) | a whole day | no | no | 1000 to 3000, not after tomorrow |
 | The year a catalogue is searched with | year | no | no | 1 to 3000 |
@@ -52,3 +53,23 @@ grid was drawn and refused as not intuitive. The owner chose wheels from a mocku
   a year outside `date_field.dart`. A new difference is a `DateSpec` field, not a new widget.
 - The same rule binds any other kind of control; `CLAUDE.md` carries it.
 - The web app has its own component to build (issue #453).
+
+## A work's month and day
+
+The owner, 26 December 2026: *"A work may also have a date (e.g. a first publication date)."* and *"yes, fill day and month from lookups too."*
+
+A work keeps `monthDay` ("", "MM" or "MM-DD") beside its year, as the server does (`published_md`, `release_md`, the server's ADR-0993), and
+whether it is the reader's own (library schema 15). The Year field on the work's form and page takes the whole date and says it in words;
+lists, cards and headers go on showing the year. Setting a year on several works sets a year, and a changed year drops the month and day.
+
+- **Lookups on the phone** fill them by the server's table: only where the supplier's year is the one kept, as far as the supplier states
+  and never an invented 01, never over one already there and never where the reader set or cleared it. A check offers the whole date as
+  "Month and day" and does not tick it over the reader's decision or a different year.
+- **Sync.** They are part of what a work is compared by. A save leaves the key out, so the server keeps its own, unless the phone's is the
+  reader's change or fills a server that has none. One the server marks as cleared by the reader is taken out on the phone. Two that differ
+  are a conflict, shown as one Year row in words.
+- **An older server** has no such keys. The phone keeps its own, sends nothing of them, reports no difference, and sends them once the server
+  answers with the key. Until then a work holding one is read again at each sync.
+- **The reader's mark** is not copied from the server: the app reads it only when it is about to send that work, so a lookup on the phone may
+  fill one the reader cleared on the web until the next sync takes it out again.
+- **Markdown** writes `month_day: 11-10` and reads it back; a backup keeps both fields.
