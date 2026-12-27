@@ -11,6 +11,7 @@ import 'conflicts_screen.dart';
 import 'read_aloud_settings_screen.dart';
 import 'theme_colours_screen.dart';
 import 'tools_screens.dart';
+import 'work_screen.dart' show showWorkSheet;
 
 import 'package:flutter/material.dart';
 
@@ -42,6 +43,7 @@ import '../harness/update_ui.dart';
 import '../harness/version.dart';
 import 'connect_screen.dart';
 import '../l10n/l10n.dart';
+import '../metadata/date_sweep.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../text/soft_breaks.dart';
@@ -714,6 +716,16 @@ class SettingsScreen extends StatelessWidget {
                 service: harness.metadata!,
                 admin: controller.isAdmin,
                 onChanged: () => harness.auto?.scheduleSoon(),
+                sweep: DateSweepService(controller, library: harness.library),
+                onSwept: () async => harness.auto?.syncNow(),
+                onOpenWork: (context, work) => showWorkSheet<Object?>(
+                  context,
+                  store: harness.library!,
+                  workId: work.id,
+                  picker: harness.picker,
+                  anthologies: harness.anthologies,
+                  lookup: harness.lookup,
+                ),
               ),
             ),
           ),
