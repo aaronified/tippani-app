@@ -12,6 +12,9 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../screens/prefs_widgets.dart' show prefInset;
 import '../text/human_date.dart';
+import '../widgets/toggles.dart';
+import '../widgets/dialogs.dart';
+import '../screens/library_widgets.dart';
 
 /// Shares text through Android's share sheet. A function so a test can stand in for it.
 typedef ShareText = Future<void> Function(String text, String subject);
@@ -81,23 +84,12 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Future<void> _clear() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.log.clear_the_log')),
-        content: Text(context.tr('app.log.this_empties_the_log_on_this')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.selection.shelf.clear.label')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.log.clear_the_log'),
+      body: context.tr('app.log.this_empties_the_log_on_this'),
+      yes: context.tr('common.selection.shelf.clear.label'),
+      danger: true,
     );
     if (yes != true) return;
     await widget.log.clear();
@@ -129,7 +121,7 @@ class _LogScreenState extends State<LogScreen> {
           // a short log starts at the margin too, rather than standing in the middle
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
+            AppSwitchRow(
               title: Text(context.tr('app.log.include_earlier_runs')),
               value: _history,
               onChanged: (v) => setState(() => _history = v),
@@ -137,7 +129,10 @@ class _LogScreenState extends State<LogScreen> {
             const Divider(height: 1),
             Expanded(
               child: text.isEmpty
-                  ? Center(child: Text(context.tr('app.log.the_log_is_empty')))
+                  ? EmptyState(
+                      icon: Ti.fileText,
+                      title: context.tr('app.log.the_log_is_empty'),
+                    )
                   : SingleChildScrollView(
                       // the margin of the switch row above, on both sides
                       padding: const EdgeInsets.symmetric(

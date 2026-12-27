@@ -43,15 +43,22 @@ List<String> _tags(Object? v) {
 
 /// What a work says, in a shape both sides can be compared in: only what the server also holds, so a field the
 /// server cannot keep never makes the two look different. (A work's language is not held by the server's list,
-/// so it is not compared; a book and an "other" are one thing to the server.)
-Fields workFields(Work w) => {
+/// so it is not compared; a book and an "other" are one thing to the server.) [monthDay] is false against an older
+/// server, which keeps no month and day beside a year.
+Fields workFields(Work w, {bool monthDay = true}) => {
   'kind': realmOfKind(w.kind) == Realm.screen ? w.kind.name : 'book',
   'title': w.title.trim(),
   'creator': w.creator.trim(),
   'year': w.year == null || w.year == 0 ? null : w.year,
   // only said when it is, so a work that never had it keeps the fingerprint it was last agreed under
   if (w.year != null && w.year != 0 && w.yearCirca) 'circa': true,
+  if (monthDay && w.year != null && w.year != 0 && w.monthDay.isNotEmpty)
+    'month_day': w.monthDay,
 };
+
+/// The server's name for a work's month and day.
+String monthDayKey(Realm r) =>
+    r == Realm.screen ? 'release_md' : 'published_md';
 
 /// The same shape, read from a row of the server's `/books` or `/movies` list.
 Fields serverWorkFields(Map row, Realm realm) {
@@ -71,6 +78,8 @@ Fields serverWorkFields(Map row, Realm realm) {
         row[realm == Realm.screen ? 'release_circa' : 'published_circa'] ==
             true)
       'circa': true,
+    if (year is int && year != 0 && _s(row[monthDayKey(realm)]).isNotEmpty)
+      'month_day': _s(row[monthDayKey(realm)]),
   };
 }
 

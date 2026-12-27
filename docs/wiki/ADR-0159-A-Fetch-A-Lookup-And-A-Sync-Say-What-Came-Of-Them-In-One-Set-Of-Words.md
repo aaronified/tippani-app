@@ -1,4 +1,4 @@
-# ADR-0158: A fetch, a lookup and a sync say what came of them, in one set of words
+# ADR-0159: A fetch, a lookup and a sync say what came of them, in one set of words
 
 - **Status:** Accepted and built (issues #454 and #456). Tested against a fake server; **not verified on a phone.**
 

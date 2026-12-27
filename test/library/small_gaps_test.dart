@@ -339,12 +339,12 @@ void main() {
   ) async {
     await _show(t, WorkFormScreen(store: MemoryLibrary()));
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'Walden');
-    await t.enterText(find.widgetWithText(TextField, 'Year'), 'abc');
+    await t.enterText(find.widgetWithText(TextField, 'Year'), '13/1854');
     await t.pump();
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(
-      find.widgetWithText(ProblemNote, 'The year must be a number.'),
+      find.widgetWithText(ProblemNote, 'There is no month 13.'),
       findsOneWidget,
     );
   });

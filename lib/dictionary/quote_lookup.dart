@@ -7,6 +7,7 @@ import 'lookup_sheet.dart';
 import 'saved_words.dart';
 import 'wiki_lookup.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// The words of [text], each once, in the order they first appear, with the punctuation around them left off.
 List<String> lookupWords(String text) {
@@ -57,7 +58,7 @@ Future<void> showQuoteLookup(
             child: ChipWrap(
               children: [
                 for (final w in lookupWords(text))
-                  ActionChip(
+                  AppChip.action(
                     label: Text(w),
                     onPressed: () => showModalBottomSheet<void>(
                       context: ctx,

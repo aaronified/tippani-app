@@ -144,11 +144,11 @@ void main() {
       ),
     );
     await open(tester, QuoteFormScreen(store: lib, quote: quote));
-    expect(find.text('YYYY, YYYY-MM or YYYY-MM-DD'), findsOneWidget);
+    expect(find.text('DD/MM/YYYY, MM/YYYY or YYYY'), findsOneWidget);
     await tester.enterText(field('Date'), '1913-11');
     await tester.pump();
     expect(find.text('November 1913'), findsOneWidget);
-    expect(find.text('YYYY, YYYY-MM or YYYY-MM-DD'), findsNothing);
+    expect(find.text('DD/MM/YYYY, MM/YYYY or YYYY'), findsNothing);
   });
 
   group('Save on the quote form', () {

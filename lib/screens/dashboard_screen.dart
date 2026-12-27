@@ -34,6 +34,7 @@ import '../widgets/large_text.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/section_heading.dart';
 import 'pair_screen.dart';
+import '../widgets/app_chip.dart';
 
 /// The words at the top of Home for [now]: a greeting for the time of day (with [name] when the phone knows who it is
 /// paired as), and one line about keeping quotes for the day.
@@ -842,8 +843,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           icon: Ti.bolt,
           title: context.tr('app.dashboard.daily_quiz'),
           trailing: s != null && s.streak > 0
-              ? Chip(
-                  visualDensity: VisualDensity.compact,
+              ? AppChip(
+                  compact: true,
                   avatar: const Icon(Ti.flame, size: IconSizes.inline),
                   label: Text(
                     context.tr('app.dashboard.streak_day_streak', {

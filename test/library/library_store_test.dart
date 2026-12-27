@@ -1166,8 +1166,8 @@ void main() {
       expect(back.audioRating, 0);
       expect(back.formats, isNull);
       // the details column is JSON: ADR-0075 needed no step. Step 13 (ADR-0085) only forgets the change feed's place;
-      // step 14 (ADR-0116) adds the year's circa flag.
-      expect(SqliteLibraryStore.schemaVersion, 14);
+      // step 14 (ADR-0116) adds the year's circa flag; step 15 (ADR-0158) a work's month and day.
+      expect(SqliteLibraryStore.schemaVersion, 15);
     });
 
     test('the book\'s and the audiobook\'s ratings are kept apart', () async {

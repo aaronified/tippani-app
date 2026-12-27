@@ -11,6 +11,8 @@ import 'page_selector.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/app_field.dart';
+import '../widgets/problem_note.dart';
 
 /// Text read from a page, handed back to the quote form: [text] as the reader corrected it, and how it was
 /// captured ([source]: "ocr").
@@ -159,12 +161,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            DropdownButtonFormField<String>(
-              icon: const Icon(Ti.chevronDown),
-              initialValue: _language,
-              decoration: InputDecoration(
-                labelText: context.tr('app.capture.language_of_the_page'),
-              ),
+            AppDropdown<String>(
+              value: _language,
+              label: context.tr('app.capture.language_of_the_page'),
               items: [
                 for (final e in captureLanguages.entries)
                   DropdownMenuItem(
@@ -210,7 +209,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_problem != null) ...[
               const SizedBox(height: 16),
-              Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
+              ErrorLine(_problem!),
             ],
             if (_page != null && !_busy) ...[
               const SizedBox(height: 16),
@@ -223,18 +222,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ],
             if (_image != null && !_busy) ...[
               const SizedBox(height: 16),
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.sentences,
                 controller: _text,
                 minLines: 5,
                 maxLines: 14,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: context.tr('app.capture.the_text_as_read'),
-                  helperText: context.tr(
-                    'app.capture.correct_anything_it_got_wrong_and',
-                  ),
-                  alignLabelWithHint: true,
+                label: context.tr('app.capture.the_text_as_read'),
+                helper: context.tr(
+                  'app.capture.correct_anything_it_got_wrong_and',
                 ),
               ),
               const SizedBox(height: 16),

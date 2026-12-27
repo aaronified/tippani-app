@@ -27,6 +27,7 @@ import '../widgets/message_bar.dart';
 import '../widgets/large_text.dart';
 import '../widgets/problem_note.dart';
 import '../text/text_direction.dart';
+import '../widgets/app_chip.dart';
 
 /// How many more paragraphs (or subtitle lines) each edge of the scroller asks for.
 const contextWindow = 6;
@@ -349,8 +350,8 @@ class _QuoteContextScreenState extends State<QuoteContextScreen> {
     final under = isLargeText(context) || !_fitsBar(context, locator);
     final chip = locator.isEmpty
         ? null
-        : ActionChip(
-            visualDensity: VisualDensity.compact,
+        : AppChip.action(
+            compact: true,
             // wrapped words make a pill's ends so round that the outline crosses them: the cards' corner instead
             shape: under
                 ? RoundedRectangleBorder(

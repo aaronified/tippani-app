@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/theme_choice.dart';
 import 'prefs_widgets.dart';
+import '../widgets/problem_note.dart';
 
 /// Chooses where the app's colours come from: the phone's own (Material You, which follows the wallpaper), the colours of a
 /// photo, or one of the app's palettes. The change shows at once, and stays on this phone.
@@ -125,10 +126,7 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
                       prefInset,
                       12,
                     ),
-                    child: Text(
-                      _problem!,
-                      style: TextStyle(color: scheme.error),
-                    ),
+                    child: ErrorLine(_problem!),
                   ),
               ],
             ),

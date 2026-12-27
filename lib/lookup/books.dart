@@ -1,6 +1,7 @@
 /// Google Books and Open Library, asked, merged and ranked as internal/metadata/books.go does it.
 library;
 
+import '../text/partial_date.dart';
 import 'isbn.dart';
 import 'lookup_http.dart';
 import 'text.dart';
@@ -21,6 +22,7 @@ class BookHit {
     this.isbn13 = '',
     this.description = '',
     this.publishedYear = 0,
+    this.publishedMd = '',
     this.genres = const [],
     this.coverUrl = '',
     this.series = '',
@@ -36,6 +38,9 @@ class BookHit {
   String source, sourceId;
   String title, author, isbn13, description;
   int publishedYear;
+
+  /// The month and day of [publishedYear], "", "MM" or "MM-DD", as far as the supplier gave them.
+  String publishedMd;
   List<String> genres;
   String coverUrl, series;
   double seriesIndex;
@@ -146,6 +151,10 @@ BookHit _googleHit(Object? item) {
     isbn13: isbn13,
     description: _str(vi['description']),
     publishedYear: leadingYear(_str(vi['publishedDate'])),
+    publishedMd: PartialDate.monthDayIn(
+      _str(vi['publishedDate']),
+      leadingYear(_str(vi['publishedDate'])),
+    ),
     subtitle: subtitle,
     publisher: _str(vi['publisher']),
     pages: _num(vi['pageCount']),
@@ -348,21 +357,30 @@ Future<BookSearch> searchBooks(
   return BookSearch(out, google: gErr, openLibrary: olErr);
 }
 
-/// The earliest year any provider gave for the same work, so a reprint's date does not stand for the book's.
+/// The earliest year any provider gave for the same work, so a reprint's date does not stand for the book's. The
+/// month and day go with the year they came with.
 void _adoptFirstPublished(List<BookHit> hits) {
-  final years = [for (final c in hits) c.publishedYear];
+  final dates = [for (final c in hits) (c.publishedYear, c.publishedMd)];
   for (var i = 0; i < hits.length; i++) {
-    var best = years[i];
-    for (var j = 0; j < hits.length; j++) {
-      if (i == j) continue;
-      if (normalizeWork(hits[i].title) == normalizeWork(hits[j].title) &&
-          sharesAuthorToken(hits[i].author, hits[j].author) &&
-          years[j] != 0 &&
-          (best == 0 || years[j] < best)) {
-        best = years[j];
-      }
+    final same = [
+      for (var j = 0; j < hits.length; j++)
+        if (i == j ||
+            normalizeWork(hits[i].title) == normalizeWork(hits[j].title) &&
+                sharesAuthorToken(hits[i].author, hits[j].author))
+          dates[j],
+    ];
+    var best = 0;
+    for (final (y, _) in same) {
+      if (y != 0 && (best == 0 || y < best)) best = y;
     }
-    if (best != 0) hits[i].publishedYear = best;
+    if (best == 0) continue;
+    var md = hits[i].publishedYear == best ? hits[i].publishedMd : '';
+    for (final (y, other) in same) {
+      if (y == best) md = PartialDate.fuller(md, other);
+    }
+    hits[i]
+      ..publishedYear = best
+      ..publishedMd = md;
   }
 }
 
@@ -414,6 +432,7 @@ List<BookHit> mergeSameBook(List<BookHit> hits) {
     isbn13: first.isbn13,
     description: first.description,
     publishedYear: first.publishedYear,
+    publishedMd: first.publishedMd,
     genres: first.genres,
     coverUrl: first.coverUrl,
     series: first.series,
@@ -427,7 +446,11 @@ List<BookHit> mergeSameBook(List<BookHit> hits) {
   for (final c in hits.skip(1)) {
     if (c.publishedYear != 0 &&
         (out.publishedYear == 0 || c.publishedYear < out.publishedYear)) {
-      out.publishedYear = c.publishedYear;
+      out
+        ..publishedYear = c.publishedYear
+        ..publishedMd = c.publishedMd;
+    } else if (c.publishedYear == out.publishedYear) {
+      out.publishedMd = PartialDate.fuller(out.publishedMd, c.publishedMd);
     }
     if (c.description.length > out.description.length) {
       out.description = c.description;

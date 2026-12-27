@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../detail/year_dialog.dart' show yearText;
+import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
 import '../api/cached_read.dart';
@@ -22,6 +22,10 @@ import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
 import 'admin_sources_screen.dart' show sourceName;
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 void _say(BuildContext context, String text, [SnackBarAction? action]) =>
     sayOutcome(ScaffoldMessenger.of(context), text, action: action);
@@ -39,6 +43,8 @@ String fieldName(String f) =>
       'year': tx('common.field.year.label'),
       'published_year': tx('common.field.year.label'),
       'release_year': tx('common.field.year.label'),
+      'published_md': tx('app.date.month_day'),
+      'release_md': tx('app.date.month_day'),
       'genres': tx('common.field.genres.label'),
       'series': tx('common.field.series.label'),
       'series_index': tx('app.metadata_tools.place_in_the_series'),
@@ -61,9 +67,23 @@ String fieldName(String f) =>
     f.replaceAll('_', ' ');
 
 /// A field's value in words: a list joined, nothing as "(empty)", a list of records as a count.
-String valueText(Object? v) {
+String valueText(Object? v, {String field = ''}) {
   final empty = tx('app.metadata_tools.empty');
   if (v == null) return empty;
+  // dates and years read as they do everywhere else
+  if (const {'born', 'died'}.contains(field) && v is String && v.isNotEmpty) {
+    return humanPartialDate(v);
+  }
+  if (const {'year', 'published_year', 'release_year'}.contains(field) &&
+      v is num &&
+      v != 0) {
+    return yearText(v.toInt());
+  }
+  if (const {'published_md', 'release_md'}.contains(field) &&
+      v is String &&
+      v.isNotEmpty) {
+    return humanPartialDate(v);
+  }
   if (v is String) return v.trim().isEmpty ? empty : v.trim();
   if (v is num) return v == 0 ? empty : '$v';
   if (v is List) {
@@ -276,13 +296,13 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 child: Column(
                   children: [
                     for (final w in group)
-                      RadioListTile<int>(
+                      AppRadioRow<int>(
                         value: w.id,
                         title: Text(w.title),
                         subtitle: Text(
                           [
                             if (w.creator.isNotEmpty) w.creator,
-                            if (w.year != 0) yearText(context, w.year),
+                            if (w.year != 0) yearText(w.year),
                             countWords('quote', w.quotes),
                             if (w.hasCover)
                               tx('app.metadata_tools.has_a_cover'),
@@ -356,7 +376,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                   for (final g in gaps)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
+                      child: AppChip.filter(
                         label: Text(
                           context.tr('app.metadata_tools.no_g_n', {
                             // "No author", not "No Author": the gap's name is inside a sentence here
@@ -379,18 +399,15 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.every((w) => w.gaps.isEmpty)
-                              ? context.tr(
-                                  'app.metadata_tools.every_work_has_all_its_details',
-                                )
-                              : context.tr(
-                                  'app.metadata_tools.no_work_matches',
-                                ),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: all.every((w) => w.gaps.isEmpty)
+                            ? Ti.circleCheck
+                            : Ti.search,
+                        title: all.every((w) => w.gaps.isEmpty)
+                            ? context.tr(
+                                'app.metadata_tools.every_work_has_all_its_details',
+                              )
+                            : context.tr('app.metadata_tools.no_work_matches'),
                       ),
                     ],
                   )
@@ -468,15 +485,12 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (_phoneListed) {
       return ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(48),
-            child: Text(
-              context.tr(
-                service is FallbackMetadataService && service.phoneOnly
-                    ? 'app.settings.needs_pairing'
-                    : 'app.admin_service.the_server_could_not_be_reached',
-              ),
-              textAlign: TextAlign.center,
+          EmptyState(
+            icon: Ti.cloudOff,
+            hint: context.tr(
+              service is FallbackMetadataService && service.phoneOnly
+                  ? 'app.settings.needs_pairing'
+                  : 'app.admin_service.the_server_could_not_be_reached',
             ),
           ),
         ],
@@ -485,12 +499,9 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     if (groups.isEmpty) {
       return ListView(
         children: [
-          Padding(
-            padding: EdgeInsets.all(48),
-            child: Text(
-              context.tr('app.metadata_tools.no_work_looks_saved_twice'),
-              textAlign: TextAlign.center,
-            ),
+          EmptyState(
+            icon: Ti.copy,
+            title: context.tr('app.metadata_tools.no_work_looks_saved_twice'),
           ),
         ],
       );
@@ -516,7 +527,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                             [
                               w.title,
                               if (w.creator.isNotEmpty) w.creator,
-                              if (w.year != 0) yearText(context, w.year),
+                              if (w.year != 0) yearText(w.year),
                               countWords('quote', w.quotes),
                             ].join(' · '),
                           ),
@@ -660,21 +671,10 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         children: [
           Expanded(
             child: _problem != null && works == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_problem!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _read,
-                            child: Text(context.tr('common.source.retry')),
-                          ),
-                        ],
-                      ),
-                    ),
+                ? ProblemState(
+                    cause: _problem!,
+                    onRetry: _read,
+                    retryLabel: context.tr('common.source.retry'),
                   )
                 : works == null || _dups == null
                 ? const Center(child: CircularProgressIndicator())
@@ -724,7 +724,19 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
     for (final i in widget.items) {
       for (final d in i.diffs) {
         // fill what is empty by default; replacing something the reader has is theirs to tick
-        _on[_k(i, d)] = _isEmpty(d.stored) && d.field != 'identity';
+        // nor a month and day the reader set or cleared, nor one whose year would replace theirs
+        final yearTaken =
+            d.field.endsWith('_md') &&
+            i.diffs.any(
+              (y) =>
+                  y.field == d.field.replaceFirst('_md', '_year') &&
+                  !_isEmpty(y.stored),
+            );
+        _on[_k(i, d)] =
+            _isEmpty(d.stored) &&
+            d.field != 'identity' &&
+            !d.yours &&
+            !yearTaken;
       }
     }
   }
@@ -842,13 +854,12 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
               if (!i.checked)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Text(
+                  child: ErrorLine(
                     context.tr('app.metadata_tools.not_checked_x', {
                       'x': i.error.isEmpty
                           ? context.tr('app.work.sources_unreachable')
                           : serverWords(i.error),
                     }),
-                    style: TextStyle(color: scheme.error),
                   ),
                 ),
               for (final d in i.diffs)
@@ -858,18 +869,17 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                     vertical: 4,
                   ),
                   child: SurfaceCard(
-                    child: CheckboxListTile(
+                    child: AppCheckRow(
                       value: _on[_k(i, d)] ?? false,
                       onChanged: (v) =>
                           setState(() => _on[_k(i, d)] = v ?? false),
-                      controlAffinity: ListTileControlAffinity.leading,
                       title: Text(fieldName(d.field)),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             context.tr('app.checks_tabs.now_x', {
-                              'x': valueText(d.stored),
+                              'x': valueText(d.stored, field: d.field),
                             }),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
@@ -877,7 +887,7 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                           ),
                           Text(
                             context.tr('app.metadata_tools.web_x', {
-                              'x': valueText(_pick(i, d).value),
+                              'x': valueText(_pick(i, d).value, field: d.field),
                             }),
                             maxLines: 6,
                             overflow: TextOverflow.ellipsis,
@@ -887,10 +897,10 @@ class _ReverifyReviewScreenState extends State<ReverifyReviewScreen> {
                               compact: true,
                               children: [
                                 for (var n = 0; n < d.alts.length; n++)
-                                  ChoiceChip(
+                                  AppChip.choice(
                                     label: Text(sourceName(d.alts[n].source)),
                                     selected: (_alt[_k(i, d)] ?? 0) == n,
-                                    visualDensity: VisualDensity.compact,
+                                    compact: true,
                                     onSelected: (_) =>
                                         setState(() => _alt[_k(i, d)] = n),
                                   ),

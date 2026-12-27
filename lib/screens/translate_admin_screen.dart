@@ -7,6 +7,7 @@ import '../theme/material_surface.dart';
 import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 import '../widgets/problem_note.dart';
+import '../widgets/toggles.dart';
 
 /// Settings > Server > Translation (ADR-0068): the admin's switch for the server's on-demand translation engine. Off
 /// until switched on, and it cannot be switched on where no engine is installed.
@@ -92,8 +93,8 @@ class _TranslateAdminScreenState extends State<TranslateAdminScreen> {
                       ),
                     )
                   else ...[
-                    SwitchListTile(
-                      key: const ValueKey('translate-switch'),
+                    AppSwitchRow(
+                      controlKey: const ValueKey('translate-switch'),
                       contentPadding: EdgeInsets.zero,
                       title: Text(context.tr('app.translate_admin.switch')),
                       value: _enabled,

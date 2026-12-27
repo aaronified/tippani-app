@@ -22,6 +22,8 @@ import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -474,7 +476,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
     BuildContext context,
     String label,
     VoidCallback onPressed,
-  ) => ActionChip(
+  ) => AppChip.action(
     label: ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width - 88,
@@ -538,7 +540,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
             children: [
               for (final c in cast) BarePill(child: _castChip(context, c)),
               if (d.cast.length > castShown)
-                ActionChip(
+                AppChip.action(
                   label: Text(
                     _allCast
                         ? context.tr('app.dashboard.show_fewer')
@@ -551,7 +553,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
               if (editable && _editCast) ...[
                 // a row typed by hand is the server's to keep
                 if (_editable)
-                  ActionChip(
+                  AppChip.action(
                     avatar: const Icon(Ti.plus, size: 16),
                     label: Text(
                       context.tr(
@@ -620,7 +622,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
           if (widget.showOverview && d.genres.isNotEmpty) ...[
             const SizedBox(height: 8),
             ChipWrap(
-              children: [for (final g in d.genres) Chip(label: Text(g))],
+              children: [for (final g in d.genres) AppChip(label: Text(g))],
             ),
           ],
           if (widget.showOverview && facts.isNotEmpty) ...[
@@ -707,22 +709,18 @@ class _CastRowDialogState extends State<_CastRowDialog> {
       ),
       content: DialogFields(
         children: [
-          TextField(
+          AppTextField(
             controller: _character,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.character.label'),
-            ),
+            label: context.tr('common.field.character.label'),
             onChanged: (_) => setState(() {}),
           ),
           if (widget.withActor)
-            TextField(
+            AppTextField(
               controller: _actor,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.actor.label'),
-              ),
+              label: context.tr('common.field.actor.label'),
             ),
         ],
       ),
@@ -767,14 +765,12 @@ class _ImdbDialogState extends State<_ImdbDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(context.tr('app.cast.fetch_imdb')),
-      content: TextField(
+      content: AppTextField(
         controller: _link,
         autofocus: true,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.cast.imdb_link'),
-        ),
+        label: context.tr('app.cast.imdb_link'),
         onChanged: (_) => setState(() {}),
       ),
       actions: [

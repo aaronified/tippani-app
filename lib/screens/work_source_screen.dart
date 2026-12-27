@@ -11,11 +11,14 @@ import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../tools/cover_search.dart' show coverSourceName;
 import '../tools/work_edit_service.dart';
+import '../text/partial_date.dart';
+import '../widgets/date_field.dart';
 import '../widgets/large_text.dart';
 import '../widgets/lookup_form.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/row_card.dart';
 import 'library_widgets.dart' show EmptyState;
+import '../widgets/dialogs.dart';
 
 /// Lists what the server's catalogues say a work might be, and links the one the reader picks. Pops true once the
 /// server has taken the link. Where nothing is found, the words searched by are there to be changed and searched
@@ -52,8 +55,9 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
   late final _title = TextEditingController(text: widget.work.title);
   late final _creator = TextEditingController(text: widget.work.creator);
   late final _isbn = TextEditingController(text: widget.work.details.isbn);
-  late final _year = TextEditingController(
-    text: widget.work.year?.toString() ?? '',
+  late final _year = DateController(
+    DateSpec.searchYear,
+    date: (widget.work.year ?? 0) > 0 ? '${widget.work.year}' : '',
   );
 
   @override
@@ -72,6 +76,7 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
   }
 
   Future<void> _search() async {
+    if (_form && !_isBook && !_year.check()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -83,7 +88,9 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
             title: _title.text.trim(),
             creator: _isBook ? _creator.text.trim() : widget.work.creator,
             isbn: _isBook ? _isbn.text.trim() : widget.work.details.isbn,
-            year: _isBook ? widget.work.year : int.tryParse(_year.text.trim()),
+            year: _isBook
+                ? widget.work.year
+                : PartialDate.read(_year.date)?.year,
           );
     try {
       final found = await widget.service.findSources(asked);
@@ -112,31 +119,18 @@ class _WorkSourceScreenState extends State<WorkSourceScreen> {
 
   Future<void> _pick(SourceCandidate c) async {
     final source = coverSourceName(c.source);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(c.title),
-        content: Text(
-          context.tr(
-            _isBook
-                ? 'app.work.source_confirm'
-                : (_phoneLinks
-                      ? 'app.lookup.source_confirm_screen'
-                      : 'app.work.source_confirm_screen'),
-            {'source': source},
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('app.work.source_link')),
-          ),
-        ],
+    final sure = await confirmDialog(
+      context,
+      title: c.title,
+      body: context.tr(
+        _isBook
+            ? 'app.work.source_confirm'
+            : (_phoneLinks
+                  ? 'app.lookup.source_confirm_screen'
+                  : 'app.work.source_confirm_screen'),
+        {'source': source},
       ),
+      yes: context.tr('app.work.source_link'),
     );
     if (sure != true || !mounted) return;
     setState(() {

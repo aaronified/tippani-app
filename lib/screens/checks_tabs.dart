@@ -12,6 +12,10 @@ import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -82,27 +86,13 @@ class _LoaderState<T> extends State<_Loader<T>> {
       );
     }
     if (_loading) return const Center(child: CircularProgressIndicator());
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () {
-                setState(() => _loading = true);
-                _reload();
-              },
-              child: Text(context.tr('common.source.retry')),
-            ),
-          ],
-        ),
-      ),
+    return ProblemState(
+      cause: _problem ?? context.tr('app.checks_tabs.something_went_wrong'),
+      onRetry: () {
+        setState(() => _loading = true);
+        _reload();
+      },
+      retryLabel: context.tr('common.source.retry'),
     );
   }
 }
@@ -196,22 +186,11 @@ Future<bool> _confirm(
   String body,
   String action,
 ) async {
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(action),
-        ),
-      ],
-    ),
+  final yes = await confirmDialog(
+    context,
+    title: title,
+    body: body,
+    yes: action,
   );
   return yes == true;
 }
@@ -431,7 +410,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
+                        child: AppChip.choice(
                           label: Text(
                             context.tr('app.checks_tabs.all_x', {
                               'x': countText(listed),
@@ -444,7 +423,7 @@ class _StrayMarksTabState extends State<StrayMarksTab>
                       for (final r in chips)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
+                          child: AppChip.choice(
                             label: Text(
                               '${cleanupRuleWords[r]?.$1 ?? r} (${countText(hits[r]!)})',
                             ),
@@ -656,10 +635,10 @@ class _FindingRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Checkbox(
+          AppCheckBox(
             value: selected,
             onChanged: (v) => onSelect(v ?? false),
-            visualDensity: VisualDensity.compact,
+            compact: true,
           ),
           Expanded(
             child: Column(
@@ -897,7 +876,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
+                            child: AppChip.choice(
                               label: Text(
                                 context.tr('app.checks_tabs.all_n', {
                                   'n': proposals.length,
@@ -911,7 +890,7 @@ class _CorrectionsTabState extends State<CorrectionsTab>
                           for (final b in order)
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   '${correctionBuckets[b]?.$1 ?? b} (${byBucket[b]!.length})',
                                 ),

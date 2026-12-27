@@ -11,6 +11,7 @@ import '../../theme/tabler.dart';
 import 'listen_format.dart';
 import '../../api/server_standing.dart';
 import '../../widgets/chip_wrap.dart';
+import '../../widgets/app_chip.dart';
 
 /// How a status pill is coloured, from the theme's own roles (Material You only).
 enum _Tone { good, warn, bad, quiet }
@@ -483,20 +484,22 @@ class _SpeechCheckScreenState extends State<SpeechCheckScreen>
                         compact: true,
                         children: [
                           if (o.features.wordTimes)
-                            Chip(
-                              key: ValueKey('speech-chip-times-${o.id}'),
+                            AppChip(
+                              controlKey: ValueKey('speech-chip-times-${o.id}'),
                               label: Text(
                                 context.tr('app.speech.chip_word_times'),
                               ),
-                              visualDensity: VisualDensity.compact,
+                              compact: true,
                             ),
                           if (o.features.speakers)
-                            Chip(
-                              key: ValueKey('speech-chip-speakers-${o.id}'),
+                            AppChip(
+                              controlKey: ValueKey(
+                                'speech-chip-speakers-${o.id}',
+                              ),
                               label: Text(
                                 context.tr('app.speech.chip_speakers'),
                               ),
-                              visualDensity: VisualDensity.compact,
+                              compact: true,
                             ),
                         ],
                       ),

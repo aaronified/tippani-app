@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../library/library_store.dart';
 import '../../library/models.dart';
 import '../abs/abs_client.dart';
+import '../../text/partial_date.dart';
 import '../abs/abs_models.dart';
 import 'edition_store.dart';
 import 'match.dart';
@@ -137,6 +138,7 @@ class AbsMirror {
                   kind: WorkKind.book,
                   creator: b.author,
                   year: int.tryParse(b.year),
+                  monthDay: _monthDayOf(b),
                   language: b.language,
                 ),
               );
@@ -294,6 +296,10 @@ class AbsMirror {
     lastError = null;
   }
 
+  /// ABS's publishedDate, only where it agrees with its own publishedYear.
+  static String _monthDayOf(AbsBook b) =>
+      PartialDate.monthDayIn(b.publishedDate, int.tryParse(b.year) ?? 0);
+
   static WorkDetails _detailsOf(AbsBookDetail d) {
     final b = d.book;
     final series = b.series.isEmpty
@@ -327,6 +333,7 @@ class AbsMirror {
         kind: WorkKind.book,
         creator: b.author,
         year: int.tryParse(b.year),
+        monthDay: _monthDayOf(b),
         language: b.language,
       ),
     );

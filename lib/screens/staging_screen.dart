@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
+import '../text/human_date.dart';
 
 import '../api/server_call.dart';
 import '../imports/import_service.dart';
@@ -21,8 +21,11 @@ import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
-import '../widgets/large_text.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -187,23 +190,12 @@ class _StagingScreenState extends State<StagingScreen> {
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: title,
+      body: body,
+      yes: action,
+      danger: true,
     );
     return yes == true;
   }
@@ -430,21 +422,10 @@ class _StagingScreenState extends State<StagingScreen> {
       ),
       body: UnderTheBar(
         builder: (context) => _problem != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_problem!, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _load,
-                        child: Text(context.tr('common.source.retry')),
-                      ),
-                    ],
-                  ),
-                ),
+            ? ProblemState(
+                cause: _problem!,
+                onRetry: _load,
+                retryLabel: context.tr('common.source.retry'),
               )
             : _loading
             ? const Center(child: CircularProgressIndicator())
@@ -469,7 +450,7 @@ class _StagingScreenState extends State<StagingScreen> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
+                              child: AppChip.choice(
                                 label: Text(
                                   context.tr('app.staging.all_files_pending', {
                                     'pending': pending,
@@ -486,7 +467,7 @@ class _StagingScreenState extends State<StagingScreen> {
                             for (final b in batches)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
+                                child: AppChip.choice(
                                   label: Text(
                                     context.tr('app.staging.filename_quotes', {
                                       'filename': b.filename.isEmpty
@@ -687,12 +668,12 @@ class _GroupCard extends StatelessWidget {
         : work.targetId > 0
         ? tx('app.staging.joins_your_target_titlex', {
             'target_title': work.targetTitle,
-            'x': work.targetYear > 0 ? ' (${work.targetYear})' : '',
+            'x': work.targetYear != 0 ? ' (${yearText(work.targetYear)})' : '',
           })
         : tx('app.staging.will_be_added_as_a_new', {'x': _kindWord(work.kind)});
     final who = [
       if (work.author.isNotEmpty) work.author,
-      if (work.year > 0) '${work.year}',
+      if (work.year != 0) yearText(work.year),
     ].join(' · ');
     return SurfaceCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -705,7 +686,7 @@ class _GroupCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Checkbox(
+                AppCheckBox(
                   value: allPicked,
                   onChanged: quotes.isEmpty
                       ? null
@@ -740,13 +721,11 @@ class _GroupCard extends StatelessWidget {
                         if (work.ambiguous)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: Text(
+                            child: ErrorLine(
                               context.tr(
                                 'app.staging.you_have_more_than_one_title',
                               ),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.error,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
                         if (work.pinned)
@@ -860,10 +839,10 @@ class _QuoteRow extends StatelessWidget {
             // as wide as the group's own box, so the two ticks and the two columns of words line up
             SizedBox(
               width: 48,
-              child: Checkbox(
+              child: AppCheckBox(
                 value: selected,
                 onChanged: (_) => onToggle(),
-                visualDensity: VisualDensity.compact,
+                compact: true,
               ),
             ),
             Expanded(
@@ -1218,29 +1197,23 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final theme = Theme.of(context);
     Widget field(String label, TextEditingController c, String hint) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+      child: AppTextField(
         textCapitalization: TextCapitalization.words,
         controller: c,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          border: const OutlineInputBorder(),
-        ),
+        label: label,
+        hint: hint,
       ),
     );
     Widget words(String label, TextEditingController c, {int min = 1}) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             controller: c,
             minLines: min,
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() => _problem = null),
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
+            label: label,
           ),
         );
     return _sheet(
@@ -1296,7 +1269,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               ),
           ],
         ),
-        SwitchListTile(
+        AppSwitchRow(
           contentPadding: EdgeInsets.zero,
           title: Text(context.tr('common.field.favourite.label')),
           value: _fav,
@@ -1452,37 +1425,28 @@ class _FieldsSheetState extends State<_FieldsSheet> {
         for (final e in _c.entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: TextField(
+            child: AppTextField(
               textCapitalization: TextCapitalization.none,
               controller: e.value,
               onChanged: (_) => _touched.add(e.key),
-              decoration: InputDecoration(
-                labelText: context.tr(_fieldLabels[e.key]!),
-                border: const OutlineInputBorder(),
-              ),
+              label: context.tr(_fieldLabels[e.key]!),
             ),
           ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _add,
-            decoration: InputDecoration(
-              labelText: context.tr('common.action.add-tags.label'),
-              helperText: context.tr('app.staging.separate_with_commas'),
-              border: OutlineInputBorder(),
-            ),
+            label: context.tr('common.action.add-tags.label'),
+            helper: context.tr('app.staging.separate_with_commas'),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(
+          child: AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _remove,
-            decoration: InputDecoration(
-              labelText: context.tr('staging.fields.remove-tags.label'),
-              border: OutlineInputBorder(),
-            ),
+            label: context.tr('staging.fields.remove-tags.label'),
           ),
         ),
       ],
@@ -1567,7 +1531,7 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               'set',
               'reset',
             ])
-              ChoiceChip(
+              AppChip.choice(
                 label: Text(switch (o) {
                   'set' => context.tr('app.staging.set_to'),
                   _ => o,
@@ -1579,18 +1543,15 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         ),
         const SizedBox(height: 12),
         if (_op != 'reset')
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: _by,
             onChanged: (_) => setState(() {}),
             keyboardType: needsNumber
                 ? const TextInputType.numberWithOptions(decimal: true)
                 : TextInputType.text,
-            decoration: InputDecoration(
-              labelText: needsNumber ? 'By' : 'To',
-              hintText: needsNumber ? '5' : 'p.1',
-              border: const OutlineInputBorder(),
-            ),
+            label: needsNumber ? 'By' : 'To',
+            hint: needsNumber ? '5' : 'p.1',
           ),
         const SizedBox(height: 8),
         Text(
@@ -1663,15 +1624,9 @@ class _MoveSheetState extends State<_MoveSheet> {
                 w,
           ];
     return _sheet(context, context.tr('staging.bulk.move.label'), [
-      TextField(
-        textCapitalization: TextCapitalization.none,
+      AppSearchField(
+        hint: context.tr('app.staging.find_a_book_or_film_in'),
         onChanged: (v) => setState(() => _q = v),
-        decoration: InputDecoration(
-          prefixIcon: Icon(Ti.search),
-          hintText: context.tr('app.staging.find_a_book_or_film_in'),
-          hintMaxLines: hintLines(context),
-          border: OutlineInputBorder(),
-        ),
       ),
       const SizedBox(height: 8),
       if (_problem != null) Text(_problem!),
@@ -1699,7 +1654,7 @@ class _MoveSheetState extends State<_MoveSheet> {
                 subtitle: Text(
                   [
                     if (w.creator.isNotEmpty) w.creator,
-                    if (w.year > 0) '${w.year}',
+                    if (w.year != 0) yearText(w.year),
                   ].join(' · '),
                 ),
                 onTap: () => Navigator.of(context).pop(w),

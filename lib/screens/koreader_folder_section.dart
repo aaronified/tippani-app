@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import 'prefs_widgets.dart';
+import '../widgets/problem_note.dart';
 
 /// "KOReader folder" on the KOReader setup screen: choose the local folder the plugin writes into, and read it on a press
 /// (ADR-0099). Nothing here runs on its own: the folder is read when "Import from KOReader" is pressed and never otherwise.
@@ -143,8 +144,7 @@ class _KoreaderFolderSectionState extends State<KoreaderFolderSection> {
             ),
           ),
         if (_busy) const LinearProgressIndicator(),
-        if (_problem != null)
-          Text(context.tr(_problem!), style: TextStyle(color: scheme.error)),
+        if (_problem != null) ErrorLine(context.tr(_problem!)),
         if (r != null) ..._lines(context, r),
       ],
     );

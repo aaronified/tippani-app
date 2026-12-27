@@ -11,6 +11,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/library_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
+import 'package:tippani/widgets/problem_note.dart';
 
 import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
@@ -495,8 +496,17 @@ void main() {
       await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'X');
       await tester.enterText(field('Year'), 'nineteen');
+      expect(
+        tester.widget<TextField>(field('Year')).controller!.text,
+        isEmpty,
+        reason: 'words cannot be typed',
+      );
+      await tester.enterText(field('Year'), '13/1854');
       await tapText(tester, 'Save');
-      expect(find.text('The year must be a number.'), findsOneWidget);
+      expect(
+        find.widgetWithText(ProblemNote, 'There is no month 13.'),
+        findsOneWidget,
+      );
       expect(await lib.works(), isEmpty);
     });
 

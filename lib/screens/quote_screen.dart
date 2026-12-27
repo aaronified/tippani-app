@@ -30,6 +30,7 @@ import 'library_widgets.dart' show MonogramCover;
 import 'work_screen.dart';
 import '../l10n/l10n.dart';
 import '../text/human_date.dart';
+import '../widgets/date_field.dart';
 import '../text/language_names.dart';
 import '../theme/icon_sizes.dart';
 import '../translate/translate_service.dart';
@@ -47,6 +48,7 @@ import '../theme/tabler.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -336,8 +338,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
           KindField.when => _WhenRow(
             date: f.occasionDate,
             circa: f.occasionCirca,
-            onDate: (v) => _saveKind((f) => f.copyWith(occasionDate: v)),
-            onCirca: (v) => _saveKind((f) => f.copyWith(occasionCirca: v)),
+            onSave: (date, circa) => _saveKind(
+              (f) => f.copyWith(occasionDate: date, occasionCirca: circa),
+            ),
           ),
         },
     ];
@@ -815,61 +818,28 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 }
 
-/// A quote's date as the server keeps it (a year, a year and month, or a full day) with the pill that says it is
-/// only about right.
+/// When a quote was said: a date as far as it is known, before the common era or after, and whether it is only
+/// about right.
 class _WhenRow extends StatelessWidget {
   const _WhenRow({
     required this.date,
     required this.circa,
-    required this.onDate,
-    required this.onCirca,
+    required this.onSave,
   });
 
   final String date;
   final bool circa;
-  final Future<void> Function(String v) onDate;
-  final Future<void> Function(bool v) onCirca;
-
-  static final _shape = RegExp(r'^\d{4}(-\d{2}(-\d{2})?)?$');
+  final Future<void> Function(String date, bool circa) onSave;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InlineText(
-          key: const ValueKey('quote-when'),
-          label: context.tr('app.detail.date'),
-          value: date,
-          shown: humanPartialDate,
-          hint: context.tr('app.detail.date_hint'),
-          caps: TextCapitalization.none,
-          keyboard: TextInputType.datetime,
-          onSave: (v) async {
-            if (v.isNotEmpty && !_shape.hasMatch(v)) {
-              ScaffoldMessenger.of(context)
-                ..clearSnackBars()
-                ..showSnackBar(
-                  SnackBar(content: Text(context.tr('app.detail.date_shape'))),
-                );
-              throw const KeepOpen();
-            }
-            await onDate(v);
-          },
-        ),
-        if (date.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: FilterChip(
-              key: const ValueKey('quote-circa'),
-              label: Text(context.tr('app.detail.circa')),
-              selected: circa,
-              onSelected: onCirca,
-            ),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => InlineDate(
+    key: const ValueKey('quote-when'),
+    label: context.tr('app.detail.date'),
+    value: date,
+    circa: circa,
+    spec: DateSpec.said,
+    onSave: onSave,
+  );
 }
 
 /// The small caption over a field that stands apart from the rows (who said it, who wrote it).
@@ -1041,7 +1011,7 @@ class _TagChipsState extends State<_TagChips> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ChipWrap(children: [for (final t in tags) Chip(label: Text('#$t'))]),
+        ChipWrap(children: [for (final t in tags) AppChip(label: Text('#$t'))]),
         if (folds)
           TextButton(
             onPressed: () => setState(() => _all = !_all),

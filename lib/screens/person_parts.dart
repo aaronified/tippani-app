@@ -14,6 +14,7 @@ import '../theme/tabler.dart';
 import '../widgets/edge_fade_row.dart';
 import 'library_widgets.dart' show MonogramCover;
 import '../theme/elevation.dart';
+import '../widgets/app_field.dart';
 
 /// The same name always gets the same colour, so a face with no picture is still recognisable from one visit to the next.
 Color faceColor(String name, {required bool dark}) {
@@ -455,14 +456,13 @@ class _LinksSectionState extends State<LinksSection> {
         if (_editing)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
+            child: AppTextField(
               controller: _c,
               autofocus: true,
               minLines: 2,
               maxLines: 6,
               keyboardType: TextInputType.url,
               textCapitalization: TextCapitalization.none,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
           )
         else if (widget.value.trim().isEmpty)

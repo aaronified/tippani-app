@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import 'backup.dart';
 import 'harness.dart';
 import '../l10n/l10n.dart';
@@ -12,6 +10,7 @@ import '../screens/admin_widgets.dart' show say;
 import '../screens/listen/listen_format.dart' show bytesLabel;
 import '../text/human_date.dart';
 import '../theme/material_surface.dart';
+import '../widgets/dialogs.dart';
 
 /// One plain sentence for each reason a file could not be restored. Pure, so the words are tested.
 String backupProblemText(BackupProblem p) => switch (p) {
@@ -118,33 +117,20 @@ class _BackupScreenState extends State<BackupScreen> {
       return;
     }
     if (!mounted) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.backup.restore_this_backup')),
-        content: Text(
-          context.tr(
-            doc.appVersion.isEmpty
-                ? tx('app.backup.made_it_replaces_the_settings')
-                : tx('app.backup.made_by_version_it_replaces_the_settings'),
-            {
-              'first': humanDayTime(doc.createdAt.toLocal()),
-              'version': doc.appVersion,
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.restore.label')),
-          ),
-        ],
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.backup.restore_this_backup'),
+      body: context.tr(
+        doc.appVersion.isEmpty
+            ? tx('app.backup.made_it_replaces_the_settings')
+            : tx('app.backup.made_by_version_it_replaces_the_settings'),
+        {
+          'first': humanDayTime(doc.createdAt.toLocal()),
+          'version': doc.appVersion,
+        },
       ),
+      yes: context.tr('common.action.restore.label'),
+      danger: true,
     );
     if (yes != true) return;
     final ({List<String> restored, List<String> ignored}) r;

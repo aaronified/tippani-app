@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../widgets/message_bar.dart';
 import '../detail/detail_frame.dart';
 
-import '../theme/danger.dart';
-
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../library/quote_chips.dart';
@@ -22,6 +20,10 @@ import '../widgets/page_foot.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/row_card.dart';
 import '../widgets/sharing_tabs.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/problem_note.dart';
+import 'library_widgets.dart';
 
 /// Every person and character the server keeps: search them, see which have no photo, open one, rename its
 /// spellings, merge two that are the same, remove one, make a character, and ask the server to fetch the photos
@@ -204,29 +206,16 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
 
   Future<void> _prune() async {
     final n = _orphans.total;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.people_console.remove_what_nothing_uses')),
-        content: Text(
-          context.tr('app.people_console.orphans', {
-            'people': countWords('person', _orphans.people),
-            'characters': countWords('character', _orphans.characters),
-            'n': n,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('common.action.remove.label')),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: context.tr('app.people_console.remove_what_nothing_uses'),
+      body: context.tr('app.people_console.orphans', {
+        'people': countWords('person', _orphans.people),
+        'characters': countWords('character', _orphans.characters),
+        'n': n,
+      }),
+      yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (ok != true || !mounted) return;
     if (await consoleCall(context, widget.console.prune)) await _changed();
@@ -416,12 +405,12 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
       children: [
         _filters([
           for (final k in kinds)
-            FilterChip(
+            AppChip.filter(
               label: Text(_kindName(k)),
               selected: _kind == k,
               onSelected: (v) => setState(() => _kind = v ? k : ''),
             ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_photo_n', {
                 'n': all.where((p) => p.noPhoto).length,
@@ -431,7 +420,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             onSelected: (v) =>
                 setState(() => _show = v ? _Show.noPhoto : _Show.all),
           ),
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_links_n', {
                 'n': all.where((p) => p.noLinks).length,
@@ -448,16 +437,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_one_is_saved_yet_people',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_one_is_saved_yet_people',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
@@ -498,7 +484,7 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
     return Column(
       children: [
         _filters([
-          FilterChip(
+          AppChip.filter(
             label: Text(
               context.tr('app.people_console.no_picture_n', {
                 'n': all.where((c) => c.image.isEmpty).length,
@@ -515,16 +501,13 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Text(
-                          all.isEmpty
-                              ? context.tr(
-                                  'app.people_console.no_character_is_saved_yet_add',
-                                )
-                              : context.tr('app.people_console.no_one_matches'),
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Ti.users,
+                        hint: all.isEmpty
+                            ? context.tr(
+                                'app.people_console.no_character_is_saved_yet_add',
+                              )
+                            : context.tr('app.people_console.no_one_matches'),
                       ),
                     ],
                   )
@@ -672,21 +655,10 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           children: [
             Expanded(
               child: _problem != null && people == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _read,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : people == null || characters == null
                   ? const Center(child: CircularProgressIndicator())

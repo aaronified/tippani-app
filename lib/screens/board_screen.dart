@@ -20,6 +20,7 @@ import '../widgets/check_item.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// How the quotes of a board are put in order.
 enum BoardSort {
@@ -302,7 +303,10 @@ class _BoardScreenState extends State<BoardScreen> {
         builder: (context) => !_loaded
             ? const Center(child: CircularProgressIndicator())
             : b == null
-            ? Center(child: Text(context.tr('app.board.this_board_is_gone')))
+            ? EmptyState(
+                icon: Ti.layoutGrid,
+                title: context.tr('app.board.this_board_is_gone'),
+              )
             : _rows(context, [
                 // the buttons leave a long name no room in the bar: it is said whole here, as an anthology's is
                 if (_nameCut)
@@ -337,19 +341,16 @@ class _BoardScreenState extends State<BoardScreen> {
                           style: theme.textTheme.labelLarge,
                         ),
                       if (b.kind != 'plain')
-                        Chip(
+                        AppChip(
                           label: Text(boardKindLabel(b.kind)),
-                          visualDensity: VisualDensity.compact,
+                          compact: true,
                         ),
                       for (final l in b.languages)
-                        Chip(
-                          label: Text(languageName(l)),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        AppChip(label: Text(languageName(l)), compact: true),
                       if (b.hidden)
-                        Chip(
+                        AppChip(
                           label: Text(context.tr('app.board.hidden')),
-                          visualDensity: VisualDensity.compact,
+                          compact: true,
                         ),
                     ],
                   ),

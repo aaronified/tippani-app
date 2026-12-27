@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import '../text/text_direction.dart';
 import '../library/quote_text.dart' show placeWords;
-import '../detail/year_dialog.dart';
+import '../text/human_date.dart';
 import 'match_text.dart';
 import '../library/search_match.dart' show hiddenWorkMatch, hiddenQuoteMatch;
 import '../library/quote_chips.dart';
@@ -33,7 +33,6 @@ import '../library/work_order.dart' show readingOrder;
 import 'shelf_card.dart' show shelfStatusLabel;
 import 'work_form_screen.dart' show workKindLabel;
 import '../l10n/l10n.dart';
-import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
@@ -679,8 +678,7 @@ class WorkTile extends StatelessWidget {
     final makers = creditNames(work.creator);
     final meta = [
       if (work.creator.isNotEmpty) work.creator,
-      if (work.year != null)
-        workYearText(context, work.year!, circa: work.yearCirca),
+      if (work.year != null) yearText(work.year!, circa: work.yearCirca),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -907,8 +905,7 @@ class WorkRowCover extends StatelessWidget {
 
 /// "1897 · Book": the year, where there is one, and the kind.
 String workYearKind(BuildContext context, Work work) => [
-  if (work.year != null)
-    workYearText(context, work.year!, circa: work.yearCirca),
+  if (work.year != null) yearText(work.year!, circa: work.yearCirca),
   workKindLabel(work.kind),
 ].join(' \u00b7 ');
 
@@ -945,7 +942,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
-    required this.title,
+    this.title,
     this.hint,
     this.foot = 0,
     this.actions = const [],
@@ -963,7 +960,9 @@ class EmptyState extends StatelessWidget {
   final List<Widget> actions;
 
   final IconData icon;
-  final String title;
+
+  /// A few words in large type. A state told in a sentence or two has only a [hint].
+  final String? title;
   final String? hint;
 
   /// The room at the foot of the page that something floats over (the tabs, an add button: [PageFoot]), so the state
@@ -974,14 +973,19 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final disc = math.max(
+      88.0,
+      MediaQuery.textScalerOf(context).scale(IconSizes.empty) + 40,
+    );
     final body = Padding(
       padding: const EdgeInsets.all(40),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 88,
-            height: 88,
+            // the circle grows with the glyph, which grows with the text: at twice the size it spilled out
+            width: disc,
+            height: disc,
             decoration: BoxDecoration(
               color: problem
                   ? scheme.errorContainer
@@ -997,13 +1001,14 @@ class EmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
+          if (title != null)
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge,
+            ),
           if (hint != null) ...[
-            const SizedBox(height: 8),
+            if (title != null) const SizedBox(height: 8),
             Text(
               hint!,
               textAlign: TextAlign.center,

@@ -12,6 +12,8 @@ import 'entry.dart';
 import 'saved_words.dart';
 import 'wiki_lookup.dart';
 import '../widgets/fitting_segments.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
 
 /// What a word means, from the dictionary of the book's language (Tippani ADR-0094). A word inside a definition is looked up in
 /// the same sheet and Back returns to the last one; a star keeps the word; the credit line is Wiktionary's licence asking.
@@ -339,9 +341,9 @@ class _DictionarySheetState extends State<DictionarySheet> {
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
               if (e.partOfSpeech.isNotEmpty)
-                Chip(
+                AppChip(
                   label: Text(partOfSpeechName(e.partOfSpeech)),
-                  visualDensity: VisualDensity.compact,
+                  compact: true,
                   padding: EdgeInsets.zero,
                 ),
               if (e.gender.isNotEmpty)
@@ -445,8 +447,8 @@ class _DictionarySheetState extends State<DictionarySheet> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ActionChip(
-          key: const ValueKey('dictionary-language'),
+        AppChip.action(
+          controlKey: const ValueKey('dictionary-language'),
           label: Text(
             // a code the app has no name for stands in capitals, as a code
             languageName(_lang) == _lang
@@ -632,9 +634,8 @@ class _DictionarySheetState extends State<DictionarySheet> {
                             case final why?)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(
+                            child: ErrorLine(
                               context.tr('app.dictionary.failed_$why'),
-                              style: TextStyle(color: scheme.error),
                             ),
                           ),
                         if (!r.found)

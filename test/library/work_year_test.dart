@@ -3,6 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/work_page_rig.dart';
 
+Finder inYear(Finder what) => find.descendant(
+  of: find.byKey(const ValueKey('work-year')),
+  matching: what,
+);
+
 /// A WORK'S YEAR CAN BE BEFORE 1000 AND BEFORE THE COMMON ERA. The reader presses the pencil on Year, types digits, picks
 /// BCE, saves, and the page says "400 BCE"; the phone keeps it as -400, which is how the server holds it.
 void main() {
@@ -17,10 +22,10 @@ void main() {
     );
     await t.tap(year);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('year-digits')), '400');
-    await t.tap(find.byKey(const ValueKey('year-bce')));
+    await t.enterText(inYear(find.byType(TextField)), '400');
+    await t.tap(inYear(find.text('BCE')));
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.tap(find.byTooltip('Save Year'));
     await t.pumpAndSettle();
     expect(find.text('400 BCE'), findsOneWidget);
     expect(
@@ -32,7 +37,7 @@ void main() {
   });
 
   testWidgets('a year of 0 is refused with a sentence', (t) async {
-    await WorkPageRig.open(t);
+    final rig = await WorkPageRig.open(t);
     await WorkPageRig.showEmptyFields(t);
     final year = find.byTooltip('Edit Year');
     await t.scrollUntilVisible(
@@ -42,16 +47,16 @@ void main() {
     );
     await t.tap(year);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('year-digits')), '0');
+    await t.enterText(inYear(find.byType(TextField)), '0');
     await t.pumpAndSettle();
     expect(find.textContaining('A year from 1 to 3000 CE'), findsOneWidget);
-    expect(
-      t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).enabled,
-      isFalse,
-    );
+    await t.tap(find.byTooltip('Save Year'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Save Year'), findsOneWidget, reason: 'stays open');
+    expect((await rig.library.works()).single.year, isNull);
   });
 
-  /// Presses Year's pencil, types [digits], picks the era, optionally flips Circa, and presses the dialog's Save.
+  /// Presses Year's pencil, types [digits], picks the era, optionally flips Circa, and presses the row's tick.
   Future<void> setYear(
     WidgetTester t,
     String digits, {
@@ -67,11 +72,11 @@ void main() {
     );
     await t.tap(year);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('year-digits')), digits);
-    if (bce) await t.tap(find.byKey(const ValueKey('year-bce')));
-    if (circa) await t.tap(find.byKey(const ValueKey('year-circa')));
+    await t.enterText(inYear(find.byType(TextField)), digits);
+    if (bce) await t.tap(inYear(find.text('BCE')));
+    if (circa) await t.tap(inYear(find.text('Circa')));
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.tap(find.byTooltip('Save Year'));
     await t.pumpAndSettle();
   }
 
@@ -91,13 +96,17 @@ void main() {
       await t.tap(year);
       await t.pumpAndSettle();
       expect(
-        t.widget<FilterChip>(find.byKey(const ValueKey('year-circa'))).selected,
+        t
+            .widget<FilterChip>(
+              inYear(find.widgetWithText(FilterChip, 'Circa')),
+            )
+            .selected,
         isTrue,
-        reason: 'the dialog opens as the year was saved',
+        reason: 'the field opens as the year was saved',
       );
-      await t.tap(find.byKey(const ValueKey('year-circa')));
+      await t.tap(inYear(find.text('Circa')));
       await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Save'));
+      await t.tap(find.byTooltip('Save Year'));
       await t.pumpAndSettle();
       expect(find.text('300 BCE'), findsOneWidget);
       expect(find.textContaining('c. 300'), findsNothing);

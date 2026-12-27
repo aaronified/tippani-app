@@ -7,6 +7,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// "Shelf" on a book's page (ADR-0098, ADR-0105): the reader's shelves, one per paired KOReader or Readest and named for
 /// it, each a chip that is lit while the book is on it. Pressing a chip puts the book on that shelf or takes it off at
@@ -103,8 +104,8 @@ Future<void> offerKoreaderShelf(
                 ChipWrap(
                   children: [
                     for (final d in devices)
-                      FilterChip(
-                        key: ValueKey('shelf-device-${d.id}'),
+                      AppChip.filter(
+                        controlKey: ValueKey('shelf-device-${d.id}'),
                         avatar: const Icon(Ti.devices, size: IconSizes.inline),
                         label: Text(label[d.id]!),
                         selected: onShelf[d.id]!,

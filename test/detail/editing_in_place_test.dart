@@ -60,19 +60,27 @@ void main() {
     expect(inRow('work-creator', find.text('H. D. Thoreau')), findsOneWidget);
   });
 
-  testWidgets('the Year dialog ends in Cancel and Save, and its Save is the '
-      'only one', (tester) async {
+  testWidgets('the Year is changed in its row, with one tick and one cross and '
+      'no dialog', (tester) async {
     final rig = await WorkPageRig.open(tester);
     await WorkPageRig.showEmptyFields(tester);
     await tester.tap(find.byTooltip('Edit Year'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
-    final save = find.widgetWithText(FilledButton, 'Save');
-    expect(tester.widget<FilledButton>(save).enabled, isFalse);
-    // no second pair of keys waits behind the dialog
-    expect(find.byTooltip('Save Year'), findsNothing);
-    await tester.enterText(find.byKey(const ValueKey('year-digits')), '1854');
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byTooltip('Discard Year'), findsOneWidget);
+    final save = find.byTooltip('Save Year');
+    expect(save, findsOneWidget);
+    Color? fill() => tester
+        .widget<IconButton>(
+          find.ancestor(of: save, matching: find.byType(IconButton)),
+        )
+        .style
+        ?.backgroundColor
+        ?.resolve({});
+    expect(fill(), isNull, reason: 'nothing has changed yet');
+    await tester.enterText(inRow('work-year', find.byType(TextField)), '1854');
     await tester.pump();
+    expect(fill(), isNotNull);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Save Year'), findsNothing);

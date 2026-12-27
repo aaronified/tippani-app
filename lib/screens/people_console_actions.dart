@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
+import '../text/human_date.dart';
 import '../theme/danger.dart';
 
-import '../detail/year_dialog.dart' show workYearText;
 import '../api/server_call.dart';
 import '../people/people_console.dart';
 import '../people/people_service.dart';
@@ -10,7 +11,8 @@ import '../l10n/l10n.dart';
 import '../widgets/outcome.dart';
 import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/large_text.dart';
+import '../widgets/app_field.dart';
+import '../widgets/toggles.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -79,13 +81,12 @@ Future<bool> editSpellings(
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.words,
             controller: c,
             autofocus: true,
             minLines: 3,
             maxLines: 8,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
           ),
         ],
       ),
@@ -127,28 +128,13 @@ Future<bool> splitSpelling(
   required int id,
   required String alias,
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(
-        context.tr('app.people_console_actions.make_alias_its_own_record', {
-          'alias': alias,
-        }),
-      ),
-      content: Text(
-        context.tr('app.people_console_actions.it_stops_being_a_spelling_of'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.tr('app.people_console_actions.split_it_out')),
-        ),
-      ],
-    ),
+  final ok = await confirmDialog(
+    context,
+    title: context.tr('app.people_console_actions.make_alias_its_own_record', {
+      'alias': alias,
+    }),
+    body: context.tr('app.people_console_actions.it_stops_being_a_spelling_of'),
+    yes: context.tr('app.people_console_actions.split_it_out'),
   );
   if (ok != true || !context.mounted) return false;
   return consoleCall(
@@ -186,7 +172,7 @@ Future<bool> mergeTwo(
               child: Column(
                 children: [
                   for (final r in [a, b])
-                    RadioListTile<int>(
+                    AppRadioRow<int>(
                       value: r.id,
                       title: Text(r.name),
                       subtitle: r.hint.isEmpty ? null : Text(r.hint),
@@ -259,14 +245,9 @@ Future<PickRow?> pickRecord(
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    textCapitalization: TextCapitalization.none,
+                  child: AppSearchField(
                     autofocus: true,
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(Ti.search),
-                      hintText: context.tr('common.help.topbar.search.term'),
-                      hintMaxLines: hintLines(context),
-                    ),
+                    hint: context.tr('common.help.topbar.search.term'),
                     onChanged: (v) => set(() => query = v.trim().toLowerCase()),
                   ),
                 ),
@@ -299,34 +280,18 @@ Future<bool> removeRecord(
   required int id,
   required String name,
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.tr('cast.remove.confirm.prose', {'name': name})),
-      content: Text(
-        character
-            ? context.tr(
-                'app.people_console_actions.the_character_is_removed_from_every',
-              )
-            : context.tr(
-                'app.people_console_actions.the_person_is_removed_and_credits',
-              ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('common.action.cancel.label')),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
+  final ok = await confirmDialog(
+    context,
+    title: context.tr('cast.remove.confirm.prose', {'name': name}),
+    body: character
+        ? context.tr(
+            'app.people_console_actions.the_character_is_removed_from_every',
+          )
+        : context.tr(
+            'app.people_console_actions.the_person_is_removed_and_credits',
           ),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.tr('common.action.remove.label')),
-        ),
-      ],
-    ),
+    yes: context.tr('common.action.remove.label'),
+    danger: true,
   );
   if (ok != true || !context.mounted) return false;
   return consoleCall(
@@ -348,7 +313,7 @@ Future<CharacterEdit?> characterForm(
 }) {
   final n = TextEditingController(text: name);
   final d = TextEditingController(text: description);
-  final b = TextEditingController(text: born);
+  final b = DateController(DateSpec.lived, date: born);
   final l = TextEditingController(text: links);
   final o = TextEditingController(text: note);
   return showDialog<CharacterEdit>(
@@ -359,59 +324,46 @@ Future<CharacterEdit?> characterForm(
         children: [
           ValueListenableBuilder(
             valueListenable: n,
-            builder: (context, typed, _) => TextField(
+            builder: (context, typed, _) => AppTextField(
               textCapitalization: TextCapitalization.words,
               controller: n,
               autofocus: name.isEmpty,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.name.label'),
-                // why the button under the form is off (ADR-0132)
-                helperText: typed.text.trim().isEmpty
-                    ? context.tr('app.people_console_actions.a_name_is_needed')
-                    : null,
-                helperMaxLines: 3,
-              ),
+              label: context.tr('common.field.name.label'),
+              // why the button under the form is off (ADR-0132)
+              helper: typed.text.trim().isEmpty
+                  ? context.tr('app.people_console_actions.a_name_is_needed')
+                  : null,
+              helperMaxLines: 3,
             ),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.sentences,
             controller: d,
             minLines: 2,
             maxLines: 6,
-            decoration: InputDecoration(
-              labelText: context.tr('app.people_console_actions.who_they_are'),
-            ),
+            label: context.tr('app.people_console_actions.who_they_are'),
           ),
-          TextField(
-            textCapitalization: TextCapitalization.none,
+          DateBox(
             controller: b,
-            decoration: InputDecoration(
-              labelText: context.tr(
-                'app.people_console_actions.born_in_the_story',
-              ),
-            ),
+            label: context.tr('app.people_console_actions.born_in_the_story'),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.none,
             controller: l,
             minLines: 1,
             maxLines: 4,
             keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: context.tr('common.field.links.label'),
-              helperText: context.tr(
-                'app.people_console_actions.one_address_per_line',
-              ),
+            label: context.tr('common.field.links.label'),
+            helper: context.tr(
+              'app.people_console_actions.one_address_per_line',
             ),
           ),
-          TextField(
+          AppTextField(
             textCapitalization: TextCapitalization.sentences,
             controller: o,
             minLines: 1,
             maxLines: 4,
-            decoration: InputDecoration(
-              labelText: context.tr('identity.field.note'),
-            ),
+            label: context.tr('identity.field.note'),
           ),
         ],
       ),
@@ -425,16 +377,20 @@ Future<CharacterEdit?> characterForm(
           builder: (context, typed, _) => FilledButton(
             onPressed: typed.text.trim().isEmpty
                 ? null
-                : () => Navigator.pop(
-                    context,
-                    CharacterEdit(
-                      name: n.text.trim(),
-                      description: d.text.trim(),
-                      born: b.text.trim(),
-                      links: l.text.trim(),
-                      note: o.text.trim(),
-                    ),
-                  ),
+                : () {
+                    // a date that never was keeps the form open, saying why under it
+                    if (!b.check()) return;
+                    Navigator.pop(
+                      context,
+                      CharacterEdit(
+                        name: n.text.trim(),
+                        description: d.text.trim(),
+                        born: b.date.trim(),
+                        links: l.text.trim(),
+                        note: o.text.trim(),
+                      ),
+                    );
+                  },
             child: Text(yes),
           ),
         ),
@@ -532,14 +488,12 @@ Future<PictureChoice?> choosePicture(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr('app.person.from_a_link')),
-      content: TextField(
+      content: AppTextField(
         controller: field,
         autofocus: true,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
-        decoration: InputDecoration(
-          labelText: context.tr('app.person.link_to_a_picture'),
-        ),
+        label: context.tr('app.person.link_to_a_picture'),
       ),
       actions: [
         TextButton(
@@ -578,7 +532,7 @@ Future<(LibraryWork, String)?> pickWorkForCharacter(
                 : context.tr('app.person.kind_book'),
             // the year as every other place prints a work's: "375 BCE", "c. 1558" (ADR-0116)
             if (works[i].year != 0)
-              workYearText(context, works[i].year, circa: works[i].circa),
+              yearText(works[i].year, circa: works[i].circa),
             if (works[i].creator.isNotEmpty) works[i].creator,
           ].join(' · '),
         ),
@@ -592,16 +546,12 @@ Future<(LibraryWork, String)?> pickWorkForCharacter(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(work.title),
-      content: TextField(
+      content: AppTextField(
         controller: field,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: context.tr('identity.character.works.add.actor.label'),
-          helperText: context.tr(
-            'identity.character.works.add.actor.placeholder',
-          ),
-        ),
+        label: context.tr('identity.character.works.add.actor.label'),
+        helper: context.tr('identity.character.works.add.actor.placeholder'),
       ),
       actions: [
         TextButton(
@@ -637,13 +587,11 @@ Future<({String mode, String to})?> askQuotesFate(
           'name': name,
         }),
       ),
-      content: TextField(
+      content: AppTextField(
         controller: to,
         textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(
-          labelText: context.tr('identity.character.drop.replace.label'),
-          hintText: context.tr('identity.character.drop.replace.placeholder'),
-        ),
+        label: context.tr('identity.character.drop.replace.label'),
+        hint: context.tr('identity.character.drop.replace.placeholder'),
       ),
       actions: [
         TextButton(

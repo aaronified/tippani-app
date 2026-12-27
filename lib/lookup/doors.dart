@@ -93,6 +93,7 @@ class FallbackWorkLookup implements WorkLookup, PhoneLooks {
                 title: h.title,
                 creator: h.author,
                 year: h.publishedYear > 0 ? h.publishedYear : null,
+                monthDay: h.publishedMd,
               ),
         ];
       }
@@ -105,6 +106,7 @@ class FallbackWorkLookup implements WorkLookup, PhoneLooks {
               title: h.title,
               creator: '',
               year: h.year > 0 ? h.year : null,
+              monthDay: h.monthDay,
             ),
       ];
     },
@@ -449,6 +451,11 @@ class FallbackWorkEdit implements WorkEditService, PhoneLooks {
         if (r.title.isNotEmpty) 'title': r.title,
         'director': r.director,
         'release_year': r.year,
+        // as the web applies a match: with a new year or into one with none, and never one the reader decided
+        if (r.monthDay.isNotEmpty &&
+            !work.monthDayMine &&
+            (r.year != work.year || work.monthDay.isEmpty))
+          'release_md': r.monthDay,
         'description': r.overview,
         'genres': genreNames(r.genres),
         'series': r.series,
@@ -519,6 +526,12 @@ class FallbackWorkEdit implements WorkEditService, PhoneLooks {
         creator: r.director,
         year: r.year,
         yearCirca: r.year == (work.year ?? 0) && work.yearCirca,
+        // ones already there in that year stay, and ones the reader decided are not filled again
+        monthDay:
+            work.monthDayMine ||
+                (r.year == work.year && work.monthDay.isNotEmpty)
+            ? (r.year == work.year ? work.monthDay : '')
+            : r.monthDay,
         language: work.language,
       ),
     );

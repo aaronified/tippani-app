@@ -90,7 +90,7 @@ void main() {
     );
     await press(tester);
     expect(find.text('Finished once.'), findsOneWidget);
-    expect(find.text('2025-02-03'), findsOneWidget);
+    expect(find.text('3 February 2025'), findsOneWidget);
     expect(find.textContaining('server'), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
   });

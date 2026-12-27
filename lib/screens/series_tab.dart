@@ -8,7 +8,9 @@ import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/text_prompt.dart';
-import 'library_widgets.dart' show CheckCardActions, WorkRowCover, workYearKind;
+import 'library_widgets.dart'
+    show EmptyState, CheckCardActions, WorkRowCover, workYearKind;
+import '../widgets/problem_note.dart';
 
 /// How many series the phone can suggest, for the tab's badge.
 Future<int> countSeriesSuggestions(LibraryStore store) async =>
@@ -113,15 +115,7 @@ class _SeriesTabState extends State<SeriesTab> {
     final list = _list;
     if (list == null) return const Center(child: CircularProgressIndicator());
     if (list.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            context.tr('app.series.none'),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      );
+      return EmptyState(icon: Ti.books, title: context.tr('app.series.none'));
     }
     final theme = Theme.of(context);
     return ListView(
@@ -132,10 +126,7 @@ class _SeriesTabState extends State<SeriesTab> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              _error!,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+            child: ErrorLine(_error!),
           ),
         for (final s in list)
           SurfaceCard(

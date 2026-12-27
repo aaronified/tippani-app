@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
 import '../anthologies/anthologies.dart';
 import '../boards/board_service.dart';
 import '../capture/photo_source.dart';
@@ -21,6 +19,10 @@ import '../theme/material_surface.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/colour_swatch.dart';
+import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
+import 'library_widgets.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -153,27 +155,21 @@ class _BoardsScreenState extends State<BoardsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                AppTextField(
                   controller: name,
                   autofocus: true,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: context.tr('common.field.name.label'),
-                  ),
+                  label: context.tr('common.field.name.label'),
                 ),
                 if (onServer) ...[
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: description,
                     minLines: 1,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: context.tr(
-                        'quotes.board.form.description.label',
-                      ),
-                    ),
+                    label: context.tr('quotes.board.form.description.label'),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -182,7 +178,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ChoiceChip(
+                    AppChip.choice(
                       label: Text(context.tr('common.group.none.label')),
                       selected: colour.isEmpty,
                       onSelected: (_) => setState(() => colour = ''),
@@ -203,7 +199,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
                   ChipWrap(
                     children: [
                       for (final (k, label) in boardKinds)
-                        ChoiceChip(
+                        AppChip.choice(
                           label: Text(label),
                           selected: kind == k,
                           onSelected: (_) => setState(() => kind = k),
@@ -212,16 +208,12 @@ class _BoardsScreenState extends State<BoardsScreen> {
                   ),
                   if (kind == 'proverb') ...[
                     const SizedBox(height: 12),
-                    TextField(
+                    AppTextField(
                       textCapitalization: TextCapitalization.none,
                       controller: languages,
-                      decoration: InputDecoration(
-                        labelText: context.tr(
-                          'metadata.section.languages.label',
-                        ),
-                        helperText: context.tr(
-                          'app.boards.separate_with_commas_bengali_hindi',
-                        ),
+                      label: context.tr('metadata.section.languages.label'),
+                      helper: context.tr(
+                        'app.boards.separate_with_commas_bengali_hindi',
                       ),
                     ),
                   ],
@@ -277,29 +269,15 @@ class _BoardsScreenState extends State<BoardsScreen> {
   }
 
   Future<void> _delete(Board b) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
-        ),
-        content: Text(
-          b.quotes == 0
-              ? context.tr('app.boards.the_board_is_removed')
-              : trn('app.boards.removed_keeps', b.quotes),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.anthologies.keep_it')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('quotes.board.delete.confirm.title', {'name': b.name}),
+      body: b.quotes == 0
+          ? context.tr('app.boards.the_board_is_removed')
+          : trn('app.boards.removed_keeps', b.quotes),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.anthologies.keep_it'),
+      danger: true,
     );
     if (sure == true) await _guard(() => widget.store.deleteBoard(b.id));
   }
@@ -537,14 +515,9 @@ class _BoardsScreenState extends State<BoardsScreen> {
         builder: (context) => boards == null
             ? const Center(child: CircularProgressIndicator())
             : boards.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    context.tr('app.boards.no_boards_yet_a_board_is'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+            ? EmptyState(
+                icon: Ti.layoutGrid,
+                hint: context.tr('app.boards.no_boards_yet_a_board_is'),
               )
             : canOrder
             ? ReorderableListView.builder(

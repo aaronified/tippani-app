@@ -7,6 +7,9 @@ import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../widgets/toggles.dart';
+import '../widgets/text_prompt.dart';
+import '../widgets/problem_note.dart';
 
 /// The name of a metadata source in words.
 String sourceName(String s) =>
@@ -130,7 +133,9 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
           : context.tr('app.admin_sources.value'),
       secret: f.secret,
       initial: f.secret ? '' : (_keys?.text(f.field) ?? ''),
-      yes: context.tr('common.action.save.label'),
+      action: context.tr('common.action.save.label'),
+      needed: false,
+      trim: false,
     );
     if (v == null || !mounted) return;
     final ok = await attempt(context, () async {
@@ -179,21 +184,10 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
           children: [
             Expanded(
               child: _problem != null && sources == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_problem!, textAlign: TextAlign.center),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _read,
-                              child: Text(context.tr('common.source.retry')),
-                            ),
-                          ],
-                        ),
-                      ),
+                  ? ProblemState(
+                      cause: _problem!,
+                      onRetry: _read,
+                      retryLabel: context.tr('common.source.retry'),
                     )
                   : sources == null || keys == null
                   ? const Center(child: CircularProgressIndicator())
@@ -305,7 +299,7 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                               vertical: 4,
                             ),
                             child: SurfaceCard(
-                              child: SwitchListTile(
+                              child: AppSwitchRow(
                                 // the server web's own words for this switch, as on the phone's keys page
                                 title: Text(
                                   context.tr(

@@ -11,6 +11,8 @@ import '../../theme/icon_sizes.dart';
 import '../../theme/material_surface.dart';
 import 'bookmark_portion_screen.dart';
 import 'listen_format.dart';
+import '../../widgets/problem_note.dart';
+import '../../widgets/dialogs.dart';
 
 /// The words for where a bookmark has got to. Pure, so each is tested.
 String bookmarkStageToken(BookmarkStage s) => switch (s) {
@@ -46,23 +48,12 @@ class BookmarksList extends StatelessWidget {
   final ListenKit kit;
 
   Future<void> _delete(BuildContext context, BookmarkClip b) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.bm_delete')),
-        content: Text(context.tr('app.listen.bm_delete_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.remove')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.bm_delete'),
+      body: context.tr('app.listen.bm_delete_body'),
+      yes: context.tr('app.listen.remove'),
+      danger: true,
     );
     if (yes == true) await kit.player.deleteClip(b.uuid);
   }
@@ -205,9 +196,8 @@ class _BookmarkCard extends StatelessWidget {
                         ),
                       ),
                     if (b.transcribeError != null && b.waitingForWords)
-                      Text(
+                      ErrorLine(
                         context.tr(bookmarkErrorToken(b.transcribeError)),
-                        style: TextStyle(color: scheme.error),
                       ),
                     // the card opens the portion screen too; the button says so, and what it is for (F-032). An added
                     // clip has nothing left to choose

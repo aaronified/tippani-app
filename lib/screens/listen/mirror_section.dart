@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/danger.dart';
-
 import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/abs/abs_models.dart';
@@ -10,6 +8,9 @@ import '../../listen/mirror/edition_store.dart';
 import '../../listen/mirror/mirror_controller.dart';
 import '../../listen/abs/abs_problem.dart';
 import '../../widgets/outcome.dart';
+import '../../widgets/toggles.dart';
+import '../../widgets/problem_note.dart';
+import '../../widgets/dialogs.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -122,23 +123,12 @@ class _MirrorSectionState extends State<MirrorSection> {
   }
 
   Future<void> _undo() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.listen.mirror_undo')),
-        content: Text(context.tr('app.listen.mirror_undo_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('app.listen.mirror_undo')),
-          ),
-        ],
-      ),
+    final yes = await confirmDialog(
+      context,
+      title: context.tr('app.listen.mirror_undo'),
+      body: context.tr('app.listen.mirror_undo_body'),
+      yes: context.tr('app.listen.mirror_undo'),
+      danger: true,
     );
     if (yes != true) return;
     final left = await widget.kit.mirror!.undoLast();
@@ -187,13 +177,10 @@ class _MirrorSectionState extends State<MirrorSection> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  context.tr(absProblemToken(_error!)),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
+                child: ErrorLine(context.tr(absProblemToken(_error!))),
               ),
             for (final l in _libraries)
-              CheckboxListTile(
+              AppCheckRow(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.name),
                 subtitle: Text(countWords('book', _counts[l.id] ?? 0)),
@@ -256,12 +243,11 @@ class _MirrorSectionState extends State<MirrorSection> {
             else if (m.fetchFailed > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
+                child: ErrorLine(
                   context.tr('app.listen.fetch_failed', {
                     'n': m.fetchFailed,
                     'why': _whyNot(m),
                   }),
-                  style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
             const SizedBox(height: 8),

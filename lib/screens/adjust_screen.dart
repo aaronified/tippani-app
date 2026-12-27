@@ -11,6 +11,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/large_text.dart';
 import '../widgets/message_bar.dart';
+import '../widgets/problem_note.dart';
 
 /// Straightens and crops a photographed page before it is read. The app first works out how the page is tilted and
 /// where the text is (both can be changed): turn the picture with the slider or the nudge buttons, and drag the
@@ -178,7 +179,6 @@ class _AdjustScreenState extends State<AdjustScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final short = isShortAtLargeText(context);
     // the scrolling as it is above the page, without the hold on the end that AboveTheMessage puts on its lists
     final scrolls = ScrollConfiguration.of(context);
@@ -249,10 +249,7 @@ class _AdjustScreenState extends State<AdjustScreen> {
                           ],
                           if (_problem != null) ...[
                             const SizedBox(height: 12),
-                            Text(
-                              _problem!,
-                              style: TextStyle(color: theme.colorScheme.error),
-                            ),
+                            ErrorLine(_problem!),
                           ],
                           if (_ready) ...[
                             const SizedBox(height: 12),

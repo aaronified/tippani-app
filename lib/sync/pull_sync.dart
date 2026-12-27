@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart' show listEquals;
 
+import '../text/human_date.dart';
+import '../text/partial_date.dart';
 import '../api/api_client.dart';
 import '../api/capabilities.dart';
 import '../app_controller.dart';
 import '../harness/app_log.dart';
 import '../library/library_store.dart';
+import '../library/bulk_ops.dart' show WorkAsDraft;
 import '../library/kind_fields.dart';
 import '../library/models.dart';
 import '../library/work_rating.dart';
@@ -155,6 +158,24 @@ _Verdict _decide(String? base, String phone, String server) {
   if (phone == base) return _Verdict.pull;
   if (server == base) return _Verdict.push;
   return _Verdict.conflict;
+}
+
+/// [_decide] for a work. Two that never agreed and differ only in that one of them has a month and day are not at
+/// odds: the one that has them fills the other, unless the phone's reader took them out ([cleared]).
+_Verdict _decideWork(
+  String? base,
+  Fields phone,
+  Fields server, {
+  required bool cleared,
+}) {
+  final verdict = _decide(base, fingerprint(phone), fingerprint(server));
+  if (base != null || verdict != _Verdict.conflict) return verdict;
+  String rest(Fields f) => fingerprint({...f}..remove('month_day'));
+  if (rest(phone) != rest(server)) return verdict;
+  if (!phone.containsKey('month_day')) {
+    return cleared ? _Verdict.push : _Verdict.pull;
+  }
+  return server.containsKey('month_day') ? verdict : _Verdict.push;
 }
 
 class _Fetched {
@@ -680,9 +701,7 @@ class PullSync {
         }
         final w = await _store.work(held.id);
         if (w == null) continue;
-        if (await _store.countQuotes(workId: w.id) == 0 &&
-            w.syncedHash != null &&
-            w.syncedHash == fingerprint(workFields(w))) {
+        if (await _store.countQuotes(workId: w.id) == 0 && _unchanged(w)) {
           await _store.dropWork(w.id);
           run.works.remove(w.id);
           t.deletedHere++;
@@ -694,6 +713,13 @@ class PullSync {
       }
     });
   }
+
+  /// Whether [w] is as it was when the phone and the server last agreed, with or without a month and day (an older
+  /// server holds none, so theirs was agreed without).
+  static bool _unchanged(Work w) =>
+      w.syncedHash != null &&
+      (w.syncedHash == fingerprint(workFields(w)) ||
+          w.syncedHash == fingerprint(workFields(w, monthDay: false)));
 
   /// A quote the server no longer has: removed here when unchanged since they agreed, else kept and unlinked (sent
   /// up again as new). Read afresh, so an edit made while the sync ran is not lost.
@@ -883,20 +909,21 @@ class PullSync {
   ) async {
     final sf = serverWorkFields(row, realm);
     final sfp = fingerprint(sf);
-    final lf = workFields(w);
+    final held = row.containsKey(monthDayKey(realm));
+    final lf = workFields(w, monthDay: held);
     final lfp = fingerprint(lf);
-    switch (_decide(w.syncedHash, lfp, sfp)) {
+    switch (_decideWork(w.syncedHash, lf, sf, cleared: w.monthDayMine)) {
       case _Verdict.same:
         await _store.bulk(() => _store.markWorkSynced(w.id, lfp));
         run.putWork(w.withSyncedHash(lfp));
       case _Verdict.pull:
-        run.putWork(await _applyWork(w, sf, sfp));
+        run.putWork(await _applyWork(w, sf, sfp, held: held));
         t.worksUpdated++;
       case _Verdict.push:
-        final p = await _putWork(w, realm, w.serverId!);
+        final (p, agreed) = await _putWork(w, realm, w.serverId!);
         if (p.ok) {
-          await _store.bulk(() => _store.markWorkSynced(w.id, lfp));
-          run.putWork(w.withSyncedHash(lfp));
+          await _store.bulk(() => _store.markWorkSynced(w.id, agreed));
+          await _reread(run, w.id);
           t.worksSent++;
           return true;
         }
@@ -1058,21 +1085,23 @@ class PullSync {
         await _store.setWorkCover(w.id, cover);
       }
       await _keepShelf(w, row);
-      final lf = workFields(w);
+      // an older server says nothing of a month and day: they are the phone's, and no difference
+      final held = row.containsKey(monthDayKey(realm));
+      final lf = workFields(w, monthDay: held);
       final lfp = fingerprint(lf);
-      switch (_decide(w.syncedHash, lfp, sfp)) {
+      switch (_decideWork(w.syncedHash, lf, sf, cleared: w.monthDayMine)) {
         case _Verdict.same:
           if (w.syncedHash != lfp) await _store.markWorkSynced(w.id, lfp);
         case _Verdict.pull:
-          run.putWork(await _applyWork(w, sf, sfp));
+          run.putWork(await _applyWork(w, sf, sfp, held: held));
           t.worksUpdated++;
         case _Verdict.push:
           final phone = w;
           if (run.feed) await _reread(run, phone.id);
           return () async {
-            final p = await _putWork(phone, realm, id);
+            final (p, agreed) = await _putWork(phone, realm, id);
             if (p.ok) {
-              await _store.markWorkSynced(phone.id, lfp);
+              await _store.markWorkSynced(phone.id, agreed);
               if (run.feed) await _reread(run, phone.id);
               t.worksSent++;
               return true;
@@ -1252,7 +1281,8 @@ class PullSync {
     return v is String ? v : '';
   }
 
-  WorkDraft _workDraft(Fields sf, Work? old) {
+  /// [held] is whether the server's row says anything of a month and day: an older server's leaves the phone's.
+  WorkDraft _workDraft(Fields sf, Work? old, {bool held = true}) {
     final kind = sf['kind']! as String;
     return WorkDraft(
       title: sf['title']! as String,
@@ -1264,40 +1294,98 @@ class PullSync {
       creator: sf['creator']! as String,
       year: sf['year'] as int?,
       yearCirca: sf['circa'] == true,
+      monthDay: held ? (sf['month_day'] as String? ?? '') : null,
       language: old?.language ?? '',
     );
   }
 
   /// Writes the server's version of a work over the phone's, as one write that is not the reader's edit; the work as
   /// it now is.
-  Future<Work> _applyWork(Work w, Fields sf, String sfp) =>
+  Future<Work> _applyWork(Work w, Fields sf, String sfp, {bool held = true}) =>
       _store.bulk(() async {
-        final now = await _store.updateWork(w.id, _workDraft(sf, w));
+        final now = await _store.updateWork(
+          w.id,
+          _workDraft(sf, w, held: held),
+        );
         await _store.markWorkSynced(w.id, sfp);
         return now.withSyncedHash(sfp);
       });
 
-  Future<_Put> _putWork(Work w, Realm realm, int serverId) => _write((c) async {
-    final path = '${workRoute(realm)}/$serverId';
-    // The whole record, because the server's update replaces everything and the phone holds only a few
-    // of its fields: read it, write the phone's over it, send it back.
-    final cur = await c.getJson(path);
-    final body = <String, Object?>{
-      if (cur is Map) ...Map<String, Object?>.from(cur),
-      'title': w.title,
-      if (realm == Realm.screen) ...{
-        'director': w.creator,
-        'release_year': w.year ?? 0,
-        'release_circa': w.year != null && w.yearCirca,
-        'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
-      } else ...{
-        'author': w.creator,
-        'published_year': w.year ?? 0,
-        'published_circa': w.year != null && w.yearCirca,
-      },
-    };
-    await c.putJson(path, body);
-  });
+  /// Sends [w] over the server's record of it. The second half of the answer is what the two then agree on (see
+  /// [PullSync._decideWork]).
+  /// [chosen] is the reader picking the phone's side of a conflict, so its month and day are sent over the server's.
+  Future<(_Put, String)> _putWork(
+    Work w,
+    Realm realm,
+    int serverId, {
+    bool chosen = false,
+  }) async {
+    var held = false;
+    // the server's month and day, where it stands over the phone's
+    ({String monthDay, bool mine})? theirs;
+    final put = await _write((c) async {
+      final path = '${workRoute(realm)}/$serverId';
+      // The whole record, because the server's update replaces everything and the phone holds only a few
+      // of its fields: read it, write the phone's over it, send it back.
+      final cur = await c.getJson(path);
+      final body = <String, Object?>{
+        if (cur is Map) ...Map<String, Object?>.from(cur),
+        'title': w.title,
+        if (realm == Realm.screen) ...{
+          'director': w.creator,
+          'release_year': w.year ?? 0,
+          'release_circa': w.year != null && w.yearCirca,
+          'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
+        } else ...{
+          'author': w.creator,
+          'published_year': w.year ?? 0,
+          'published_circa': w.year != null && w.yearCirca,
+        },
+      };
+      final key = monthDayKey(realm);
+      held = cur is Map && cur.containsKey(key);
+      if (held && cur is Map) {
+        final there = cur[key] is String ? cur[key] as String : '';
+        final sources = cur['field_sources'];
+        final cleared =
+            sources is List &&
+            sources.any(
+              (s) => s is Map && s['field'] == key && s['source'] == 'manual',
+            );
+        final sameYear =
+            (w.year ?? 0) ==
+            (cur[realm == Realm.screen ? 'release_year' : 'published_year'] ??
+                0);
+        // Left out of the save, the server keeps what it has for the same year. So it is left out unless the phone's
+        // is the reader's own, or fills one the server has not got and its reader never decided.
+        final keep =
+            sameYear &&
+            !w.monthDayMine &&
+            (w.monthDay.isEmpty || !chosen && (there.isNotEmpty || cleared));
+        body.remove(key);
+        if (!keep) {
+          body[key] = w.monthDay;
+          if (w.monthDay.isEmpty && w.monthDayMine) {
+            body['sources'] = {key: 'manual'};
+          }
+        } else if (there != w.monthDay || cleared && there.isEmpty) {
+          theirs = (monthDay: there, mine: cleared);
+        }
+      }
+      await c.putJson(path, body);
+    });
+    var now = w;
+    final t = theirs;
+    if (put.ok && t != null) {
+      now = await _store.bulk(
+        () => _store.updateWork(
+          w.id,
+          w.toDraft(monthDay: t.monthDay, monthDayMine: t.mine),
+        ),
+      );
+    }
+    return (put, fingerprint(workFields(now, monthDay: held)));
+  }
 
   // ---- quotes -------------------------------------------------------------------------------------
 
@@ -1481,9 +1569,7 @@ class PullSync {
     await pagedWrites(_store, goneWorks, (id) async {
       final w = await _store.work(id);
       if (w == null) return null;
-      if ((counts[w.id] ?? 0) == 0 &&
-          w.syncedHash != null &&
-          w.syncedHash == fingerprint(workFields(w))) {
+      if ((counts[w.id] ?? 0) == 0 && _unchanged(w)) {
         await _store.dropWork(w.id);
         t.deletedHere++;
       } else {
@@ -1652,11 +1738,34 @@ class PullSync {
     return '$v';
   }
 
-  List<FieldDiff> _diffs(Fields phone, Fields server) => [
-    for (final k in phone.keys)
-      if (_show(phone[k]) != _show(server[k]))
-        FieldDiff(_labels[k] ?? k, _show(phone[k]), _show(server[k])),
-  ];
+  List<FieldDiff> _diffs(Fields phone, Fields server) {
+    // a year reads as it does everywhere: "375 BCE", never "-375"
+    String said(String k, Object? v) =>
+        k == 'year' && v is int && v != 0 ? yearText(v) : _show(v);
+    // the year and its month and day are one date, said once
+    String date(Fields f) {
+      final y = f['year'];
+      if (y is! int) return _show(null);
+      final md = f['month_day'];
+      return dateWords(PartialDate.ofWork(y, md is String ? md : '')!);
+    }
+
+    final dated =
+        _show(phone['month_day']) != _show(server['month_day']) &&
+        _show(phone['year']) == _show(server['year']);
+    return [
+      for (final k in phone.keys)
+        if (k != 'month_day')
+          if (k == 'year' &&
+              (dated ||
+                  _show(phone[k]) != _show(server[k]) &&
+                      (phone.containsKey('month_day') ||
+                          server.containsKey('month_day'))))
+            FieldDiff(_labels[k]!, date(phone), date(server))
+          else if (_show(phone[k]) != _show(server[k]))
+            FieldDiff(_labels[k] ?? k, said(k, phone[k]), said(k, server[k])),
+    ];
+  }
 
   // ---- resolving a conflict ---------------------------------------------------------------------
 
@@ -1668,12 +1777,22 @@ class PullSync {
         final w = await _store.work(c.localId);
         if (w == null) return tx('app.pull_sync.work_gone');
         if (side == ConflictSide.server) {
-          await _applyWork(w, c.serverFields, fingerprint(c.serverFields));
+          await _applyWork(
+            w,
+            c.serverFields,
+            fingerprint(c.serverFields),
+            held: c.serverRow.containsKey(monthDayKey(c.realm)),
+          );
           return null;
         }
-        final p = await _putWork(w, c.realm, c.serverId);
+        final (p, agreed) = await _putWork(
+          w,
+          c.realm,
+          c.serverId,
+          chosen: true,
+        );
         if (!p.ok) return _why(p);
-        await _store.markWorkSynced(w.id, fingerprint(workFields(w)));
+        await _store.markWorkSynced(w.id, agreed);
         return null;
       }
       final q = await _store.quote(c.localId);

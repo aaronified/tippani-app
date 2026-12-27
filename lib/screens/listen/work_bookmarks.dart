@@ -10,6 +10,7 @@ import '../../theme/tabler.dart';
 import 'bookmark_portion_screen.dart';
 import 'bookmarks_screen.dart' show bookmarkErrorToken;
 import 'listen_format.dart';
+import '../../widgets/app_chip.dart';
 
 /// The clips of a work's audiobooks that are not yet quotes, drawn as the same card as the pending imports above the
 /// quotes, and only when there is one to add (ADR-0113). Two rows show; the rest are behind "N more". Each row
@@ -162,8 +163,8 @@ class _WorkBookmarksState extends State<WorkBookmarks> {
           if (b.chapterTitle.isNotEmpty) b.chapterTitle,
         ].join(' · '),
       ),
-      trailing: Chip(
-        visualDensity: VisualDensity.compact,
+      trailing: AppChip(
+        compact: true,
         backgroundColor: ready
             ? scheme.primaryContainer
             : scheme.surfaceContainerHighest,

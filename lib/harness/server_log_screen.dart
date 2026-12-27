@@ -12,6 +12,9 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/bar_search.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/problem_note.dart';
+import '../screens/library_widgets.dart';
 
 // a getter, so the words follow a change of language
 List<(String, Duration)> get _windows => [
@@ -205,7 +208,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                     for (final (label, span) in _windows)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
+                        child: AppChip.choice(
                           label: Text(label),
                           selected: _filter.since == span,
                           onSelected: (_) =>
@@ -225,7 +228,7 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
                     for (final level in serverLogLevels)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
+                        child: AppChip.filter(
                           label: Text(_levelName(level)),
                           selected: _filter.levels.contains(level),
                           onSelected: (on) {
@@ -247,11 +250,14 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
             if (_problem != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_problem!, style: TextStyle(color: scheme.error)),
+                child: ErrorLine(_problem!),
               ),
             Expanded(
               child: _lines.isEmpty && !_loading && _problem == null
-                  ? Center(child: Text(context.tr('settings.logs.empty')))
+                  ? EmptyState(
+                      icon: Ti.listSearch,
+                      title: context.tr('settings.logs.empty'),
+                    )
                   // one selection over the list, so several lines can be picked out together
                   : SelectionArea(
                       child: ListView.builder(

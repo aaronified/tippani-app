@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../text/human_date.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
+import '../screens/library_widgets.dart';
 
 /// Opens a web address in the phone's browser; false if nothing could. A function so a test can stand in for it.
 typedef OpenLink = Future<bool> Function(Uri url);
@@ -47,9 +48,10 @@ class ChangelogScreen extends StatelessWidget {
                 if (!e.isUnreleased || e.sections.isNotEmpty) e,
             ];
             if (entries.isEmpty) {
-              return Center(
-                child: Text(
-                  context.tr('app.changelog.no_changelog_is_bundled_with_this'),
+              return EmptyState(
+                icon: Ti.history,
+                title: context.tr(
+                  'app.changelog.no_changelog_is_bundled_with_this',
                 ),
               );
             }

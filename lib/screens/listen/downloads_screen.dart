@@ -15,6 +15,8 @@ import 'listen_format.dart';
 import 'listen_settings_screen.dart';
 import 'player_screen.dart';
 import '../../text/text_direction.dart';
+import '../../widgets/problem_note.dart';
+import '../library_widgets.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
 String downloadProblemToken(DownloadProblem p) => switch (p) {
@@ -87,14 +89,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           appBar: ShellAppBar(title: Text(context.tr('app.nav.downloads'))),
           body: UnderTheBar(
             builder: (context) => count == 0 && flying.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        context.tr('app.listen.no_downloads'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                ? EmptyState(
+                    icon: Ti.download,
+                    hint: context.tr('app.listen.no_downloads'),
                   )
                 : ListView(
                     padding: PageHead.under(
@@ -241,10 +238,8 @@ class DownloadTile extends StatelessWidget {
           children: [
             if (downloadCredit(item).isNotEmpty)
               LibraryText(downloadCredit(item)),
-            Text(
-              style: failed
-                  ? TextStyle(color: Theme.of(context).colorScheme.error)
-                  : null,
+            ErrorLine(
+              failed: failed,
               item.isDone
                   ? context.tr('app.listen.dl_tracks_size', {
                       'n': item.tracks,

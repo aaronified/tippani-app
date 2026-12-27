@@ -8,6 +8,8 @@ import '../tools/work_edit_service.dart' show WorkEditScope;
 import '../library/suggestions.dart';
 import '../people/people_directory.dart';
 import '../text/language_names.dart';
+import '../text/partial_date.dart';
+import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
@@ -18,6 +20,7 @@ import '../lookup/notes.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import 'library_problem.dart';
+import '../widgets/app_field.dart';
 
 String workKindLabel(WorkKind k) => switch (k) {
   WorkKind.book => tx('vocab.kind.book.label'),
@@ -72,9 +75,19 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     text: widget.work?.title ?? widget.initialTitle,
   );
   late final _creator = TextEditingController(text: widget.work?.creator);
-  late final _year = TextEditingController(
-    text: widget.work?.year?.toString() ?? '',
+  late final _year = DateController(
+    DateSpec.workDate,
+    date:
+        PartialDate.ofWork(
+          widget.work?.year,
+          widget.work?.monthDay ?? '',
+        )?.stored ??
+        '',
+    circa: widget.work?.yearCirca ?? false,
   );
+
+  /// The month and day a catalogue's match last put in the box: saved as they came, they are not the reader's own.
+  (int, String)? _offered;
 
   /// The language by its name, as the work's page says it; [languageStored] turns it back into what is kept.
   late final _language = TextEditingController(
@@ -82,7 +95,6 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
   );
   String get _languageKept =>
       languageStored(_language.text, was: widget.work?.language ?? '');
-  late bool _circa = widget.work?.yearCirca ?? false;
   late WorkKind _kind = widget.work?.kind ?? widget.initialKind;
   late final _typed = Listenable.merge([_title, _creator, _year, _language]);
 
@@ -92,12 +104,11 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
     final title = _title.text.trim();
     if (title.isEmpty) return false;
     if (w == null) return true;
+    if (_year.changed) return true;
     return title != w.title.trim() ||
         _creator.text.trim() != w.creator.trim() ||
-        _year.text.trim() != (w.year?.toString() ?? '') ||
         _languageKept != w.language.trim() ||
-        _kind != w.kind ||
-        _circa != w.yearCirca;
+        _kind != w.kind;
   }
 
   String? _error;
@@ -198,27 +209,49 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               : 'common.field.author.label',
         ),
       );
-      fill(
-        _year,
-        '${chosen.year ?? ''}',
-        context.tr('common.field.year.label'),
-      );
+      final before = _year.date;
+      final found = chosen.year;
+      if (found != null && found != 0) {
+        // in the same year the box's month and day stay, and ones the reader cleared are not filled again
+        final held = _year.value;
+        final kept = held != null && held.signedYear == found
+            ? held.monthDay
+            : '';
+        final w = widget.work;
+        final cleared = w != null && w.monthDayMine && w.year == found;
+        final md = kept.isNotEmpty || cleared ? kept : chosen.monthDay;
+        if (md != kept) _offered = (found, md);
+        _year.put(PartialDate.ofWork(found, md, circa: _year.circa)!);
+      }
+      if (_year.date != before) {
+        filled.add(context.tr('common.field.year.label'));
+      }
     });
     sayOutcome(ScaffoldMessenger.of(context), fetchedWords(filled));
+  }
+
+  /// Whether the month and day being saved are now the reader's own: typed, changed or taken out by hand. Null keeps
+  /// what is known.
+  bool? _readers(int? year, String monthDay) {
+    final was = widget.work?.monthDay ?? '';
+    if (year == widget.work?.year && monthDay == was) return null;
+    final offered = _offered;
+    if (monthDay.isNotEmpty) return offered != (year, monthDay);
+    final declined = offered != null && offered.$1 == year;
+    return was.isNotEmpty || declined ? true : null;
   }
 
   static String _seriesNumber(double n) =>
       n == n.truncateToDouble() ? '${n.toInt()}' : '$n';
 
   Future<void> _save() async {
-    final yearText = _year.text.trim();
-    final year = yearText.isEmpty ? null : int.tryParse(yearText);
-    if (yearText.isNotEmpty && year == null) {
-      setState(
-        () => _error = context.tr('app.work_form.the_year_must_be_a_number'),
-      );
+    if (!_year.check()) {
+      setState(() => _error = _year.fault);
       return;
     }
+    final read = !_year.changed ? null : PartialDate.read(_year.date);
+    final year = !_year.changed ? widget.work?.year : read?.signedYear;
+    final monthDay = !_year.changed ? null : read?.monthDay ?? '';
     setState(() {
       _saving = true;
       _error = null;
@@ -228,8 +261,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
       kind: _kind,
       creator: _creator.text,
       year: year,
-      yearCirca: year != null && _circa,
+      yearCirca: year != null && _year.isCirca,
       language: _languageKept,
+      monthDay: monthDay,
+      monthDayMine: monthDay == null ? null : _readers(year, monthDay),
     );
     try {
       final saved = widget.work == null
@@ -309,16 +344,14 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            TextField(
+            AppTextField(
               controller: _title,
               textCapitalization: TextCapitalization.words,
               minLines: 1,
               maxLines: null,
               keyboardType: TextInputType.text,
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.title.label'),
-              ),
+              label: context.tr('common.field.title.label'),
             ),
             if (widget.lookup?.available == true) ...[
               const SizedBox(height: 8),
@@ -350,23 +383,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              textCapitalization: TextCapitalization.none,
+            DateBox(
               controller: _year,
-              keyboardType: TextInputType.numberWithOptions(signed: true),
-              decoration: InputDecoration(
-                labelText: context.tr('common.field.year.label'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilterChip(
-                key: const ValueKey('form-year-circa'),
-                label: Text(context.tr('app.detail.circa')),
-                selected: _circa,
-                onSelected: (v) => setState(() => _circa = v),
-              ),
+              label: context.tr('common.field.year.label'),
+              action: TextInputAction.next,
             ),
             const SizedBox(height: 12),
             ComboField(

@@ -187,6 +187,7 @@ class AbsBook {
     this.isbn = '',
     this.language = '',
     this.year = '',
+    this.publishedDate = '',
     this.duration = 0,
     this.numChapters = 0,
     this.size = 0,
@@ -199,6 +200,9 @@ class AbsBook {
   /// Place in its series ("1", "2.5"), when the server's answer carries one (a series filter does).
   final String seriesSequence;
   final String asin, isbn, language, year;
+
+  /// Audiobookshelf's free-text publishedDate, as written.
+  final String publishedDate;
   final double duration;
   final int numChapters, size, addedAt, updatedAt;
 
@@ -221,6 +225,7 @@ class AbsBook {
       isbn: _s(meta['isbn']),
       language: _s(meta['language']),
       year: _s(meta['publishedYear']),
+      publishedDate: _s(meta['publishedDate']),
       duration: _dbl(media['duration']),
       numChapters: _int(media['numChapters']),
       size: _int(m['size']),

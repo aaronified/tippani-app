@@ -7,6 +7,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_chip.dart';
 
 /// A provider's own mark, bundled with the app and drawn in the surrounding ink (never its brand colour, never
 /// fetched: an address the reader pasted must not make the app phone the site to draw it). [slug] is the mark's
@@ -67,7 +68,7 @@ class LinkChips extends StatelessWidget {
     );
   }
 
-  Widget _chip(PageLink l) => ActionChip(
+  Widget _chip(PageLink l) => AppChip.action(
     avatar: LinkMark(l.mark),
     label: BreakableText(l.label),
     tooltip: l.url,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/date_field.dart';
 import '../theme/danger.dart';
 
 import '../anthologies/anthologies.dart';
@@ -20,6 +21,9 @@ import 'share_screen.dart' show openShare;
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/chip_wrap.dart';
+import '../widgets/app_field.dart';
+import '../widgets/app_chip.dart';
+import '../widgets/dialogs.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -377,25 +381,13 @@ class QuoteBulkActions {
 
   Future<void> _delete(BuildContext context) async {
     final n = quotes.length;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.bulk_bar.delete_n_quotes', {'n': n})),
-        content: Text(
-          context.tr('app.bulk_bar.they_are_removed_from_this_phone'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.bulk_bar.keep_them')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.delete_n_quotes', {'n': n}),
+      body: context.tr('app.bulk_bar.they_are_removed_from_this_phone'),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.bulk_bar.keep_them'),
+      danger: true,
     );
     if (sure != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -500,13 +492,27 @@ class WorkBulkActions {
     if (pick == null || !context.mounted) return;
     if (pick is _SeriesField) return _seriesField(context, pick);
     final field = pick as WorkField;
+    if (field == WorkField.year) {
+      final year = await askBulkYear(context);
+      if (year == null || !context.mounted) return;
+      final r = await _ops.setWorkField(
+        works,
+        field,
+        year.date,
+        circa: year.circa,
+      );
+      if (!context.mounted) return;
+      _say(context, _done(context, r, '{n} changed.'));
+      done();
+      return;
+    }
     final value = await askBulkText(
       context,
       title: context.tr('app.bulk_bar.set_one_field_2'),
       label: context.tr(field.label),
       offer: const [],
       action: context.tr('app.bulk_bar.set'),
-      allowEmpty: field != WorkField.year,
+      allowEmpty: true,
     );
     if (value == null || !context.mounted) return;
     final r = await _ops.setWorkField(works, field, value);
@@ -643,24 +649,13 @@ class WorkBulkActions {
       for (final w in works)
         if (w.id != target.id) w,
     ];
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          context.tr('app.bulk_bar.merge_into_title', {'title': target.title}),
-        ),
-        content: Text(context.tr('app.bulk_bar.the_quotes_of_the_others_move')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('common.action.cancel.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('staging.move.merge.button.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.merge_into_title', {
+        'title': target.title,
+      }),
+      body: context.tr('app.bulk_bar.the_quotes_of_the_others_move'),
+      yes: context.tr('staging.move.merge.button.label'),
     );
     if (sure != true || !context.mounted) return;
     final r = await _ops.mergeWorks(target, others);
@@ -678,27 +673,15 @@ class WorkBulkActions {
       quotes += each[w.id] ?? 0;
     }
     if (!context.mounted) return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('app.bulk_bar.delete_n_works', {'n': n})),
-        content: Text(
-          context.tr('app.bulk_bar.their_q_quotes_are_deleted_with', {
-            'q': quotes,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('app.bulk_bar.keep_them')),
-          ),
-          FilledButton(
-            style: dangerFilledStyle(context),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.tr('common.action.delete.label')),
-          ),
-        ],
-      ),
+    final sure = await confirmDialog(
+      context,
+      title: context.tr('app.bulk_bar.delete_n_works', {'n': n}),
+      body: context.tr('app.bulk_bar.their_q_quotes_are_deleted_with', {
+        'q': quotes,
+      }),
+      yes: context.tr('common.action.delete.label'),
+      no: context.tr('app.bulk_bar.keep_them'),
+      danger: true,
     );
     if (sure != true || !context.mounted) return;
     for (final w in works) {
@@ -706,6 +689,49 @@ class WorkBulkActions {
     }
     done();
   }
+}
+
+/// Asks for the year to give many works: the same box, with the same CE/BCE and Circa, as one work's year. Returns
+/// it as stored ("-0375") with its "about", or null if the reader cancels.
+Future<({String date, bool circa})?> askBulkYear(BuildContext context) async {
+  final year = DateController(DateSpec.workYear);
+  void set(BuildContext dialog) {
+    if (year.value == null) {
+      year.check();
+      return;
+    }
+    Navigator.of(dialog).pop((date: year.date, circa: year.isCirca));
+  }
+
+  return showDialog<({String date, bool circa})>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.tr('app.bulk_bar.set_one_field_2')),
+      content: SingleChildScrollView(
+        child: DateBox(
+          controller: year,
+          label: context.tr(WorkField.year.label),
+          autofocus: true,
+          onSubmitted: () => set(context),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('common.action.cancel.label')),
+        ),
+        ListenableBuilder(
+          listenable: year,
+          builder: (context, _) => FilledButton(
+            onPressed: year.text.text.trim().isEmpty
+                ? null
+                : () => set(context),
+            child: Text(context.tr('app.bulk_bar.set')),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Asks for one line of text, with [offer] as chips to fill it in. Returns null if the reader cancels.
@@ -728,11 +754,11 @@ Future<String?> askBulkText(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
+              AppTextField(
                 textCapitalization: TextCapitalization.words,
                 controller: c,
                 autofocus: true,
-                decoration: InputDecoration(labelText: context.tr(label)),
+                label: context.tr(label),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (v) {
                   if (allowEmpty || v.trim().isNotEmpty) {
@@ -746,9 +772,9 @@ Future<String?> askBulkText(
                   compact: true,
                   children: [
                     for (final o in offer.take(24))
-                      ActionChip(
+                      AppChip.action(
                         label: Text(o),
-                        visualDensity: VisualDensity.compact,
+                        compact: true,
                         onPressed: () => setState(() => c.text = o),
                       ),
                   ],

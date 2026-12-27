@@ -1,6 +1,7 @@
 /// IGDB and Wikidata's games, asked as internal/metadata/igdb.go and wikidata_games.go ask them.
 library;
 
+import '../text/partial_date.dart';
 import 'films.dart';
 import 'lookup_http.dart';
 import 'text.dart';
@@ -28,6 +29,26 @@ int _igdbYear(Object? ts) {
   return s <= 0
       ? 0
       : DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true).year;
+}
+
+/// The month and day of an IGDB game's first release, to the precision that release date's own format states. The
+/// timestamp alone says nothing: a game of which only the year is known has a whole one too.
+String _igdbMonthDay(Map<Object?, Object?> g) {
+  final first = _num(g['first_release_date']);
+  var md = '';
+  for (final rd in _maps(g['release_dates'])) {
+    if (first <= 0 || _num(rd['date']) != first) continue;
+    final at = DateTime.fromMillisecondsSinceEpoch(first * 1000, isUtc: true);
+    final full = PartialDate(at.year, month: at.month, day: at.day).monthDay;
+    md = PartialDate.fuller(md, switch (_str(
+      _map(rd['date_format'])['format'],
+    )) {
+      'YYYYMMMMDD' => full,
+      'YYYYMMMM' => full.substring(0, 2),
+      _ => '',
+    });
+  }
+  return md;
 }
 
 /// A quoted Apicalypse string.
@@ -164,6 +185,7 @@ class Igdb {
     if (n <= 0) throw const LookupError(LookupFailure.unreadable);
     final games = await _query(
       'fields name,slug,summary,first_release_date,cover.image_id,genres.name,'
+      'release_dates.date,release_dates.date_format.format,'
       'collection.name,franchises.name,involved_companies.developer,involved_companies.publisher,'
       'involved_companies.company.name,involved_companies.company.logo.image_id; where id = $n; limit 1;',
     );
@@ -196,6 +218,7 @@ class Igdb {
       title: _str(g['name']),
       overview: _str(g['summary']).trim(),
       year: _igdbYear(g['first_release_date']),
+      monthDay: _igdbMonthDay(g),
       poster: igdbCoverUrl(cover),
       thumb: _igdbThumb(cover),
       genres: [
@@ -269,6 +292,29 @@ class WikidataGames {
       if (_str(_map(v)['id']).isNotEmpty) _str(_map(v)['id']),
   ];
 
+  /// The month and day of the earliest P577 date in [year], to the precision Wikidata states: 11 is a day, 10 a
+  /// month, anything coarser neither.
+  static String _monthDay(Map<Object?, Object?> claims, int year) {
+    var best = '';
+    var bestAt = '99-99';
+    for (final v in _values(claims, 'P577')) {
+      final precision = _num(_map(v)['precision']);
+      if (precision < 10) continue;
+      var t = _str(_map(v)['time']);
+      if (t.startsWith('+')) t = t.substring(1);
+      var md = PartialDate.monthDayIn(t, year);
+      if (precision == 10 && md.length > 2) md = md.substring(0, 2);
+      if (md.isEmpty) continue;
+      // a month alone sorts after the days in it, so a day in the same month wins
+      final at = md.length == 2 ? '$md-99' : md;
+      if (at.compareTo(bestAt) < 0) {
+        best = md;
+        bestAt = at;
+      }
+    }
+    return best;
+  }
+
   /// The earliest publication date's year.
   static int _year(Map<Object?, Object?> claims) {
     var best = 0;
@@ -328,6 +374,7 @@ class WikidataGames {
           mediaType: 'game',
           title: label,
           year: y,
+          monthDay: _monthDay(c, y),
           overview: about.trim(),
           poster: _image(c),
         ),
@@ -378,6 +425,7 @@ class WikidataGames {
       director: own.isNotEmpty ? own : first(developers),
       publisher: first(publishers),
       year: _year(c),
+      monthDay: _monthDay(c, _year(c)),
       genres: genres.length > 5 ? genres.sublist(0, 5) : genres,
       series: first(_refs(c, 'P179')),
       poster: poster,

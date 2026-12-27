@@ -151,8 +151,13 @@ class PushSync {
       if (outcome.id != null) {
         await _store.setWorkServerId(w.id, outcome.id!);
         await created?.call(w, outcome.id!);
-        // What went up is what both sides now agree on.
-        await _store.markWorkSynced(w.id, fingerprint(workFields(w)));
+        // What went up is what both sides now agree on. A server that answers without the month and day (an older one,
+        // or one that already held this work with another) has not agreed on them: the next sync compares them.
+        final key = monthDayKey(realmOfKind(w.kind));
+        await _store.markWorkSynced(
+          w.id,
+          fingerprint(workFields(w, monthDay: outcome.row?[key] == w.monthDay)),
+        );
         byId[w.id] = w.withServerId(outcome.id!);
         // the server's list now holds it too: the row it answered with, over what was sent
         theirs?[realmOfKind(w.kind)]!.add({
@@ -325,6 +330,7 @@ class PushSync {
           'media_type': w.kind == WorkKind.film ? 'movie' : w.kind.name,
           if (w.year != null) 'release_year': w.year,
           if (w.year != null) 'release_circa': w.yearCirca,
+          ..._date(w, 'release_md'),
         }
       : {
           'title': w.title,
@@ -332,7 +338,17 @@ class PushSync {
           'language': w.language,
           if (w.year != null) 'published_year': w.year,
           if (w.year != null) 'published_circa': w.yearCirca,
+          ..._date(w, 'published_md'),
         };
+
+  /// A new work's month and day; and that the reader took them out, where they did before it ever went up.
+  static Map<String, Object?> _date(Work w, String key) => {
+    if (w.year != null && w.monthDay.isNotEmpty) key: w.monthDay,
+    if (w.year != null && w.monthDay.isEmpty && w.monthDayMine) ...{
+      key: '',
+      'sources': {key: 'manual'},
+    },
+  };
 
   /// [_workBody] and what else the phone holds of a work going up for the first time: a lookup made with no server
   /// leaves a description, genres and the rest that the server has no other way to get (ADR-0156). Never a supplier's

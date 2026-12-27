@@ -9,6 +9,7 @@ import '../theme/danger.dart';
 import '../theme/tabler.dart';
 import 'limit_dot.dart';
 import '../text/text_direction.dart';
+import '../widgets/app_field.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -47,7 +48,7 @@ class NotSaid extends StatelessWidget {
 
 /// Whether [words] need more than the one line a labelled row of width [rowWidth] has beside its label: such a value
 /// goes under the label, across the card.
-bool _wrapsBesideLabel(
+bool wrapsBesideLabel(
   BuildContext context,
   String words,
   TextStyle? style,
@@ -79,10 +80,18 @@ class EditKeys extends StatelessWidget {
     required this.armed,
     required this.onSave,
     required this.onDiscard,
+    this.saveTip,
+    this.discardTip,
+    this.tickKey = const ValueKey('edit-tick'),
+    this.crossKey = const ValueKey('edit-cross'),
   });
 
   /// What is being edited, for the buttons' names ("Save translation").
   final String label;
+
+  /// The buttons' names where "Save" and "Discard" with [label] would not be said.
+  final String? saveTip, discardTip;
+  final Key tickKey, crossKey;
   final bool armed;
   final VoidCallback onSave;
   final VoidCallback onDiscard;
@@ -100,8 +109,8 @@ class EditKeys extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton.outlined(
-            key: const ValueKey('edit-tick'),
-            tooltip: context.tr('app.detail.save_x', {'x': label}),
+            key: tickKey,
+            tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -114,8 +123,9 @@ class EditKeys extends StatelessWidget {
             onPressed: onSave,
           ),
           IconButton(
-            key: const ValueKey('edit-cross'),
-            tooltip: context.tr('app.detail.discard_x', {'x': label}),
+            key: crossKey,
+            tooltip:
+                discardTip ?? context.tr('app.detail.discard_x', {'x': label}),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -136,7 +146,7 @@ class EditKeys extends StatelessWidget {
 
 /// A pencil's room with no pencil in it: a value the server keeps, with no server to write to, offers nothing to press
 /// (ADR-0132), and keeps its place in the column of values above and below it.
-const Widget _noKey = SizedBox(width: _keyHeight, height: _keyHeight);
+const Widget noKey = SizedBox(width: _keyHeight, height: _keyHeight);
 
 /// The one line at the top of a card with rows that cannot be changed from here, saying why.
 class ServerKeptNote extends StatelessWidget {
@@ -383,7 +393,7 @@ class _InlineTextState extends State<InlineText> {
     return LayoutBuilder(
       builder: (context, box) => _layout(
         context,
-        _wrapsBesideLabel(
+        wrapsBesideLabel(
           context,
           widget.quoted
               ? inQuoteMarks(widget.value, _direction(widget.value))
@@ -430,9 +440,11 @@ class _InlineTextState extends State<InlineText> {
                 child: TypedDirection(
                   controller: _c,
                   language: widget.language,
-                  builder: (context, typed) => TextField(
+                  builder: (context, typed) => AppTextField(
                     controller: _c,
                     focusNode: _focus,
+                    look: AppFieldLook.bare,
+                    hint: widget.hint,
                     // the words turn as they are typed: the first Arabic letter sets an empty field right to left
                     textDirection: typed,
                     // where the value stood: at the row's end beside its label, at the start under it
@@ -451,13 +463,6 @@ class _InlineTextState extends State<InlineText> {
                         ? TextInputAction.newline
                         : TextInputAction.done,
                     onSubmitted: widget.multiline ? null : (_) => _save(),
-                    decoration: InputDecoration.collapsed(hintText: widget.hint)
-                        .copyWith(
-                          // the theme's outlined boxes are for forms: in place the words keep only the line under them
-                          filled: false,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
                   ),
                 ),
               ),
@@ -542,7 +547,7 @@ class _InlineTextState extends State<InlineText> {
             ),
           )
         : widget.locked
-        ? _noKey
+        ? noKey
         : PencilKey(label: widget.label, onPressed: _begin);
     final label = widget.showLabel
         ? LimitedLabel(
@@ -733,7 +738,7 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
     return LayoutBuilder(
       builder: (context, box) => _row(
         context,
-        _wrapsBesideLabel(
+        wrapsBesideLabel(
           context,
           words(widget.saved),
           Theme.of(context).textTheme.bodyLarge,
@@ -761,7 +766,7 @@ class _InlineDraftState<T> extends State<InlineDraft<T>> {
             onDiscard: _discard,
           )
         : widget.locked
-        ? _noKey
+        ? noKey
         : PencilKey(label: widget.label, onPressed: _begin);
     final value = KeyedSubtree(
       key: _anchor,

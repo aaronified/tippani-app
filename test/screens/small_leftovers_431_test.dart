@@ -180,7 +180,7 @@ void main() {
         scale: scale,
       );
       expect(t.takeException(), isNull);
-      for (final date in ['2016-01-03', '2016-01-28']) {
+      for (final date in ['3 January 2016', '28 January 2016']) {
         expect(t.getRect(find.text(date)).right, lessThanOrEqualTo(360));
       }
       expect(t.getRect(find.text('Abandoned').last).right, lessThan(360));

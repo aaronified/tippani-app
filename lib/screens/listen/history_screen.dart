@@ -11,6 +11,8 @@ import 'play_item.dart';
 import 'abs_browse_screen.dart' show AbsProblem;
 import 'abs_cover.dart';
 import 'listen_format.dart';
+import '../library_widgets.dart';
+import '../../theme/tabler.dart';
 
 /// The play history kept on the Audiobookshelf server: every listening session, newest first, with the book, the
 /// day, how long was listened and where in the book it went from and to. It is the server's, so it holds what was
@@ -95,7 +97,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             : _loading && _sessions.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : _sessions.isEmpty
-            ? Center(child: Text(context.tr('app.listen.history_empty')))
+            ? EmptyState(
+                icon: Ti.history,
+                title: context.tr('app.listen.history_empty'),
+              )
             : ListView(
                 padding: PageHead.under(
                   context,
