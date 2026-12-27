@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
 ### Added
 
 - A work can hold its month and day: the Year of a book, film, show or game takes a whole date, such as a first publication day, and says it in words on the work's page. Day and Month start on "—". Lookups and checks fill them where the source gives them, never over what you typed or cleared. They sync with a server that has them; with an older one they stay on the phone.
