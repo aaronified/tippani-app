@@ -144,6 +144,17 @@ bool serverHasIncrementalSync(Capabilities? server) =>
     server.has('incremental-sync') &&
     server.incrementalSync == incrementalSyncProtocol;
 
+/// The first server release with the date sweep (the job `dates`, Tippani ADR-0993).
+const dateSweepRelease = '3.25.0';
+
+/// Whether [server] has the date sweep. It names no feature and raised no API revision, so the release is what tells;
+/// a build that names no release (`dev`) is taken not to have it, so that no button is drawn that would be refused.
+bool serverHasDateSweep(Capabilities? server) {
+  final release = RegExp(r'^v?\d+\.\d+\.\d+')
+      .stringMatch(server?.version ?? '');
+  return release != null && compareVersions(release, dateSweepRelease) >= 0;
+}
+
 /// Whether [server] can send a cover small (`GET /covers/{file}?w=N`, Tippani ADR-0951). An older server ignores `w`
 /// and sends the original, so a small download is only counted on when this says so.
 bool serverHasCoverThumbnails(Capabilities? server) =>

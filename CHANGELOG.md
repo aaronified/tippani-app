@@ -7,6 +7,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Find dates for works that only have a year: Details and duplicates has a Missing dates card at the head of its list. With a paired server on 3.25 or newer, a press asks what each work is linked to for its month and day, shows how far it is, and lists what was filled, where the years disagree, what could not be fetched, what had no date and what is linked to nothing. The new days reach the phone when it ends.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added

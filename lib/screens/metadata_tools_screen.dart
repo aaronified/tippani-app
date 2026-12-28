@@ -5,7 +5,10 @@ import '../widgets/floating_button.dart';
 
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
+import '../library/models.dart' show Work;
+import '../metadata/date_sweep.dart';
 import '../metadata/metadata_service.dart';
+import 'date_sweep_card.dart';
 import '../people/picture.dart';
 import '../l10n/l10n.dart';
 import '../widgets/outcome.dart';
@@ -106,6 +109,9 @@ class MetadataToolsScreen extends StatefulWidget {
     required this.service,
     this.admin = false,
     this.onChanged,
+    this.sweep,
+    this.onSwept,
+    this.onOpenWork,
   });
 
   final MetadataService service;
@@ -115,6 +121,15 @@ class MetadataToolsScreen extends StatefulWidget {
 
   /// Called after the server's copy of a work changed, so the phone can pull it.
   final VoidCallback? onChanged;
+
+  /// The server's date sweep; its card is drawn only where [DateSweepService.available].
+  final DateSweepService? sweep;
+
+  /// Brings the phone's copy up to date at once after a sweep, rather than at the next change.
+  final Future<void> Function()? onSwept;
+
+  /// Opens the phone's copy of a work a sweep's line names.
+  final void Function(BuildContext context, Work work)? onOpenWork;
 
   @override
   State<MetadataToolsScreen> createState() => _MetadataToolsScreenState();
@@ -130,15 +145,24 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
   String _query = '';
   final _picked = <String>{};
   bool _checking = false;
+  DateSweepRun? _sweep;
 
   @override
   void initState() {
     super.initState();
     _read();
+    final sweep = widget.sweep;
+    if (sweep != null && sweep.available) {
+      _sweep = DateSweepRun(
+        sweep,
+        onDone: widget.onSwept ?? () async => widget.onChanged?.call(),
+      )..load();
+    }
   }
 
   @override
   void dispose() {
+    _sweep?.dispose();
     _tabs.dispose();
     super.dispose();
   }
@@ -364,6 +388,11 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     final shown = _shown();
     final gaps = {for (final w in all) ...w.gaps}.toList()..sort();
     final scheme = Theme.of(context).colorScheme;
+    final sweep = _sweep;
+    // at the head of the list and scrolling with it: a work can lack its day and nothing this list counts
+    final dates = sweep == null
+        ? null
+        : DateSweepCard(run: sweep, onOpenWork: widget.onOpenWork);
     return Column(
       children: [
         if (gaps.isNotEmpty)
@@ -399,6 +428,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
             child: shown.isEmpty
                 ? ListView(
                     children: [
+                      ?dates,
                       EmptyState(
                         icon: all.every((w) => w.gaps.isEmpty)
                             ? Ti.circleCheck
@@ -414,6 +444,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
+                      ?dates,
                       for (final w in shown)
                         RowCard(
                           color: _picked.contains(_key(w))

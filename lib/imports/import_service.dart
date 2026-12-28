@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../api/job_result.dart';
 import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
@@ -563,12 +564,7 @@ class PairedImportService implements ImportService {
       if (_done(state)) {
         Map<String, Object?> result = const {};
         try {
-          final r = await serverCall(
-            _controller,
-            (c) => c.getJson('/jobs/$id/result'),
-          );
-          final inner = r is Map ? r['result'] : null;
-          if (inner is Map) result = Map<String, Object?>.from(inner);
+          result = await jobResult(_controller, id);
         } on ServerException {
           // the job's own words below are enough
         }
