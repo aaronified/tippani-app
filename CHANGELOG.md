@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-28
+
 ### Added
 
 - Search in Settings: type a setting's name or what is wrong, in English or Bengali, whichever language the app is in. "Dark mode", "রং" or "wifi" each lead to the setting, and a press opens its page with the row lit. An empty search offers common problems to press, such as Not syncing and Text too small.
