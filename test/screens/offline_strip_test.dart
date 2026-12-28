@@ -7,6 +7,7 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/settings_nav.dart';
 import '../support/fake_quiz.dart';
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
@@ -133,9 +134,7 @@ void main() {
 
     // lost again: the note is back, though it was put away last time
     server.unreachable = true;
-    await tab(t, 'Settings');
-    await t.tap(find.text('Check again'));
-    await t.pumpAndSettle();
+    await onServerPage(t, 'Check again');
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsOneWidget);
   });
@@ -145,27 +144,13 @@ void main() {
     await open(t);
     await tab(t, 'Boards');
     expect(find.text(_unreachable), findsNothing);
-    await tab(t, 'Settings');
-    await t.tap(find.text('Check again'));
-    await t.pumpAndSettle();
+    await onServerPage(t, 'Check again');
     expect(find.text(_back), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  /// Settings, Servers and sync, Sync with server, Sync now; and back to Settings.
-  Future<void> syncByHand(WidgetTester t) async {
-    await tab(t, 'Settings');
-    await t.tap(find.text('Servers and sync'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Sync with server'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Sync now'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-  }
+  /// Settings, Connections, Server and sync, Sync now; and back to Settings.
+  Future<void> syncByHand(WidgetTester t) => onServerPage(t, 'Sync now');
 
   testWidgets('a server whose reads all fail is not "Connected": the card says '
       'so in the danger colour, with Try again, and the boards say it too', (

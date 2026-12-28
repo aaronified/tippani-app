@@ -16,7 +16,16 @@ class BarSearch extends StatelessWidget {
     this.controller,
     this.onSubmitted,
     this.leading,
+    this.focusNode,
+    this.trailing,
+    this.onTap,
   });
+
+  final FocusNode? focusNode;
+
+  /// At the pill's end: a way to clear it.
+  final Widget? trailing;
+  final VoidCallback? onTap;
 
   /// The pill at normal text, and the room under it.
   static const double _pill = 56, _under = 4;
@@ -81,6 +90,9 @@ class BarSearch extends StatelessWidget {
         child: SearchBar(
           hintText: hintText,
           controller: controller,
+          focusNode: focusNode,
+          onTap: onTap,
+          trailing: trailing == null ? null : [trailing!],
           leading: leading ?? const Icon(Ti.search),
           constraints: height > _pill
               ? BoxConstraints(minWidth: 360, maxWidth: 800, minHeight: height)

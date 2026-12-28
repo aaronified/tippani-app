@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../library/models.dart';
 import '../theme/app_theme.dart';
 import 'prefs_widgets.dart';
+import 'settings/settings_rows.dart';
 import 'quote_form_screen.dart'
     show builtInColourName, quoteColour, quoteColourName;
 import '../theme/tabler.dart';
@@ -47,34 +48,41 @@ String _measureWords(BuildContext context, int v) => context.tr(switch (v) {
   _ => 'app.prefs.the_full_width',
 });
 
-/// Text size, how quotes are set, and how credits are split into names.
-class ReadingScreen extends StatelessWidget {
-  const ReadingScreen({super.key});
+/// The text group of Look & language: the two sizes, a quote set as they leave it, how a quote's lines fall, and the
+/// way to the typefaces by language.
+class TextSettings extends StatelessWidget {
+  const TextSettings({super.key});
 
   @override
   Widget build(BuildContext context) {
     final p = PrefsScope.of(context);
     final theme = Theme.of(context);
     final faces = p.fontsByLanguage;
-    return PrefPage(
-      title: context.tr('app.prefs.text_and_quotes'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PrefGroup(
-          title: context.tr('app.prefs.size'),
+          title: context.tr('app.hub.text'),
           children: [
-            StepTile(
-              title: context.tr('settings.appearance.text-size.label'),
-              icon: Ti.typography,
-              steps: _sizes,
-              value: p.sizeUi,
-              onChanged: (v) => savePrefs(context, {'sizeUi': v}),
+            Marked(
+              'text_size',
+              child: StepTile(
+                title: context.tr('settings.appearance.text-size.label'),
+                icon: Ti.typography,
+                steps: _sizes,
+                value: p.sizeUi,
+                onChanged: (v) => savePrefs(context, {'sizeUi': v}),
+              ),
             ),
-            StepTile(
-              title: context.tr('app.prefs.quote_size'),
-              icon: Ti.textSize,
-              steps: _sizes,
-              value: p.sizeDisplay,
-              onChanged: (v) => savePrefs(context, {'sizeDisplay': v}),
+            Marked(
+              'quote_size',
+              child: StepTile(
+                title: context.tr('app.prefs.quote_size'),
+                icon: Ti.textSize,
+                steps: _sizes,
+                value: p.sizeDisplay,
+                onChanged: (v) => savePrefs(context, {'sizeDisplay': v}),
+              ),
             ),
           ],
         ),
@@ -98,27 +106,135 @@ class ReadingScreen extends StatelessWidget {
           ),
         ),
         PrefGroup(
-          title: context.tr('app.prefs.setting_a_quote'),
           children: [
             // sliders in words, as the sizes are sliders: nothing opens over the sample while one is chosen
-            StepTile(
-              title: context.tr('app.prefs.line_height'),
-              icon: Ti.lineHeight,
-              steps: _leadings,
-              value: _nearest(_leadings, p.quoteLeading),
-              words: (v) => _leadingWords(context, v),
-              onChanged: (v) => savePrefs(context, {'quoteLeading': v}),
+            Marked(
+              'line_height',
+              child: StepTile(
+                title: context.tr('app.prefs.line_height'),
+                icon: Ti.lineHeight,
+                steps: _leadings,
+                value: _nearest(_leadings, p.quoteLeading),
+                words: (v) => _leadingWords(context, v),
+                onChanged: (v) => savePrefs(context, {'quoteLeading': v}),
+              ),
             ),
-            StepTile(
-              title: context.tr('app.prefs.line_length'),
-              icon: Ti.viewportWide,
-              steps: _measures,
-              value: _nearest(_measures, p.quoteMeasure),
-              words: (v) => _measureWords(context, v),
-              onChanged: (v) => savePrefs(context, {'quoteMeasure': v}),
+            Marked(
+              'line_length',
+              child: StepTile(
+                title: context.tr('app.prefs.line_length'),
+                icon: Ti.viewportWide,
+                steps: _measures,
+                value: _nearest(_measures, p.quoteMeasure),
+                words: (v) => _measureWords(context, v),
+                onChanged: (v) => savePrefs(context, {'quoteMeasure': v}),
+              ),
+            ),
+            Marked(
+              'typeface',
+              child: ListTile(
+                leading: const Icon(Ti.language),
+                title: Text(context.tr('app.prefs.typeface_by_language')),
+                subtitle: faces.isEmpty
+                    ? null
+                    : Text(faces.keys.map(_capital).join(', ')),
+                trailing: const Icon(Ti.chevronRight),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TypefacesScreen(),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+String _capital(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String _faceName(BuildContext context, String token) => switch (token) {
+  'newsreader' => context.tr('vocab.face.newsreader.name'),
+  'noto-serif-bengali' => context.tr('vocab.face.noto-serif-bengali.name'),
+  'noto-serif-devanagari' => context.tr(
+    'vocab.face.noto-serif-devanagari.name',
+  ),
+  'source-serif-4' => context.tr('vocab.face.source-serif-4.name'),
+  _ => token,
+};
+
+/// The typeface the reader chose for quotes in a language.
+class TypefacesScreen extends StatelessWidget {
+  const TypefacesScreen({super.key});
+
+  static String _blob(Map<String, String> m) => m.isEmpty ? '' : jsonEncode(m);
+
+  @override
+  Widget build(BuildContext context) {
+    final faces = PrefsScope.of(context).fontsByLanguage;
+    return PrefPage(
+      title: context.tr('app.prefs.typeface_by_language'),
+      children: [
+        PrefGroup(
+          footer: context.tr('app.prefs.quotes_in_a_language_you_list'),
+          children: [
+            for (final e in faces.entries)
+              ListTile(
+                title: Text(_capital(e.key)),
+                subtitle: Text(_faceName(context, e.value)),
+                trailing: IconButton(
+                  tooltip: context.tr('common.action.remove.label'),
+                  icon: const Icon(Ti.x),
+                  onPressed: () {
+                    final next = {...faces}..remove(e.key);
+                    savePrefs(context, {'fontsByLanguage': _blob(next)});
+                  },
+                ),
+                onTap: () => _addFace(context, faces, e.key),
+              ),
+            ListTile(
+              leading: const Icon(Ti.plus),
+              title: Text(context.tr('settings.languages.add.label')),
+              onTap: () => _addFace(context, faces, null),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _addFace(
+    BuildContext context,
+    Map<String, String> faces,
+    String? language,
+  ) async {
+    final picked = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _FaceDialog(
+        language: language,
+        face: language == null ? 'source-serif-4' : faces[language]!,
+      ),
+    );
+    if (picked == null || picked.$1.isEmpty || !context.mounted) return;
+    await savePrefs(context, {
+      'fontsByLanguage': _blob({...faces, picked.$1: picked.$2}),
+    });
+  }
+}
+
+/// Which marks split one credit line into several names.
+class CreditNamesScreen extends StatelessWidget {
+  const CreditNamesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PrefsScope.of(context);
+    return PrefPage(
+      title: context.tr('app.hub.splitting'),
+      children: [
         PrefGroup(
           title: context.tr('app.prefs.names_in_a_credit'),
           footer: context.tr('app.prefs.a_credit_such_as_pratchett_gaiman'),
@@ -159,69 +275,8 @@ class ReadingScreen extends StatelessWidget {
             ),
           ],
         ),
-        PrefGroup(
-          title: context.tr('app.prefs.typeface_by_language'),
-          footer: context.tr('app.prefs.quotes_in_a_language_you_list'),
-          children: [
-            for (final e in faces.entries)
-              ListTile(
-                title: Text(_title(e.key)),
-                subtitle: Text(_faceName(context, e.value)),
-                trailing: IconButton(
-                  tooltip: context.tr('common.action.remove.label'),
-                  icon: const Icon(Ti.x),
-                  onPressed: () {
-                    final next = {...faces}..remove(e.key);
-                    savePrefs(context, {'fontsByLanguage': _blob(next)});
-                  },
-                ),
-                onTap: () => _addFace(context, faces, e.key),
-              ),
-            ListTile(
-              leading: const Icon(Ti.plus),
-              title: Text(context.tr('settings.languages.add.label')),
-              onTap: () => _addFace(context, faces, null),
-            ),
-          ],
-        ),
       ],
     );
-  }
-
-  static String _title(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-  static String _blob(Map<String, String> m) => m.isEmpty ? '' : jsonEncode(m);
-
-  static String _faceName(BuildContext context, String token) =>
-      switch (token) {
-        'newsreader' => context.tr('vocab.face.newsreader.name'),
-        'noto-serif-bengali' => context.tr(
-          'vocab.face.noto-serif-bengali.name',
-        ),
-        'noto-serif-devanagari' => context.tr(
-          'vocab.face.noto-serif-devanagari.name',
-        ),
-        'source-serif-4' => context.tr('vocab.face.source-serif-4.name'),
-        _ => token,
-      };
-
-  Future<void> _addFace(
-    BuildContext context,
-    Map<String, String> faces,
-    String? language,
-  ) async {
-    final picked = await showDialog<(String, String)>(
-      context: context,
-      builder: (_) => _FaceDialog(
-        language: language,
-        face: language == null ? 'source-serif-4' : faces[language]!,
-      ),
-    );
-    if (picked == null || picked.$1.isEmpty || !context.mounted) return;
-    await savePrefs(context, {
-      'fontsByLanguage': _blob({...faces, picked.$1: picked.$2}),
-    });
   }
 }
 
@@ -445,6 +500,49 @@ class SectionsScreen extends StatelessWidget {
   }
 }
 
+/// How many cards the daily review draws.
+class CardsADay extends StatelessWidget {
+  const CardsADay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = PrefsScope.of(context);
+    final said = context.tr('app.prefs.sr_daily', {'sr_daily': p.srDaily});
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: prefInset),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr('app.prefs.cards_a_day'),
+                    style: settingTitleStyle(context),
+                  ),
+                ),
+                Text(said, style: Theme.of(context).textTheme.labelLarge),
+              ],
+            ),
+          ),
+          CardSliders(
+            child: Slider(
+              value: p.srDaily.clamp(5, 20).toDouble(),
+              min: 5,
+              max: 20,
+              divisions: 15,
+              label: said,
+              onChanged: (v) => savePrefs(context, {'srDaily': v.round()}),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How the daily review is drawn and paced. The server keeps these, so a change here reaches the web too.
 class ReviewPrefsScreen extends StatelessWidget {
   const ReviewPrefsScreen({super.key});
@@ -488,47 +586,7 @@ class ReviewPrefsScreen extends StatelessWidget {
           title: context.tr('app.prefs.each_day'),
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: prefInset),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.tr('app.prefs.cards_a_day'),
-                            style: settingTitleStyle(context),
-                          ),
-                        ),
-                        Text(
-                          context.tr('app.prefs.sr_daily', {
-                            'sr_daily': p.srDaily,
-                          }),
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                      ],
-                    ),
-                  ),
-                  CardSliders(
-                    child: Slider(
-                      value: p.srDaily.clamp(5, 20).toDouble(),
-                      min: 5,
-                      max: 20,
-                      divisions: 15,
-                      label: context.tr('app.prefs.sr_daily', {
-                        'sr_daily': p.srDaily,
-                      }),
-                      onChanged: (v) =>
-                          savePrefs(context, {'srDaily': v.round()}),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(prefInset, 4, prefInset, 16),
+              padding: const EdgeInsets.fromLTRB(prefInset, 16, prefInset, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -733,17 +791,24 @@ class ReviewPrefsScreen extends StatelessWidget {
   }
 }
 
-/// How many quotes of the source (the lines before and after) show around a quote, for everything.
-class ContextRulesScreen extends StatefulWidget {
-  const ContextRulesScreen({super.key, required this.rules});
+/// How many lines of the source (before and after) show around a quote, for everything.
+class ContextRuleSettings extends StatefulWidget {
+  const ContextRuleSettings({
+    super.key,
+    required this.rules,
+    this.more = const [],
+  });
 
   final ContextRules rules;
 
+  /// Rows that stand on the same card, under the two amounts.
+  final List<Widget> more;
+
   @override
-  State<ContextRulesScreen> createState() => _ContextRulesScreenState();
+  State<ContextRuleSettings> createState() => _ContextRuleSettingsState();
 }
 
-class _ContextRulesScreenState extends State<ContextRulesScreen> {
+class _ContextRuleSettingsState extends State<ContextRuleSettings> {
   ContextRule? _rule;
   String? _problem;
 
@@ -777,22 +842,37 @@ class _ContextRulesScreenState extends State<ContextRulesScreen> {
   @override
   Widget build(BuildContext context) {
     final rule = _rule;
-    return PrefPage(
-      title: context.tr('app.prefs.context_around_a_quote'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_problem != null) PrefNote(_problem!),
-        if (rule != null)
-          PrefGroup(
-            footer: context.tr('app.prefs.how_many_lines_of_the_book'),
-            children: [
-              _half(context, context.tr('app.prefs.before'), rule.before, (v) {
-                _set(ContextRule(before: v, after: rule.after));
-              }),
-              _half(context, context.tr('app.prefs.after'), rule.after, (v) {
-                _set(ContextRule(before: rule.before, after: v));
-              }),
+        PrefGroup(
+          title: context.tr('app.hub.around'),
+          footer: context.tr('app.prefs.how_many_lines_of_the_book'),
+          children: [
+            if (rule != null) ...[
+              Marked(
+                'lines_before',
+                child: _half(
+                  context,
+                  context.tr('app.hub.lines_before'),
+                  rule.before,
+                  (v) => _set(ContextRule(before: v, after: rule.after)),
+                ),
+              ),
+              Marked(
+                'lines_after',
+                child: _half(
+                  context,
+                  context.tr('app.hub.lines_after'),
+                  rule.after,
+                  (v) => _set(ContextRule(before: rule.before, after: v)),
+                ),
+              ),
             ],
-          ),
+            ...widget.more,
+          ],
+        ),
       ],
     );
   }
@@ -1001,10 +1081,7 @@ class _FaceDialogState extends State<_FaceDialog> {
           label: context.tr('app.prefs.typeface'),
           items: [
             for (final t in quoteFaces.keys)
-              DropdownMenuItem(
-                value: t,
-                child: Text(ReadingScreen._faceName(context, t)),
-              ),
+              DropdownMenuItem(value: t, child: Text(_faceName(context, t))),
           ],
           onChanged: (v) => setState(() => _face = v ?? _face),
         ),

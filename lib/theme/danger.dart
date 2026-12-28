@@ -56,6 +56,7 @@ ListTile dangerListTile(
   required IconData icon,
   required String title,
   String? subtitle,
+  Widget? trailing,
   required VoidCallback onTap,
 }) {
   final red = dangerColor(context);
@@ -64,6 +65,7 @@ ListTile dangerListTile(
     leading: Icon(icon, color: red),
     title: Text(title, style: TextStyle(color: red)),
     subtitle: subtitle == null ? null : Text(subtitle),
+    trailing: trailing,
     onTap: onTap,
   );
 }

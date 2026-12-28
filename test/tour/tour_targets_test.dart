@@ -10,6 +10,7 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/tour/tour_store.dart';
+import 'package:tippani/text/soft_breaks.dart';
 
 import '../support/fake_abs.dart';
 import '../support/fake_anthologies.dart';
@@ -112,9 +113,9 @@ final stops = <String, Rect Function(WidgetTester)>{
   'Home': (t) => tab(t, 'Home'),
   'Boards': (t) => tab(t, 'Boards'),
   'Anthologies': (t) => under(t, 'Anthologies'),
-  'Downloads': (t) => tab(t, 'Downloads'),
-  'Your server': (t) => under(t, 'Server'),
-  'Keeping in step': (t) => under(t, 'Servers and sync'),
+  'Listen': (t) => tab(t, 'Listen'),
+  'Your server': (t) => t.getRect(find.byType(BreakableText)),
+  'Keeping in step': (t) => under(t, 'Sync now'),
   'Settings': (t) => tab(t, 'Settings'),
 };
 
@@ -148,7 +149,7 @@ void main() {
       final r = ring(tester);
       expect(r.left, greaterThanOrEqualTo(4), reason: title);
       expect(r.right, lessThanOrEqualTo(390 - 4), reason: title);
-      if (['Home', 'Boards', 'Downloads', 'Settings'].contains(title)) {
+      if (['Home', 'Boards', 'Listen', 'Settings'].contains(title)) {
         final bar = tester.getRect(find.byType(NavigationBar)).deflate(3);
         expect(
           bar.expandToInclude(r),

@@ -97,9 +97,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byType(NavigationDestination).last);
     await t.pumpAndSettle();
-    await t.tap(find.text(bn.tr('app.settings.cat_prefs')));
+    await t.tap(find.text(bn.tr('app.hub.reading')));
     await t.pumpAndSettle();
-    expect(find.text('পড়া'), findsOneWidget);
+    expect(find.text('পড়া ও ঝালাই'), findsOneWidget);
     expect(find.text('পড়া চলছে'), findsNothing);
   });
 

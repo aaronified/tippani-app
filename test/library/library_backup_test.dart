@@ -266,7 +266,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsEntry(tester, 'Backup and restore');
+      await openSettingsEntry(tester, 'This phone');
     }
 
     Map<String, Object?> libraryWith(String text) => {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/app_controller.dart';
+import 'package:tippani/harness/harness.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/listen/listen_kit.dart';
 import 'package:tippani/listen/listen_scope.dart';
@@ -15,7 +17,11 @@ import 'package:tippani/screens/libraries_screen.dart';
 import 'package:tippani/screens/listen/work_bookmarks.dart'
     show transcribeRefusalToken;
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
+import 'package:tippani/screens/settings/clips_page.dart';
+import 'package:tippani/screens/settings/look_page.dart';
+import 'package:tippani/screens/settings/settings_doors.dart';
 import 'package:tippani/settings/preference_scope.dart';
+import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/material_surface.dart';
 import 'package:tippani/theme/tabler.dart';
 
@@ -264,9 +270,25 @@ void main() {
     testWidgets('start in colour, and the monochrome choice is sent', (
       t,
     ) async {
-      await show(t, ListenSettingsScreen(kit: kit));
+      // the home screen's widgets are part of how the app looks
+      final store = SettingsStore(
+        await SharedPreferences.getInstance(),
+        MemoryTokenVault(),
+      );
+      final controller = AppController(store);
+      await controller.load();
+      await show(
+        t,
+        LookPage(
+          doors: SettingsDoors(
+            controller: controller,
+            harness: Harness.fake(store, controller: controller, listen: kit),
+            onTakeTour: null,
+          ),
+        ),
+      );
       expect(kit.prefs.widgetMonochrome, isFalse);
-      await t.tap(find.text('Transparent monochrome widgets'));
+      await t.tap(find.text('See-through widgets'));
       await t.pumpAndSettle();
       expect(kit.prefs.widgetMonochrome, isTrue);
       final sent = backend.calls.where((c) => c.$1 == 'setSettings').last.$2!;
@@ -282,9 +304,9 @@ void main() {
         SwitchListTile row(String words) => t.widget<SwitchListTile>(
           find.widgetWithText(SwitchListTile, words),
         );
-        const rewind = 'Go back a few seconds when playing again';
+        const rewind = 'Step back a little on resume';
         expect(row(rewind).value, isTrue);
-        expect(row('Fade out before the sleep timer stops').value, isTrue);
+        expect(row('Fade out before sleep').value, isTrue);
         await t.tap(find.text(rewind));
         await t.pumpAndSettle();
         expect(row(rewind).value, isFalse);
@@ -297,7 +319,7 @@ void main() {
     testWidgets(
       'start at 90 s before, 30 s after, online speech off, and are sent',
       (t) async {
-        await show(t, ListenSettingsScreen(kit: kit));
+        await show(t, ClipsPage(kit: kit));
         expect((kit.prefs.windowBefore, kit.prefs.windowAfter), (90, 30));
         expect(kit.prefs.allowOnlineSpeech, isFalse);
         await t.tap(find.text('Allow online speech recognition'));

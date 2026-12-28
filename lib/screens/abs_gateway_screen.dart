@@ -1,3 +1,7 @@
+import '../listen/listen_kit.dart';
+import '../listen/listen_scope.dart';
+import 'listen/mirror_section.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -395,10 +399,21 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
                 ),
                 children: [
                   if (!_gateway) ..._tooOld(context) else ..._body(context),
+                  if (_mirrored(context) case final kit?)
+                    MirrorSection(kit: kit),
                 ],
               ),
       ),
     );
+  }
+
+  /// The kit whose libraries can be shown in the library from here: the server's Audiobookshelf is connected and
+  /// signed in, and this phone has a library to mirror into.
+  ListenKit? _mirrored(BuildContext context) {
+    final s = _status;
+    if (s == null || !s.connected || s.needsLogin) return null;
+    final kit = ListenScope.of(context)?.kit;
+    return kit?.mirror != null && kit!.abs.available ? kit : null;
   }
 
   List<Widget> _tooOld(BuildContext context) => [

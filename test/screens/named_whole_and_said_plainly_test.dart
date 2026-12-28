@@ -23,7 +23,7 @@ import 'package:tippani/listen/player/listen_controller.dart';
 import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/cover_search_screen.dart';
 import 'package:tippani/screens/listen/book_files_section.dart';
-import 'package:tippani/screens/listen/downloads_screen.dart';
+import 'package:tippani/screens/downloads_tab.dart';
 import 'package:tippani/screens/listen/work_formats.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/settings/settings_store.dart';
@@ -260,7 +260,7 @@ void main() {
     final prefs = ListenPrefs(scope: PreferenceScope(), player: player);
     await prefs.load();
     final kit = ListenKit(abs: abs, player: player, prefs: prefs);
-    await t.pumpWidget(_app(DownloadsScreen(kit: kit), kit: kit));
+    await t.pumpWidget(_app(DownloadsTab(kit: kit), kit: kit));
     backend.pushDownloads([
       {
         'itemId': 'li-1',
@@ -273,6 +273,12 @@ void main() {
       },
     ]);
     await t.pumpAndSettle();
+    // the list of what is downloaded is under the audiobooks to browse
+    await t.scrollUntilVisible(
+      find.text(_author),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(_whole(t, find.text(_title)), isTrue);
     expect(_whole(t, find.text(_author)), isTrue);
   });

@@ -424,7 +424,15 @@ void main() {
     testWidgets('are sliders in words, with the sample beside them', (t) async {
       await _phone(t, height: 1600);
       final prefs = FakePreferences();
-      await _show(t, PrefsScope(source: prefs, child: const ReadingScreen()));
+      await _show(
+        t,
+        PrefsScope(
+          source: prefs,
+          child: const Scaffold(
+            body: SingleChildScrollView(child: TextSettings()),
+          ),
+        ),
+      );
       final sample = t.getRect(find.byKey(const ValueKey('reading-sample')));
       expect(
         sample.top,
@@ -456,7 +464,9 @@ void main() {
         t,
         PrefsScope(
           source: FakePreferences({'quoteLeading': 150, 'quoteMeasure': 70}),
-          child: const ReadingScreen(),
+          child: const Scaffold(
+            body: SingleChildScrollView(child: TextSettings()),
+          ),
         ),
       );
       expect(find.text('Snug'), findsOneWidget);

@@ -152,7 +152,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await openSettingsEntry(t, 'KOReader and Readest');
+    await openSettingsEntry(t, 'E-readers');
   }
 
   /// A press that does real file reading: the test clock is let go for a moment so it can finish.

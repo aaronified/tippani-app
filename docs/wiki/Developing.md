@@ -31,10 +31,10 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 
 | Path | What it is |
 | --- | --- |
-| `lib/main.dart`, `lib/app.dart` | Opens the stored settings and starts the app; the theme and the four-tab shell (Home, Boards, Server, Settings). |
+| `lib/main.dart`, `lib/app.dart` | Opens the stored settings and starts the app; the theme and the four-tab shell (Home, Boards, Listen, Settings). |
 | `lib/app_controller.dart` | The state more than one screen needs: which server, whether it answered and is compatible, who the phone is paired as. |
 | `lib/api/` | The one way the app speaks to a server (`api_client.dart`), the version handshake (`capabilities.dart`), and what the server last said for the screens that only read (`offline_cache.dart`, [ADR-0022](ADR-0022-Everything-Reads-Offline-And-Changes-Wait-For-The-Server.md)), and the helper every server-backed screen loads through (`cached_read.dart`: the phone's copy first, the server behind it, [ADR-0032](ADR-0032-Every-Server-Screen-Draws-The-Phones-Copy-First.md)). |
-| `lib/settings/` | The server address and the device token (`settings_store.dart`), the address a reader types (`server_url.dart`), the settings' backup. |
+| `lib/settings/` | The server address and the device token (`settings_store.dart`), the address a reader types (`server_url.dart`), the settings' backup, and the search of Settings (`settings_search.dart`: FTS5 over the names and `assets/search/settings_synonyms.json`, [ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md)). |
 | `lib/library/` | The phone's own library: models, the SQLite store, the cover cache, bulk operations, Markdown export, the backup contributor. See [The local library](#the-local-library). |
 | `lib/sync/` | Push, pull, boards, the fingerprint of what both sides agreed, and the automatic runs. See [Sending the library to the server](#sending-the-library-to-the-server). |
 | `lib/anthologies/` | Anthologies on the server (`anthologies.dart`) and with no server (`offline_anthologies.dart`: a kept copy and an ordered queue). |
@@ -136,8 +136,8 @@ or a work; `work_screen.dart` is one work with its quotes; `library_widgets.dart
 
 ## Sending the library to the server
 
-`lib/sync/push_sync.dart` (`PushSync`, one per app, held by the harness) and `lib/screens/sync_screen.dart` (Settings > Send library to
-server, shown when paired). The design and what it deliberately does not do are [ADR-0015](ADR-0015-Sync-Starts-As-A-Push-That-Only-Adds.md);
+`lib/sync/push_sync.dart` (`PushSync`, one per app, held by the harness) and `lib/screens/sync_screen.dart` (Settings > Connections > Server and sync > Send what is only on this phone,
+shown when paired). The design and what it deliberately does not do are [ADR-0015](ADR-0015-Sync-Starts-As-A-Push-That-Only-Adds.md);
 the sync that reads the server back is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md), below.
 
 - **The log gets counts and item numbers**, never a title or the words of a quote, like every other line the app logs.
@@ -194,8 +194,8 @@ library or on a work's page opens here, not in the editor; Edit is in its app ba
 
 ## Syncing with the server (the pull)
 
-`lib/sync/pull_sync.dart` (`PullSync`, held by the harness as `harness.pull`), `lib/sync/fingerprint.dart` and `lib/screens/pull_screen.dart`
-(Settings > Sync with server, shown when paired). The design is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md); read it first.
+`lib/sync/pull_sync.dart` (`PullSync`, held by the harness as `harness.pull`), `lib/sync/fingerprint.dart` and `lib/screens/settings/server_page.dart`
+(Settings > Connections > Server and sync, shown when paired). The design is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md); read it first.
 
 - **Who moved is read from `synced_hash`, never from `updated_at`.** The server does not give a work's `updated_at`. `fingerprint.dart` turns
   the fields that sync into a canonical form on both sides (`quoteFields` and `serverQuoteFields`, `workFields` and `serverWorkFields`) and
@@ -220,7 +220,7 @@ library or on a work's page opens here, not in the editor; Edit is in its app ba
   account), each page written through the same per-row steps before the next is asked for. No cursor (a first sync, a reset) reads the whole
   library and applies what is missing under the wipe guard; a linked row changed here that no page brought is compared with its own row read
   alone. `FakeServer.offerChangeFeed` makes the fake speak the feed, from its own rows as a test changes them.
-- **Conflicts are never stored.** `PullScreen` holds them in memory; closing it forgets them, and the next sync finds them again.
+- **Conflicts are never stored.** `AutoSync` holds them in memory; closing the app forgets them, and the next sync finds them again.
 - **`setWorkServerId` and `markWorkSynced` do not touch `updated_at`.** Being linked or agreed is not an edit.
 - **The fake server** answers the list routes (`/books`, `/movies`, `/annotations`, `/dialogues`, `/quotes`, whose key is `utterances`),
   `GET /books/{id}` and `PUT /{route}/{id}`, and has `seed`, `edit` and `remove` so a test can do what the web would.
@@ -427,7 +427,8 @@ its name and opens a sheet of choices; a dropdown at the end of a settings row i
 style of a row's title, so a slider and a row on one card read alike. Every row built by hand on a card keeps a list tile's inner margin (`prefInset`), and a
 slider there is wrapped in `CardSliders`, so its track ends on that margin too. A form's pick-one field (a quote's Kind, From and Board) is a
 `DropdownButtonFormField` with its label; the buttons of a screen are one filled button for the press it is for and outlined ones beside it.
-Where a row is filed follows what it is about: Look holds App colours and Materials; how long the Bin keeps things is chosen on the Bin.
+Where a row is filed follows what a reader comes about, and a new one is added to the search's catalogue too
+([ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md)): Look and language holds App colours and Surfaces and light; how long the Bin keeps things is chosen on the Bin.
 
 To see every screen without a phone, build the browser preview and open it in a phone-sized window (an iPhone user agent shows how the page
 transitions and scrolling feel on iOS):
@@ -520,7 +521,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 | `lib/listen/abs/` | The Audiobookshelf client, models, `AbsAccount` (is it available now), and `GatewayAbsClient`/`AbsGateway` (every call goes through the Tippani server, ADR-0053, ADR-0059) |
 | `lib/listen/player/` | The Dart side of the native player: snapshots, controller, settings, downloads, bookmark clips and their pipeline into the annotations |
 | `lib/listen/mirror/` | Making the books of a library into works with audio editions (matching, `editions.db`, undo) |
-| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, Downloads, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
+| `lib/screens/listen/` | The screens: browse, a book, the player, the sheets, the mini player, the Listen tab, the Bookmarks list (a tab of Import and checks, beside Imports), Listening settings, the mirror section |
 | `android/app/src/main/kotlin/.../listen/` | The service, the chapter player, Audiobookshelf over HTTP with the one token refresh, downloads, the Android Auto tree, clips (`clips/`) and widgets (`widget/`) |
 | `android/app/src/main/kotlin/.../AbsVault.kt` | The Keystore vault (the server address and device token; it deletes the old Audiobookshelf sign-ins) |
 | `android/app/src/main/kotlin/.../TippaniServer.kt` | The player's own encrypted copy of the Tippani server address and device token, set and cleared by Dart's `SettingsStore` through `lib/settings/server_mirror.dart` (ADR-0056) |
@@ -531,7 +532,7 @@ The plan is [Plan: listen, read and bookmark](Plan-Listen.md); the decision is [
 
 | Sign | Likely cause |
 |---|---|
-| "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Server > Audiobookshelf |
+| "Sign in again" | The server's Audiobookshelf connection needs the password again: Settings > Connections > Audiobookshelf |
 | Nothing mirrors | No library is ticked on the Audiobookshelf page: nothing mirrors by default |
 | Downloads wait | Wi-Fi only is on (the default) and the network is metered |
 | Bookmarks wait for words | Below 15% battery, a book is playing, or the phone is hot; the work page's bookmarks card says which |

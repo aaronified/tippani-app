@@ -20,13 +20,13 @@ import 'support/fake_server.dart';
 import 'support/memory_library.dart';
 
 void main() {
-  for (final row in [
-    'Text and quotes',
-    'Dictionaries',
-    'Saved words',
-    'Colours',
+  for (final (page, row) in [
+    ('Look & language', 'Typeface by language'),
+    ('Reading & review', 'Dictionaries'),
+    ('Reading & review', 'Saved words'),
+    ('Look & language', 'Quote colours'),
   ]) {
-    testWidgets('Settings > Preferences > $row opens its page', (tester) async {
+    testWidgets('Settings > $page > $row opens its page', (tester) async {
       tester.view.physicalSize = const Size(800, 3600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -79,7 +79,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Preferences'));
+      await tester.tap(find.text(page));
       await tester.pumpAndSettle();
       await tester.tap(find.text(row));
       await tester.pump(const Duration(seconds: 1));
@@ -126,9 +126,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Look'));
+      await tester.tap(find.text('Look & language'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Materials'));
+      await tester.tap(find.text('Surfaces and light'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Pair this phone'), findsNothing);
       expect(

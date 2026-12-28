@@ -155,7 +155,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await openSettingsGroup(tester, 'Servers and sync');
+      await openSettingsGroup(tester, 'Server and sync');
     }
 
     /// A quote the phone and the server both hold, whose note each side has written differently, and which
@@ -214,7 +214,7 @@ void main() {
 
     testWidgets('an unpaired phone is not offered the sync', (tester) async {
       await open(tester, pair: false);
-      expect(find.text('Sync with server'), findsNothing);
+      expect(find.text('Sync now'), findsNothing);
     });
 
     testWidgets('sync now brings down what is new and says so', (tester) async {
@@ -233,8 +233,6 @@ void main() {
           });
         },
       );
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
       expect(find.text('Sync now'), findsOneWidget);
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
@@ -251,8 +249,6 @@ void main() {
     ) async {
       late FakeServer world;
       await open(tester, seed: (lib, server) async => world = server);
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
       expect(find.text('Synced'), findsOneWidget);
@@ -273,11 +269,9 @@ void main() {
       'a clash shows both versions and nothing changes until a choice is made; keep the server\'s changes the phone only',
       (tester) async {
         await open(tester, seed: twoClashes);
-        await tester.tap(find.text('Sync with server'));
-        await tester.pumpAndSettle();
         await tester.tap(find.text('Sync now'));
         await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('conflicts waiting'));
+        await tester.tap(find.text('Conflicts'));
         await tester.pumpAndSettle();
 
         expect(find.text('Changed on both sides'), findsOneWidget);
@@ -304,11 +298,9 @@ void main() {
 
     testWidgets('keep the phone\'s sends that quote up', (tester) async {
       await open(tester, seed: twoClashes);
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('conflicts waiting'));
+      await tester.tap(find.text('Conflicts'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Keep the phone’s').first);
@@ -323,11 +315,9 @@ void main() {
       tester,
     ) async {
       await open(tester, seed: twoClashes);
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('conflicts waiting'));
+      await tester.tap(find.text('Conflicts'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Keep the server’s for all'));
@@ -361,11 +351,9 @@ void main() {
       tester,
     ) async {
       await open(tester, seed: twoClashes);
-      await tester.tap(find.text('Sync with server'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('conflicts waiting'));
+      await tester.tap(find.text('Conflicts'));
       await tester.pumpAndSettle();
       server.failUpdatesWith = 400;
 

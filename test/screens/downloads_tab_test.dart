@@ -70,7 +70,7 @@ void main() {
     await t.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Downloads'),
+        matching: find.text('Listen'),
       ),
     );
     await t.pumpAndSettle();
@@ -120,7 +120,7 @@ void main() {
       for (final d in t.widget<NavigationBar>(bar).destinations)
         (d as NavigationDestination).label,
     ];
-    expect(names, containsAll(['Boards', 'Downloads', 'Settings']));
+    expect(names, containsAll(['Boards', 'Listen', 'Settings']));
     for (final name in names) {
       final label = find.descendant(of: bar, matching: find.text(name));
       expect(label, findsOneWidget, reason: name);

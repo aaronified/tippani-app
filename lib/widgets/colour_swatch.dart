@@ -14,7 +14,11 @@ class ColourSwatch extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
+
+  /// A glyph on the dot, for a choice that is a source of colours rather than one colour.
+  final IconData? icon;
 
   final Color colour;
 
@@ -63,9 +67,9 @@ class ColourSwatch extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: scheme.outline),
                 ),
-                child: selected
+                child: icon != null || selected
                     ? Icon(
-                        Ti.check,
+                        icon ?? Ti.check,
                         size: IconSizes.dense,
                         color: dark ? Colors.white : Colors.black,
                       )

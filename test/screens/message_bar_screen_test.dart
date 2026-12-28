@@ -19,6 +19,7 @@ import '../support/fake_listen.dart';
 import '../support/fake_quiz.dart';
 import '../support/fake_tippani.dart';
 import '../support/memory_library.dart';
+import '../support/settings_nav.dart';
 
 // The message bar at the foot of the app (#344), used as a reader uses it: a press raises it, and what it must not cover
 // is then looked at and pressed. This knows the screen, and the player's fake for what a press asked of it.
@@ -171,14 +172,7 @@ void main() {
   }
 
   Future<void> openAboutAndUpdates(WidgetTester t) async {
-    await tab(t, 'Settings');
-    await t.scrollUntilVisible(
-      find.text('About and updates'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await t.tap(find.text('About and updates'));
-    await t.pumpAndSettle();
+    await openSettingsGroup(t, 'Backup, updates & help');
   }
 
   for (final size in sizes) {
@@ -230,14 +224,16 @@ void main() {
       }
       expect(find.text('Undo'), findsOneWidget);
       // the foot of the last row is its second line
-      final row = find.text('Updates, backup, news, app log');
+      final row = find.text('Back up, restore, versions, logs');
       expect(
         t.getRect(row).bottom,
         lessThanOrEqualTo(t.getRect(bar().first).top),
       );
       await t.tap(row);
       await t.pumpAndSettle();
-      expect(find.text('App log'), findsOneWidget);
+      expect(find.text('What’s new'), findsNothing);
+      expect(find.text('Licences, source and credits'), findsNothing);
+      expect(find.text('This phone'), findsOneWidget);
     });
   }
 
@@ -332,11 +328,11 @@ void main() {
     await open(t);
     await openAboutAndUpdates(t);
     await t.scrollUntilVisible(
-      find.text('App log'),
+      find.text('This phone’s log'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await t.tap(find.text('App log'));
+    await t.tap(find.text('This phone’s log'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Copy'));
     await t.pumpAndSettle();

@@ -486,13 +486,9 @@ void main() {
 
   testWidgets('the hub opens each admin screen', (tester) async {
     final admin = FakeAdmin();
-    await open(
-      tester,
-      AdminScreen(service: admin, files: FakeServerFiles(), myName: 'alice'),
-    );
+    await open(tester, AdminScreen(service: admin, myName: 'alice'));
     for (final (row, shows) in [
       ('Users', find.byTooltip('Add a user')),
-      ('Server backup', find.text('Back up now')),
       ('Library folders', find.byTooltip('Add a folder')),
     ]) {
       await tester.tap(find.text(row));
@@ -677,7 +673,7 @@ void main() {
       t,
     ) async {
       final admin = FakeAdmin();
-      await open(t, AdminScreen(service: admin, files: FakeServerFiles()));
+      await open(t, AdminScreen(service: admin));
       expect(find.text('Rebuild the search index'), findsOneWidget);
       await t.tap(find.text('Rebuild'));
       await t.pumpAndSettle();

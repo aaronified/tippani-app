@@ -92,8 +92,37 @@ final List<(_Line, List<_Line>)> _clauses = [
     ),
 ];
 
-/// One of the server's sentences in the reader's language, or [words] as they are when the app does not know them.
-String serverWords(String words) {
+/// The pages the server's sentences send a reader to are the web's. For each, what it may be called there and the
+/// app's token for where the same thing is kept here. The web's keys moved from Metadata to Settings (tippani#268), so
+/// a server says either.
+const _places = {
+  'app.server.keys_place': [
+    'Metadata › Sources',
+    'Settings › Connections',
+    'মেটাডেটা › সূত্র',
+    'সেটিংস › সংযোগ',
+  ],
+  'app.server.jobs_place': ['Settings > Jobs', 'সেটিংস > কাজ'],
+};
+
+/// [said] with each of the web's pages named as the app's. A name already followed by a step further is the app's own.
+String _inApp(String said) {
+  for (final MapEntry(key: token, value: theirs) in _places.entries) {
+    final names = theirs.map(RegExp.escape).join('|');
+    said = said.replaceAll(RegExp('(?:$names)(?! [›>])'), tx(token));
+  }
+  return said;
+}
+
+/// One of the server's sentences in the reader's language, or [words] as they are when the app does not know them,
+/// either way naming the app's pages rather than the web's.
+String serverWords(String words) =>
+    // the tokens carry the keys' older place, which is what a sentence is told by
+    _inApp(
+      _known(words.replaceAll('Settings › Connections', 'Metadata › Sources')),
+    );
+
+String _known(String words) {
   for (final line in _lines) {
     final m = line.shape.firstMatch(words);
     if (m != null) return line.say(m);

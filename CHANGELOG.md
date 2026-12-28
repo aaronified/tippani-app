@@ -9,10 +9,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Search in Settings: type a setting's name or what is wrong, in English or Bengali, whichever language the app is in. "Dark mode", "রং" or "wifi" each lead to the setting, and a press opens its page with the row lit. An empty search offers common problems to press, such as Not syncing and Text too small.
 - Find dates for works that only have a year: Details and duplicates has a Missing dates card at the head of its list. With a paired server on 3.25 or newer, a press asks what each work is linked to for its month and day, shows how far it is, and lists what was filled, where the years disagree, what could not be fetched, what had no date and what is linked to nothing. The new days reach the phone when it ends.
 
 ### Changed
 
+- Settings is rearranged so what you came for is in reach: your server's state stands first, then Library tools, Listening and Reading and review with their most used things one press away, then Look and language, Connections, Account and alerts, Backup, updates and help, and Server admin. Look and Materials are one page. Nothing was removed; some rows have new names.
+- The Downloads tab is Listen: Browse audiobooks, Listening history and Bookmarks stand above the books saved on this phone.
+- Messages name the new places: where an error used to send you to Metadata or Keys and credentials, it says Settings, Connections, Book and film lookups.
 - Android Auto opens on your downloads: the car now has two tabs, Downloads and Library. Library is one list of every book, sorted by title; it says "Connecting…" until your server answers, shows books only when it has, says what is wrong when it cannot, and tries again when the network changes. A list longer than 250 books goes on in rows at its foot, such as "Books 251 to 500". The Continue, Recent and Libraries tabs, with their Authors, Series, Collections and Discovery folders, are gone from the car, and a search there finds books, not series. "Play my audiobook" and resuming work as before.
 
 ### Fixed

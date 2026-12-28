@@ -31,10 +31,18 @@ class SupplierKeysScreen extends StatefulWidget {
     super.key,
     required this.keys,
     required this.controller,
+    this.title,
+    this.more = const [],
   });
 
   final SupplierKeys keys;
   final AppController controller;
+
+  /// The page's heading where the door that opens it names it otherwise.
+  final String? title;
+
+  /// Rows of the page's own that belong under the keys.
+  final List<Widget> more;
 
   @override
   State<SupplierKeysScreen> createState() => _SupplierKeysScreenState();
@@ -178,7 +186,7 @@ class _SupplierKeysScreenState extends State<SupplierKeysScreen> {
   Widget build(BuildContext context) => Scaffold(
     extendBodyBehindAppBar: true,
     appBar: ShellAppBar(
-      title: Text(context.tr('app.admin_sources.keys_and_credentials')),
+      title: Text(widget.title ?? context.tr('app.hub.lookups')),
     ),
     body: AboveTheMessage(
       child: UnderTheBar(
@@ -229,6 +237,7 @@ class _SupplierKeysScreenState extends State<SupplierKeysScreen> {
                         _keys.set(SupplierField.googleScrape, on ? 'true' : ''),
                   ),
                 ),
+                for (final row in widget.more) _card(context, row),
               ],
             );
           },

@@ -93,21 +93,7 @@ class L10n extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final bn = <String, String>{};
-    for (final f in ['assets/l10n/bn.txt', 'assets/l10n/app.bn.txt']) {
-      try {
-        final keys = parseLocale(await _bundle.loadString(f)).keys;
-        // the app's own file writes a line break as a backslash and n
-        bn.addAll(
-          f.contains('app.bn')
-              ? {for (final e in keys.entries) e.key: unescapeApp(e.value)}
-              : keys,
-        );
-      } on Object {
-        // a missing file costs only its lines
-      }
-    }
-    _bn = bn;
+    _bn = await bundledBengali(_bundle);
     notifyListeners();
   }
 
@@ -144,6 +130,29 @@ class L10n extends ChangeNotifier {
   /// Whether the text is ready (a test waits on this).
   @visibleForTesting
   Future<void> get loaded async => _loading ?? Future<void>.value();
+}
+
+/// The Bengali the app ships, the web's lines and then its own, whatever language the screen is in (the search of
+/// Settings reads both).
+Future<Map<String, String>> bundledBengali([AssetBundle? bundle]) async {
+  final bn = <String, String>{};
+  for (final f in ['assets/l10n/bn.txt', 'assets/l10n/app.bn.txt']) {
+    try {
+      final keys = parseLocale(
+        // whoever asks keeps its own copy
+        await (bundle ?? rootBundle).loadString(f, cache: false),
+      ).keys;
+      // the app's own file writes a line break as a backslash and n
+      bn.addAll(
+        f.contains('app.bn')
+            ? {for (final e in keys.entries) e.key: unescapeApp(e.value)}
+            : keys,
+      );
+    } on Object {
+      // a missing file costs only its lines
+    }
+  }
+  return bn;
 }
 
 const _sep = '\u0001';

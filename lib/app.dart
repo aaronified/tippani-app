@@ -220,6 +220,8 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                     .editions,
                                                                 bookFiles: harness
                                                                     .bookFiles,
+                                                                controller:
+                                                                    controller,
                                                                 openAbsSettings:
                                                                     (
                                                                       c,
@@ -602,8 +604,8 @@ class _ShellState extends State<Shell> {
           screen: DownloadsTab(kit: widget.harness.listen!),
           destination: NavigationDestination(
             key: _tourKeys.downloads,
-            icon: const Icon(Ti.cloudDownload),
-            label: context.tr('app.nav.downloads'),
+            icon: const Icon(Ti.headphones),
+            label: context.tr('app.nav.listen'),
           ),
         ),
       // Without a library (a test of the server screens alone) there is nothing else to open on, so the server

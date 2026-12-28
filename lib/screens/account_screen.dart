@@ -2,10 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../theme/danger.dart';
-
-import 'package:flutter/services.dart';
-
 import '../account/account_service.dart';
 import '../capture/photo_source.dart';
 import '../l10n/l10n.dart';
@@ -18,7 +14,8 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/text_prompt.dart';
 
-/// The reader's account on the server: picture and name, password, notifications and the widget key.
+/// The reader's account on the server: picture and name, password and notifications. The widget key is with the screen's
+/// other choices, under Look & language ([WidgetKeyCard]).
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.account, this.photos});
 
@@ -34,8 +31,6 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   AccountInfo? _me;
   NotifySettings? _notify;
-  String? _widgetKey; // the date it was made, or null
-  bool _hasWidgetKey = false;
   String? _problem;
   bool _busy = false;
   bool _loading = true;
@@ -59,16 +54,11 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
-    // the three questions go out together: a server that cannot be reached makes each wait out its own timeout,
-    // and one after another that was a blank page for as long as all three together
-    final asked = (
-      widget.account.me(),
-      widget.account.notifications(),
-      widget.account.widgetKey(),
-    );
+    // the two questions go out together: a server that cannot be reached makes each wait out its own timeout,
+    // and one after another that was a blank page for as long as both together
+    final asked = (widget.account.me(), widget.account.notifications());
     final me = await asked.$1;
     final n = await asked.$2;
-    final k = await asked.$3;
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -83,8 +73,6 @@ class _AccountScreenState extends State<AccountScreen> {
         _onFetch = s.onFetch;
         _onBackup = s.onBackup;
       }
-      _hasWidgetKey = k.ok && k.value != null;
-      _widgetKey = k.value;
     });
   }
 
@@ -159,54 +147,12 @@ class _AccountScreenState extends State<AccountScreen> {
     _appToken.clear();
   }
 
-  Future<void> _makeKey() async {
-    setState(() => _busy = true);
-    final r = await widget.account.makeWidgetKey();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!r.ok) {
-      _say(r.error!);
-      return;
-    }
-    final key = r.value ?? '';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('app.account.your_widget_key')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(ctx.tr('app.account.this_is_shown_once_copy_it')),
-            const SizedBox(height: 12),
-            SelectableText(
-              key,
-              key: const ValueKey('widget-key'),
-              style: const TextStyle(fontFamily: 'IBMPlexMono'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Clipboard.setData(ClipboardData(text: key)),
-            child: Text(ctx.tr('common.action.copy.label')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.tr('common.action.done.label')),
-          ),
-        ],
-      ),
-    );
-    if (mounted) await _load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = _me;
     final theme = Theme.of(context);
     return PrefPage(
-      title: context.tr('bin.kind.account.label'),
+      title: context.tr('app.hub.account'),
       children: [
         if (_busy || _loading) const LinearProgressIndicator(),
         if (_problem != null) ...[
@@ -259,6 +205,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           PrefGroup(
+            title: context.tr('app.hub.you'),
             children: [
               ListTile(
                 leading: const Icon(Ti.idBadge),
@@ -283,9 +230,31 @@ class _AccountScreenState extends State<AccountScreen> {
         ],
         if (_notify != null)
           PrefGroup(
-            title: context.tr('account.notify.label'),
+            title: context.tr('app.hub.tell_me'),
             footer: context.tr('app.account.pushover_sends_a_note_to_your'),
             children: [
+              AppSwitchRow(
+                title: Text(context.tr('app.account.daily_review_is_ready')),
+                value: _onDaily,
+                onChanged: (v) => setState(() => _onDaily = v),
+              ),
+              AppSwitchRow(
+                title: Text(context.tr('app.account.an_import_is_waiting')),
+                value: _onImport,
+                onChanged: (v) => setState(() => _onImport = v),
+              ),
+              AppSwitchRow(
+                title: Text(
+                  context.tr('app.account.a_metadata_fetch_finished'),
+                ),
+                value: _onFetch,
+                onChanged: (v) => setState(() => _onFetch = v),
+              ),
+              AppSwitchRow(
+                title: Text(context.tr('app.account.a_backup_finished')),
+                value: _onBackup,
+                onChanged: (v) => setState(() => _onBackup = v),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
                 child: AppTextField(
@@ -311,28 +280,6 @@ class _AccountScreenState extends State<AccountScreen> {
                         : null,
                   ),
                 ),
-              AppSwitchRow(
-                title: Text(context.tr('app.account.daily_review_is_ready')),
-                value: _onDaily,
-                onChanged: (v) => setState(() => _onDaily = v),
-              ),
-              AppSwitchRow(
-                title: Text(context.tr('app.account.an_import_is_waiting')),
-                value: _onImport,
-                onChanged: (v) => setState(() => _onImport = v),
-              ),
-              AppSwitchRow(
-                title: Text(
-                  context.tr('app.account.a_metadata_fetch_finished'),
-                ),
-                value: _onFetch,
-                onChanged: (v) => setState(() => _onFetch = v),
-              ),
-              AppSwitchRow(
-                title: Text(context.tr('app.account.a_backup_finished')),
-                value: _onBackup,
-                onChanged: (v) => setState(() => _onBackup = v),
-              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: prefInset,
@@ -354,77 +301,6 @@ class _AccountScreenState extends State<AccountScreen> {
                               context.tr('app.account.a_test_note_was_sent'),
                             ),
                       child: Text(context.tr('account.notify.test.action')),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        if (me != null)
-          PrefGroup(
-            title: context.tr('app.account.widget_key'),
-            footer: context.tr('app.account.a_key_lets_a_home_screen'),
-            children: [
-              ListTile(
-                leading: const Icon(Ti.key),
-                // the buttons stand beside the words where both fit, and go under them where they would leave the
-                // words a column one word wide (a small phone at large text)
-                title: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    Text(
-                      _hasWidgetKey
-                          ? context.tr('app.account.made_when', {
-                              'when': _widgetKey ?? '',
-                            })
-                          : context.tr('app.account.no_key_yet'),
-                    ),
-                    Wrap(
-                      spacing: 4,
-                      children: [
-                        OutlinedButton(
-                          onPressed: _busy ? null : _makeKey,
-                          child: Text(
-                            _hasWidgetKey
-                                ? context.tr('app.account.replace')
-                                : context.tr('account.widget.make.action'),
-                          ),
-                        ),
-                        if (_hasWidgetKey)
-                          IconButton(
-                            tooltip: context.tr('common.action.remove.label'),
-                            icon: Icon(Ti.trash, color: dangerColor(context)),
-                            onPressed: _busy
-                                ? null
-                                : () async {
-                                    final done = context.tr(
-                                      'app.account.key_removed',
-                                    );
-                                    if (await confirmDialog(
-                                          context,
-                                          title: context.tr(
-                                            'app.account.remove_key',
-                                          ),
-                                          body: context.tr(
-                                            'app.account.remove_key_body',
-                                          ),
-                                          yes: context.tr(
-                                            'common.action.remove.label',
-                                          ),
-                                          danger: true,
-                                        ) &&
-                                        mounted) {
-                                      await _run(
-                                        widget.account.removeWidgetKey,
-                                        done,
-                                      );
-                                    }
-                                  },
-                          ),
-                      ],
                     ),
                   ],
                 ),

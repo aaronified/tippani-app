@@ -9,14 +9,17 @@ import '../widgets/fitting_segments.dart';
 /// "Open books in" KOReader or Readest, at the top of the screen the Settings row opens, because it is the choice the
 /// reader comes here to make (ADR-0103). Nothing is drawn where the phone cannot hand a book to another app.
 class ReaderChoice extends StatelessWidget {
-  const ReaderChoice({super.key});
+  const ReaderChoice({super.key, this.title});
+
+  /// The card's heading; null heads it with the choice's own name.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
     final opener = KoreaderScope.openerOf(context);
     if (opener == null || !opener.supported) return const SizedBox.shrink();
     return PrefGroup(
-      title: context.tr('app.reader.choose_title'),
+      title: title ?? context.tr('app.reader.choose_title'),
       children: [
         Padding(
           padding: const EdgeInsets.all(prefInset),

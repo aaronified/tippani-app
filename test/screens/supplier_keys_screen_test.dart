@@ -45,7 +45,7 @@ Future<void> open(WidgetTester t, {FakeServer? server}) async {
     ),
   );
   await t.pumpAndSettle();
-  await openSettingsEntry(t, 'Keys and credentials');
+  await openSettingsEntry(t, 'Book and film lookups');
 }
 
 /// The card that holds [label], so its own buttons are pressed.

@@ -11,6 +11,7 @@ import 'package:tippani/screens/speech_models_admin_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/settings_nav.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_listen.dart';
 import '../support/fake_server.dart';
@@ -78,67 +79,69 @@ void main() {
   testWidgets('Settings has one group for servers and sync, and none called '
       'Sync and devices', (t) async {
     await open(t);
-    expect(find.text('Servers and sync'), findsOneWidget);
+    expect(find.text('Connections'), findsOneWidget);
     expect(find.text('Sync and devices'), findsNothing);
   });
 
   testWidgets('the page lists the servers first, then what syncs and the '
       'paired phones', (t) async {
     await open(t);
-    await openGroup(t, 'Servers and sync');
-    for (final row in ['Audiobookshelf', 'Grimmory', 'Speech models']) {
+    await openGroup(t, 'Connections');
+    for (final row in ['Server and sync', 'Audiobookshelf', 'Grimmory']) {
       expect(find.text(row), findsOneWidget, reason: row);
     }
+    final server = t.getTopLeft(find.text('Server and sync')).dy;
+    expect(server, lessThan(t.getTopLeft(find.text('Grimmory')).dy));
+    await openGroup(t, 'Server and sync');
+    expect(find.text('Sync now'), findsOneWidget);
     expect(find.text('Paired devices'), findsOneWidget);
-    expect(find.text('Sync with server'), findsOneWidget);
-    final servers = t.getTopLeft(find.text('Grimmory')).dy;
-    expect(servers, lessThan(t.getTopLeft(find.text('Sync with server')).dy));
-    expect(servers, lessThan(t.getTopLeft(find.text('Paired devices')).dy));
   });
 
   testWidgets('Audiobooks and voice keeps only listening: no server rows', (
     t,
   ) async {
     await open(t);
-    await openGroup(t, 'Audiobooks and voice');
-    expect(find.text('Browse audiobooks'), findsOneWidget);
+    await openGroup(t, 'Listening');
     expect(find.text('Read aloud'), findsOneWidget);
     expect(find.text('Grimmory'), findsNothing);
-    expect(find.text('Speech models'), findsNothing);
+    expect(find.text('Server’s speech models'), findsNothing);
     expect(find.text('Audiobookshelf'), findsNothing);
   });
 
   testWidgets('the group is described by what it holds, and the listening '
       'group by listening', (t) async {
     await open(t);
-    expect(find.textContaining('Grimmory'), findsWidgets);
-    expect(find.text('Listening and reading aloud'), findsOneWidget);
+    expect(find.textContaining('Audiobookshelf'), findsOneWidget);
+    expect(find.text('Listening'), findsOneWidget);
   });
 
   testWidgets('the speech models row is there for everyone and opens its own '
       'screen, which says what only an admin can do', (t) async {
     await open(t);
-    await openGroup(t, 'Servers and sync');
-    await t.ensureVisible(find.text('Speech models'));
-    await t.tap(find.text('Speech models'));
-    await t.pumpAndSettle();
+    await openGroup(t, 'Listening');
+    await pressText(t, 'Clips into words');
+    await pressText(t, 'Server’s speech models');
     expect(find.byType(SpeechModelsAdminScreen), findsOneWidget);
   });
 
   testWidgets('a phone that is not paired shows what it showed before: the '
       'server rows are not there', (t) async {
     await open(t, pair: false);
-    await openGroup(t, 'Servers and sync');
+    await openGroup(t, 'Connections');
     expect(find.text('Grimmory'), findsNothing);
     expect(find.text('Audiobookshelf'), findsNothing);
-    expect(find.text('Forget this server'), findsOneWidget);
+    await openGroup(t, 'Server and sync');
     expect(find.text('Paired devices'), findsNothing);
+    await openGroup(t, 'Disconnect this phone');
+    expect(find.text('Forget this server'), findsOneWidget);
   });
 
   testWidgets('Unpair this phone and Forget this server are drawn in the '
       'danger red, so they do not read as one more setting', (t) async {
     await open(t);
-    await openGroup(t, 'Servers and sync');
+    await openGroup(t, 'Connections');
+    await openGroup(t, 'Server and sync');
+    await openGroup(t, 'Disconnect this phone');
     final red = Theme.of(t.element(find.text('Unpair this phone')))
         .colorScheme
         .error;
