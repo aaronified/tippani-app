@@ -31,9 +31,7 @@ SnackBarAction? keysAction(BuildContext context) {
   // a snack bar's button cannot wrap, so large text takes the short name
   final large = MediaQuery.textScalerOf(context).scale(10) > 15;
   return SnackBarAction(
-    label: context.tr(
-      large ? 'app.lookup.keys' : 'app.admin_sources.keys_and_credentials',
-    ),
+    label: context.tr(large ? 'app.lookup.keys' : 'app.hub.lookups'),
     onPressed: () {
       if (context.mounted) keys(context);
     },
@@ -115,7 +113,7 @@ class LookupProblemNote extends StatelessWidget {
     final keys = needsKey ? KeysDoor.of(context) : null;
     return ProblemNote(
       message: message,
-      retryLabel: context.tr('app.admin_sources.keys_and_credentials'),
+      retryLabel: context.tr('app.hub.lookups'),
       onRetry: keys == null
           ? null
           : () async {

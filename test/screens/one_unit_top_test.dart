@@ -190,10 +190,12 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await t.tap(find.text('Look'));
+      await t.ensureVisible(find.text('Look & language'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Look & language'));
       await t.pumpAndSettle();
       final back = t.getRect(find.byTooltip('Back'));
-      final title = t.getRect(find.text('Look').last);
+      final title = t.getRect(find.text('Look & language').last);
       final picture = await shot(t);
       // the ground just past the back button is the ground just before the title, and just after it
       final y = back.center.dy.round();

@@ -10,6 +10,9 @@ import 'package:tippani/harness/harness.dart';
 import 'package:tippani/l10n/l10n.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/theme/tabler.dart';
+import 'package:tippani/text/soft_breaks.dart';
+
+import 'support/settings_nav.dart';
 
 late SettingsStore _store;
 
@@ -138,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     final icon = tester.getCenter(find.byIcon(Ti.server)).dy;
     final text = tester.getRect(find.textContaining('Found Tippani 3.6.2'));
-    final title = tester.getRect(find.text('Server'));
+    final title = tester.getRect(find.byType(BreakableText));
     final middle = (title.top + text.bottom) / 2;
     expect((icon - middle).abs(), lessThan(8));
   });
@@ -216,7 +219,8 @@ void main() {
     await start(tester, c);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Servers and sync'));
+    await openSettingsGroup(tester, 'Server and sync');
+    await tester.tap(find.text('Disconnect this phone'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget this server'));
     await tester.pumpAndSettle();

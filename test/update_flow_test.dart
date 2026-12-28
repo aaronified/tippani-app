@@ -293,8 +293,8 @@ void main() {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
         expect(check.asked, 1, reason: 'the check on open');
-        await openSettingsGroup(tester, 'About and updates');
-        await tester.tap(find.text('Check for updates'));
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        await tester.tap(find.text('Check'));
         await tester.pumpAndSettle();
         expect(check.asked, 2);
         expect(
@@ -303,7 +303,7 @@ void main() {
         );
 
         check.result = const UpdateAvailable(info);
-        await tester.tap(find.text('Check for updates'));
+        await tester.tap(find.text('Check'));
         await tester.pumpAndSettle();
         // the dialog's title; the row under it says the same words
         expect(
@@ -338,8 +338,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
-        await openSettingsGroup(tester, 'About and updates');
-        expect(find.text('Check for updates'), findsNothing);
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        expect(find.text('Check'), findsNothing);
         await tester.tap(find.text('Ready to install'));
         await tester.pumpAndSettle();
         expect(installer.asked.length, 2, reason: 'pressing it installs again');

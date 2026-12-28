@@ -7,6 +7,18 @@ import '../theme/theme_choice.dart';
 import 'prefs_widgets.dart';
 import '../widgets/problem_note.dart';
 
+/// Takes the app's colours from a picture the reader chooses. False where its colours could not be read; choosing none
+/// changes nothing.
+Future<bool> themeFromPhoto(ThemeChoice choice, PhotoSource photos) async {
+  try {
+    final path = await photos.choose();
+    if (path != null) await choice.usePhoto(path);
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
 /// Chooses where the app's colours come from: the phone's own (Material You, which follows the wallpaper), the colours of a
 /// photo, or one of the app's palettes. The change shows at once, and stays on this phone.
 class ThemeColoursScreen extends StatefulWidget {
@@ -31,16 +43,12 @@ class _ThemeColoursScreenState extends State<ThemeColoursScreen> {
       _busy = true;
       _problem = null;
     });
-    try {
-      final path = await _photos.choose();
-      if (path != null) await widget.choice.usePhoto(path);
-    } on Object {
-      if (mounted) {
-        setState(() => _problem = context.tr('app.theme.photo_failed'));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final read = await themeFromPhoto(widget.choice, _photos);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!read) _problem = context.tr('app.theme.photo_failed');
+    });
   }
 
   /// A strip of three colours that stand for a seed.

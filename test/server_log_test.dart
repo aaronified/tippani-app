@@ -405,23 +405,19 @@ void main() {
 
         await settingsFor(FakeServer(admin: false));
 
-        // the app's log is the app's: under About, for everyone
-        await openSettingsGroup(tester, 'About and updates');
-        expect(find.text('App log'), findsOneWidget);
+        // the app's log is the app's: under Logs, for everyone
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        expect(find.text('This phone’s log'), findsOneWidget);
         expect(find.text('Server log'), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(find.text('Administration'), findsNothing);
+        expect(find.text('Server admin'), findsNothing);
 
         await settingsFor(FakeServer(admin: true));
 
-        await openSettingsGroup(tester, 'About and updates');
-        expect(find.text('App log'), findsOneWidget);
-        expect(find.text('Server log'), findsNothing);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        // the server's own log is under Administration, for an admin
-        await openSettingsGroup(tester, 'Administration');
+        // the server's own log is beside it, for an admin alone
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        expect(find.text('This phone’s log'), findsOneWidget);
         expect(find.text('Server log'), findsOneWidget);
       },
     );
@@ -444,19 +440,14 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await openSettingsGroup(tester, 'About and updates');
-        await tester.tap(find.text('App log'));
-        await tester.pumpAndSettle();
+        await openSettingsGroup(tester, 'Backup, updates & help');
+        await pressText(tester, 'This phone’s log');
         expect(find.textContaining('APP-ONLY-LINE'), findsOneWidget);
         expect(find.textContaining('SERVER-ONLY-LINE'), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await openSettingsGroup(tester, 'Administration');
-        await tester.tap(find.text('Server log'));
-        await tester.pumpAndSettle();
+        await pressText(tester, 'Server log');
         expect(find.textContaining('SERVER-ONLY-LINE'), findsOneWidget);
         expect(find.textContaining('APP-ONLY-LINE'), findsNothing);
       },

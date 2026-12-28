@@ -15,6 +15,7 @@ import 'package:tippani/library/quote_chips.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/screens/account_screen.dart';
 import 'package:tippani/screens/prefs_screens.dart';
+import 'package:tippani/screens/widget_key_row.dart';
 import 'package:tippani/screens/prefs_widgets.dart';
 import 'package:tippani/screens/tools_screens.dart';
 import 'package:tippani/settings/settings_store.dart';
@@ -465,7 +466,7 @@ void main() {
     });
 
     testWidgets('a credit separator is switched off and saved', (tester) async {
-      final (r, widget) = await app(tester, const ReadingScreen());
+      final (r, widget) = await app(tester, const CreditNamesScreen());
       await tester.pumpWidget(widget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('sep-amp')),
@@ -671,16 +672,17 @@ void main() {
           PrefsScope(
             source: r.prefs,
             child: MaterialApp(
-              home: AccountScreen(account: PairedAccount(r.controller)),
+              home: Scaffold(
+                body: ListView(
+                  children: [
+                    WidgetKeyRow(account: PairedAccount(r.controller)),
+                  ],
+                ),
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text('No key yet'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
         // one line of 16pt text at 150% is well under 48 high
         expect(tester.getSize(find.text('No key yet')).height, lessThan(48));
         expect(find.text('Make a key'), findsOneWidget);
@@ -940,21 +942,35 @@ void main() {
         await tester.pumpWidget(under(const ReviewPrefsScreen()));
         await tester.pumpAndSettle();
         final margin = left('How hard the questions are');
-        for (final row in [
-          'Cards a day',
-          'Drawn from',
-          'Wait longer for quotes you see',
-        ]) {
+        for (final row in ['Drawn from', 'Wait longer for quotes you see']) {
           expect(left(row), margin, reason: row);
         }
-        for (var i = 0; i < 2; i++) {
-          expect(
-            trackLeft(tester, find.byType(Slider).at(i)),
-            moreOrLessEquals(margin, epsilon: 0.5),
-          );
-        }
+        expect(
+          trackLeft(tester, find.byType(Slider)),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
 
-        await tester.pumpWidget(under(const ReadingScreen()));
+        await tester.pumpWidget(
+          under(
+            Scaffold(
+              body: ListView(
+                children: const [
+                  PrefGroup(title: 'Daily review', children: [CardsADay()]),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(left('Cards a day'), margin, reason: 'Cards a day');
+        expect(
+          trackLeft(tester, find.byType(Slider)),
+          moreOrLessEquals(margin, epsilon: 0.5),
+        );
+
+        await tester.pumpWidget(
+          under(Scaffold(body: ListView(children: const [TextSettings()]))),
+        );
         await tester.pumpAndSettle();
         expect(
           trackLeft(tester, find.byType(Slider).first),

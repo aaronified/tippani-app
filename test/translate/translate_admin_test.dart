@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app_controller.dart';
-import 'package:tippani/screens/translate_admin_screen.dart';
+import 'package:tippani/screens/translate_switch.dart';
 import 'package:tippani/settings/settings_store.dart';
 
 import '../support/fake_server.dart';
@@ -29,7 +29,11 @@ void main() {
     await c.refresh();
     await c.pair('ABCD2345', 'My phone');
     await tester.pumpWidget(
-      MaterialApp(home: TranslateAdminScreen(controller: c)),
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(children: [TranslateSwitch(controller: c)]),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     return (c, server);

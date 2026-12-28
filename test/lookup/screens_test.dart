@@ -161,7 +161,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await press(tester, find.text('Keys and credentials'));
+    await press(tester, find.text('Book and film lookups'));
     expect(keysOpened, 1);
   });
 

@@ -238,7 +238,16 @@ void main() {
       'grouped', () {
     final comma = RegExp(r'(?<=\d),(?=\d{3})');
     for (final s in whole) {
-      expect(serverWords(s).replaceAll(comma, ''), s);
+      // the web's pages are said as the app's
+      expect(
+        serverWords(s).replaceAll(comma, ''),
+        s
+            .replaceAll(
+              'Metadata › Sources',
+              'Settings › Connections › Book and film lookups',
+            )
+            .replaceAll('Settings > Jobs', 'Settings › Library tools › Jobs'),
+      );
     }
     for (final s in clauses) {
       expect(serverRunSummary(s).replaceAll(comma, ''), s);
@@ -279,6 +288,27 @@ void main() {
       );
     }
   });
+
+  test(
+    'a server that says the keys are under Settings is told apart too',
+    () async {
+      const said =
+          'TMDB rejected the key — re-check it in Settings › Connections.';
+      expect(
+        serverWords(said),
+        'TMDB rejected the key — re-check it in Settings › Connections › Book and film lookups.',
+      );
+      expect(
+        serverWords('no key is saved in Settings › Connections'),
+        'no key is saved in Settings › Connections › Book and film lookups',
+      );
+      await bengali();
+      expect(
+        serverWords(said),
+        'TMDB চাবিটা নেয়নি — সেটিংস › সংযোগ › “বই ও সিনেমার তথ্য খোঁজা”-এ আবার দেখে নিন।',
+      );
+    },
+  );
 
   test('a sentence the app does not know stays as it is', () async {
     await bengali();

@@ -186,7 +186,7 @@ void main() {
       final r = await rig();
       r.log.warn('something went a bit wrong');
       await open(tester, r);
-      await goSettings(tester, 'App log');
+      await goSettings(tester, 'This phone’s log');
       expect(find.textContaining('something went a bit wrong'), findsOneWidget);
     });
 
@@ -252,7 +252,7 @@ void main() {
       (tester) async {
         final r = await rig(saved: {'server_url': 'https://q.example.org'});
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         expect(find.text('None yet.'), findsOneWidget);
         await tester.tap(find.text('Back up now'));
         await tester.pumpAndSettle();
@@ -279,7 +279,7 @@ void main() {
         r.files.backups.addAll(other.files.backups);
 
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         await tester.tap(find.text('Restore').first);
         await tester.pumpAndSettle();
         expect(find.text('Restore this backup?'), findsOneWidget);
@@ -314,7 +314,7 @@ void main() {
           picker: picker,
         );
         await open(tester, r);
-        await goSettings(tester, 'Backup and restore');
+        await goSettings(tester, 'This phone');
         await tester.tap(find.text('Restore from a file…'));
         await tester.pumpAndSettle();
         expect(
@@ -332,7 +332,7 @@ void main() {
         ..throws = const BackupException(BackupProblem.tooBig);
       final r = await rig(picker: picker);
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Restore from a file…'));
       await tester.pumpAndSettle();
       expect(
@@ -352,7 +352,7 @@ void main() {
       );
       final r = await rig(picker: picker);
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Restore from a file…'));
       await tester.pumpAndSettle();
       expect(find.textContaining('newer version of the app'), findsOneWidget);
@@ -367,7 +367,7 @@ void main() {
         picker: picker,
       );
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Save a copy somewhere…'));
       await tester.pumpAndSettle();
       expect(picker.saved, hasLength(1));
@@ -383,7 +383,7 @@ void main() {
       final r = await rig();
       r.files.writable = false;
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       await tester.tap(find.text('Back up now'));
       await tester.pumpAndSettle();
       expect(find.text('The backup could not be written.'), findsOneWidget);
@@ -404,7 +404,7 @@ void main() {
         2048,
       );
       await open(tester, r);
-      await goSettings(tester, 'Backup and restore');
+      await goSettings(tester, 'This phone');
       final copy = find.text('22 December 2026, 19:06');
       expect(copy, findsOneWidget);
       expect(find.text('2.0 KB'), findsOneWidget);
@@ -492,7 +492,7 @@ void main() {
       final r = await rig();
       r.log.info('a line in the log');
       await open(tester, r);
-      await goSettings(tester, 'App log');
+      await goSettings(tester, 'This phone’s log');
       expect(
         find.descendant(
           of: find.byType(ShellAppBar),

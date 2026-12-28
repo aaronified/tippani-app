@@ -1,13 +1,6 @@
-import 'package:flutter/material.dart';
-
 import '../api/api_client.dart';
-import '../sync/auto_sync.dart';
 import '../sync/pull_sync.dart';
-import 'conflicts_screen.dart';
 import '../l10n/l10n.dart';
-import '../widgets/outcome.dart';
-import '../theme/material_surface.dart';
-import '../widgets/toggles.dart';
 
 /// What a sync did, in plain words. Counts only: it never repeats what anything said. A screen that has already said
 /// why it stopped leaves that line out ([why]).
@@ -78,90 +71,4 @@ List<String> describePull(PullResult r, {bool why = true}) {
       lines.add(tx('app.pull.the_server_answered_with_an_error'));
   }
   return lines;
-}
-
-/// The state of the sync with the paired server: whether it runs by itself, when it last finished, what it did, and
-/// the way to settle conflicts (their own screen, because they can wait). The reader can also sync right now.
-class PullScreen extends StatelessWidget {
-  const PullScreen({super.key, required this.auto});
-
-  final AutoSync auto;
-
-  String _when(DateTime t) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    final l = t.toLocal();
-    return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.pull.sync_with_server'))),
-      body: UnderTheBar(
-        builder: (context) => ListenableBuilder(
-          listenable: auto,
-          builder: (context, _) {
-            final r = auto.lastResult;
-            final n = auto.conflicts.length;
-            return ListView(
-              padding: PageHead.under(context, const EdgeInsets.all(16)),
-              children: [
-                Text(context.tr('app.pull.brings_down_what_is_new_or')),
-                AppSwitchRow(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(context.tr('app.pull.sync_automatically')),
-                  subtitle: Text(
-                    context.tr('app.pull.a_few_seconds_after_you_change'),
-                  ),
-                  value: auto.enabled,
-                  onChanged: auto.setEnabled,
-                ),
-                const SizedBox(height: 8),
-                if (auto.syncing)
-                  const LinearProgressIndicator()
-                else
-                  FilledButton(
-                    onPressed: auto.syncNow,
-                    child: Text(context.tr('app.pull.sync_now')),
-                  ),
-                const SizedBox(height: 16),
-                if (auto.lastSynced != null)
-                  Text(
-                    context.tr('app.pull.last_synced_when', {
-                      'when': _when(auto.lastSynced!),
-                    }),
-                  ),
-                if (n > 0) ...[
-                  const SizedBox(height: 8),
-                  FilledButton.tonal(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ConflictsScreen(auto: auto),
-                      ),
-                    ),
-                    child: Text(trn('app.pull.conflicts_waiting', n)),
-                  ),
-                ],
-                if (r != null && !auto.syncing) ...[
-                  const SizedBox(height: 16),
-                  for (final line in [
-                    syncResultWords(
-                      stoppedBy: r.stoppedBy,
-                      refused: r.refused.length,
-                    ),
-                    ...describePull(r, why: false),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(line),
-                    ),
-                ],
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
 }

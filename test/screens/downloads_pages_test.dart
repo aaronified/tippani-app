@@ -10,7 +10,7 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/abs_cover.dart';
-import 'package:tippani/screens/listen/downloads_screen.dart';
+import 'package:tippani/screens/downloads_tab.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/settings/preference_scope.dart';
@@ -98,11 +98,13 @@ void main() {
   group('a download that waits or failed', () {
     testWidgets('waiting for Wi-Fi is a wait, not an error, and is stopped '
         'like any other download that has not finished', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await downloads(t, [dl('paused', error: 'wifi')]);
       final words = find.textContaining('Waiting for Wi-Fi');
       expect(painted(t, words), isNot(errorColour(t)));
       expect(find.byTooltip('Delete download'), findsNothing);
+      await t.ensureVisible(find.byTooltip('Stop the download'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Stop the download'));
       await t.pumpAndSettle();
       await t.tap(find.text('Stop and remove'));
@@ -111,20 +113,26 @@ void main() {
     });
 
     testWidgets('waiting for Wi-Fi leads to the switch it names', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await downloads(t, [dl('paused', error: 'wifi')]);
       expect(find.text('Try again'), findsNothing);
+      await t.ensureVisible(find.text('Listening settings'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Listening settings'));
       await t.pumpAndSettle();
-      expect(find.text('Download on Wi-Fi only').hitTestable(), findsOneWidget);
+      expect(find.text('Wi-Fi only').hitTestable(), findsOneWidget);
     });
 
     testWidgets('a full phone can be tried again, and leads to the storage '
         'limit', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await downloads(t, [dl('failed', error: 'storage')]);
+      await t.ensureVisible(find.text('Try again'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Try again'));
       expect(backend.methods.last, 'download');
+      await t.ensureVisible(find.text('Listening settings'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Listening settings'));
       await t.pumpAndSettle();
       expect(find.text('Storage limit').hitTestable(), findsOneWidget);
@@ -133,7 +141,7 @@ void main() {
     testWidgets('a lost server can be tried again, and names no setting', (
       t,
     ) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await downloads(t, [dl('failed', error: 'network')]);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Listening settings'), findsNothing);
@@ -154,7 +162,7 @@ void main() {
   group('rows', () {
     testWidgets('a download is a card, and its picture starts where the total '
         'over it does', (t) async {
-      await show(t, DownloadsScreen(kit: kit));
+      await show(t, DownloadsTab(kit: kit));
       await downloads(t, [dl('done')]);
       expect(onCard(find.text(title)), findsOneWidget);
       expect(
@@ -248,7 +256,11 @@ void main() {
         ListenSettingsScreen(kit: kit),
         size: const Size(412, 2400),
       );
-      for (final heading in ['PLAYING', 'ANDROID AUTO', 'DOWNLOADS']) {
+      for (final heading in [
+        'PLAYER',
+        'IN THE CAR (ANDROID AUTO)',
+        'DOWNLOADS',
+      ]) {
         final words = t.widget<Text>(find.text(heading));
         expect(words.style?.letterSpacing, greaterThan(0), reason: heading);
       }

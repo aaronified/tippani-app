@@ -23,8 +23,8 @@ import '../theme/material_surface.dart';
 import '../widgets/fading_tabs.dart';
 import '../widgets/app_field.dart';
 
-/// The tab Import and checks opens on.
-enum ChecksTab { imports, bookmarks }
+/// The tab Import and checks opens on. One the screen does not draw (no server checks, no library) opens the first.
+enum ChecksTab { imports, bookmarks, marks, duplicates }
 
 /// Where the things that wait on the reader are: files imported into the server's queue, stray marks in the
 /// words, corrections from a work's own file, and times and places from it. Each tab carries a count of what is
@@ -115,6 +115,12 @@ class _ChecksScreenState extends State<ChecksScreen> {
   Widget build(BuildContext context) {
     final checks = widget.checks;
     final kit = ListenScope.of(context)?.kit;
+    // where each tab that can be asked for stands, as they are added
+    var opensOn = 0;
+    void note(ChecksTab tab, int at) {
+      if (widget.initialTab == tab) opensOn = at;
+    }
+
     final tabs = <(Widget, Widget)>[
       (
         _tab(context.tr('staging.title'), _pending),
@@ -154,7 +160,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
       ],
     ];
     final lib = widget.library;
+    if (kit != null) note(ChecksTab.bookmarks, 1);
+    if (checks != null) note(ChecksTab.marks, kit != null ? 2 : 1);
     if (lib != null) {
+      note(ChecksTab.duplicates, tabs.length);
       tabs.add((
         _tab(context.tr('app.duplicates.tab'), _duplicates),
         DuplicatesTab(library: lib, onChanged: _refreshCounts),
@@ -166,9 +175,7 @@ class _ChecksScreenState extends State<ChecksScreen> {
     }
     return DefaultTabController(
       length: tabs.length,
-      initialIndex: widget.initialTab == ChecksTab.bookmarks && kit != null
-          ? 1
-          : 0,
+      initialIndex: opensOn,
       child: Scaffold(
         appBar: ShellAppBar(
           title: Text(context.tr('app.checks_entry.import_and_checks')),

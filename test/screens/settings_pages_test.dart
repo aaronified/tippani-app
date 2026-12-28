@@ -19,11 +19,11 @@ import '../support/settings_nav.dart';
 
 /// The groups a phone with no server is offered.
 const _groups = [
-  'Library',
-  'Servers and sync',
-  'Preferences',
-  'Look',
-  'About and updates',
+  'Library tools',
+  'Reading & review',
+  'Look & language',
+  'Connections',
+  'Backup, updates & help',
 ];
 
 void main() {
@@ -84,7 +84,7 @@ void main() {
     'every row of a settings list has the same room above and below its words, one line or several',
     (t) async {
       await openApp(t, height: 2400);
-      await openSettingsGroup(t, 'About and updates');
+      await openSettingsGroup(t, 'Backup, updates & help');
       final rows = find.byType(ListTile);
       expect(rows, findsAtLeastNWidgets(5));
       for (final e in rows.evaluate()) {
@@ -139,13 +139,15 @@ void main() {
     'every row of About and updates has a line under it and leads somewhere',
     (t) async {
       await openApp(t, height: 1800);
-      await openSettingsGroup(t, 'About and updates');
+      await openSettingsGroup(t, 'Backup, updates & help');
       final rows = find.byType(ListTile);
       expect(rows, findsAtLeastNWidgets(5));
       for (final e in rows.evaluate()) {
         final tile = e.widget as ListTile;
         final name = (tile.title! as Text).data;
         expect(tile.subtitle, isNotNull, reason: '$name has no line under it');
+        // the app's update is done on its own row, by the button at its end
+        if (tile.trailing is FilledButton) continue;
         expect(
           find.descendant(
             of: find.byElementPredicate((x) => x == e),
@@ -157,32 +159,29 @@ void main() {
       }
       // what the licences row used to print is on the page it opens
       expect(find.textContaining('GPL-3.0'), findsNothing);
-      await t.tap(find.text('Licences, source and credits'));
+      await t.tap(find.text('About and licences'));
       await t.pumpAndSettle();
       expect(find.textContaining('GPL-3.0'), findsOneWidget);
       expect(find.textContaining('Tabler Icons'), findsOneWidget);
     },
   );
 
-  testWidgets('Server administration is one list, its rows meeting', (t) async {
+  testWidgets('Server admin lists the people, then the server', (t) async {
     t.view.physicalSize = const Size(412, 1400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await t.pumpWidget(
-      MaterialApp(
-        home: AdminScreen(service: FakeAdmin(), files: FakeServerFiles()),
-      ),
-    );
+    await t.pumpWidget(MaterialApp(home: AdminScreen(service: FakeAdmin())));
     await t.pumpAndSettle();
-    final rows = find.byType(ListTile);
-    expect(rows, findsNWidgets(6));
-    for (var i = 1; i < 6; i++) {
-      expect(
-        t.getTopLeft(rows.at(i)).dy,
-        t.getBottomLeft(rows.at(i - 1)).dy,
-        reason: 'a gap over row $i',
-      );
-    }
+    expect(find.byType(ListTile), findsNWidgets(2));
+    final at = [
+      for (final words in [
+        'Users',
+        'Library folders',
+        'Rebuild the search index',
+      ])
+        t.getTopLeft(find.text(words)).dy,
+    ];
+    expect(at, [...at]..sort());
   });
 
   testWidgets(

@@ -1,108 +1,87 @@
 import 'package:flutter/material.dart';
 
 import '../admin/admin_service.dart';
-import '../admin/server_files.dart';
-import 'admin_backup_screen.dart';
+import '../app_controller.dart';
 import 'admin_folders_screen.dart';
-import 'admin_jobs_screen.dart';
-import 'admin_sources_screen.dart';
-import 'admin_update_screen.dart';
 import 'admin_users_screen.dart';
 import 'admin_widgets.dart' show attempt, say;
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
-import '../theme/material_surface.dart';
 import 'prefs_widgets.dart';
+import 'settings/settings_rows.dart';
+import 'translate_switch.dart';
 
-/// Running the server: its users, jobs, backups, updates, library folders and metadata sources. Only an admin
-/// account is offered this (Settings hides it for anyone else), and the server checks again on every call.
+/// Running the server: its users, the translation engine, library folders and the search index. Its backups and
+/// updates are under Backup, updates & help, its jobs under Library tools and its lookups under Connections. Only an
+/// admin account is offered this (Settings hides it for anyone else), and the server checks again on every call.
 class AdminScreen extends StatelessWidget {
   const AdminScreen({
     super.key,
-    required this.service,
-    required this.files,
+    this.service,
     this.myName = '',
+    this.controller,
+    this.focus,
   });
 
-  final AdminService service;
-  final ServerFiles files;
+  /// Null where the app has no way to run the server (a test).
+  final AdminService? service;
   final String myName;
+
+  /// For the translation switch, which needs a paired phone; null leaves it out.
+  final AppController? controller;
+
+  /// The row asked for by name, lit as the page opens.
+  final String? focus;
 
   @override
   Widget build(BuildContext context) {
-    Widget row(
-      IconData icon,
-      String title,
-      String hint,
-      Widget Function() to,
-    ) => ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(hint),
-      trailing: const Icon(Ti.chevronRight),
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => to())),
-    );
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(
-        title: Text(context.tr('app.admin.server_administration')),
-      ),
-      body: UnderTheBar(
-        builder: (context) => ListView(
-          padding: PageHead.under(
-            context,
-            const EdgeInsets.only(top: 8, bottom: 24),
+    final service = this.service;
+    final controller = this.controller;
+    void push(Widget screen) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen));
+    return SettingsPage(
+      title: context.tr('app.hub.admin'),
+      focus: focus,
+      children: [
+        if (service != null)
+          PrefGroup(
+            title: context.tr('app.hub.people'),
+            children: [
+              Marked(
+                'users',
+                child: SettingsRow(
+                  icon: Ti.users,
+                  title: context.tr('app.admin.users'),
+                  subtitle: context.tr('app.admin.add_a_reader_make_an_admin'),
+                  onTap: () =>
+                      push(AdminUsersScreen(service: service, myName: myName)),
+                ),
+              ),
+            ],
           ),
+        PrefGroup(
+          title: context.tr('app.settings.server'),
           children: [
-            // one card of rows, as the page that leads here and every other settings page draws them
-            PrefGroup(
-              children: [
-                row(
-                  Ti.users,
-                  context.tr('app.admin.users'),
-                  context.tr('app.admin.add_a_reader_make_an_admin'),
-                  () => AdminUsersScreen(service: service, myName: myName),
+            if (controller != null && controller.paired)
+              Marked(
+                'translation',
+                child: TranslateSwitch(controller: controller),
+              ),
+            if (service != null) ...[
+              Marked(
+                'folders',
+                child: SettingsRow(
+                  icon: Ti.folderOpen,
+                  title: context.tr('settings.library.folders.label'),
+                  subtitle: context.tr('app.hub.folders_note'),
+                  onTap: () => push(AdminFoldersScreen(service: service)),
                 ),
-                row(
-                  Ti.history,
-                  context.tr('settings.section.jobs.label'),
-                  context.tr('app.admin.what_is_running_and_waiting_what'),
-                  () => AdminJobsScreen(service: service),
-                ),
-                row(
-                  Ti.databaseExport,
-                  context.tr('app.admin_backup.server_backup'),
-                  context.tr('app.admin.make_a_backup_keep_it_on'),
-                  () => AdminBackupScreen(service: service, files: files),
-                ),
-                row(
-                  Ti.circleArrowDown,
-                  context.tr('app.admin_update.server_updates'),
-                  context.tr('app.admin.the_version_it_runs_and_updating'),
-                  () => AdminUpdateScreen(service: service),
-                ),
-                row(
-                  Ti.folderOpen,
-                  context.tr('settings.library.folders.label'),
-                  context.tr('app.admin.folders_on_the_server_that_quotes'),
-                  () => AdminFoldersScreen(service: service),
-                ),
-                row(
-                  Ti.worldSearch,
-                  context.tr('metadata.help.metadata-sources.term'),
-                  context.tr('app.admin.who_the_server_asks_for_details'),
-                  () => AdminSourcesScreen(service: service),
-                ),
-              ],
-            ),
-            // the server's search, kept here rather than under Metadata sources, which have nothing to do with it
-            PrefGroup(
-              title: context.tr('common.help.topbar.search.term'),
-              children: [
-                // an action done here, not a page to open, so not drawn as the rows above are
-                Padding(
+              ),
+              // the server's search: an action done here, not a page to open, so not drawn as the rows above are
+              Marked(
+                'index',
+                child: Padding(
                   padding: const EdgeInsets.all(prefInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,11 +118,11 @@ class AdminScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ],
         ),
-      ),
+      ],
     );
   }
 }

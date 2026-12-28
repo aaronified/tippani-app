@@ -3,20 +3,16 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../listen/listen_kit.dart';
 import '../../listen/player/download_state.dart';
-import '../../theme/material_surface.dart';
 import '../../theme/danger.dart';
 import '../../theme/icon_sizes.dart';
 import '../../theme/tabler.dart';
 import '../../widgets/row_card.dart';
 import 'abs_cover.dart';
-import 'book_files_section.dart';
 import 'download_actions.dart';
 import 'listen_format.dart';
 import 'listen_settings_screen.dart';
-import 'player_screen.dart';
 import '../../text/text_direction.dart';
 import '../../widgets/problem_note.dart';
-import '../library_widgets.dart';
 
 /// The words for why a download stopped. Pure, so each is tested.
 String downloadProblemToken(DownloadProblem p) => switch (p) {
@@ -27,17 +23,6 @@ String downloadProblemToken(DownloadProblem p) => switch (p) {
   DownloadProblem.other => 'app.listen.dl_other',
 };
 
-/// "Downloads (N)": the books on this phone, each with its size, a way to stop one that is coming and to delete
-/// one that is here, and the total at the foot.
-class DownloadsScreen extends StatefulWidget {
-  const DownloadsScreen({super.key, required this.kit});
-
-  final ListenKit kit;
-
-  @override
-  State<DownloadsScreen> createState() => _DownloadsScreenState();
-}
-
 /// The credit line of a download: its author and, when different, its narrator.
 String downloadCredit(DownloadItem d) {
   final names = <String>[
@@ -47,75 +32,7 @@ String downloadCredit(DownloadItem d) {
   return names.toSet().join(' · ');
 }
 
-class _DownloadsScreenState extends State<DownloadsScreen> {
-  ListenKit get kit => widget.kit;
-  @override
-  void initState() {
-    super.initState();
-    // Books saved before posters and details were kept get them now, if the server answers.
-    kit.player.backfillDownloads();
-  }
-
-  /// Loads the book paused and shows the player; a book still coming has nothing to play yet.
-  Future<void> _open(DownloadItem d) async {
-    if (!d.isDone) return;
-    await kit.player.play(
-      itemId: d.itemId,
-      title: d.title,
-      author: d.author,
-      coverUrl: switch (kit.player.posterOf(d.itemId)) {
-        final path? => Uri.file(path).toString(),
-        null => null,
-      },
-      paused: true,
-    );
-    if (!mounted) return;
-    await openPlayer(context, kit);
-  }
-
-  @override
-  Widget build(BuildContext context) => BookFilesBuilder(
-    builder: (context, files, flying) => ListenableBuilder(
-      listenable: kit.player,
-      builder: (context, _) {
-        final list = kit.player.downloads;
-        final total =
-            list.fold<int>(0, (a, d) => a + d.bytesDone) +
-            files.fold<int>(0, (a, f) => a + f.bytes);
-        final count = list.length + files.length;
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          // the tab's own heading: the two show the same downloads (#332)
-          appBar: ShellAppBar(title: Text(context.tr('app.nav.downloads'))),
-          body: UnderTheBar(
-            builder: (context) => count == 0 && flying.isEmpty
-                ? EmptyState(
-                    icon: Ti.download,
-                    hint: context.tr('app.listen.no_downloads'),
-                  )
-                : ListView(
-                    padding: PageHead.under(
-                      context,
-                      EdgeInsets.only(
-                        bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                    ),
-                    children: [
-                      DownloadsTotal(bytes: total),
-                      for (final d in list)
-                        DownloadTile(kit: kit, item: d, onOpen: () => _open(d)),
-                      ...bookFileRows(context, files, flying),
-                    ],
-                  ),
-          ),
-        );
-      },
-    ),
-  );
-}
-
-/// What the downloads take on this phone, on a line of its own at the head of the list. Shared by this screen and the
-/// Downloads tab, which had it at the foot here and squeezed beside a group's name there.
+/// What the downloads take on this phone, on a line of its own at the head of the list.
 class DownloadsTotal extends StatelessWidget {
   const DownloadsTotal({super.key, required this.bytes});
 
@@ -201,8 +118,7 @@ List<Widget> downloadRemedies(
   ];
 }
 
-/// One downloaded audiobook: its poster, title, credit, size or progress, and a way to stop it or delete it. Shared by
-/// this screen and the Downloads tab so the two cannot drift.
+/// One downloaded audiobook: its poster, title, credit, size or progress, and a way to stop it or delete it.
 class DownloadTile extends StatelessWidget {
   const DownloadTile({
     super.key,

@@ -222,7 +222,7 @@ void main() {
     world?.call(queue);
     await t.pumpWidget(TippaniApp(controller: c, harness: harness));
     await t.pumpAndSettle();
-    await openSettingsEntry(t, 'Details and duplicates');
+    await openSettingsEntry(t, 'Missing details');
   }
 
   /// A moment of a run: the app asks the server every two seconds, and a bar that goes on moving never settles.
@@ -332,7 +332,7 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     queue.make('running', done: 1);
-    await t.tap(find.text('Details and duplicates'));
+    await t.tap(find.text('Missing details'));
     // the bar moves for as long as the run does, so there is no settling to wait for
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 200));

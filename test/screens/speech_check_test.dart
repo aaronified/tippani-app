@@ -12,8 +12,8 @@ import 'package:tippani/listen/player/listen_prefs.dart';
 import 'package:tippani/listen/speech/speech_check.dart';
 import 'package:tippani/listen/speech/speech_model_engine.dart';
 import 'package:tippani/listen/speech/speech_model_files.dart';
-import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/screens/listen/speech_check_screen.dart';
+import 'package:tippani/screens/settings/clips_page.dart';
 import 'package:tippani/settings/preference_scope.dart';
 import 'package:tippani/theme/material_surface.dart' show SurfaceCard;
 
@@ -712,12 +712,11 @@ void main() {
     });
   });
 
-  testWidgets('Settings > Bookmarks has the Speech check row that opens it', (
-    t,
-  ) async {
-    await show(t, screen: ListenSettingsScreen(kit: kit));
-    await t.scrollUntilVisible(find.text('Speech check'), 200);
-    await t.tap(find.text('Speech check'));
+  testWidgets('Settings > Clips into words has the row that opens the speech '
+      'check', (t) async {
+    await show(t, screen: ClipsPage(kit: kit));
+    await t.scrollUntilVisible(find.text('Try each way on a sample'), 200);
+    await t.tap(find.text('Try each way on a sample'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('speech-phone')), findsOneWidget);
   });

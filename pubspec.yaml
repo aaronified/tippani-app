@@ -89,6 +89,7 @@ flutter:
     - assets/share/
     - assets/provider_marks/
     - assets/l10n/
+    - assets/search/
     - assets/textures/
     - assets/fonts/tabler/LICENSE
     - assets/licences/

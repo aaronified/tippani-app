@@ -185,9 +185,11 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await t.tap(find.text('Look'));
+      await t.ensureVisible(find.text('Look & language'));
       await t.pumpAndSettle();
-      final title = t.getRect(find.text('Look').last);
+      await t.tap(find.text('Look & language'));
+      await t.pumpAndSettle();
+      final title = t.getRect(find.text('Look & language').last);
       expect(page(t).top, lessThan(title.top));
       final rows = find.descendant(
         of: find.byType(ListView).last,

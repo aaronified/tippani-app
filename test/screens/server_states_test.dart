@@ -17,6 +17,7 @@ import 'package:tippani/sources/sources_service.dart';
 import 'package:tippani/tools/koreader_service.dart';
 import 'package:tippani/tools/server_tools.dart';
 
+import '../support/settings_nav.dart';
 import '../support/fake_abs.dart';
 import '../support/fake_listen.dart';
 import '../support/fake_quiz.dart';
@@ -116,42 +117,34 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> settingsPage(WidgetTester t, String label) async {
-    await tab(t, 'Settings');
-    await press(t, find.text(label));
-  }
+  Future<void> settingsPage(WidgetTester t, String label) =>
+      openSettingsGroup(t, label);
 
   group('a page that could not be read (A-101)', () {
     for (final (group, row, path, title) in const [
       (
-        'Servers and sync',
-        'Speech models',
+        'Listening',
+        'Server’s speech models',
         '/models/speech',
         'Could not read the speech models.',
       ),
       (
-        'Servers and sync',
+        'Connections',
         'Audiobookshelf',
         '/integrations/abs',
         'Could not read the connection.',
       ),
       (
-        'Servers and sync',
+        'Connections',
         'Grimmory',
         '/integrations/grimmory',
         'Could not read the connection.',
       ),
       (
-        'Servers and sync',
-        'KOReader and Readest',
+        'Connections',
+        'E-readers',
         '/koreader/setup',
         'Could not read the setup.',
-      ),
-      (
-        'Administration',
-        'Translation',
-        '/admin/translate',
-        'Could not read the translation settings.',
       ),
     ]) {
       testWidgets('$row says what, then why, in the middle of the page, with '
@@ -165,7 +158,8 @@ void main() {
                 p == path ? s.json({'error': 'boom'}, 500) : null,
         );
         await settingsPage(t, group);
-        await press(t, find.text(row));
+        if (group == 'Listening') await pressText(t, 'Clips into words');
+        await pressText(t, row);
 
         expect(t.getCenter(find.text(title)).dx, closeTo(412 / 2, 1));
         expect(t.getCenter(find.text(title)).dy, greaterThan(915 / 4));
@@ -183,6 +177,35 @@ void main() {
     }
   });
 
+  testWidgets('a translation setting that could not be read says what, then '
+      'why, on its row, with Try again and the server\'s words behind '
+      'Details', (t) async {
+    const path = '/admin/translate';
+    await open(
+      t,
+      pair: true,
+      world: (s) => s
+        ..admin = true
+        ..extra = (r, p) async =>
+            p == path ? s.json({'error': 'boom'}, 500) : null,
+    );
+    await settingsPage(t, 'Server admin');
+    expect(
+      find.text('Could not read the translation settings.'),
+      findsOneWidget,
+    );
+    expect(find.text('The server could not do that.'), findsOneWidget);
+    expect(find.text('boom'), findsNothing);
+    await press(t, find.text('Details'));
+    expect(find.text('boom'), findsOneWidget);
+
+    int asked() =>
+        server.requests.where((r) => r.url.path.endsWith(path)).length;
+    final before = asked();
+    await press(t, find.text('Try again'));
+    expect(asked(), greaterThan(before));
+  });
+
   testWidgets('on an old server every greyed row names the same release, in '
       'words that can be read (A-122)', (t) async {
     await open(
@@ -193,20 +216,27 @@ void main() {
         ..revision = 9
         ..features.clear(),
     );
-    await settingsPage(t, 'Servers and sync');
     final words = find.text('Update your Tippani server to 3.19 or newer.');
-    expect(words, findsNWidgets(4));
-    expect(
+    void readable() => expect(
       t.renderObject<RenderParagraph>(words.first).text.style?.color,
       isNot(Theme.of(t.element(words.first)).disabledColor),
     );
+    await settingsPage(t, 'Connections');
+    expect(words, findsNWidgets(3));
+    readable();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await settingsPage(t, 'Listening');
+    await pressText(t, 'Clips into words');
+    expect(words, findsOneWidget);
+    readable();
   });
 
   testWidgets('Paired devices puts this phone first and Unpair every device '
       'last, saying this phone goes too (A-102)', (t) async {
     await open(t, pair: true);
-    await settingsPage(t, 'Servers and sync');
-    await press(t, find.text('Paired devices'));
+    await settingsPage(t, 'Server and sync');
+    await pressText(t, 'Paired devices');
 
     double top(String words) => t.getTopLeft(find.text(words)).dy;
     expect(top('This phone'), lessThan(top('Old tablet')));
@@ -222,11 +252,11 @@ void main() {
     'server (A-116)',
     (t) async {
       await open(t);
-      await settingsPage(t, 'Servers and sync');
+      await settingsPage(t, 'Server and sync');
       final pair = find.widgetWithText(FilledButton, 'Pair this phone');
       expect(
         t.getTopLeft(pair).dy,
-        lessThan(t.getTopLeft(find.text('Forget this server')).dy),
+        lessThan(t.getTopLeft(find.text('Disconnect this phone')).dy),
       );
       await press(t, pair);
       expect(find.text('Pairing code'), findsOneWidget);
@@ -254,12 +284,12 @@ void main() {
     testWidgets('the rows only the server can answer are greyed, readably, and '
         'open nothing', (t) async {
       await open(t, size: const Size(412, 2400));
-      await settingsPage(t, 'Library');
+      await settingsPage(t, 'Library tools');
       expect(find.text(_needsPairing), findsNWidgets(5));
       for (final title in [
         'Source files',
         'People and characters',
-        'Details and duplicates',
+        'Missing details',
         'Statistics',
         'Bin',
       ]) {
@@ -273,7 +303,7 @@ void main() {
           reason: title,
         );
         await press(t, find.text(title));
-        expect(find.text('Library'), findsOneWidget, reason: title);
+        expect(find.text('Library tools'), findsOneWidget, reason: title);
         expect(find.text(title), findsOneWidget, reason: title);
       }
       final words = t.renderObject<RenderParagraph>(
@@ -287,16 +317,16 @@ void main() {
 
     testWidgets('paired, those rows open', (t) async {
       await open(t, pair: true, size: const Size(412, 2400));
-      await settingsPage(t, 'Library');
+      await settingsPage(t, 'Library tools');
       expect(find.text(_needsPairing), findsNothing);
       await press(t, find.text('Bin'));
-      expect(find.text('Library'), findsNothing);
+      expect(find.text('Library tools'), findsNothing);
     });
 
     testWidgets('Audiobooks does not say it is connected through the server, '
         'and offers to pair', (t) async {
       await open(t);
-      await settingsPage(t, 'Audiobooks and voice');
+      await tab(t, 'Listen');
       expect(find.textContaining('through your Tippani server'), findsNothing);
       expect(find.text('Browse audiobooks'), findsNothing);
       expect(
