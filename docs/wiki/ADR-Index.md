@@ -191,3 +191,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0158](ADR-0158-One-Template-Per-Kind-Of-Field-And-A-Date-Is-Taken-By-One.md): One template per kind of field, and a date is taken by one
 - [ADR-0159](ADR-0159-A-Fetch-A-Lookup-And-A-Sync-Say-What-Came-Of-Them-In-One-Set-Of-Words.md): A fetch, a lookup and a sync say what came of them, in one set of words
 - [ADR-0160](ADR-0160-Find-Dates-Is-Started-From-The-Phone-And-Its-Days-Are-Pulled-When-It-Ends.md): Find dates is started from the phone, and its days are pulled when it ends
+- [ADR-0161](ADR-0161-The-Car-Has-Two-Tabs-Downloads-And-One-List-Of-The-Library-With-A-Poster-On-Every-Book.md): The car has two tabs, Downloads and one list of the Library, with a poster on every book

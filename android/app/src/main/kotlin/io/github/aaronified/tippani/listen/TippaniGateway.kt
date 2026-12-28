@@ -229,6 +229,13 @@ class TippaniGateway(
         }
     }
 
+    /// The phone's network changed: a "not in use" answer was about the old one and is forgotten, so the next caller asks;
+    /// a good one is read again but stands meanwhile, for a player in the middle of a book.
+    fun networkChanged() {
+        val d = decision ?: return
+        if (d.use) d.invalidated = true else decision = null
+    }
+
     /// The choice is stale: the server said 409 or 401, so read it again (not more often than [minReadGapMs]).
     fun invalidate() {
         decision?.invalidated = true

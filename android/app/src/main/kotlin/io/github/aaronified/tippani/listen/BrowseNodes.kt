@@ -48,53 +48,24 @@ fun <T> pageOf(all: List<T>, page: Int, pageSize: Int): List<T> {
 /// The words the tree shows. The service fills them from string resources, a test uses fixed English.
 interface BrowseLabels {
     val root: String
-    val tabContinue: String
-    val tabRecent: String
-    val tabLibraries: String
     val tabDownloads: String
-    val authors: String
-    val series: String
-    val collections: String
-    val discovery: String
+    val tabLibrary: String
     val signIn: String
     val unreachable: String
     val unreachableHint: String
     val noSignal: String
     val tippaniUnreachable: String
     val absUnreachable: String
-    val offlineHint: String
-    val nothingDownloaded: String
 
-    /// The one row a folder shows while the server is still answering (ADR-0084).
-    val loading: String get() = "..."
-    fun books(count: Int): String
-    fun items(count: Int): String
-}
+    /// The one row the Library shows while the server is still answering (ADR-0084).
+    val connecting: String get() = "..."
 
-/// The Android Auto settings of the official app, with its defaults. Dart can set them later through the
-/// native store; until then these defaults apply.
-data class BrowseSettings(
-    /// A list longer than this is grouped by first letter.
-    val drawdownLimit: Int = 100,
-    /// Series books in sequence order, ascending unless this is false.
-    val seriesAscending: Boolean = true,
-) {
-    companion object {
-        const val KEY_DRAWDOWN = "auto.drawdownLimit"
-        const val KEY_SERIES_ASCENDING = "auto.seriesAscending"
-
-        fun from(kv: KeyValue): BrowseSettings {
-            val d = BrowseSettings()
-            return BrowseSettings(
-                drawdownLimit = kv.get(KEY_DRAWDOWN)?.toIntOrNull()?.coerceAtLeast(1) ?: d.drawdownLimit,
-                seriesAscending = kv.get(KEY_SERIES_ASCENDING)?.let { it != "false" } ?: d.seriesAscending,
-            )
-        }
-    }
+    /// The row holding books [from] to [to] of a Library too long for one answer.
+    fun booksRange(from: Int, to: Int): String
 }
 
 /// A book the phone holds offline, as the Downloads tab shows it. [id] is the library item id, the same id
-/// the other tabs use, so tapping one plays through the same path.
+/// the Library uses, so tapping one plays through the same path.
 data class BrowseBook(
     val id: String,
     val title: String,
@@ -124,25 +95,23 @@ object DownloadedBooks {
 object BrowseIds {
     const val ROOT = "root"
     const val RECENT_ROOT = "recent_root"
-    const val CONTINUE = "tab:continue"
-    const val RECENT = "tab:recent"
-    const val LIBRARIES = "tab:libraries"
     const val DOWNLOADS = "tab:downloads"
+    const val LIBRARY = "tab:library"
     const val SIGN_IN = "info:sign_in"
     const val UNREACHABLE = "info:unreachable"
     const val NO_SIGNAL = "info:no_signal"
     const val TIPPANI_UNREACHABLE = "info:tippani_unreachable"
     const val ABS_UNREACHABLE = "info:abs_unreachable"
-    const val NOTHING_DOWNLOADED = "info:nothing_downloaded"
     const val LOADING = "info:loading"
 
-    const val LETTER = ":letter:"
+    private const val PART_PREFIX = "library:part:"
 
-    fun library(id: String) = "lib:$id"
-    fun list(lib: String, kind: String) = "list:$lib:$kind"
-    fun author(lib: String, id: String) = "author:$lib:$id"
-    fun series(lib: String, id: String) = "series:$lib:$id"
-    fun collection(lib: String, id: String) = "coll:$lib:$id"
+    /// The row holding the [part]th run of a long Library, counting from zero.
+    fun libraryPartId(part: Int) = "$PART_PREFIX$part"
+
+    /// The run [mediaId] holds, when it is such a row, else null.
+    fun libraryPart(mediaId: String): Int? =
+        if (mediaId.startsWith(PART_PREFIX)) mediaId.removePrefix(PART_PREFIX).toIntOrNull()?.takeIf { it > 0 } else null
 
     /// The library item id when [mediaId] names a book, else null.
     fun bookId(mediaId: String): String? {

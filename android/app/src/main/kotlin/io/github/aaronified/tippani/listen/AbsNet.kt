@@ -125,6 +125,11 @@ class AbsNet(
     /// Why the gateway is not in use (see [GatewayReason]); not set up when there is no gateway.
     suspend fun gatewayReason(): GatewayReason = gateway?.reason() ?: GatewayReason.NOT_SET_UP
 
+    /// The phone's network changed (see [TippaniGateway.networkChanged]).
+    fun networkChanged() {
+        gateway?.networkChanged()
+    }
+
     /// The last choice with no request, for code that cannot wait.
     fun viaGatewayCached(): Boolean = gateway?.usableCached() == true
 

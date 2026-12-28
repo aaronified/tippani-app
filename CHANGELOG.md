@@ -11,6 +11,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - Find dates for works that only have a year: Details and duplicates has a Missing dates card at the head of its list. With a paired server on 3.25 or newer, a press asks what each work is linked to for its month and day, shows how far it is, and lists what was filled, where the years disagree, what could not be fetched, what had no date and what is linked to nothing. The new days reach the phone when it ends.
 
+### Changed
+
+- Android Auto opens on your downloads: the car now has two tabs, Downloads and Library. Library is one list of every book, sorted by title; it says "Connecting…" until your server answers, shows books only when it has, says what is wrong when it cannot, and tries again when the network changes. A list longer than 250 books goes on in rows at its foot, such as "Books 251 to 500". The Continue, Recent and Libraries tabs, with their Authors, Series, Collections and Discovery folders, are gone from the car, and a search there finds books, not series. "Play my audiobook" and resuming work as before.
+
+### Fixed
+
+- Posters in Android Auto's lists: every book in Downloads and Library shows its cover. A cover the phone does not have is fetched when the car asks for it, and kept small.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added

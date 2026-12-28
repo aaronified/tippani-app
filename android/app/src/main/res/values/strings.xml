@@ -3,7 +3,6 @@
     <!-- The audiobook player's notification and Android Auto texts. Bengali is in values-bn/strings.xml. -->
     <string name="listen_channel_name">Audiobook playback</string>
     <string name="listen_root">Tippani</string>
-    <string name="listen_continue">Continue</string>
     <string name="listen_jump_back">Rewind %1$d seconds</string>
     <string name="listen_jump_forward">Fast-forward %1$d seconds</string>
     <string name="listen_speed">Change playback speed</string>
@@ -13,30 +12,16 @@
     <string name="listen_download_title">Downloading audiobooks</string>
     <string name="listen_download_waiting">Getting ready</string>
     <!-- The Android Auto browse tree (BrowseTree). -->
-    <string name="listen_tab_recent">Recent</string>
-    <string name="listen_tab_libraries">Libraries</string>
+    <string name="listen_tab_library">Library</string>
     <string name="listen_tab_downloads">Downloads</string>
-    <string name="listen_authors">Authors</string>
-    <string name="listen_series">Series</string>
-    <string name="listen_collections">Collections</string>
-    <string name="listen_discovery">Discovery</string>
     <string name="listen_sign_in_on_phone">Sign in on your phone</string>
     <string name="listen_unreachable">Can\'t reach Audiobookshelf</string>
     <string name="listen_no_signal">No signal</string>
     <string name="listen_tippani_unreachable">Can\'t reach your Tippani server</string>
     <string name="listen_abs_unreachable">Your Tippani server can\'t reach Audiobookshelf</string>
-    <string name="listen_offline_hint">Showing what is on this phone</string>
-    <string name="listen_nothing_downloaded">Nothing downloaded</string>
-    <string name="listen_loading">Loading…</string>
+    <string name="listen_connecting">Connecting…</string>
+    <string name="listen_books_range">Books %1$d to %2$d</string>
     <string name="listen_unreachable_hint">Check the phone\'s connection</string>
-    <plurals name="listen_books_count">
-        <item quantity="one">%1$d book</item>
-        <item quantity="other">%1$d books</item>
-    </plurals>
-    <plurals name="listen_items_count">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
-    </plurals>
     <!-- Home-screen widgets (listen/widget). -->
     <string name="widget_now_playing_label">Now playing</string>
     <string name="widget_now_playing_description">The audiobook you are listening to, with play, jump and bookmark buttons</string>

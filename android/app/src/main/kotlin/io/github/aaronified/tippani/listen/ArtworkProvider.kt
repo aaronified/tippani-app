@@ -15,13 +15,13 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.FileNotFoundException
 
-/// Hands Android Auto the poster of the book that is playing, as a small picture it can open.
+/// Hands Android Auto the poster of a book, as a small picture it can open: the book that is playing and the rows of the
+/// browse tree.
 ///
-/// The small player does not show a poster that is a file path in this app's private folder, or a web address it cannot
-/// sign in to; the full-screen player did, from a bitmap. A content address that this app serves itself works for
-/// both, which is how Google's own media samples do it. The picture is the poster the app already keeps (a downloaded
-/// book's, or the one kept for continuing), made at most [PosterSize.MAX] pixels on its long side and kept in the cache
-/// folder. Read only, covers only, by book id.
+/// Android Auto does not show a poster that is a file path in this app's private folder, or a web address it cannot
+/// sign in to. A content address that this app serves itself works, which is how Google's own media samples do it. The
+/// picture is made at most [PosterSize.MAX] pixels on its long side and kept in the cache folder. Where it comes from,
+/// and which books may be fetched from the server, is [PosterLookup]'s. Read only, covers only, by book id.
 class ArtworkProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
@@ -41,8 +41,6 @@ class ArtworkProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?): Int = 0
 
     companion object {
-        private val ID = Regex("[A-Za-z0-9_\\-]{1,80}")
-
         fun authority(context: Context) = "${context.packageName}.artwork"
 
         /// The address of a book's poster for Android Auto.
@@ -56,35 +54,40 @@ class ArtworkProvider : ContentProvider() {
             return seg[1].takeIf { PosterId.valid(it) }
         }
 
-        /// The small picture of a book's poster, made if it is not there yet, or null when the book has no poster here. The
-        /// poster of the book being played is fetched from the server when it is not on the phone yet; any other book's
-        /// is only served if it is already kept (fetching one replaces the one kept for continuing).
-        internal fun small(ctx: Context, itemId: String): File? {
-            var source = Posters.of(ctx, itemId)
-            if (source == null && ListenGraph.store(ctx).lastBook?.itemId == itemId) {
+        /// The small picture of a book's poster, made if it is not there yet, or null when there is none to give.
+        internal fun small(ctx: Context, itemId: String): File? = PosterLookup(
+            dir = File(ctx.cacheDir, "artwork"),
+            kept = { Posters.of(ctx, it) },
+            playing = { ListenGraph.store(ctx).lastBook?.itemId },
+            keepPlaying = { id ->
                 try {
-                    runBlocking(Dispatchers.IO) { withTimeout(8_000) { withContext(Dispatchers.IO) { ContinueCache.refresh(ctx, itemId) } } }
+                    runBlocking(Dispatchers.IO) { withTimeout(8_000) { withContext(Dispatchers.IO) { ContinueCache.refresh(ctx, id) } } }
                 } catch (e: Exception) {
                     // no poster this time; the player asks again the next time it shows the item
                 }
-                source = Posters.of(ctx, itemId)
-            }
-            if (source == null) return null
-            val dir = File(ctx.cacheDir, "artwork").also { it.mkdirs() }
-            val out = File(dir, "$itemId.jpg")
-            if (out.isFile && out.length() > 0 && out.lastModified() >= source.lastModified()) return out
+            },
+            listed = { ListedBooks.shared.has(it) },
+            transport = {
+                val net = ListenGraph.net(ctx)
+                // A process that has browsed nothing yet has made no choice of server, and has no address to ask.
+                runBlocking(Dispatchers.IO) { net.viaGateway() }
+                OkHttpTransport(PosterLookup.bounded(net.streamClient())) { net.serverUrl() }
+            },
+            shrink = ::shrink,
+        ).small(itemId)
+
+        private fun shrink(source: File, out: File): Boolean {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(source.path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
             val opts = BitmapFactory.Options().apply { inSampleSize = PosterSize.sampleSize(bounds.outWidth, bounds.outHeight) }
-            val decoded = BitmapFactory.decodeFile(source.path, opts) ?: return null
+            val decoded = BitmapFactory.decodeFile(source.path, opts) ?: return false
             val (w, h) = PosterSize.fit(decoded.width, decoded.height)
             val scaled = if (w == decoded.width && h == decoded.height) decoded else Bitmap.createScaledBitmap(decoded, w, h, true)
-            val part = File(dir, "$itemId.jpg.part")
-            part.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            out.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }
             if (scaled !== decoded) scaled.recycle()
             decoded.recycle()
-            return if (part.length() > 0 && part.renameTo(out)) out else null
+            return true
         }
     }
 }
