@@ -19,6 +19,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
+- Find dates for works that only have a year: Details and duplicates has a Missing dates card at the head of its list. With a paired server on 3.25 or newer, a press asks what each work is linked to for its month and day, shows how far it is, and lists what was filled, where the years disagree, what could not be fetched, what had no date and what is linked to nothing. The new days reach the phone when it ends.
 - A work can hold its month and day: the Year of a book, film, show or game takes a whole date, such as a first publication day, and says it in words on the work's page. Day and Month start on "—". Lookups and checks fill them where the source gives them, never over what you typed or cleared. They sync with a server that has them; with an older one they stay on the phone.
 
 ### Changed

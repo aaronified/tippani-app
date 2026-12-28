@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
-import '../theme/icon_sizes.dart';
-import '../theme/tabler.dart';
-import 'anchored_popup.dart';
+import '../widgets/info_dot.dart';
 
 /// The words for why Grimmory holds only a nearest form of a field, one token per reason the server names (ADR-0117).
 /// A reason this app does not know says the generic one rather than nothing, as the web does.
@@ -25,37 +23,10 @@ class LimitDot extends StatelessWidget {
   final String why;
 
   @override
-  Widget build(BuildContext context) {
-    final title = context.tr('app.work.grimmory_limited_title', {'x': field});
-    return Builder(
-      builder: (anchor) => IconButton(
-        tooltip: title,
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        padding: EdgeInsets.zero,
-        icon: Icon(
-          Ti.infoCircle,
-          size: IconSizes.inline,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-        onPressed: () => showAnchoredPopup<void>(
-          anchor,
-          builder: (ctx) => Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(ctx).textTheme.titleSmall),
-                const SizedBox(height: 8),
-                Text(grimmoryLimitSentence(ctx, why)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => InfoDot(
+    title: context.tr('app.work.grimmory_limited_title', {'x': field}),
+    body: grimmoryLimitSentence(context, why),
+  );
 }
 
 /// A row's label with the dot beside it when [why] is set.
