@@ -228,6 +228,8 @@ class BrowseBudgetTest {
         }
         assertEquals(listOf(book("old")), b.children(BrowseIds.LIBRARY))
         assertEquals(listOf(book("old")), b.children(BrowseIds.LIBRARY))
+        // The refresh runs on another thread: restarting before it has asked would hand its answer to the next call.
+        while (calls.get() < 2) delay(5)
         b.restart()
         assertEquals("a new call, not the copy", listOf(book("new")), b.children(BrowseIds.LIBRARY))
         delay(600)
