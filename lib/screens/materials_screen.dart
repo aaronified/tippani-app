@@ -34,7 +34,9 @@ class MaterialSetTile extends StatelessWidget {
     return ChoiceTile<String>(
       key: const ValueKey('material-set'),
       title: context.tr('app.hub.material'),
-      subtitle: context.tr('app.materials.set_hint'),
+      subtitle:
+          '${context.tr('app.materials.set_hint')}\n'
+          '${context.tr('app.materials.sets_note')}',
       icon: Ti.layoutBoard,
       value: MaterialLook.fromPrefs(p).set,
       choices: [

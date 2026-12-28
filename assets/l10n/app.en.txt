@@ -1903,6 +1903,7 @@ app.listen.settings_title = Listening settings
 app.listen.wifi_only = Download on Wi-Fi only
 app.listen.wifi_only_note = Books download only on a network that is not metered.
 app.listen.storage_limit = Storage limit
+app.listen.storage_limit_note = A download that would go past this is not started.
 app.listen.delete_after_finishing = Delete a book after finishing it
 app.listen.delete_after_finishing_note = Removes the copy on this phone when you finish the book.
 app.listen.download = Download
@@ -2754,6 +2755,7 @@ app.speech_admin.row_subtitle = Downloaded once from your server
 app.settings.whats_new_note = Changes in each version
 app.read_aloud_settings.no_voice_to_try = There is no voice to try
 app.materials.set_hint = Background, bars, cards and covers
+app.materials.sets_note = Each set dresses all four, in light and dark. Atrium has no textures and draws fastest.
 app.materials.dials_explained = Hardness: how tight the shine is. Glow through: light sinking in and coming back, as in paper. Colour spread: a cool edge round a warm shine. Reflects the room: how much it mirrors back.
 
 # --- the server's sentences (ADR-0153) ---

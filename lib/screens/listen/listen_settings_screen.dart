@@ -192,9 +192,9 @@ class ListenSettingsScreen extends StatelessWidget {
                         child: _choice(
                           context,
                           title: context.tr('app.listen.storage_limit'),
-                          subtitle: context.tr('app.hub.used', {
-                            'size': bytesLabel(used),
-                          }),
+                          subtitle:
+                              '${context.tr('app.listen.storage_limit_note')}\n'
+                              '${context.tr('app.hub.used', {'size': bytesLabel(used)})}',
                           value: p.storageGb,
                           values: ListenPrefs.storageChoices,
                           fallback: 5,

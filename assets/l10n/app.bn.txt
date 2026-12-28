@@ -1903,6 +1903,7 @@ app.listen.settings_title = শোনার সেটিংস
 app.listen.wifi_only = শুধু ওয়াই-ফাইয়ে নামান
 app.listen.wifi_only_note = বই শুধু মিটারবিহীন নেটওয়ার্কে নামবে।
 app.listen.storage_limit = জায়গার সীমা
+app.listen.storage_limit_note = এই সীমা পেরিয়ে যাবে এমন নামানো শুরু হয় না।
 app.listen.delete_after_finishing = শেষ করার পর বই মুছুন
 app.listen.delete_after_finishing_note = বইটা শেষ করলে এই ফোনের কপি সরে যায়।
 app.listen.download = নামান
@@ -2754,6 +2755,7 @@ app.speech_admin.row_subtitle = আপনার সার্ভার থেক�
 app.settings.whats_new_note = প্রতিটা সংস্করণে কী বদলেছে
 app.read_aloud_settings.no_voice_to_try = চেষ্টা করার মতো কোনও কণ্ঠ নেই
 app.materials.set_hint = পটভূমি, প্যানেল, কার্ড আর মলাট
+app.materials.sets_note = প্রতিটা সেট চারটে তলই সাজায়, হালকা ও গাঢ়ে। অলিন্দে কোনও উপকরণ নেই, তাই সবচেয়ে দ্রুত আঁকে।
 app.materials.dials_explained = কাঠিন্য: ঝলক কতটা আঁটো। ভিতর দিয়ে দীপ্তি: আলো ভিতরে ঢুকে ফিরে আসা, যেমন কাগজে। রঙের বিস্তার: উষ্ণ ঝলকের চারপাশে ঠান্ডা কিনারা। ঘর প্রতিফলন: চারপাশ কতটা ফিরিয়ে দেয়।
 
 # --- the server's sentences (ADR-0153) --- (Bengali not yet reviewed)
