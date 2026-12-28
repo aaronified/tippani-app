@@ -7,6 +7,14 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Android Auto opens on your downloads: the car now has two tabs, Downloads and Library. Library is one list of every book, sorted by title; it says "Connecting…" until your server answers, shows books only when it has, says what is wrong when it cannot, and tries again when the network changes. A list longer than 250 books goes on in rows at its foot, such as "Books 251 to 500". The Continue, Recent and Libraries tabs, with their Authors, Series, Collections and Discovery folders, are gone from the car, and a search there finds books, not series. "Play my audiobook" and resuming work as before.
+
+### Fixed
+
+- Posters in Android Auto's lists: every book in Downloads and Library shows its cover. A cover the phone does not have is fetched when the car asks for it, and kept small.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added

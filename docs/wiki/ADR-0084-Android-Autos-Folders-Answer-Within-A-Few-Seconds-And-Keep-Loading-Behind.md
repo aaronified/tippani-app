@@ -3,7 +3,7 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built. **Not verified on a head unit** (see the last paragraph). The owner, 10 December 2026: "the phone searches for network quite some time before opening downloads. It should open downloads within 2-3 seconds in android auto if assets are not loaded by then, and then keep loading."
+- **Status:** Accepted and built. **Not verified on a head unit** (see the last paragraph). The tabs and folders it speaks of were replaced by [ADR-0161](ADR-0161-The-Car-Has-Two-Tabs-Downloads-And-One-List-Of-The-Library-With-A-Poster-On-Every-Book.md). The owner, 10 December 2026: "the phone searches for network quite some time before opening downloads. It should open downloads within 2-3 seconds in android auto if assets are not loaded by then, and then keep loading."
 
 **The cause.** Opening Downloads asked, before it read a single book from the phone, whether the Tippani server and Audiobookshelf were reachable (`signedIn()`, which reads the gateway's choice). When the Tippani server cannot be reached, that read is two requests in a row (`/api/capabilities`, then `/api/integrations/abs`), each with its own limits, so the car waited about as long as they allowed (up to 10 s each) for a list that needs no network. The root did the same through `offlineRoot()`. A browse call that did go to the server used the player's 20-second limits (the gateway's 10 and 25), and a phone with no signal still tried.
 

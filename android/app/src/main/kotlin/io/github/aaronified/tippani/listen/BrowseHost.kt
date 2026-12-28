@@ -2,6 +2,7 @@ package io.github.aaronified.tippani.listen
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
@@ -25,42 +26,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /// The words of the tree, from string resources (English and Bengali).
 class ResourceLabels(private val context: Context) : BrowseLabels {
     override val root get() = context.getString(R.string.listen_root)
-    override val tabContinue get() = context.getString(R.string.listen_continue)
-    override val tabRecent get() = context.getString(R.string.listen_tab_recent)
-    override val tabLibraries get() = context.getString(R.string.listen_tab_libraries)
     override val tabDownloads get() = context.getString(R.string.listen_tab_downloads)
-    override val authors get() = context.getString(R.string.listen_authors)
-    override val series get() = context.getString(R.string.listen_series)
-    override val collections get() = context.getString(R.string.listen_collections)
-    override val discovery get() = context.getString(R.string.listen_discovery)
+    override val tabLibrary get() = context.getString(R.string.listen_tab_library)
     override val signIn get() = context.getString(R.string.listen_sign_in_on_phone)
     override val unreachable get() = context.getString(R.string.listen_unreachable)
     override val unreachableHint get() = context.getString(R.string.listen_unreachable_hint)
     override val noSignal get() = context.getString(R.string.listen_no_signal)
     override val tippaniUnreachable get() = context.getString(R.string.listen_tippani_unreachable)
     override val absUnreachable get() = context.getString(R.string.listen_abs_unreachable)
-    override val offlineHint get() = context.getString(R.string.listen_offline_hint)
-    override val nothingDownloaded get() = context.getString(R.string.listen_nothing_downloaded)
-    override val loading get() = context.getString(R.string.listen_loading)
-    override fun books(count: Int): String = context.resources.getQuantityString(R.plurals.listen_books_count, count, count)
-    override fun items(count: Int): String = context.resources.getQuantityString(R.plurals.listen_items_count, count, count)
+    override val connecting get() = context.getString(R.string.listen_connecting)
+    override fun booksRange(from: Int, to: Int): String = context.getString(R.string.listen_books_range, from, to)
 }
 
 /// Turns a [Node] into the `MediaItem` the car shows.
 object BrowseMedia {
-    fun toMediaItem(n: Node): MediaItem {
+    /// A book's row carries the address this app serves its poster at ([authority], [ArtworkProvider]), not the node's
+    /// own: a car can open neither a file in this app's folder nor a web address it cannot sign in to.
+    fun toMediaItem(n: Node, authority: String): MediaItem {
         val meta = MediaMetadata.Builder().setTitle(n.title)
         n.subtitle?.let { meta.setSubtitle(it) }
-        n.artworkUrl?.let { meta.setArtworkUri(Uri.parse(it)) }
         when (n.kind) {
             NodeKind.FOLDER -> meta.setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS)
             NodeKind.INFO -> meta.setIsBrowsable(false).setIsPlayable(false)
             NodeKind.BOOK -> {
+                ListedBooks.shared.address(authority, n.id)?.let { meta.setArtworkUri(Uri.parse(it)) }
                 meta.setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
                 n.subtitle?.let { meta.setArtist(it) }
                 n.durationSeconds?.let { meta.setDurationMs((it * 1000).toLong()) }
@@ -93,16 +88,20 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val labels = ResourceLabels(app)
+    private val net = ListenGraph.net(app)
+    private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    /// The Library rows a car has asked for, to tell it about when the network changes.
+    private val asked: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add(BrowseIds.LIBRARY) }
 
     val tree = BrowseTree(
-        net = ListenGraph.net(app),
+        net = net,
         account = { store.account },
         labels = labels,
         cache = BrowseCache(File(app.filesDir, "browse")),
-        settings = { BrowseSettings.from(store.kv) },
         lastBook = { store.lastBook?.let { lastNode(it) } },
         online = {
-            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val cm = connectivity
             try {
                 cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
             } catch (e: Exception) {
@@ -127,14 +126,40 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         full = { tree.children(it) },
         quick = { tree.quick(it) },
         local = { tree.needsNoNetwork(it) },
-        placeholder = { listOf(Node(BrowseIds.LOADING, labels.loading, kind = NodeKind.INFO)) },
+        placeholder = { listOf(Node(BrowseIds.LOADING, labels.connecting, kind = NodeKind.INFO)) },
         changed = { parent, nodes ->
             // Media3 wants the session's own thread for this.
             scope.launch { session?.notifyChildrenChanged(parent, nodes.size, null) }
         },
     )
 
+    /// An event, not a poll: the system says the default network came or went, and the Library is tried again.
+    private val networkWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = networkChanged()
+        override fun onLost(network: Network) = networkChanged()
+    }
+
+    init {
+        try {
+            connectivity.registerDefaultNetworkCallback(networkWatch)
+        } catch (e: Exception) {
+            // Without it the list is tried again the next time it is opened.
+        }
+    }
+
+    private fun networkChanged() {
+        net.networkChanged()
+        budget.restart()
+        // Telling the car makes it ask again, which is the new attempt.
+        scope.launch { for (id in asked) session?.notifyChildrenChanged(id, 1, null) }
+    }
+
     fun release() {
+        try {
+            connectivity.unregisterNetworkCallback(networkWatch)
+        } catch (e: Exception) {
+            // It was never registered.
+        }
         scope.cancel()
         background.cancel()
     }
@@ -163,20 +188,22 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
 
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
+    private fun shown(n: Node): MediaItem = BrowseMedia.toMediaItem(n, ArtworkProvider.authority(app))
+
     private fun page(all: List<Node>, page: Int, pageSize: Int): ImmutableList<MediaItem> =
-        ImmutableList.copyOf(pageOf(all, page, pageSize).map { BrowseMedia.toMediaItem(it) })
+        ImmutableList.copyOf(pageOf(all, page, pageSize).map { shown(it) })
 
     // ---- browsing
 
     fun root(params: MediaLibraryService.LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> {
         // A "recent" root is what the car asks for to offer resuming: it lists the last book from local data.
         val id = if (params?.isRecent == true) BrowseIds.RECENT_ROOT else BrowseIds.ROOT
-        return future { LibraryResult.ofItem(BrowseMedia.toMediaItem(Node(id, labels.root)), params) }
+        return future { LibraryResult.ofItem(shown(Node(id, labels.root)), params) }
     }
 
     fun item(mediaId: String): ListenableFuture<LibraryResult<MediaItem>> = future {
         val n = io { tree.item(mediaId) }
-        if (n != null) LibraryResult.ofItem(BrowseMedia.toMediaItem(n), null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+        if (n != null) LibraryResult.ofItem(shown(n), null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
     }
 
     fun children(
@@ -185,6 +212,7 @@ class BrowseHost(context: Context, private val engine: ListenEngine, private val
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        if (tree.isLibrary(parentId)) asked.add(parentId)
         LibraryResult.ofItemList(page(budget.children(parentId), page, pageSize), params)
     }
 
