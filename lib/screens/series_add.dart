@@ -10,6 +10,7 @@ import '../tools/work_edit_service.dart';
 import '../tools/work_lookup.dart';
 import 'work_form_screen.dart';
 import '../widgets/app_field.dart';
+import '../widgets/above_keyboard.dart';
 
 /// "+" on a series (ADR-0107): one box that searches the library first. A book found there is put in the series by
 /// pressing it. When the library has nothing that matches, the same box offers to search online, which opens the add-a-book
@@ -131,8 +132,7 @@ class _SeriesAddState extends State<_SeriesAdd> {
   Widget build(BuildContext context) {
     final hits = _hits;
     final q = _box.text.trim();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    return AboveKeyboard(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.75,

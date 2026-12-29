@@ -13,6 +13,7 @@ import '../theme/tabler.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/above_keyboard.dart';
 
 void _say(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -232,38 +233,41 @@ Future<PickRow?> pickRecord(
                   r.spellings.any((s) => s.toLowerCase().contains(query)))
                 r,
           ];
-          return SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.75,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
+          return AboveKeyboard(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.75,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: AppSearchField(
-                    autofocus: true,
-                    hint: context.tr('common.help.topbar.search.term'),
-                    onChanged: (v) => set(() => query = v.trim().toLowerCase()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AppSearchField(
+                      autofocus: true,
+                      hint: context.tr('common.help.topbar.search.term'),
+                      onChanged: (v) =>
+                          set(() => query = v.trim().toLowerCase()),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final r in shown)
-                        ListTile(
-                          title: Text(r.name),
-                          subtitle: r.hint.isEmpty ? null : Text(r.hint),
-                          onTap: () => Navigator.pop(context, r),
-                        ),
-                    ],
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (final r in shown)
+                          ListTile(
+                            title: Text(r.name),
+                            subtitle: r.hint.isEmpty ? null : Text(r.hint),
+                            onTap: () => Navigator.pop(context, r),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },

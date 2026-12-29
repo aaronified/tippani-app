@@ -1285,6 +1285,8 @@ const Map<String, String> englishTokens = {
   'app.filters.state_not_started': 'Not started',
   'app.filters.state_paused': 'Paused',
   'app.frame.what': 'framing',
+  'app.gateway.connecting': 'Connecting…',
+  'app.gateway.disconnecting': 'Disconnecting…',
   'app.grimmory_gateway.account_on': '{user} on {host}',
   'app.grimmory_gateway.address': 'Address',
   'app.grimmory_gateway.audio_note': 'Audiobook ratings stay in Tippani.',

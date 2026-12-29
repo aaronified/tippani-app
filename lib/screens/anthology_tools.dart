@@ -18,6 +18,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/above_keyboard.dart';
 
 /// A cover picture of an anthology, or [fallback] while there is none (and while it loads).
 class AnthologyCover extends StatelessWidget {
@@ -421,10 +422,7 @@ askEntryDisplay(BuildContext context, Anthology a, AnthologyEntry e) {
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
+        child: AboveKeyboard(
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.9,

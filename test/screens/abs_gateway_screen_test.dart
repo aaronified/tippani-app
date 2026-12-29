@@ -284,6 +284,31 @@ void main() {
     expect(find.text('Connected'), findsNothing);
   });
 
+  testWidgets('while it connects, the button spins and the screen says so', (
+    t,
+  ) async {
+    await show(t);
+    final wait = server.hold['PUT /integrations/abs'] = Completer<void>();
+    await t.enterText(field('Host'), 'https://abs.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    expect(find.text('Connecting…'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pump();
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, 'Connect'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Connecting…'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
+  });
+
   testWidgets('Connect is not greyed out while the request runs', (t) async {
     await show(t);
     final wait = server.hold['PUT /integrations/abs'] = Completer<void>();

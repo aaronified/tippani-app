@@ -7,6 +7,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Hints are greyer: what an empty box says, such as "Page" or "Source title", no longer looks like something already typed in it.
+
+### Fixed
+
+- Cards and sheets have their edges again with wallpaper colours: with the app's colours taken from your wallpaper, every card, box and pop-up was painted the same colour as the page behind it. Pop-up sheets also have a thin border now.
+- Nothing hides under the keyboard: the Status pop-up and the two pickers for a work or a name now move up with the keyboard, so the box you are typing in stays in view.
+- Connect says it is connecting: Connect, Sign in and Disconnect for Audiobookshelf and Grimmory show a spinner and say what is happening while the server answers.
+
 ## [0.30.0] - 2026-12-28
 
 ### Added

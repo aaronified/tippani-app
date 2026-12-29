@@ -2042,6 +2042,8 @@ app.listen.bm_err_decode = The clip could not be read for speech. The clip is ke
 app.listen.bm_err_too_short = The clip was too short to hold words.
 app.listen.bm_err_no_audio = There was no audio to make a clip from.
 
+app.gateway.connecting = Connecting…
+app.gateway.disconnecting = Disconnecting…
 # --- the server's Audiobookshelf connection (Settings > Server > Audiobookshelf) ---
 app.abs_gateway.title = Audiobookshelf
 app.abs_gateway.row_subtitle = Listening progress in sync

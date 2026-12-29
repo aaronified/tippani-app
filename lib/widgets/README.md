@@ -25,4 +25,5 @@ Widgets shared by more than one screen. This README lists only the file added wi
 - `app_chip.dart`: `AppChip`: a word on a thing, `.choice`, `.filter`, `.action` and `.input`.
 - `dialogs.dart`: `confirmDialog`, every yes-or-no question (`danger` for what deletes or discards, `no` where Cancel would not say what is kept), and `PasswordField`, a hidden value with an eye.
 - `text_prompt.dart`: `askText`, one line asked for in a small dialog.
-
+- `above_keyboard.dart`: `AboveKeyboard`, round what a bottom sheet holds, so the keyboard does not cover its foot: every sheet with a text field (ADR-0163).
+- `busy_button.dart`: `BusyButton`, a button whose press waits on a server: a spinner in it and what is happening beside it, never greyed. Connect, Sign in and Disconnect on the Audiobookshelf and Grimmory screens (ADR-0163).

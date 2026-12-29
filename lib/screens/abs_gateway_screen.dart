@@ -28,6 +28,7 @@ import 'connect_screen.dart' show serverNeedsWords;
 import 'pair_screen.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/busy_button.dart';
 
 /// Runs one call on the Tippani server's Audiobookshelf routes. The screen asks through this so a test can answer
 /// without a network.
@@ -234,7 +235,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       );
       return;
     }
-    _connecting = true;
+    setState(() => _connecting = true);
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -256,13 +257,13 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       _password.clear();
       setState(() => _formProblem = _words(e));
     } finally {
-      _connecting = false;
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
   Future<void> _disconnect() async {
     if (_disconnecting) return;
-    _disconnecting = true;
+    setState(() => _disconnecting = true);
     final was = _status;
     setState(() => _message = null);
     try {
@@ -282,7 +283,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       if (!mounted) return;
       setState(() => _flag(_words(e)));
     } finally {
-      _disconnecting = false;
+      if (mounted) setState(() => _disconnecting = false);
     }
   }
 
@@ -462,15 +463,15 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
-        child: FilledButton(
+        child: BusyButton(
+          busy: _connecting,
           onPressed: _connect,
-          child: Text(
-            context.tr(
-              s.needsLogin
-                  ? 'app.abs_gateway.sign_in'
-                  : 'app.abs_gateway.connect',
-            ),
+          label: context.tr(
+            s.needsLogin
+                ? 'app.abs_gateway.sign_in'
+                : 'app.abs_gateway.connect',
           ),
+          busyLabel: context.tr('app.gateway.connecting'),
         ),
       ),
     ];
@@ -535,9 +536,12 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
                 onPressed: _syncNow,
                 child: Text(context.tr('app.abs_gateway.sync_now')),
               ),
-              OutlinedButton(
+              BusyButton(
+                outlined: true,
+                busy: _disconnecting,
                 onPressed: _disconnect,
-                child: Text(context.tr('app.abs_gateway.disconnect')),
+                label: context.tr('app.abs_gateway.disconnect'),
+                busyLabel: context.tr('app.gateway.disconnecting'),
               ),
             ],
           ),

@@ -33,6 +33,11 @@ final ButtonStyle flushTextButton = TextButton.styleFrom(
   minimumSize: const Size(48, 48),
 );
 
+/// The grey of an empty field's words: between the outline and the small-print colour, so it is read and is not taken for
+/// something already filled in.
+Color _hint(ColorScheme scheme) =>
+    Color.lerp(scheme.outline, scheme.onSurfaceVariant, 0.25)!;
+
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
 /// phone's own colours, nothing else).
@@ -174,7 +179,19 @@ ThemeData buildTheme(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: scheme.error, width: 2),
       ),
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+      // what an empty field says, a hint or a label resting in it, is greyer than anything typed there
+      hintStyle: TextStyle(color: _hint(scheme)),
+      labelStyle: TextStyle(color: _hint(scheme)),
+      // once the label has risen it names the field, and is read as other small words are
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.error)
+              ? scheme.error
+              : states.contains(WidgetState.focused)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
     ),
     searchBarTheme: SearchBarThemeData(
       elevation: WidgetStatePropertyAll(raised),
@@ -183,6 +200,9 @@ ThemeData buildTheme(
       shape: const WidgetStatePropertyAll(StadiumBorder()),
       // a hairline round it: in dark the pill and the bar it stands in are too close in tone to tell apart (A-094)
       side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+      hintStyle: WidgetStatePropertyAll(
+        text.bodyLarge?.copyWith(color: _hint(scheme)),
+      ),
     ),
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Ti.arrowLeft),
@@ -314,8 +334,10 @@ ThemeData buildTheme(
       backgroundColor: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      // a hairline, as on the floating bars: on a dark page a sheet's shadow cannot be seen
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
     ),
     // Flutter cuts a message bar's shadow at the edge of the margin round it, so the shadow is the small one and the
