@@ -17,6 +17,7 @@ import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/problem_note.dart';
 import 'library_widgets.dart';
+import '../widgets/above_keyboard.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -278,39 +279,41 @@ class _SourceFilesScreenState extends State<SourceFilesScreen>
                     w.creator.toLowerCase().contains(q))
                   w,
             ];
-            return SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.75,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(
-                      context.tr('app.source_files.which_work_is_it_for'),
-                      style: TextStyle(fontSize: 18),
+            return AboveKeyboard(
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.75,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Text(
+                        context.tr('app.source_files.which_work_is_it_for'),
+                        style: TextStyle(fontSize: 18),
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: AppSearchField(
-                      hint: context.tr('app.source_files.search_your_works'),
-                      onChanged: (v) => set(() => q = v.trim().toLowerCase()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: AppSearchField(
+                        hint: context.tr('app.source_files.search_your_works'),
+                        onChanged: (v) => set(() => q = v.trim().toLowerCase()),
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        for (final w in shown)
-                          ListTile(
-                            title: Text(w.title),
-                            subtitle: w.creator.isEmpty
-                                ? null
-                                : Text(w.creator),
-                            onTap: () => Navigator.pop(context, w),
-                          ),
-                      ],
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          for (final w in shown)
+                            ListTile(
+                              title: Text(w.title),
+                              subtitle: w.creator.isEmpty
+                                  ? null
+                                  : Text(w.creator),
+                              onTap: () => Navigator.pop(context, w),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

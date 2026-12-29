@@ -193,3 +193,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0160](ADR-0160-Find-Dates-Is-Started-From-The-Phone-And-Its-Days-Are-Pulled-When-It-Ends.md): Find dates is started from the phone, and its days are pulled when it ends
 - [ADR-0161](ADR-0161-The-Car-Has-Two-Tabs-Downloads-And-One-List-Of-The-Library-With-A-Poster-On-Every-Book.md): The car has two tabs, Downloads and one list of the Library, with a poster on every book
 - [ADR-0162](ADR-0162-Settings-Is-Grouped-By-What-A-Reader-Comes-About-And-Searched-In-Both-Languages.md): Settings is grouped by what a reader comes about, and searched in both languages
+- [ADR-0163](ADR-0163-Wallpaper-Colours-Are-Given-Their-Surface-Roles-And-Hints-Are-Greyer.md): Wallpaper colours are given their surface roles, and hints are greyer

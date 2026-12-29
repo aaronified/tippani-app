@@ -22,6 +22,7 @@ import '../theme/elevation.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/fitting_segments.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/above_keyboard.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -356,13 +357,15 @@ class ShelfButton extends StatelessWidget {
         source: source,
         child: WorkEditScope(
           service: edit,
-          child: SafeArea(
-            child: SingleChildScrollView(
-              child: ShelfCard(
-                work: work,
-                store: store,
-                onChanged: onChanged,
-                hasAudio: hasAudio,
+          child: AboveKeyboard(
+            child: SafeArea(
+              child: SingleChildScrollView(
+                child: ShelfCard(
+                  work: work,
+                  store: store,
+                  onChanged: onChanged,
+                  hasAudio: hasAudio,
+                ),
               ),
             ),
           ),

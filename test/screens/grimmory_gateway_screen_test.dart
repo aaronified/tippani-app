@@ -307,6 +307,49 @@ void main() {
     expect(find.text('Connected'), findsNothing);
   });
 
+  testWidgets('while it connects, the button spins and the screen says so', (
+    t,
+  ) async {
+    await show(t);
+    final wait = server.hold['PUT /integrations/grimmory'] = Completer<void>();
+    await t.enterText(field('Host'), 'https://grimmory.example.org');
+    await t.enterText(field('Username'), 'aro');
+    await t.enterText(field('Password'), 'pw');
+    expect(find.text('Connecting…'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await t.pump();
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, 'Connect'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    wait.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Connecting…'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
+  });
+
+  testWidgets('Sync now spins until the server has taken the press', (t) async {
+    server.status = connectedStatus();
+    await show(t);
+    final wait = server.hold['POST /integrations/grimmory/sync'] =
+        Completer<void>();
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.tap(find.widgetWithText(FilledButton, 'Sync now'));
+    await t.pump();
+    expect(find.text('Starting sync…'), findsOneWidget);
+    wait.complete();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Starting sync…'), findsNothing);
+    // the run is followed for a while; let it give up before the test ends
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 10));
+  });
+
   testWidgets('Connect is not greyed out while the request runs', (t) async {
     await show(t);
     final wait = server.hold['PUT /integrations/grimmory'] = Completer<void>();

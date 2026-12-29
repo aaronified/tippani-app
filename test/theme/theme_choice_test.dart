@@ -35,6 +35,21 @@ void main() {
     },
   );
 
+  test(
+    'a card and a sheet stand off the page in the phone\'s own colours',
+    () async {
+      final c = ThemeChoice(await _store());
+      final (light, dark) = c.schemes(
+        _bare(Brightness.light),
+        _bare(Brightness.dark),
+      );
+      for (final s in [light, dark]) {
+        expect(s.surfaceContainerLow, isNot(s.surface));
+        expect(s.surfaceContainerHighest, isNot(s.surfaceContainerLow));
+      }
+    },
+  );
+
   test('without the phone\'s colours, Tippani\'s red stands in', () async {
     final c = ThemeChoice(await _store());
     final (light, _) = c.schemes(null, null);
@@ -84,3 +99,20 @@ void main() {
     expect(c.source, 'forest');
   });
 }
+
+// the phone's wallpaper colours as the colour package hands them over: no surface-container roles at all
+ColorScheme _bare(Brightness b) => ColorScheme(
+  brightness: b,
+  primary: const Color(0xFF586500),
+  onPrimary: Colors.white,
+  secondary: const Color(0xFF725572),
+  onSecondary: Colors.white,
+  error: const Color(0xFFBA1A1A),
+  onError: Colors.white,
+  surface: b == Brightness.dark
+      ? const Color(0xFF191C20)
+      : const Color(0xFFFDFCFF),
+  onSurface: b == Brightness.dark
+      ? const Color(0xFFE2E2E9)
+      : const Color(0xFF1A1C1E),
+);

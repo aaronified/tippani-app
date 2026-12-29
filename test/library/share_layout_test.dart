@@ -418,10 +418,10 @@ void main() {
     expect(find.textContaining('PNG · 1280 × '), findsOneWidget);
   });
 
-  testWidgets('the picture offers look, material and toggles; the parts to '
-      'include live on the words formats', (tester) async {
+  testWidgets('the picture and the words formats both offer the parts to '
+      'include', (tester) async {
     await open(tester, const Size(390, 780));
-    expect(find.text('Include'), findsNothing);
+    expect(find.text('Include'), findsOneWidget);
     expect(find.widgetWithText(SwitchListTile, 'Quote colour'), findsOneWidget);
     await tester.tap(find.text('Plain text'));
     await tester.pumpAndSettle();

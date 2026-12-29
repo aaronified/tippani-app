@@ -23,6 +23,8 @@ import '../api/server_standing.dart';
 import 'connect_screen.dart' show serverNeedsWords;
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
+import '../widgets/above_keyboard.dart';
+import '../widgets/busy_button.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
 /// network.
@@ -97,7 +99,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   Set<String> _chosen = {};
   bool _loading = true;
   bool _connecting = false;
+
+  /// A press of Sync now that the server has not answered yet.
+  bool _starting = false;
   bool _disconnecting = false;
+
+  /// A request to turn the database reading off is running.
+  bool _turningOff = false;
 
   /// A setup request is running: the screen says so and stays usable.
   bool _dbBusy = false;
@@ -253,7 +261,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       );
       return;
     }
-    _connecting = true;
+    setState(() => _connecting = true);
     final user = _user.text.trim();
     final password = _password.text;
     setState(() {
@@ -274,13 +282,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       _password.clear();
       setState(() => _formProblem = _words(e));
     } finally {
-      _connecting = false;
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
   Future<void> _disconnect() async {
     if (_disconnecting) return;
-    _disconnecting = true;
+    setState(() => _disconnecting = true);
     final was = _status;
     setState(() => _message = null);
     try {
@@ -305,7 +313,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       if (!mounted) return;
       setState(() => _flag(_words(e)));
     } finally {
-      _disconnecting = false;
+      if (mounted) setState(() => _disconnecting = false);
     }
   }
 
@@ -359,7 +367,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     String? adminUser,
     String? adminPassword,
   }) async {
+    if (_turningOff) return;
     setState(() {
+      _turningOff = true;
       _dbProblem = null;
       _dbNote = null;
     });
@@ -379,6 +389,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _dbProblem = _words(e));
+    } finally {
+      if (mounted) setState(() => _turningOff = false);
     }
   }
 
@@ -419,7 +431,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   void _syncNow() {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _starting = true;
+    });
     final press = ++_press;
     _queue.add(() async {
       var before = _status?.lastRunAt ?? '';
@@ -439,6 +454,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         unawaited(_follow(press, before));
       } on Object catch (e) {
         if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
+      } finally {
+        if (mounted && press == _press) setState(() => _starting = false);
       }
     });
   }
@@ -588,15 +605,15 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
-        child: FilledButton(
+        child: BusyButton(
+          busy: _connecting,
           onPressed: _connect,
-          child: Text(
-            context.tr(
-              s.needsLogin
-                  ? 'app.grimmory_gateway.sign_in'
-                  : 'app.grimmory_gateway.connect',
-            ),
+          label: context.tr(
+            s.needsLogin
+                ? 'app.grimmory_gateway.sign_in'
+                : 'app.grimmory_gateway.connect',
           ),
+          busyLabel: context.tr('app.gateway.connecting'),
         ),
       ),
       // what a disconnect left behind in Grimmory's database, in the server's words
@@ -675,13 +692,18 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              FilledButton(
+              BusyButton(
+                busy: _starting,
                 onPressed: _syncNow,
-                child: Text(context.tr('app.grimmory_gateway.sync_now')),
+                label: context.tr('app.grimmory_gateway.sync_now'),
+                busyLabel: context.tr('app.gateway.starting_sync'),
               ),
-              OutlinedButton(
+              BusyButton(
+                outlined: true,
+                busy: _disconnecting,
                 onPressed: _disconnect,
-                child: Text(context.tr('app.grimmory_gateway.disconnect')),
+                label: context.tr('app.grimmory_gateway.disconnect'),
+                busyLabel: context.tr('app.gateway.disconnecting'),
               ),
             ],
           ),
@@ -805,9 +827,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           FilledButton(onPressed: _setUpDatabase, child: Text(button)),
           if (_status?.dbState == grimmoryDbFailed)
-            OutlinedButton(
+            BusyButton(
+              outlined: true,
+              busy: _turningOff,
               onPressed: _dismissDatabase,
-              child: Text(context.tr('app.grimmory_gateway.db_dismiss')),
+              label: context.tr('app.grimmory_gateway.db_dismiss'),
+              busyLabel: context.tr('app.gateway.dismissing'),
             ),
         ],
       ),
@@ -862,9 +887,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           Text(serverWords(s.dbWords)),
         ],
         const SizedBox(height: 12),
-        OutlinedButton(
+        BusyButton(
+          outlined: true,
+          busy: _turningOff,
           onPressed: () => _askTurnOff(s),
-          child: Text(context.tr('app.grimmory_gateway.db_turn_off')),
+          label: context.tr('app.grimmory_gateway.db_turn_off'),
+          busyLabel: context.tr('app.gateway.turning_off'),
         ),
       ] else ...[
         if (failed && s.dbWords.isNotEmpty)
@@ -931,84 +959,89 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.tr('app.grimmory_gateway.db_off_title'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            RadioGroup<bool>(
-              groupValue: _remove,
-              onChanged: (v) => setState(() => _remove = v ?? true),
-              child: Column(
-                children: [
-                  AppRadioRow<bool>(
-                    contentPadding: EdgeInsets.zero,
-                    value: true,
-                    title: Text(
-                      context.tr('app.grimmory_gateway.db_off_remove'),
+    return AboveKeyboard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('app.grimmory_gateway.db_off_title'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              RadioGroup<bool>(
+                groupValue: _remove,
+                onChanged: (v) => setState(() => _remove = v ?? true),
+                child: Column(
+                  children: [
+                    AppRadioRow<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: true,
+                      title: Text(
+                        context.tr('app.grimmory_gateway.db_off_remove'),
+                      ),
+                      subtitle: Text(
+                        context.tr('app.grimmory_gateway.db_off_remove_note', {
+                          'user': widget.dbUser,
+                        }),
+                      ),
                     ),
-                    subtitle: Text(
-                      context.tr('app.grimmory_gateway.db_off_remove_note', {
-                        'user': widget.dbUser,
-                      }),
+                    AppRadioRow<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: false,
+                      title: Text(
+                        context.tr('app.grimmory_gateway.db_off_only'),
+                      ),
+                      subtitle: Text(
+                        context.tr('app.grimmory_gateway.db_off_only_note', {
+                          'user': widget.dbUser,
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_remove) ...[
+                AppTextField(
+                  controller: _user,
+                  textCapitalization: TextCapitalization.none,
+                  autocorrect: false,
+                  label: context.tr('app.grimmory_gateway.db_admin_user'),
+                ),
+                const SizedBox(height: 16),
+                PasswordField(
+                  controller: _password,
+                  label: context.tr('app.grimmory_gateway.db_admin_password'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                children: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(
+                      _TurnOffResult(
+                        _remove,
+                        _user.text.trim(),
+                        _password.text,
+                      ),
+                    ),
+                    child: Text(
+                      context.tr('app.grimmory_gateway.db_off_confirm'),
                     ),
                   ),
-                  AppRadioRow<bool>(
-                    contentPadding: EdgeInsets.zero,
-                    value: false,
-                    title: Text(context.tr('app.grimmory_gateway.db_off_only')),
-                    subtitle: Text(
-                      context.tr('app.grimmory_gateway.db_off_only_note', {
-                        'user': widget.dbUser,
-                      }),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      context.tr('app.grimmory_gateway.db_off_cancel'),
                     ),
                   ),
                 ],
               ),
-            ),
-            if (_remove) ...[
-              AppTextField(
-                controller: _user,
-                textCapitalization: TextCapitalization.none,
-                autocorrect: false,
-                label: context.tr('app.grimmory_gateway.db_admin_user'),
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                controller: _password,
-                label: context.tr('app.grimmory_gateway.db_admin_password'),
-              ),
             ],
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              children: [
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(
-                    _TurnOffResult(_remove, _user.text.trim(), _password.text),
-                  ),
-                  child: Text(
-                    context.tr('app.grimmory_gateway.db_off_confirm'),
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(context.tr('app.grimmory_gateway.db_off_cancel')),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

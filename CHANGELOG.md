@@ -7,6 +7,19 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- Hints are greyer: what an empty box says, such as "Page" or "Source title", no longer looks like something already typed in it.
+
+### Fixed
+
+- Choose what a shared picture includes: each part of the quote can be switched on and off for Picture too, as it can for text.
+- A quote on a board shares its source and date: sharing offers its source title, when it was said, the occasion, place and page, and who a letter was to, in pictures and in text.
+- Photo and signature options are offered offline: sharing now uses the pictures the phone already keeps, including the small copies the person's page shows. They are also offered for a quote on a board when the person was saved only as an author or an actor.
+- Cards and sheets have their edges again with wallpaper colours: with the app's colours taken from your wallpaper, every card, box and pop-up was painted the same colour as the page behind it. Pop-up sheets also have a thin border now.
+- Boxes stay above the keyboard: the Status pop-up, the two pickers for a work or a name, and the pop-ups for a name's spellings, an anthology and a language's typeface now make room for it, so the box you are typing in stays in view.
+- Connect says it is connecting: on the Audiobookshelf and Grimmory screens, Connect, Sign in, Disconnect, Sync now and Turn off show a spinner and say what is happening while the server answers.
+
 ## [0.30.0] - 2026-12-28
 
 ### Added

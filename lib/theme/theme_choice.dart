@@ -96,12 +96,35 @@ class ThemeChoice extends ChangeNotifier {
   ) {
     final s = seed;
     if (s == null && lightDynamic != null && darkDynamic != null) {
-      return (lightDynamic.harmonized(), darkDynamic.harmonized());
+      return (
+        withSurfaces(lightDynamic.harmonized()),
+        withSurfaces(darkDynamic.harmonized()),
+      );
     }
     final base = s ?? tippaniSeed;
     return (
       ColorScheme.fromSeed(seedColor: base),
       ColorScheme.fromSeed(seedColor: base, brightness: Brightness.dark),
+    );
+  }
+
+  /// The phone's colours name no surface-container roles, and Flutter then paints every card and sheet in the page's own
+  /// colour. They are stepped from the page towards its ink, about as far as Material 3's own tones stand apart.
+  static ColorScheme withSurfaces(ColorScheme c) {
+    if (c.surfaceContainerHighest != c.surface) return c;
+    final dark = c.brightness == Brightness.dark;
+    Color step(double light, double night) =>
+        Color.lerp(c.surface, c.onSurface, dark ? night : light)!;
+    return c.copyWith(
+      surfaceDim: dark ? c.surface : step(.14, 0),
+      surfaceBright: dark ? step(0, .18) : c.surface,
+      surfaceContainerLowest: dark
+          ? Color.lerp(c.surface, Colors.black, .35)!
+          : Colors.white,
+      surfaceContainerLow: step(.03, .04),
+      surfaceContainer: step(.055, .06),
+      surfaceContainerHigh: step(.08, .095),
+      surfaceContainerHighest: step(.105, .13),
     );
   }
 }

@@ -26,6 +26,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/above_keyboard.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -1039,8 +1040,7 @@ Widget _sheet(
   String title,
   List<Widget> children, {
   Widget? action,
-}) => Padding(
-  padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+}) => AboveKeyboard(
   child: Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
