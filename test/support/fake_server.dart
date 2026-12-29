@@ -1520,9 +1520,10 @@ class FakeServer {
       final row = personDetails[id];
       if (row == null) return _json({'error': 'not found'}, 404);
       final standing = _standing(id);
-      if (r.method == 'GET' && person[2] == null) {
-        return _json({...row, 'choice': ?standing});
+      if (r.method == 'GET' && person[2] == null && standing != null) {
+        return _json({...row, 'choice': standing});
       }
+      if (r.method == 'GET' && person[2] == null) return _json(row);
       // a name that is being asked about is filled from nowhere until it is answered
       if (r.method == 'POST' && person[2] == '/fetch' && standing != null) {
         personWrites.add(('POST $path', 0));
