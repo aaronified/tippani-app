@@ -300,10 +300,13 @@ class FakeServer {
     if (!features.contains('person-choices')) features.add('person-choices');
   }
 
+  /// Questions asked about somebody already identified: answerable by id, listed nowhere and on no record.
+  final quietChoices = <int>{};
+
   Map<String, Object?>? _standing(int personId) {
     if (!features.contains('person-choices')) return null;
     for (final q in choices.values) {
-      if (q['person_id'] == personId) {
+      if (q['person_id'] == personId && !quietChoices.contains(q['id'])) {
         return {
           'id': q['id'],
           'state': q['state'],
@@ -312,6 +315,27 @@ class FakeServer {
       }
     }
     return null;
+  }
+
+  /// A question as the server says it: with whether its record holds anything (`filled`) and whether choosing writes
+  /// over a biography or years (`replaces`).
+  Map<String, Object?> _said(Map<String, Object?> q) {
+    final record = personDetails[q['person_id']];
+    bool has(String f) => '${record?[f] ?? ''}'.isNotEmpty;
+    final facts = has('bio') || has('born') || has('died');
+    final identified = has('source') && has('source_id');
+    return {
+      ...q,
+      // set aside: answered by id, and on no list
+      if (quietChoices.contains(q['id'])) 'state': 'asked',
+      'filled':
+          facts ||
+          identified ||
+          has('image_path') ||
+          has('signature_path') ||
+          has('links'),
+      'replaces': facts && identified,
+    };
   }
 
   http.Response? _choiceRoutes(http.Request r, String path) {
@@ -346,14 +370,25 @@ class FakeServer {
           'error': 'lookup failed \u2014 try again in a moment',
         }, 502);
       }
+      final waiting = choices.values.any(
+        (x) =>
+            x['person_id'] == personId &&
+            x['state'] == 'waiting' &&
+            !quietChoices.contains(x['id']),
+      );
       choices.removeWhere((_, x) => x['person_id'] == personId);
       choices[q['id'] as int] = q;
-      return _json(q);
+      if (!waiting && '${personDetails[personId]?['source_id'] ?? ''}' != '') {
+        quietChoices.add(q['id'] as int);
+      }
+      return _json(_said(q));
     }
     if (path == '/people/choices') {
       final rows = [
         for (final q in choices.values)
-          if (q['state'] == 'waiting' && (q['options'] as List).isNotEmpty)
+          if (q['state'] == 'waiting' &&
+              (q['options'] as List).isNotEmpty &&
+              !quietChoices.contains(q['id']))
             {
               'id': q['id'],
               'name': q['name'],
@@ -369,7 +404,7 @@ class FakeServer {
     final id = int.parse(one![1]!);
     final q = choices[id];
     if (q == null) return _json({'error': 'not found'}, 404);
-    if (one[2] == null) return _json(q);
+    if (one[2] == null) return _json(_said(q));
     final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
     final said = [
       body['option'] != null,
@@ -385,6 +420,7 @@ class FakeServer {
     final record = personId is int ? personDetails[personId] : null;
     if (body['none'] == true) {
       choiceAnswers.add((id, body, r.headers['Idempotency-Key'] ?? ''));
+      quietChoices.remove(id);
       choices[id] = {...q, 'state': 'none', 'options': <Object?>[]};
       return _json({'answered': 'none', 'person': record, 'changed': false});
     }

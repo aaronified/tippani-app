@@ -320,8 +320,12 @@ class _PersonScreenState extends State<PersonScreen> {
       name: _p?.name.isNotEmpty == true ? _p!.name : widget.name,
       personId: _id,
       kind: kind,
+      identified: _identified,
     );
   }
+
+  /// Whether the server's record already says who this is.
+  bool get _identified => _p?.sourceId.isNotEmpty ?? false;
 
   /// The role the name is asked about as.
   Future<String> _askKind() async {
@@ -342,7 +346,12 @@ class _PersonScreenState extends State<PersonScreen> {
       context,
       choices: choices,
       name: name,
-      load: () => choices.askAgain(personId: _id, name: name, kind: kind),
+      load: () => choices.askAgain(
+        personId: _id,
+        name: name,
+        kind: kind,
+        identified: _identified,
+      ),
     );
   }
 

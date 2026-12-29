@@ -12,13 +12,27 @@ with whoever wrote most.
 **Decided.**
 
 1. **A question is asked when two or more different people carry the name and nothing in the library settles which.** The same person found in
-   two sources counts once, joined only by an id one source gives for the other. A film's or game's cast already names the person, and a
-   person whose works hold one of the reader's works is taken. Nobody is picked for being the most published.
+   two sources counts once, joined by an id one source gives for the other. A film's or game's cast already names the person, and a person whose
+   works hold one of the reader's works is taken. Nobody is picked for being the most published.
+   - **A bare record is not another person.** A candidate is *identified* when it has a Wikidata id, a birth, death or founding year, a picture,
+     a description or a biography; otherwise it is a name and some titles. Catalogues keep many such copies of well-known authors. Where anybody
+     of the name is identified, a bare record is neither offered nor counted, unless it holds one of the reader's works credited to the name, and
+     then it is only offered: a bare record is never taken over an identified namesake without asking.
+   - **A record with no Wikidata id whose years agree with exactly one namesake's is that person**, and is joined to them: a second entry that says only
+     "died 1941" is the poet who died then.
+   - One person left is filled in. Otherwise the reader's works settle it when exactly one identified person holds one, or, where nobody is
+     identified, exactly one record does.
 2. **While a question waits, or was answered "None of these", nothing is filled from a lookup by name**, and the sources are not asked again.
+   A source that answers "too busy" (429 or 503) is asked again, twice at most, after the wait it names (a second where it names none, five at
+   most), so one busy second does not fail the whole lookup.
 3. **The questions are the People tab of Import and checks**, with a count. The chooser shows the reader's own work that names the person, and
    for each person the names, years, a line about them, a picture in a circle, a signature, at most five works and the sources. The answers
    are one of them, "None of these", a pasted link, or the cross, which leaves it waiting.
-4. **"Not this person?" on a person's page** asks for everybody of the name again, for a record that already says who it is too.
+4. **"Not this person?" on a person's page** asks for everybody of the name again, for a record that already says who it is too. About somebody
+   already identified it is only looking: the question is in no list, stops no lookup and is gone when the reader closes it with the cross. A
+   question that was already waiting goes on waiting, and a "None of these" already given stands. Where choosing would write over a biography or
+   years, the chooser says so above the options, because nothing records whether the reader typed them; and "None of these" about a record that
+   already holds something says it was kept, not left blank.
 5. **A look-up the reader pressed opens the chooser at once.** One made while a screen draws never pops up. A bulk fetch says how many names
    need them and offers the way there.
 6. **The phone applies the same rule when it looks things up itself** (`lib/lookup/`, [ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md)),
@@ -28,7 +42,8 @@ with whoever wrote most.
 7. **A server without the `person-choices` feature is left as it was**: no tab unless the phone has questions of its own, no "Not this
    person?", and none of the new routes is called.
 
-**Rejected.** A list kept only by the server: the app looks people up with no server, and would have gone on guessing there. Sending the
+**Rejected.** Offering every record that carries the name: a well-known author with eight empty catalogue copies became a question of nine
+options. Guessing that two records are one person from their titles. A list kept only by the server: the app looks people up with no server, and would have gone on guessing there. Sending the
 phone's picked option to the server as its number: the two searches need not offer the same people in the same order, so a link is sent.
 
 **Not done.** A company picked on the phone that only IGDB knows has no link the server can read, so what was found fills the record's empty

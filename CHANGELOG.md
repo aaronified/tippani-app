@@ -9,12 +9,12 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Added
 
-- Choose who is meant: when several people share a name and nothing in your library says which, you are asked instead of one being guessed. The questions are under People in Import and checks, showing your own work that names the person and, for each one, their years, picture, signature and works. Pick one, say None of these, paste a link to the right one, or leave it waiting. The phone asks the same way when it looks people up itself. Needs the server's newest release when you use a server.
-- Not this person: a person's page now offers to ask for everybody of that name again, so a wrong portrait and biography can be put right.
+- Choose who is meant: when several people share a name and nothing in your library says which, you are asked instead of one being guessed. Empty copies of a well-known person's catalogue record do not count as other people. The questions are under People in Import and checks, showing your own work that names the person and, for each one, their years, picture, signature and works. Pick one, say None of these, paste a link to the right one, or leave it waiting. The phone asks the same way when it looks people up itself, and waits a moment and tries again when a source says it is busy. Needs the server's newest release when you use a server.
+- Not this person: a person's page now offers to ask for everybody of that name again, so a wrong portrait and biography can be put right. It says what choosing will replace, and closing it without an answer changes nothing.
 
 ### Changed
 
-- Nothing is filled while a name waits: a shared name you have not settled, or answered None of these for, is left blank rather than filled with a guess, and a fetch that leaves names for you says how many.
+- Nothing is filled while a name waits: nothing is looked up by name for a shared name you have not settled, or answered None of these for, rather than filling it with a guess, and a fetch that leaves names for you says how many.
 
 ## [0.30.1] - 2026-12-29
 

@@ -386,4 +386,45 @@ void main() {
       expect(find.text('Not this person?'), findsNothing);
     });
   });
+
+  group('"Not this person?" on somebody already identified', () {
+    /// Record 5 says who it is, and has a biography and a birth year.
+    Future<_Rig> identified(WidgetTester tester) async {
+      final r = await _rig(tester);
+      r.server.personDetails[5]!.addAll({
+        'source': 'wikidata',
+        'source_id': 'Q100',
+        'bio': 'An actor.',
+        'born': '1948',
+      });
+      r.server.askable[5] = _question(41);
+      return r;
+    }
+
+    const replaces = 'Choosing replaces the biography and years on this page.';
+
+    testWidgets('says what choosing replaces, and "None of these" keeps it', (
+      tester,
+    ) async {
+      final r = await identified(tester);
+      await _openPerson(tester, r);
+      await _press(tester, find.text('Not this person?'));
+      expect(find.text(replaces), findsOneWidget);
+      await _press(tester, find.text('None of these'));
+      await _press(tester, _tick);
+      expect(find.text('Kept, never asked about again'), findsOneWidget);
+      expect(find.text('Left blank, never asked again'), findsNothing);
+      expect(find.textContaining('1948'), findsWidgets);
+    });
+
+    testWidgets('promises nothing about a record that has nothing', (
+      tester,
+    ) async {
+      final r = await _rig(tester);
+      r.server.choices[40] = _question(40);
+      await _openChecks(tester, r);
+      await _press(tester, find.text(_name));
+      expect(find.text(replaces), findsNothing);
+    });
+  });
 }

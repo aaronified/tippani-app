@@ -2,12 +2,16 @@
 /// have of each, "None of these", a link pasted by hand, and the tick and cross at the foot.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
 import '../detail/inline_edit.dart';
 import '../l10n/l10n.dart';
+import '../lookup/people_doors.dart';
 import '../people/choices.dart';
+import '../people/people_service.dart';
 import '../people/picture.dart';
 import '../text/human_date.dart';
 import '../theme/icon_sizes.dart';
@@ -53,6 +57,7 @@ Future<ChoiceOutcome?> showAsked(
   required String name,
   int personId = 0,
   String kind = '',
+  bool identified = false,
 }) async {
   if (asked.ref.waiting) {
     return openChooser(
@@ -82,7 +87,12 @@ Future<ChoiceOutcome?> showAsked(
             // a "None of these" keeps nobody to offer once the phone has answered it: they are asked for again
             return q != null && q.options.isNotEmpty || !choices.canAskAgain
                 ? q
-                : choices.askAgain(personId: personId, name: name, kind: kind);
+                : choices.askAgain(
+                    personId: personId,
+                    name: name,
+                    kind: kind,
+                    identified: identified,
+                  );
           },
         );
       },
@@ -177,19 +187,63 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
   bool _loading = true;
   bool _answering = false;
   bool _titleCut = false;
+  bool _answered = false;
   Object? _picked;
   final _link = TextEditingController();
+  PeopleService? _service;
+  bool _started = false;
+
+  /// Whether the record already holds anything, and whether choosing takes the place of its facts.
+  bool _hasDetails = false, _replaces = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _service = PeopleServiceScope.of(context);
     _load();
   }
 
   @override
   void dispose() {
+    final c = _choice;
+    if (c != null && !_answered) unawaited(widget.choices.left(c));
     _link.dispose();
     super.dispose();
+  }
+
+  /// What is already known of the person asked about: the server says it for its own questions; for this phone's, it
+  /// is the server's record, else what this phone found.
+  Future<void> _lookAtRecord(Choice c) async {
+    if (!c.key.onPhone) {
+      _hasDetails = c.filled;
+      _replaces = c.replaces;
+      return;
+    }
+    final s = _service;
+    final kept = s is PersonLookups ? (s as PersonLookups).kept(c.name) : null;
+    PersonDetail? record;
+    if (c.personId > 0 && s != null && s.available) {
+      try {
+        record = await s.person(c.personId);
+      } on ServerException {
+        // unread, nothing is promised about it
+      }
+    }
+    final held = record ?? kept?.asDetail();
+    if (held == null) return;
+    final facts =
+        held.bio.isNotEmpty || held.born.isNotEmpty || held.died.isNotEmpty;
+    final identified =
+        held.sourceId.isNotEmpty || (kept != null && !kept.isEmpty);
+    _hasDetails =
+        facts ||
+        identified ||
+        held.image.isNotEmpty ||
+        held.signature.isNotEmpty ||
+        held.links.isNotEmpty;
+    _replaces = identified && facts;
   }
 
   Future<void> _load() async {
@@ -199,7 +253,12 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
     });
     try {
       final c = await widget.load();
-      if (!mounted) return;
+      if (c != null && mounted) await _lookAtRecord(c);
+      // closed while the sources were being asked: nothing is left behind
+      if (!mounted) {
+        if (c != null) await widget.choices.left(c);
+        return;
+      }
       setState(() {
         _choice = c;
         _loading = false;
@@ -230,7 +289,12 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
     setState(() => _answering = true);
     try {
       final said = await widget.choices.answer(c, a);
-      if (mounted) Navigator.of(context).pop(said);
+      _answered = true;
+      if (mounted) {
+        Navigator.of(context).pop(
+          said == ChoiceOutcome.none && _hasDetails ? ChoiceOutcome.kept : said,
+        );
+      }
     } on ServerException catch (e) {
       if (!mounted) return;
       setState(() => _answering = false);
@@ -308,6 +372,12 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
               child: Text(title, style: theme.textTheme.headlineSmall),
             ),
           for (final w in c.works.take(3)) _WorkCard(w),
+          // nothing says whether the reader typed those, so it is said before the tick
+          if (_replaces)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(context.tr('people.choice.replaces')),
+            ),
           if (c.options.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

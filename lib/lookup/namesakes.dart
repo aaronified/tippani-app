@@ -139,21 +139,62 @@ class Candidate {
   bool human = false;
   final _keys = <String>[];
 
+  /// Whether a source says something of them beyond a name and some titles: a Wikidata id, a year, a picture, a
+  /// description or a biography. The rest are bare records, such as the empty duplicates a catalogue keeps.
+  bool get identified =>
+      wikidata.isNotEmpty ||
+      born.isNotEmpty ||
+      died.isNotEmpty ||
+      founded.isNotEmpty ||
+      image.isNotEmpty ||
+      about.isNotEmpty ||
+      bio.isNotEmpty;
+
   void _key(String source, String id) {
     if (id.isNotEmpty) _keys.add('$source:$id');
+  }
+
+  /// Takes a duplicate record of this person in: what they had nothing of, and its works.
+  void _absorb(Candidate other) {
+    String first(String held, String found) => held.isEmpty ? found : held;
+    about = first(about, other.about);
+    born = first(born, other.born);
+    died = first(died, other.died);
+    founded = first(founded, other.founded);
+    bio = first(bio, other.bio);
+    image = first(image, other.image);
+    signature = first(signature, other.signature);
+    openLibrary = first(openLibrary, other.openLibrary);
+    tmdb = first(tmdb, other.tmdb);
+    igdb = first(igdb, other.igdb);
+    for (final e in other.links.entries) {
+      links.putIfAbsent(e.key, () => e.value);
+    }
+    final titles = {for (final w in works) foldPersonName(w)};
+    works = [
+      ...works,
+      for (final w in other.works)
+        if (titles.add(foldPersonName(w))) w,
+    ];
+    worksTotal += other.worksTotal;
+    if (worksTotal < works.length) worksTotal = works.length;
+    sources = _inSourceOrder({...sources, ...other.sources});
+    _keys.addAll(other._keys);
   }
 
   /// Whether this is the person a record says it is.
   bool isIdentity(String source, String id) =>
       id.isNotEmpty &&
-      id ==
-          switch (source) {
-            'openlibrary' => openLibrary,
-            'wikidata' => wikidata,
-            'tmdb' => tmdb,
-            'igdb' => igdb,
-            _ => '',
-          };
+      (id ==
+              switch (source) {
+                'openlibrary' => openLibrary,
+                'wikidata' => wikidata,
+                'tmdb' => tmdb,
+                'igdb' => igdb,
+                _ => '',
+              } ||
+          // a duplicate record merged into them keeps its id
+          _keys.contains('$source:$id'));
 
   /// The address the server reads a person from: what a picked person is answered with there.
   String linkFor(String kind) {
@@ -300,17 +341,55 @@ Candidate _combine(List<(int, Candidate)> ordered) {
       ..remove('wikidata')
       ..add('wikipedia');
   }
-  p.sources = [
-    for (final s in const [
-      'tmdb',
-      'igdb',
-      'wikipedia',
-      'wikidata',
-      'openlibrary',
-    ])
-      if (sources.contains(s)) s,
-  ];
+  p.sources = _inSourceOrder(sources);
+  for (final n in g) {
+    p._keys.addAll(n._keys);
+  }
   return p;
+}
+
+List<String> _inSourceOrder(Set<String> sources) => [
+  for (final s in const [
+    'tmdb',
+    'igdb',
+    'wikipedia',
+    'wikidata',
+    'openlibrary',
+  ])
+    if (sources.contains(s)) s,
+];
+
+/// Joins to one identified namesake every record with no Wikidata id whose years are all theirs: a second catalogue
+/// entry that says only "died 1941" is the poet who died then. One whose years fit two namesakes, or none, stays.
+void _mergeByYears(List<Candidate> people) {
+  List<String> years(Candidate c) => [c.born, c.died, c.founded];
+  bool fits(Candidate record, Candidate of) {
+    final theirs = years(of);
+    return years(record).indexed
+        .every((y) => y.$2.isEmpty || y.$2 == theirs[y.$1]);
+  }
+
+  // again after each, since a record joined may leave another with only one namesake it can be
+  for (var joined = true; joined;) {
+    joined = false;
+    for (final record in people) {
+      if (record.wikidata.isNotEmpty || years(record).every((y) => y.isEmpty)) {
+        continue;
+      }
+      bool namesake(Candidate p) =>
+          record.exact && p.exact ||
+          foldPersonName(p.name) == foldPersonName(record.name);
+      final same = [
+        for (final p in people)
+          if (p != record && namesake(p) && fits(record, p)) p,
+      ];
+      if (same.length != 1) continue;
+      same.single._absorb(record);
+      people.remove(record);
+      joined = true;
+      break;
+    }
+  }
 }
 
 /// Puts the people with the most to show first, so a list cut short loses the bare records.
@@ -334,7 +413,8 @@ void _rank(List<Candidate> list) {
 /// The answer to a GET, or null for a record that is not there. Any other failure is a source that did not answer: a
 /// list built from the others would be offered as everybody, so there is none.
 Future<Map<Object?, Object?>?> _get(LookupHttp web, Uri url) async {
-  final answer = await web.get(url);
+  // a busy source is waited for, as the server waits: one "try again in a second" must not end the lookup
+  final answer = await web.get(url, patient: true);
   if (answer.status == 404) return null;
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
@@ -749,6 +829,7 @@ Future<Map<Object?, Object?>?> _tmdb(
     Uri.parse('https://api.themoviedb.org/3$path')
         .replace(queryParameters: {...query, if (!bearer) 'api_key': key}),
     headers: {if (bearer) 'Authorization': 'Bearer $key'},
+    patient: true,
   );
   if (answer.status == 401) {
     throw const LookupError(LookupFailure.auth, status: 401);
@@ -935,35 +1016,57 @@ Future<List<Candidate>> searchPeople(
         if (p.exact) p,
     ];
   }
+  _mergeByYears(out);
   await _addBios(web, out, family);
   _rank(out);
   return out;
 }
 
-/// The library's say between namesakes: the one person, or the people to ask the reader about. Only those a source
-/// calls exactly the name count, where any is; of several, the one whose works hold one of [titles] (the reader's works
-/// crediting the name) is taken, and only if it is exactly one.
-({Candidate? one, List<Candidate> ask}) settlePeople(
-  List<Candidate> people,
-  Iterable<String> titles,
-) {
+/// Whether [p] lists one of [titles], the reader's works crediting the name.
+bool Function(Candidate) _holds(Iterable<String> titles) {
+  final mine = {
+    for (final t in titles)
+      if (foldWorkTitle(t).isNotEmpty) foldWorkTitle(t),
+  };
+  return (p) => p.works.any((w) => mine.contains(foldWorkTitle(w)));
+}
+
+/// The people of [people] who count as different people of the name: those a source calls exactly it, where any is.
+/// Beside an identified one, a bare record is not offered unless it holds one of the reader's [titles]. Those the
+/// library knows something of come first, so a list cut short cannot lose them.
+List<Candidate> namesakesOf(List<Candidate> people, Iterable<String> titles) {
   var pool = [
     for (final p in people)
       if (p.exact) p,
   ];
   if (pool.isEmpty) pool = [...people];
+  final holds = _holds(titles);
+  if (pool.any((p) => p.identified)) {
+    pool = [
+      for (final p in pool)
+        if (p.identified || holds(p)) p,
+    ];
+  }
+  return [...pool.where(holds), ...pool.where((p) => !holds(p))];
+}
+
+/// The library's say between namesakes: the one person, or the people to ask the reader about. One left of
+/// [namesakesOf] is taken; of several, the identified one whose works hold one of [titles], if only one does. A bare
+/// record is taken for holding a work only where nobody is identified.
+({Candidate? one, List<Candidate> ask}) settlePeople(
+  List<Candidate> people,
+  Iterable<String> titles,
+) {
+  final pool = namesakesOf(people, titles);
   if (pool.length == 1) return (one: pool.single, ask: const []);
-  final mine = {
-    for (final t in titles)
-      if (foldWorkTitle(t).isNotEmpty) foldWorkTitle(t),
-  };
-  bool holds(Candidate p) =>
-      p.works.any((w) => mine.contains(foldWorkTitle(w)));
-  final holding = pool.where(holds).toList();
-  if (holding.length == 1) return (one: holding.single, ask: const []);
-  // those the library does know something of come first, so the cut cannot lose them
-  final ask = [...holding, ...pool.where((p) => !holds(p))];
-  return (one: null, ask: ask.take(maxOptions).toList());
+  final holds = _holds(titles);
+  final anyIdentified = pool.any((p) => p.identified);
+  final deciding = [
+    for (final p in pool)
+      if (holds(p) && (p.identified || !anyIdentified)) p,
+  ];
+  if (deciding.length == 1) return (one: deciding.single, ask: const []);
+  return (one: null, ask: pool.take(maxOptions).toList());
 }
 
 // ---- one person, by link ----

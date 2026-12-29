@@ -236,6 +236,10 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
 
   late final Future<void> ready;
   final _rows = <String, _Question>{};
+
+  /// The questions "Not this person?" raised about someone already identified: they are answered or left, and are
+  /// never listed, never in the way of a lookup and never written down.
+  final _asked = <String, _Question>{};
   int _last = 0;
 
   Future<void> _read() async {
@@ -279,10 +283,11 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
   /// The pairing ended: what was asked for that account goes with it.
   Future<void> clear() async {
     await ready;
-    for (final q in _rows.values) {
+    for (final q in [..._rows.values, ..._asked.values]) {
       await _discard(q.options);
     }
     _rows.clear();
+    _asked.clear();
     await _write();
   }
 
@@ -353,7 +358,10 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
     linkKinds: _linkKinds(q.kind),
   );
 
-  _Question? _byId(int id) => _rows.values.where((q) => q.id == id).firstOrNull;
+  _Question? _byId(int id) => _rows.values
+      .followedBy(_asked.values)
+      .where((q) => q.id == id)
+      .firstOrNull;
 
   @override
   Future<Choice?> choice(ChoiceKey key) async {
@@ -505,6 +513,7 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
     List<Candidate> people,
     List<ChoiceWork> works, {
     bool again = false,
+    bool quiet = false,
   }) async {
     final company = familyOf(kind) == PersonFamily.company;
     final options = <_Offered>[];
@@ -529,7 +538,8 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
       );
     }
     final key = foldPersonName(name);
-    final old = _rows[key];
+    final into = quiet ? _asked : _rows;
+    final old = into[key];
     if (old != null) await _discard(old.options);
     final q = _Question(
       id: ++_last,
@@ -540,8 +550,8 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
       options: options,
       again: again,
     );
-    _rows[key] = q;
-    await _write();
+    into[key] = q;
+    if (!quiet) await _write();
     return q;
   }
 
@@ -553,13 +563,49 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
     required int personId,
     required String name,
     required String kind,
+    bool identified = false,
   }) async {
     await ready;
     final people = await _search(kind, name);
     final works = await creditedWorks(library, name, kind);
+    await kept.ready;
+    final standing = _rows[foldPersonName(name)];
+    // asking again undoes nothing: what waited still waits and a "None of these" stands; about somebody already
+    // identified it is only looking, and leaves nothing behind
+    final waits =
+        standing != null &&
+        standing.state == 'waiting' &&
+        standing.options.isNotEmpty;
+    final quiet =
+        !waits &&
+        (identified ||
+            standing?.state == 'none' ||
+            standing?.state == 'picked' ||
+            kept.find(name)?.isEmpty == false);
     return _detail(
-      await _raise(kind, name, personId, people, works, again: true),
+      await _raise(
+        kind,
+        name,
+        personId,
+        namesakesOf(people, [
+          for (final w in works)
+            if (w.title.isNotEmpty) w.title,
+        ]),
+        works,
+        again: true,
+        quiet: quiet,
+      ),
     );
+  }
+
+  @override
+  Future<void> left(Choice choice) async {
+    await ready;
+    final key = foldPersonName(choice.name);
+    final q = _asked[key];
+    if (q == null || q.id != choice.key.id) return;
+    _asked.remove(key);
+    await _discard(q.options);
   }
 
   @override
@@ -574,8 +620,8 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
           ..state = 'none'
           ..options = const []
           ..told = false;
-        await kept.remove(q.name);
-        await _write();
+        // what was already known of them stays as it is
+        await _stand(q);
         await send?.call();
         return ChoiceOutcome.none;
       case PickOption(:final option):
@@ -615,6 +661,7 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
   ) async {
     final company = familyOf(q.kind) == PersonFamily.company;
     await _discard(q.options, but: {image, signature});
+    await _stand(q);
     q
       ..state = 'picked'
       ..options = const []
@@ -644,6 +691,16 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
     await send?.call();
   }
 
+  /// An answered question takes the name's place, whether or not it was listed while it waited.
+  Future<void> _stand(_Question q) async {
+    final key = foldPersonName(q.name);
+    if (_asked[key] != q) return;
+    _asked.remove(key);
+    final old = _rows[key];
+    if (old != null) await _discard(old.options);
+    _rows[key] = q;
+  }
+
   // ---- the two sides ----
 
   /// The server's question about [name] was answered here: this phone asks nothing more of it, keeps a "None of
@@ -662,8 +719,10 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
         state: 'none',
         told: true,
       );
+    } else {
+      // the server's record says who they are now; what was found by name alone gives way to it
+      await kept.remove(q.name);
     }
-    await kept.remove(q.name);
     await _write();
   }
 
@@ -856,6 +915,7 @@ class AppChoices extends ChangeNotifier implements PeopleChoices {
     required int personId,
     required String name,
     required String kind,
+    bool identified = false,
   }) async {
     final p = phone;
     if (server.paired && personId > 0) {
@@ -870,7 +930,17 @@ class AppChoices extends ChangeNotifier implements PeopleChoices {
       }
     }
     if (p == null) throw ServerException(tx('app.anthologies.not_paired'));
-    return p.askAgain(personId: personId, name: name, kind: kind);
+    return p.askAgain(
+      personId: personId,
+      name: name,
+      kind: kind,
+      identified: identified,
+    );
+  }
+
+  @override
+  Future<void> left(Choice choice) async {
+    if (choice.key.onPhone) await phone?.left(choice);
   }
 
   @override

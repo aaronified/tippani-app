@@ -181,6 +181,8 @@ class Choice {
     this.options = const [],
     this.works = const [],
     this.linkKinds = const [],
+    this.filled = false,
+    this.replaces = false,
   });
 
   final ChoiceKey key;
@@ -194,6 +196,10 @@ class Choice {
   /// The kinds of link a pasted address may be ('wikipedia', 'wikidata', 'openlibrary', 'tmdb').
   final List<String> linkKinds;
 
+  /// The server's word on the record the answer is written on: that it already holds something, and that choosing
+  /// writes over its biography or years. This phone's own questions say neither.
+  final bool filled, replaces;
+
   static Choice? fromJson(Object? j) {
     if (j is! Map) return null;
     return Choice(
@@ -205,6 +211,8 @@ class Choice {
       options: _list(j['options'], ChoiceOption.fromJson),
       works: _list(j['works'], ChoiceWork.fromJson),
       linkKinds: _strings(j['link_kinds']),
+      filled: j['filled'] == true,
+      replaces: j['replaces'] == true,
     );
   }
 }
@@ -271,6 +279,9 @@ enum ChoiceOutcome {
   linked,
   none,
 
+  /// "None of these" about a record that already has details: they stay.
+  kept,
+
   /// Waiting on this phone for the server.
   queued,
 }
@@ -280,6 +291,7 @@ String choiceOutcomeWords(ChoiceOutcome o) => switch (o) {
   ChoiceOutcome.picked => tx('people.choice.saved'),
   ChoiceOutcome.linked => tx('people.choice.saved-link'),
   ChoiceOutcome.none => tx('people.choice.left-blank'),
+  ChoiceOutcome.kept => tx('people.choice.kept'),
   ChoiceOutcome.queued => tx('app.choices.queued'),
 };
 
@@ -307,12 +319,17 @@ abstract interface class PeopleChoices {
   /// Whether everybody of a name can be asked for again ("Not this person?").
   bool get canAskAgain;
 
-  /// Asks for everybody of the name again, whatever was answered before. Takes a while.
+  /// Asks for everybody of the name again, whatever was answered before. Takes a while. With [identified], the
+  /// record already says who it is, so the question waits nowhere unless it was waiting already.
   Future<Choice> askAgain({
     required int personId,
     required String name,
     required String kind,
+    bool identified = false,
   });
+
+  /// The reader closed [choice] without answering it.
+  Future<void> left(Choice choice);
 
   Future<ChoiceOutcome> answer(Choice choice, ChoiceAnswer answer);
 }
@@ -392,11 +409,16 @@ class ServerChoices extends ChangeNotifier implements PeopleChoices {
   @override
   bool get canAskAgain => supported == true;
 
+  // the server keeps what it asked to itself
+  @override
+  Future<void> left(Choice choice) async {}
+
   @override
   Future<Choice> askAgain({
     required int personId,
     required String name,
     required String kind,
+    bool identified = false,
   }) async {
     final q = await serverCall<Choice?>(
       _controller,
