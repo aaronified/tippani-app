@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-29
+
 ### Changed
 
 - Hints are greyer: what an empty box says, such as "Page" or "Source title", no longer looks like something already typed in it.
