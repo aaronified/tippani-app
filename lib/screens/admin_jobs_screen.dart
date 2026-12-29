@@ -7,6 +7,7 @@ import '../admin/admin_service.dart';
 import 'admin_widgets.dart';
 import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
+import '../people/choices.dart';
 import '../theme/danger.dart';
 import '../theme/material_surface.dart';
 import '../theme/success.dart';
@@ -93,8 +94,10 @@ const _counted = {
   'failed',
 };
 
-/// "300 added", "40 skipped".
-String _countLine(String key, int value) => _counted.contains(key)
+/// "300 added", "40 skipped". People left for the reader to tell apart are said as that (ADR-0164).
+String _countLine(String key, int value) => key == 'choose'
+    ? trn('app.choices.need', value)
+    : _counted.contains(key)
     ? trn('settings.jobs.count.$key', value)
     : tx('app.admin_jobs.value_key', {'value': value, 'key': key});
 
@@ -373,6 +376,13 @@ class _AdminJobsScreenState extends State<AdminJobsScreen> {
                               ),
                           ],
                         ),
+                      // names several people share wait in Checks
+                      if (!j.live && (j.counts['choose'] ?? 0) > 0)
+                        if (PeopleChoicesScope.listOf(context) case final open?)
+                          TextButton(
+                            onPressed: () => open(context),
+                            child: Text(context.tr('people.choice.go')),
+                          ),
                       if (j.username.isNotEmpty)
                         Text(
                           context.tr('app.admin_jobs.by_username', {

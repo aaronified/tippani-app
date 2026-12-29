@@ -42,6 +42,8 @@ import '../lookup/doors.dart';
 import '../lookup/kept_people.dart';
 import '../lookup/lookups.dart';
 import '../lookup/people_doors.dart';
+import '../lookup/phone_choices.dart';
+import '../people/choices.dart';
 import '../metadata/metadata_service.dart';
 import '../metadata/supplier_keys.dart';
 import '../koreader/koreader_folder.dart';
@@ -164,6 +166,7 @@ class Harness {
     this.account,
     this.contextRules,
     this.peopleService,
+    this.choices,
     this.coverSearch,
     this.metadata,
     this.keys,
@@ -271,6 +274,9 @@ class Harness {
 
   /// The pages of people and characters (and edits to a person) from the paired server.
   final PeopleService? peopleService;
+
+  /// The questions of which person a shared name means: the server's and this phone's.
+  final PeopleChoices? choices;
 
   /// Finds pictures that could be a work's cover or poster, online. Null in a test about something else.
   final CoverSearch? coverSearch;
@@ -465,8 +471,31 @@ class Harness {
       }
     };
     final pairedPeople = PairedPeopleService(controller);
+    // which person a shared name means: the server's questions, and those this phone's own lookups raise (ADR-0164)
+    final serverChoices = ServerChoices(controller, writes: writes);
+    final phoneChoices = library == null
+        ? null
+        : PhoneChoices(
+            phone,
+            library,
+            kept: keptPeople,
+            covers: covers,
+            discard: covers.discard,
+            file: () async => File(
+              '${(await getApplicationSupportDirectory()).path}/person_choices.json',
+            ),
+          );
+    if (phoneChoices != null) {
+      controller.offline.whenCleared.add(phoneChoices.clear);
+    }
     Future<void> sendPeople() async {
       if (!pairedPeople.available) return;
+      // answers given on this phone first: what was found by name is filed only where nothing is being asked
+      await phoneChoices?.sendTo(
+        pairedPeople,
+        serverChoices,
+        dropped: writes.refuse,
+      );
       final before = keptPeople.unsent;
       await keptPeople.send(pairedPeople, dropped: writes.refuse);
       if (keptPeople.unsent != before) await directory.refresh();
@@ -530,6 +559,7 @@ class Harness {
           writes.pending.value > 0 ||
           keys.pending.value > 0 ||
           keptPeople.unsent > 0 ||
+          (phoneChoices?.untold ?? 0) > 0 ||
           prefs.hasPending) {
         auto?.queueChanged();
       }
@@ -540,6 +570,8 @@ class Harness {
     keys.pending.addListener(queued);
     prefs.addListener(queued);
     keptPeople.addListener(queued);
+    phoneChoices?.addListener(queued);
+    phoneChoices?.send = sendPeople;
     // a queue left by the last run is sent at this one's start too
     queued();
     // AUDIOBOOKSHELF is reached through the Tippani server only (ADR-0046, ADR-0059); the phone holds no sign-in. The
@@ -707,7 +739,9 @@ class Harness {
               library: library,
               covers: covers,
               send: sendPeople,
+              choices: phoneChoices,
             ),
+      choices: AppChoices(serverChoices, phoneChoices),
       coverSearch: FallbackCoverSearch(PairedCoverSearch(controller), phone),
       metadata: checks == null
           ? PairedMetadataService(controller)
@@ -772,6 +806,7 @@ class Harness {
     AccountService? account,
     ContextRules? contextRules,
     PeopleService? peopleService,
+    PeopleChoices? choices,
     CoverSearch? coverSearch,
     MetadataService? metadata,
     SupplierKeys? keys,
@@ -846,6 +881,7 @@ class Harness {
       account: account,
       contextRules: contextRules,
       peopleService: peopleService,
+      choices: choices,
       coverSearch: coverSearch,
       metadata: metadata,
       keys: keys,

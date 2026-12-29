@@ -36,6 +36,46 @@ String initialsOf(String name) {
   return out.take(2).join().toUpperCase();
 }
 
+/// A face with no picture: the name's letters in a circle of the name's own colour.
+class NameDisc extends StatelessWidget {
+  const NameDisc(
+    this.name, {
+    super.key,
+    required this.size,
+    this.style,
+    this.textScaler = TextScaler.noScaling,
+  });
+
+  final String name;
+  final double size;
+  final TextStyle? style;
+
+  /// The letters stay the size the circle holds, unless the circle grows with the text.
+  final TextScaler textScaler;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: faceColor(name, dark: theme.brightness == Brightness.dark),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initialsOf(name),
+        textScaler: textScaler,
+        style: (style ?? theme.textTheme.titleMedium)?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 /// The largest text scale a person's or character's name is drawn at in [PersonHero], however large the reader's
 /// text is.
 const headingMostScale = 1.3;
@@ -65,7 +105,6 @@ class PersonHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     // THE HEADING STOPS GROWING AT 1.3 TIMES, as Material holds its large titles and Android's own scaling grows big
     // type less than small (F-036). At 150% the picture took a third of the row and a long name ran nine lines down
     // the screen beside it; the name is already the largest text on the page, so growing it further bought no
@@ -73,22 +112,11 @@ class PersonHero extends StatelessWidget {
     final heading = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: headingMostScale);
     final size = heading.scale(88);
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: faceColor(name, dark: dark),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initialsOf(name),
-        textScaler: heading,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    final fallback = NameDisc(
+      name,
+      size: size,
+      textScaler: heading,
+      style: theme.textTheme.headlineSmall,
     );
     Widget face = fallback;
     if (image.isNotEmpty) {

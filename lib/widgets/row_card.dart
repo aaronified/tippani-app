@@ -84,6 +84,7 @@ class NamedTile extends StatelessWidget {
     required this.subtitle,
     this.end,
     this.endIsButton = false,
+    this.endWidth,
     this.selected = false,
     this.onTap,
     this.onLongPress,
@@ -98,6 +99,9 @@ class NamedTile extends StatelessWidget {
   final Widget? end;
   final bool endIsButton;
 
+  /// How wide [end] is, where it is neither a glyph nor a button.
+  final double? endWidth;
+
   final bool selected;
   final VoidCallback? onTap, onLongPress;
 
@@ -109,10 +113,12 @@ class NamedTile extends StatelessWidget {
         40;
     final gap = theme.horizontalTitleGap ?? 16;
     final scaler = MediaQuery.textScalerOf(context);
-    final endWidth = end == null
+    final ending = end == null
         ? 0.0
-        : gap + (endIsButton ? 48 : IconTheme.of(context).size ?? 24);
-    final room = width - padding - pictureWidth - gap - endWidth;
+        : gap +
+              (endWidth ??
+                  (endIsButton ? 48 : IconTheme.of(context).size ?? 24));
+    final room = width - padding - pictureWidth - gap - ending;
     final style = DefaultTextStyle.of(context).style
         .merge(theme.titleTextStyle ?? Theme.of(context).textTheme.titleMedium);
     for (final word in name.split(RegExp(r'\s+'))) {

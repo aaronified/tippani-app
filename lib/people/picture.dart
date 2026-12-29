@@ -19,6 +19,7 @@ class StoredPicture extends StatefulWidget {
     this.circle = false,
     this.radius = 0,
     this.tint,
+    this.paper,
     this.fallback = const SizedBox.shrink(),
   });
 
@@ -29,6 +30,9 @@ class StoredPicture extends StatefulWidget {
   final bool circle;
   final double radius;
   final Color? tint;
+
+  /// A sheet the picture lies on, drawn only once there is a picture: a signature in dark ink is read on either theme.
+  final Color? paper;
   final Widget fallback;
 
   @override
@@ -97,6 +101,16 @@ class _StoredPictureState extends State<StoredPicture> {
             fit: widget.fit,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => widget.fallback,
+          );
+        }
+        if (widget.paper != null) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: widget.paper,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: img,
           );
         }
         if (widget.circle) return ClipOval(child: img);

@@ -48,6 +48,7 @@ class KeptPerson {
     this.portrait = '',
     this.signature = '',
     this.unsent = true,
+    this.chosen = false,
   });
 
   /// The name looked up and the role it was looked up as ('author', 'actor', 'studio' ...).
@@ -66,6 +67,10 @@ class KeptPerson {
   /// The server has not been given this yet.
   final bool unsent;
 
+  /// The reader picked this person among several of the name (ADR-0164), so it takes the place of what a record held
+  /// from somebody else.
+  final bool chosen;
+
   bool get isEmpty =>
       bio.isEmpty &&
       born.isEmpty &&
@@ -83,6 +88,7 @@ class KeptPerson {
     String? portrait,
     String? signature,
     bool? unsent,
+    bool? chosen,
   }) => KeptPerson(
     name: name,
     kind: kind,
@@ -94,6 +100,7 @@ class KeptPerson {
     portrait: portrait ?? this.portrait,
     signature: signature ?? this.signature,
     unsent: unsent ?? this.unsent,
+    chosen: chosen ?? this.chosen,
   );
 
   /// The page of a name the server holds no record of, or cannot be asked about.
@@ -110,10 +117,17 @@ class KeptPerson {
   );
 
   /// [p] with what it has nothing in taken from here, while the server has not been given it. Once it has, the
-  /// record is the server's and an emptied field stays empty.
+  /// record is the server's and an emptied field stays empty. Where the reader [chosen] this person, their facts and
+  /// fetched pictures take the place of what was there; a picture the reader set themselves stays.
   PersonDetail over(PersonDetail p) {
     if (!unsent) return p;
-    String or(String held, String found) => held.isEmpty ? found : held;
+    String or(String held, String found) =>
+        held.isEmpty || (chosen && found.isNotEmpty) ? found : held;
+    // a picture with no source on record is taken for the reader's own, as the server takes it
+    String picture(String held, String source, String found) =>
+        held.isNotEmpty && (source.isEmpty || source == 'manual')
+        ? held
+        : or(held, found);
     return PersonDetail(
       id: p.id,
       name: p.name,
@@ -124,9 +138,9 @@ class KeptPerson {
       died: or(p.died, died),
       links: addLinks(p.links, links),
       note: p.note,
-      image: or(p.image, portrait),
+      image: picture(p.image, p.imageSource, portrait),
       imageSource: p.imageSource,
-      signature: or(p.signature, signature),
+      signature: picture(p.signature, p.signatureSource, signature),
       signatureSource: p.signatureSource,
       aliases: p.aliases,
       credits: p.credits,
@@ -135,6 +149,9 @@ class KeptPerson {
       sharedLines: p.sharedLines,
       quotes: p.quotes,
       favourites: p.favourites,
+      source: p.source,
+      sourceId: p.sourceId,
+      choice: p.choice,
     );
   }
 
@@ -149,6 +166,7 @@ class KeptPerson {
     'portrait': portrait,
     'signature': signature,
     'unsent': unsent,
+    if (chosen) 'chosen': true,
   };
 
   static KeptPerson? fromJson(Object? j) {
@@ -170,6 +188,7 @@ class KeptPerson {
       portrait: '${j['portrait'] ?? ''}',
       signature: '${j['signature'] ?? ''}',
       unsent: j['unsent'] != false,
+      chosen: j['chosen'] == true,
     );
   }
 }
@@ -275,6 +294,12 @@ class KeptPeople extends ChangeNotifier {
         // never the phone's kept copy: what is empty now is what may be filled
         final p = await readLive(() => server.person(id));
         if (p == null) continue;
+        // the server is asking who this name means, or was told it is nobody it could offer: what this phone found by
+        // the name alone is not filed over that (ADR-0164)
+        if (p.choice != null && !r.chosen) {
+          await remove(r.name);
+          continue;
+        }
         String? fill(String held, String found) =>
             held.isEmpty && found.isNotEmpty ? found : null;
         final links = addLinks(p.links, r.links);

@@ -51,6 +51,7 @@ import 'people/people_console.dart';
 import 'people/people_directory.dart';
 import 'sync/auto_sync.dart';
 import 'tools/cover_search.dart';
+import 'people/choices.dart';
 import 'people/people_service.dart';
 import 'tags/tag_service.dart';
 import 'share/share_people.dart';
@@ -189,96 +190,108 @@ class _TippaniAppState extends State<TippaniApp> {
                                               service: harness.boards,
                                               child: PeopleServiceScope(
                                                 service: harness.peopleService,
-                                                child: TagServiceScope(
-                                                  service: harness.tags,
-                                                  child: PeopleConsoleScope(
-                                                    console:
-                                                        harness.peopleConsole,
-                                                    child: CoverSearchScope(
-                                                      search:
-                                                          harness.coverSearch,
-                                                      child: MetadataScope(
-                                                        service:
-                                                            harness.metadata,
-                                                        child: AutoSyncScope(
-                                                          auto: harness.auto,
-                                                          child: ImportsScope(
-                                                            service:
-                                                                harness.imports,
-                                                            open: (c) =>
-                                                                openImports(
-                                                                  c,
-                                                                  harness,
-                                                                ),
-                                                            child: WorkEditScope(
+                                                child: PeopleChoicesScope(
+                                                  choices: harness.choices,
+                                                  openList: (context) =>
+                                                      openImports(
+                                                        context,
+                                                        harness,
+                                                        tab: ChecksTab.people,
+                                                      ),
+                                                  child: TagServiceScope(
+                                                    service: harness.tags,
+                                                    child: PeopleConsoleScope(
+                                                      console:
+                                                          harness.peopleConsole,
+                                                      child: CoverSearchScope(
+                                                        search:
+                                                            harness.coverSearch,
+                                                        child: MetadataScope(
+                                                          service:
+                                                              harness.metadata,
+                                                          child: AutoSyncScope(
+                                                            auto: harness.auto,
+                                                            child: ImportsScope(
                                                               service: harness
-                                                                  .workEdit,
-                                                              child: ListenScope(
-                                                                kit: harness
-                                                                    .listen,
-                                                                editions: harness
-                                                                    .editions,
-                                                                bookFiles: harness
-                                                                    .bookFiles,
-                                                                controller:
-                                                                    controller,
-                                                                openAbsSettings:
-                                                                    (
-                                                                      c,
-                                                                    ) => openAbsServerSettings(
-                                                                      c,
+                                                                  .imports,
+                                                              open: (c) =>
+                                                                  openImports(
+                                                                    c,
+                                                                    harness,
+                                                                  ),
+                                                              child: WorkEditScope(
+                                                                service: harness
+                                                                    .workEdit,
+                                                                child: ListenScope(
+                                                                  kit: harness
+                                                                      .listen,
+                                                                  editions: harness
+                                                                      .editions,
+                                                                  bookFiles: harness
+                                                                      .bookFiles,
+                                                                  controller:
                                                                       controller,
-                                                                      harness
-                                                                          .listen
-                                                                          ?.abs,
-                                                                    ),
-                                                                openBookmarks: (c) =>
-                                                                    openImports(
-                                                                      c,
-                                                                      harness,
-                                                                      tab: ChecksTab
-                                                                          .bookmarks,
-                                                                    ),
-                                                                openWork:
-                                                                    harness.library ==
-                                                                        null
-                                                                    ? null
-                                                                    : (
+                                                                  openAbsSettings:
+                                                                      (
                                                                         c,
-                                                                        id,
-                                                                      ) => showWorkSheet<void>(
+                                                                      ) => openAbsServerSettings(
                                                                         c,
-                                                                        store: harness
-                                                                            .library!,
-                                                                        workId:
-                                                                            id,
-                                                                        picker:
-                                                                            harness.picker,
-                                                                        anthologies:
-                                                                            harness.anthologies,
-                                                                        lookup:
-                                                                            harness.lookup,
+                                                                        controller,
+                                                                        harness
+                                                                            .listen
+                                                                            ?.abs,
                                                                       ),
-                                                                child: TranslateScope(
-                                                                  service:
-                                                                      _translate,
-                                                                  child: KoreaderScope(
-                                                                    service: harness
-                                                                        .koreader,
-                                                                    opener: harness
-                                                                        .koreaderOpener,
-                                                                    child: ShareSeenScope(
-                                                                      tell: harness
-                                                                          .tellShared,
-                                                                      child: SourcesScope(
-                                                                        open: sourceFilesOpener(
-                                                                          harness,
+                                                                  openBookmarks:
+                                                                      (
+                                                                        c,
+                                                                      ) => openImports(
+                                                                        c,
+                                                                        harness,
+                                                                        tab: ChecksTab
+                                                                            .bookmarks,
+                                                                      ),
+                                                                  openWork:
+                                                                      harness.library ==
+                                                                          null
+                                                                      ? null
+                                                                      : (
+                                                                          c,
+                                                                          id,
+                                                                        ) => showWorkSheet<void>(
+                                                                          c,
+                                                                          store:
+                                                                              harness.library!,
+                                                                          workId:
+                                                                              id,
+                                                                          picker:
+                                                                              harness.picker,
+                                                                          anthologies:
+                                                                              harness.anthologies,
+                                                                          lookup:
+                                                                              harness.lookup,
                                                                         ),
-                                                                        child: KeysDoor(
-                                                                          open:
-                                                                              _openKeys,
-                                                                          child:
-                                                                              child!,
+                                                                  child: TranslateScope(
+                                                                    service:
+                                                                        _translate,
+                                                                    child: KoreaderScope(
+                                                                      service:
+                                                                          harness
+                                                                              .koreader,
+                                                                      opener: harness
+                                                                          .koreaderOpener,
+                                                                      child: ShareSeenScope(
+                                                                        tell: harness
+                                                                            .tellShared,
+                                                                        child: SourcesScope(
+                                                                          open: sourceFilesOpener(
+                                                                            harness,
+                                                                          ),
+                                                                          child: KeysDoor(
+                                                                            open:
+                                                                                _openKeys,
+                                                                            child:
+                                                                                child!,
+                                                                          ),
                                                                         ),
                                                                       ),
                                                                     ),

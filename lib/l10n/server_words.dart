@@ -209,6 +209,11 @@ String serverNote(String note, String Function(String field) fieldName) {
 
 /// The whole sentences the server writes that the app knows: the web's tokens for lookups and checks, then the app's.
 const serverSentences = <String>[
+  'reverify.why.choose',
+  'reverify.why.none-of-these',
+  'people.choice.error.one-answer',
+  'people.choice.error.link-kind',
+  'people.choice.error.not-a-person',
   'error.busy',
   'error.lookup.retry',
   'error.lookup.book',

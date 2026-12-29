@@ -1,5 +1,6 @@
 /// The people pages' lookups, asking the paired server first and this phone when there is no server, or it cannot be
 /// reached, or it fails (ADR-0156, ADR-0157). A server that answers, "nothing found" included, has the last word.
+/// Where several people share a name and nothing settles which, the phone asks as the server does (ADR-0164).
 library;
 
 import 'dart:async';
@@ -10,13 +11,12 @@ import '../api/server_call.dart';
 import '../l10n/l10n.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
-import '../people/people_directory.dart' show foldName;
 import '../people/people_service.dart';
 import '../widgets/outcome.dart';
 import 'check.dart' show LocalCovers;
 import 'kept_people.dart';
 import 'lookups.dart';
-import 'people.dart';
+import 'phone_choices.dart';
 import 'pictures.dart';
 
 /// Who a page is about, when there may be no record to ask about.
@@ -31,7 +31,8 @@ abstract class PersonLookups {
   Future<String> roleOf(String name, String otherwise);
 
   /// Looks [name] up and keeps what was found, returning the names of what that filled on the page. Throws
-  /// [NothingFound] when no source has anything, and a [LookupProblem] when one could not be asked.
+  /// [NothingFound] when no source has anything, a [LookupProblem] when one could not be asked, and [ChoiceAsked]
+  /// when several people share the name and the reader has to say which.
   Future<List<String>> lookUp(String kind, String name, {int serverId = 0});
 
   /// Their signature, shown to the reader before it is kept; null when none was found.
@@ -58,13 +59,19 @@ class FallbackPeopleService
     required this.library,
     this.covers,
     this.send,
-  });
+    PhoneChoices? choices,
+  }) : choices =
+           choices ??
+           PhoneChoices(phone, library, kept: people, covers: covers);
 
   final PeopleService server;
   final PhoneLookups phone;
   final KeptPeople people;
   final LibraryStore library;
   final LocalCovers? covers;
+
+  /// This phone's questions of who a name means.
+  final PhoneChoices choices;
 
   /// Files what was kept on the server, where it can be.
   final Future<void> Function()? send;
@@ -88,38 +95,20 @@ class FallbackPeopleService
   @override
   KeptPerson? kept(String name) => people.find(name);
 
-  /// Whether [creator], one name or several in a row, names [wanted] (folded) as one of them. A part of a name is
-  /// not the name.
-  static bool _names(String creator, String wanted) =>
-      foldName(creator) == wanted ||
-      creator.split(RegExp(r'[,;&]| and ')).any((n) => foldName(n) == wanted);
-
-  Future<List<Work>> _worksOf(String name) async {
-    final wanted = foldName(name);
-    return [
-      for (final w in await library.works())
-        if (_names(w.creator, wanted) ||
-            foldName(w.details.publisher) == wanted ||
-            w.details.cast.any((c) => foldName(c.actor) == wanted))
-          w,
-    ];
-  }
-
   @override
   Future<String> roleOf(String name, String otherwise) async {
-    final wanted = foldName(name);
-    final works = await _worksOf(name);
+    final works = await library.works();
     bool made(WorkKind k) =>
-        works.any((w) => w.kind == k && _names(w.creator, wanted));
+        works.any((w) => w.kind == k && creditNames(w.creator, name));
     if (made(WorkKind.book)) return 'author';
     if (made(WorkKind.game)) return 'studio';
     if (made(WorkKind.film) || made(WorkKind.show)) return 'director';
     if (works.any(
-      (w) => w.details.cast.any((c) => foldName(c.actor) == wanted),
+      (w) => w.details.cast.any((c) => creditNames(c.actor, name)),
     )) {
       return 'actor';
     }
-    if (works.any((w) => foldName(w.details.publisher) == wanted)) {
+    if (works.any((w) => creditNames(w.details.publisher, name))) {
       return 'publisher';
     }
     return otherwise;
@@ -140,11 +129,12 @@ class FallbackPeopleService
     String name, {
     int serverId = 0,
   }) async {
-    final titles = [
-      for (final w in await _worksOf(name))
-        if (w.kind == WorkKind.book) w.title,
-    ];
-    final found = await findPerson(phone, kind, name, titles);
+    final found = await choices.resolve(
+      kind,
+      name,
+      serverId: serverId,
+      record: _held[serverId],
+    );
     final portrait = await _keepPicture(found.portrait, 'portrait');
     final signature = await _keepPicture(found.signature, 'signature');
     if (found.isEmpty) {
@@ -179,15 +169,19 @@ class FallbackPeopleService
   }
 
   @override
-  Future<Uint8List?> findSignature(String kind, String name) async {
+  Future<Uint8List?> findSignature(String kind, String name) =>
+      _findSignature(kind, name, null);
+
+  Future<Uint8List?> _findSignature(
+    String kind,
+    String name,
+    PersonDetail? record,
+  ) async {
     // only Open Library's way to an author has one (the server's rule)
     if (const {'actor', 'director', 'studio', 'publisher'}.contains(kind)) {
       return null;
     }
-    final found = await findPerson(phone, kind, name, [
-      for (final w in await _worksOf(name))
-        if (w.kind == WorkKind.book) w.title,
-    ]);
+    final found = await choices.resolve(kind, name, record: record);
     if (found.signature.isEmpty) return null;
     final got = await fetchCatalogueImage(
       phone.web,
@@ -335,7 +329,7 @@ class FallbackPeopleService
       final who = _who[id];
       if (who == null || !phoneShouldTry(e)) rethrow;
       _byPhone = true;
-      return findSignature(who.kind, who.name);
+      return _findSignature(who.kind, who.name, _held[id]);
     }
   }
 

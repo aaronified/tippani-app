@@ -279,6 +279,157 @@ class FakeServer {
   /// How many times `GET /people` was asked.
   int peopleReads = 0;
 
+  // ---- which person a shared name means (`person-choices`, the server's ADR-0995) --------------------------------
+
+  /// The questions the server holds, by id, each as `GET /people/choices/{id}` answers it. One whose `person_id` is a
+  /// person's stands on that record until it is answered.
+  final choices = <int, Map<String, Object?>>{};
+
+  /// What `POST /people/id/{id}/choices` asks afresh, by person id.
+  final askable = <int, Map<String, Object?>>{};
+
+  /// Every answer taken: the question, what was sent, and its `Idempotency-Key`.
+  final choiceAnswers = <(int, Map<String, Object?>, String)>[];
+
+  /// What the last people fetch job says it left for the reader to choose.
+  int peopleToChoose = 0;
+
+  /// A server that keeps these questions.
+  void keepsChoices() {
+    revision = 35;
+    if (!features.contains('person-choices')) features.add('person-choices');
+  }
+
+  Map<String, Object?>? _standing(int personId) {
+    if (!features.contains('person-choices')) return null;
+    for (final q in choices.values) {
+      if (q['person_id'] == personId) {
+        return {
+          'id': q['id'],
+          'state': q['state'],
+          'options': (q['options'] as List).length,
+        };
+      }
+    }
+    return null;
+  }
+
+  http.Response? _choiceRoutes(http.Request r, String path) {
+    final known = features.contains('person-choices');
+    final job = RegExp(r'^/jobs/(\d+)$').firstMatch(path);
+    if (r.method == 'POST' && path == '/jobs') {
+      final body = jsonDecode(r.body) as Map;
+      if (body['kind'] != 'people') return null;
+      return _json({
+        'job': {'id': 900, 'kind': 'people', 'state': 'queued'},
+      }, 202);
+    }
+    if (r.method == 'GET' && job != null && job[1] == '900') {
+      return _json({
+        'job': {
+          'id': 900,
+          'kind': 'people',
+          'state': 'succeeded',
+          'counts': {if (peopleToChoose > 0) 'choose': peopleToChoose},
+        },
+      });
+    }
+    final ask = RegExp(r'^/people/id/(\d+)/choices$').firstMatch(path);
+    final one = RegExp(r'^/people/choices/(\d+)(/answer)?$').firstMatch(path);
+    if (ask == null && one == null && path != '/people/choices') return null;
+    if (!known) return _json({'error': 'not found'}, 404);
+    if (ask != null && r.method == 'POST') {
+      final personId = int.parse(ask[1]!);
+      final q = askable[personId];
+      if (q == null) {
+        return _json({
+          'error': 'lookup failed \u2014 try again in a moment',
+        }, 502);
+      }
+      choices.removeWhere((_, x) => x['person_id'] == personId);
+      choices[q['id'] as int] = q;
+      return _json(q);
+    }
+    if (path == '/people/choices') {
+      final rows = [
+        for (final q in choices.values)
+          if (q['state'] == 'waiting' && (q['options'] as List).isNotEmpty)
+            {
+              'id': q['id'],
+              'name': q['name'],
+              'kind': q['kind'],
+              'person_id': q['person_id'],
+              'options': (q['options'] as List).length,
+              'work': (q['works'] as List).firstOrNull,
+              'updated_at': '2026-12-20 10:00:00',
+            },
+      ];
+      return _json({'choices': rows, 'count': rows.length});
+    }
+    final id = int.parse(one![1]!);
+    final q = choices[id];
+    if (q == null) return _json({'error': 'not found'}, 404);
+    if (one[2] == null) return _json(q);
+    final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
+    final said = [
+      body['option'] != null,
+      body['none'] == true,
+      '${body['link'] ?? ''}'.isNotEmpty,
+    ].where((x) => x).length;
+    if (said != 1) {
+      return _json({
+        'error': 'answer with exactly one of option, none or link',
+      }, 400);
+    }
+    final personId = q['person_id'];
+    final record = personId is int ? personDetails[personId] : null;
+    if (body['none'] == true) {
+      choiceAnswers.add((id, body, r.headers['Idempotency-Key'] ?? ''));
+      choices[id] = {...q, 'state': 'none', 'options': <Object?>[]};
+      return _json({'answered': 'none', 'person': record, 'changed': false});
+    }
+    Map<String, Object?> taken = const {};
+    if (body['link'] != null) {
+      final link = '${body['link']}';
+      if (!RegExp(r'wikipedia\.org|wikidata\.org|openlibrary\.org|themoviedb')
+          .hasMatch(link)) {
+        return _json({
+          'error': 'paste a Wikipedia, Wikidata, Open Library or TMDB link',
+        }, 400);
+      }
+      if (link.contains('Nobody')) {
+        return _json({'error': 'that link does not lead to a person'}, 400);
+      }
+    } else {
+      final option = (q['options'] as List).cast<Map>().where(
+        (o) => o['id'] == body['option'],
+      );
+      if (option.isEmpty) {
+        return _json({
+          'error': 'answer with exactly one of option, none or link',
+        }, 400);
+      }
+      taken = Map<String, Object?>.from(option.first);
+    }
+    choiceAnswers.add((id, body, r.headers['Idempotency-Key'] ?? ''));
+    choices.remove(id);
+    if (record != null) {
+      personDetails[personId as int] = {
+        ...record,
+        for (final f in const ['born', 'died'])
+          if (taken[f] != null) f: taken[f],
+        if (taken['about'] != null) 'bio': taken['about'],
+        'source': 'wikidata',
+        'source_id': 'Q${taken['id'] ?? 1}',
+      };
+    }
+    return _json({
+      'answered': body['link'] != null ? 'linked' : 'picked',
+      'person': personId is int ? personDetails[personId] : null,
+      'changed': true,
+    });
+  }
+
   /// The languages the server has starter proverbs in, and how many in each. `GET /quotes/starters` lists them.
   final starterLanguages = <String, int>{'Bengali': 12, 'English': 10};
 
@@ -1086,6 +1237,8 @@ class FakeServer {
       return _json({'token': claimedToken, 'username': username}, 201);
     }
     if (!_authed(r)) return _json({'error': 'not logged in'}, 401);
+    final asked = _choiceRoutes(r, path);
+    if (asked != null) return asked;
     if (r.method == 'POST' && path == '/import/auto') {
       final form = utf8.decode(r.bodyBytes, allowMalformed: true);
       String? field(String name) => RegExp(
@@ -1366,7 +1519,19 @@ class FakeServer {
       final id = int.parse(person[1]!);
       final row = personDetails[id];
       if (row == null) return _json({'error': 'not found'}, 404);
-      if (r.method == 'GET' && person[2] == null) return _json(row);
+      final standing = _standing(id);
+      if (r.method == 'GET' && person[2] == null) {
+        return _json({...row, 'choice': ?standing});
+      }
+      // a name that is being asked about is filled from nowhere until it is answered
+      if (r.method == 'POST' && person[2] == '/fetch' && standing != null) {
+        personWrites.add(('POST $path', 0));
+        return _json({
+          'person': row,
+          'links': <String, Object?>{},
+          'choice': standing,
+        });
+      }
       if (r.method == 'PUT' && person[2] == null) {
         final body = Map<String, Object?>.from(jsonDecode(r.body) as Map);
         personWrites.add(('PUT $path', body));
@@ -1396,6 +1561,9 @@ class FakeServer {
       }
       if (r.method == 'POST' && person[2] == '/signature/fetch') {
         personWrites.add(('POST $path', 0));
+        if (standing != null) {
+          return _json({'found': false, 'choice': standing});
+        }
         return _json(
           signatureLookup == null
               ? {'found': false}

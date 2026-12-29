@@ -144,6 +144,16 @@ class Igdb {
     ];
   }
 
+  /// Companies as IGDB describes them, for [apicalypse] (everybody of a name, or one by id), with their games.
+  Future<List<Map<Object?, Object?>>> companies(String apicalypse) => _query(
+    '$apicalypse fields id,name,url,logo.image_id,websites.category,websites.url,'
+        'start_date,description,developed.name,published.name;',
+    'companies',
+  );
+
+  /// [name] as an Apicalypse string.
+  static String quoted(String name) => _quoted(name);
+
   /// A studio's or publisher's pages and logo, from the company IGDB calls exactly [name]: its search ranks rather
   /// than filters, and a near miss would be another company's logo. Null when there is none.
   Future<({Map<String, String> links, String logo})?> company(

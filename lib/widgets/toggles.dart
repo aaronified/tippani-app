@@ -109,6 +109,7 @@ class AppRadioRow<T> extends StatelessWidget {
     this.subtitle,
     this.contentPadding,
     this.dense,
+    this.trailing = false,
   });
 
   final T value;
@@ -117,8 +118,12 @@ class AppRadioRow<T> extends StatelessWidget {
   final EdgeInsetsGeometry? contentPadding;
   final bool? dense;
 
+  /// The radio at the end of the row, where the row starts with something of its own (a face).
+  final bool trailing;
+
   @override
   Widget build(BuildContext context) => RadioListTile<T>(
+    controlAffinity: trailing ? ListTileControlAffinity.trailing : null,
     value: value,
     title: title,
     subtitle: subtitle,

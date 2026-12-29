@@ -11,6 +11,11 @@ import 'package:tippani/l10n/server_words.dart';
 const lookups = [
   'Tippani is busy saving other changes and could not finish this. Try again in a minute.',
   'lookup failed — try again in a moment',
+  'more than one person has this name: choose in Checks',
+  'you answered None of these for this name',
+  'answer with exactly one of option, none or link',
+  'paste a Wikipedia, Wikidata, Open Library or TMDB link',
+  'that link does not lead to a person',
   'book lookup failed',
   'movie lookup failed',
   'game lookup failed',

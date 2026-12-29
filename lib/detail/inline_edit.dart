@@ -84,6 +84,7 @@ class EditKeys extends StatelessWidget {
     this.discardTip,
     this.tickKey = const ValueKey('edit-tick'),
     this.crossKey = const ValueKey('edit-cross'),
+    this.count,
   });
 
   /// What is being edited, for the buttons' names ("Save translation").
@@ -93,6 +94,9 @@ class EditKeys extends StatelessWidget {
   final String? saveTip, discardTip;
   final Key tickKey, crossKey;
   final bool armed;
+
+  /// How many things the tick will change, worn on it while it is armed.
+  final int? count;
   final VoidCallback onSave;
   final VoidCallback onDiscard;
 
@@ -108,19 +112,25 @@ class EditKeys extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton.outlined(
-            key: tickKey,
-            tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
-            visualDensity: VisualDensity.compact,
-            style: IconButton.styleFrom(
-              padding: EdgeInsets.zero,
-              fixedSize: Size.square(side),
-              backgroundColor: armed ? scheme.primary : null,
-              foregroundColor: armed ? scheme.onPrimary : null,
-              side: armed ? BorderSide.none : null,
+          Badge(
+            isLabelVisible: armed && count != null,
+            label: Text('${count ?? ''}'),
+            backgroundColor: scheme.inverseSurface,
+            textColor: scheme.onInverseSurface,
+            child: IconButton.outlined(
+              key: tickKey,
+              tooltip: saveTip ?? context.tr('app.detail.save_x', {'x': label}),
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(
+                padding: EdgeInsets.zero,
+                fixedSize: Size.square(side),
+                backgroundColor: armed ? scheme.primary : null,
+                foregroundColor: armed ? scheme.onPrimary : null,
+                side: armed ? BorderSide.none : null,
+              ),
+              icon: const Icon(Ti.check, size: IconSizes.inline),
+              onPressed: onSave,
             ),
-            icon: const Icon(Ti.check, size: IconSizes.inline),
-            onPressed: onSave,
           ),
           IconButton(
             key: crossKey,

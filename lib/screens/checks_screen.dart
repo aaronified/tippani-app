@@ -9,8 +9,10 @@ import '../imports/import_picker.dart';
 import '../imports/import_service.dart';
 import '../imports/markdown_import.dart';
 import '../library/library_store.dart';
+import '../people/choices.dart';
 import '../sync/auto_sync.dart';
 import '../listen/listen_scope.dart';
+import 'checks_people.dart';
 import 'checks_tabs.dart';
 import 'listen/bookmarks_screen.dart';
 import 'duplicates_tab.dart';
@@ -24,11 +26,11 @@ import '../widgets/fading_tabs.dart';
 import '../widgets/app_field.dart';
 
 /// The tab Import and checks opens on. One the screen does not draw (no server checks, no library) opens the first.
-enum ChecksTab { imports, bookmarks, marks, duplicates }
+enum ChecksTab { imports, bookmarks, marks, duplicates, people }
 
 /// Where the things that wait on the reader are: files imported into the server's queue, stray marks in the
-/// words, corrections from a work's own file, and times and places from it. Each tab carries a count of what is
-/// waiting. Importing a Markdown file into this phone works with no server.
+/// words, corrections from a work's own file, times and places from it, and names several people share (ADR-0164).
+/// Each tab carries a count of what is waiting. Importing a Markdown file into this phone works with no server.
 class ChecksScreen extends StatefulWidget {
   const ChecksScreen({
     super.key,
@@ -57,6 +59,12 @@ class _ChecksScreenState extends State<ChecksScreen> {
   int _duplicates = 0;
   int _series = 0;
 
+  /// The questions of who a name means, and whether their tab is drawn. A tab found to be wanted only after the
+  /// screen was built goes last, so no tab moves under the reader.
+  PeopleChoices? _choices;
+  bool _peopleNow = false, _peopleLater = false;
+  int _people = 0;
+
   bool get _server => widget.imports?.available == true;
 
   @override
@@ -64,11 +72,36 @@ class _ChecksScreenState extends State<ChecksScreen> {
     super.didChangeDependencies();
     if (!_counted) {
       _counted = true;
+      _choices = PeopleChoicesScope.of(context);
+      _peopleNow = _choices?.offeredNow ?? false;
+      _choices?.changes.addListener(_countPeople);
       _refreshCounts();
+      _countPeople();
     }
   }
 
   bool _counted = false;
+
+  @override
+  void dispose() {
+    _choices?.changes.removeListener(_countPeople);
+    super.dispose();
+  }
+
+  Future<void> _countPeople() async {
+    final choices = _choices;
+    if (choices == null) return;
+    try {
+      if (!_peopleNow && !_peopleLater) {
+        if (!await choices.offered() || !mounted) return;
+        setState(() => _peopleLater = true);
+      }
+      final rows = await choices.waiting();
+      if (mounted) setState(() => _people = rows.length);
+    } on ServerException {
+      // the tab says what went wrong when it opens
+    }
+  }
 
   Future<void> _refreshCounts() async {
     final lib = widget.library;
@@ -121,6 +154,13 @@ class _ChecksScreenState extends State<ChecksScreen> {
       if (widget.initialTab == tab) opensOn = at;
     }
 
+    final choices = _choices;
+    final people = choices == null || !(_peopleNow || _peopleLater)
+        ? null
+        : (
+            _tab(context.tr('checks.tab.people.label'), _people),
+            PeopleTab(choices: choices),
+          );
     final tabs = <(Widget, Widget)>[
       (
         _tab(context.tr('staging.title'), _pending),
@@ -162,6 +202,17 @@ class _ChecksScreenState extends State<ChecksScreen> {
     final lib = widget.library;
     if (kit != null) note(ChecksTab.bookmarks, 1);
     if (checks != null) note(ChecksTab.marks, kit != null ? 2 : 1);
+    // third, where the reader sees it without sliding the row
+    if (people != null && _peopleNow) {
+      final at = tabs.length < 2 ? tabs.length : 2;
+      tabs.insert(at, people);
+      if (widget.initialTab == ChecksTab.marks &&
+          checks != null &&
+          opensOn >= at) {
+        opensOn++;
+      }
+      note(ChecksTab.people, at);
+    }
     if (lib != null) {
       note(ChecksTab.duplicates, tabs.length);
       tabs.add((
@@ -172,6 +223,10 @@ class _ChecksScreenState extends State<ChecksScreen> {
         _tab(context.tr('app.series.tab'), _series),
         SeriesTab(library: lib, onChanged: _refreshCounts),
       ));
+    }
+    if (people != null && !_peopleNow) {
+      note(ChecksTab.people, tabs.length);
+      tabs.add(people);
     }
     return DefaultTabController(
       length: tabs.length,

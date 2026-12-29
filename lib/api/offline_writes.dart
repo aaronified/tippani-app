@@ -146,7 +146,11 @@ class OfflineWrites {
         case 'PUT':
           return await c.putJson(path, body);
         case 'POST':
-          return await c.postJson(path, body);
+          return await c.postJson(
+            path,
+            body,
+            idempotencyKey: op['key'] as String?,
+          );
         default:
           return await c.delete(path);
       }
@@ -156,13 +160,17 @@ class OfflineWrites {
   /// Makes [method] [path] with [body]: at once when the server answers, otherwise kept, with [local] applied to
   /// the screens' kept copy so the change shows. [sent] is true when it went (with the server's [answer]) and false
   /// when it waits. A refusal, or an error that is not a wait, is thrown as the [ApiException] it is. [name] is what
-  /// the change is to, as the reader knows it, to say which one a later refusal was about.
+  /// the change is to, as the reader knows it, to say which one a later refusal was about. [idempotencyKey] is sent
+  /// with a POST, so one sent twice is taken once; with [goneIsDone] a "not found" for a change already waiting is
+  /// not listed as refused, because what it was to is no longer asked.
   Future<({bool sent, Object? answer})> write(
     String method,
     String path,
     Map<String, Object?>? body, {
     required Future<void> Function() local,
     String name = '',
+    String? idempotencyKey,
+    bool goneIsDone = false,
   }) async {
     // nothing is kept for a phone that is not paired: the queue would be sent to whichever account pairs next
     if (!_controller.paired) {
@@ -179,6 +187,7 @@ class OfflineWrites {
           'method': method,
           'path': path,
           'body': body,
+          'key': ?idempotencyKey,
         });
         return (sent: true, answer: answer);
       } on ApiException catch (e) {
@@ -191,6 +200,8 @@ class OfflineWrites {
         'path': path,
         'body': ?body,
         if (name.isNotEmpty) 'name': name,
+        'key': ?idempotencyKey,
+        if (goneIsDone) 'gone_is_done': true,
       });
     await _save(ops);
     await local();
@@ -220,17 +231,22 @@ class OfflineWrites {
           await _send(op);
         } on ApiException catch (e) {
           if (_waits(e) || e.failure == ApiFailure.unauthorised) break;
+          // the same key still being answered: its answer is on the way
+          if (e.status == 409 && op['key'] != null) break;
           final body = op['body'];
-          refused.add(
-            RefusedWrite(
-              method: '${op['method']}',
-              path: '${op['path']}',
-              name: '${op['name'] ?? ''}',
-              to: body is Map ? '${body['name'] ?? ''}' : '',
-              reason: e.detail,
-              status: e.status,
-            ),
-          );
+          final moot = e.status == 404 && op['gone_is_done'] == true;
+          if (!moot) {
+            refused.add(
+              RefusedWrite(
+                method: '${op['method']}',
+                path: '${op['path']}',
+                name: '${op['name'] ?? ''}',
+                to: body is Map ? '${body['name'] ?? ''}' : '',
+                reason: e.detail,
+                status: e.status,
+              ),
+            );
+          }
         }
         // read again: a change made while this one was out is kept
         final now = _load();

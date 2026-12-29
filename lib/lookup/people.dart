@@ -131,8 +131,9 @@ Future<String> _leadImage(LookupHttp web, String page) async {
   );
 }
 
-/// The author Open Library pins [name] to: among several of that exact name, the one who wrote one of [titles], else
-/// the most published; with no exact name, the most published of all.
+/// The author Open Library pins [name] to: the only one of that exact name (or, where nobody has it, the only one
+/// found), else the one who wrote one of [titles]; '' where that does not say which. Nobody is taken for having
+/// written the most (ADR-0164).
 Future<String> _authorKey(
   LookupHttp web,
   String name,
@@ -148,7 +149,6 @@ Future<String> _authorKey(
         (
           key: _str(d['key']).replaceFirst('/authors/', ''),
           name: _str(d['name']),
-          works: _num(d['work_count']),
         ),
   ];
   if (found.isEmpty) return '';
@@ -158,12 +158,12 @@ Future<String> _authorKey(
       if (c.name.toLowerCase() == wanted) c,
   ];
   final pool = exact.isEmpty ? found : exact;
-  if (exact.length > 1) {
+  if (pool.length > 1) {
     final mine = {
       for (final t in titles)
         if (normalizeWork(t).isNotEmpty) normalizeWork(t),
     };
-    for (final c in mine.isEmpty ? const [] : exact) {
+    for (final c in mine.isEmpty ? const [] : pool) {
       final works = await _try(
         web,
         '$_openLibrary/authors/${Uri.encodeComponent(c.key)}/works.json?limit=50',
@@ -174,7 +174,7 @@ Future<String> _authorKey(
       }
     }
   }
-  return pool.reduce((a, b) => b.works > a.works ? b : a).key;
+  return pool.length == 1 ? pool.single.key : '';
 }
 
 /// An author's Wikidata item found through one of their books, for a thin Open Library record: a bare name search
@@ -211,13 +211,15 @@ Future<String> _itemByBook(
   return '';
 }
 
-/// An author, translator, editor or speaker, from Open Library and what it points at.
+/// An author, translator, editor or speaker, from Open Library and what it points at. [known] is the Open Library
+/// id already settled on.
 Future<FoundPerson> _author(
   LookupHttp web,
   String name,
-  List<String> titles,
-) async {
-  final key = await _authorKey(web, name, titles);
+  List<String> titles, [
+  String known = '',
+]) async {
+  final key = known.isNotEmpty ? known : await _authorKey(web, name, titles);
   if (key.isEmpty) return const FoundPerson();
   final page = '$_openLibrary/authors/${Uri.encodeComponent(key)}';
   final a = await _try(web, '$page.json');
@@ -326,24 +328,45 @@ Future<FoundPerson> _tmdbPerson(
   );
 }
 
-/// Looks [name] up as a [kind]. [titles] are the reader's books by them, which tell namesakes apart. A source that
-/// needs a key this phone has none of, or could not be reached, is a [LookupProblem].
+/// What a source's failure is told the reader as.
+LookupProblem lookupProblemOf(LookupError e, String kind) {
+  final source = sourceOfKind(kind);
+  if (e.failure == LookupFailure.auth) {
+    return LookupProblem(
+      tx('app.lookup.key_rejected', {'source': source}),
+      needsKey: true,
+    );
+  }
+  return LookupProblem(
+    e.unreached
+        ? tx('app.lookup.offline')
+        : tx('app.lookup.source_failed', {'source': source}),
+  );
+}
+
+/// The source a role is mostly looked up in.
+String sourceOfKind(String kind) => switch (kind) {
+  'actor' || 'director' => 'TMDB',
+  'studio' || 'publisher' => 'IGDB',
+  _ => 'Open Library',
+};
+
+/// Looks [name] up as a [kind]. [titles] are the reader's books by them, which tell namesakes apart; [openLibrary] is
+/// the author already settled on. A source that needs a key this phone has none of, or could not be reached, is a
+/// [LookupProblem].
 Future<FoundPerson> findPerson(
   PhoneLookups phone,
   String kind,
   String name, [
   List<String> titles = const [],
+  String openLibrary = '',
 ]) async {
   await phone.ready();
   LookupProblem noKey(String source) => LookupProblem(
     tx('app.lookup.needs_key', {'source': source}),
     needsKey: true,
   );
-  final source = switch (kind) {
-    'actor' || 'director' => 'TMDB',
-    'studio' || 'publisher' => 'IGDB',
-    _ => 'Open Library',
-  };
+  final source = sourceOfKind(kind);
   try {
     switch (kind) {
       case 'actor' || 'director':
@@ -357,7 +380,7 @@ Future<FoundPerson> findPerson(
             ? const FoundPerson()
             : FoundPerson(links: c.links, portrait: c.logo);
       default:
-        final found = await _author(phone.web, name, titles);
+        final found = await _author(phone.web, name, titles, openLibrary);
         final tmdb = phone.tmdb;
         // a speaker's pages are TMDB's to find where Open Library has none
         if (kind == 'speaker' && found.links.isEmpty && tmdb != null) {
@@ -366,16 +389,6 @@ Future<FoundPerson> findPerson(
         return found;
     }
   } on LookupError catch (e) {
-    if (e.failure == LookupFailure.auth) {
-      throw LookupProblem(
-        tx('app.lookup.key_rejected', {'source': source}),
-        needsKey: true,
-      );
-    }
-    throw LookupProblem(
-      e.unreached
-          ? tx('app.lookup.offline')
-          : tx('app.lookup.source_failed', {'source': source}),
-    );
+    throw lookupProblemOf(e, kind);
   }
 }
