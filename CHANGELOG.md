@@ -14,8 +14,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Fixed
 
 - Cards and sheets have their edges again with wallpaper colours: with the app's colours taken from your wallpaper, every card, box and pop-up was painted the same colour as the page behind it. Pop-up sheets also have a thin border now.
-- Nothing hides under the keyboard: the Status pop-up and the two pickers for a work or a name now move up with the keyboard, so the box you are typing in stays in view.
-- Connect says it is connecting: Connect, Sign in and Disconnect for Audiobookshelf and Grimmory show a spinner and say what is happening while the server answers.
+- Boxes stay above the keyboard: the Status pop-up, the two pickers for a work or a name, and the pop-ups for a name's spellings, an anthology and a language's typeface now make room for it, so the box you are typing in stays in view.
+- Connect says it is connecting: on the Audiobookshelf and Grimmory screens, Connect, Sign in, Disconnect, Sync now and Turn off show a spinner and say what is happening while the server answers.
 
 ## [0.30.0] - 2026-12-28
 

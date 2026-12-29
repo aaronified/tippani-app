@@ -1064,8 +1064,7 @@ class _FaceDialogState extends State<_FaceDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(context.tr('app.prefs.typeface_for_a_language')),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
+    content: DialogFields(
       children: [
         AppTextField(
           textCapitalization: TextCapitalization.none,
@@ -1075,7 +1074,6 @@ class _FaceDialogState extends State<_FaceDialog> {
           label: context.tr('common.field.language.label'),
           hint: context.tr('vocab.font-role.bengali.label'),
         ),
-        const SizedBox(height: 12),
         AppDropdown<String>(
           value: _face,
           label: context.tr('app.prefs.typeface'),

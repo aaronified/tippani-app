@@ -73,15 +73,13 @@ Future<bool> editSpellings(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.tr('app.people_console_actions.names_and_spellings')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      content: DialogFields(
         children: [
           Text(
             context.tr(
               'app.people_console_actions.one_name_per_line_the_first',
             ),
           ),
-          const SizedBox(height: 12),
           AppTextField(
             textCapitalization: TextCapitalization.words,
             controller: c,

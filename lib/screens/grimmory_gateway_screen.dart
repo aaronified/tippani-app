@@ -99,7 +99,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   Set<String> _chosen = {};
   bool _loading = true;
   bool _connecting = false;
+
+  /// A press of Sync now that the server has not answered yet.
+  bool _starting = false;
   bool _disconnecting = false;
+
+  /// A request to turn the database reading off is running.
+  bool _turningOff = false;
 
   /// A setup request is running: the screen says so and stays usable.
   bool _dbBusy = false;
@@ -361,7 +367,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     String? adminUser,
     String? adminPassword,
   }) async {
+    if (_turningOff) return;
     setState(() {
+      _turningOff = true;
       _dbProblem = null;
       _dbNote = null;
     });
@@ -381,6 +389,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _dbProblem = _words(e));
+    } finally {
+      if (mounted) setState(() => _turningOff = false);
     }
   }
 
@@ -421,7 +431,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   void _syncNow() {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _starting = true;
+    });
     final press = ++_press;
     _queue.add(() async {
       var before = _status?.lastRunAt ?? '';
@@ -441,6 +454,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         unawaited(_follow(press, before));
       } on Object catch (e) {
         if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
+      } finally {
+        if (mounted && press == _press) setState(() => _starting = false);
       }
     });
   }
@@ -677,9 +692,11 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              FilledButton(
+              BusyButton(
+                busy: _starting,
                 onPressed: _syncNow,
-                child: Text(context.tr('app.grimmory_gateway.sync_now')),
+                label: context.tr('app.grimmory_gateway.sync_now'),
+                busyLabel: context.tr('app.gateway.starting_sync'),
               ),
               BusyButton(
                 outlined: true,
@@ -810,9 +827,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         children: [
           FilledButton(onPressed: _setUpDatabase, child: Text(button)),
           if (_status?.dbState == grimmoryDbFailed)
-            OutlinedButton(
+            BusyButton(
+              outlined: true,
+              busy: _turningOff,
               onPressed: _dismissDatabase,
-              child: Text(context.tr('app.grimmory_gateway.db_dismiss')),
+              label: context.tr('app.grimmory_gateway.db_dismiss'),
+              busyLabel: context.tr('app.gateway.dismissing'),
             ),
         ],
       ),
@@ -867,9 +887,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           Text(serverWords(s.dbWords)),
         ],
         const SizedBox(height: 12),
-        OutlinedButton(
+        BusyButton(
+          outlined: true,
+          busy: _turningOff,
           onPressed: () => _askTurnOff(s),
-          child: Text(context.tr('app.grimmory_gateway.db_turn_off')),
+          label: context.tr('app.grimmory_gateway.db_turn_off'),
+          busyLabel: context.tr('app.gateway.turning_off'),
         ),
       ] else ...[
         if (failed && s.dbWords.isNotEmpty)

@@ -35,8 +35,12 @@ final ButtonStyle flushTextButton = TextButton.styleFrom(
 
 /// The grey of an empty field's words: between the outline and the small-print colour, so it is read and is not taken for
 /// something already filled in.
-Color _hint(ColorScheme scheme) =>
-    Color.lerp(scheme.outline, scheme.onSurfaceVariant, 0.25)!;
+Color _hint(ColorScheme scheme) => Color.lerp(
+  scheme.outline,
+  scheme.onSurfaceVariant,
+  // a light page needs more of the ink to stay readable (4.5:1 on a field's fill)
+  scheme.brightness == Brightness.light ? 0.4 : 0.25,
+)!;
 
 /// Tippani's look over whichever Material You colours the phone gave: shape, type, spacing and the way bars,
 /// cards, inputs and dialogs sit. Colours are never chosen here, only taken from [scheme] (the owner's rule: the
@@ -181,7 +185,13 @@ ThemeData buildTheme(
       ),
       // what an empty field says, a hint or a label resting in it, is greyer than anything typed there
       hintStyle: TextStyle(color: _hint(scheme)),
-      labelStyle: TextStyle(color: _hint(scheme)),
+      labelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.error)
+              ? scheme.error
+              : _hint(scheme),
+        ),
+      ),
       // once the label has risen it names the field, and is read as other small words are
       floatingLabelStyle: WidgetStateTextStyle.resolveWith(
         (states) => TextStyle(

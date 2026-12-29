@@ -103,6 +103,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   Set<String> _chosen = {};
   bool _loading = true;
   bool _connecting = false;
+
+  /// A press of Sync now that the server has not answered yet.
+  bool _starting = false;
   bool _disconnecting = false;
 
   /// The server's words when the connection could not be read.
@@ -306,7 +309,10 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   void _syncNow() {
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _starting = true;
+    });
     final press = ++_press;
     _queue.add(() async {
       var before = _status?.lastRunAt ?? '';
@@ -326,6 +332,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         unawaited(_follow(press, before));
       } on Object catch (e) {
         if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
+      } finally {
+        if (mounted && press == _press) setState(() => _starting = false);
       }
     });
   }
@@ -532,9 +540,11 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              FilledButton(
+              BusyButton(
+                busy: _starting,
                 onPressed: _syncNow,
-                child: Text(context.tr('app.abs_gateway.sync_now')),
+                label: context.tr('app.abs_gateway.sync_now'),
+                busyLabel: context.tr('app.gateway.starting_sync'),
               ),
               BusyButton(
                 outlined: true,

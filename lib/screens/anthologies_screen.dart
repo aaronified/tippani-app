@@ -42,8 +42,7 @@ Future<({String title, String intro})?> askAnthologyText(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text(heading),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        content: DialogFields(
           children: [
             AppTextField(
               textCapitalization: TextCapitalization.words,
@@ -52,7 +51,6 @@ Future<({String title, String intro})?> askAnthologyText(
               onChanged: (_) => setState(() {}),
               label: context.tr('common.field.title.label'),
             ),
-            const SizedBox(height: 12),
             AppTextField(
               textCapitalization: TextCapitalization.sentences,
               controller: i,

@@ -16,8 +16,9 @@ page's own colour, and in dark their shadows cannot be seen. Screenshots and tes
 2. **A sheet wears a hairline** of `outlineVariant`, as the floating bars do.
 3. **A hint, and a label resting in an empty field, are grey** between `outline` and `onSurfaceVariant`. A label that has risen keeps
    `onSurfaceVariant`.
-4. **A sheet with a text field stands above the keyboard** through one widget, `AboveKeyboard`.
-5. **A press that waits on a server spins and says so** through `BusyButton`. It stays ungreyed, as [ADR-0041](ADR-0041-List-Actions-Never-Lock-The-Screen.md) asks.
+4. **A sheet with a text field stands above the keyboard** through one widget, `AboveKeyboard`; a dialog's fields scroll in `DialogFields`.
+5. **On the Audiobookshelf and Grimmory screens a press that waits on the server spins and says so** (Connect, Sign in, Disconnect, Sync now,
+   Turn off, Dismiss) through `BusyButton`. It stays ungreyed, as [ADR-0041](ADR-0041-List-Actions-Never-Lock-The-Screen.md) asks.
 
 **Rejected.** Taking the roles from a scheme seeded with the wallpaper's accent: its greys take the accent's tint, and the wallpaper's own page
 colour can be another hue.
