@@ -27,6 +27,10 @@ abstract class CoverSource {
   /// what the full-screen view or the work page show: those ask [fileFor], the original. By default the original.
   Future<File?> tileFor(String name, int pixels) => fileFor(name);
 
+  /// The best copy of [name] already on the phone, the original or a small one, without asking the server; null when
+  /// there is none. By default none.
+  Future<File?> keptCopy(String name) async => null;
+
   /// One asker of [name] no longer needs it (a tile scrolled away before its picture came). A fetch nobody is still
   /// waiting for is not started. Nothing by default.
   void unwanted(String name) {}
@@ -284,6 +288,18 @@ class CoverCache implements CoverSource, LocalCovers {
       }
     }
     return gone;
+  }
+
+  @override
+  Future<File?> keptCopy(String name) async {
+    if (!coverName.hasMatch(name)) return null;
+    final original = File('${(await _dir()).path}/$name');
+    if (await original.exists()) return original;
+    for (final w in thumbWidths.reversed) {
+      final thumb = await _thumbOnDisk(name, w);
+      if (thumb != null) return thumb;
+    }
+    return null;
   }
 
   /// Whether a picture of [name] is already on the phone: the original, or a small copy of it.

@@ -986,6 +986,26 @@ class _ShareScreenState extends State<ShareScreen> {
                 },
               ),
             ),
+          if (_shownFields.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(border: Border(bottom: line)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('app.share.include'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  _includeChips(),
+                ],
+              ),
+            ),
           if (_faces.isNotEmpty || _signatureFace != null)
             Container(
               width: double.infinity,

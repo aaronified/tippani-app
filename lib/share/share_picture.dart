@@ -131,7 +131,8 @@ class SharePictureModel {
     translationCut = turned.cut;
 
     // A quote from a work: the author and the work credit the line, and the speaker is the character, who goes in
-    // the small line below. A quote of no work: the speaker credits it, and the chapter is its occasion (italic).
+    // the small line below. A quote of no work: the speaker credits it, then where it was said (its source title,
+    // occasion and date), with the place and page in the small line.
     final attribution = <ShareRun>[];
     final meta = <String>[];
     if (w != null) {
@@ -148,11 +149,17 @@ class SharePictureModel {
         if (v != null) meta.add(v);
       }
     } else {
-      final s = get('speaker');
-      if (s != null) attribution.add(ShareRun(s, ShareStyle.bold));
-      final c = get('chapter');
-      if (c != null) attribution.add(ShareRun(c, ShareStyle.italic));
-      for (final id in ['location', 'noted']) {
+      for (final (id, style) in const [
+        ('speaker', ShareStyle.bold),
+        ('recipient', ShareStyle.plain),
+        ('work', ShareStyle.italic),
+        ('chapter', ShareStyle.italic),
+        ('when', ShareStyle.plain),
+      ]) {
+        final v = get(id);
+        if (v != null) attribution.add(ShareRun(v, style));
+      }
+      for (final id in ['place', 'locator', 'noted']) {
         final v = get(id);
         if (v != null) meta.add(v);
       }

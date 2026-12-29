@@ -70,6 +70,9 @@ abstract class PeopleDirectory implements Listenable {
   /// (they are kept in the same folder as the covers, so the same `?w=`), the original otherwise.
   Future<File?> tile(String name, int pixels) => file(name);
 
+  /// The best copy of a picture already on the phone, without asking the server; null when there is none.
+  Future<File?> keptCopy(String name);
+
   /// Completes once the lists have been read (from the phone's own copy, and from the server if it answers).
   Future<void> ready();
 
@@ -399,6 +402,9 @@ class PairedPeopleDirectory extends ChangeNotifier implements PeopleDirectory {
 
   @override
   Future<File?> tile(String name, int pixels) => _covers.tileFor(name, pixels);
+
+  @override
+  Future<File?> keptCopy(String name) => _covers.keptCopy(name);
 
   @override
   Future<void> ready() async {

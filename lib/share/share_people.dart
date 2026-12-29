@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
 import '../api/api_client.dart';
+import '../api/offline_cache.dart';
 import '../account/prefs_effects.dart';
 import '../app_controller.dart';
 import '../library/models.dart';
@@ -170,19 +171,36 @@ class PairedSharePeople implements SharePeopleSource {
     if (!available) return SharePeople.none;
     try {
       await _directory?.ready();
-      if (!_controller.paired) return await _gather(null, quote, work);
-      final got = await _controller.withClient((c) => _gather(c, quote, work));
-      return got ?? await _gather(null, quote, work);
+      if (_controller.paired && !_offline) {
+        try {
+          final got = await _controller.withClient(
+            (c) => _gather(c, quote, work),
+          );
+          if (got != null) return got;
+        } on ApiException {
+          // the server is out of reach: what the phone holds is still offered
+        }
+      }
+      return await _gather(null, quote, work);
     } on Object {
       return SharePeople.none;
     }
   }
 
-  /// A picture the phone already holds (read from its own copy), or null.
+  /// Whether the server is out of reach: the last request did not get there, or a screen is drawing the kept copy.
+  bool get _offline =>
+      _controller.offline.link.value == ServerLink.unreachable ||
+      _controller.offline.servedFrom.value != null;
+
+  /// A picture the phone already holds (read from its own copy), or null. The person page keeps small copies, so one
+  /// of those serves when the original is not on the phone and cannot be fetched.
   Future<Uint8List?> _held(String name) async {
     if (name.isEmpty) return null;
     try {
-      final f = await _directory?.file(name);
+      final d = _directory;
+      final f = _offline
+          ? await d?.keptCopy(name) ?? await d?.file(name)
+          : await d?.file(name) ?? await d?.keptCopy(name);
       if (f == null) return null;
       final b = await f.readAsBytes();
       if (b.isEmpty) return null;
@@ -218,13 +236,17 @@ class PairedSharePeople implements SharePeopleSource {
     final faces = <ShareFace>[];
     ShareFace? signature;
     for (final name in names) {
-      final held = _directory?.person(kind, name);
+      // a person saved under another of their roles counts too
+      final held =
+          _directory?.person(kind, name) ?? _directory?.anyPerson(name);
       Uint8List? image, sig;
       if (held != null) {
         image = await _held(held.image);
         if (signature == null) sig = await _held(held.signature);
       }
-      if (c != null && (image == null || (signature == null && sig == null))) {
+      if (c != null &&
+          !_offline &&
+          (image == null || (signature == null && sig == null))) {
         final person = await _person(c, kind, name);
         if (person != null) {
           image ??= await _bytes(c, person['image_path']);
@@ -244,6 +266,7 @@ class PairedSharePeople implements SharePeopleSource {
       if (bytes != null) characters.add(ShareFace(name, bytes));
     }
     if (c != null &&
+        !_offline &&
         characters.isEmpty &&
         screen &&
         q.serverId != null &&
