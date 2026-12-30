@@ -375,6 +375,55 @@ void main() {
       expect(web.asked, hasLength(before));
     },
   );
+
+  test('a link that leads to a person is no company', () async {
+    final web = FakeWeb({
+      'id.twitch.tv': json({'access_token': 't', 'expires_in': 3600}),
+      '/v4/companies': json([
+        {'id': 1, 'name': 'Monolith', 'description': 'One in Washington.'},
+        {'id': 2, 'name': 'Monolith', 'description': 'One in Tokyo.'},
+      ]),
+      'wbsearchentities': json({'search': <Object?>[]}),
+      'wbgetentities': json({
+        'entities': {
+          'Q42': {
+            'claims': {
+              'P31': [
+                {
+                  'mainsnak': {
+                    'datavalue': {
+                      'value': {'id': 'Q5'},
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    });
+    final (choices, _, _) = _phone(
+      web,
+      keys: {SupplierField.igdbClientId: 'i', SupplierField.igdbSecret: 's'},
+    );
+    ChoiceAsked? asked;
+    try {
+      await choices.resolve('studio', 'Monolith');
+    } on ChoiceAsked catch (e) {
+      asked = e;
+    }
+    final q = (await choices.choice(asked!.key))!;
+    await expectLater(
+      choices.answer(q, const PastedLink('https://www.wikidata.org/wiki/Q42')),
+      throwsA(
+        isA<ServerException>().having(
+          (e) => e.message,
+          'message',
+          'that link does not lead to a company',
+        ),
+      ),
+    );
+  });
 }
 
 final _bytes = Uint8List.fromList(jpeg(20));

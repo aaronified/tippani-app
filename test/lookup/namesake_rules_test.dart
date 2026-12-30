@@ -187,8 +187,14 @@ void main() {
       expect(searches(web), 3);
     });
 
-    test('for as long as it says, and never more than five seconds', () async {
-      for (final (said, wait) in [('3', 3), ('90', 5), ('', 1), ('soon', 1)]) {
+    test('the wait it names is read as it says it', () async {
+      for (final (said, wait) in [
+        ('3', 3),
+        ('90', 90),
+        ('9999999999999999', 86400),
+        ('', 1),
+        ('soon', 1),
+      ]) {
         final web = FakeWeb({
           'busy': (_) => http.Response(
             '',
@@ -199,6 +205,25 @@ void main() {
         final answer = await LookupHttp(web.client)
             .get(Uri.parse('https://example.org/busy'));
         expect(answer.retryAfter, Duration(seconds: wait), reason: said);
+      }
+    });
+
+    test('and one asking for more than five seconds is not asked again, nor '
+        'waited for', () async {
+      for (final (code, after) in [
+        (429, '6'),
+        (503, '600'),
+        (429, 'Fri, 01 Jan 2100 00:00:00 GMT'),
+      ]) {
+        final web = busy(3, code: code, after: after);
+        final p = _Phone(web, await _quoted(bhagat));
+        final since = Stopwatch()..start();
+        await expectLater(
+          p.lookUp(bhagat, kind: 'speaker'),
+          throwsA(isA<LookupProblem>()),
+        );
+        expect(searches(web), 1, reason: after);
+        expect(since.elapsed, lessThan(const Duration(seconds: 3)));
       }
     });
   });

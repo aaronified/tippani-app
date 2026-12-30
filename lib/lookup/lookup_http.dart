@@ -63,8 +63,8 @@ class LookupAnswer {
   final String contentType;
   final int? contentLength;
 
-  /// How long a busy source says to wait before it is asked again (`Retry-After`), at most [maxRetryWait]; a second
-  /// where it does not say.
+  /// How long a busy source says to wait before it is asked again (`Retry-After`); a second where it does not say. A
+  /// wait longer than [maxRetryWait] is not waited for.
   final Duration retryAfter;
 
   static const maxRetryWait = Duration(seconds: 5);
@@ -140,14 +140,20 @@ class LookupHttp {
     () => _send('POST', url, headers: headers, body: body, redirects: 0),
   );
 
-  /// With [patient], a busy answer is asked again up to twice, after the wait the source asks for.
+  /// With [patient], a busy answer is asked again up to twice, after the wait the source asks for. One asking for more
+  /// than [LookupAnswer.maxRetryWait] stands at once: asking sooner than asked would only be refused twice more.
   Future<LookupAnswer> _patiently(
     bool patient,
     Future<LookupAnswer> Function() ask,
   ) async {
     for (var tried = 0; ; tried++) {
       final answer = await ask();
-      if (!patient || !answer.busy || tried == 2) return answer;
+      if (!patient ||
+          !answer.busy ||
+          tried == 2 ||
+          answer.retryAfter > LookupAnswer.maxRetryWait) {
+        return answer;
+      }
       await Future<void>.delayed(answer.retryAfter);
     }
   }
@@ -157,7 +163,8 @@ class LookupHttp {
     var wait = const Duration(seconds: 1);
     final seconds = int.tryParse(said);
     if (seconds != null && seconds >= 0) {
-      wait = Duration(seconds: seconds);
+      // bounded, so that no number of seconds overflows a Duration
+      wait = Duration(seconds: seconds > 86400 ? 86400 : seconds);
     } else if (said.isNotEmpty) {
       try {
         wait = HttpDate.parse(said).difference(DateTime.now());
@@ -165,8 +172,7 @@ class LookupHttp {
         // not a date either: the second stands
       }
     }
-    if (wait.isNegative) return Duration.zero;
-    return wait > LookupAnswer.maxRetryWait ? LookupAnswer.maxRetryWait : wait;
+    return wait.isNegative ? Duration.zero : wait;
   }
 
   Future<LookupAnswer> _send(

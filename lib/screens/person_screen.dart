@@ -18,6 +18,7 @@ import '../capture/photo_source.dart';
 import '../library/quote_chips.dart';
 import '../lookup/kept_people.dart';
 import '../lookup/lookups.dart';
+import '../lookup/namesakes.dart' show PersonFamily, familyOf;
 import '../lookup/notes.dart';
 import '../lookup/people_doors.dart';
 import '../people/choices.dart';
@@ -328,6 +329,22 @@ class _PersonScreenState extends State<PersonScreen> {
 
   /// Whether the server's record already says who this is.
   bool get _identified => _p?.sourceId.isNotEmpty ?? false;
+
+  /// Whether the page is about a studio or a publisher, whose words say company: by the record's credits (a game's
+  /// director is its studio) or its roles, and before there is either, by the role it was looked up or opened as.
+  bool get _company {
+    bool company(String kind) => familyOf(kind) == PersonFamily.company;
+    final p = _p;
+    if (p != null && (p.credits.isNotEmpty || p.kinds.isNotEmpty)) {
+      return p.kinds.any(company) ||
+          p.credits.any(
+            (c) =>
+                company(c.role) ||
+                (c.role == 'director' && c.mediaType == 'game'),
+          );
+    }
+    return company(_lookups?.kept(widget.name)?.kind ?? widget.kind);
+  }
 
   /// The role the name is asked about as.
   Future<String> _askKind() async {
@@ -919,7 +936,11 @@ class _PersonScreenState extends State<PersonScreen> {
     final notThem =
         (canEdit || kept != null) && (_choices?.canAskAgain ?? false)
         ? ToolPill(
-            label: context.tr('people.choice.not-this.label'),
+            label: context.tr(
+              _company
+                  ? 'people.choice.not-this-company.label'
+                  : 'people.choice.not-this.label',
+            ),
             onPressed: _askAgain,
           )
         : null;
@@ -1042,7 +1063,7 @@ class _PersonScreenState extends State<PersonScreen> {
               ),
               // a name several people share says so before anything else on the page
               if (_waiting case final asks?)
-                _WhoIsIt(onChoose: () => _chooseWho(asks)),
+                _WhoIsIt(company: _company, onChoose: () => _chooseWho(asks)),
               // what is missing is said before what can still be done about it
               if (p == null && kept == null)
                 Padding(
@@ -1952,8 +1973,9 @@ Widget _missing(
 
 /// On the page of a name several people share, while the reader has not said which is meant.
 class _WhoIsIt extends StatelessWidget {
-  const _WhoIsIt({required this.onChoose});
+  const _WhoIsIt({required this.company, required this.onChoose});
 
+  final bool company;
   final VoidCallback onChoose;
 
   @override
@@ -1965,13 +1987,25 @@ class _WhoIsIt extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(context.tr('people.choice.panel.waiting')),
+            Text(
+              context.tr(
+                company
+                    ? 'people.choice.panel.waiting-company'
+                    : 'people.choice.panel.waiting',
+              ),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonal(
                 onPressed: onChoose,
-                child: Text(context.tr('people.choice.panel.choose')),
+                child: Text(
+                  context.tr(
+                    company
+                        ? 'people.choice.panel.choose-company'
+                        : 'people.choice.panel.choose',
+                  ),
+                ),
               ),
             ),
           ],

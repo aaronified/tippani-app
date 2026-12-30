@@ -268,12 +268,12 @@ String linkSources(List<String> kinds) {
         });
 }
 
-/// The sentence for a link that cannot be read: the server's own for a person, and for a company, which only [kinds]
-/// of link can name, one naming just those.
+/// The sentence for a link that cannot be read, which the server words two ways: a person's, or a company's, whose
+/// [kinds] of link have no page on Open Library.
 String linkKindWords(List<String> kinds) =>
     kinds.isEmpty || kinds.contains('openlibrary')
     ? tx('people.choice.error.link-kind')
-    : tx('app.choices.link_kind', {'sources': linkSources(kinds)});
+    : tx('people.choice.error.link-kind-company');
 
 /// Whether [detail] is the server refusing the kind of a pasted link.
 bool _refusesKind(String detail) =>
@@ -523,7 +523,7 @@ class ServerChoices extends ChangeNotifier implements PeopleChoices {
         );
       } on ServerException catch (e) {
         if (e.status == 404) throw ServerException(tx('people.choice.gone'));
-        // the server names a person's kinds of link, which a company's question does not take
+        // an older server names a person's kinds of link, which a company's question does not take
         if (e.status == 400 && _refusesKind(e.detail)) {
           throw ServerException(
             linkKindWords(q.linkKinds),

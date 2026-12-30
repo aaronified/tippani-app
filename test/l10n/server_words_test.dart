@@ -16,6 +16,8 @@ const lookups = [
   'answer with exactly one of option, none or link',
   'paste a Wikipedia, Wikidata, Open Library or TMDB link',
   'that link does not lead to a person',
+  'paste a Wikipedia or Wikidata link',
+  'that link does not lead to a company',
   'book lookup failed',
   'movie lookup failed',
   'game lookup failed',

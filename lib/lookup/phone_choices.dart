@@ -662,7 +662,13 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
           throw lookupProblemOf(e, q.kind);
         }
         if (found == null) {
-          throw LookupProblem(tx('people.choice.error.not-a-person'));
+          throw LookupProblem(
+            tx(
+              familyOf(q.kind) == PersonFamily.company
+                  ? 'people.choice.error.not-a-company'
+                  : 'people.choice.error.not-a-person',
+            ),
+          );
         }
         await _take(
           q,

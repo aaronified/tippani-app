@@ -166,6 +166,13 @@ class Candidate {
     openLibrary = first(openLibrary, other.openLibrary);
     tmdb = first(tmdb, other.tmdb);
     igdb = first(igdb, other.igdb);
+    // read before the two lists are joined
+    _WorksCount countOf(Candidate c) => (
+      total: c.worksTotal,
+      listed: c.works.length,
+      selection: c.sources.every((s) => s == 'wikidata' || s == 'wikipedia'),
+    );
+    final counts = [countOf(this), countOf(other)];
     for (final e in other.links.entries) {
       links.putIfAbsent(e.key, () => e.value);
     }
@@ -175,8 +182,7 @@ class Candidate {
       for (final w in other.works)
         if (titles.add(foldPersonName(w))) w,
     ];
-    worksTotal += other.worksTotal;
-    if (worksTotal < works.length) worksTotal = works.length;
+    worksTotal = _joinedTotal(works.length, counts);
     sources = _inSourceOrder({...sources, ...other.sources});
     _keys.addAll(other._keys);
   }
@@ -313,7 +319,7 @@ Candidate _combine(List<(int, Candidate)> ordered) {
   }
   final titles = <String>{};
   final sources = <String>{};
-  var total = 0;
+  final counts = <_WorksCount>[];
   for (final n in g) {
     p
       ..exact = p.exact || n.exact
@@ -331,10 +337,14 @@ Candidate _combine(List<(int, Candidate)> ordered) {
       final f = foldPersonName(w);
       if (f.isNotEmpty && titles.add(f)) p.works.add(w);
     }
-    total += n.worksTotal;
+    counts.add((
+      total: n.worksTotal,
+      listed: n.works.length,
+      selection: n.source == 'wikidata',
+    ));
     sources.add(n.source);
   }
-  p.worksTotal = total > p.works.length ? total : p.works.length;
+  p.worksTotal = _joinedTotal(p.works.length, counts);
   if (sources.contains('wikidata') && (p.links['wikipedia'] ?? '').isNotEmpty) {
     sources
       ..remove('wikidata')
@@ -345,6 +355,28 @@ Candidate _combine(List<(int, Candidate)> ordered) {
     p._keys.addAll(n._keys);
   }
   return p;
+}
+
+/// One record's word on a person's works: how many it counts and how many titles it listed. [selection] marks a list
+/// that was never all of them, which is what Wikidata's "notable works" are.
+typedef _WorksCount = ({int total, int listed, bool selection});
+
+/// How many works a person has where several records count them, [union] being the different titles all of them listed.
+/// Adding the counts would count a work two of them list twice, so the union is the number only where every record
+/// listed all it counts; otherwise the largest count is what is known.
+int _joinedTotal(int union, List<_WorksCount> counts) {
+  final said = [
+    for (final c in counts)
+      if (c.total > 0) c,
+  ];
+  var largest = 0;
+  var whole = true;
+  for (final c in said) {
+    if (c.total > largest) largest = c.total;
+    whole = whole && !c.selection && c.listed >= c.total;
+  }
+  if (said.length < 2) return largest > union ? largest : union;
+  return whole ? union : largest;
 }
 
 List<String> _inSourceOrder(Set<String> sources) => [
@@ -889,12 +921,15 @@ Future<Candidate?> _tmdbPerson(LookupHttp web, String key, String id) async {
   return n;
 }
 
+/// TMDB's people called [name], or, where it calls nobody that and [exactOnly] is not asked for, whoever its search
+/// returned.
 Future<List<Candidate>> _tmdbPeople(
   LookupHttp web,
   String apiKey,
   String name,
-  String key,
-) async {
+  String key, {
+  bool exactOnly = false,
+}) async {
   final r = await _tmdb(web, apiKey, '/search/person', {'query': name});
   final all = _maps(r?['results']);
   final exact = [
@@ -902,7 +937,9 @@ Future<List<Candidate>> _tmdbPeople(
       if (foldPersonName(_str(h['name'])) == key) h,
   ];
   final out = <Candidate>[];
-  for (final h in (exact.isEmpty ? all : exact).take(maxPerSource)) {
+  for (final h in (exact.isEmpty && !exactOnly ? all : exact).take(
+    maxPerSource,
+  )) {
     if (_num(h['id']) == 0) continue;
     final n = await _tmdbPerson(web, apiKey, '${_num(h['id'])}');
     if (n == null) continue;
@@ -914,6 +951,31 @@ Future<List<Candidate>> _tmdbPeople(
     out.add(n);
   }
   return out;
+}
+
+/// A speaker's people on TMDB: exactly [name] and only exactly, with the Wikidata items TMDB names for them that
+/// [asked] does not already hold. TMDB's search answers with whoever is nearest, so a near name is nobody.
+Future<List<Candidate>> _screenSpeakers(
+  LookupHttp web,
+  String apiKey,
+  String name,
+  String key,
+  List<String> asked,
+) async {
+  final nodes = await _tmdbPeople(web, apiKey, name, key, exactOnly: true);
+  final refs = {
+    for (final n in nodes)
+      if (_itemId.hasMatch(n.wikidata) && !asked.contains(n.wikidata))
+        n.wikidata,
+  };
+  if (refs.isEmpty) return nodes;
+  final items = await _entities(web, [...refs]);
+  final more = [
+    for (final id in refs)
+      if (items[id] case final e?) _wikidataPerson(id, e, key),
+  ];
+  await _addWorks(web, more, items);
+  return [...nodes, ...more];
 }
 
 // ---- IGDB ----
@@ -963,8 +1025,8 @@ List<Candidate> _companyNodes(List<Map<Object?, Object?>> found, String key) {
 }
 
 /// Everybody the role's suppliers know by name: those a source calls exactly that, or, where none does, whoever their
-/// searches returned; for a speaker Open Library and Wikidata know nobody of, TMDB's of exactly that name. The order
-/// is most to show first and means nothing else. Throws [LookupError] for a supplier that did not answer.
+/// searches returned; a speaker whom neither Open Library nor Wikidata calls exactly that is asked of TMDB as well,
+/// for exactly that name. The order is most to show first and means nothing else. Throws [LookupError] for a supplier that did not answer.
 Future<List<Candidate>> searchPeople(
   PhoneLookups phone,
   String kind,
@@ -1005,23 +1067,22 @@ Future<List<Candidate>> searchPeople(
     for (final n in nodes)
       if (n.wikidata.isNotEmpty) n.wikidata,
   ];
-  var out = _merge([
+  nodes = [
     ...nodes,
     ...await _wikidataPeople(web, name.trim(), key, family, refs),
-  ], family);
+  ];
+  final tmdb = phone.tmdb;
+  if (family == PersonFamily.speaker &&
+      tmdb != null &&
+      !nodes.any((n) => n.exact)) {
+    nodes.addAll(await _screenSpeakers(web, tmdb.key, name.trim(), key, refs));
+  }
+  var out = _merge(nodes, family);
   if (out.any((p) => p.exact)) {
     out = [
       for (final p in out)
         if (p.exact) p,
     ];
-  }
-  // a speaker neither of those knows: TMDB's people of exactly this name, never whoever its search puts first
-  final tmdb = phone.tmdb;
-  if (family == PersonFamily.speaker && out.isEmpty && tmdb != null) {
-    out = _merge([
-      for (final p in await _tmdbPeople(web, tmdb.key, name.trim(), key))
-        if (p.exact) p,
-    ], family);
   }
   _mergeByYears(out);
   await _addBios(web, out, family);

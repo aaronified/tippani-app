@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../api/server_call.dart';
 import '../detail/inline_edit.dart';
 import '../l10n/l10n.dart';
+import '../lookup/namesakes.dart' show PersonFamily, familyOf;
 import '../lookup/people_doors.dart';
 import '../people/choices.dart';
 import '../people/people_service.dart';
@@ -108,6 +109,9 @@ Future<ChoiceOutcome?> showAsked(
   return null;
 }
 
+/// A studio or a publisher is a company, and the words about it say so.
+bool _company(String kind) => familyOf(kind) == PersonFamily.company;
+
 String _year(String y) {
   final n = int.tryParse(y);
   return n == null ? y : yearText(n);
@@ -129,14 +133,24 @@ String choiceYears(ChoiceOption o) {
       : tx('people.choice.founded', {'year': _year(o.founded)});
 }
 
-/// What the works listed under an option are, for a role, saying how many there are where not all are listed.
+/// What a list of works is a list of: what its source lists, before what the role suggests, as on the website. IGDB
+/// lists a publisher's games, TMDB a speaker's films.
+String _listed(String kind, List<String> sources) {
+  if (kind == 'studio' || sources.contains('igdb')) {
+    return 'people.choice.works.games';
+  }
+  if (sources.contains('openlibrary')) return 'people.choice.works.books';
+  final filmOrCompany =
+      const {'actor', 'director', 'publisher', 'speaker'}.contains(kind) ||
+      sources.contains('tmdb');
+  return filmOrCompany
+      ? 'people.choice.works.known'
+      : 'people.choice.works.books';
+}
+
+/// The heading of the works listed under an option, saying how many there are where not all are listed.
 String worksLabel(String kind, ChoiceOption o) {
-  final label = tx(switch (kind) {
-    'actor' || 'director' => 'people.choice.works.known',
-    'studio' => 'people.choice.works.games',
-    'publisher' => 'app.choices.works',
-    _ => 'people.choice.works.books',
-  });
+  final label = tx(_listed(kind, o.sources));
   return o.worksTotal > o.works.length
       ? tx('people.choice.works.some', {
           'list': label,
@@ -382,7 +396,13 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
           if (c.options.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(context.tr('people.choice.nobody')),
+              child: Text(
+                context.tr(
+                  _company(c.kind)
+                      ? 'people.choice.nobody-company'
+                      : 'people.choice.nobody',
+                ),
+              ),
             ),
           for (final o in c.options)
             _Choosable(
@@ -401,7 +421,11 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
           if (c.linkKinds.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              context.tr('people.choice.link.label'),
+              context.tr(
+                _company(c.kind)
+                    ? 'people.choice.link-company.label'
+                    : 'people.choice.link.label',
+              ),
               style: theme.textTheme.titleSmall,
             ),
             Text(
@@ -439,7 +463,11 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
             alignment: AlignmentDirectional.centerEnd,
             child: EditKeys(
               label: _choice?.name ?? widget.name,
-              saveTip: context.tr('people.choice.use.aria'),
+              saveTip: context.tr(
+                _company(_choice?.kind ?? '')
+                    ? 'people.choice.use-company.aria'
+                    : 'people.choice.use.aria',
+              ),
               discardTip: context.tr('app.choices.leave'),
               armed: _answer != null,
               count: 1,

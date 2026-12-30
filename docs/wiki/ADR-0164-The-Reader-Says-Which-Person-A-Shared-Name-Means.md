@@ -22,16 +22,26 @@ with whoever wrote most.
      "died 1941" is the poet who died then.
    - One person left is filled in. Otherwise the reader's works settle it when exactly one identified person holds one, or, where nobody is
      identified, exactly one record does.
-   - **A speaker whom Open Library and Wikidata do not know** is looked for on TMDB, where there is a key, among the people of exactly that
-     name: one is taken, several are asked about. TMDB's first search result is never taken.
+   - **A speaker whom Open Library and Wikidata call nobody exactly** is looked for on TMDB, where there is a key, among the people of
+     exactly that name: one is taken, several are asked about, and a near name is nobody, one result or not. Near names from the other two do
+     not stop the asking, and an exact one from TMDB stands over them. A Wikidata item TMDB names for such a person comes with them, so its
+     signature and article are not lost.
 2. **While a question waits, or was answered "None of these", nothing is filled from a lookup by name**, and the sources are not asked again.
-   A source that answers "too busy" (429 or 503) is asked again, twice at most, after the wait it names (a second where it names none, five at
-   most), so one busy second does not fail the whole lookup.
+   A source that answers "too busy" (429 or 503) is asked again, twice at most, after the wait it names (a second where it names none), so one
+   busy second does not fail the whole lookup. One asking for more than five seconds is not asked again: asking sooner than asked would only
+   be refused twice more.
 3. **The questions are the People tab of Import and checks**, with a count. The chooser shows the reader's own work that names the person, and
    for each person the names, years, a line about them, a picture in a circle, a signature, at most five works and the sources. The answers
    are one of them, "None of these", a pasted link, or the cross, which leaves it waiting. Three of the reader's works show, with a button for
    the rest, each with its count and one quote; an actor's are the lines said by the parts the cast gives them. A studio's or publisher's refused link names only
    Wikipedia and Wikidata. An answer waiting on the phone to be sent is not asked for again.
+   - **A list of works is headed by what it holds**, not by the role: IGDB's are games, a publisher's included, TMDB's are what somebody is
+     known for, a speaker's included, and Open Library's are books.
+   - **A count of works never adds sources up**, since a book two of them list is one book. It is the different titles where every record listed
+     all it counts, and otherwise the largest count; Wikidata's "notable works" are never all of them.
+   - **A studio or a publisher is called a company**: the record's button and waiting line, the chooser's words and a refused link, in the
+     server's words for it. The record is a company where a credit or a role of it is a studio's or a publisher's (a game's director is its
+     studio).
 4. **"Not this person?" on a person's page** asks for everybody of the name again, for a record that already says who it is too. About somebody
    already identified it is only looking: the question is in no list, stops no lookup and is gone when the reader closes it with the cross. A
    question that was already waiting goes on waiting, and a "None of these" already given stands. Where choosing would write over a biography or

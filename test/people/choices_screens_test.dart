@@ -522,7 +522,7 @@ void main() {
       await _press(tester, find.text(_name));
       await tester.enterText(find.byType(TextField), 'https://example.com/x');
       await _settle(tester);
-      await _press(tester, _tick);
+      await _press(tester, find.byTooltip('Use this company'));
       expect(find.text('paste a Wikipedia or Wikidata link'), findsOneWidget);
     },
   );

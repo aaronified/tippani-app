@@ -214,6 +214,8 @@ const serverSentences = <String>[
   'people.choice.error.one-answer',
   'people.choice.error.link-kind',
   'people.choice.error.not-a-person',
+  'people.choice.error.link-kind-company',
+  'people.choice.error.not-a-company',
   'error.busy',
   'error.lookup.retry',
   'error.lookup.book',
