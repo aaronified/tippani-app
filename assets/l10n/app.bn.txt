@@ -3040,3 +3040,10 @@ app.hub.folders_note = ইবই ও সাবটাইটেল কোথা �
 app.hub.index = খোঁজার সূচি
 app.hub.index_note = খোঁজে কোনও উদ্ধৃতি না এলে
 app.nav.listen = শুনুন
+
+# --- choices ---
+app.choices.either = {a} বা {b}
+app.choices.leave = অপেক্ষায় রাখুন
+app.choices.queued = এই ফোনে সেভ হলো। পরের সিঙ্কে সার্ভারে যাবে।
+app.choices.need.one = {n}টা আপনাকে বেছে দিতে হবে
+app.choices.need.other = {n}টা আপনাকে বেছে দিতে হবে

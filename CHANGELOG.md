@@ -7,6 +7,16 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Added
+
+- Choose who is meant: when several people share a name and nothing in your library says which, you are asked instead of one being guessed. Empty copies of a well-known person's catalogue record do not count as other people. The questions are under People in Import and checks, showing your own work that names the person and, for each one, their years, picture, signature and works. Pick one, say None of these, paste a link to the right one, or leave it waiting. The phone asks the same way when it looks people up itself, and waits a moment and tries again when a source says it is busy, unless it asks for more than five seconds. A studio or a publisher is called a company, each list of works says whether it is books, games or what somebody is known for, and a book two sources list is counted once. Needs the server's newest release when you use a server.
+- Not this person: a person's page now offers to ask for everybody of that name again, so a wrong portrait and biography can be put right. It says what choosing will replace, and closing it without an answer changes nothing.
+
+### Changed
+
+- A shared name stays blank until you choose: while a question about it waits, or after you answer None of these, nothing is looked up for that name. A fetch that leaves names for you to choose says how many.
+- A speaker only TMDB knows: when Open Library and Wikidata have nobody of exactly that name and TMDB has one, their details are filled in, and when TMDB has several you are asked which. A name that is only close is left alone. Before, the first one its search gave was taken.
+
 ## [0.30.1] - 2026-12-29
 
 ### Changed

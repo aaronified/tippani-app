@@ -7,6 +7,7 @@ import '../api/server_call.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../widgets/outcome.dart';
+import 'choices.dart';
 
 /// One work a person is credited on (a book they wrote, a film they directed).
 class PersonCredit {
@@ -230,6 +231,10 @@ class PersonDetail {
     this.sharedLines = 0,
     this.quotes = 0,
     this.favourites = 0,
+    this.source = '',
+    this.sourceId = '',
+    this.choice,
+    this.linkSources = const {},
   });
 
   final int id;
@@ -266,8 +271,24 @@ class PersonDetail {
       sharedLines: _int(j['shared_lines']),
       quotes: _int(j['quotes']),
       favourites: _int(j['favourites']),
+      source: '${j['source'] ?? ''}',
+      sourceId: '${j['source_id'] ?? ''}',
+      choice: ChoiceRef.fromJson(j['choice']),
+      linkSources: {
+        if (j['link_sources'] case final Map<Object?, Object?> m)
+          for (final e in m.entries) '${e.key}': '${e.value}',
+      },
     );
   }
+
+  /// Which source's record this is, and its id there; '' where nobody has said.
+  final String source, sourceId;
+
+  /// The question of who this name means, where one stands.
+  final ChoiceRef? choice;
+
+  /// Who gave each of [links], by address; 'manual', or none recorded, is the reader's own.
+  final Map<String, String> linkSources;
 }
 
 /// Everything the server holds about one character.
@@ -458,6 +479,9 @@ class PairedPeopleService implements PeopleService {
     // what the server holds now, not a copy the phone kept: the answer is said by what it adds to this
     final before = await read();
     final r = await c.postJson('/people/id/$id/fetch', const {});
+    // several people share the name and the server is asking which: nothing was filled
+    final asked = ChoiceRef.fromJson(r is Map ? r['choice'] : null);
+    if (asked != null) throw ChoiceAsked(asked, name: before?.name ?? '');
     final after =
         PersonDetail.fromJson(r is Map ? r['person'] : null) ?? await read();
     if (after == null) {
@@ -486,6 +510,8 @@ class PairedPeopleService implements PeopleService {
   Future<Uint8List?> lookUpSignature(int id) =>
       serverCall<Uint8List?>(_controller, (c) async {
         final r = await c.postJson('/people/id/$id/signature/fetch', const {});
+        final asked = ChoiceRef.fromJson(r is Map ? r['choice'] : null);
+        if (asked != null) throw ChoiceAsked(asked, name: '');
         if (r is! Map || r['found'] != true) return null;
         final image = '${r['image'] ?? ''}';
         final at = image.indexOf(',');

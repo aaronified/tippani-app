@@ -98,6 +98,9 @@ FakeWeb openLibrary() => FakeWeb({
       {'key': 'OL2A', 'name': 'David Reich', 'work_count': 3},
     ],
   }),
+  '/authors/OL1A.json': json(<String, Object?>{}),
+  'wbsearchentities': json({'search': <Object?>[]}),
+  'wbgetentities': json({'entities': <String, Object?>{}}),
   '/authors/OL1A/works.json': json({
     'entries': [
       {'title': 'Cooking'},

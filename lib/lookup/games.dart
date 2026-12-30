@@ -64,7 +64,7 @@ class Igdb {
   String _token = '';
   DateTime? _until;
 
-  Future<void> _authenticate() async {
+  Future<void> _authenticate([bool patient = false]) async {
     final answer = await http.post(
       Uri.parse('https://id.twitch.tv/oauth2/token'),
       headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
@@ -75,6 +75,7 @@ class Igdb {
           'grant_type': 'client_credentials',
         },
       ).query,
+      patient: patient,
     );
     if (const {400, 401, 403}.contains(answer.status)) {
       throw LookupError(LookupFailure.auth, status: answer.status);
@@ -92,9 +93,10 @@ class Igdb {
   Future<List<Map<Object?, Object?>>> _query(
     String apicalypse, [
     String endpoint = 'games',
+    bool patient = false,
   ]) async {
     if (_token.isEmpty || (_until != null && DateTime.now().isAfter(_until!))) {
-      await _authenticate();
+      await _authenticate(patient);
     }
     Future<LookupAnswer> ask() => http.post(
       Uri.parse('https://api.igdb.com/v4/$endpoint'),
@@ -104,10 +106,11 @@ class Igdb {
         'Client-ID': clientId,
       },
       body: apicalypse,
+      patient: patient,
     );
     var answer = await ask();
     if (answer.status == 401) {
-      await _authenticate();
+      await _authenticate(patient);
       answer = await ask();
     }
     if (answer.status == 401 || answer.status == 403) {
@@ -143,6 +146,17 @@ class Igdb {
         ),
     ];
   }
+
+  /// Companies as IGDB describes them, for [apicalypse] (everybody of a name, or one by id), with their games.
+  Future<List<Map<Object?, Object?>>> companies(String apicalypse) => _query(
+    '$apicalypse fields id,name,url,logo.image_id,websites.category,websites.url,'
+        'start_date,description,developed.name,published.name;',
+    'companies',
+    true,
+  );
+
+  /// [name] as an Apicalypse string.
+  static String quoted(String name) => _quoted(name);
 
   /// A studio's or publisher's pages and logo, from the company IGDB calls exactly [name]: its search ranks rather
   /// than filters, and a near miss would be another company's logo. Null when there is none.

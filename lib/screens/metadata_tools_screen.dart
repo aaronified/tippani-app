@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../people/choices.dart';
 import '../text/human_date.dart';
 import '../widgets/floating_button.dart';
 
@@ -251,13 +252,16 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     ];
     final upToDate = items.where((i) => i.checked && i.diffs.isEmpty).length;
     final unpinned = items.where((i) => i.status == 'unpinned').length;
+    // a name several people share is a question for the reader, not a source that failed (ADR-0164)
+    final choose = items.where((i) => i.status == 'choose').length;
     final failed = items
-        .where((i) => i.status != 'ok' && i.status != 'unpinned')
+        .where((i) => !const {'ok', 'unpinned', 'choose'}.contains(i.status))
         .length;
     final summary = [
       if (upToDate > 0)
         context.tr('app.metadata_tools.n_up_to_date', {'n': upToDate}),
       if (unpinned > 0) trn('app.metadata_tools.no_id', unpinned),
+      if (choose > 0) trn('app.choices.need', choose),
       if (failed > 0)
         context.tr('app.metadata_tools.n_unreachable', {'n': failed}),
     ].join(', ');
@@ -268,18 +272,29 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
     ];
     if (withChanges.isEmpty) {
       // nothing was fetched where not one of them could be asked about
-      final asked = items.isEmpty || items.any((i) => i.checked);
+      final asked = items.isEmpty || choose > 0 || items.any((i) => i.checked);
       // what this phone could not ask for want of a key is said, with the way to type one
       final keyless = items.where((i) => i.needsKey).firstOrNull;
+      final open = choose > 0 ? PeopleChoicesScope.listOf(context) : null;
+      final navigator = Navigator.of(context, rootNavigator: true);
       sayOutcome(
         ScaffoldMessenger.of(context),
         asked ? fetchedWords(const []) : notFetchedWords(summary),
         notes: [
-          if (asked && unpinned + failed > 0) summary,
+          if (asked && unpinned + failed + choose > 0) summary,
           if (keyless != null) serverWords(keyless.error),
           if (byPhone(widget.service)) context.tr('app.lookup.by_phone'),
         ],
-        action: keyless == null ? null : keysAction(context),
+        action: open != null
+            ? SnackBarAction(
+                label: context.tr('people.choice.go'),
+                onPressed: () {
+                  if (navigator.mounted) open(navigator.context);
+                },
+              )
+            : keyless == null
+            ? null
+            : keysAction(context),
       );
       return;
     }

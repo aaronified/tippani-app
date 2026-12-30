@@ -9,6 +9,7 @@ import '../detail/empty_fold.dart';
 import '../detail/detail_frame.dart';
 import '../detail/image_viewer.dart';
 import '../detail/inline_edit.dart';
+import 'choose_person_screen.dart';
 import 'person_parts.dart';
 import '../theme/danger.dart';
 
@@ -17,8 +18,10 @@ import '../capture/photo_source.dart';
 import '../library/quote_chips.dart';
 import '../lookup/kept_people.dart';
 import '../lookup/lookups.dart';
+import '../lookup/namesakes.dart' show PersonFamily, familyOf;
 import '../lookup/notes.dart';
 import '../lookup/people_doors.dart';
+import '../people/choices.dart';
 import '../people/people_console.dart';
 import '../people/people_directory.dart';
 import '../people/people_service.dart';
@@ -269,6 +272,10 @@ class _PersonScreenState extends State<PersonScreen> {
   ServerException? _error;
   PeopleService? _service;
   PeopleDirectory? _dir;
+  PeopleChoices? _choices;
+
+  /// This phone's own question about the name, while it waits.
+  ChoiceKey? _phoneAsks;
 
   @override
   void didChangeDependencies() {
@@ -276,8 +283,117 @@ class _PersonScreenState extends State<PersonScreen> {
     if (_service == null) {
       _service = PeopleServiceScope.of(context);
       _dir = PeopleDirectoryScope.of(context);
+      _choices = PeopleChoicesScope.of(context);
+      _choices?.changes.addListener(_choicesChanged);
+      _lookForQuestion();
       _load();
     }
+  }
+
+  @override
+  void dispose() {
+    _choices?.changes.removeListener(_choicesChanged);
+    super.dispose();
+  }
+
+  Future<void> _lookForQuestion() async {
+    final key = await _choices?.waitingOnPhone(widget.name);
+    if (mounted && key != _phoneAsks) setState(() => _phoneAsks = key);
+  }
+
+  /// A question was raised or answered: what the page draws may have changed with it.
+  Future<void> _choicesChanged() async {
+    // an answer waiting to be sent is known at once: the line goes before anything is read again
+    if (mounted) setState(() {});
+    await _lookForQuestion();
+    await _dir?.refresh();
+    if (mounted) await _load();
+  }
+
+  /// Several people share the name: the chooser at once, or the line saying it was answered "None of these".
+  Future<void> _asked(ChoiceAsked asked) async {
+    final choices = _choices;
+    if (choices == null) return;
+    final kind = await _askKind();
+    if (!mounted) return;
+    await showAsked(
+      context,
+      choices,
+      asked,
+      name: _p?.name.isNotEmpty == true ? _p!.name : widget.name,
+      personId: _id,
+      kind: kind,
+      identified: _identified,
+    );
+  }
+
+  /// Whether the server's record already says who this is.
+  bool get _identified => _p?.sourceId.isNotEmpty ?? false;
+
+  /// Whether the page is about a studio or a publisher, whose words say company: by the record's credits (a game's
+  /// director is its studio) or its roles, and before there is either, by the role it was looked up or opened as.
+  bool get _company {
+    bool company(String kind) => familyOf(kind) == PersonFamily.company;
+    final p = _p;
+    if (p != null && (p.credits.isNotEmpty || p.kinds.isNotEmpty)) {
+      return p.kinds.any(company) ||
+          p.credits.any(
+            (c) =>
+                company(c.role) ||
+                (c.role == 'director' && c.mediaType == 'game'),
+          );
+    }
+    return company(_lookups?.kept(widget.name)?.kind ?? widget.kind);
+  }
+
+  /// The role the name is asked about as.
+  Future<String> _askKind() async {
+    final kinds = _p?.kinds ?? const <String>[];
+    if (kinds.length == 1) return kinds.first;
+    final l = _lookups;
+    return l == null ? widget.kind : _role(l);
+  }
+
+  /// "Not this person?": everybody of the name, asked for again, whatever the record already says.
+  Future<void> _askAgain() async {
+    final choices = _choices;
+    if (choices == null) return;
+    final name = _p?.name.isNotEmpty == true ? _p!.name : widget.name;
+    final kind = await _askKind();
+    if (!mounted) return;
+    await openChooser(
+      context,
+      choices: choices,
+      name: name,
+      load: () => choices.askAgain(
+        personId: _id,
+        name: name,
+        kind: kind,
+        identified: _identified,
+      ),
+    );
+  }
+
+  /// The question waiting about this name, if one is: the server's on the record, or this phone's own.
+  ChoiceKey? get _waiting {
+    final theirs = _p?.choice;
+    if (theirs != null && theirs.waiting && theirs.options > 0) {
+      final key = (id: theirs.id, onPhone: false);
+      // answered here and not sent yet: the page does not ask a second time
+      return (_choices?.queued(key) ?? false) ? null : key;
+    }
+    return _phoneAsks;
+  }
+
+  Future<void> _chooseWho(ChoiceKey key) async {
+    final choices = _choices;
+    if (choices == null) return;
+    await openChooser(
+      context,
+      choices: choices,
+      name: _p?.name.isNotEmpty == true ? _p!.name : widget.name,
+      load: () => choices.choice(key),
+    );
   }
 
   Future<void> _load() async {
@@ -324,6 +440,10 @@ class _PersonScreenState extends State<PersonScreen> {
       await _load();
     } on ServerException catch (e) {
       _say(messenger, e, keys, fetching: fetching);
+    } on ChoiceAsked catch (asked) {
+      // the record now says a question stands on it
+      await _load();
+      await _asked(asked);
     }
   }
 
@@ -359,6 +479,9 @@ class _PersonScreenState extends State<PersonScreen> {
       sayOutcome(messenger, fetchedWords(const []));
     } on ServerException catch (e) {
       _say(messenger, e, keys, fetching: true);
+    } on ChoiceAsked catch (asked) {
+      await _lookForQuestion();
+      await _asked(asked);
     }
     await _dir?.refresh();
     if (mounted) setState(() {});
@@ -528,6 +651,9 @@ class _PersonScreenState extends State<PersonScreen> {
       found = await s.lookUpSignature(_id);
     } on ServerException catch (e) {
       _say(messenger, e, keys, fetching: true);
+      return;
+    } on ChoiceAsked catch (asked) {
+      await _asked(asked);
       return;
     }
     if (!mounted) return;
@@ -745,17 +871,21 @@ class _PersonScreenState extends State<PersonScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final id = await s.ensure(widget.kind, widget.name);
-      String said;
+      var said = '';
+      ChoiceAsked? asked;
       try {
         said = await s.fetch(id);
       } on ServerException catch (e) {
         // the record is made all the same: a source that is down leaves it plain for now
         said = notFetchedWords(e);
+      } on ChoiceAsked catch (e) {
+        asked = e;
       }
       await _dir?.refresh();
       if (!mounted) return;
       setState(() => _id = id);
       await _load();
+      if (asked != null) return await _asked(asked);
       sayOutcome(messenger, said);
     } on ServerException catch (e) {
       // no server to file them on: looked up here, and filed when it answers
@@ -802,6 +932,18 @@ class _PersonScreenState extends State<PersonScreen> {
         ? '${p.born.isEmpty ? '?' : humanPartialDate(p.born)} – '
               '${humanPartialDate(p.died)}'
         : humanPartialDate(p.born);
+    // beside the look-ups, well before "Delete this person"
+    final notThem =
+        (canEdit || kept != null) && (_choices?.canAskAgain ?? false)
+        ? ToolPill(
+            label: context.tr(
+              _company
+                  ? 'people.choice.not-this-company.label'
+                  : 'people.choice.not-this.label',
+            ),
+            onPressed: _askAgain,
+          )
+        : null;
     final pills = <Widget>[
       if (canEdit) ...[
         ToolPill(
@@ -828,6 +970,7 @@ class _PersonScreenState extends State<PersonScreen> {
             );
           },
         ),
+        ?notThem,
         ToolPill(
           label: context.tr('app.person.choose_a_signature'),
           onPressed: () => _choose(signature: true),
@@ -869,6 +1012,7 @@ class _PersonScreenState extends State<PersonScreen> {
           onPressed: _signatureHere,
         ),
       ],
+      if (!canEdit) ?notThem,
       if (kept != null)
         ToolPill(
           label: context.tr('app.lookup.discard_kept'),
@@ -917,6 +1061,9 @@ class _PersonScreenState extends State<PersonScreen> {
                   if (lived.isNotEmpty) lived,
                 ],
               ),
+              // a name several people share says so before anything else on the page
+              if (_waiting case final asks?)
+                _WhoIsIt(company: _company, onChoose: () => _chooseWho(asks)),
               // what is missing is said before what can still be done about it
               if (p == null && kept == null)
                 Padding(
@@ -1821,5 +1968,49 @@ Widget _missing(
     cause: causeWords(context, error),
     detail: error.detail,
     onRetry: retry,
+  );
+}
+
+/// On the page of a name several people share, while the reader has not said which is meant.
+class _WhoIsIt extends StatelessWidget {
+  const _WhoIsIt({required this.company, required this.onChoose});
+
+  final bool company;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: SurfaceCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr(
+                company
+                    ? 'people.choice.panel.waiting-company'
+                    : 'people.choice.panel.waiting',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonal(
+                onPressed: onChoose,
+                child: Text(
+                  context.tr(
+                    company
+                        ? 'people.choice.panel.choose-company'
+                        : 'people.choice.panel.choose',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

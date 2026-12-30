@@ -6,7 +6,9 @@ import '../detail/detail_frame.dart';
 import '../api/cached_read.dart';
 import '../api/server_call.dart';
 import '../library/quote_chips.dart';
+import '../people/choices.dart';
 import '../people/people_console.dart';
+import '../widgets/outcome.dart';
 import '../people/people_directory.dart';
 import '../people/picture.dart';
 import 'people_console_actions.dart';
@@ -201,7 +203,33 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
             ),
           ),
         );
+      await _sayWhatWaits();
     }
+  }
+
+  /// Follows the fetch the reader started to its end, and says how many names are left for them to tell apart, with
+  /// the way to them. Only of a server that keeps those questions.
+  Future<void> _sayWhatWaits() async {
+    final Object console = widget.console;
+    final choices = PeopleChoicesScope.of(context);
+    final open = PeopleChoicesScope.listOf(context);
+    if (console is! FollowsFetch || !(choices?.offeredNow ?? false)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final n = await console.peopleToChoose(alive: () => mounted);
+    if (n <= 0 || !mounted) return;
+    sayOutcome(
+      messenger,
+      trn('app.choices.need', n),
+      action: open == null
+          ? null
+          : SnackBarAction(
+              label: context.tr('people.choice.go'),
+              onPressed: () {
+                if (navigator.mounted) open(navigator.context);
+              },
+            ),
+    );
   }
 
   Future<void> _prune() async {
