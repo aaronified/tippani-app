@@ -7,6 +7,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-30
+
 ### Added
 
 - Attach to a work: a quote you added on its own can be moved to a book, film, show or game, from its menu, its page or its edit form (the button, or a work chosen under From). What fits goes into the matching place (a page into the location, a time into the timestamp, a character into the cast name) and everything else is added to the end of the note. A work that already has the same words is named and nothing changes. It works with no server; with one, it needs the server's newest release, and a move made offline, or after unpairing, is sent when the phone reaches that server again, with what you changed or deleted in the meantime. Until then you can still correct the work: another one chosen under From takes its place, and No work puts the quote back on its own.
