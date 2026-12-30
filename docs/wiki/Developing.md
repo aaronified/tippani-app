@@ -141,6 +141,7 @@ shown when paired). The design and what it deliberately does not do are [ADR-001
 the sync that reads the server back is [ADR-0016](ADR-0016-Conflicts-Are-Chosen-Per-Item-Never-By-A-Rule.md), below.
 
 - **The log gets counts and item numbers**, never a title or the words of a quote, like every other line the app logs.
+- **A standalone quote moved onto a work** (`lib/sync/quote_attach.dart`, [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md)) is asked of the server through the queue of offline changes, and while it waits the push skips the quote and the pull skips the server's standalone row.
 - **`ApiException.body`** keeps the server's JSON for a refused request: a 409 on a quote carries `{"existing": {...}}`, and the push links
   to that row instead of creating a copy.
 - **The fake server** (`test/support/fake_server.dart`) answers the five create routes with the validation that matters here (colour,

@@ -34,6 +34,10 @@ app.account.widget_key = Widget key
 app.account.your_name = Your name
 app.account.your_widget_key = Your widget key
 
+# --- attach ---
+app.attach.no_work = No work matches.
+app.attach.no_works = There is no work in your library yet.
+
 # --- account_service ---
 app.account_service.the_server_could_not_be_reached = The server could not be reached. Check your connection and try again.
 app.account_service.the_server_does_not_allow_that = The server does not allow that.
@@ -1210,6 +1214,8 @@ app.refused.tag = A change to the tag “{name}”
 app.refused.tag_deleted = Deleting the tag “{name}”
 app.refused.tag_delete_unnamed = Deleting a tag
 app.refused.restore = Restoring “{name}” from the bin
+app.refused.attach = Attaching “{name}” to a work
+app.refused.attach_unnamed = Attaching a quote to a work
 app.refused.restore_unnamed = Restoring something from the bin
 app.refused.context_all = A new setting for the context around a quote
 app.refused.context_work = A new context setting for “{name}”

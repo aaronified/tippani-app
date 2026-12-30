@@ -2177,6 +2177,15 @@ common.action.seal.label = স্টিকার বসান
 common.action.shelf.label = তাক
 common.action.anthology.label = সংকলনে দিন
 common.action.anthology.tip = {subject} সংকলনে জড়ো করুন
+common.action.attach.label = রচনায় যুক্ত করুন
+common.action.attach.tip = এই উদ্ধৃতিটি কোনও বই, সিনেমা, শো বা গেমে সরান
+quote.attach.title = রচনায় যুক্ত করুন
+quote.attach.save = যুক্ত করুন
+quote.attach.blocked = আগে একটি রচনা বেছে নিন
+quote.attach.note = যা অন্য কোথাও ধরে না, তা নোটে যোগ হয়।
+quote.attach.done = {title}-এ যুক্ত হয়েছে
+quote.attach.open = খুলুন
+quote.attach.duplicate = {title}-এ এই উদ্ধৃতিটি আগে থেকেই আছে। কিছু বদলায়নি।
 common.action.set-fields.label = ঘরে মান বসান
 
 # The select controls a card's own menu puts above its actions. {n} is how many

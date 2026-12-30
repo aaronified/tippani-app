@@ -49,6 +49,21 @@ class RefusedWrite {
   };
 }
 
+/// A queued change that is more than its one request: what it asks can only be worked out when it is sent, and what
+/// comes of it is for the library to apply. Its operation names it in `do` ([OfflineWrites.kinds]).
+abstract interface class QueuedChange {
+  /// Whether it can be asked now. False leaves it in the queue without holding up what is behind it.
+  Future<bool> ready(Map<String, Object?> op);
+
+  /// Asks it, and returns what [taken] applies.
+  Future<Object?> send(ApiClient client, Map<String, Object?> op);
+
+  Future<void> taken(Map<String, Object?> op, Object? answer);
+
+  /// The server would not take it. True to list it for the reader with the others.
+  Future<bool> refused(Map<String, Object?> op, ApiException e);
+}
+
 /// Small server writes that wait for the server when there is none (ADR-0022): a tag's name, colour or style, a
 /// tag deleted, a context rule, an item restored from the bin. They are kept in the phone's own storage and
 /// sent in the order they were made the next time the server answers, each one shown at once on the kept copy
@@ -84,6 +99,30 @@ class OfflineWrites {
   final problems = ValueNotifier<List<RefusedWrite>>(const []);
 
   bool _flushing = false;
+
+  /// The changes that are more than their request, by the name their operations carry.
+  final kinds = <String, QueuedChange>{};
+
+  QueuedChange? _kind(Map<String, Object?> op) => kinds[op['do']];
+
+  Future<bool> _ready(Map<String, Object?> op) async =>
+      await _kind(op)?.ready(op) ?? true;
+
+  /// Whether any waiting change could be asked now: one made after it must wait behind it.
+  Future<bool> _anyReady() async {
+    for (final op in _load()) {
+      if (await _ready(op)) return true;
+    }
+    return false;
+  }
+
+  /// The operations of one kind that wait, oldest first.
+  List<Map<String, Object?>> queued(String kind) => pending.value == 0
+      ? const []
+      : [
+          for (final op in _load())
+            if (op['do'] == kind) op,
+        ];
 
   List<Map<String, Object?>> _load() {
     final raw = _store.read(_key);
@@ -142,6 +181,8 @@ class OfflineWrites {
     // every queued write was then cut off on a real connection. The mock client the other tests use cannot
     // show that; offline_writes_wire_test.dart can.
     return _controller.withClient<Object?>((c) async {
+      final kind = _kind(op);
+      if (kind != null) return await kind.send(c, op);
       switch (op['method']) {
         case 'PUT':
           return await c.putJson(path, body);
@@ -162,7 +203,8 @@ class OfflineWrites {
   /// when it waits. A refusal, or an error that is not a wait, is thrown as the [ApiException] it is. [name] is what
   /// the change is to, as the reader knows it, to say which one a later refusal was about. [idempotencyKey] is sent
   /// with a POST, so one sent twice is taken once; with [goneIsDone] a "not found" for a change already waiting is
-  /// not listed as refused, because what it was to is no longer asked.
+  /// not listed as refused, because what it was to is no longer asked. [more] is kept on the operation, for a
+  /// [QueuedChange].
   Future<({bool sent, Object? answer})> write(
     String method,
     String path,
@@ -171,6 +213,7 @@ class OfflineWrites {
     String name = '',
     String? idempotencyKey,
     bool goneIsDone = false,
+    Map<String, Object?> more = const {},
   }) async {
     // nothing is kept for a phone that is not paired: the queue would be sent to whichever account pairs next
     if (!_controller.paired) {
@@ -181,29 +224,25 @@ class OfflineWrites {
     if (!_controller.paired) {
       throw const ApiException(ApiFailure.unauthorised, 'not paired');
     }
-    if (_load().isEmpty) {
+    final op = <String, Object?>{
+      ...more,
+      'method': method,
+      'path': path,
+      'body': ?body,
+      if (name.isNotEmpty) 'name': name,
+      'key': ?idempotencyKey,
+      if (goneIsDone) 'gone_is_done': true,
+    };
+    if (!await _anyReady() && await _ready(op)) {
       try {
-        final answer = await _send({
-          'method': method,
-          'path': path,
-          'body': body,
-          'key': ?idempotencyKey,
-        });
+        final answer = await _send(op);
+        await _kind(op)?.taken(op, answer);
         return (sent: true, answer: answer);
       } on ApiException catch (e) {
         if (!_waits(e)) rethrow;
       }
     }
-    final ops = _load()
-      ..add({
-        'method': method,
-        'path': path,
-        'body': ?body,
-        if (name.isNotEmpty) 'name': name,
-        'key': ?idempotencyKey,
-        if (goneIsDone) 'gone_is_done': true,
-      });
-    await _save(ops);
+    await _save(_load()..add(op));
     await local();
     return (sent: false, answer: null);
   }
@@ -216,26 +255,40 @@ class OfflineWrites {
   bool hasPendingBody(String path, bool Function(Object? body) matches) =>
       _load().any((op) => op['path'] == path && matches(op['body']));
 
-  /// Sends what waits, in order. Stops at the first change the server cannot be asked about. Returns how many
-  /// are left.
+  /// Sends what waits, in order. Stops at the first change the server cannot be asked about; one that is not ready
+  /// ([QueuedChange.ready]) is passed over. Returns how many are left.
   Future<int> flush() async {
     if (_flushing || !_controller.paired) return _load().length;
     _flushing = true;
     try {
       final refused = <RefusedWrite>[];
+      final passed = <String>{};
       while (true) {
-        final ops = _load();
-        if (ops.isEmpty) break;
-        final op = ops.first;
+        final op = _load()
+            .where((o) => !passed.contains(jsonEncode(o)))
+            .firstOrNull;
+        if (op == null) break;
+        final said = jsonEncode(op);
+        if (!await _ready(op)) {
+          passed.add(said);
+          continue;
+        }
         try {
-          await _send(op);
+          final answer = await _send(op);
+          await _kind(op)?.taken(op, answer);
         } on ApiException catch (e) {
           if (_waits(e) || e.failure == ApiFailure.unauthorised) break;
-          // the same key still being answered: its answer is on the way
-          if (e.status == 409 && op['key'] != null) break;
+          // the same key still being answered: its answer is on the way. A 409 that names a work is the server's
+          // answer about that work (a quote it already holds), not a wait.
+          final about = e.body;
+          if (e.status == 409 &&
+              op['key'] != null &&
+              !(about is Map && about['work'] != null)) {
+            break;
+          }
           final body = op['body'];
           final moot = e.status == 404 && op['gone_is_done'] == true;
-          if (!moot) {
+          if (!moot && (await _kind(op)?.refused(op, e) ?? true)) {
             refused.add(
               RefusedWrite(
                 method: '${op['method']}',
@@ -250,9 +303,8 @@ class OfflineWrites {
         }
         // read again: a change made while this one was out is kept
         final now = _load();
-        if (now.isNotEmpty && jsonEncode(now.first) == jsonEncode(op)) {
-          now.removeAt(0);
-        }
+        final at = now.indexWhere((o) => jsonEncode(o) == said);
+        if (at >= 0) now.removeAt(at);
         await _save(now);
       }
       for (final r in refused) {

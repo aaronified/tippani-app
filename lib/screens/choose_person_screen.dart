@@ -19,11 +19,11 @@ import '../theme/icon_sizes.dart';
 import '../theme/material_surface.dart';
 import '../theme/tabler.dart';
 import '../widgets/app_field.dart';
+import '../widgets/choosable.dart';
 import '../widgets/message_bar.dart';
 import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
 import '../widgets/problem_note.dart';
-import '../widgets/toggles.dart';
 import 'library_widgets.dart' show EmptyState;
 import 'person_parts.dart' show NameDisc;
 import 'role_name.dart';
@@ -405,12 +405,12 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
               ),
             ),
           for (final o in c.options)
-            _Choosable(
+            ChoosableCard(
               value: o.id,
               chosen: _picked == o.id,
               child: _OptionBody(option: o, kind: c.kind),
             ),
-          _Choosable(
+          ChoosableCard(
             value: _noneChosen,
             chosen: _picked == _noneChosen,
             child: Text(
@@ -474,40 +474,6 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
               onSave: _confirm,
               onDiscard: () => Navigator.of(context).pop(),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A card of the chooser with a radio at its end.
-class _Choosable extends StatelessWidget {
-  const _Choosable({
-    required this.value,
-    required this.chosen,
-    required this.child,
-  });
-
-  final Object value;
-  final bool chosen;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: SurfaceCard(
-        margin: EdgeInsets.zero,
-        color: chosen ? scheme.secondaryContainer : null,
-        child: ListTileTheme.merge(
-          titleAlignment: ListTileTitleAlignment.top,
-          child: AppRadioRow<Object>(
-            value: value,
-            title: child,
-            trailing: true,
-            contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
           ),
         ),
       ),

@@ -9,6 +9,9 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
+import '../anthologies/anthologies.dart';
+import '../harness/harness.dart' show BackupPicker;
+import '../sync/quote_attach.dart';
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -19,6 +22,7 @@ import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
+import 'attach_quote_screen.dart';
 import 'capture_screen.dart';
 import 'library_problem.dart';
 import 'voice_screen.dart';
@@ -86,7 +90,13 @@ class QuoteFormScreen extends StatefulWidget {
     this.adjustPage = true,
     this.kind,
     this.startWith,
+    this.picker,
+    this.anthologies,
   });
+
+  /// What the work opened from "Attach to a work" needs. Without a [picker] the form does not offer it.
+  final BackupPicker? picker;
+  final AnthologyService? anthologies;
 
   /// Which kind of quote is being added, from the Add sheet: a book's lines choose among books, a film's among films,
   /// shows and games, and a standalone quote has no work. Null: any.
@@ -483,6 +493,29 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     }
   }
 
+  /// Moves this standalone quote onto a work (ADR-0165), keeping what has been typed here first.
+  Future<void> _attach(QuoteAttach attach) async {
+    // words the form would not save are said here, not behind the panel
+    if (_text.text.trim().isEmpty) return _save();
+    if (!_date.check()) {
+      setState(() => _error = _date.fault);
+      return;
+    }
+    final moved = await attachQuote(
+      context,
+      attach: attach,
+      store: widget.store,
+      quote: widget.quote!,
+      picker: widget.picker!,
+      anthologies: widget.anthologies,
+      before: () async {
+        await widget.store.updateQuote(widget.quote!.id, _draft());
+        return true;
+      },
+    );
+    if (moved && mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _delete() async {
     final sure = await confirmDialog(
       context,
@@ -640,6 +673,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
+    final attach =
+        editing && widget.quote!.workId == null && widget.picker != null
+        ? QuoteAttachScope.of(context)
+        : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -862,14 +899,23 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             if (editing) ...[
               const SizedBox(height: 16),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  style: dangerOutlinedStyle(context),
-                  onPressed: _delete,
-                  icon: const Icon(Ti.trash),
-                  label: Text(context.tr('app.quote.delete_this')),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_workId == null && attach != null)
+                    OutlinedButton.icon(
+                      onPressed: () => _attach(attach),
+                      icon: const Icon(Ti.arrowRight),
+                      label: Text(context.tr('common.action.attach.label')),
+                    ),
+                  OutlinedButton.icon(
+                    style: dangerOutlinedStyle(context),
+                    onPressed: _delete,
+                    icon: const Icon(Ti.trash),
+                    label: Text(context.tr('app.quote.delete_this')),
+                  ),
+                ],
               ),
             ],
           ],
