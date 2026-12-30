@@ -302,6 +302,8 @@ class _PersonScreenState extends State<PersonScreen> {
 
   /// A question was raised or answered: what the page draws may have changed with it.
   Future<void> _choicesChanged() async {
+    // an answer waiting to be sent is known at once: the line goes before anything is read again
+    if (mounted) setState(() {});
     await _lookForQuestion();
     await _dir?.refresh();
     if (mounted) await _load();
@@ -359,7 +361,9 @@ class _PersonScreenState extends State<PersonScreen> {
   ChoiceKey? get _waiting {
     final theirs = _p?.choice;
     if (theirs != null && theirs.waiting && theirs.options > 0) {
-      return (id: theirs.id, onPhone: false);
+      final key = (id: theirs.id, onPhone: false);
+      // answered here and not sent yet: the page does not ask a second time
+      return (_choices?.queued(key) ?? false) ? null : key;
     }
     return _phoneAsks;
   }

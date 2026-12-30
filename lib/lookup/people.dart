@@ -269,13 +269,8 @@ Future<FoundPerson> _author(
   );
 }
 
-/// An actor or director, from TMDB's person search. [facts] false asks for the reference pages alone.
-Future<FoundPerson> _tmdbPerson(
-  LookupHttp web,
-  String key,
-  String name, {
-  bool facts = true,
-}) async {
+/// An actor or director, from TMDB's person search.
+Future<FoundPerson> _tmdbPerson(LookupHttp web, String key, String name) async {
   // a v4 token goes in the header; a v3 key is a query parameter
   final bearer = key.startsWith('ey');
   Future<Map<Object?, Object?>> ask(
@@ -316,7 +311,6 @@ Future<FoundPerson> _tmdbPerson(
   } on LookupError {
     // the person's own page is link enough
   }
-  if (!facts) return FoundPerson(links: links);
   final p = await ask('/person/$id');
   final picture = _str(p['profile_path']);
   return FoundPerson(
@@ -380,13 +374,7 @@ Future<FoundPerson> findPerson(
             ? const FoundPerson()
             : FoundPerson(links: c.links, portrait: c.logo);
       default:
-        final found = await _author(phone.web, name, titles, openLibrary);
-        final tmdb = phone.tmdb;
-        // a speaker's pages are TMDB's to find where Open Library has none
-        if (kind == 'speaker' && found.links.isEmpty && tmdb != null) {
-          return await _tmdbPerson(phone.web, tmdb.key, name, facts: false);
-        }
-        return found;
+        return await _author(phone.web, name, titles, openLibrary);
     }
   } on LookupError catch (e) {
     throw lookupProblemOf(e, kind);

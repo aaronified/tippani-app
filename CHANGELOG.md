@@ -14,7 +14,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ### Changed
 
-- Nothing is filled while a name waits: nothing is looked up by name for a shared name you have not settled, or answered None of these for, rather than filling it with a guess, and a fetch that leaves names for you says how many.
+- A shared name stays blank until you choose: while a question about it waits, or after you answer None of these, nothing is looked up for that name. A fetch that leaves names for you to choose says how many.
+- A speaker only TMDB knows: when TMDB has one person of exactly that name their details are filled in, and when it has several you are asked which. Before, the first one its search gave was taken.
 
 ## [0.30.1] - 2026-12-29
 

@@ -247,6 +247,38 @@ class ChoiceRow {
   }
 }
 
+/// The words for a source.
+String sourceWords(String slug) => switch (slug) {
+  'tmdb' => 'TMDB',
+  'igdb' => 'IGDB',
+  'wikipedia' => 'Wikipedia',
+  'wikidata' => 'Wikidata',
+  'openlibrary' => 'Open Library',
+  _ => slug,
+};
+
+/// "Wikipedia, Wikidata or Open Library", the kinds of link that can be read.
+String linkSources(List<String> kinds) {
+  final words = [for (final k in kinds) sourceWords(k)];
+  return words.length < 2
+      ? words.join()
+      : tx('app.choices.either', {
+          'a': words.sublist(0, words.length - 1).join(', '),
+          'b': words.last,
+        });
+}
+
+/// The sentence for a link that cannot be read: the server's own for a person, and for a company, which only [kinds]
+/// of link can name, one naming just those.
+String linkKindWords(List<String> kinds) =>
+    kinds.isEmpty || kinds.contains('openlibrary')
+    ? tx('people.choice.error.link-kind')
+    : tx('app.choices.link_kind', {'sources': linkSources(kinds)});
+
+/// Whether [detail] is the server refusing the kind of a pasted link.
+bool _refusesKind(String detail) =>
+    detail.startsWith('paste a ') && detail.endsWith(' link');
+
 /// The reader's answer.
 sealed class ChoiceAnswer {
   const ChoiceAnswer();
@@ -313,6 +345,9 @@ abstract interface class PeopleChoices {
   /// The question this phone itself holds about [name] and is still waiting on. The server's say so on the record.
   Future<ChoiceKey?> waitingOnPhone(String name);
 
+  /// Whether the server's question [key] has been answered here and waits to be sent: it is not asked again.
+  bool queued(ChoiceKey key);
+
   /// One question in full; null when it is no longer asked.
   Future<Choice?> choice(ChoiceKey key);
 
@@ -337,12 +372,41 @@ abstract interface class PeopleChoices {
 /// The paired server's questions (`/people/choices`). Nothing is asked of a server that does not list
 /// [choicesFeature], and with the server out of reach the phone's kept copy is read.
 class ServerChoices extends ChangeNotifier implements PeopleChoices {
-  ServerChoices(this._controller, {this.writes});
+  ServerChoices(this._controller, {this.writes}) {
+    writes?.pending.addListener(_sent);
+  }
 
   final AppController _controller;
 
   /// Where an answer waits when the server cannot be reached.
   final OfflineWrites? writes;
+
+  /// The questions seen with an answer still to send; once it has gone, the screens read their records again.
+  final _unsent = <int>{};
+
+  void _sent() {
+    final gone = [
+      for (final id in _unsent)
+        if (!(writes?.hasPending(_answerPath(id)) ?? false)) id,
+    ];
+    if (gone.isEmpty) return;
+    _unsent.removeAll(gone);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    writes?.pending.removeListener(_sent);
+    super.dispose();
+  }
+
+  @override
+  bool queued(ChoiceKey key) {
+    final waits =
+        !key.onPhone && (writes?.hasPending(_answerPath(key.id)) ?? false);
+    if (waits) _unsent.add(key.id);
+    return waits;
+  }
 
   /// Whether the server keeps these questions; null while nothing has been heard from it.
   bool get paired => _controller.paired;
@@ -459,6 +523,15 @@ class ServerChoices extends ChangeNotifier implements PeopleChoices {
         );
       } on ServerException catch (e) {
         if (e.status == 404) throw ServerException(tx('people.choice.gone'));
+        // the server names a person's kinds of link, which a company's question does not take
+        if (e.status == 400 && _refusesKind(e.detail)) {
+          throw ServerException(
+            linkKindWords(q.linkKinds),
+            detail: e.detail,
+            status: e.status,
+            failure: e.failure,
+          );
+        }
         rethrow;
       }
       notifyListeners();

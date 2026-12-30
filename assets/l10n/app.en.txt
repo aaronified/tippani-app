@@ -3045,6 +3045,7 @@ app.nav.listen = Listen
 app.choices.works = Works
 app.choices.either = {a} or {b}
 app.choices.leave = Leave it waiting
+app.choices.link_kind = paste a {sources} link
 app.choices.queued = Saved on this phone. It goes to the server at the next sync.
 app.choices.need.one = {n} needs you to choose
 app.choices.need.other = {n} need you to choose

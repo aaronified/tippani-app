@@ -8470,6 +8470,7 @@ people.choice.died = died {year}
 people.choice.founded = founded {year}
 people.choice.in-library = In your library · {role}
 people.choice.work.loose = Quotes without a work
+people.choice.works.all = Show all {n}
 people.choice.works.books = Books
 people.choice.works.known = Known for
 people.choice.works.games = Games

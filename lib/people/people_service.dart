@@ -234,6 +234,7 @@ class PersonDetail {
     this.source = '',
     this.sourceId = '',
     this.choice,
+    this.linkSources = const {},
   });
 
   final int id;
@@ -273,6 +274,10 @@ class PersonDetail {
       source: '${j['source'] ?? ''}',
       sourceId: '${j['source_id'] ?? ''}',
       choice: ChoiceRef.fromJson(j['choice']),
+      linkSources: {
+        if (j['link_sources'] case final Map<Object?, Object?> m)
+          for (final e in m.entries) '${e.key}': '${e.value}',
+      },
     );
   }
 
@@ -281,6 +286,9 @@ class PersonDetail {
 
   /// The question of who this name means, where one stands.
   final ChoiceRef? choice;
+
+  /// Who gave each of [links], by address; 'manual', or none recorded, is the reader's own.
+  final Map<String, String> linkSources;
 }
 
 /// Everything the server holds about one character.

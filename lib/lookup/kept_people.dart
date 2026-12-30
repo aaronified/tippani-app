@@ -17,6 +17,21 @@ import '../people/people_directory.dart' show foldName;
 import '../people/people_service.dart';
 import 'lookups.dart' show phoneShouldTry;
 
+/// [p]'s links without what a supplier gave it, as the server drops them when somebody else is chosen: an address
+/// recorded as a supplier's, and the old identity's own page. One the reader typed, or whose source was never
+/// recorded, stays.
+String _readersLinks(PersonDetail p) => [
+  for (final line in p.links.split('\n'))
+    if (line.trim().isNotEmpty &&
+        !line.split('|').first.split(RegExp(r'\s+')).any((address) {
+          final from = p.linkSources[address] ?? '';
+          return (from.isNotEmpty && from != 'manual') ||
+              (p.sourceId.isNotEmpty &&
+                  address.split('/').contains(p.sourceId));
+        }))
+      line,
+].join('\n');
+
 /// [held], a record's links field, with the addresses in [found] (by provider) that it has none of.
 String addLinks(String held, Map<String, String> found) {
   final have = parseLinks(held);
@@ -49,6 +64,8 @@ class KeptPerson {
     this.signature = '',
     this.unsent = true,
     this.chosen = false,
+    this.first = false,
+    this.decided = const {},
   });
 
   /// The name looked up and the role it was looked up as ('author', 'actor', 'studio' ...).
@@ -71,6 +88,14 @@ class KeptPerson {
   /// from somebody else.
   final bool chosen;
 
+  /// Nothing had been looked up about the name on this phone when they were picked, so a record that also names no
+  /// identity holds nothing fetched: its facts are the reader's own, and only its gaps are filled.
+  final bool first;
+
+  /// What the reader has set on the record themselves since picking ('bio', 'born', 'died', 'links', 'portrait',
+  /// 'signature'), which stays as they left it.
+  final Set<String> decided;
+
   bool get isEmpty =>
       bio.isEmpty &&
       born.isEmpty &&
@@ -89,6 +114,7 @@ class KeptPerson {
     String? signature,
     bool? unsent,
     bool? chosen,
+    Set<String>? decided,
   }) => KeptPerson(
     name: name,
     kind: kind,
@@ -101,6 +127,8 @@ class KeptPerson {
     signature: signature ?? this.signature,
     unsent: unsent ?? this.unsent,
     chosen: chosen ?? this.chosen,
+    first: first,
+    decided: decided ?? this.decided,
   );
 
   /// The page of a name the server holds no record of, or cannot be asked about.
@@ -117,30 +145,47 @@ class KeptPerson {
   );
 
   /// [p] with what it has nothing in taken from here, while the server has not been given it. Once it has, the
-  /// record is the server's and an emptied field stays empty. Where the reader [chosen] this person, their facts and
-  /// fetched pictures take the place of what was there; a picture the reader set themselves stays.
+  /// record is the server's and an emptied field stays empty. Where the reader [chosen] this person, everything
+  /// fetched about whoever was there gives way to them, down to what they have nothing of, so one page never mixes
+  /// two people; what the reader typed or uploaded stays, as far as the record tells it apart.
   PersonDetail over(PersonDetail p) {
     if (!unsent) return p;
-    String or(String held, String found) =>
-        held.isEmpty || (chosen && found.isNotEmpty) ? found : held;
-    // a picture with no source on record is taken for the reader's own, as the server takes it
-    String picture(String held, String source, String found) =>
-        held.isNotEmpty && (source.isEmpty || source == 'manual')
+    final whole = chosen && !(first && p.sourceId.isEmpty);
+    String fill(String held, String found) => held.isEmpty ? found : held;
+    String fact(String field, String held, String found) =>
+        decided.contains(field)
         ? held
-        : or(held, found);
+        : whole
+        ? found
+        : fill(held, found);
+    // a picture with no source on record is taken for the reader's own, as the server takes it
+    String picture(String field, String held, String source, String found) =>
+        decided.contains(field) ||
+            (held.isNotEmpty && (source.isEmpty || source == 'manual'))
+        ? held
+        : whole || (chosen && found.isNotEmpty)
+        ? found
+        : fill(held, found);
     return PersonDetail(
       id: p.id,
       name: p.name,
       kinds: p.kinds,
       sortName: p.sortName,
-      bio: or(p.bio, bio),
-      born: or(p.born, born),
-      died: or(p.died, died),
-      links: addLinks(p.links, links),
+      bio: fact('bio', p.bio, bio),
+      born: fact('born', p.born, born),
+      died: fact('died', p.died, died),
+      links: decided.contains('links')
+          ? p.links
+          : addLinks(whole ? _readersLinks(p) : p.links, links),
       note: p.note,
-      image: picture(p.image, p.imageSource, portrait),
+      image: picture('portrait', p.image, p.imageSource, portrait),
       imageSource: p.imageSource,
-      signature: picture(p.signature, p.signatureSource, signature),
+      signature: picture(
+        'signature',
+        p.signature,
+        p.signatureSource,
+        signature,
+      ),
       signatureSource: p.signatureSource,
       aliases: p.aliases,
       credits: p.credits,
@@ -152,6 +197,7 @@ class KeptPerson {
       source: p.source,
       sourceId: p.sourceId,
       choice: p.choice,
+      linkSources: p.linkSources,
     );
   }
 
@@ -167,6 +213,8 @@ class KeptPerson {
     'signature': signature,
     'unsent': unsent,
     if (chosen) 'chosen': true,
+    if (first) 'first': true,
+    if (decided.isNotEmpty) 'decided': [...decided],
   };
 
   static KeptPerson? fromJson(Object? j) {
@@ -189,6 +237,11 @@ class KeptPerson {
       signature: '${j['signature'] ?? ''}',
       unsent: j['unsent'] != false,
       chosen: j['chosen'] == true,
+      first: j['first'] == true,
+      decided: {
+        if (j['decided'] case final List<Object?> d)
+          for (final x in d) '$x',
+      },
     );
   }
 }

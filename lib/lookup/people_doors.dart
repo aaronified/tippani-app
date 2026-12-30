@@ -153,6 +153,11 @@ class FallbackPeopleService
       portrait: newer(portrait, old.portrait),
       signature: newer(signature, old.signature),
       unsent: true,
+      // asked for again: what was found now is shown again
+      decided: old.decided.difference({
+        if (portrait.isNotEmpty) 'portrait',
+        if (signature.isNotEmpty) 'signature',
+      }),
     );
     final record = _held[serverId];
     // what the page drew before, and what it draws now
@@ -208,6 +213,7 @@ class FallbackPeopleService
         serverId: serverId > 0 ? serverId : null,
         signature: file,
         unsent: true,
+        decided: old.decided.difference(const {'signature'}),
       ),
     );
     await send?.call();
@@ -257,13 +263,22 @@ class FallbackPeopleService
     }
   }
 
-  /// The reader decided something about record [id]: what this phone found for it must not come back over that.
-  Future<void> _decided(int id, KeptPerson Function(KeptPerson) without) async {
+  /// The reader decided these [fields] of record [id]: what this phone found for it must not come back over that,
+  /// and somebody they picked here does not take their place.
+  Future<void> _decided(
+    int id,
+    Set<String> fields,
+    KeptPerson Function(KeptPerson) without,
+  ) async {
     final name = _who[id]?.name;
     if (name == null) return;
     await people.ready;
     final kept = people.find(name);
-    if (kept != null) await people.put(without(kept));
+    if (kept != null) {
+      await people.put(
+        without(kept).copyWith(decided: {...kept.decided, ...fields}),
+      );
+    }
   }
 
   @override
@@ -271,6 +286,12 @@ class FallbackPeopleService
     final p = await server.save(id, edit);
     await _decided(
       id,
+      {
+        if (edit.bio != null) 'bio',
+        if (edit.born != null) 'born',
+        if (edit.died != null) 'died',
+        if (edit.links != null) 'links',
+      },
       (k) => k.copyWith(
         bio: edit.bio == null ? null : '',
         born: edit.born == null ? null : '',
@@ -284,19 +305,19 @@ class FallbackPeopleService
   @override
   Future<void> uploadPortrait(int id, Uint8List bytes, String fileName) async {
     await server.uploadPortrait(id, bytes, fileName);
-    await _decided(id, (k) => k.copyWith(portrait: ''));
+    await _decided(id, {'portrait'}, (k) => k.copyWith(portrait: ''));
   }
 
   @override
   Future<void> setPortraitFromLink(int id, String url) async {
     await server.setPortraitFromLink(id, url);
-    await _decided(id, (k) => k.copyWith(portrait: ''));
+    await _decided(id, {'portrait'}, (k) => k.copyWith(portrait: ''));
   }
 
   @override
   Future<void> clearPortrait(int id) async {
     await server.clearPortrait(id);
-    await _decided(id, (k) => k.copyWith(portrait: ''));
+    await _decided(id, {'portrait'}, (k) => k.copyWith(portrait: ''));
   }
 
   @override
@@ -317,7 +338,7 @@ class FallbackPeopleService
       _byPhone = true;
       return;
     }
-    await _decided(id, (k) => k.copyWith(signature: ''));
+    await _decided(id, {'signature'}, (k) => k.copyWith(signature: ''));
   }
 
   @override
@@ -336,7 +357,7 @@ class FallbackPeopleService
   @override
   Future<void> clearSignature(int id) async {
     await server.clearSignature(id);
-    await _decided(id, (k) => k.copyWith(signature: ''));
+    await _decided(id, {'signature'}, (k) => k.copyWith(signature: ''));
   }
 
   @override

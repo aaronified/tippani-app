@@ -8105,6 +8105,7 @@ people.choice.died = মৃত্যু {year}
 people.choice.founded = প্রতিষ্ঠা {year}
 people.choice.in-library = আপনার লাইব্রেরিতে · {role}
 people.choice.work.loose = রচনা ছাড়া উদ্ধৃতি
+people.choice.works.all = সব {n}টা দেখান
 people.choice.works.books = বই
 people.choice.works.known = পরিচিত কাজ
 people.choice.works.games = গেম

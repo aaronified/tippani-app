@@ -8,7 +8,6 @@
 /// article IGDB lists for a company.
 library;
 
-import '../l10n/l10n.dart';
 import 'casts.dart' show commonsFileUrl;
 import 'games.dart' show Igdb, igdbCoverUrl;
 import 'lookup_http.dart';
@@ -964,8 +963,8 @@ List<Candidate> _companyNodes(List<Map<Object?, Object?>> found, String key) {
 }
 
 /// Everybody the role's suppliers know by name: those a source calls exactly that, or, where none does, whoever their
-/// searches returned. The order is most to show first and means nothing else. Throws [LookupError] for a supplier that
-/// did not answer.
+/// searches returned; for a speaker Open Library and Wikidata know nobody of, TMDB's of exactly that name. The order
+/// is most to show first and means nothing else. Throws [LookupError] for a supplier that did not answer.
 Future<List<Candidate>> searchPeople(
   PhoneLookups phone,
   String kind,
@@ -1015,6 +1014,14 @@ Future<List<Candidate>> searchPeople(
       for (final p in out)
         if (p.exact) p,
     ];
+  }
+  // a speaker neither of those knows: TMDB's people of exactly this name, never whoever its search puts first
+  final tmdb = phone.tmdb;
+  if (family == PersonFamily.speaker && out.isEmpty && tmdb != null) {
+    out = _merge([
+      for (final p in await _tmdbPeople(web, tmdb.key, name.trim(), key))
+        if (p.exact) p,
+    ], family);
   }
   _mergeByYears(out);
   await _addBios(web, out, family);
@@ -1105,9 +1112,6 @@ PersonLink? parsePersonLink(String link) {
   }
   return null;
 }
-
-/// The sentence for an address that could not be read.
-String get notALinkWords => tx('people.choice.error.link-kind');
 
 Future<String> _itemOfArticle(LookupHttp web, String ref) async {
   final cut = ref.indexOf(':');

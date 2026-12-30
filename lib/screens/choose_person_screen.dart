@@ -59,6 +59,13 @@ Future<ChoiceOutcome?> showAsked(
   String kind = '',
   bool identified = false,
 }) async {
+  if (choices.queued(asked.key)) {
+    sayOutcome(
+      ScaffoldMessenger.of(context),
+      choiceOutcomeWords(ChoiceOutcome.queued),
+    );
+    return null;
+  }
   if (asked.ref.waiting) {
     return openChooser(
       context,
@@ -101,16 +108,6 @@ Future<ChoiceOutcome?> showAsked(
   return null;
 }
 
-/// The words for a source.
-String _sourceWords(String slug) => switch (slug) {
-  'tmdb' => 'TMDB',
-  'igdb' => 'IGDB',
-  'wikipedia' => 'Wikipedia',
-  'wikidata' => 'Wikidata',
-  'openlibrary' => 'Open Library',
-  _ => slug,
-};
-
 String _year(String y) {
   final n = int.tryParse(y);
   return n == null ? y : yearText(n);
@@ -149,19 +146,11 @@ String worksLabel(String kind, ChoiceOption o) {
       : label;
 }
 
-/// "Wikipedia, Wikidata or Open Library", the kinds of link that can be read.
-String linkSources(List<String> kinds) {
-  final words = [for (final k in kinds) _sourceWords(k)];
-  return words.length < 2
-      ? words.join()
-      : tx('app.choices.either', {
-          'a': words.sublist(0, words.length - 1).join(', '),
-          'b': words.last,
-        });
-}
-
 /// What is chosen: an option's id, or "None of these".
 const _noneChosen = 'none';
+
+/// How many of the reader's own works show before the rest are asked for, as on the website.
+const _worksShown = 3;
 
 class ChoosePersonScreen extends StatefulWidget {
   const ChoosePersonScreen({
@@ -189,6 +178,7 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
   bool _titleCut = false;
   bool _answered = false;
   Object? _picked;
+  bool _allWorks = false;
   final _link = TextEditingController();
   PeopleService? _service;
   bool _started = false;
@@ -371,7 +361,18 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(title, style: theme.textTheme.headlineSmall),
             ),
-          for (final w in c.works.take(3)) _WorkCard(w),
+          for (final w in _allWorks ? c.works : c.works.take(_worksShown))
+            _WorkCard(w),
+          if (!_allWorks && c.works.length > _worksShown)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => setState(() => _allWorks = true),
+                child: Text(
+                  context.tr('people.choice.works.all', {'n': c.works.length}),
+                ),
+              ),
+            ),
           // nothing says whether the reader typed those, so it is said before the tick
           if (_replaces)
             Padding(
@@ -557,7 +558,7 @@ class _OptionBody extends StatelessWidget {
         if (o.sources.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
-            o.sources.map(_sourceWords).join(' · '),
+            o.sources.map(sourceWords).join(' · '),
             style: theme.textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),

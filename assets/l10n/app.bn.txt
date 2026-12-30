@@ -3045,6 +3045,7 @@ app.nav.listen = শুনুন
 app.choices.works = কাজ
 app.choices.either = {a} বা {b}
 app.choices.leave = অপেক্ষায় রাখুন
+app.choices.link_kind = {sources}-এর লিংক দিন
 app.choices.queued = এই ফোনে সেভ হলো। পরের সিঙ্কে সার্ভারে যাবে।
 app.choices.need.one = {n}টা আপনাকে বেছে দিতে হবে
 app.choices.need.other = {n}টা আপনাকে বেছে দিতে হবে

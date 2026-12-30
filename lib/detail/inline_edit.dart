@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../text/rich_description.dart';
 
 import 'package:tippani/theme/icon_sizes.dart';
@@ -100,6 +102,22 @@ class EditKeys extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback onDiscard;
 
+  /// How wide the count's badge is drawn at the reader's text size: its figures and Material's padding, and never
+  /// narrower than it is tall.
+  double _badgeWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '${count ?? ''}',
+        style: Theme.of(context).textTheme.labelSmall,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final wide = [16.0, painter.height, painter.width + 8].reduce(math.max);
+    painter.dispose();
+    return wide;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -115,6 +133,12 @@ class EditKeys extends StatelessWidget {
           Badge(
             isLabelVisible: armed && count != null,
             label: Text('${count ?? ''}'),
+            // the badge grows with the text from where it starts, toward the cross: it is drawn back to end where
+            // the tick does
+            offset: Offset(
+              Theme.of(context).badgeTheme.largeSize ?? 16,
+              -4,
+            ).translate(-_badgeWidth(context), 0),
             backgroundColor: scheme.inverseSurface,
             textColor: scheme.onInverseSurface,
             child: IconButton.outlined(

@@ -4,17 +4,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/admin/admin_service.dart';
 import 'package:tippani/api/offline_writes.dart';
 import 'package:tippani/app_controller.dart';
+import 'package:tippani/metadata/metadata_service.dart';
 import 'package:tippani/people/choices.dart';
 import 'package:tippani/people/people_console.dart';
 import 'package:tippani/people/people_service.dart';
+import 'package:tippani/screens/admin_jobs_screen.dart';
 import 'package:tippani/screens/checks_screen.dart';
+import 'package:tippani/screens/metadata_tools_screen.dart';
 import 'package:tippani/screens/people_console_screen.dart';
 import 'package:tippani/screens/person_screen.dart';
 import 'package:tippani/settings/settings_store.dart';
 import 'package:tippani/widgets/message_bar.dart';
 
+import '../support/fake_admin.dart';
+import '../support/fake_metadata.dart';
 import '../support/fake_server.dart';
 
 const _name = 'Bhagat Singh';
@@ -76,6 +82,9 @@ class _Rig {
   final FakeServer server;
   final AppController controller;
   final SettingsStore settings;
+
+  /// How often the way to the questions was taken.
+  int opened = 0;
 
   late final choices = ServerChoices(
     controller,
@@ -328,6 +337,195 @@ void main() {
     await _press(tester, find.text('Choose in Checks'));
     expect(opened, 1);
   });
+
+  Future<void> pumpWith(WidgetTester tester, _Rig r, Widget screen) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, page) => PeopleChoicesScope(
+          choices: r.choices,
+          openList: (_) => r.opened++,
+          child: AppMessenger(child: page!),
+        ),
+        home: screen,
+      ),
+    );
+    await _settle(tester);
+  }
+
+  testWidgets('a past job that left names to choose says so, with the way to '
+      'them', (tester) async {
+    final r = await _rig(tester);
+    final admin = FakeAdmin()
+      ..past = [
+        const JobInfo(
+          id: 4,
+          kind: 'people',
+          state: 'succeeded',
+          counts: {'choose': 2},
+        ),
+      ];
+    await pumpWith(
+      tester,
+      r,
+      AdminJobsScreen(service: admin, pollEvery: const Duration(hours: 1)),
+    );
+    await _press(tester, find.text('Past'));
+    expect(find.text('2 need you to choose'), findsOneWidget);
+    await _press(tester, find.text('Choose in Checks'));
+    expect(r.opened, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a re-check that met a shared name says it needs choosing, not '
+      'that a source failed', (tester) async {
+    final r = await _rig(tester);
+    final metadata = FakeMetadata()
+      ..checkResult = const [
+        ReverifyItem(type: 'book', id: 1, title: 'Walden', status: 'choose'),
+      ];
+    await pumpWith(tester, r, MetadataToolsScreen(service: metadata));
+    await _press(tester, find.text('Walden'));
+    expect(find.textContaining('1 needs you to choose'), findsOneWidget);
+    await _press(tester, find.text('Choose in Checks'));
+    expect(r.opened, 1);
+  });
+
+  testWidgets('typing a link and erasing it leaves nothing chosen', (
+    tester,
+  ) async {
+    final r = await _rig(tester);
+    r.server.choices[40] = _question(40);
+    await _openChecks(tester, r);
+    await _press(tester, find.text(_name));
+    await _press(tester, find.text('born 1948'));
+    await tester.enterText(find.byType(TextField), 'https://example.com/x');
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), '');
+    await _settle(tester);
+    expect(
+      find.descendant(
+        of: find.ancestor(of: _tick, matching: find.byType(Badge)),
+        matching: find.text('1'),
+      ),
+      findsNothing,
+    );
+    await _press(tester, _tick);
+    expect(r.server.choiceAnswers, isEmpty);
+  });
+
+  testWidgets('an answer given with the server away is moot, not a problem, '
+      'where the question has gone by the time it is sent', (tester) async {
+    final r = await _rig(tester);
+    r.server.choices[40] = _question(40);
+    await _openChecks(tester, r);
+    await _press(tester, find.text(_name));
+    r.server.unreachable = true;
+    await _press(tester, find.text('born 1948'));
+    await _press(tester, _tick);
+    r.server.choices.remove(40);
+    r.server.askable.clear();
+    r.server.unreachable = false;
+    await tester.runAsync(r.choices.writes!.flush);
+    await _settle(tester);
+    expect(r.choices.writes!.pending.value, 0);
+    expect(r.choices.writes!.problems.value, isEmpty);
+  });
+
+  testWidgets('a question answered here and not yet sent is not asked again '
+      'on the person page', (tester) async {
+    final r = await _rig(tester);
+    r.server.choices[40] = _question(40);
+    await _openPerson(tester, r);
+    const waiting =
+        'More than one person has this name. Nothing is filled in until you '
+        'choose.';
+    expect(find.text(waiting), findsOneWidget);
+    await _press(tester, find.text('Look up portrait and details'));
+    r.server.unreachable = true;
+    await _press(tester, find.text('Indian actor'));
+    await _press(tester, _tick);
+    expect(find.text(waiting), findsNothing);
+
+    // sent: the page reads the record again and shows who was chosen
+    r.server.unreachable = false;
+    expect(find.textContaining('1948'), findsNothing);
+    await tester.runAsync(r.choices.writes!.flush);
+    await _settle(tester);
+    expect(r.server.choiceAnswers.single.$2, {'option': 2});
+    expect(find.textContaining('1948'), findsWidgets);
+    expect(find.text(waiting), findsNothing);
+  });
+
+  testWidgets('more than three of the reader\'s works are all reachable', (
+    tester,
+  ) async {
+    final r = await _rig(tester);
+    r.server.choices[40] = {
+      ..._question(40),
+      'works': [
+        for (var i = 1; i <= 5; i++)
+          {
+            'kind': 'book',
+            'id': i,
+            'title': 'Book $i',
+            'media_type': 'book',
+            'role': 'author',
+            'cover': '',
+            'quotes': i,
+            'quote': 'Line $i',
+          },
+      ],
+    };
+    await _openChecks(tester, r);
+    await _press(tester, find.text(_name));
+    expect(find.text('Book 3'), findsOneWidget);
+    expect(find.text('Book 4'), findsNothing);
+    await _press(tester, find.text('Show all 5'));
+    expect(find.text('Book 4'), findsOneWidget);
+    expect(find.text('Book 5'), findsOneWidget);
+    expect(find.text('Show all 5'), findsNothing);
+  });
+
+  testWidgets('at twice the text size the tick\'s count stops short of the '
+      'cross', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final r = await _rig(tester);
+    r.server.choices[40] = _question(40);
+    await _openChecks(tester, r);
+    await _press(tester, find.text(_name));
+    await _press(tester, find.text('born 1948'));
+    final count = find.descendant(
+      of: find.ancestor(of: _tick, matching: find.byType(Badge)),
+      matching: find.text('1'),
+    );
+    final badge = find
+        .ancestor(of: count, matching: find.byType(Container))
+        .first;
+    expect(
+      tester.getRect(badge).right,
+      lessThanOrEqualTo(tester.getRect(_cross).left),
+    );
+  });
+
+  testWidgets(
+    'a studio\'s link the server will not take is refused naming only '
+    'what a studio takes',
+    (tester) async {
+      final r = await _rig(tester);
+      r.server.choices[40] = {
+        ..._question(40),
+        'kind': 'studio',
+        'link_kinds': ['wikipedia', 'wikidata'],
+      };
+      await _openChecks(tester, r);
+      await _press(tester, find.text(_name));
+      await tester.enterText(find.byType(TextField), 'https://example.com/x');
+      await _settle(tester);
+      await _press(tester, _tick);
+      expect(find.text('paste a Wikipedia or Wikidata link'), findsOneWidget);
+    },
+  );
 
   group('the person page', () {
     testWidgets('a look-up of a shared name opens the chooser at once', (

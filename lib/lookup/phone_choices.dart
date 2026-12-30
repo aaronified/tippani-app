@@ -57,9 +57,21 @@ Future<List<ChoiceWork>> creditedWorks(
         ? 'publisher'
         : '';
     if (role.isEmpty) continue;
-    final first = role == 'actor'
-        ? const <Quote>[]
-        : await library.quotes(workId: w.id, limit: 1);
+    // an actor's lines are the ones said by a part the cast gives them: a quote here names who is speaking
+    List<Quote>? theirs;
+    if (role == 'actor') {
+      final parts = [
+        for (final c in w.details.cast)
+          if (creditNames(c.actor, name) && c.character.isNotEmpty) c.character,
+      ];
+      theirs = [
+        for (final q in await library.quotes(workId: w.id))
+          if (creditNames(q.speaker, name) ||
+              parts.any((p) => creditNames(q.speaker, p)))
+            q,
+      ];
+    }
+    final first = theirs ?? await library.quotes(workId: w.id, limit: 1);
     out.add(
       ChoiceWork(
         kind: w.kind == WorkKind.book ? 'book' : 'movie',
@@ -73,7 +85,7 @@ Future<List<ChoiceWork>> creditedWorks(
         },
         role: role,
         cover: w.cover,
-        quotes: role == 'actor' ? 0 : await library.countQuotes(workId: w.id),
+        quotes: theirs?.length ?? await library.countQuotes(workId: w.id),
         quote: first.firstOrNull?.text ?? '',
       ),
     );
@@ -380,6 +392,10 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
         : null;
   }
 
+  // this phone's own answers are taken at once
+  @override
+  bool queued(ChoiceKey key) => false;
+
   // ---- the rule ----
 
   /// What a by-name lookup of [name] as [kind] may fill, by the server's rule. [record] is the server's record of the
@@ -632,7 +648,13 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
       case PastedLink(:final link):
         await phone.ready();
         final ref = parsePersonLink(link);
-        if (ref == null) throw LookupProblem(notALinkWords);
+        // a studio or publisher has no page on Open Library or TMDB to be read
+        final kinds = _linkKinds(q.kind);
+        if (ref == null ||
+            (familyOf(q.kind) == PersonFamily.company &&
+                !kinds.contains(ref.source))) {
+          throw LookupProblem(linkKindWords(kinds));
+        }
         final Candidate? found;
         try {
           found = await personByLink(phone, q.kind, ref);
@@ -673,8 +695,11 @@ class PhoneChoices extends ChangeNotifier implements PeopleChoices {
         if (c.tmdb.isNotEmpty) 'tmdb': c.tmdb,
         if (c.igdb.isNotEmpty) 'igdb': c.igdb,
       };
+    await kept.ready;
+    final first = kept.find(q.name) == null;
     await kept.put(
       KeptPerson(
+        first: first,
         name: q.name,
         kind: q.kind,
         serverId: q.serverId,
@@ -901,6 +926,9 @@ class AppChoices extends ChangeNotifier implements PeopleChoices {
   @override
   Future<ChoiceKey?> waitingOnPhone(String name) async =>
       phone?.waitingOnPhone(name);
+
+  @override
+  bool queued(ChoiceKey key) => server.queued(key);
 
   @override
   Future<Choice?> choice(ChoiceKey key) async =>

@@ -22,12 +22,16 @@ with whoever wrote most.
      "died 1941" is the poet who died then.
    - One person left is filled in. Otherwise the reader's works settle it when exactly one identified person holds one, or, where nobody is
      identified, exactly one record does.
+   - **A speaker whom Open Library and Wikidata do not know** is looked for on TMDB, where there is a key, among the people of exactly that
+     name: one is taken, several are asked about. TMDB's first search result is never taken.
 2. **While a question waits, or was answered "None of these", nothing is filled from a lookup by name**, and the sources are not asked again.
    A source that answers "too busy" (429 or 503) is asked again, twice at most, after the wait it names (a second where it names none, five at
    most), so one busy second does not fail the whole lookup.
 3. **The questions are the People tab of Import and checks**, with a count. The chooser shows the reader's own work that names the person, and
    for each person the names, years, a line about them, a picture in a circle, a signature, at most five works and the sources. The answers
-   are one of them, "None of these", a pasted link, or the cross, which leaves it waiting.
+   are one of them, "None of these", a pasted link, or the cross, which leaves it waiting. Three of the reader's works show, with a button for
+   the rest, each with its count and one quote; an actor's are the lines said by the parts the cast gives them. A studio's or publisher's refused link names only
+   Wikipedia and Wikidata. An answer waiting on the phone to be sent is not asked for again.
 4. **"Not this person?" on a person's page** asks for everybody of the name again, for a record that already says who it is too. About somebody
    already identified it is only looking: the question is in no list, stops no lookup and is gone when the reader closes it with the cross. A
    question that was already waiting goes on waiting, and a "None of these" already given stands. Where choosing would write over a biography or
@@ -39,6 +43,10 @@ with whoever wrote most.
    keeps its own questions and "None of these" answers in one file, and lists them beside the server's. An answer given on the phone is given to
    the server when it can be, as a link to the person picked; an answer given to the server is remembered by the phone. A name the server has
    identified is dropped from the phone's list.
+   - **A chosen person takes the place of everything fetched** about whoever was there, down to what they have nothing of, until the server has
+     the answer, so a page never mixes two people. What the reader uploaded, a link recorded as theirs or not recorded at all, and whatever they
+     change on the record after choosing, stay. Nothing records who wrote a biography or years, so those are replaced; the one exception is a
+     record that names no identity and about which the phone had looked nothing up, where only the gaps are filled.
 7. **A server without the `person-choices` feature is left as it was**: no tab unless the phone has questions of its own, no "Not this
    person?", and none of the new routes is called.
 
@@ -48,4 +56,5 @@ phone's picked option to the server as its number: the two searches need not off
 
 **Not done.** A company picked on the phone that only IGDB knows has no link the server can read, so what was found fills the record's empty
 fields like any other lookup. The phone does not keep the ids a cast gives its actors, so it settles an actor by their works. Its
-works keep no translator or editor, so a question about one shows no work of the reader's and is never settled by one.
+works keep no translator or editor, so a question about one shows no work of the reader's and is never settled by one. A quote on the phone
+names who is speaking and not the actor, so an actor's count is of the quotes their cast parts say.
