@@ -1183,6 +1183,7 @@ app.quote_form.language_of_the_words = Language of the words
 app.quote_form.new_work = New work
 app.quote_form.choose_the_work = Choose the work this line is from.
 app.quote_form.no_work_a_standalone_quote = No work (a standalone quote)
+app.quote_form.saved_but_not_moved = Saved, but not moved: this server cannot attach a quote to a work.
 app.quote_form.separated_by_commas = Separated by commas.
 app.quote_form.speak = Speak a quote
 app.quote_form.the_words = The words

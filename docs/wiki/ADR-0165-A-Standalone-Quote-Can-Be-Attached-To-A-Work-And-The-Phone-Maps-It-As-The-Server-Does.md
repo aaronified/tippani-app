@@ -15,8 +15,9 @@ the recipient and the rest stayed behind, unseen.
    of every work (cover, title, maker, year and kind) with a search box, one line saying that anything that does not fit is added to the note,
    and the tick and cross. A message then names the work and opens it.
    - **Choosing a work in the edit form's "From" list is the same move**, made on Save by the same function. The form goes on showing the
-     standalone quote's own fields, with the same line about the note. Where the quote cannot be moved, "From" offers no work. Changing the
-     work of a quote that is already on one is an edit, as before.
+     standalone quote's own fields, with the same line about the note. Where the quote cannot be moved, "From" offers no work and there is no
+     "New work"; should the server turn out unable to after a work was chosen, Save keeps what was typed and says the quote was not moved.
+     Changing the work of a quote that is already on one is an edit, as before.
 2. **The mapping is the server's** (`planAttach`), written again in `lib/library/attach.dart` over what the phone holds. The words, note,
    colour, favourite, tags, translation, language and date noted are carried. A locator becomes a book's location, or a film's or show's
    timestamp when it reads as a time. A speaker who is a character in the work's cast, or a performer who plays exactly one part, becomes the
@@ -35,16 +36,24 @@ the recipient and the rest stayed behind, unseen.
 5. **While the move waits, the sync leaves both ends alone**: the moved quote is not sent as a new one, and the server's standalone row is not
    brought back down. A queued change can now be of its own kind (`QueuedChange`): this one waits for a new work to reach the server without
    holding up the changes behind it, and sends an edit not yet sent before the move.
-6. **What the reader does meanwhile is carried, not overwritten.**
+6. **While the move waits, the work can still be put right.**
+   - Another work chosen for the quote aims the move at it: the server is asked to attach the standalone quote there, under a key made from
+     the first one, so what only the server holds (a medium, the review history, the sticker, the anthology places) goes to the right work.
+   - The work cleared puts the standalone quote back at once, as it was and with what was changed since, and nothing is moved.
+   - Where the server had made the first move before the reader chose again (the answer was lost), no route moves a line on: the server's line
+     is deleted, into its bin, and the phone's quote goes up as a new one, on the work now chosen or on none, with what only the server had
+     added to the note. Its review history stays with the binned line.
+7. **What the reader does meanwhile is carried, not overwritten.**
    - When the server's row arrives, only the fields changed on the phone since the move are written over it. A changed note keeps the words the
      server added that the phone did not.
    - Where the two ends had both changed the quote before the move, or had never agreed on it, the phone's words stay and the sync offers the
-     two as a conflict.
+     two as a conflict; choosing the phone's side writes its note over the server's. This is found when the server is first asked, and kept
+     with the waiting move: a lost answer asks nothing of an edit the server had not itself changed against.
    - A move whose answer was lost brings the new row down as a second quote: the phone's quote takes it, with what was changed since, or both go
      where it was deleted. This holds after the server has forgotten the key.
    - Undo after a delete brings the quote back under the id it had, so the waiting move still finds it. Once the server has been told of the
      deletion, the original is in its bin and the quote comes back as a new one, as any quote does.
-7. **A move the server refuses** (a duplicate, the work gone) puts the quote back on its own, keeping what was changed since (a page typed on
+8. **A move the server refuses** (a duplicate, the work gone) puts the quote back on its own, keeping what was changed since (a page typed on
    the work becomes the locator, a chapter the occasion, or words in the note where there is an occasion), Home lists the refusal, and the next
    sync reads the whole library again, for what it passed over while the move waited. The quote gone from the server, the moved one is sent as
    new.

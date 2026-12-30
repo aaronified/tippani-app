@@ -20,6 +20,7 @@ const haunted = 'The Demon-Haunted World';
 
 late MemoryLibrary lib;
 late Quote loose;
+late AppController app;
 
 Future<void> open(WidgetTester tester, {FakeServer? server}) async {
   tester.view.physicalSize = const Size(440, 1600);
@@ -36,6 +37,7 @@ Future<void> open(WidgetTester tester, {FakeServer? server}) async {
       ? AppController(settings)
       : AppController(settings, clientFactory: server.factory);
   await controller.load();
+  app = controller;
   if (server != null) {
     await controller.pair('ABCD2345', 'My Android phone');
     await controller.refresh();
@@ -276,6 +278,58 @@ void main() {
       expect(find.text('No work (a standalone quote)'), findsWidgets);
       expect(find.textContaining(haunted), findsNothing);
       expect(find.text('Attach to a work'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a server that cannot move a quote offers no new work either, and Save keeps what was typed',
+    (tester) async {
+      await open(tester, server: FakeServer());
+      await press(tester, find.byTooltip('More for this quote'));
+      await press(tester, find.text('Edit'));
+      expect(find.text('New work'), findsNothing);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'mine'),
+        'typed here',
+      );
+      await tester.pumpAndSettle();
+      await press(tester, find.widgetWithText(TextButton, 'Save'));
+
+      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect((await lib.quote(loose.id))!.note, 'typed here');
+      expect((await lib.quote(loose.id))!.workId, isNull);
+    },
+  );
+
+  testWidgets(
+    'the server losing the move after a work was chosen: Save keeps the words and says they were not moved',
+    (tester) async {
+      final server = FakeServer()..features.add('quote-attach');
+      await open(tester, server: server);
+      await editAndChooseFrom(tester);
+      await press(tester, find.textContaining(haunted).last);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'mine'),
+        'typed here',
+      );
+      await tester.pumpAndSettle();
+      // the server is put back to an older one while the form is open
+      server.features.remove('quote-attach');
+      await app.refresh();
+
+      await press(tester, find.widgetWithText(TextButton, 'Save'));
+
+      expect(
+        find.text(
+          'Saved, but not moved: this server cannot attach a quote to a work.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect((await lib.quote(loose.id))!.note, 'typed here');
+      expect((await lib.quote(loose.id))!.workId, isNull);
+      expect(server.attachKeys, isEmpty);
     },
   );
 }

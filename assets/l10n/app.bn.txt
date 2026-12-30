@@ -1183,6 +1183,7 @@ app.quote_form.language_of_the_words = লেখার ভাষা
 app.quote_form.new_work = নতুন উৎস
 app.quote_form.choose_the_work = এই লাইনটা কোন উৎস থেকে, সেটা বেছে নিন।
 app.quote_form.no_work_a_standalone_quote = কোনও উৎস নয় (আলাদা উক্তি)
+app.quote_form.saved_but_not_moved = সেভ হয়েছে, কিন্তু সরানো যায়নি: এই সার্ভার কোনও উদ্ধৃতিকে উৎসে যুক্ত করতে পারে না।
 app.quote_form.separated_by_commas = কমা দিয়ে আলাদা করুন।
 app.quote_form.speak = উদ্ধৃতি বলুন
 app.quote_form.the_words = শব্দগুলো

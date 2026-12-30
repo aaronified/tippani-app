@@ -772,4 +772,392 @@ void main() {
       );
     },
   );
+
+  // ---- the work changed, or cleared, while the move waits --------------------------------------------
+
+  const cosmos = 'Cosmos';
+  const noted = '2020-01-02T03:04:05Z';
+
+  /// The rig with a second book, and a quote holding a medium, which the phone never holds.
+  Future<Rig> twoBooks({Map<String, Object?> extra = const {}}) async {
+    final r = await rig(extra: {'medium': 'Radio', ...extra});
+    r.server.seed('/books', {'title': cosmos, 'author': 'Carl Sagan'});
+    await r.sync();
+    return r;
+  }
+
+  /// The edit form's "From" and Save, on a quote that is on a work.
+  Future<void> putOn(Rig r, String? title) async {
+    final q = await r.quote(words);
+    final work = title == null ? null : await r.work(title);
+    await r.lib.updateQuote(
+      q.id,
+      QuoteDraft(
+        text: q.text,
+        workId: work?.id,
+        chapter: q.chapter,
+        location: q.location,
+        speaker: q.speaker,
+        note: q.note,
+        color: q.color,
+        favorite: q.favorite,
+        notedAt: q.notedAt,
+        source: q.source,
+        tags: q.tags,
+      ),
+    );
+  }
+
+  Object? bookId(Rig r, String title) =>
+      r.server.created['/books']!.firstWhere((b) => b['title'] == title)['id'];
+
+  /// The standalone quote is as it was, on both ends, with nothing on a book.
+  Future<void> looseAsItWas(Rig r, {required String note}) async {
+    expect(await r.shelf(), [(words, '')]);
+    expect(r.onServer('/quotes'), [words]);
+    expect(r.onServer('/annotations'), isEmpty);
+    final back = await r.quote(words);
+    expect(back.note, note);
+    expect(back.chapter, 'Preface');
+    expect(r.writes.pending.value, 0);
+    expect(r.writes.problems.value, isEmpty);
+  }
+
+  /// Waits for what an edit sets going by itself.
+  Future<void> until(Future<bool> Function() done) async {
+    for (var i = 0; i < 200 && !await done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(await done(), isTrue);
+  }
+
+  test('another book chosen while the move waits: it goes there, with what only the server held', () async {
+    final r = await twoBooks();
+    await moveOffline(r);
+    await putOn(r, cosmos);
+
+    await syncBack(r, 3);
+
+    expect(await r.shelf(), [(words, cosmos)]);
+    expect(r.onServer('/quotes'), isEmpty);
+    expect(moved(r)['book_id'], bookId(r, cosmos));
+    expect(moved(r)['note'], 'mine Preface Radio');
+    expect((await r.quote(words)).note, 'mine Preface Radio');
+    // moved by the server, not deleted and sent again
+    expect(r.server.attachKeys, hasLength(1));
+    expect(await r.lib.pendingDeletions(), isEmpty);
+    expect(r.writes.problems.value, isEmpty);
+  });
+
+  test(
+    'a book chosen again after the server was asked is asked with its own key',
+    () async {
+      final r = await twoBooks();
+      var busy = true;
+      r.server.extra = (request, path) async {
+        if (!busy || !path.endsWith('/attach')) return null;
+        r.server.attachKeys.add(request.headers['Idempotency-Key'] ?? '');
+        return r.server.json({'error': 'busy'}, 503);
+      };
+      await r.attach.attach(await r.quote(words), await r.work(haunted));
+      await putOn(r, cosmos);
+      busy = false;
+
+      await r.sync();
+      await r.sync();
+
+      expect(r.server.attachKeys.toSet(), hasLength(2));
+      expect(moved(r)['book_id'], bookId(r, cosmos));
+      expect(await r.shelf(), [(words, cosmos)]);
+    },
+  );
+
+  test('a book that already has the words, chosen while the move waits, puts the quote back', () async {
+    final r = await twoBooks();
+    await moveOffline(r);
+    await putOn(r, cosmos);
+    r.server.seed('/annotations', {
+      'book_id': bookId(r, cosmos),
+      'quote': words,
+    });
+
+    await syncBack(r, 3);
+
+    expect((await r.lib.quotes(standalone: true)).single.note, 'mine');
+    expect(r.onServer('/quotes'), [words]);
+    expect(r.writes.problems.value.single.path, endsWith('/attach'));
+  });
+
+  test('the work cleared while the move waits: the quote is back at once, and nothing is moved', () async {
+    final r = await twoBooks();
+    await moveOffline(r);
+
+    await putOn(r, null);
+    await until(() async => (await r.quote(words)).chapter == 'Preface');
+    expect((await r.quote(words)).note, 'mine');
+
+    await syncBack(r, 3);
+
+    await looseAsItWas(r, note: 'mine');
+    expect(r.server.created['/quotes']!.single['medium'], 'Radio');
+    expect(r.server.attachKeys, isEmpty);
+    expect(await r.lib.pendingDeletions(), isEmpty);
+  });
+
+  test(
+    'cleared, then changed: the change is sent for the standalone quote',
+    () async {
+      final r = await twoBooks();
+      await moveOffline(r);
+      await putOn(r, null);
+      await until(() async => (await r.quote(words)).chapter == 'Preface');
+      await r.lib.setFavorite((await r.quote(words)).id, true);
+
+      await syncBack(r, 3);
+
+      expect(r.server.created['/quotes']!.single['favorite'], isTrue);
+      expect(r.server.created['/quotes']!.single['medium'], 'Radio');
+      expect(r.server.attachKeys, isEmpty);
+    },
+  );
+
+  test(
+    'cleared, then attached again while still out of reach: moved once',
+    () async {
+      final r = await twoBooks();
+      await moveOffline(r);
+      await putOn(r, null);
+      await until(() async => (await r.quote(words)).chapter == 'Preface');
+
+      await r.attach.attach(await r.quote(words), await r.work(cosmos));
+      await syncBack(r, 3);
+
+      expect(await r.shelf(), [(words, cosmos)]);
+      expect(r.onServer('/quotes'), isEmpty);
+      expect(moved(r)['book_id'], bookId(r, cosmos));
+      expect(moved(r)['note'], 'mine Preface Radio');
+      expect(r.server.attachKeys, hasLength(1));
+      expect(r.writes.pending.value, 0);
+    },
+  );
+
+  for (final late in [false, true]) {
+    final when = late ? ' and its key is forgotten' : '';
+
+    /// The server moves the quote onto the first book and the phone never hears.
+    Future<Rig> lost() async {
+      final r = await twoBooks(extra: {'noted_at': noted});
+      r.server.loseAttachAnswers = 1;
+      await r.attach.attach(await r.quote(words), await r.work(haunted));
+      if (late) r.server.forgetAttachKeys();
+      return r;
+    }
+
+    test(
+      'the answer is lost$when, then another book chosen: one quote, on that book',
+      () async {
+        final r = await lost();
+        await putOn(r, cosmos);
+
+        await syncBack(r, 4);
+
+        expect(await r.shelf(), [(words, cosmos)]);
+        expect(r.onServer('/quotes'), isEmpty);
+        expect(r.onServer('/annotations'), [words]);
+        expect(moved(r)['book_id'], bookId(r, cosmos));
+        // what only the server had added goes with it
+        expect(moved(r)['note'], 'mine Preface Radio');
+        expect(r.writes.pending.value, 0);
+      },
+    );
+
+    test(
+      'the answer is lost$when, then the work cleared: one standalone quote',
+      () async {
+        final r = await lost();
+        await putOn(r, null);
+        await until(() async => (await r.quote(words)).chapter == 'Preface');
+
+        await syncBack(r, 4);
+
+        expect(await r.shelf(), [(words, '')]);
+        expect(r.onServer('/quotes'), [words]);
+        expect(r.onServer('/annotations'), isEmpty);
+        expect(r.server.created['/quotes']!.single['note'], 'mine Radio');
+        expect(r.writes.pending.value, 0);
+      },
+    );
+  }
+
+  test('a line the book already had is left alone when the cancelled quote left the server', () async {
+    final r = await twoBooks(extra: {'noted_at': noted});
+    await moveOffline(r);
+    await putOn(r, null);
+    await until(() async => (await r.quote(words)).chapter == 'Preface');
+    r.server.remove(
+      '/quotes',
+      r.server.created['/quotes']!.single['id']! as int,
+    );
+    r.server.seed('/annotations', {
+      'book_id': bookId(r, haunted),
+      'quote': words,
+      'noted_at': '2024-05-06T07:08:09Z',
+    });
+
+    await syncBack(r, 4);
+
+    expect(r.onServer('/annotations'), [words]);
+    expect(await r.shelf(), [(words, haunted)]);
+  });
+
+  // ---- what only survived because nothing looked at it ------------------------------------------------
+
+  test('the standalone quote already gone when asked at once: the moved one goes up as a new one', () async {
+    final r = await rig();
+    r.server.remove(
+      '/quotes',
+      r.server.created['/quotes']!.single['id']! as int,
+    );
+
+    final said = await r.attach.attach(
+      await r.quote(words),
+      await r.work(haunted),
+    );
+
+    expect(said, isA<Attached>());
+    await r.sync();
+    await r.sync();
+    await onePlaceBothEnds(r);
+    expect(r.writes.pending.value, 0);
+  });
+
+  test('words, page, tags and chapter changed while the move waits reach both ends', () async {
+    final r = await rig();
+    await moveOffline(r);
+    final q = await r.quote(words);
+    const better = 'We live in a society utterly dependent on science.';
+    await r.lib.updateQuote(
+      q.id,
+      q.toDraft(
+        text: better,
+        location: 'p. 9',
+        tags: ['science', 'society'],
+        chapter: 'Ten',
+      ),
+    );
+
+    await syncBack(r, 3);
+
+    final here = await r.quote(better);
+    expect(here.location, 'p. 9');
+    expect(here.tags, unorderedEquals(['science', 'society']));
+    expect(here.chapter, 'Ten');
+    expect(moved(r)['quote'], better);
+    expect(moved(r)['location'], 'p. 9');
+    expect(moved(r)['tags'], unorderedEquals(['science', 'society']));
+    expect(moved(r)['chapter'], 'Ten');
+    expect(r.onServer('/quotes'), isEmpty);
+  });
+
+  test('words, page, tags and chapter the web changed are taken where the phone changed none', () async {
+    final r = await rig();
+    r.server.loseAttachAnswers = 1;
+    await r.attach.attach(await r.quote(words), await r.work(haunted));
+    const better = 'We live in a society utterly dependent on science.';
+    r.server.edit('/annotations', moved(r)['id']! as int, {
+      'quote': better,
+      'location': 'p. 9',
+      'tags': ['web'],
+      'chapter': 'Ten',
+    });
+    await r.lib.setFavorite((await r.quote(words)).id, true);
+
+    await syncBack(r, 3);
+
+    final here = await r.quote(better);
+    expect(here.location, 'p. 9');
+    expect(here.tags, ['web']);
+    expect(here.chapter, 'Ten');
+    expect(here.favorite, isTrue);
+    expect(moved(r)['quote'], better);
+    expect(moved(r)['favorite'], isTrue);
+  });
+
+  // ---- an edit not yet sent, and the answer lost -----------------------------------------------------
+
+  for (final late in [false, true]) {
+    test(
+      'an unsent edit, the answer lost${late ? ' and its key forgotten' : ''}: nothing is asked, and the server\'s words stay',
+      () async {
+        final r = await rig(extra: {'medium': 'Radio'});
+        r.server.unreachable = true;
+        await write(r, note: 'a better note');
+        r.server
+          ..unreachable = false
+          ..loseAttachAnswers = 1;
+        await r.attach.attach(await r.quote(words), await r.work(haunted));
+        if (late) r.server.forgetAttachKeys();
+
+        await syncBack(r, 3);
+
+        expect(r.auto.conflicts, isEmpty);
+        expect(moved(r)['note'], 'a better note Preface Radio');
+        expect((await r.quote(words)).note, 'a better note Preface Radio');
+        await onePlaceBothEnds(r);
+      },
+    );
+  }
+
+  test('a chapter typed after the answer was lost is kept when the row has already come down', () async {
+    final r = await rig();
+    r.server.loseAttachAnswers = 1;
+    await r.attach.attach(await r.quote(words), await r.work(haunted));
+    final q = await r.quote(words);
+    await r.lib.updateQuote(q.id, q.toDraft(chapter: 'Ten'));
+
+    await syncBack(r, 3);
+
+    expect((await r.quote(words)).chapter, 'Ten');
+    expect(moved(r)['chapter'], 'Ten');
+    await onePlaceBothEnds(r);
+  });
+
+  test('a note changed on both sides, the answer lost and its key forgotten, is still asked about', () async {
+    final r = await rig();
+    r.server.unreachable = true;
+    await write(r, note: 'phone');
+    r.server.edit(
+      '/quotes',
+      r.server.created['/quotes']!.single['id']! as int,
+      {'note': 'web'},
+    );
+    r.server
+      ..unreachable = false
+      ..loseAttachAnswers = 1;
+    await r.attach.attach(await r.quote(words), await r.work(haunted));
+    r.server.forgetAttachKeys();
+
+    await syncBack(r, 3);
+
+    expect((await r.quote(words)).note, 'phone Preface');
+    expect(moved(r)['note'], 'web Preface');
+    expect(r.auto.conflicts, hasLength(1));
+  });
+
+  test('cancelled, and the server since put back to an older one: the standalone quote still syncs', () async {
+    final r = await twoBooks();
+    await moveOffline(r);
+    await putOn(r, null);
+    await until(() async => (await r.quote(words)).chapter == 'Preface');
+    await r.lib.setFavorite((await r.quote(words)).id, true);
+    r.server
+      ..unreachable = false
+      ..features.remove('quote-attach');
+    await r.controller.refresh();
+
+    await syncBack(r, 3);
+
+    expect(r.server.created['/quotes']!.single['favorite'], isTrue);
+    expect(r.writes.pending.value, 0);
+  });
 }

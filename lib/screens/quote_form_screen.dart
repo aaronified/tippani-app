@@ -42,6 +42,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/outcome.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -516,12 +517,16 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   Future<void> _move() async {
     final mover = _mover(context);
     final work = _works.where((w) => w.id == _workId).firstOrNull;
-    if (mover == null || work == null) {
-      setState(() => _saving = false);
-      return;
-    }
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
+    // the server turned out, after the work was chosen, to be unable to move it: what was typed is kept (the draft
+    // of a move is a standalone quote's), and it is said that the work was not
+    if (mover == null || work == null) {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      sayOutcome(messenger, tx('app.quote_form.saved_but_not_moved'));
+      if (mounted) Navigator.of(context).pop(true);
+      return;
+    }
     try {
       await widget.store.updateQuote(widget.quote!.id, _draft());
       final outcome = await mover.attach(widget.quote!, work);
@@ -729,6 +734,8 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
     final movable = !_standalone || _mover(context) != null;
+    // where the quote cannot be moved no work is offered, and none is made to be chosen
+    final choosable = movable ? _offered : const <Work>[];
     final attach =
         editing && widget.quote!.workId == null && widget.picker != null
         ? QuoteAttachScope.of(context)
@@ -793,7 +800,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             const SizedBox(height: 12),
             AppDropdown<int?>(
-              value: _offered.any((w) => w.id == _workId) ? _workId : null,
+              value: choosable.any((w) => w.id == _workId) ? _workId : null,
               label: context.tr('anthologies.fill.from.label'),
               items: [
                 if (!_fromWork)
@@ -803,7 +810,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                       context.tr('app.quote_form.no_work_a_standalone_quote'),
                     ),
                   ),
-                for (final w in movable ? _offered : const <Work>[])
+                for (final w in choosable)
                   DropdownMenuItem<int?>(
                     value: w.id,
                     child: Text(
@@ -827,14 +834,15 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(context.tr('quote.attach.note')),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _newWork,
-                icon: const Icon(Ti.plus),
-                label: Text(context.tr('app.quote_form.new_work')),
+            if (movable)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _newWork,
+                  icon: const Icon(Ti.plus),
+                  label: Text(context.tr('app.quote_form.new_work')),
+                ),
               ),
-            ),
             if (_loose && _boards.isNotEmpty) ...[
               AppDropdown<int?>(
                 value: _boards.any((b) => b.id == _boardId) ? _boardId : null,

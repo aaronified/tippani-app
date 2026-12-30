@@ -277,6 +277,21 @@ class OfflineWrites {
     await local();
   }
 
+  /// Keeps [more] on the waiting change [op]: something found out about it that a later try must know. [op] takes it
+  /// too, so a change being asked right now is still known for the one that waits.
+  Future<void> learned(
+    Map<String, Object?> op,
+    Map<String, Object?> more,
+  ) async {
+    final was = jsonEncode(op);
+    op.addAll(more);
+    final now = _load();
+    final at = now.indexWhere((o) => jsonEncode(o) == was);
+    if (at < 0) return;
+    now[at] = op;
+    await _save(now);
+  }
+
   /// Whether a change to [path] waits to be sent. The sync reads it so a server answer does not undo a change that
   /// is still on its way.
   bool hasPending(String path) => _load().any((op) => op['path'] == path);
@@ -333,7 +348,9 @@ class OfflineWrites {
         }
         // read again: a change made while this one was out is kept
         final now = _load();
-        final at = now.indexWhere((o) => jsonEncode(o) == said);
+        // as it says now: a change may have learned something while it was asked ([learned])
+        final asked = jsonEncode(op);
+        final at = now.indexWhere((o) => jsonEncode(o) == asked);
         if (at >= 0) now.removeAt(at);
         await _save(now);
       }

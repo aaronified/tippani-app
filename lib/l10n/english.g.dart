@@ -2292,6 +2292,7 @@ const Map<String, String> englishTokens = {
   'app.quote_form.occasion': 'Occasion',
   'app.quote_form.page_or_position': 'Page or position',
   'app.quote_form.place': 'Place',
+  'app.quote_form.saved_but_not_moved': 'Saved, but not moved: this server cannot attach a quote to a work.',
   'app.quote_form.separated_by_commas': 'Separated by commas.',
   'app.quote_form.speak': 'Speak a quote',
   'app.quote_form.the_words': 'The words',
