@@ -1185,6 +1185,104 @@ class FakeServer {
     return null;
   }
 
+  // ---- moving a standalone quote onto a work (`POST /quotes/{id}/attach`, Tippani ADR-0996) ---------------
+
+  /// The `Idempotency-Key` of every attach asked, in order.
+  final attachKeys = <String>[];
+
+  /// The answer of each key that moved a quote, so the same request sent twice is answered twice and done once.
+  final _attached = <String, Map<String, Object?>>{};
+
+  /// This many moves are made and their answers never arrive: the connection drops after the server has done it.
+  int loseAttachAnswers = 0;
+
+  /// As a day passing: the real server no longer remembers the keys it was sent.
+  void forgetAttachKeys() => _attached.clear();
+
+  /// The move the real server makes, with only as much of its mapping as tells a test whose note it is reading: the
+  /// occasion and the place go to the note. Null when [path] is not the route, or the server is too old to have it.
+  http.Response? _attachRoute(http.Request r, String path) {
+    final m = RegExp(r'^/quotes/(\d+)/attach$').firstMatch(path);
+    if (m == null || r.method != 'POST' || !features.contains('quote-attach')) {
+      return null;
+    }
+    final key = r.headers['Idempotency-Key'] ?? '';
+    attachKeys.add(key);
+    final before = _attached[key];
+    if (before != null) return _json(before);
+    final id = int.parse(m[1]!);
+    final loose = created['/quotes'] ?? [];
+    final q = loose.where((x) => x['id'] == id).firstOrNull;
+    if (q == null) return _json({'error': 'quote not found'}, 404);
+    final body = jsonDecode(r.body) as Map;
+    final book = body['book_id'] != null;
+    final workId = body[book ? 'book_id' : 'movie_id'];
+    final work = (created[book ? '/books' : '/movies'] ?? [])
+        .where((x) => x['id'] == workId)
+        .firstOrNull;
+    if (work == null) {
+      return _json({'error': '${book ? 'book' : 'movie'} not found'}, 404);
+    }
+    final said = {
+      'kind': book ? 'book' : 'movie',
+      'id': workId,
+      'title': work['title'],
+    };
+    final route = book ? '/annotations' : '/dialogues';
+    final same = (created[route] ?? [])
+        .where(
+          (x) =>
+              x[book ? 'book_id' : 'movie_id'] == workId &&
+              '${x['quote']}'.toLowerCase() == '${q['quote']}'.toLowerCase(),
+        )
+        .firstOrNull;
+    if (same != null) {
+      return _json({
+        'error': '${work['title']} already has this quote',
+        'work': said,
+        'existing': same,
+      }, 409);
+    }
+    final note = [
+      q['note'],
+      q['occasion'],
+      q['place'],
+      q['medium'],
+    ].where((v) => v != null && '$v'.isNotEmpty).join(' ');
+    final row = <String, Object?>{
+      for (final k in const [
+        'quote',
+        'translation',
+        'language',
+        'color',
+        'favorite',
+        'tags',
+        'noted_at',
+        'source',
+      ])
+        k: ?q[k],
+      book ? 'book_id' : 'movie_id': workId,
+      'character': '',
+      'note': note,
+      'id': _nextId++,
+    };
+    loose.remove(q);
+    created.putIfAbsent(route, () => []).add(row);
+    final kind = book ? 'annotation' : 'dialogue';
+    final answer = <String, Object?>{
+      'kind': kind,
+      'id': row['id'],
+      'work': said,
+      kind: row,
+    };
+    if (key.isNotEmpty) _attached[key] = answer;
+    if (loseAttachAnswers > 0) {
+      loseAttachAnswers--;
+      throw const SocketException('the answer was lost');
+    }
+    return _json(answer);
+  }
+
   http.Response _json(Object body, [int status = 200]) => http.Response(
     jsonEncode(body),
     status,
@@ -1275,6 +1373,8 @@ class FakeServer {
     if (!_authed(r)) return _json({'error': 'not logged in'}, 401);
     final asked = _choiceRoutes(r, path);
     if (asked != null) return asked;
+    final attach = _attachRoute(r, path);
+    if (attach != null) return attach;
     if (r.method == 'POST' && path == '/import/auto') {
       final form = utf8.decode(r.bodyBytes, allowMalformed: true);
       String? field(String name) => RegExp(

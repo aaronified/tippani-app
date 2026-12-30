@@ -81,6 +81,7 @@ import '../sync/auto_sync.dart';
 import '../sync/fingerprint.dart';
 import '../sync/pull_sync.dart';
 import '../sync/push_sync.dart';
+import '../sync/quote_attach.dart';
 import '../settings/settings_backup.dart';
 import '../settings/settings_store.dart';
 import '../theme/theme_choice.dart';
@@ -188,6 +189,7 @@ class Harness {
     this.tags,
     this.tellShared,
     this.writes,
+    this.attach,
     this.lookup,
     this.boards,
     this.tour,
@@ -348,6 +350,9 @@ class Harness {
   /// something else.
   final OfflineWrites? writes;
 
+  /// Moves a standalone quote onto a work (ADR-0165); null where there is no library.
+  final QuoteAttach? attach;
+
   /// Finds a work's details through the paired server. Null in a test that is about something else.
   final WorkLookup? lookup;
 
@@ -409,6 +414,14 @@ class Harness {
             waiting: audioWaiting,
             ratingWaiting: ratingWaiting,
           );
+    final attach = _attaching(
+      library,
+      controller,
+      writes,
+      settings,
+      push,
+      pull,
+    );
     final covers = CoverCache(controller);
     final workDetails = PairedWorkDetails(
       controller,
@@ -779,6 +792,7 @@ class Harness {
       tags: PairedTagService(controller, writes: writes),
       tellShared: tellSharedThrough(writes),
       writes: writes,
+      attach: attach,
       lookup: FallbackWorkLookup(PairedWorkLookup(controller), phone),
       boards: library == null ? null : ServerBoards(controller, library),
     );
@@ -843,6 +857,14 @@ class Harness {
     final pull = library == null || controller == null
         ? null
         : PullSync(library, controller, log: l);
+    final attach = _attaching(
+      library,
+      controller,
+      writes,
+      settings,
+      push,
+      pull,
+    );
     return Harness(
       files: f,
       log: l,
@@ -902,6 +924,7 @@ class Harness {
       tools: tools,
       tags: tags,
       writes: writes,
+      attach: attach,
       lookup: lookup,
       boards: boards,
       tour: tour,
@@ -928,6 +951,29 @@ class Harness {
       }
     }
   }
+}
+
+/// The one [QuoteAttach], with the sync told to leave alone what it is moving.
+QuoteAttach? _attaching(
+  LibraryStore? library,
+  AppController? controller,
+  OfflineWrites? writes,
+  SettingsStore settings,
+  PushSync? push,
+  PullSync? pull,
+) {
+  if (library == null) return null;
+  final attach = QuoteAttach(
+    library,
+    controller: controller,
+    writes: writes,
+    settings: settings,
+  );
+  push?.moving = attach.moving;
+  pull
+    ?..moving = attach.moving
+    ..movingRow = attach.movingRow;
+  return attach;
 }
 
 class _NoPicker implements BackupPicker {

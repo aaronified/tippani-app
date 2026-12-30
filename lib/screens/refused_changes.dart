@@ -125,6 +125,9 @@ class RefusedChangesCard extends StatelessWidget {
             )
           : said('app.refused.anthology', 'app.refused.anthology_unnamed');
     }
+    if (RegExp(r'^/quotes/\d+/attach$').hasMatch(r.path)) {
+      return said('app.refused.attach', 'app.refused.attach_unnamed');
+    }
     if (r.path.startsWith('/trash/')) {
       return said('app.refused.restore', 'app.refused.restore_unnamed');
     }

@@ -70,6 +70,14 @@ class PushSync {
   final AppController _controller;
   final AppLog? _log;
 
+  /// Whether a quote waits to be moved onto its work by the server (ADR-0165): sending it as a new one would make two.
+  bool Function(int quoteId)? moving;
+
+  Future<List<Quote>> _unsent() async => [
+    for (final q in await _store.unsyncedQuotes())
+      if (!(moving?.call(q.id) ?? false)) q,
+  ];
+
   /// Told of each work this push created on the server, for what a new work's few fields do not carry.
   Future<void> Function(Work work, int serverId)? created;
 
@@ -84,7 +92,7 @@ class PushSync {
   /// How much there is to send.
   Future<({int works, int quotes})> pending() async => (
     works: (await _store.unsyncedWorks()).length,
-    quotes: (await _store.unsyncedQuotes()).length,
+    quotes: (await _unsent()).length,
   );
 
   /// Whether a work waits to be sent: what decides, with the change feed, whether the phone first reads what the
@@ -121,7 +129,7 @@ class PushSync {
         ? null
         : await _serverWorks();
     final works = await _withoutTwins(unsynced, theirs);
-    final quotes = await _store.unsyncedQuotes();
+    final quotes = await _unsent();
     // read once: the server id each work's quotes hang on, kept up to date as works go up below
     final byId = Map.of((await _store.worksIndex()).byId);
     final total = works.length + quotes.length;

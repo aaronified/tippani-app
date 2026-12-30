@@ -312,6 +312,81 @@ class _Tally {
   ApiFailure? stopped;
 }
 
+/// The server's row for [q] with what the phone holds written over it, so a sticker or a chapter number the phone
+/// never held survives the edit.
+Map<String, Object?> quoteBody(
+  Quote q,
+  Realm realm,
+  Map<String, Object?> row,
+) => {
+  ...row,
+  'quote': q.text,
+  'note': q.note,
+  'translation': q.translation,
+  'language': q.language,
+  'color': q.color,
+  'favorite': q.favorite,
+  'tags': q.tags,
+  'source': row['source'] ?? (q.source == 'capture' ? 'ocr' : 'manual'),
+  ...switch (realm) {
+    Realm.book => {
+      'character': q.speaker,
+      'chapter': q.chapter,
+      'location': q.location,
+    },
+    Realm.screen => {'character': q.speaker, 'timestamp': q.location},
+    Realm.loose => {
+      'speaker': q.speaker,
+      'occasion': q.chapter,
+      'place': q.location,
+      ...q.kindFields.toServer(),
+    },
+  },
+};
+
+DateTime? _serverTime(Object? v) {
+  if (v is! String || v.trim().isEmpty) return null;
+  var s = v.trim().replaceFirst(' ', 'T');
+  if (!s.endsWith('Z') && !RegExp(r'[+-]\d\d:\d\d$').hasMatch(s)) s += 'Z';
+  return DateTime.tryParse(s);
+}
+
+/// A local quote from the server's fields. [old], when given, keeps what the server does not hold: the
+/// source, when it was noted, and a film quote's chapter.
+QuoteDraft draftFromServer(Fields sf, Map row, int? workId, Quote? old) {
+  final rawTags = row['tags'];
+  return QuoteDraft(
+    text: sf['text']! as String,
+    workId: old?.workId ?? workId,
+    translation: sf['translation']! as String,
+    language: sf['language']! as String,
+    speaker: sf['speaker']! as String,
+    chapter: old != null && (sf['chapter']! as String).isEmpty
+        ? old.chapter
+        : sf['chapter']! as String,
+    location: sf['location']! as String,
+    note: sf['note']! as String,
+    color: sf['color']! as String,
+    favorite: sf['favorite']! as bool,
+    notedAt:
+        old?.notedAt ??
+        _serverTime(row['noted_at']) ??
+        _serverTime(row['created_at']),
+    source: old?.source ?? 'import',
+    // the server's audio time (only a book's annotation has one); none keeps what the phone holds
+    audio: QuoteAudio.fromJson(row['audio']),
+    // a standalone quote's kind and its kind's fields; a work's quote has none
+    kindFields: (old?.workId ?? workId) == null
+        ? KindFields.fromServer(row)
+        : null,
+    tags: [
+      if (rawTags is List)
+        for (final t in rawTags)
+          if (t is String) t,
+    ],
+  );
+}
+
 /// Brings the server's library down and sends the phone's edits up, per work and per quote:
 ///
 /// - only on the server: added here;
@@ -347,6 +422,11 @@ class PullSync {
   /// Told the pictures the server gives the characters named on quotes (name to file), so a quote's chip can show a
   /// face before its work has been opened. Set by whoever keeps the people.
   void Function(Map<String, String> faces)? onFaces;
+
+  /// The quotes the phone is moving onto a work and the server is not done moving (ADR-0165), by their id here and by
+  /// the server's standalone row. Neither end is compared, linked or removed while that is so.
+  bool Function(int quoteId)? moving;
+  bool Function(int serverId)? movingRow;
 
   Future<PullResult>? _current;
   bool get running => _current != null;
@@ -949,6 +1029,7 @@ class PullSync {
   /// their twins.
   Future<void> _readQuotes(_Run run) async {
     for (final q in await _store.quotes()) {
+      if (moving?.call(q.id) ?? false) continue;
       if (q.serverId != null) {
         run.putQuote(q);
         run.linked.add(q);
@@ -1402,6 +1483,7 @@ class PullSync {
     await pagedWrites(_store, rows, (e) async {
       final (realm, row) = e;
       final id = row['id']! as int;
+      if (realm == Realm.loose && (movingRow?.call(id) ?? false)) return null;
       final sf = serverQuoteFields(row, realm);
       final sfp = fingerprint(sf);
       var q = run.quoteBySid[(realm, id)];
@@ -1423,7 +1505,7 @@ class PullSync {
           t.linked++;
         } else {
           final adopted = await _store.adoptQuote(
-            _quoteDraft(sf, row, work?.id, null),
+            draftFromServer(sf, row, work?.id, null),
             id,
             sfp,
           );
@@ -1589,47 +1671,6 @@ class PullSync {
     return v is int ? v : null;
   }
 
-  static DateTime? _time(Object? v) {
-    if (v is! String || v.trim().isEmpty) return null;
-    var s = v.trim().replaceFirst(' ', 'T');
-    if (!s.endsWith('Z') && !RegExp(r'[+-]\d\d:\d\d$').hasMatch(s)) s += 'Z';
-    return DateTime.tryParse(s);
-  }
-
-  /// A local quote from the server's fields. [old], when given, keeps what the server does not hold: the
-  /// source, when it was noted, and a film quote's chapter.
-  QuoteDraft _quoteDraft(Fields sf, Map row, int? workId, Quote? old) {
-    final rawTags = row['tags'];
-    return QuoteDraft(
-      text: sf['text']! as String,
-      workId: old?.workId ?? workId,
-      translation: sf['translation']! as String,
-      language: sf['language']! as String,
-      speaker: sf['speaker']! as String,
-      chapter: old != null && (sf['chapter']! as String).isEmpty
-          ? old.chapter
-          : sf['chapter']! as String,
-      location: sf['location']! as String,
-      note: sf['note']! as String,
-      color: sf['color']! as String,
-      favorite: sf['favorite']! as bool,
-      notedAt:
-          old?.notedAt ?? _time(row['noted_at']) ?? _time(row['created_at']),
-      source: old?.source ?? 'import',
-      // the server's audio time (only a book's annotation has one); none keeps what the phone holds
-      audio: QuoteAudio.fromJson(row['audio']),
-      // a standalone quote's kind and its kind's fields; a work's quote has none
-      kindFields: (old?.workId ?? workId) == null
-          ? KindFields.fromServer(row)
-          : null,
-      tags: [
-        if (rawTags is List)
-          for (final t in rawTags)
-            if (t is String) t,
-      ],
-    );
-  }
-
   /// Writes the server's version of a quote over the phone's, as one write that is not the reader's edit.
   Future<void> _applyQuote(
     Quote q,
@@ -1638,7 +1679,7 @@ class PullSync {
     Map row,
     String sfp,
   ) => _store.bulk(() async {
-    await _store.updateQuote(q.id, _quoteDraft(sf, row, q.workId, q));
+    await _store.updateQuote(q.id, draftFromServer(sf, row, q.workId, q));
     await _store.markQuoteSynced(q.id, sfp);
   });
 
@@ -1646,37 +1687,14 @@ class PullSync {
   /// phone never held survives the edit.
   Future<_Put> _putQuote(Quote q, Realm realm, Map<String, Object?> row) =>
       _write((c) async {
-        final body = <String, Object?>{
-          ...row,
-          'quote': q.text,
-          'note': q.note,
-          'translation': q.translation,
-          'language': q.language,
-          'color': q.color,
-          'favorite': q.favorite,
-          'tags': q.tags,
-          'source': row['source'] ?? (q.source == 'capture' ? 'ocr' : 'manual'),
-          // the audio time the phone holds goes up when the server has none; one the server holds is left as it is
-          if (realm == Realm.book &&
-              q.audio != null &&
-              QuoteAudio.fromJson(row['audio']) == null &&
-              serverHasQuoteAudio(_controller.check?.capabilities))
-            'audio': q.audio!.toJson(),
-          ...switch (realm) {
-            Realm.book => {
-              'character': q.speaker,
-              'chapter': q.chapter,
-              'location': q.location,
-            },
-            Realm.screen => {'character': q.speaker, 'timestamp': q.location},
-            Realm.loose => {
-              'speaker': q.speaker,
-              'occasion': q.chapter,
-              'place': q.location,
-              ...q.kindFields.toServer(),
-            },
-          },
-        };
+        final body = quoteBody(q, realm, row);
+        // the audio time the phone holds goes up when the server has none; one the server holds is left as it is
+        if (realm == Realm.book &&
+            q.audio != null &&
+            QuoteAudio.fromJson(row['audio']) == null &&
+            serverHasQuoteAudio(_controller.check?.capabilities)) {
+          body['audio'] = q.audio!.toJson();
+        }
         await c.putJson('${quoteRoute(realm)}/${row['id']}', body);
       });
 

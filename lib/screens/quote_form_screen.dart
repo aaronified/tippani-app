@@ -9,6 +9,11 @@ import '../capture/page_adjuster.dart';
 import '../capture/photo_source.dart';
 import '../capture/text_recogniser.dart';
 import '../capture/voice_listener.dart';
+import '../anthologies/anthologies.dart';
+import '../harness/harness.dart' show BackupPicker;
+import '../sync/quote_attach.dart';
+import '../api/api_client.dart';
+import '../l10n/server_words.dart';
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -19,6 +24,7 @@ import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/field_edge_fade.dart';
 import 'add_kind.dart';
+import 'attach_quote_screen.dart';
 import 'capture_screen.dart';
 import 'library_problem.dart';
 import 'voice_screen.dart';
@@ -36,6 +42,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/outcome.dart';
 
 /// The colour a quote's name stands for, drawn in the theme's own tone so it works in light and dark.
 Color quoteColour(String name) {
@@ -86,7 +93,13 @@ class QuoteFormScreen extends StatefulWidget {
     this.adjustPage = true,
     this.kind,
     this.startWith,
+    this.picker,
+    this.anthologies,
   });
+
+  /// What the work opened from "Attach to a work" needs. Without a [picker] the form does not offer it.
+  final BackupPicker? picker;
+  final AnthologyService? anthologies;
 
   /// Which kind of quote is being added, from the Add sheet: a book's lines choose among books, a film's among films,
   /// shows and games, and a standalone quote has no work. Null: any.
@@ -207,7 +220,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     final d = _draft();
     return jsonEncode([
       d.text.trim(),
-      d.workId,
+      _workId,
       d.translation.trim(),
       d.language.trim(),
       d.speaker.trim(),
@@ -246,6 +259,22 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   bool get _fromWork =>
       widget.quote == null &&
       (widget.kind == AddKind.book || widget.kind == AddKind.screen);
+
+  /// A quote of no work being changed. Its fields stay its own whatever "From" says: choosing a work there is the
+  /// same move as "Attach to a work" (ADR-0165), which carries them over.
+  bool get _standalone => widget.quote != null && widget.quote!.workId == null;
+
+  bool get _moves => _standalone && _workId != null;
+
+  /// Drawn and saved as a quote of no work.
+  bool get _loose => (_workId == null || _moves) && !_fromWork;
+
+  /// Who moves a standalone quote; null where it cannot be moved now (a paired server without the route, and a
+  /// quote that server holds).
+  QuoteAttach? _mover(BuildContext context) {
+    final a = QuoteAttachScope.find(context) ?? QuoteAttach(widget.store);
+    return a.available || widget.quote?.serverId == null ? a : null;
+  }
 
   /// The works the box offers: those of the kind being added.
   List<Work> get _offered => switch (widget.kind) {
@@ -436,9 +465,9 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   );
 
   QuoteDraft _draft() => QuoteDraft(
-    kindFields: _workId == null ? _kindFields() : null,
+    kindFields: _loose ? _kindFields() : null,
     text: _text.text,
-    workId: _workId,
+    workId: _moves ? null : _workId,
     translation: _translation.text,
     language: languageStored(_language.text, was: widget.quote?.language ?? ''),
     speaker: _speaker.text,
@@ -450,7 +479,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     notedAt: widget.quote?.notedAt,
     source: _source,
     tags: _tags.text.split(','),
-    boardId: _workId == null ? _boardId : null,
+    boardId: _loose ? _boardId : null,
   );
 
   Future<void> _save() async {
@@ -458,7 +487,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       setState(() => _error = context.tr('app.quote_form.choose_the_work'));
       return;
     }
-    if (_workId == null && !_date.check()) {
+    if (_loose && !_date.check()) {
       setState(() => _error = _date.fault);
       return;
     }
@@ -467,6 +496,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       _error = null;
     });
     try {
+      if (_moves) return await _move();
       if (widget.quote == null) {
         await widget.store.addQuote(_draft());
       } else {
@@ -481,6 +511,69 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         });
       }
     }
+  }
+
+  /// Save with a work chosen in "From": what was typed is kept, then the quote is moved there.
+  Future<void> _move() async {
+    final mover = _mover(context);
+    final work = _works.where((w) => w.id == _workId).firstOrNull;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // the server turned out, after the work was chosen, to be unable to move it: what was typed is kept (the draft
+    // of a move is a standalone quote's), and it is said that the work was not
+    if (mover == null || work == null) {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      sayOutcome(messenger, tx('app.quote_form.saved_but_not_moved'));
+      if (mounted) Navigator.of(context).pop(true);
+      return;
+    }
+    try {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      final outcome = await mover.attach(widget.quote!, work);
+      sayAttached(
+        messenger,
+        navigator,
+        outcome,
+        store: widget.store,
+        picker: widget.picker,
+        anthologies: widget.anthologies,
+      );
+      if (!mounted) return;
+      if (outcome is AlreadyOnWork) {
+        setState(() => _saving = false);
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = serverWords(e.detail);
+      });
+    }
+  }
+
+  /// Moves this standalone quote onto a work (ADR-0165), keeping what has been typed here first.
+  Future<void> _attach(QuoteAttach attach) async {
+    // words the form would not save are said here, not behind the panel
+    if (_text.text.trim().isEmpty) return _save();
+    if (!_date.check()) {
+      setState(() => _error = _date.fault);
+      return;
+    }
+    final moved = await attachQuote(
+      context,
+      attach: attach,
+      store: widget.store,
+      quote: widget.quote!,
+      picker: widget.picker!,
+      anthologies: widget.anthologies,
+      before: () async {
+        await widget.store.updateQuote(widget.quote!.id, _draft());
+        return true;
+      },
+    );
+    if (moved && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {
@@ -640,6 +733,13 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
+    final movable = !_standalone || _mover(context) != null;
+    // where the quote cannot be moved no work is offered, and none is made to be chosen
+    final choosable = movable ? _offered : const <Work>[];
+    final attach =
+        editing && widget.quote!.workId == null && widget.picker != null
+        ? QuoteAttachScope.of(context)
+        : null;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
@@ -700,7 +800,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             const SizedBox(height: 12),
             AppDropdown<int?>(
-              value: _offered.any((w) => w.id == _workId) ? _workId : null,
+              value: choosable.any((w) => w.id == _workId) ? _workId : null,
               label: context.tr('anthologies.fill.from.label'),
               items: [
                 if (!_fromWork)
@@ -710,7 +810,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                       context.tr('app.quote_form.no_work_a_standalone_quote'),
                     ),
                   ),
-                for (final w in _offered)
+                for (final w in choosable)
                   DropdownMenuItem<int?>(
                     value: w.id,
                     child: Text(
@@ -729,15 +829,21 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 _loadWorkHints();
               },
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _newWork,
-                icon: const Icon(Ti.plus),
-                label: Text(context.tr('app.quote_form.new_work')),
+            if (_moves)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(context.tr('quote.attach.note')),
               ),
-            ),
-            if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
+            if (movable)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _newWork,
+                  icon: const Icon(Ti.plus),
+                  label: Text(context.tr('app.quote_form.new_work')),
+                ),
+              ),
+            if (_loose && _boards.isNotEmpty) ...[
               AppDropdown<int?>(
                 value: _boards.any((b) => b.id == _boardId) ? _boardId : null,
                 label: context.tr('common.field.board.label'),
@@ -755,7 +861,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_workId == null && !_fromWork)
+            if (_loose)
               ..._kindFieldWidgets(context)
             else
               ..._workFieldWidgets(context),
@@ -862,14 +968,23 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
             ),
             if (editing) ...[
               const SizedBox(height: 16),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  style: dangerOutlinedStyle(context),
-                  onPressed: _delete,
-                  icon: const Icon(Ti.trash),
-                  label: Text(context.tr('app.quote.delete_this')),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_workId == null && attach != null)
+                    OutlinedButton.icon(
+                      onPressed: () => _attach(attach),
+                      icon: const Icon(Ti.arrowRight),
+                      label: Text(context.tr('common.action.attach.label')),
+                    ),
+                  OutlinedButton.icon(
+                    style: dangerOutlinedStyle(context),
+                    onPressed: _delete,
+                    icon: const Icon(Ti.trash),
+                    label: Text(context.tr('app.quote.delete_this')),
+                  ),
+                ],
               ),
             ],
           ],

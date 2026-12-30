@@ -13,9 +13,11 @@ import '../library/quote_chips.dart' show ChipFilter;
 import '../library/share_format.dart';
 import '../speech/quote_speech.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
+import '../sync/quote_attach.dart';
 import '../text/language_names.dart';
 import '../theme/tabler.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
+import 'attach_quote_screen.dart';
 import 'bulk_bar.dart' show QuoteBulkActions;
 import 'listen/tune_bookmark_quote.dart';
 import 'quote_form_screen.dart';
@@ -44,6 +46,7 @@ enum QuoteAction {
   anthology,
   work,
   context,
+  attach,
   delete,
 }
 
@@ -168,6 +171,9 @@ class QuoteMenu {
           context.tr('app.quote_context.show_where_it_comes_from'),
         ),
       const PopupMenuDivider(),
+      // a standalone quote's alone, where it can be moved (ADR-0165)
+      if (quote.workId == null && QuoteAttachScope.of(context) != null)
+        item(QuoteAction.attach, context.tr('common.action.attach.label')),
       item(QuoteAction.delete, context.tr('common.action.delete.label')),
     ];
   }
@@ -196,7 +202,12 @@ class QuoteMenu {
       case QuoteAction.edit:
         await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) => QuoteFormScreen(store: store, quote: quote),
+            builder: (_) => QuoteFormScreen(
+              store: store,
+              quote: quote,
+              picker: picker,
+              anthologies: anthologies,
+            ),
           ),
         );
         onChanged();
@@ -239,6 +250,19 @@ class QuoteMenu {
           work: source,
           onFilter: onFilter,
         );
+      case QuoteAction.attach:
+        final attach = QuoteAttachScope.of(context);
+        if (attach == null) return;
+        if (await attachQuote(
+          context,
+          attach: attach,
+          store: store,
+          quote: quote,
+          picker: picker,
+          anthologies: anthologies,
+        )) {
+          onChanged();
+        }
       case QuoteAction.delete:
         if (await deleteQuoteWithUndo(context, store, quote)) onChanged();
     }

@@ -19,6 +19,8 @@ import '../listen/player/play_from_here.dart';
 import 'listen/player_screen.dart' show openPlayer;
 import '../speech/speaker.dart';
 import '../sync/fingerprint.dart' show realmOfQuote;
+import '../sync/quote_attach.dart';
+import 'attach_quote_screen.dart';
 import 'anthologies_screen.dart' show addToAnthologyDialog;
 import 'quote_chips_row.dart';
 import 'quote_context_section.dart';
@@ -202,6 +204,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
       picker: widget.picker,
     );
     await _load();
+  }
+
+  Future<void> _attach() async {
+    final q = _quote, attach = QuoteAttachScope.of(context);
+    if (q == null || attach == null) return;
+    await attachQuote(
+      context,
+      attach: attach,
+      store: widget.store,
+      quote: q,
+      picker: widget.picker,
+      anthologies: widget.anthologies,
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _delete() async {
@@ -782,14 +798,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              style: dangerOutlinedStyle(context),
-              onPressed: _delete,
-              icon: const Icon(Ti.trash),
-              label: Text(context.tr('app.quote.delete_this')),
-            ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (q.workId == null && QuoteAttachScope.of(context) != null)
+                OutlinedButton.icon(
+                  onPressed: _attach,
+                  icon: const Icon(Ti.arrowRight),
+                  label: Text(context.tr('common.action.attach.label')),
+                ),
+              OutlinedButton.icon(
+                style: dangerOutlinedStyle(context),
+                onPressed: _delete,
+                icon: const Icon(Ti.trash),
+                label: Text(context.tr('app.quote.delete_this')),
+              ),
+            ],
           ),
         ),
         Padding(

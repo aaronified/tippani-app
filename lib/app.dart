@@ -31,6 +31,7 @@ import 'screens/abs_gateway_screen.dart' show openAbsServerSettings;
 import 'screens/work_screen.dart' show showWorkSheet;
 import 'screens/add_quote_sheet.dart';
 import 'screens/source_files_screen.dart';
+import 'sync/quote_attach.dart';
 import 'sources/sources_service.dart' show SourcesScope;
 import 'screens/boards_tab.dart';
 import 'screens/dashboard_screen.dart';
@@ -289,8 +290,10 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                           child: KeysDoor(
                                                                             open:
                                                                                 _openKeys,
-                                                                            child:
-                                                                                child!,
+                                                                            child: QuoteAttachScope(
+                                                                              attach: harness.attach,
+                                                                              child: child!,
+                                                                            ),
                                                                           ),
                                                                         ),
                                                                       ),

@@ -1336,7 +1336,13 @@ class SqliteLibraryStore implements LibraryStore {
   Future<bool> undeleteQuote(Quote gone) async {
     final sid = gone.serverId;
     if (sid == null) {
-      await addQuote(gone.toDraft());
+      // it comes back under its own id: a move still waiting for the server names it by that (ADR-0165)
+      if (await quote(gone.id) != null) {
+        await addQuote(gone.toDraft());
+        return true;
+      }
+      await _txn((tx) => _reinstate(tx, gone));
+      _edited();
       return true;
     }
     final w = gone.workId == null ? null : await work(gone.workId!);
@@ -1351,24 +1357,34 @@ class SqliteLibraryStore implements LibraryStore {
       return false;
     }
     await _txn((tx) async {
-      await _checkWork(tx, gone.workId);
       await tx.delete(
         'deletions',
         where: 'route = ? AND server_id = ?',
         whereArgs: [route, sid],
       );
-      await tx.insert('quotes', {
-        ..._quoteRow(gone.toDraft()),
-        'id': gone.id,
-        'server_id': sid,
-        'synced_hash': gone.syncedHash,
-        'created_at': gone.createdAt.toUtc().toIso8601String(),
-        'updated_at': _now(),
-      });
-      await _writeTags(tx, gone.id, gone.tags);
+      await _reinstate(tx, gone, serverId: sid, syncedHash: gone.syncedHash);
     });
     _edited();
     return true;
+  }
+
+  /// Puts a deleted quote back as it was, under the id it had.
+  Future<void> _reinstate(
+    DatabaseExecutor tx,
+    Quote gone, {
+    int? serverId,
+    String? syncedHash,
+  }) async {
+    await _checkWork(tx, gone.workId);
+    await tx.insert('quotes', {
+      ..._quoteRow(gone.toDraft()),
+      'id': gone.id,
+      'server_id': serverId,
+      'synced_hash': syncedHash,
+      'created_at': gone.createdAt.toUtc().toIso8601String(),
+      'updated_at': _now(),
+    });
+    await _writeTags(tx, gone.id, gone.tags);
   }
 
   @override
