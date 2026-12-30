@@ -46,30 +46,52 @@ Future<bool> attachQuote(
       ),
     ),
   );
+  sayAttached(
+    messenger,
+    navigator,
+    outcome,
+    store: store,
+    picker: picker,
+    anthologies: anthologies,
+  );
+  return outcome is Attached;
+}
+
+/// Says what came of a move: the work the quote went to, or that it has the words already, with a way to open it
+/// (where there is a [picker] to open it with).
+void sayAttached(
+  ScaffoldMessengerState messenger,
+  NavigatorState navigator,
+  AttachOutcome? outcome, {
+  required LibraryStore store,
+  BackupPicker? picker,
+  AnthologyService? anthologies,
+}) {
   final (String token, Work work)? said = switch (outcome) {
     Attached(:final work) => ('quote.attach.done', work),
     AlreadyOnWork(:final work) => ('quote.attach.duplicate', work),
     AttachGone() || null => null,
   };
-  if (said == null) return false;
+  if (said == null) return;
   sayOutcome(
     messenger,
     tx(said.$1, {'title': said.$2.title}),
-    action: SnackBarAction(
-      label: tx('quote.attach.open'),
-      onPressed: () {
-        if (!navigator.mounted) return;
-        showWorkSheet<void>(
-          navigator.context,
-          store: store,
-          workId: said.$2.id,
-          picker: picker,
-          anthologies: anthologies,
-        );
-      },
-    ),
+    action: picker == null
+        ? null
+        : SnackBarAction(
+            label: tx('quote.attach.open'),
+            onPressed: () {
+              if (!navigator.mounted) return;
+              showWorkSheet<void>(
+                navigator.context,
+                store: store,
+                workId: said.$2.id,
+                picker: picker,
+                anthologies: anthologies,
+              );
+            },
+          ),
   );
-  return outcome is Attached;
 }
 
 class AttachQuoteScreen extends StatefulWidget {

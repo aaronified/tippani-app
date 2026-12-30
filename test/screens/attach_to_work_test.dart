@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tippani/app.dart';
 import 'package:tippani/app_controller.dart';
+import 'package:tippani/api/offline_writes.dart';
 import 'package:tippani/harness/harness.dart';
+import 'package:tippani/library/kind_fields.dart';
 import 'package:tippani/library/models.dart';
 import 'package:tippani/settings/settings_store.dart';
 
+import '../support/fake_server.dart';
 import '../support/memory_library.dart';
 
 const words = 'Science is a way of thinking.';
@@ -18,17 +21,25 @@ const haunted = 'The Demon-Haunted World';
 late MemoryLibrary lib;
 late Quote loose;
 
-Future<void> open(WidgetTester tester) async {
+Future<void> open(WidgetTester tester, {FakeServer? server}) async {
   tester.view.physicalSize = const Size(440, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    if (server != null) 'server_url': 'https://q.example.org',
+  });
   final settings = SettingsStore(
     await SharedPreferences.getInstance(),
     MemoryTokenVault(),
   );
-  final controller = AppController(settings);
+  final controller = server == null
+      ? AppController(settings)
+      : AppController(settings, clientFactory: server.factory);
   await controller.load();
+  if (server != null) {
+    await controller.pair('ABCD2345', 'My Android phone');
+    await controller.refresh();
+  }
   lib = MemoryLibrary();
   await lib.addWork(const WorkDraft(title: haunted, creator: 'Carl Sagan'));
   await lib.addWork(
@@ -37,10 +48,28 @@ Future<void> open(WidgetTester tester) async {
   loose = await lib.addQuote(
     const QuoteDraft(text: words, note: 'mine', chapter: 'Preface'),
   );
+  if (server != null) {
+    // both ends hold the same book and the same standalone quote, as after a sync
+    final book = server.seed('/books', {
+      'title': haunted,
+      'author': 'Carl Sagan',
+    });
+    final row = server.seed('/quotes', {'quote': words, 'note': 'mine'});
+    await lib.setWorkServerId(
+      (await lib.works()).firstWhere((w) => w.title == haunted).id,
+      book,
+    );
+    await lib.setQuoteServerId(loose.id, row);
+  }
   await tester.pumpWidget(
     TippaniApp(
       controller: controller,
-      harness: Harness.fake(settings, controller: controller, library: lib),
+      harness: Harness.fake(
+        settings,
+        controller: controller,
+        library: lib,
+        writes: server == null ? null : OfflineWrites(controller, settings),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -179,4 +208,74 @@ void main() {
     expect(find.text('Delete this quote'), findsNothing);
     expect((await lib.quote(loose.id))!.note, 'typed here Preface');
   });
+
+  // ---- "From" on the edit form, which moves a standalone quote by the same move ------------------------
+
+  Future<void> editAndChooseFrom(WidgetTester tester) async {
+    await press(tester, find.byTooltip('More for this quote'));
+    await press(tester, find.text('Edit'));
+    await press(
+      tester,
+      find.widgetWithText(DropdownButtonFormField<int?>, 'From'),
+    );
+  }
+
+  testWidgets(
+    'choosing a work in "From" keeps what only a standalone quote has',
+    (tester) async {
+      await open(tester);
+      await lib.updateQuote(
+        loose.id,
+        const QuoteDraft(
+          text: words,
+          note: 'mine',
+          chapter: 'Preface',
+          kindFields: KindFields(
+            kind: 'letter',
+            occasionDate: '1995-03',
+            recipient: 'Ann',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await editAndChooseFrom(tester);
+      await press(tester, find.textContaining(haunted).last);
+      expect(
+        find.text('Anything that does not fit is added to the note.'),
+        findsOneWidget,
+      );
+      await press(tester, find.widgetWithText(TextButton, 'Save'));
+
+      expect(find.text('Attached to $haunted'), findsOneWidget);
+      final q = (await lib.quote(loose.id))!;
+      expect(q.workId, isNotNull);
+      expect(q.note, 'mine Preface 1995-03 Ann letter');
+    },
+  );
+
+  testWidgets('with a server, "From" moves it there too and leaves no second', (
+    tester,
+  ) async {
+    final server = FakeServer()..features.add('quote-attach');
+    await open(tester, server: server);
+    await editAndChooseFrom(tester);
+    await press(tester, find.textContaining(haunted).last);
+    await press(tester, find.widgetWithText(TextButton, 'Save'));
+
+    expect(server.created['/quotes'], isEmpty);
+    expect(server.created['/annotations'], hasLength(1));
+    expect((await lib.quote(loose.id))!.workId, isNotNull);
+  });
+
+  testWidgets(
+    'a server that cannot move a quote is offered no work in "From"',
+    (tester) async {
+      await open(tester, server: FakeServer());
+      await editAndChooseFrom(tester);
+
+      expect(find.text('No work (a standalone quote)'), findsWidgets);
+      expect(find.textContaining(haunted), findsNothing);
+      expect(find.text('Attach to a work'), findsNothing);
+    },
+  );
 }

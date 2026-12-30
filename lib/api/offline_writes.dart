@@ -72,14 +72,19 @@ abstract interface class QueuedChange {
 ///
 /// A change the server refuses (a name that exists, an item already gone) is dropped and listed in [problems],
 /// which Home shows until the reader clears it (ADR-0146); one it could not be asked about stays and is tried
-/// again. The queue and the list go when the pairing does, so neither reaches another account.
+/// again. The queue and the list go when the pairing does, so neither reaches another account. The one exception is
+/// a change marked `outlives` (a quote moved onto a work): it stays, and its [QueuedChange] says who it may be sent
+/// to.
 class OfflineWrites {
   OfflineWrites(this._controller, this._store, {this._log}) {
     pending.value = _load().length;
     problems.value = _loadRefused();
     _controller.offline.whenCleared.add(() async {
-      await _store.remove(_key);
-      pending.value = 0;
+      // what still has to be done to the library the server holds stays, and names its account (ADR-0165)
+      await _save([
+        for (final op in _load())
+          if (op['outlives'] == true) op,
+      ]);
       await dismiss();
     });
   }
@@ -225,12 +230,8 @@ class OfflineWrites {
       throw const ApiException(ApiFailure.unauthorised, 'not paired');
     }
     final op = <String, Object?>{
-      ...more,
-      'method': method,
-      'path': path,
+      ..._op(method, path, name, idempotencyKey, more),
       'body': ?body,
-      if (name.isNotEmpty) 'name': name,
-      'key': ?idempotencyKey,
       if (goneIsDone) 'gone_is_done': true,
     };
     if (!await _anyReady() && await _ready(op)) {
@@ -245,6 +246,35 @@ class OfflineWrites {
     await _save(_load()..add(op));
     await local();
     return (sent: false, answer: null);
+  }
+
+  static Map<String, Object?> _op(
+    String method,
+    String path,
+    String name,
+    String? key,
+    Map<String, Object?> more,
+  ) => {
+    ...more,
+    'method': method,
+    'path': path,
+    if (name.isNotEmpty) 'name': name,
+    'key': ?key,
+  };
+
+  /// Keeps a change that cannot be asked at all (the phone is not paired) and applies [local]. Only for one that
+  /// says in [more] who it may be sent to and that it `outlives` the pairing.
+  Future<void> keep(
+    String method,
+    String path, {
+    required Future<void> Function() local,
+    required Map<String, Object?> more,
+    String name = '',
+    String? idempotencyKey,
+  }) async {
+    assert(more['outlives'] == true);
+    await _save(_load()..add(_op(method, path, name, idempotencyKey, more)));
+    await local();
   }
 
   /// Whether a change to [path] waits to be sent. The sync reads it so a server answer does not undo a change that

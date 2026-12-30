@@ -12,6 +12,8 @@ import '../capture/voice_listener.dart';
 import '../anthologies/anthologies.dart';
 import '../harness/harness.dart' show BackupPicker;
 import '../sync/quote_attach.dart';
+import '../api/api_client.dart';
+import '../l10n/server_words.dart';
 import '../library/kind_fields.dart';
 import '../library/library_store.dart';
 import '../library/models.dart';
@@ -217,7 +219,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     final d = _draft();
     return jsonEncode([
       d.text.trim(),
-      d.workId,
+      _workId,
       d.translation.trim(),
       d.language.trim(),
       d.speaker.trim(),
@@ -256,6 +258,22 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   bool get _fromWork =>
       widget.quote == null &&
       (widget.kind == AddKind.book || widget.kind == AddKind.screen);
+
+  /// A quote of no work being changed. Its fields stay its own whatever "From" says: choosing a work there is the
+  /// same move as "Attach to a work" (ADR-0165), which carries them over.
+  bool get _standalone => widget.quote != null && widget.quote!.workId == null;
+
+  bool get _moves => _standalone && _workId != null;
+
+  /// Drawn and saved as a quote of no work.
+  bool get _loose => (_workId == null || _moves) && !_fromWork;
+
+  /// Who moves a standalone quote; null where it cannot be moved now (a paired server without the route, and a
+  /// quote that server holds).
+  QuoteAttach? _mover(BuildContext context) {
+    final a = QuoteAttachScope.find(context) ?? QuoteAttach(widget.store);
+    return a.available || widget.quote?.serverId == null ? a : null;
+  }
 
   /// The works the box offers: those of the kind being added.
   List<Work> get _offered => switch (widget.kind) {
@@ -446,9 +464,9 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   );
 
   QuoteDraft _draft() => QuoteDraft(
-    kindFields: _workId == null ? _kindFields() : null,
+    kindFields: _loose ? _kindFields() : null,
     text: _text.text,
-    workId: _workId,
+    workId: _moves ? null : _workId,
     translation: _translation.text,
     language: languageStored(_language.text, was: widget.quote?.language ?? ''),
     speaker: _speaker.text,
@@ -460,7 +478,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
     notedAt: widget.quote?.notedAt,
     source: _source,
     tags: _tags.text.split(','),
-    boardId: _workId == null ? _boardId : null,
+    boardId: _loose ? _boardId : null,
   );
 
   Future<void> _save() async {
@@ -468,7 +486,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       setState(() => _error = context.tr('app.quote_form.choose_the_work'));
       return;
     }
-    if (_workId == null && !_date.check()) {
+    if (_loose && !_date.check()) {
       setState(() => _error = _date.fault);
       return;
     }
@@ -477,6 +495,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
       _error = null;
     });
     try {
+      if (_moves) return await _move();
       if (widget.quote == null) {
         await widget.store.addQuote(_draft());
       } else {
@@ -490,6 +509,42 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
           _error = libraryProblem(context, e);
         });
       }
+    }
+  }
+
+  /// Save with a work chosen in "From": what was typed is kept, then the quote is moved there.
+  Future<void> _move() async {
+    final mover = _mover(context);
+    final work = _works.where((w) => w.id == _workId).firstOrNull;
+    if (mover == null || work == null) {
+      setState(() => _saving = false);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    try {
+      await widget.store.updateQuote(widget.quote!.id, _draft());
+      final outcome = await mover.attach(widget.quote!, work);
+      sayAttached(
+        messenger,
+        navigator,
+        outcome,
+        store: widget.store,
+        picker: widget.picker,
+        anthologies: widget.anthologies,
+      );
+      if (!mounted) return;
+      if (outcome is AlreadyOnWork) {
+        setState(() => _saving = false);
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = serverWords(e.detail);
+      });
     }
   }
 
@@ -673,6 +728,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.quote != null;
+    final movable = !_standalone || _mover(context) != null;
     final attach =
         editing && widget.quote!.workId == null && widget.picker != null
         ? QuoteAttachScope.of(context)
@@ -747,7 +803,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                       context.tr('app.quote_form.no_work_a_standalone_quote'),
                     ),
                   ),
-                for (final w in _offered)
+                for (final w in movable ? _offered : const <Work>[])
                   DropdownMenuItem<int?>(
                     value: w.id,
                     child: Text(
@@ -766,6 +822,11 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 _loadWorkHints();
               },
             ),
+            if (_moves)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(context.tr('quote.attach.note')),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -774,7 +835,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
                 label: Text(context.tr('app.quote_form.new_work')),
               ),
             ),
-            if (_workId == null && !_fromWork && _boards.isNotEmpty) ...[
+            if (_loose && _boards.isNotEmpty) ...[
               AppDropdown<int?>(
                 value: _boards.any((b) => b.id == _boardId) ? _boardId : null,
                 label: context.tr('common.field.board.label'),
@@ -792,7 +853,7 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_workId == null && !_fromWork)
+            if (_loose)
               ..._kindFieldWidgets(context)
             else
               ..._workFieldWidgets(context),

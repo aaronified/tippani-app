@@ -1193,6 +1193,12 @@ class FakeServer {
   /// The answer of each key that moved a quote, so the same request sent twice is answered twice and done once.
   final _attached = <String, Map<String, Object?>>{};
 
+  /// This many moves are made and their answers never arrive: the connection drops after the server has done it.
+  int loseAttachAnswers = 0;
+
+  /// As a day passing: the real server no longer remembers the keys it was sent.
+  void forgetAttachKeys() => _attached.clear();
+
   /// The move the real server makes, with only as much of its mapping as tells a test whose note it is reading: the
   /// occasion and the place go to the note. Null when [path] is not the route, or the server is too old to have it.
   http.Response? _attachRoute(http.Request r, String path) {
@@ -1241,6 +1247,7 @@ class FakeServer {
       q['note'],
       q['occasion'],
       q['place'],
+      q['medium'],
     ].where((v) => v != null && '$v'.isNotEmpty).join(' ');
     final row = <String, Object?>{
       for (final k in const [
@@ -1269,6 +1276,10 @@ class FakeServer {
       kind: row,
     };
     if (key.isNotEmpty) _attached[key] = answer;
+    if (loseAttachAnswers > 0) {
+      loseAttachAnswers--;
+      throw const SocketException('the answer was lost');
+    }
     return _json(answer);
   }
 
