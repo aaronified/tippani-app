@@ -14,6 +14,10 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Keys look the same everywhere: on Book and film lookups and on Metadata sources a key is one row with Add, or Replace and Clear, at its end. The empty band in each card is gone, the server's keys can be cleared with a button that asks first, and a library folder's Remove is on its row, in red.
 - Choosing a person starts with the people: the bar asks "Choose who", the name is written once and in full on the page, and your own works that name the person are short rows on one card, so the first person to choose is on the first screen.
 
+### Fixed
+
+- Statistics, a long name beside a face: the name of the person you favourited most no longer runs down its tile a word to a line. The face goes above a name that would take more than three lines beside it.
+
 ## [0.31.0] - 2026-12-30
 
 ### Added
