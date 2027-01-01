@@ -1,5 +1,4 @@
 import '../l10n/l10n.dart';
-import 'search_terms.dart';
 
 /// Which part of the library a search covers.
 enum SearchScope {
@@ -241,12 +240,6 @@ class SearchVocabulary {
     return [...starts, ...holds].take(limit).toList();
   }
 }
-
-/// The words of a query, lower-cased, for marking where they match. A quoted phrase is one entry.
-List<String> queryWords(String q) => [
-  for (final t in searchTerms(q))
-    if (t.text.length >= 2) t.text,
-];
 
 /// A query with `field:value` parts taken out: what is left of the words, and the facets found. A value with spaces
 /// may be quoted (`author:"Le Guin"`). Unknown field names are left in the words.

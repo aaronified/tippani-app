@@ -278,7 +278,7 @@ void main() {
         await open(tester);
         await scan(tester);
         expect(find.widgetWithText(TextField, 'Simplify.'), findsOneWidget);
-        await tester.tap(find.text('Save'));
+        await tester.tap(find.byTooltip('Save'));
         await tester.pumpAndSettle();
         final saved = (await lib.quotes()).single;
         expect(saved.text, 'Simplify.');
@@ -292,7 +292,7 @@ void main() {
       await open(tester);
       await scan(tester, fix: 'First page.');
       await scan(tester, fix: 'Second page.');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect((await lib.quotes()).single.text, 'First page.\n\nSecond page.');
     });
@@ -306,7 +306,7 @@ void main() {
         'Typed.',
       );
       await scan(tester, fix: 'Scanned.');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       final saved = (await lib.quotes()).single;
       expect(saved.text, 'Typed.\n\nScanned.');
@@ -331,7 +331,7 @@ void main() {
       (tester) async {
         await open(tester, existing: true);
         await scan(tester);
-        await tester.tap(find.text('Save'));
+        await tester.tap(find.byTooltip('Save'));
         await tester.pumpAndSettle();
         final saved = (await lib.quotes()).single;
         expect(saved.text, 'Old.\n\nSimplify.');

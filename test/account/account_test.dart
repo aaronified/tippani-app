@@ -24,6 +24,7 @@ import 'package:tippani/theme/theme_choice.dart';
 
 import '../support/fake_server.dart';
 import '../support/fake_tools.dart';
+import '../support/tick.dart';
 
 class Rig {
   Rig(this.server, this.controller, this.settings, this.prefs);
@@ -489,7 +490,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('slot-blue')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Doubt');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
@@ -516,11 +517,11 @@ void main() {
         find.descendant(of: dialog, matching: find.text('Fact')),
         findsOneWidget,
       );
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.byTooltip('Save');
       await tester.enterText(find.byType(TextField), 'Things to doubt!');
       await tester.pump();
       expect(find.text('At most 15 letters'), findsOneWidget);
-      expect(tester.widget<FilledButton>(save).enabled, isFalse);
+      expect(tickLit(tester, save), isFalse);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(dialog, findsOneWidget, reason: 'Enter does not get past it');
@@ -529,7 +530,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('At most 15 letters'), findsNothing);
       expect(find.text('15/15'), findsOneWidget);
-      expect(tester.widget<FilledButton>(save).enabled, isTrue);
+      expect(tickLit(tester, save), isTrue);
     });
 
     testWidgets('the password fields stand apart, and each can be shown', (
@@ -631,6 +632,28 @@ void main() {
 
       await tester.tap(find.text('Change password'));
       await tester.pumpAndSettle();
+      // the box ends in the tick and the cross; the tick is lit once each of its three boxes holds something
+      expect(find.widgetWithText(FilledButton, 'Change'), findsNothing);
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      await tester.enterText(
+        find.byKey(const ValueKey('password-new')),
+        'brandnewpass',
+      );
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      // two of the three is not enough: the current password is still empty
+      await tester.enterText(
+        find.byKey(const ValueKey('password-again')),
+        'brandnewpass',
+      );
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('password-new')), findsNothing);
+      expect(r.server.password, isNot('brandnewpass'));
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('password-current')),
         'wrong',
@@ -643,7 +666,9 @@ void main() {
         find.byKey(const ValueKey('password-again')),
         'brandnewpass',
       );
-      await tester.tap(find.text('Change'));
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isTrue);
+      await tester.tap(find.byTooltip('Change'));
       await tester.pumpAndSettle();
       // the dialog stays, says why, and the phone is still paired
       expect(find.textContaining('current password'), findsOneWidget);
@@ -653,7 +678,7 @@ void main() {
         find.byKey(const ValueKey('password-current')),
         'oldpassword',
       );
-      await tester.tap(find.text('Change'));
+      await tester.tap(find.byTooltip('Change'));
       await tester.pumpAndSettle();
       expect(r.server.password, 'brandnewpass');
       expect(find.text('Password changed.'), findsOneWidget);

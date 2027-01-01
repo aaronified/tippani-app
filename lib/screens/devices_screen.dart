@@ -142,7 +142,12 @@ class _DevicesScreenState extends State<DevicesScreen> {
           child: ListView(
             padding: PageHead.under(context, const EdgeInsets.all(16)),
             children: [
-              if (_problem != null) ErrorLine(_problem!),
+              // nothing to show and the read failed: the app's problem state, with the way to read again. With
+              // the list on screen a failure is a line above it
+              if (_problem != null && devices == null)
+                ProblemState(cause: _problem!, onRetry: () => _load(live: true))
+              else if (_problem != null)
+                ErrorLine(_problem!),
               if (devices == null && _problem == null)
                 const LinearProgressIndicator(),
               if (devices != null && devices.isEmpty)

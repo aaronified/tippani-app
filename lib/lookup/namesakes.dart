@@ -12,6 +12,7 @@ import 'casts.dart' show commonsFileUrl;
 import 'games.dart' show Igdb, igdbCoverUrl;
 import 'lookup_http.dart';
 import 'lookups.dart';
+import 'json_read.dart';
 
 /// How many people one source is asked to describe: each costs up to two more requests.
 const maxPerSource = 12;
@@ -21,14 +22,6 @@ const maxOptions = 8;
 const maxOptionWorks = 5;
 
 String _str(Object? v) => v is String ? v.trim() : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 
 // ---- names ----
 
@@ -254,7 +247,7 @@ class Candidate {
       ..tmdb = _str(j['tmdb'])
       ..igdb = _str(j['igdb'])
       ..works = strings(j['works'])
-      ..worksTotal = _num(j['works_total'])
+      ..worksTotal = jsonInt(j['works_total'])
       ..sources = strings(j['sources'])
       ..links = {
         if (links is Map)
@@ -450,7 +443,7 @@ Future<Map<Object?, Object?>?> _get(LookupHttp web, Uri url) async {
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  return _map(answer.json);
+  return jsonMap(answer.json);
 }
 
 final _fourDigits = RegExp(r'[0-9]{4}');
@@ -472,14 +465,14 @@ Future<List<Candidate>> _openLibraryPeople(
   );
   final all =
       <({String id, String name, String born, String died, int n, bool exact})>[
-        for (final d in _maps(body?['docs']))
+        for (final d in jsonMaps(body?['docs']))
           if (_str(d['key']).isNotEmpty)
             (
               id: _str(d['key']).replaceFirst('/authors/', ''),
               name: _str(d['name']),
               born: _str(d['birth_date']),
               died: _str(d['death_date']),
-              n: _num(d['work_count']),
+              n: jsonInt(d['work_count']),
               exact:
                   foldPersonName(_str(d['name'])) == key ||
                   (d['alternate_names'] is List &&
@@ -537,7 +530,7 @@ Future<Candidate?> _openLibraryPerson(LookupHttp web, String id) async {
     ..born = _year(_str(a['birth_date']))
     ..died = _year(_str(a['death_date']))
     ..openLibrary = id
-    ..wikidata = _str(_map(a['remote_ids'])['wikidata'])
+    ..wikidata = _str(jsonMap(a['remote_ids'])['wikidata'])
     ..links = {'openlibrary': address};
   n
     .._key('openlibrary', id)
@@ -548,14 +541,14 @@ Future<Candidate?> _openLibraryPerson(LookupHttp web, String id) async {
   final photo = [
     if (a['photos'] is List)
       for (final p in a['photos'] as List)
-        if (_num(p) > 0) _num(p),
+        if (jsonInt(p) > 0) jsonInt(p),
   ].firstOrNull;
   if (photo != null) {
     n.image = 'https://covers.openlibrary.org/a/id/$photo-L.jpg';
   }
   final works = await _get(web, Uri.parse('$address/works.json?limit=50'));
   n.works = [
-    for (final e in _maps(works?['entries']))
+    for (final e in jsonMaps(works?['entries']))
       if (_str(e['title']).isNotEmpty) _str(e['title']),
   ];
   n.worksTotal = n.works.length;
@@ -590,8 +583,8 @@ Future<Map<String, Map<Object?, Object?>>> _entities(
         },
       ),
     );
-    for (final e in _map(body?['entities']).entries) {
-      final v = _map(e.value);
+    for (final e in jsonMap(body?['entities']).entries) {
+      final v = jsonMap(e.value);
       if (!v.containsKey('missing')) out['${e.key}'] = v;
     }
   }
@@ -603,7 +596,7 @@ List<Map<Object?, Object?>> _statements(
   Map<Object?, Object?> entity,
   String property,
 ) {
-  final all = _maps(_map(entity['claims'])[property]);
+  final all = jsonMaps(jsonMap(entity['claims'])[property]);
   return [
     ...all.where((s) => s['rank'] == 'preferred'),
     ...all.where((s) => s['rank'] != 'preferred' && s['rank'] != 'deprecated'),
@@ -611,7 +604,7 @@ List<Map<Object?, Object?>> _statements(
 }
 
 Object? _value(Map<Object?, Object?> statement) =>
-    _map(_map(statement['mainsnak'])['datavalue'])['value'];
+    jsonMap(jsonMap(statement['mainsnak'])['datavalue'])['value'];
 
 List<String> _values(Map<Object?, Object?> e, String property) => [
   for (final s in _statements(e, property))
@@ -620,15 +613,17 @@ List<String> _values(Map<Object?, Object?> e, String property) => [
 
 List<String> _items(Map<Object?, Object?> e, String property) => [
   for (final s in _statements(e, property))
-    if (_str(_map(_value(s))['id']).isNotEmpty) _str(_map(_value(s))['id']),
+    if (_str(jsonMap(_value(s))['id']).isNotEmpty)
+      _str(jsonMap(_value(s))['id']),
 ];
 
 /// The year a time property states, where it states one to the year or closer.
 String _lifeYear(Map<Object?, Object?> e, String property) {
   for (final s in _statements(e, property)) {
-    final v = _map(_value(s));
+    final v = jsonMap(_value(s));
     final time = _str(v['time']);
-    if (time.isEmpty || (v['precision'] != null && _num(v['precision']) < 9)) {
+    if (time.isEmpty ||
+        (v['precision'] != null && jsonInt(v['precision']) < 9)) {
       continue;
     }
     final m = RegExp(r'^([+-])0*(\d+)-').firstMatch(time);
@@ -638,8 +633,10 @@ String _lifeYear(Map<Object?, Object?> e, String property) {
 }
 
 String _label(Map<Object?, Object?> e) {
-  final en = _str(_map(_map(e['labels'])['en'])['value']);
-  return en.isNotEmpty ? en : _str(_map(_map(e['labels'])['mul'])['value']);
+  final en = _str(jsonMap(jsonMap(e['labels'])['en'])['value']);
+  return en.isNotEmpty
+      ? en
+      : _str(jsonMap(jsonMap(e['labels'])['mul'])['value']);
 }
 
 final _qualifier = RegExp(r'\s*\([^()]*\)\s*$');
@@ -652,7 +649,7 @@ Candidate _wikidataPerson(String id, Map<Object?, Object?> e, String key) {
   final label = _label(e);
   var birthName = '';
   for (final s in _statements(e, 'P1477')) {
-    final v = _map(_value(s));
+    final v = jsonMap(_value(s));
     if (v['language'] == 'en' || v['language'] == 'mul') {
       birthName = _str(v['text']);
       break;
@@ -660,15 +657,15 @@ Candidate _wikidataPerson(String id, Map<Object?, Object?> e, String key) {
   }
   n
     ..name = birthName.isNotEmpty ? birthName : label
-    ..about = _str(_map(_map(e['descriptions'])['en'])['value']);
+    ..about = _str(jsonMap(jsonMap(e['descriptions'])['en'])['value']);
   final called = <String>[
     label,
-    _str(_map(_map(e['labels'])['mul'])['value']),
+    _str(jsonMap(jsonMap(e['labels'])['mul'])['value']),
     n.name,
     for (final lang in const ['en', 'mul'])
-      for (final a in _maps(_map(e['aliases'])[lang])) _str(a['value']),
+      for (final a in jsonMaps(jsonMap(e['aliases'])[lang])) _str(a['value']),
   ];
-  final article = _str(_map(_map(e['sitelinks'])['enwiki'])['title']);
+  final article = _str(jsonMap(jsonMap(e['sitelinks'])['enwiki'])['title']);
   if (article.isNotEmpty) {
     final slug = article.replaceAll(' ', '_');
     n.links['wikipedia'] =
@@ -742,7 +739,7 @@ Future<List<Candidate>> _wikidataPeople(
   final ids = <String>{
     for (final id in refs)
       if (_itemId.hasMatch(id)) id,
-    for (final s in _maps(found?['search']))
+    for (final s in jsonMaps(found?['search']))
       if (_itemId.hasMatch(_str(s['id']))) _str(s['id']),
   };
   if (ids.isEmpty) return const [];
@@ -837,7 +834,7 @@ Future<void> _addBios(
         },
       ),
     );
-    for (final page in _maps(_map(body?['query'])['pages'])) {
+    for (final page in jsonMaps(jsonMap(body?['query'])['pages'])) {
       final first = _str(page['extract']).split('\n').first;
       if (first.isNotEmpty) at[_str(page['title'])]?.bio = first;
     }
@@ -869,7 +866,7 @@ Future<Map<Object?, Object?>?> _tmdb(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  return _map(answer.json);
+  return jsonMap(answer.json);
 }
 
 /// One TMDB person with their ids and credits; null when TMDB has no such record.
@@ -878,7 +875,7 @@ Future<Candidate?> _tmdbPerson(LookupHttp web, String key, String id) async {
     'append_to_response': 'external_ids,combined_credits',
   });
   if (r == null || _str(r['name']).isEmpty) return null;
-  final ids = _map(r['external_ids']);
+  final ids = jsonMap(r['external_ids']);
   final picture = _str(r['profile_path']);
   final n = Candidate('tmdb')
     ..name = _str(r['name'])
@@ -896,13 +893,14 @@ Future<Candidate?> _tmdbPerson(LookupHttp web, String key, String id) async {
   if (imdb.isNotEmpty) {
     n.links['imdb'] = 'https://www.imdb.com/name/${Uri.encodeComponent(imdb)}/';
   }
-  if (_num(ids['tvdb_id']) != 0) {
-    n.links['tvdb'] = 'https://thetvdb.com/people/${_num(ids['tvdb_id'])}';
+  if (jsonInt(ids['tvdb_id']) != 0) {
+    n.links['tvdb'] = 'https://thetvdb.com/people/${jsonInt(ids['tvdb_id'])}';
   }
   // what they are known for first: a director's films, an actor's roles
   List<Map<Object?, Object?>> byVotes(Object? v) =>
-      _maps(v)..sort((a, b) => _num(b['vote_count']) - _num(a['vote_count']));
-  final credits = _map(r['combined_credits']);
+      jsonMaps(v)
+        ..sort((a, b) => jsonInt(b['vote_count']) - jsonInt(a['vote_count']));
+  final credits = jsonMap(r['combined_credits']);
   final crew = byVotes(credits['crew']);
   final list = [
     if (_str(r['known_for_department']) == 'Directing')
@@ -931,7 +929,7 @@ Future<List<Candidate>> _tmdbPeople(
   bool exactOnly = false,
 }) async {
   final r = await _tmdb(web, apiKey, '/search/person', {'query': name});
-  final all = _maps(r?['results']);
+  final all = jsonMaps(r?['results']);
   final exact = [
     for (final h in all)
       if (foldPersonName(_str(h['name'])) == key) h,
@@ -940,8 +938,8 @@ Future<List<Candidate>> _tmdbPeople(
   for (final h in (exact.isEmpty && !exactOnly ? all : exact).take(
     maxPerSource,
   )) {
-    if (_num(h['id']) == 0) continue;
-    final n = await _tmdbPerson(web, apiKey, '${_num(h['id'])}');
+    if (jsonInt(h['id']) == 0) continue;
+    final n = await _tmdbPerson(web, apiKey, '${jsonInt(h['id'])}');
     if (n == null) continue;
     n.exact =
         foldPersonName(n.name) == key || foldPersonName(_str(h['name'])) == key;
@@ -983,23 +981,23 @@ Future<List<Candidate>> _screenSpeakers(
 List<Candidate> _companyNodes(List<Map<Object?, Object?>> found, String key) {
   final out = <Candidate>[];
   for (final c in found) {
-    final id = _num(c['id']) == 0 ? '' : '${_num(c['id'])}';
+    final id = jsonInt(c['id']) == 0 ? '' : '${jsonInt(c['id'])}';
     final n = Candidate('igdb')
       ..name = _str(c['name'])
       ..bio = _str(c['description'])
       ..igdb = id
       ..exact = foldPersonName(_str(c['name'])) == key;
     n._key('igdb', id);
-    final start = _num(c['start_date']);
+    final start = jsonInt(c['start_date']);
     if (start != 0) {
       n.founded =
           '${DateTime.fromMillisecondsSinceEpoch(start * 1000, isUtc: true).year}';
     }
     if (_str(c['url']).isNotEmpty) n.links['igdb'] = _str(c['url']);
-    for (final w in _maps(c['websites'])) {
+    for (final w in jsonMaps(c['websites'])) {
       final url = _str(w['url']);
       if (url.isEmpty) continue;
-      switch (_num(w['category'])) {
+      switch (jsonInt(w['category'])) {
         case 1:
           n.links['official'] = url;
         case 4:
@@ -1010,10 +1008,13 @@ List<Candidate> _companyNodes(List<Map<Object?, Object?>> found, String key) {
           }
       }
     }
-    n.image = igdbCoverUrl(_str(_map(c['logo'])['image_id']));
+    n.image = igdbCoverUrl(_str(jsonMap(c['logo'])['image_id']));
     final seen = <String>{};
     n.works = [
-      for (final g in [..._maps(c['developed']), ..._maps(c['published'])])
+      for (final g in [
+        ...jsonMaps(c['developed']),
+        ...jsonMaps(c['published']),
+      ])
         if (_str(g['name']).isNotEmpty &&
             seen.add(foldPersonName(_str(g['name']))))
           _str(g['name']),
@@ -1191,9 +1192,9 @@ Future<String> _itemOfArticle(LookupHttp web, String ref) async {
           },
         ),
   );
-  final pages = _maps(_map(body?['query'])['pages']);
+  final pages = jsonMaps(jsonMap(body?['query'])['pages']);
   if (pages.length != 1 || pages.first['missing'] == true) return '';
-  final props = _map(pages.first['pageprops']);
+  final props = jsonMap(pages.first['pageprops']);
   if (props.containsKey('disambiguation')) return '';
   return _str(props['wikibase_item']);
 }

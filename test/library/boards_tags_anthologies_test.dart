@@ -77,7 +77,7 @@ void main() {
           'Salt last.',
         );
         await t.pump();
-        await t.tap(find.text('Save'));
+        await t.tap(find.byTooltip('Save'));
         await t.pumpAndSettle();
 
         expect(find.text('Salt last.'), findsOneWidget);
@@ -148,7 +148,7 @@ void main() {
         find.descendant(of: yellow, matching: find.byType(DecoratedBox)).last,
         paints..circle(color: const Color(0xFFE5C34A)),
       );
-      await t.tap(find.text('Save'));
+      await t.tap(find.byTooltip('Save'));
       await t.pumpAndSettle();
       expect((await lib.boards()).single.color, 'yellow');
     });

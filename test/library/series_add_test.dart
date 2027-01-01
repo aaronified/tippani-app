@@ -112,7 +112,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Add a work'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Zzyzx Road'), findsOneWidget);
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     // not on the server yet: the series waits, and is on the phone's copy at once
     final book = (await lib.works()).firstWhere((w) => w.title == 'Zzyzx Road');

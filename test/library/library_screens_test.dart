@@ -16,6 +16,7 @@ import 'package:tippani/widgets/problem_note.dart';
 import '../support/work_page_rig.dart' show WorkPageRig;
 import '../support/fake_sharer.dart';
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 
 /// A library whose search for `alpha` does not answer until [gate] is completed (and for `beta` until [betaGate]
 /// is), so a test can make an old search finish after a newer one was asked for.
@@ -107,6 +108,12 @@ Future<void> tapAdd(WidgetTester tester, String words) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses a form's tick, which is a glyph whose words are its tooltip.
+Future<void> tapTick(WidgetTester tester, String words) async {
+  await tester.tap(find.byTooltip(words));
+  await tester.pumpAndSettle();
+}
+
 Future<void> addQuote(
   WidgetTester tester,
   String words, {
@@ -119,7 +126,7 @@ Future<void> addQuote(
   if (tags != null) await tester.enterText(field('Tags'), tags);
   // Save lights on the frame after the typing
   await tester.pump();
-  await tapText(tester, 'Save');
+  await tapTick(tester, 'Save');
 }
 
 void main() {
@@ -210,12 +217,7 @@ void main() {
       await open(tester);
       await addQuote(tester, '   ');
       // still on the form, with Save off
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
-            .onPressed,
-        isNull,
-      );
+      expect(tickLit(tester, find.byTooltip('Save')), isFalse);
       expect(await lib.quotes(), isEmpty);
     });
 
@@ -228,8 +230,8 @@ void main() {
       await tapText(tester, 'New work');
       await tester.enterText(field('Title'), 'Moby-Dick');
       await tester.enterText(field('Author'), 'Herman Melville');
-      await tapText(tester, 'Save');
-      await tapText(tester, 'Save');
+      await tapTick(tester, 'Save');
+      await tapTick(tester, 'Save');
       final q = (await lib.quotes()).single;
       expect((await lib.work(q.workId!))!.title, 'Moby-Dick');
       expect(find.text('Moby-Dick'), findsOneWidget);
@@ -475,8 +477,8 @@ void main() {
       await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'Walden');
       await tester.enterText(field('Author'), 'Thoreau');
-      await tester.enterText(field('Year'), '1854');
-      await tapText(tester, 'Save');
+      await tester.enterText(field('Date'), '1854');
+      await tapTick(tester, 'Save');
       expect(find.text('Walden'), findsOneWidget);
       expect(find.text('Thoreau · 1854'), findsOneWidget);
       expect(find.text('BOOK'), findsOneWidget);
@@ -485,7 +487,7 @@ void main() {
       await tapText(tester, 'Add a quote');
       await tester.enterText(field('The words'), 'Simplify.');
       await tester.pump();
-      await tapText(tester, 'Save');
+      await tapTick(tester, 'Save');
       expect(find.text('Simplify.'), findsOneWidget);
       expect((await lib.quotes()).single.workId, isNotNull);
     });
@@ -495,14 +497,14 @@ void main() {
       await tapText(tester, 'Works 0');
       await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'X');
-      await tester.enterText(field('Year'), 'nineteen');
+      await tester.enterText(field('Date'), 'nineteen');
       expect(
-        tester.widget<TextField>(field('Year')).controller!.text,
+        tester.widget<TextField>(field('Date')).controller!.text,
         isEmpty,
         reason: 'words cannot be typed',
       );
-      await tester.enterText(field('Year'), '13/1854');
-      await tapText(tester, 'Save');
+      await tester.enterText(field('Date'), '13/1854');
+      await tapTick(tester, 'Save');
       expect(
         find.widgetWithText(ProblemNote, 'There is no month 13.'),
         findsOneWidget,

@@ -119,8 +119,8 @@ class _Case {
   /// Where a change the reader makes elsewhere in the app lands, in the same part of the server.
   final String writePath;
 
-  /// Whether, with nothing to show and the server unreadable, it offers Try again (the Tags and Devices screens
-  /// show the phone's own tags and say why, or say why under a bar, and are read again by pulling).
+  /// Whether, with nothing to show and the server unreadable, it offers Try again (the Tags screen shows the phone's
+  /// own tags and says why, and is read again by pulling).
   final bool retries;
 
   /// Makes the server say [words] for this screen.
@@ -246,7 +246,6 @@ final _cases = <_Case>[
     'Oldphone',
     'Newphone',
     '/auth/touch',
-    retries: false,
   ),
   _Case(
     'Users',

@@ -23,6 +23,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/fitting_segments.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/above_keyboard.dart';
+import '../widgets/message_bar.dart';
 
 /// The word the server uses for "in progress" on a work: reading a book, watching a film or show, playing a game.
 String activeStatusOf(WorkKind kind) => switch (kind) {
@@ -112,9 +113,7 @@ class _ShelfCardState extends State<ShelfCard> {
         widget.onChanged();
       }
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     } finally {
       if (mounted) {
         setState(() {
@@ -507,9 +506,7 @@ class _ReadsEditorState extends State<_ReadsEditor> {
       }
       return true;
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);

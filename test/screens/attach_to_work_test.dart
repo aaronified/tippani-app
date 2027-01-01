@@ -246,7 +246,7 @@ void main() {
         find.text('Anything that does not fit is added to the note.'),
         findsOneWidget,
       );
-      await press(tester, find.widgetWithText(TextButton, 'Save'));
+      await press(tester, find.byTooltip('Save'));
 
       expect(find.text('Attached to $haunted'), findsOneWidget);
       final q = (await lib.quote(loose.id))!;
@@ -262,7 +262,7 @@ void main() {
     await open(tester, server: server);
     await editAndChooseFrom(tester);
     await press(tester, find.textContaining(haunted).last);
-    await press(tester, find.widgetWithText(TextButton, 'Save'));
+    await press(tester, find.byTooltip('Save'));
 
     expect(server.created['/quotes'], isEmpty);
     expect(server.created['/annotations'], hasLength(1));
@@ -294,9 +294,9 @@ void main() {
         'typed here',
       );
       await tester.pumpAndSettle();
-      await press(tester, find.widgetWithText(TextButton, 'Save'));
+      await press(tester, find.byTooltip('Save'));
 
-      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect(find.byTooltip('Save'), findsNothing);
       expect((await lib.quote(loose.id))!.note, 'typed here');
       expect((await lib.quote(loose.id))!.workId, isNull);
     },
@@ -318,7 +318,7 @@ void main() {
       server.features.remove('quote-attach');
       await app.refresh();
 
-      await press(tester, find.widgetWithText(TextButton, 'Save'));
+      await press(tester, find.byTooltip('Save'));
 
       expect(
         find.text(
@@ -326,7 +326,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.widgetWithText(TextButton, 'Save'), findsNothing);
+      expect(find.byTooltip('Save'), findsNothing);
       expect((await lib.quote(loose.id))!.note, 'typed here');
       expect((await lib.quote(loose.id))!.workId, isNull);
       expect(server.attachKeys, isEmpty);

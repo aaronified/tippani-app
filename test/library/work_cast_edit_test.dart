@@ -13,6 +13,7 @@ import 'package:tippani/tools/work_edit_service.dart';
 
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 
 class _NoPicker implements BackupPicker {
   @override
@@ -113,7 +114,13 @@ void main() {
   }
 
   Future<void> press(WidgetTester tester, String label) async {
-    await tester.tap(find.widgetWithText(FilledButton, label));
+    await tester.tap(find.byTooltip(label));
+    await tester.pumpAndSettle();
+  }
+
+  /// Presses the tick a box that asks for one value ends in, by the name it is read out with.
+  Future<void> pressTick(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip(label));
     await tester.pumpAndSettle();
   }
 
@@ -139,7 +146,7 @@ void main() {
     await open(tester);
     await pressMenu(tester, 'Cast actions', 'Add to the cast');
     await fill(tester, 'Actor', 'Ingrid Bergman');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     expect(server.castWrites, isEmpty);
   });
@@ -158,6 +165,46 @@ void main() {
     expect(server.castWrites.single.call, 'POST /books/4/cast');
     expect(server.castWrites.single.body, {'character': 'Ishmael'});
     expect(find.text('Ishmael'), findsOneWidget);
+  });
+
+  testWidgets('a cast row ends in the tick and the cross: the tick lights '
+      'once the row differs, and the cross keeps nothing', (tester) async {
+    await open(tester, cast: [rick]);
+    await pressMenu(tester, 'Row actions', 'Edit');
+    expect(find.widgetWithText(FilledButton, 'Save'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+    final save = find.byTooltip('Save');
+    expect(tickLit(tester, save), isFalse);
+    await fill(tester, 'Actor', 'Bogie');
+    expect(tickLit(tester, save), isTrue);
+    // the same names as it opened on are nothing to keep
+    await fill(tester, 'Actor', 'Humphrey Bogart');
+    expect(tickLit(tester, save), isFalse);
+    await fill(tester, 'Character', 'Richard');
+    expect(tickLit(tester, save), isTrue);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit cast row'), findsNothing);
+    expect(server.castWrites, isEmpty);
+    expect(find.text('Humphrey Bogart as Rick'), findsOneWidget);
+  });
+
+  testWidgets('the IMDb link ends in the tick and the cross: the tick lights '
+      'once a link is typed', (tester) async {
+    await open(tester);
+    await pressMenu(tester, 'Cast actions', 'Fetch cast from IMDb');
+    expect(find.widgetWithText(FilledButton, 'Fetch'), findsNothing);
+    final fetch = find.byTooltip('Fetch');
+    expect(tickLit(tester, fetch), isFalse);
+    await tester.tap(fetch);
+    await tester.pumpAndSettle();
+    expect(server.castWrites, isEmpty);
+    await fill(tester, 'IMDb title link or id (tt...)', 'tt0034583');
+    expect(tickLit(tester, fetch), isTrue);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fetch'), findsNothing);
+    expect(server.castWrites, isEmpty);
   });
 
   testWidgets('editing a row sends both names and shows the change', (
@@ -216,7 +263,7 @@ void main() {
     ];
     await pressMenu(tester, 'Cast actions', 'Fetch cast from TheTVDB');
     await fill(tester, "TheTVDB id (the number on the title's page)", '78901');
-    await press(tester, 'Fetch');
+    await pressTick(tester, 'Fetch');
     expect(server.castWrites.map((w) => w.call), [
       'POST /movies/4/cast/tvdb',
       'POST /movies/4/cast/tvdb',
@@ -236,7 +283,7 @@ void main() {
       "TheTVDB id (the number on the title's page)",
       'thetvdb.com/series/casablanca',
     );
-    await press(tester, 'Fetch');
+    await pressTick(tester, 'Fetch');
     expect(find.textContaining('That is not a TheTVDB id'), findsOneWidget);
     expect(server.castWrites, hasLength(1));
   });
@@ -247,7 +294,7 @@ void main() {
     await open(tester);
     server.tvdbPinned = false;
     await pressMenu(tester, 'Cast actions', 'Fetch cast from TheTVDB');
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();
     expect(server.castWrites, hasLength(1));
   });

@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../app_controller.dart';
 import '../l10n/l10n.dart';
 import '../metadata/supplier_keys.dart';
-import '../theme/danger.dart';
 import '../theme/material_surface.dart';
+import '../widgets/action_row.dart';
 import '../widgets/message_bar.dart';
 import 'admin_widgets.dart';
 import '../widgets/toggles.dart';
@@ -139,46 +139,12 @@ class _SupplierKeysScreenState extends State<SupplierKeysScreen> {
                 ? 'app.admin_sources.built_in'
                 : 'app.admin_sources.not_set',
           );
-    return _card(
-      context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListTile(title: Text(label), subtitle: Text(state)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                Tooltip(
-                  message: context.tr(
-                    saved.isEmpty
-                        ? 'settings.keys.add.aria'
-                        : 'settings.keys.replace.aria',
-                    {'name': label},
-                  ),
-                  child: TextButton(
-                    onPressed: () => _type(field),
-                    child: Text(
-                      context.tr(
-                        saved.isEmpty
-                            ? 'common.action.add.label'
-                            : 'app.account.replace',
-                      ),
-                    ),
-                  ),
-                ),
-                if (saved.isNotEmpty)
-                  TextButton(
-                    style: dangerTextStyle(context),
-                    onPressed: () => _clear(field),
-                    child: Text(context.tr('app.filters.clear')),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return KeyRow(
+      label: label,
+      state: state,
+      isSet: saved.isNotEmpty,
+      onEdit: () => _type(field),
+      onClear: () => _clear(field),
     );
   }
 

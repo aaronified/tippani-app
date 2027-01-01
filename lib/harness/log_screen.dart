@@ -102,7 +102,7 @@ class _LogScreenState extends State<LogScreen> {
     return Scaffold(
       appBar: ShellAppBar(
         // the name of the row that opens it
-        title: Text(context.tr('app.settings.app_log')),
+        title: Text(context.tr('app.hub.phone_log')),
         actions: [
           IconButton(
             tooltip: context.tr('common.action.copy.label'),

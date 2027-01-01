@@ -12,6 +12,7 @@ import '../theme/tabler.dart';
 import 'limit_dot.dart';
 import '../text/text_direction.dart';
 import '../widgets/app_field.dart';
+import '../widgets/message_bar.dart';
 
 /// Thrown by an `onSave` that refused the value (and said why): the field stays open with what was typed, so a
 /// refusal does not cost the reader their words.
@@ -151,6 +152,10 @@ class EditKeys extends StatelessWidget {
                 backgroundColor: armed ? scheme.primary : null,
                 foregroundColor: armed ? scheme.onPrimary : null,
                 side: armed ? BorderSide.none : null,
+                // a reader who asked for no motion sees the tick lit at once: its fill does not fade in
+                animationDuration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : null,
               ),
               icon: const Icon(Ti.check, size: IconSizes.inline),
               onPressed: onSave,
@@ -239,9 +244,7 @@ class PencilKey extends StatelessWidget {
               : scheme.onSurfaceVariant,
         ),
         onPressed: off
-            ? () => ScaffoldMessenger.of(context)
-                ..clearSnackBars()
-                ..showSnackBar(SnackBar(content: Text(whyNot!)))
+            ? () => sayMessage(ScaffoldMessenger.of(context), whyNot!)
             : onPressed,
       ),
     );

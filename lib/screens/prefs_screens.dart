@@ -307,7 +307,7 @@ class ColoursScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = PrefsScope.of(context);
     return PrefPage(
-      title: context.tr('metadata.categories.colours.title'),
+      title: context.tr('app.hub.quote_colours'),
       children: [
         PrefGroup(
           footer: context.tr('app.prefs.the_first_colour_is_the_one'),
@@ -463,7 +463,7 @@ class SectionsScreen extends StatelessWidget {
     }
 
     return PrefPage(
-      title: context.tr('shell.dock.sections.label'),
+      title: context.tr('app.hub.tabs'),
       children: [
         PrefGroup(
           title: context.tr('common.action.show.label'),
@@ -580,7 +580,7 @@ class ReviewPrefsScreen extends StatelessWidget {
     final p = PrefsScope.of(context);
     final on = scope(p.srReviewScope);
     return PrefPage(
-      title: context.tr('app.prefs.daily_review'),
+      title: context.tr('app.hub.asks'),
       children: [
         PrefGroup(
           title: context.tr('app.prefs.each_day'),

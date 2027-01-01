@@ -16,6 +16,7 @@ import '../theme/material_surface.dart';
 import 'background_queue.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/edge_fade_row.dart';
+import '../widgets/sheet_frame.dart';
 import '../widgets/fitting_segments.dart';
 import '../theme/elevation.dart';
 import '../text/text_direction.dart';
@@ -26,7 +27,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/above_keyboard.dart';
+import '../widgets/message_bar.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -144,9 +145,7 @@ class _StagingScreenState extends State<StagingScreen> {
   }
 
   void _say(String m) {
-    final s = ScaffoldMessenger.of(context);
-    s.clearSnackBars();
-    s.showSnackBar(SnackBar(content: Text(m)));
+    sayMessage(ScaffoldMessenger.of(context), m);
   }
 
   /// Sends a change in the background, in the order it was asked for. Nothing waits for it: the rows it concerns are
@@ -989,6 +988,23 @@ class _SelectionBar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  // the worded actions first: a reader reads what they say, and the run of colours, which is known
+                  // at a glance, is what meets the fade
+                  TextButton.icon(
+                    onPressed: onFields,
+                    icon: const Icon(Ti.pencil),
+                    label: Text(context.tr('app.staging.edit_fields')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onShift,
+                    icon: const Icon(Ti.arrowsUpDown),
+                    label: Text(context.tr('app.staging.locations')),
+                  ),
+                  TextButton.icon(
+                    onPressed: onMove,
+                    icon: const Icon(Ti.folderShare),
+                    label: Text(context.tr('staging.bulk.move.label')),
+                  ),
                   for (final c in quoteColors)
                     IconButton(
                       tooltip: context.tr('app.staging.make_it_c', {'c': c}),
@@ -1008,21 +1024,6 @@ class _SelectionBar extends StatelessWidget {
                     icon: const Icon(Ti.heartBroken),
                     onPressed: () => onFavourite(false),
                   ),
-                  TextButton.icon(
-                    onPressed: onFields,
-                    icon: const Icon(Ti.pencil),
-                    label: Text(context.tr('app.staging.edit_fields')),
-                  ),
-                  TextButton.icon(
-                    onPressed: onShift,
-                    icon: const Icon(Ti.arrowsUpDown),
-                    label: Text(context.tr('app.staging.locations')),
-                  ),
-                  TextButton.icon(
-                    onPressed: onMove,
-                    icon: const Icon(Ti.folderShare),
-                    label: Text(context.tr('staging.bulk.move.label')),
-                  ),
                 ],
               ),
             ),
@@ -1033,57 +1034,13 @@ class _SelectionBar extends StatelessWidget {
   }
 }
 
-/// A sheet's frame: its name, the fields scrolling under it, and, where it has one, the press that does the thing
-/// held at the foot beside Cancel, so neither is at the end of a long form (ADR-0133). Rides above the keyboard.
+/// The frame every sheet of this screen wears ([sheetFrame]).
 Widget _sheet(
   BuildContext context,
   String title,
   List<Widget> children, {
   Widget? action,
-}) => AboveKeyboard(
-  child: Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-      ),
-      Flexible(
-        child: VerticalEdgeFade(
-          child: SingleChildScrollView(
-            // a field's floating label stands above its box, and the scroll view would cut the first one's off
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
-            ),
-          ),
-        ),
-      ),
-      if (action != null)
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(context.tr('common.action.cancel.label')),
-                ),
-                action,
-              ],
-            ),
-          ),
-        ),
-    ],
-  ),
-);
+}) => sheetFrame(context, title, children, action: action);
 
 /// What the quote sheet hands back: the fields of the bulk door, and the words when they were changed.
 class _QuoteResult {
@@ -1532,10 +1489,18 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               'reset',
             ])
               AppChip.choice(
-                label: Text(switch (o) {
-                  'set' => context.tr('app.staging.set_to'),
-                  _ => o,
-                }),
+                // the server's names for the operations are English and lower case; the chips say them in the
+                // reader's language, with the capital every other chip has
+                label: Text(
+                  context.tr(switch (o) {
+                    'add' => 'app.staging.op_add',
+                    'subtract' => 'app.staging.op_subtract',
+                    'multiply' => 'app.staging.op_multiply',
+                    'divide' => 'app.staging.op_divide',
+                    'reset' => 'app.staging.op_reset',
+                    _ => 'app.staging.set_to',
+                  }),
+                ),
                 selected: _op == o,
                 onSelected: (_) => setState(() => _op = o),
               ),
@@ -1643,23 +1608,26 @@ class _MoveSheetState extends State<_MoveSheet> {
             shown.length * 72.0,
             MediaQuery.sizeOf(context).height / 2,
           ),
-          child: ListView.builder(
-            itemCount: shown.length,
-            itemBuilder: (context, i) {
-              final w = shown[i];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(w.kind == 'book' ? Ti.book2 : Ti.movie),
-                title: Text(w.title),
-                subtitle: Text(
-                  [
-                    if (w.creator.isNotEmpty) w.creator,
-                    if (w.year != 0) yearText(w.year),
-                  ].join(' · '),
-                ),
-                onTap: () => Navigator.of(context).pop(w),
-              );
-            },
+          // the list ends mid-row where there are more works than fit: the fade says it goes on
+          child: VerticalEdgeFade(
+            child: ListView.builder(
+              itemCount: shown.length,
+              itemBuilder: (context, i) {
+                final w = shown[i];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(w.kind == 'book' ? Ti.book2 : Ti.movie),
+                  title: Text(w.title),
+                  subtitle: Text(
+                    [
+                      if (w.creator.isNotEmpty) w.creator,
+                      if (w.year != 0) yearText(w.year),
+                    ].join(' · '),
+                  ),
+                  onTap: () => Navigator.of(context).pop(w),
+                );
+              },
+            ),
           ),
         ),
       if (widget.groups.isNotEmpty) ...[

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../api/server_call.dart';
@@ -6,6 +7,7 @@ import '../library/models.dart';
 import '../theme/material_surface.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/app_field.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/problem_note.dart';
 
 /// Edits what the server holds about a work beyond its title: description, genres, series, publisher, pages, ISBN
@@ -35,6 +37,24 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
   final _pages = TextEditingController();
   final _isbn = TextEditingController();
   final _links = TextEditingController();
+  late final _fields = [
+    _description,
+    _genres,
+    _series,
+    _seriesNo,
+    _publisher,
+    _subtitle,
+    _pages,
+    _isbn,
+    _links,
+  ];
+  late final _typed = Listenable.merge(_fields);
+
+  /// What each field held when the record was read: the tick lights only once one differs.
+  List<String> _was = const [];
+  List<String> get _now => [for (final c in _fields) c.text.trim()];
+  bool get _changed => _loaded && !listEquals(_now, _was);
+
   bool _loaded = false;
   bool _saving = false;
   String? _error;
@@ -51,17 +71,7 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [
-      _description,
-      _genres,
-      _series,
-      _seriesNo,
-      _publisher,
-      _subtitle,
-      _pages,
-      _isbn,
-      _links,
-    ]) {
+    for (final c in _fields) {
       c.dispose();
     }
     super.dispose();
@@ -88,6 +98,7 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
         _pages.text = pages is int && pages > 0 ? '$pages' : '';
         _isbn.text = _text(r['isbn']);
         _links.text = _text(r['links']);
+        _was = _now;
         _loaded = true;
       });
     } on ServerException catch (e) {
@@ -162,9 +173,13 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('app.work.edit_details')),
         actions: [
-          TextButton(
-            onPressed: _saving || !_loaded ? null : _save,
-            child: Text(context.tr('common.action.save.label')),
+          ListenableBuilder(
+            listenable: _typed,
+            builder: (context, _) => FormKeys(
+              label: context.tr('common.action.save.label'),
+              armed: !_saving && _changed,
+              onSave: _saving || !_changed ? null : _save,
+            ),
           ),
         ],
       ),

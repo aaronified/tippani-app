@@ -8,16 +8,9 @@ import '../text/partial_date.dart';
 import 'films.dart';
 import 'lookup_http.dart';
 import 'text.dart';
+import 'json_read.dart';
 
 String _str(Object? v) => v is String ? v : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 
 /// A film's page at letterboxd.com is named for its title.
 String letterboxdSlug(String title) => title
@@ -43,14 +36,14 @@ FilmRecord? parseLetterboxd(String page, String slug) {
   } on FormatException {
     throw const LookupError(LookupFailure.unreadable);
   }
-  final ld = _map(decoded);
+  final ld = jsonMap(decoded);
   if (_str(ld['name']).trim().isEmpty) {
     throw const LookupError(LookupFailure.unreadable);
   }
   var year = leadingYear(_str(ld['dateCreated']));
   if (year == 0) year = int.tryParse(_lbYear.firstMatch(page)?[1] ?? '') ?? 0;
   final poster = _str(ld['image']).trim();
-  final companies = _maps(ld['productionCompany']);
+  final companies = jsonMaps(ld['productionCompany']);
   return FilmRecord(
     source: 'letterboxd',
     sourceId: slug,
@@ -64,7 +57,7 @@ FilmRecord? parseLetterboxd(String page, String slug) {
         if (g is String) g,
     ],
     director: [
-      for (final d in _maps(ld['director']))
+      for (final d in jsonMaps(ld['director']))
         if (_str(d['name']).trim().isNotEmpty) _str(d['name']).trim(),
     ].join(', '),
     publisher: companies.isEmpty ? '' : _str(companies.first['name']).trim(),
@@ -170,7 +163,7 @@ Future<String> fandomFindWiki(
         continue;
       }
       reached = true;
-      final items = _maps(_map(answer.json)['items']);
+      final items = jsonMaps(jsonMap(answer.json)['items']);
       if (items.isEmpty) continue;
       final host = Uri.tryParse(_str(items.first['url']).trim())?.host ?? '';
       if (!host.endsWith('.fandom.com')) continue;
@@ -215,11 +208,11 @@ Future<FilmRecord?> fandomWorkDetails(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  final pages = _maps(_map(_map(answer.json)['query'])['pages']);
+  final pages = jsonMaps(jsonMap(jsonMap(answer.json)['query'])['pages']);
   if (pages.isEmpty) return null;
   final p = pages.first;
   final overview = _str(p['extract']).trim();
-  final poster = _str(_map(p['original'])['source']).trim();
+  final poster = _str(jsonMap(p['original'])['source']).trim();
   if (p['missing'] == true || (overview.isEmpty && poster.isEmpty)) {
     return null;
   }
@@ -303,14 +296,14 @@ Future<FilmRecord?> wikipediaWorkDetails(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  final pages = _maps(_map(_map(answer.json)['query'])['pages'])
+  final pages = jsonMaps(jsonMap(jsonMap(answer.json)['query'])['pages'])
       .where((p) => p['missing'] != true && _str(p['title']).trim().isNotEmpty)
       .toList();
   // the search's own order
-  pages.sort((a, b) => _num(a['index']) - _num(b['index']));
+  pages.sort((a, b) => jsonInt(a['index']) - jsonInt(b['index']));
   for (final p in pages) {
     final name = _str(p['title']).trim();
-    if (_map(p['pageprops']).containsKey('disambiguation') ||
+    if (jsonMap(p['pageprops']).containsKey('disambiguation') ||
         !wikipediaWorkFits(name, t, mediaType, year)) {
       continue;
     }
@@ -318,7 +311,7 @@ Future<FilmRecord?> wikipediaWorkDetails(
     if (extract.runes.length > 2000) {
       extract = '${String.fromCharCodes(extract.runes.take(1999)).trim()}…';
     }
-    final image = _str(_map(p['original'])['source']).trim();
+    final image = _str(jsonMap(p['original'])['source']).trim();
     if (extract.isEmpty && image.isEmpty) continue;
     return FilmRecord(
       source: 'wikipedia',

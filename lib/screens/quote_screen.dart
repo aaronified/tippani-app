@@ -51,6 +51,7 @@ import '../theme/elevation.dart';
 import '../text/text_direction.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/message_bar.dart';
 
 /// One quote, read in full: drawn as a card, with its note, tags and place, and what can be done with it:
 /// favourite, edit, delete, share it as text or as a picture, or save the picture to a file. It reads only the
@@ -182,9 +183,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _say(String message) {
     final messenger = ScaffoldMessenger.of(context);
     // The newest word first: an older message must not hold up this one.
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    sayMessage(messenger, message);
   }
 
   Future<void> _favourite() async {
@@ -237,11 +236,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
       ClipboardData(text: buildShareText(q, _work, on, ShareFormat.plain)),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(context.tr('account.widget.copied'))),
-      );
+    sayMessage(
+      ScaffoldMessenger.of(context),
+      context.tr('account.widget.copied'),
+    );
   }
 
   void _share() {

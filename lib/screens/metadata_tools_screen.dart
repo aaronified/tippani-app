@@ -615,7 +615,7 @@ class _MetadataToolsScreenState extends State<MetadataToolsScreen>
         title: Text(
           selecting
               ? '${_picked.length} chosen'
-              : context.tr('app.settings.details_and_duplicates'),
+              : context.tr('app.hub.t_missing'),
         ),
         actions: [
           if (selecting)

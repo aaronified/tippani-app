@@ -106,9 +106,9 @@ void main() {
     await settle(t);
   }
 
-  Finder year() => find.widgetWithText(TextField, 'Year');
+  Finder year() => find.widgetWithText(TextField, 'Date');
 
-  /// The box the work's page opens under its Year.
+  /// The box the work's page opens under its Date.
   Finder pageYear() => find.descendant(
     of: find.byKey(const ValueKey('work-year')),
     matching: find.byType(TextField),
@@ -143,7 +143,7 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'Nausea');
     await t.enterText(year(), '10/11/1938');
     await t.pump();
-    await press(t, find.text('Save'));
+    await press(t, find.byTooltip('Save'));
     final w = await only(t);
     expect((w.year, w.monthDay, w.monthDayMine), (1938, '11-10', true));
     await show(t, page(w));
@@ -156,7 +156,7 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'Nausea');
     await t.enterText(year(), '1938');
     await t.pump();
-    await press(t, find.text('Save'));
+    await press(t, find.byTooltip('Save'));
     final w = await only(t);
     expect((w.year, w.monthDay, w.monthDayMine), (1938, '', false));
   });
@@ -170,7 +170,7 @@ void main() {
     expect(yearBox(t), '10/11/1938');
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'La Nausée');
     await t.pump();
-    await press(t, find.text('Save'));
+    await press(t, find.byTooltip('Save'));
     final now = await only(t);
     expect((now.title, now.year, now.monthDay), ('La Nausée', 1938, '11-10'));
     expect(now.monthDayMine, isFalse);
@@ -181,11 +181,11 @@ void main() {
     await open(t);
     final w = await add(t, monthDay: '11-10');
     await show(t, page(w));
-    await press(t, find.byTooltip('Edit Year'));
+    await press(t, find.byTooltip('Edit Date'));
     expect(t.widget<TextField>(pageYear()).controller!.text, '10/11/1938');
     await t.enterText(pageYear(), '11/1938');
     await t.pump();
-    await press(t, find.byTooltip('Save Year'));
+    await press(t, find.byTooltip('Save Date'));
     expect(find.text('November 1938'), findsOneWidget);
     final now = await only(t);
     expect((now.year, now.monthDay, now.monthDayMine), (1938, '11', true));
@@ -196,14 +196,14 @@ void main() {
     await open(t);
     final w = await add(t);
     await show(t, page(w));
-    await press(t, find.byTooltip('Edit Year'));
-    await press(t, find.byTooltip('Pick Year'));
+    await press(t, find.byTooltip('Edit Date'));
+    await press(t, find.byTooltip('Pick Date'));
     // Day and Month each stand on "—"
     expect(
       find.descendant(of: find.byType(Dialog), matching: find.text('—')),
       findsNWidgets(2),
     );
-    expect(find.text('Use 1938'), findsOneWidget);
+    expect(find.byTooltip('Use 1938'), findsOneWidget);
     Future<void> spin(String name, int rows) async {
       final wheel = find.descendant(
         of: find
@@ -224,8 +224,8 @@ void main() {
 
     await spin('Month', 11);
     await spin('Day', 10);
-    await press(t, find.text('Use 10 November 1938'));
-    await press(t, find.byTooltip('Save Year'));
+    await press(t, find.byTooltip('Use 10 November 1938'));
+    await press(t, find.byTooltip('Save Date'));
     expect(find.text('10 November 1938'), findsOneWidget);
     expect((await only(t)).monthDay, '11-10');
   });
@@ -242,7 +242,7 @@ void main() {
     await press(t, find.text('Look up details'));
     await press(t, find.widgetWithText(ListTile, 'Nausea'));
     expect(yearBox(t), '14/04/1938');
-    await press(t, find.text('Save'));
+    await press(t, find.byTooltip('Save'));
     final w = await only(t);
     expect((w.year, w.monthDay, w.monthDayMine), (1938, '04-14', false));
   });
@@ -261,7 +261,7 @@ void main() {
     await press(t, find.widgetWithText(ListTile, 'Nausea'));
     await t.enterText(year(), '1938');
     await t.pump();
-    await press(t, find.text('Save'));
+    await press(t, find.byTooltip('Save'));
     final w = await only(t);
     expect((w.monthDay, w.monthDayMine), ('', true));
   });

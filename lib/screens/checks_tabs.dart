@@ -16,6 +16,7 @@ import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/message_bar.dart';
 
 /// Reads something from the server and draws it, with the same loading, failure and retry for every tab.
 class _Loader<T> extends StatefulWidget {
@@ -175,9 +176,7 @@ Widget guillemetText(BuildContext context, String snippet, {int maxLines = 4}) {
 
 void _say(BuildContext context, String m) {
   if (m.isEmpty) return;
-  final s = ScaffoldMessenger.of(context);
-  s.clearSnackBars();
-  s.showSnackBar(SnackBar(content: Text(m)));
+  sayMessage(ScaffoldMessenger.of(context), m);
 }
 
 Future<bool> _confirm(

@@ -11,6 +11,7 @@ import '../../widgets/outcome.dart';
 import '../../widgets/toggles.dart';
 import '../../widgets/problem_note.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/message_bar.dart';
 
 /// "Mirror into your library" on the Audiobookshelf page: tick the libraries, see what a run will do, run it
 /// again, take the last run back. Nothing is mirrored until a library is ticked.
@@ -133,20 +134,13 @@ class _MirrorSectionState extends State<MirrorSection> {
     if (yes != true) return;
     final left = await widget.kit.mirror!.undoLast();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      // over the message of the run being undone, not queued behind it
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            left.isEmpty
-                ? context.tr('app.listen.mirror_undone')
-                : context.tr('app.listen.mirror_undone_left', {
-                    'n': left.length,
-                  }),
-          ),
-        ),
-      );
+    // over the message of the run being undone, not queued behind it
+    sayMessage(
+      ScaffoldMessenger.of(context),
+      left.isEmpty
+          ? context.tr('app.listen.mirror_undone')
+          : context.tr('app.listen.mirror_undone_left', {'n': left.length}),
+    );
   }
 
   @override

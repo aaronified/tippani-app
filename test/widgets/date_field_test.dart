@@ -21,6 +21,7 @@ import 'package:tippani/widgets/date_field.dart';
 import '../support/fake_anthologies.dart';
 import '../support/fake_server.dart';
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 
 /// A reader gives a date: a birth, a quote's day, a day a book was finished. Every one is taken by the same field, which
 /// accepts figures and dividers, has a calendar that goes before the common era, and keeps what it was not asked to
@@ -293,14 +294,14 @@ void main() {
         await t.tap(find.byTooltip('Pick Born'));
         await t.pumpAndSettle();
         if (stop == 'year') {
-          await t.tap(find.text('Use 1938'));
+          await t.tap(find.byTooltip('Use 1938'));
         } else {
           await spin(t, 'Month', 11);
           if (stop == 'month') {
-            await t.tap(find.text('Use November 1938'));
+            await t.tap(find.byTooltip('Use November 1938'));
           } else {
             await spin(t, 'Day', 10);
-            await t.tap(find.text('Use 10 November 1938'));
+            await t.tap(find.byTooltip('Use 10 November 1938'));
           }
         }
         await t.pumpAndSettle();
@@ -319,12 +320,43 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('March 375 BCE'), findsOneWidget);
       await spin(t, 'Day', 15);
-      await t.tap(find.text('Use 15 March 375 BCE'));
+      await t.tap(find.byTooltip('Use 15 March 375 BCE'));
       await t.pumpAndSettle();
       await tick(t, 'Born');
       expect(sent(server, 'born'), ['-0375-03-15']);
       expect(find.text('15 March 375 BCE'), findsWidgets);
     });
+
+    testWidgets(
+      'they end in the tick and the cross: the tick lights once the '
+      'wheels say a date the box does not hold, and the cross keeps the box',
+      (t) async {
+        await person(t);
+        await edit(t, 'Born');
+        await t.enterText(boxOf('person-born'), '1938');
+        await t.tap(find.byTooltip('Pick Born'));
+        await t.pumpAndSettle();
+        expect(within(find.byType(FilledButton)), findsNothing);
+        expect(within(find.text('Cancel')), findsNothing);
+        expect(tickLit(t, find.byTooltip('Use 1938')), isFalse);
+        await spin(t, 'Month', 11);
+        expect(tickLit(t, find.byTooltip('Use November 1938')), isTrue);
+        await spin(t, 'Month', -11);
+        expect(tickLit(t, find.byTooltip('Use 1938')), isFalse);
+        await t.tap(within(find.text('Circa')));
+        await t.pumpAndSettle();
+        expect(tickLit(t, find.byTooltip('Use c. 1938')), isTrue);
+        await t.tap(within(find.byTooltip('Cancel')));
+        await t.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+        expect(typed(t, 'person-born'), '1938');
+        // an empty box holds no date, so whatever the wheels open on is one to use
+        await t.enterText(boxOf('person-born'), '');
+        await t.tap(find.byTooltip('Pick Born'));
+        await t.pumpAndSettle();
+        expect(tickLit(t, useTick), isTrue);
+      },
+    );
 
     testWidgets('an empty field reaches any year from the wheels alone', (
       t,
@@ -339,7 +371,7 @@ void main() {
       await spin(t, 'Century', 3 - year ~/ 100);
       await spin(t, 'Decade', 1 - year ~/ 10 % 10);
       await spin(t, 'Year', 0 - year % 10);
-      await t.tap(find.text('Use 310 BCE'));
+      await t.tap(find.byTooltip('Use 310 BCE'));
       await t.pumpAndSettle();
       expect(typed(t, 'person-born'), '310');
     });
@@ -367,7 +399,7 @@ void main() {
     }
 
     Future<void> use(WidgetTester t, String words) async {
-      await t.tap(within(find.text('Use $words')));
+      await t.tap(within(find.byTooltip('Use $words')));
       await t.pumpAndSettle();
     }
 
@@ -382,18 +414,18 @@ void main() {
     testWidgets('"—" drops the day, or the month and the day', (t) async {
       await open(t, DateSpec.lived, '1938-11-10');
       await spin(t, 'Day', -10);
-      expect(within(find.text('Use November 1938')), findsOneWidget);
+      expect(within(find.byTooltip('Use November 1938')), findsOneWidget);
       await spin(t, 'Day', 10);
       await spin(t, 'Month', -11);
-      expect(within(find.text('Use 1938')), findsOneWidget);
+      expect(within(find.byTooltip('Use 1938')), findsOneWidget);
     });
 
     testWidgets('keeps a real day as the month and the year change', (t) async {
       await open(t, DateSpec.lived, '2024-01-31');
       await spin(t, 'Month', 1);
-      expect(within(find.text('Use 29 February 2024')), findsOneWidget);
+      expect(within(find.byTooltip('Use 29 February 2024')), findsOneWidget);
       await spin(t, 'Year', 1);
-      expect(within(find.text('Use 28 February 2025')), findsOneWidget);
+      expect(within(find.byTooltip('Use 28 February 2025')), findsOneWidget);
     });
 
     testWidgets('has no year 0: with century and decade at 0 the year starts '
@@ -404,10 +436,10 @@ void main() {
       expect(zero(), findsOneWidget);
       // 100, and the century is turned to 00
       await spin(t, 'Century', -1);
-      expect(within(find.text('Use 1')), findsOneWidget);
+      expect(within(find.byTooltip('Use 1')), findsOneWidget);
       expect(zero(), findsNothing);
       await spin(t, 'Century', 1);
-      expect(within(find.text('Use 101')), findsOneWidget);
+      expect(within(find.byTooltip('Use 101')), findsOneWidget);
       expect(zero(), findsOneWidget);
     });
 
@@ -416,7 +448,7 @@ void main() {
     ) async {
       await open(t, DateSpec.lived, '10');
       await spin(t, 'Decade', -1);
-      expect(within(find.text('Use 1')), findsOneWidget);
+      expect(within(find.byTooltip('Use 1')), findsOneWidget);
     });
 
     testWidgets('of a reading date offers nothing from the future, no year '
@@ -430,10 +462,10 @@ void main() {
       await spin(t, 'Century', 40);
       await spin(t, 'Decade', 9);
       await spin(t, 'Year', 9);
-      expect(within(find.text('Use ${limit.year}')), findsOneWidget);
+      expect(within(find.byTooltip('Use ${limit.year}')), findsOneWidget);
       await spin(t, 'Month', 13);
       await spin(t, 'Day', 32);
-      await t.tap(within(find.textContaining('Use ')));
+      await t.tap(within(useTick));
       await t.pumpAndSettle();
       expect(DateSpec.read.refusal(c.value!), isNull);
       expect(
@@ -447,7 +479,7 @@ void main() {
       await spin(t, 'Decade', -9);
       await spin(t, 'Year', -9);
       await spin(t, 'Month', -13);
-      expect(within(find.text('Use 1000')), findsOneWidget);
+      expect(within(find.byTooltip('Use 1000')), findsOneWidget);
     });
 
     testWidgets('of a year alone is one of three', (t) async {
@@ -465,7 +497,7 @@ void main() {
       expect(within(find.text('—')), findsNothing);
       await spin(t, 'Day', -40);
       await spin(t, 'Month', -13);
-      expect(within(find.text('Use 1 January 2025')), findsOneWidget);
+      expect(within(find.byTooltip('Use 1 January 2025')), findsOneWidget);
     });
 
     testWidgets('steps up and down for a screen reader, and says where it is', (
@@ -507,7 +539,7 @@ void main() {
       await finger.moveBy(const Offset(0, -20));
       await finger.moveBy(const Offset(0, -88));
       await t.pump();
-      await t.tap(within(find.textContaining('Use ')));
+      await t.tap(within(useTick));
       await t.pumpAndSettle();
       await finger.up();
       expect(c.text.text, '1936');
@@ -551,7 +583,7 @@ void main() {
     await t.tap(find.text('BCE'));
     await t.tap(find.text('Circa'));
     await t.pump();
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     final said = (await lib.quotes()).single.kindFields;
     expect((said.occasionDate, said.occasionCirca), ('-0150', true));
@@ -655,9 +687,9 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     // no scrolling has been done
-    expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+    expect(within(find.byTooltip('Cancel')).hitTestable(), findsOneWidget);
     expect(
-      within(find.text('Use c. 10 November 1938')).hitTestable(),
+      within(find.byTooltip('Use c. 10 November 1938')).hitTestable(),
       findsOne,
     );
     for (final name in ['Day', 'Month', 'Century', 'Decade', 'Year']) {
@@ -674,7 +706,7 @@ void main() {
     await t.ensureVisible(within(find.text('Circa')));
     await t.pumpAndSettle();
     expect(within(find.text('Circa')).hitTestable(), findsOneWidget);
-    expect(within(find.text('Cancel')).hitTestable(), findsOneWidget);
+    expect(within(find.byTooltip('Cancel')).hitTestable(), findsOneWidget);
     await spin(t, 'Year', 1);
     expect(t.takeException(), isNull);
   });
@@ -683,6 +715,12 @@ void main() {
 /// What is in the picker.
 Finder within(Finder what) =>
     find.descendant(of: find.byType(Dialog), matching: what);
+
+/// The wheels' tick, whatever date its name says: "Use" and the date in words.
+final Finder useTick = find.byWidgetPredicate(
+  (w) => w is Tooltip && (w.message ?? '').startsWith('Use '),
+  description: 'the tick named "Use" and a date',
+);
 
 /// The wheel under the heading [name].
 Finder wheel(String name) => find.descendant(

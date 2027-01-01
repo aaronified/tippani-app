@@ -7,6 +7,7 @@ import 'package:tippani/screens/series_tab.dart';
 import 'package:tippani/tools/work_edit_service.dart';
 
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 
 class _Edit implements WorkEditService {
   final sent = <(String, String, double)>[];
@@ -119,24 +120,28 @@ void main() {
     }
   });
 
-  testWidgets('the name is changed in a dialog that ends in Cancel and Save', (
-    t,
-  ) async {
-    await show(t);
-    await t.tap(find.text('Rename'));
-    await t.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
-    final save = find.widgetWithText(FilledButton, 'Save');
-    // an empty name cannot be saved
-    await t.enterText(find.byType(TextField), '');
-    await t.pump();
-    expect(t.widget<FilledButton>(save).enabled, isFalse);
-    await t.enterText(find.byType(TextField), 'The Earthsea Cycle');
-    await t.pump();
-    await t.tap(save);
-    await t.pumpAndSettle();
-    expect(find.text('The Earthsea Cycle'), findsOneWidget);
-  });
+  testWidgets(
+    'the name is changed in a dialog that ends in the cross and the tick',
+    (t) async {
+      await show(t);
+      await t.tap(find.text('Rename'));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Cancel'), findsOneWidget);
+      final save = find.byTooltip('Save');
+      // an empty name cannot be saved: the tick is not lit, and pressing it leaves the dialog open
+      await t.enterText(find.byType(TextField), '');
+      await t.pump();
+      expect(tickLit(t, save), isFalse);
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'The Earthsea Cycle');
+      await t.pump();
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(find.text('The Earthsea Cycle'), findsOneWidget);
+    },
+  );
 
   testWidgets('Not a series removes it and it does not come back', (t) async {
     await show(t);

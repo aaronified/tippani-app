@@ -8,6 +8,7 @@ export '../widgets/dialogs.dart' show confirmDialog;
 
 import '../widgets/section_heading.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/message_bar.dart';
 
 /// Reads something from the server and draws it: a bar while it loads, the server's own words and a Try again
 /// when it cannot be read, and [builder] with the data and a way to read it again when it can.
@@ -112,15 +113,13 @@ class AdminHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
-    child: Text(text.toUpperCase(), style: headingStyle(context)),
+    child: Text(inCapitals(text), style: headingStyle(context, text)),
   );
 }
 
 /// Says [text] in a bar at the bottom of the screen.
 void say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  sayMessage(ScaffoldMessenger.of(context), text);
 }
 
 /// Runs [action] and tells the reader what the server said when it refuses. Returns whether it worked.

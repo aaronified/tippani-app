@@ -76,14 +76,14 @@ void main() {
 
       await press(t, on('TMDB key', 'Add'));
       await t.enterText(find.byType(TextField), 'abc-secret-123');
-      await press(t, find.widgetWithText(FilledButton, 'Save'));
+      await press(t, find.byTooltip('Save'));
       expect(on('TMDB key', 'Saved'), findsOneWidget);
       expect(find.textContaining('abc-secret-123'), findsNothing);
 
       // Replace starts empty, and saving nothing keeps what there is
       await press(t, on('TMDB key', 'Replace'));
       expect(find.textContaining('abc-secret-123'), findsNothing);
-      await press(t, find.widgetWithText(FilledButton, 'Save'));
+      await press(t, find.byTooltip('Save'));
       expect(on('TMDB key', 'Saved'), findsOneWidget);
 
       await press(t, on('TMDB key', 'Clear'));
@@ -94,7 +94,7 @@ void main() {
       // the domain is not a secret, and is shown
       await press(t, on('Amazon domain', 'Add'));
       await t.enterText(find.byType(TextField), 'co.uk');
-      await press(t, find.widgetWithText(FilledButton, 'Save'));
+      await press(t, find.byTooltip('Save'));
       expect(on('Amazon domain', 'co.uk'), findsOneWidget);
 
       final scrape = find.byType(Switch);

@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../../listen/abs/abs_client.dart';
 import '../../listen/listen_kit.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/message_bar.dart';
 
 /// The two things a listener can do about where they are in a book, beside Resume and Play: take it off Continue
 /// listening, and reset the progress (which also takes it off). Both are done on the Audiobookshelf server, so every
@@ -37,11 +38,7 @@ Future<bool> runProgressAction(
     final me = await client.me();
     final p = me.progress.where((x) => x.itemId == itemId).firstOrNull;
     if (p == null || p.id.isEmpty) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(content: Text(tr('app.listen.no_progress_to_change'))),
-        );
+      sayMessage(messenger, tr('app.listen.no_progress_to_change'));
       return false;
     }
     if (action == ProgressAction.reset) {
@@ -50,24 +47,15 @@ Future<bool> runProgressAction(
     } else {
       await client.removeFromContinueListening(p.id);
     }
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            action == ProgressAction.reset
-                ? tr('app.listen.progress_reset')
-                : tr('app.listen.removed_from_continue'),
-          ),
-        ),
-      );
+    sayMessage(
+      messenger,
+      action == ProgressAction.reset
+          ? tr('app.listen.progress_reset')
+          : tr('app.listen.removed_from_continue'),
+    );
     return true;
   } on AbsException {
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(tr('app.listen.progress_change_failed'))),
-      );
+    sayMessage(messenger, tr('app.listen.progress_change_failed'));
     return false;
   }
 }

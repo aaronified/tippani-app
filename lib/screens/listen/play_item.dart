@@ -8,6 +8,7 @@ import '../../listen/listen_kit.dart';
 import '../../listen/listen_scope.dart';
 import 'abs_book_screen.dart';
 import 'player_screen.dart';
+import '../../widgets/message_bar.dart';
 
 /// Starts, or goes on with, the audiobook [itemId] and shows the full-screen player. The one function the work page's
 /// Listen button, the Audiobookshelf page, Continue and a chapter or bookmark all call, so the book starts the same way
@@ -38,11 +39,10 @@ Future<void> playItem(
       );
     } on AbsException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(content: Text(context.tr(absProblemToken(e)))),
-          );
+        sayMessage(
+          ScaffoldMessenger.of(context),
+          context.tr(absProblemToken(e)),
+        );
       }
       return;
     } finally {

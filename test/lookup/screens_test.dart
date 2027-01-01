@@ -193,7 +193,7 @@ void main() {
     await press(tester, find.text('Look up details'));
     expect(find.text('Looked up by this phone.'), findsOneWidget);
     await press(tester, find.text('Fooled by Randomness').first);
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     final saved = (await lib.works()).firstWhere(
       (w) => w.title == 'Fooled by Randomness',
     );

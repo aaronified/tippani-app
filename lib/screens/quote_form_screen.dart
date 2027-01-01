@@ -23,6 +23,7 @@ import '../text/language_names.dart';
 import '../widgets/date_field.dart';
 import '../widgets/combo_field.dart';
 import '../widgets/field_edge_fade.dart';
+import '../widgets/form_keys.dart';
 import 'add_kind.dart';
 import 'attach_quote_screen.dart';
 import 'capture_screen.dart';
@@ -752,9 +753,10 @@ class _QuoteFormScreenState extends State<QuoteFormScreen> {
         actions: [
           ListenableBuilder(
             listenable: _typed,
-            builder: (context, _) => TextButton(
-              onPressed: _saving || !_savable ? null : _save,
-              child: Text(context.tr('common.action.save.label')),
+            builder: (context, _) => FormKeys(
+              label: context.tr('common.action.save.label'),
+              armed: !_saving && _savable,
+              onSave: _saving || !_savable ? null : _save,
             ),
           ),
         ],

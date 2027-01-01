@@ -18,6 +18,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/problem_note.dart';
 import 'library_widgets.dart';
 import '../widgets/above_keyboard.dart';
+import '../widgets/message_bar.dart';
 
 /// The source a work's file belongs to: 'book' for a book, 'screen' for a film or a show (a game has none).
 String? sourceSubjectOf(Work w) => switch (w.kind) {
@@ -27,9 +28,7 @@ String? sourceSubjectOf(Work w) => switch (w.kind) {
 };
 
 void _say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  sayMessage(ScaffoldMessenger.of(context), text);
 }
 
 /// Runs [job]; says the server's words when it refuses. True when it worked.

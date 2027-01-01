@@ -27,9 +27,6 @@ abstract class WorkDetailsSource {
   });
 }
 
-/// How long fetched details are trusted before a work's page asks again.
-const detailsFreshFor = Duration(days: 1);
-
 /// Fetches a work's record and its cast from the paired server.
 class PairedWorkDetails implements WorkDetailsSource {
   PairedWorkDetails(

@@ -407,10 +407,16 @@ class _Tile extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
+                  // a tile that does something stands raised, as a button; one that only states a fact (the
+                  // quotes kept on this phone) lies flat, so it does not ask to be pressed
+                  color: f.onTap == null
+                      ? Colors.transparent
+                      : scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(11),
                   border: Border.all(color: scheme.outlineVariant),
-                  boxShadow: Elevation.boxShadowsOf(context),
+                  boxShadow: f.onTap == null
+                      ? null
+                      : Elevation.boxShadowsOf(context),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

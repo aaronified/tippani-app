@@ -10,6 +10,7 @@ import 'prefs_widgets.dart';
 import '../theme/tabler.dart';
 import '../text/soft_breaks.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/text_prompt.dart';
@@ -129,6 +130,18 @@ class _AccountScreenState extends State<AccountScreen> {
     if (done == true && mounted) {
       _say(context.tr('app.account.password_changed'));
     }
+  }
+
+  /// Whether what is on the page differs from what the server keeps, so Save has something to save.
+  bool get _notifyChanged {
+    final s = _notify;
+    return s != null &&
+        (_pushUser.text.trim() != s.pushoverUser ||
+            _appToken.text.trim().isNotEmpty ||
+            _onDaily != s.onDaily ||
+            _onImport != s.onImport ||
+            _onFetch != s.onFetch ||
+            _onBackup != s.onBackup);
   }
 
   Future<void> _saveNotify() async {
@@ -258,9 +271,12 @@ class _AccountScreenState extends State<AccountScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
                 child: AppTextField(
+                  // beside a password field, whose label always stands above: one form, one label style
+                  floatingLabel: FloatingLabelBehavior.always,
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
                   label: context.tr('account.notify.user.label'),
+                  onChanged: (_) => setState(() {}),
                 ),
               ),
               if (!_notify!.serverAppToken)
@@ -275,6 +291,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: PasswordField(
                     controller: _appToken,
                     label: context.tr('app.account.pushover_app_token'),
+                    onChanged: (_) => setState(() {}),
                     helperText: _notify!.hasAppToken
                         ? context.tr('app.account.one_is_saved_type_a_new')
                         : null,
@@ -289,8 +306,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    // off until something differs from what is saved: a button that looks ready with nothing
+                    // to save teaches the reader to stop reading it
                     FilledButton(
-                      onPressed: _busy ? null : _saveNotify,
+                      onPressed: _busy || !_notifyChanged ? null : _saveNotify,
                       child: Text(context.tr('common.action.save.label')),
                     ),
                     OutlinedButton(
@@ -410,28 +429,35 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           controller: _current,
           autofocus: true,
           label: context.tr('app.account.current_password'),
+          onChanged: (_) => setState(() {}),
         ),
         PasswordField(
           key: const ValueKey('password-new'),
           controller: _next,
           label: context.tr('app.account.new_password'),
+          onChanged: (_) => setState(() {}),
         ),
         PasswordField(
           key: const ValueKey('password-again'),
           controller: _again,
           label: context.tr('app.account.new_password_again'),
           errorText: _error,
+          onChanged: (_) => setState(() {}),
         ),
       ],
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context, false),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        onPressed: _busy ? null : _submit,
-        child: Text(context.tr('settings.languages.iso.change.label')),
+      DialogKeys(
+        label: context.tr('account.password.label'),
+        action: context.tr('settings.languages.iso.change.label'),
+        // lit once each box holds something: there is then a password to change to
+        armed:
+            _current.text.isNotEmpty &&
+            _next.text.isNotEmpty &&
+            _again.text.isNotEmpty,
+        // nothing to press while the server is answering
+        onSave: _busy ? null : _submit,
+        onDiscard: () => Navigator.pop(context, false),
       ),
     ],
   );

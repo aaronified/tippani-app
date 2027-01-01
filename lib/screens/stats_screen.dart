@@ -536,6 +536,21 @@ class _RenderTiles extends RenderBox
   return wide;
 }
 
+/// How many lines [text] takes in [style] when set [width] wide.
+int _lines(BuildContext context, String text, TextStyle? style, double width) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: math.max(width, 1));
+  final lines = painter.computeLineMetrics().length;
+  painter.dispose();
+  return lines;
+}
+
 enum _Stream { saves, quiz, practice }
 
 class _Activity extends StatefulWidget {
@@ -1025,11 +1040,18 @@ class _SuperTile extends StatelessWidget {
         ),
       ],
     );
-    // beside the picture a name has the row less the picture, its gap and the tile's padding
+    // beside the picture a name has the row less the picture, its gap and the tile's padding. The picture goes above
+    // where a word of the name would not fit there, and where the name would run past three lines in a tile that
+    // shares its row, which is the tile it gets whenever its longest word fits in half: a long name was set a word
+    // to a line there, nine lines tall, and stretched the row
+    const beside = 24 + 40 + 10;
+    final half = (room - _RenderTiles.gap) / 2;
     final artAbove =
         art != null &&
-        _measured(context, title, theme.textTheme.titleSmall).word >
-            room - 24 - 40 - 10;
+        (_measured(context, title, theme.textTheme.titleSmall).word >
+                room - beside ||
+            _lines(context, title, theme.textTheme.titleSmall, half - beside) >
+                3);
     return Material(
       elevation: Elevation.of(context),
       shadowColor: Elevation.shadowOf(context),

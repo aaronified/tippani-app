@@ -82,7 +82,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(
-        title: Text(context.tr('app.connect.your_tippani_server')),
+        // the name of the row that opens it (ADR-0166): before a server is set that row asks to connect
+        title: Text(
+          context.tr(
+            widget.controller.serverUrl == null
+                ? 'app.home.connect_to_your_server'
+                : 'app.hub.address',
+          ),
+        ),
       ),
       body: UnderTheBar(
         builder: (context) => ListView(

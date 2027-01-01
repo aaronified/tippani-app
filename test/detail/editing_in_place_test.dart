@@ -64,11 +64,11 @@ void main() {
       'no dialog', (tester) async {
     final rig = await WorkPageRig.open(tester);
     await WorkPageRig.showEmptyFields(tester);
-    await tester.tap(find.byTooltip('Edit Year'));
+    await tester.tap(find.byTooltip('Edit Date'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
-    expect(find.byTooltip('Discard Year'), findsOneWidget);
-    final save = find.byTooltip('Save Year');
+    expect(find.byTooltip('Discard Date'), findsOneWidget);
+    final save = find.byTooltip('Save Date');
     expect(save, findsOneWidget);
     Color? fill() => tester
         .widget<IconButton>(
@@ -83,8 +83,8 @@ void main() {
     expect(fill(), isNotNull);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Save Year'), findsNothing);
-    expect(find.byTooltip('Edit Year'), findsOneWidget);
+    expect(find.byTooltip('Save Date'), findsNothing);
+    expect(find.byTooltip('Edit Date'), findsOneWidget);
     expect((await rig.library.work(rig.workId))!.year, 1854);
   });
 }

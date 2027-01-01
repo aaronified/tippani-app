@@ -190,7 +190,7 @@ void main() {
       'Taste twice.',
     );
     await t.pump();
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
 
     expect(await lib.quotes(boardId: board.id), hasLength(2));
@@ -326,7 +326,7 @@ void main() {
     await _show(t, QuoteFormScreen(store: MemoryLibrary(), kind: AddKind.book));
     await t.enterText(find.widgetWithText(TextField, 'The words'), _english);
     await t.pump();
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     expect(
       find.widgetWithText(ProblemNote, 'Choose the work this line is from.'),
@@ -339,9 +339,9 @@ void main() {
   ) async {
     await _show(t, WorkFormScreen(store: MemoryLibrary()));
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'Walden');
-    await t.enterText(find.widgetWithText(TextField, 'Year'), '13/1854');
+    await t.enterText(find.widgetWithText(TextField, 'Date'), '13/1854');
     await t.pump();
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     expect(
       find.widgetWithText(ProblemNote, 'There is no month 13.'),

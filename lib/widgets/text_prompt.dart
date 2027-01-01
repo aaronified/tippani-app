@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import 'app_field.dart';
 import 'dialogs.dart';
+import 'form_keys.dart';
 
 /// Asks for one line of text in a small dialog. Returns what was typed, or null when it was cancelled.
 ///
-/// The action is not offered while the field is empty; [needed] false makes an empty answer one too (it is what puts
-/// a built-in name back). Past [maxLength], counted as the server counts, by code point, the field says so and the
-/// action is off. What comes back is trimmed unless [trim] is false. [secret] hides what is typed.
+/// It ends in the tick and the cross (ADR-0170): the tick is named [action] and is lit once what is typed can be kept
+/// and differs from [initial]. An empty field cannot be kept; [needed] false makes an empty answer one too (it is
+/// what puts a built-in name back). Past [maxLength], counted as the server counts, by code point, the field says so
+/// and the tick does nothing. What comes back is trimmed unless [trim] is false. [secret] hides what is typed.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -134,14 +136,14 @@ class _TextPromptState extends State<_TextPrompt> {
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _done(),
           ),
+    // the pair every edit wears: the tick named for the action and lit once what is typed can be kept and differs
+    // from what was there, the cross the way out
     actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        onPressed: _ready ? _done : null,
-        child: Text(widget.action),
+      DialogKeys(
+        label: widget.title,
+        action: widget.action,
+        armed: _value != widget.initial,
+        onSave: _ready ? _done : null,
       ),
     ],
   );

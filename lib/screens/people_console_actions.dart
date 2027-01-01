@@ -14,11 +14,10 @@ import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/above_keyboard.dart';
+import '../widgets/message_bar.dart';
 
 void _say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  sayMessage(ScaffoldMessenger.of(context), text);
 }
 
 /// Runs [job] and says what the server refused with (with [fetching], as a fetch that could not be done). True when

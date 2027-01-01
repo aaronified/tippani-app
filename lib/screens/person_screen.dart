@@ -36,6 +36,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/message_bar.dart';
 
 /// Opens the page of whoever a pill names: a person's, or (for a character in a film, show or game) the character's.
 /// A name the server holds no record of still gets a page (their picture, the quotes), with a note saying so.
@@ -658,11 +659,7 @@ class _PersonScreenState extends State<PersonScreen> {
     }
     if (!mounted) return;
     if (found == null) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(content: Text(context.tr('identity.signature.fetch.none'))),
-        );
+      sayMessage(messenger, context.tr('identity.signature.fetch.none'));
       return;
     }
     if (!await _wantsSignature(found, _p?.name ?? widget.name) || !mounted) {
@@ -763,9 +760,7 @@ class _PersonScreenState extends State<PersonScreen> {
       await _dir?.refresh();
       await _load();
     } on ServerException catch (x) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(x.message)));
+      sayMessage(messenger, x.message);
       throw const KeepOpen();
     }
   }
@@ -892,9 +887,7 @@ class _PersonScreenState extends State<PersonScreen> {
       if (_lookups != null && mounted && phoneShouldTry(e)) {
         return _lookUpHere();
       }
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     }
   }
 
@@ -1313,9 +1306,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       setState(() => _id = id);
       await _load();
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     }
   }
 
@@ -1517,9 +1508,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       all = await c.libraryWorks();
     } on ServerException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        sayMessage(ScaffoldMessenger.of(context), e.message);
       }
       return;
     }
@@ -1530,13 +1519,10 @@ class _CharacterScreenState extends State<CharacterScreen> {
         if (!on.contains('${w.kind}:${w.id}')) w,
     ];
     if (open.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(context.tr('identity.character.works.add.none')),
-          ),
-        );
+      sayMessage(
+        ScaffoldMessenger.of(context),
+        context.tr('identity.character.works.add.none'),
+      );
       return;
     }
     final pick = await pickWorkForCharacter(context, open);
@@ -1547,17 +1533,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
       () => c.addToWork(ch.id, work, actor: actor),
     )) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                context.tr('identity.character.works.add.done', {
-                  'title': work.title,
-                }),
-              ),
-            ),
-          );
+        sayMessage(
+          ScaffoldMessenger.of(context),
+          context.tr('identity.character.works.add.done', {
+            'title': work.title,
+          }),
+        );
       }
       await _afterChange();
     }
@@ -1587,25 +1568,18 @@ class _CharacterScreenState extends State<CharacterScreen> {
         to = fate.to;
       } on ServerException catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(SnackBar(content: Text(e.message)));
+          sayMessage(ScaffoldMessenger.of(context), e.message);
         }
         return;
       }
     }
     if (mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              context.tr('identity.character.works.remove.done', {
-                'title': a.workTitle,
-              }),
-            ),
-          ),
-        );
+      sayMessage(
+        ScaffoldMessenger.of(context),
+        context.tr('identity.character.works.remove.done', {
+          'title': a.workTitle,
+        }),
+      );
     }
     await _afterChange();
   }

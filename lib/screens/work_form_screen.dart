@@ -14,6 +14,7 @@ import '../widgets/combo_field.dart';
 import '../widgets/fitting_segments.dart';
 import '../tools/work_lookup.dart';
 import '../l10n/l10n.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/outcome.dart';
 import '../lookup/lookups.dart' show LookupProblem;
 import '../lookup/notes.dart';
@@ -224,7 +225,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
         _year.put(PartialDate.ofWork(found, md, circa: _year.circa)!);
       }
       if (_year.date != before) {
-        filled.add(context.tr('common.field.year.label'));
+        filled.add(_year.spec.name);
       }
     });
     sayOutcome(ScaffoldMessenger.of(context), fetchedWords(filled));
@@ -306,9 +307,10 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
         actions: [
           ListenableBuilder(
             listenable: _typed,
-            builder: (context, _) => TextButton(
-              onPressed: _saving || !_savable ? null : _save,
-              child: Text(context.tr('common.action.save.label')),
+            builder: (context, _) => FormKeys(
+              label: context.tr('common.action.save.label'),
+              armed: !_saving && _savable,
+              onSave: _saving || !_savable ? null : _save,
             ),
           ),
         ],
@@ -383,11 +385,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            DateBox(
-              controller: _year,
-              label: context.tr('common.field.year.label'),
-              action: TextInputAction.next,
-            ),
+            DateBox(controller: _year, action: TextInputAction.next),
             const SizedBox(height: 12),
             ComboField(
               controller: _language,

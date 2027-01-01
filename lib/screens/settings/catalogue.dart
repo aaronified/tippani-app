@@ -94,7 +94,7 @@ List<SettingsEntry> settingsCatalogue(
       if (doors.hasImport)
         ('import', 'app.hub.import_file', ['import'], ['app.hub.import_note']),
       if (h.imports != null)
-        ('approve', 'app.hub.waiting', ['approve'], ['app.hub.waiting_note']),
+        ('approve', 'staging.title', ['approve'], ['app.hub.waiting_note']),
       if (h.admin != null)
         (
           'jobs',
@@ -385,7 +385,7 @@ List<SettingsEntry> settingsCatalogue(
     [
       ('backup_phone', 'app.hub.this_phone', ['backup'], ['app.hub.back_up']),
       if (admin && h.admin != null)
-        ('backup_server', 'app.hub.the_server', ['backup'], []),
+        ('backup_server', 'app.admin_backup.server_backup', ['backup'], []),
       ('restore', 'app.hub.restore', ['restore'], ['app.hub.restore_note']),
     ],
   );
@@ -397,7 +397,7 @@ List<SettingsEntry> settingsCatalogue(
       if (admin && h.admin != null)
         (
           'server_update',
-          'app.settings.server',
+          'app.admin_update.server_updates',
           ['updates'],
           ['app.hub.updates'],
         ),

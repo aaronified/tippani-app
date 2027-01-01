@@ -24,6 +24,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/message_bar.dart';
 
 /// The bar that replaces a list's title while things are selected: how many, a way out, select everything, and the
 /// actions that suit what is selected.
@@ -56,9 +57,7 @@ ShellAppBar bulkAppBar(
 
 /// Says what a bulk change did, in a message.
 void _say(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  sayMessage(ScaffoldMessenger.of(context), text);
 }
 
 String _done(BuildContext context, BulkResult r, String what) {
@@ -353,29 +352,18 @@ class QuoteBulkActions {
         );
         ok ? added++ : already++;
       }
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              [
-                tx('app.bulk_bar.added_to', {
-                  'n': added,
-                  'title': target.title,
-                }),
-                if (already > 0)
-                  tx('app.bulk_bar.already_there', {'n': already}),
-                if (notOnServer > 0)
-                  tx('app.bulk_bar.not_on_server', {'n': notOnServer}),
-              ].join(' '),
-            ),
-          ),
-        );
+      sayMessage(
+        messenger,
+        [
+          tx('app.bulk_bar.added_to', {'n': added, 'title': target.title}),
+          if (already > 0) tx('app.bulk_bar.already_there', {'n': already}),
+          if (notOnServer > 0)
+            tx('app.bulk_bar.not_on_server', {'n': notOnServer}),
+        ].join(' '),
+      );
       done();
     } on AnthologyException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     }
   }
 
@@ -394,20 +382,17 @@ class QuoteBulkActions {
     final text = context.tr('app.bulk_bar.n_quotes_deleted', {'n': n});
     final undo = context.tr('common.action.undo.label');
     final drafts = await _ops.delete(quotes);
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          action: SnackBarAction(
-            label: undo,
-            onPressed: () async {
-              await _ops.restore(drafts);
-              done();
-            },
-          ),
-        ),
-      );
+    sayMessage(
+      messenger,
+      text,
+      action: SnackBarAction(
+        label: undo,
+        onPressed: () async {
+          await _ops.restore(drafts);
+          done();
+        },
+      ),
+    );
     done();
   }
 }

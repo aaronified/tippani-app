@@ -7,6 +7,34 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- A Settings row and its page share a name: pressing "Bottom tabs", "Missing details", "What it asks and when", "Quote colours", "Conflicts", "Send what is only on this phone", "Server address", "E-readers" or "This phone’s log" now opens a page with that same name at the top. Under Backup, updates and help, "The server" is now "Server backup" and "Server" is "Server updates", as their pages are called, and under Library tools "Waiting for approval" is now "Pending import".
+- About and licences is the app's own page: it opens in the app's bar, paper and type, with each package on a card that opens on its licence. Before, it was a plain white page titled "Licenses".
+- Keys look the same everywhere: on Book and film lookups and on Metadata sources a key is one row with Add, or Replace and Clear, at its end. The empty band in each card is gone, the server's keys can be cleared with a button that asks first, and a library folder's Remove is on its row, in red.
+- Choosing a person starts with the people: the bar asks "Choose who", the name is written once and in full on the page, and your own works that name the person are short rows on one card, so the first person to choose is on the first screen.
+- A page that needs a newer server shows the way on: where KOReader setup, Audiobookshelf, Grimmory or the speech models need a newer Tippani server, an admin now gets a Server updates button under the sentence. Everyone else reads the sentence as before.
+- Tick and cross on forms: the forms for a quote, a work and a work's details, and the small boxes that ask for one typed value (a name, a key), end in the tick and the red cross that inline edits have. The tick lights when there is something to keep. The boxes for a cast member, the IMDb link, a board, changing your password, a backup's password and the date wheel end in the pair too. Yes-or-no questions, anything that deletes and some other boxes (a tag's name, an anthology's) still end in words.
+
+
+### Fixed
+
+- Statistics, a long name beside a face: the name of the person you favourited most no longer runs down its tile a word to a line. The face goes above a name that would take more than three lines beside it.
+- Bengali headings and quiz: the quiz asks about a বই, সিনেমা or গেম and no longer an English "BOOK". Headings written in Bengali are set larger, since they have no capitals to mark them, and a name such as KOReader inside one is no longer put in capitals. "No author (1)" on Missing details reads the Bengali way round.
+- Pushover Save waits for a change: on Account and alerts the Save button under the Pushover keys is off until a switch or a key differs from what is saved, and goes off again once it is saved.
+- Grimmory, Turn off faster reading: the sheet has the handle, the large title and Cancel before Turn off, as other sheets do, and Turn off is red while it would also remove the database login.
+- Pending import with quotes ticked: Edit fields, Locations and Move to come first in the bar, where they were off the edge behind the colours. The six operations of Locations start with a capital and are in Bengali too, and the list of works under Move to fades where it goes on.
+- Server log: when the log cannot be read the page shows the app's usual problem state with Try again, where it had one red line and no way to read again.
+- Paired devices: when the devices cannot be read the page shows the app's usual problem state with Try again, where it had one red line at the top of an empty page. With the devices already on screen a failure is still a line above them.
+- Home: "All caught up" and the Favourites count are marked with the app's own tick and heart, where a tick and a star were typed into the words and drawn in the phone's font.
+- Sign-in forms: on Audiobookshelf, Grimmory and the Pushover keys, the box beside a password box carries its label above it as the password box does, where one label lay inside its box and the next stood above.
+- Work page: the quotes tile beside the status lies flat, since it only says the quotes are on this phone, while the tiles that download or open something stay raised as buttons.
+- Home, Continue listening: with one book in the row, a long title is set beside the cover and uses the width of the row, where it ran down a column as narrow as the cover.
+- Quote cards and the player: a long work title on a quote card, and the line under it, are written out in full, and a long author line on the player scrolls as the title over it does. They ended in "…".
+- Date boxes: a space typed between the parts of a date is taken as a divider, so "7 11 1897" is 7/11/1897. The spaces were dropped and the figures ran together.
+- Date boxes say what they left out: letters are still not taken, and when some are typed or pasted ("May 1897") the box now says under itself that only figures and the dividers / - . can be typed, until you type something it takes. A pasted date with its month written as a word, such as "10 November 1938", is not taken, so it cannot be saved as another month. A work's date box and its row on the work's page are called "Date", where they were called "Year" while asking for a day and a month too.
+- Quotes, the filters scroll away: Favourites, Tag, Board and Group by board are now the first row of the list of quotes and leave with it, so a small phone shows quotes. Only the board's name and the search stay put. While a filter finds nothing, the filters stay in reach so it can be taken off.
+
 ## [0.31.0] - 2026-12-30
 
 ### Added

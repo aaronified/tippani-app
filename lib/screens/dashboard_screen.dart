@@ -407,12 +407,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
-              dateLine(now).toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
+              inCapitals(dateLine(now)),
+              style: headingStyle(context, dateLine(now)),
             ),
           ),
           Padding(
@@ -484,7 +480,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (_favourites.isNotEmpty) ...[
             SectionHeading(
               context.tr('stats.overview.favourites.label'),
-              count: '★ ${countText(_favouriteCount)}',
+              count: countText(_favouriteCount),
+              countIcon: Ti.heartFilled,
             ),
             for (final q in shownFavourites) _quoteTile(q),
             if (_favouriteCount > _favouritesShown)
@@ -802,7 +799,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(headline, style: theme.textTheme.titleLarge),
+          // done for the day is said with the app's own tick, not a character typed after the words
+          if (due == 0 && done > 0)
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$headline '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      Ti.circleCheck,
+                      size: 22,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              style: theme.textTheme.titleLarge,
+            )
+          else
+            Text(headline, style: theme.textTheme.titleLarge),
           const SizedBox(height: 2),
           Text(
             sub,
@@ -881,7 +897,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(icon, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
-            Flexible(child: Text(title, style: headingStyle(context))),
+            Flexible(child: Text(title, style: headingStyle(context, title))),
           ],
         ),
         ?trailing,
@@ -991,7 +1007,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 context.tr('app.dashboard.where_you_stand'),
-                style: headingStyle(context),
+                style: headingStyle(
+                  context,
+                  context.tr('app.dashboard.where_you_stand'),
+                ),
               ),
               const SizedBox(height: 12),
               ClipRRect(

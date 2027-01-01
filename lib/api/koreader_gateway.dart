@@ -40,9 +40,6 @@ class ReadestAccess {
   final String address, username, password;
 }
 
-/// The menu path in KOReader that pairs the plugin. Shown to the reader as words, never a screenshot.
-const List<String> koreaderPairPath = ['Tools', 'Tippani', 'Pair with Tippani'];
-
 String _s(Object? v) => v is String ? v : '';
 int _i(Object? v) => v is int ? v : 0;
 

@@ -65,7 +65,6 @@ class LookupForm extends StatelessWidget {
       if (year != null)
         DateBox(
           controller: year!,
-          label: context.tr('common.field.year.label'),
           action: TextInputAction.search,
           onSubmitted: onSearch,
         ),

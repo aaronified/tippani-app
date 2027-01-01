@@ -44,6 +44,15 @@ String failureWords(ApiFailure failure) => tx(switch (failure) {
   ApiFailure.badResponse => 'app.admin_service.the_server_could_not_do_that',
 });
 
+/// A failed call in words for a service that raises its own exception: the server's own words as it sent them where it
+/// sent any, else [otherwise], else the sentence for the kind of failure.
+String failureSentence(ApiException e, {String? otherwise}) =>
+    switch (e.failure) {
+      ApiFailure.server || ApiFailure.badResponse =>
+        e.detail.isNotEmpty ? e.detail : otherwise ?? failureWords(e.failure),
+      _ => failureWords(e.failure),
+    };
+
 /// Runs [run] against the paired server and turns every way it can fail into a [ServerException] with a
 /// plain message. A call that returns nothing (a delete) is fine: "not paired" is decided by [AppController.paired],
 /// never by what [run] returns.

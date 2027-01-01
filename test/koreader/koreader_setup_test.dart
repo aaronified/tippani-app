@@ -60,7 +60,7 @@ void main() {
       'the address and the menu path', (t) async {
     await open(t);
     await openSettingsEntry(t, 'E-readers');
-    expect(find.text('KOReader and Readest'), findsWidgets);
+    expect(find.text('E-readers'), findsWidgets);
     expect(find.text('https://q.example.org'), findsOneWidget);
     expect(find.text('Tools > Tippani > Pair with Tippani'), findsOneWidget);
     expect(find.byKey(const ValueKey('koreader-code')), findsNothing);

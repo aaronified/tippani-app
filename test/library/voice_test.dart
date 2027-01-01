@@ -193,7 +193,7 @@ void main() {
       await tester.tap(find.text('Use this text'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Simplify.'), findsOneWidget);
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       final saved = (await lib.quotes()).single;
       expect(saved.text, 'Simplify.');

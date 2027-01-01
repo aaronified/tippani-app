@@ -43,7 +43,7 @@ The first Android build downloads the sherpa-onnx library (52 MB, pinned, SHA-25
 | `lib/checks/`, `lib/imports/`, `lib/metadata/`, `lib/sources/`, `lib/admin/`, `lib/account/` | What needs a server to change anything: Checks, imports, metadata, source files, administration, the account and its preferences. The exception is `lib/metadata/supplier_keys.dart`: the suppliers' keys, kept on the phone with or without one ([ADR-0155](ADR-0155-The-Suppliers-Keys-Are-Kept-On-The-Phone-And-An-Admins-Are-Kept-In-Step-With-The-Servers.md)). `lib/metadata/date_sweep.dart` starts and reads the server's date sweep ([ADR-0160](ADR-0160-Find-Dates-Is-Started-From-The-Phone-And-Its-Days-Are-Pulled-When-It-Ends.md)). |
 | `lib/koreader/` | Opening a book in KOReader and reading the folder its plugin writes ([ADR-0099](ADR-0099-A-Book-Opens-In-KOReader-And-A-KOReader-Folder-Is-Read-On-A-Press.md)); the native half is `KoreaderChannel.kt`. |
 | `lib/pairing/` | The pairing code, the claim, and the device list. |
-| `lib/screens/` | Every screen. |
+| `lib/screens/` | Every screen. What the Audiobookshelf page and the Grimmory page both do with a connection is `gateway_page.dart` (ADR-0169). |
 | `lib/tour/` | The first-run tour: a hand-built overlay, its stops, and the phone's note of whether it was seen. See [ADR-0027](ADR-0027-The-App-Offers-Its-Own-Tour-And-Keeps-Whether-It-Was-Seen-On-The-Phone.md). |
 | `lib/harness/` | The base every feature stands on: version, update check and installer, the log, backup and restore, the changelog. See [The harness](#the-harness). |
 | `lib/lookup/` | The lookups the phone makes itself when no server can, for works, covers, casts and people: one HTTP door, a file for each group of suppliers, the field-by-field check, what was found about people until the server has it, which person a shared name means where the phone has to ask, and the doors that ask the server first ([ADR-0156](ADR-0156-The-Phone-Looks-Up-Works-And-Covers-Itself-When-No-Server-Can.md), [ADR-0157](ADR-0157-The-Phone-Looks-Up-People-And-Casts-Itself-When-No-Server-Can.md), [ADR-0164](ADR-0164-The-Reader-Says-Which-Person-A-Shared-Name-Means.md)). |
@@ -242,7 +242,7 @@ library or on a work's page opens here, not in the editor; Edit is in its app ba
 
 ## The two logs
 
-**App log** is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
+**This phone's log** (the app log) is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
 `GET /admin/logs` by an admin (`server_log.dart`, `server_log_screen.dart`): levels, a window set by the server's clock, a keyword,
 paging with the first answer's window sent back so lines logged meanwhile are in neither page. They are never mixed on a screen,
 in Copy or in Share, and the server's lines are redacted on the way out like the app's. On the screen a line is stamped with the
@@ -368,20 +368,22 @@ button, its title, its actions and its tab row in one `TopBarUnit` in the tab ba
 from the top of the screen; the page fades out under the unit's foot by `Elevation.edgeEase`, as it does under the tabs (`FadeUnderTheBar`).
 A screen with a `ShellAppBar` sets `extendBodyBehindAppBar: true` and builds its body in `UnderTheBar`; a tab with a top of its own (Home,
 the boards) floats it over its page with `UnderTopBar`. The Boards tab's header is one `TopBarUnit` holding the board's name, the search all
-boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`), in a `SearchTop`, which holds its text on a short phone (ADR-0143). Either way the list starts at `PageHead.of(context)` (or
+boards share (`TopBarSearch`) and what the board on screen adds through its `BoardTopSlot` (`lib/screens/board_top.dart`), in a `SearchTop`, which holds its text on a short phone (ADR-0143). The Quotes board's filters are not in it while quotes are shown: they are the list's first row (ADR-0171). Either way the list starts at `PageHead.of(context)` (or
 `PageHead.under(context, padding)`), the top's twin of `PageFoot`, and nothing is drawn behind the status bar. Every floating add button is a
 `FloatingButton` (`lib/widgets/floating_button.dart`), which `test/widgets/floating_button_rule_test.dart` holds to: a small round one,
 placed with `FloatingButton.location`, while a list whose rows carry buttons at their end adds from its top bar (ADR-0128, and a board's list
 of quotes, ADR-0144). What a fetch, a lookup or a sync came to is worded and raised by `lib/widgets/outcome.dart` and nowhere else
-(ADR-0159). A message is raised with `ScaffoldMessenger` as anywhere; `AppMessenger` (`lib/widgets/message_bar.dart`) times it and tells the pages the room it takes, and a page with its
+(ADR-0159). A message that takes the place of the last one is raised by `sayMessage` (`lib/widgets/message_bar.dart`, ADR-0168), one that queues with `ScaffoldMessenger` as anywhere; `AppMessenger` (the same file) times it and tells the pages the room it takes, and a page with its
 own `Scaffold` and neither `UnderTheBar` nor `DetailFrame` puts its body in `AboveTheMessage` (ADR-0141). While the server cannot be
 reached or answers with errors (`OfflineCache.link`, told by every paired request), Home and the shelves carry `OfflineStrip` as the top's
 last row, or as a top of its own on Home (ADR-0122), and a popup (`DetailFrame`) carries it under its header (ADR-0138).
 
 **A dialog is drawn one way** (ADR-0132). `buildTheme` sets every dialog's width and title; stacked fields go in `DialogFields` and a password or
 key in `PasswordField` (`lib/widgets/dialogs.dart`); a dialog that lays itself out (a date picker, a page opened as a card) takes
-`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. A page or a sheet takes
-the same `PasswordField` for a password or a key.
+`ownDialogWidth` or `ownWidthDialog`. It ends in words: a text button to leave, a filled button naming the act. The exception is a
+dialog that asks for one typed value (`askText`), which ends in `EditKeys`, the tick and the cross of an inline edit, as the quote,
+work and work details forms end their bar (`FormKeys`, ADR-0170). A cast member, the IMDb link, a board, a password and the date
+wheel end in it too; all of them draw it with `DialogKeys` (`lib/widgets/form_keys.dart`). A page or a sheet takes the same `PasswordField` for a password or a key.
 
 **A date or a year is taken by one field** (ADR-0158, `lib/widgets/date_field.dart`): `DateBox` with a `DateController` in a form or a
 dialog, `InlineDate` in a page's row. Where one field differs from another (how fine, BCE, Circa, the range) it is a `DateSpec`, never a second

@@ -25,7 +25,7 @@ void main() {
       'https://example.org/walden.png',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     final sent = rig.server.updated.last;
     expect(sent.path, '/books/3');
@@ -43,7 +43,7 @@ void main() {
       'https://example.org/p.jpg',
     );
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     final sent = rig.server.updated.last;
     expect(sent.path, '/movies/3');
@@ -65,7 +65,7 @@ void main() {
         'https://example.org/page.html',
       );
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('check the URL points directly'),

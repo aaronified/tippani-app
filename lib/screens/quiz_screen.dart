@@ -18,6 +18,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/section_heading.dart';
 import '../widgets/edge_fade_row.dart' show VerticalEdgeFade;
 import '../widgets/message_bar.dart';
 import '../widgets/app_field.dart';
@@ -377,12 +378,8 @@ class _QuizScreenState extends State<QuizScreen> {
                   stem: Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      _stem(c).toUpperCase(),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
+                      inCapitals(_stem(c)),
+                      style: headingStyle(context, _stem(c)),
                     ),
                   ),
                   prompt: _prompt(context, c),

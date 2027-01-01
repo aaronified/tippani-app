@@ -289,10 +289,11 @@ class DateSweepCard extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 4),
         child: Text(
-          '${context.tr('dates.group.$outcome')} · '
-                  '${countText(rows.length)} ${trn('dates.word.work', rows.length)}'
-              .toUpperCase(),
-          style: headingStyle(context),
+          inCapitals(
+            '${context.tr('dates.group.$outcome')} · '
+            '${countText(rows.length)} ${trn('dates.word.work', rows.length)}',
+          ),
+          style: headingStyle(context, context.tr('dates.group.$outcome')),
         ),
       ),
       for (final w in drawn) _row(context, w),

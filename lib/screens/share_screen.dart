@@ -327,9 +327,7 @@ class _ShareScreenState extends State<ShareScreen> {
   }
 
   void _say(String message) {
-    final m = ScaffoldMessenger.of(context);
-    m.clearSnackBars();
-    m.showSnackBar(SnackBar(content: Text(message)));
+    sayMessage(ScaffoldMessenger.of(context), message);
   }
 
   String get _fileName => '${_subject.fileStem}.png';

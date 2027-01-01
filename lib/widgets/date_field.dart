@@ -21,6 +21,7 @@ import '../theme/tabler.dart';
 import 'dialogs.dart';
 import 'edge_fade_row.dart';
 import 'fitting_segments.dart';
+import 'form_keys.dart';
 import 'app_field.dart';
 import 'app_chip.dart';
 
@@ -96,6 +97,19 @@ class DateSpec {
     era: false,
     circa: false,
     lastYear: 3000,
+  );
+
+  /// What a box is called where nothing of its own names it (a birth and a day something was said have their own):
+  /// "Date" where a month or a day can be given, "Year" where only a year can.
+  String get name => tx(
+    most == DatePrecision.year ? 'common.field.year.label' : 'app.detail.date',
+  );
+
+  /// Said under the box when something typed or pasted into it was left out: only figures and dividers are taken.
+  String get figuresOnly => tx(
+    most == DatePrecision.year
+        ? 'app.date.why.figures_year'
+        : 'app.date.why.figures',
   );
 
   /// The shape asked for, under an empty box.
@@ -193,6 +207,7 @@ class DateController extends ChangeNotifier {
   PartialDate? _seedDate;
   bool _seedBce = false, _seedCirca = false;
   bool _bce = false, _circa = false, _removed = false, _asked = false;
+  bool _refused = false;
   String _last = '';
 
   /// Takes [date] (as stored) as what is held, with [circa] where that is kept beside it.
@@ -205,6 +220,7 @@ class DateController extends ChangeNotifier {
         : circa || (_seedDate?.circa ?? false);
     _removed = false;
     _asked = false;
+    _refused = false;
     _seedText = _last = text.text = _seedDate?.typed ?? '';
     notifyListeners();
   }
@@ -243,8 +259,20 @@ class DateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether part of what was last typed or pasted was left out of the box: letters, or any sign that is neither a
+  /// figure nor a divider. It is said under the box ([why]) until the reader next types something that is taken whole.
+  bool get refused => _refused;
+
+  /// The box's own typing rule tells the controller what it did with the last thing typed.
+  void _heard({required bool refused}) {
+    if (_refused == refused) return;
+    _refused = refused;
+    notifyListeners();
+  }
+
   /// Puts a date picked on the wheels in the box.
   void put(PartialDate d) {
+    _refused = false;
     _bce = d.bce;
     _circa = d.circa;
     text.text = d.typed;
@@ -304,6 +332,7 @@ class DateController extends ChangeNotifier {
 
   /// The sentence to show under the box, once it is time to.
   String? get why {
+    if (_refused) return spec.figuresOnly;
     final w = fault;
     if (w == null) return null;
     return _asked || spec.reading(text.text, bce: _bce).sure ? w : null;
@@ -316,21 +345,58 @@ class DateController extends ChangeNotifier {
   }
 }
 
-/// Digits and the dividers of a date, nothing else; a Bengali keyboard's digits are taken as figures.
-final _dateInput = [
+/// Digits and the dividers of a date, nothing else; a Bengali keyboard's digits are taken as figures, and a space
+/// after a figure as a divider. Anything else is left out, and [DateController.refused] says so, so that the box can:
+/// "May 1897" pasted would otherwise become 1897 with nothing said.
+///
+/// A word can also make a date that is wrong rather than short: "10 November 1938" run together is 101938, and with
+/// its spaces as dividers it was October 1938. So a text with a word in it and two groups of figures is not taken at
+/// all, and typed key by key the word takes the divider before it and the spaces after it part nothing.
+List<TextInputFormatter> _dateInput(DateController box) => [
   TextInputFormatter.withFunction((old, next) {
+    // a date pasted with a space after it is that date: only a space typed by hand after a figure starts the next part
+    final pasted = next.text.length - old.text.length > 1;
+    final text = pasted ? next.text.trimRight() : next.text;
+    final worded = !RegExp(r'^[0-9\u09e6-\u09ef/.\- ]*$').hasMatch(text);
+    if (worded && _figureGroups.allMatches(text).length > 1) {
+      box._heard(refused: true);
+      return old;
+    }
+    // a word was the last thing typed: the line under the box still stands
+    final afterWord = !pasted && box.refused;
     final out = StringBuffer();
     var before = 0;
-    for (var i = 0; i < next.text.length; i++) {
-      var c = next.text.codeUnitAt(i);
+    var refused = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.codeUnitAt(i);
       if (c >= 0x09e6 && c <= 0x09ef) c = 0x30 + c - 0x09e6;
       final digit = c >= 0x30 && c <= 0x39;
+      // a space between two figures is a divider too: "7 11 1897" is a date as typed, and with the space dropped
+      // it ran together as 7111897 with nothing said
+      if (c == 0x20) {
+        if (afterWord) refused = true;
+        if (afterWord || worded || !_endsInFigure.hasMatch('$out')) continue;
+        c = 0x2f;
+      }
       final divider = c == 0x2f || c == 0x2d || c == 0x2e;
-      if (!digit && !(divider && out.isNotEmpty)) continue;
+      // a divider with no figure before it is dropped as a space is; a letter or another sign is refused aloud
+      if (!digit && !divider) {
+        refused = true;
+        final s = '$out';
+        if (s.isNotEmpty && !_endsInFigure.hasMatch(s)) {
+          out
+            ..clear()
+            ..write(s.substring(0, s.length - 1));
+          before = min(before, out.length);
+        }
+        continue;
+      }
+      if (!digit && out.isEmpty) continue;
       out.writeCharCode(c);
       if (i < next.selection.end) before++;
     }
-    final s = out.toString();
+    final s = '$out';
+    box._heard(refused: refused);
     return TextEditingValue(
       text: s,
       selection: TextSelection.collapsed(offset: min(before, s.length)),
@@ -339,13 +405,19 @@ final _dateInput = [
   LengthLimitingTextInputFormatter(10),
 ];
 
+/// A run of figures with its dividers, before anything is taken out: one of them is one date.
+final _figureGroups = RegExp(
+  r'[0-9\u09e6-\u09ef]+([/.\-][0-9\u09e6-\u09ef]+)*',
+);
+final _endsInFigure = RegExp(r'[0-9]$');
+
 /// The date box: digits and dividers, the picker, and the CE/BCE and Circa switches the field allows. Forms use it
 /// as it is; [InlineDate] puts it in a page's row with the tick and cross.
 class DateBox extends StatelessWidget {
   const DateBox({
     super.key,
     required this.controller,
-    required this.label,
+    this.label,
     this.inline = false,
     this.focusNode,
     this.autofocus = false,
@@ -355,7 +427,9 @@ class DateBox extends StatelessWidget {
   });
 
   final DateController controller;
-  final String label;
+
+  /// The box's own name, where it has one ("Born", "From"); without one it is [DateSpec.name], "Date" or "Year".
+  final String? label;
 
   /// Stands where the value stood, with a line under it and no box; the label is the row's.
   final bool inline;
@@ -371,7 +445,7 @@ class DateBox extends StatelessWidget {
       context: context,
       builder: (_) => _Picker(
         spec: controller.spec,
-        label: label,
+        label: label ?? controller.spec.name,
         typed: controller.text.text,
         bce: controller.bce,
         circa: controller.circa,
@@ -385,6 +459,7 @@ class DateBox extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final spec = controller.spec;
+      final label = this.label ?? spec.name;
       final value = controller.value;
       final words = value == null ? null : dateWords(value);
       final help = controller.kept.isNotEmpty
@@ -405,7 +480,7 @@ class DateBox extends StatelessWidget {
             keyboardType: TextInputType.datetime,
             textInputAction: action,
             textCapitalization: TextCapitalization.none,
-            inputFormatters: _dateInput,
+            inputFormatters: _dateInput(controller),
             style: style,
             // room under the box for the switches when the keyboard is up
             scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 160),
@@ -556,6 +631,20 @@ class _PickerState extends State<_Picker> {
   final _turning = <String, int>{};
 
   DateSpec get _spec => widget.spec;
+
+  /// The date the box held when the picker opened; null when it held none it could keep.
+  late final PartialDate? _held = _spec
+      .reading(widget.typed, bce: widget.bce && _spec.era)
+      .date
+      ?.copyWith(circa: widget.circa);
+
+  /// Whether the wheels say something the box does not hold: there is then a date to use.
+  bool get _differs {
+    final held = _held, chosen = _chosen;
+    return held == null ||
+        chosen.stored != held.stored ||
+        (_spec.circa && chosen.circa != held.circa);
+  }
 
   /// The last day a field that holds only the past may hold: tomorrow, for a phone's clock a time zone behind.
   late final DateTime? _limit = () {
@@ -821,7 +910,7 @@ class _PickerState extends State<_Picker> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // one line, so that the switches under it keep their room: "Use" says it again in full size
+                          // one line, so that the switches under it keep their room: the tick's name says it again
                           Semantics(
                             liveRegion: true,
                             child: FittedBox(
@@ -861,7 +950,7 @@ class _PickerState extends State<_Picker> {
                     extent,
                   ),
                 ),
-                // Cancel and Use stay in sight; they scroll only on a screen too short to hold them at all
+                // the tick and the cross stay in sight; they scroll only on a screen too short to hold them at all
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
                   child: VerticalEdgeFade(
@@ -885,20 +974,13 @@ class _PickerState extends State<_Picker> {
     spacing: 8,
     runSpacing: 4,
     children: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(context.tr('common.action.cancel.label')),
-      ),
-      FilledButton(
-        // room above and below a date that takes two lines
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        ),
-        onPressed: _use,
-        child: Text(
-          context.tr('app.date.use', {'date': dateWords(_chosen)}),
-          textAlign: TextAlign.center,
-        ),
+      // the pair every box that asks for a value ends in (ADR-0170): the tick is named "Use" and the date, and is
+      // lit while the wheels say something the box does not hold
+      DialogKeys(
+        label: widget.label,
+        action: context.tr('app.date.use', {'date': dateWords(_chosen)}),
+        armed: _differs,
+        onSave: _use,
       ),
     ],
   );

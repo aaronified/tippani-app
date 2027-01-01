@@ -20,6 +20,7 @@ import 'package:tippani/widgets/field_edge_fade.dart';
 
 import '../support/memory_library.dart';
 import '../support/text_ink.dart';
+import '../support/tick.dart';
 
 /// The quote and work forms, as the screenshot review asked for them (issue 326).
 void main() {
@@ -58,13 +59,10 @@ void main() {
       tester.widget<TextField>(field(label)).controller!.text;
 
   bool saveIsLive(WidgetTester tester) =>
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
-          .onPressed !=
-      null;
+      tickLit(tester, find.byTooltip('Save'));
 
   Future<void> save(WidgetTester tester) async {
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
   }
 

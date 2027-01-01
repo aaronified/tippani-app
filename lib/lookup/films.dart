@@ -7,6 +7,7 @@ import '../text/partial_date.dart';
 import 'casts.dart';
 import 'lookup_http.dart';
 import 'text.dart';
+import 'json_read.dart';
 
 const maxFilmHits = 8;
 
@@ -100,16 +101,8 @@ class FilmRecord {
 }
 
 String _str(Object? v) => v is String ? v : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 List<String> _names(Object? v) => [
-  for (final x in _maps(v))
+  for (final x in jsonMaps(v))
     if (_str(x['name']).isNotEmpty) _str(x['name']),
 ];
 
@@ -144,7 +137,7 @@ class Tmdb {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    return _map(answer.json);
+    return jsonMap(answer.json);
   }
 
   Future<List<FilmHit>> search(
@@ -157,12 +150,12 @@ class Tmdb {
       if (year > 0) (show ? 'first_air_date_year' : 'year'): '$year',
     });
     return [
-      for (final m in _maps(body['results']).take(maxFilmHits))
+      for (final m in jsonMaps(body['results']).take(maxFilmHits))
         FilmHit(
           source: 'tmdb',
-          sourceId: '${_num(m['id'])}',
+          sourceId: '${jsonInt(m['id'])}',
           mediaType: show ? 'show' : 'movie',
-          tmdbId: _num(m['id']),
+          tmdbId: jsonInt(m['id']),
           title: _str(m[show ? 'name' : 'title']),
           year: leadingYear(_str(m[show ? 'first_air_date' : 'release_date'])),
           monthDay: _monthDay(
@@ -185,10 +178,10 @@ class Tmdb {
     final path = _str(r['poster_path']);
     var director = '';
     if (show) {
-      final made = _maps(r['created_by']);
+      final made = jsonMaps(r['created_by']);
       if (made.isNotEmpty) director = _str(made.first['name']);
     } else {
-      for (final c in _maps(_map(r['credits'])['crew'])) {
+      for (final c in jsonMaps(jsonMap(r['credits'])['crew'])) {
         if (c['job'] == 'Director') {
           director = _str(c['name']);
           break;
@@ -197,14 +190,14 @@ class Tmdb {
     }
     return FilmRecord(
       source: 'tmdb',
-      sourceId: '${_num(r['id'])}',
+      sourceId: '${jsonInt(r['id'])}',
       mediaType: show ? 'show' : 'movie',
-      tmdbId: _num(r['id']),
+      tmdbId: jsonInt(r['id']),
       title: _str(r[show ? 'name' : 'title']),
       overview: _str(r['overview']),
       year: leadingYear(_str(r[show ? 'first_air_date' : 'release_date'])),
       monthDay: _monthDay(_str(r[show ? 'first_air_date' : 'release_date'])),
-      series: show ? '' : _str(_map(r['belongs_to_collection'])['name']),
+      series: show ? '' : _str(jsonMap(r['belongs_to_collection'])['name']),
       genres: _names(r['genres']),
       director: director,
       poster: path.isEmpty ? '' : '$_full$path',
@@ -239,7 +232,7 @@ class Tvdb {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    _token = _str(_map(_map(answer.json)['data'])['token']);
+    _token = _str(jsonMap(jsonMap(answer.json)['data'])['token']);
     if (_token.isEmpty) throw const LookupError(LookupFailure.auth);
   }
 
@@ -258,7 +251,7 @@ class Tvdb {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    return _map(answer.json)['data'];
+    return jsonMap(answer.json)['data'];
   }
 
   Future<List<FilmHit>> search(
@@ -272,7 +265,7 @@ class Tvdb {
       if (year > 0) 'year': '$year',
     });
     return [
-      for (final m in _maps(
+      for (final m in jsonMaps(
         data,
       ).where((m) => _str(m['tvdb_id']).isNotEmpty).take(maxFilmHits))
         FilmHit(
@@ -290,13 +283,13 @@ class Tvdb {
   }
 
   Future<FilmRecord> details(String id, {bool show = false}) async {
-    final r = _map(
+    final r = jsonMap(
       await _get(
         '/${show ? 'series' : 'movies'}/${Uri.encodeComponent(id)}/extended',
       ),
     );
     var director = '';
-    for (final c in _maps(r['characters'])) {
+    for (final c in jsonMaps(r['characters'])) {
       final type = c['peopleType'];
       if ((type == 'Director' || type == 'Creator') && director.isEmpty) {
         director = _str(c['personName']);
@@ -307,7 +300,7 @@ class Tvdb {
       source: 'tvdb',
       sourceId: id,
       mediaType: show ? 'show' : 'movie',
-      tvdbId: _num(r['id']),
+      tvdbId: jsonInt(r['id']),
       title: _str(r['name']),
       overview: _str(r['overview']),
       year: year != 0 ? year : leadingYear(_str(r['firstAired'])),

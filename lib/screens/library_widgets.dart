@@ -1,3 +1,5 @@
+import '../widgets/section_heading.dart';
+
 import 'dart:math' as math;
 
 import '../text/text_direction.dart';
@@ -291,8 +293,8 @@ class QuoteTile extends StatelessWidget {
                                                     'app.quote_card.note',
                                                   )),
                                         highlight,
-                                        maxLines: nameLines(context, 1),
-                                        overflow: nameOverflow(context),
+                                        // what the quote is from, and the line under it, are read here: both
+                                        // are said whole, however long
                                         style: text.titleSmall,
                                       ),
                                       if (where.isNotEmpty)
@@ -300,8 +302,6 @@ class QuoteTile extends StatelessWidget {
                                           context,
                                           where,
                                           highlight,
-                                          maxLines: nameLines(context, 2),
-                                          overflow: nameOverflow(context),
                                           style: text.bodySmall?.copyWith(
                                             color: scheme.onSurfaceVariant,
                                           ),
@@ -755,10 +755,13 @@ class WorkTile extends StatelessWidget {
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  workKindLabel(work.kind).toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.primary,
-                    letterSpacing: 1.2,
+                  inCapitals(workKindLabel(work.kind)),
+                  style: capitalsStyle(
+                    theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      letterSpacing: 1.2,
+                    ),
+                    workKindLabel(work.kind),
                   ),
                 ),
                 if (work.details.status.isNotEmpty) ...[

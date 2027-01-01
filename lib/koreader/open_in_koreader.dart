@@ -6,6 +6,7 @@ import '../theme/icon_sizes.dart';
 import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 import 'koreader_opener.dart';
+import '../widgets/message_bar.dart';
 
 /// The file types KOReader reads, which is a wider list than the app's own reader's. A file of any other kind is not
 /// offered to it.
@@ -45,24 +46,16 @@ Future<void> openInKoreader(
   final got = await opener.open(path);
   if (got == KoreaderOpen.opened) return;
   final missing = got == KoreaderOpen.notInstalled;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          say(
-            missing ? 'app.reader.not_installed' : 'app.reader.open_failed',
-            args,
-          ),
-        ),
-        action: missing
-            ? SnackBarAction(
-                label: say('app.reader.get_it', args),
-                onPressed: opener.showPage,
-              )
-            : null,
-      ),
-    );
+  sayMessage(
+    messenger,
+    say(missing ? 'app.reader.not_installed' : 'app.reader.open_failed', args),
+    action: missing
+        ? SnackBarAction(
+            label: say('app.reader.get_it', args),
+            onPressed: opener.showPage,
+          )
+        : null,
+  );
 }
 
 /// The icon button on a Downloads row. Nothing at all where the phone cannot hand a book to KOReader.

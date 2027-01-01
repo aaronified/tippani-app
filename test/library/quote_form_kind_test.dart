@@ -56,7 +56,7 @@ void main() {
     await tester.enterText(box('Region'), 'Bengal');
     await kind(tester, 'Letter');
     expect(tester.widget<TextField>(box('To')).controller!.text, 'Theo');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     final k = (await lib.quotes()).single.kindFields;
     expect((k.kind, k.recipient, k.region), ('letter', 'Theo', 'Bengal'));
@@ -75,11 +75,11 @@ void main() {
       reason: 'words cannot be typed',
     );
     await tester.enterText(box('Date'), '31/02/1888');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     expect(await lib.quotes(), isEmpty);
     await tester.enterText(box('Date'), '1888-10');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.byTooltip('Save'));
     await tester.pumpAndSettle();
     expect((await lib.quotes()).single.kindFields.occasionDate, '1888-10');
   });

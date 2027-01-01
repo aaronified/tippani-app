@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../l10n/server_words.dart';
 import '../library/models.dart';
 import '../people/people_service.dart';
+import 'message_bar.dart';
 
 /// `Fetched: Born, About`, or "Nothing new found" when nothing was filled.
 String fetchedWords(Iterable<String> filled) => filled.isEmpty
@@ -39,6 +40,19 @@ String syncResultWords({ApiFailure? stoppedBy, int refused = 0}) => syncedWords(
   kept: true,
 );
 
+/// How long ago, in a few words ("just now", "5 min ago", "3 h ago", "2 days ago"): when a sync last ran, wherever a
+/// screen says it.
+String agoWords(BuildContext context, Duration since) {
+  if (since.inMinutes < 1) return context.tr('app.abs_gateway.just_now');
+  if (since.inHours < 1) {
+    return context.tr('app.abs_gateway.minutes_ago', {'n': since.inMinutes});
+  }
+  if (since.inDays < 1) {
+    return context.tr('app.abs_gateway.hours_ago', {'n': since.inHours});
+  }
+  return context.tr('app.abs_gateway.days_ago', {'n': since.inDays});
+}
+
 /// Why, in words for the reader: a sentence as it is, a [ServerException]'s own, and for anything else a plain one,
 /// never an exception's text.
 String whyWords(Object why) => switch (why) {
@@ -58,14 +72,11 @@ void sayOutcome(
   String words, {
   List<String> notes = const [],
   SnackBarAction? action,
-}) => messenger
-  ..clearSnackBars()
-  ..showSnackBar(
-    SnackBar(
-      content: Text([words, ...notes.where((n) => n.isNotEmpty)].join('\n')),
-      action: action,
-    ),
-  );
+}) => sayMessage(
+  messenger,
+  [words, ...notes.where((n) => n.isNotEmpty)].join('\n'),
+  action: action,
+);
 
 /// The names of what a fetch filled on a person: what [after] has that [before] had not, or had otherwise. With
 /// [newPicturesOnly] a picture counts only where there was none (this phone keeps each download under a new name, so

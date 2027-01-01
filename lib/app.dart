@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'widgets/floating_button.dart';
 import 'widgets/large_text.dart';
 import 'widgets/message_bar.dart';
+import 'widgets/server_too_old.dart';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
@@ -292,7 +293,12 @@ class _TippaniAppState extends State<TippaniApp> {
                                                                                 _openKeys,
                                                                             child: QuoteAttachScope(
                                                                               attach: harness.attach,
-                                                                              child: child!,
+                                                                              // the way to Server updates, for a page whose feature the server lacks
+                                                                              child: ServerUpdateScope(
+                                                                                admin: harness.admin,
+                                                                                isAdmin: () => controller.isAdmin,
+                                                                                child: child!,
+                                                                              ),
                                                                             ),
                                                                           ),
                                                                         ),

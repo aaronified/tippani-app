@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/action_row.dart';
 import '../widgets/message_bar.dart';
 import '../admin/admin_service.dart';
 import '../api/cached_read.dart';
@@ -138,13 +139,17 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
       trim: false,
     );
     if (v == null || !mounted) return;
+    await _save(f, v.trim());
+  }
+
+  Future<void> _save(_KeyField f, String value) async {
     final ok = await attempt(context, () async {
-      _keys = await widget.service.saveMetadataKey(f.field, v.trim());
+      _keys = await widget.service.saveMetadataKey(f.field, value);
     });
     if (ok && mounted) {
       say(
         context,
-        v.trim().isEmpty
+        value.isEmpty
             ? context.tr('app.admin_sources.cleared')
             : context.tr('settings.keys.saved.tip'),
       );
@@ -152,10 +157,21 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
     }
   }
 
+  /// Clear is asked about first, as on the phone's own keys page: every account's lookups lose the key.
+  Future<void> _clear(_KeyField f) async {
+    final yes = await confirmDialog(
+      context,
+      title: context.tr(f.label),
+      body: context.tr('app.supplier_keys.clear_server'),
+      yes: context.tr('app.filters.clear'),
+      danger: true,
+    );
+    if (yes && mounted) await _save(f, '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final sources = _sources, keys = _keys;
     return Scaffold(
       appBar: ShellAppBar(
@@ -264,34 +280,24 @@ class _AdminSourcesScreenState extends State<AdminSourcesScreen> {
                             ),
                           ),
                           for (final f in _keyFields)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              child: SurfaceCard(
-                                child: ListTile(
-                                  title: Text(context.tr(f.label)),
-                                  subtitle: Text(
-                                    f.secret
-                                        ? (keys.isSet(f.field)
-                                              ? context.tr(
-                                                  'settings.keys.saved.tip',
-                                                )
-                                              : context.tr(
-                                                  'app.admin_sources.not_set',
-                                                ))
-                                        : (keys.text(f.field).isEmpty
-                                              ? context.tr(
-                                                  'app.admin_sources.not_set',
-                                                )
-                                              : keys.text(f.field)),
-                                    style: text.bodySmall,
-                                  ),
-                                  trailing: const Icon(Ti.pencil),
-                                  onTap: () => _set(f),
-                                ),
-                              ),
+                            KeyRow(
+                              label: context.tr(f.label),
+                              state: f.secret
+                                  ? context.tr(
+                                      keys.isSet(f.field)
+                                          ? 'settings.keys.saved.tip'
+                                          : 'app.admin_sources.not_set',
+                                    )
+                                  : (keys.text(f.field).isEmpty
+                                        ? context.tr(
+                                            'app.admin_sources.not_set',
+                                          )
+                                        : keys.text(f.field)),
+                              isSet: f.secret
+                                  ? keys.isSet(f.field)
+                                  : keys.text(f.field).isNotEmpty,
+                              onEdit: () => _set(f),
+                              onClear: () => _clear(f),
                             ),
                           Padding(
                             padding: const EdgeInsets.symmetric(
