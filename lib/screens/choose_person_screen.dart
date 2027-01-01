@@ -189,7 +189,6 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
   String? _problem;
   bool _loading = true;
   bool _answering = false;
-  bool _titleCut = false;
   bool _answered = false;
   Object? _picked;
   bool _allWorks = false;
@@ -317,11 +316,16 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
     final name = c?.name.isNotEmpty == true ? c!.name : widget.name;
     final title = context.tr('people.choice.title', {'name': name});
     return Scaffold(
+      // the bar asks the short question and the page says the name once, in full: a long name was cut in the bar
+      // and then said again under it
       appBar: ShellAppBar(
-        title: Text(title),
-        onTitleCut: (cut) {
-          if (cut != _titleCut) setState(() => _titleCut = cut);
-        },
+        title: Text(
+          context.tr(
+            _company(c?.kind ?? '')
+                ? 'people.choice.panel.choose-company'
+                : 'people.choice.panel.choose',
+          ),
+        ),
       ),
       body: _loading
           ? Center(
@@ -369,23 +373,17 @@ class _ChoosePersonScreenState extends State<ChoosePersonScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, PageFoot.air),
         children: [
-          // a name too long for the bar is said in full here
-          if (_titleCut)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(title, style: theme.textTheme.headlineSmall),
-            ),
-          for (final w in _allWorks ? c.works : c.works.take(_worksShown))
-            _WorkCard(w),
-          if (!_allWorks && c.works.length > _worksShown)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => setState(() => _allWorks = true),
-                child: Text(
-                  context.tr('people.choice.works.all', {'n': c.works.length}),
-                ),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(title, style: theme.textTheme.headlineSmall),
+          ),
+          if (c.works.isNotEmpty)
+            _WorksCard(
+              works: _allWorks ? c.works : c.works.take(_worksShown).toList(),
+              more: !_allWorks && c.works.length > _worksShown
+                  ? c.works.length
+                  : 0,
+              onMore: () => setState(() => _allWorks = true),
             ),
           // nothing says whether the reader typed those, so it is said before the tick
           if (_replaces)
@@ -563,11 +561,50 @@ class _OptionBody extends StatelessWidget {
   }
 }
 
-/// The reader's own work that names the person asked about.
-class _WorkCard extends StatelessWidget {
-  const _WorkCard(this.work);
+/// The reader's own works that name the person asked about, as short rows on one card: they are what the reader
+/// checks the people below against, so they may not push those people off the first screen.
+class _WorksCard extends StatelessWidget {
+  const _WorksCard({
+    required this.works,
+    required this.more,
+    required this.onMore,
+  });
+
+  final List<ChoiceWork> works;
+
+  /// How many there are in all, where not all are listed; 0 where they are.
+  final int more;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SurfaceCard(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final w in works) _WorkRow(w),
+            if (more > 0)
+              TextButton(
+                onPressed: onMore,
+                child: Text(context.tr('people.choice.works.all', {'n': more})),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _WorkRow extends StatelessWidget {
+  const _WorkRow(this.work);
 
   final ChoiceWork work;
+
+  static const double _w = 30, _h = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -579,12 +616,12 @@ class _WorkCard extends StatelessWidget {
     final w = work;
     final loose = w.kind == 'quote';
     final glyph = Container(
-      width: 44,
-      height: 64,
+      width: _w,
+      height: _h,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Icon(
         loose
@@ -596,26 +633,28 @@ class _WorkCard extends StatelessWidget {
         color: scheme.onSurfaceVariant,
       ),
     );
+    final title = w.title.isEmpty
+        ? context.tr('people.choice.work.loose')
+        : w.title;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: SurfaceCard(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StoredPicture(
-                name: w.cover,
-                width: 44,
-                height: 64,
-                radius: 6,
-                fallback: glyph,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StoredPicture(
+            name: w.cover,
+            width: _w,
+            height: _h,
+            radius: 4,
+            fallback: glyph,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall),
+                Wrap(
                   children: [
                     Text(
                       context.tr('people.choice.in-library', {
@@ -623,30 +662,22 @@ class _WorkCard extends StatelessWidget {
                       }),
                       style: soft,
                     ),
-                    Text(
-                      w.title.isEmpty
-                          ? context.tr('people.choice.work.loose')
-                          : w.title,
-                      style: theme.textTheme.titleSmall,
-                    ),
                     if (w.quotes > 0)
-                      Text(countWords('quote', w.quotes), style: soft),
-                    if (w.quote.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '“${w.quote}”',
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
+                      Text(' · ${countWords('quote', w.quotes)}', style: soft),
                   ],
                 ),
-              ),
-            ],
+                // one line of the quote is enough to know the work by; the whole of it is on the work's page
+                if (w.quote.isNotEmpty)
+                  Text(
+                    '“${w.quote}”',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
