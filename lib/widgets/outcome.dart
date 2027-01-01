@@ -40,6 +40,19 @@ String syncResultWords({ApiFailure? stoppedBy, int refused = 0}) => syncedWords(
   kept: true,
 );
 
+/// How long ago, in a few words ("just now", "5 min ago", "3 h ago", "2 days ago"): when a sync last ran, wherever a
+/// screen says it.
+String agoWords(BuildContext context, Duration since) {
+  if (since.inMinutes < 1) return context.tr('app.abs_gateway.just_now');
+  if (since.inHours < 1) {
+    return context.tr('app.abs_gateway.minutes_ago', {'n': since.inMinutes});
+  }
+  if (since.inDays < 1) {
+    return context.tr('app.abs_gateway.hours_ago', {'n': since.inHours});
+  }
+  return context.tr('app.abs_gateway.days_ago', {'n': since.inDays});
+}
+
 /// Why, in words for the reader: a sentence as it is, a [ServerException]'s own, and for anything else a plain one,
 /// never an exception's text.
 String whyWords(Object why) => switch (why) {

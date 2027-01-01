@@ -370,15 +370,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   String _when(String iso) {
     final at = DateTime.tryParse(iso);
     if (at == null) return iso;
-    final d = (widget.now ?? DateTime.now)().difference(at);
-    if (d.inMinutes < 1) return context.tr('app.abs_gateway.just_now');
-    if (d.inHours < 1) {
-      return context.tr('app.abs_gateway.minutes_ago', {'n': d.inMinutes});
-    }
-    if (d.inDays < 1) {
-      return context.tr('app.abs_gateway.hours_ago', {'n': d.inHours});
-    }
-    return context.tr('app.abs_gateway.days_ago', {'n': d.inDays});
+    return agoWords(context, (widget.now ?? DateTime.now)().difference(at));
   }
 
   String _host(String address) {

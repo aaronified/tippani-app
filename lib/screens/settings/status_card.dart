@@ -6,6 +6,7 @@ import '../../sync/auto_sync.dart';
 import '../../text/soft_breaks.dart';
 import '../../theme/danger.dart';
 import '../../theme/tabler.dart';
+import '../../widgets/outcome.dart';
 import '../../widgets/problem_note.dart';
 import '../conflicts_screen.dart';
 import '../connect_screen.dart';
@@ -89,17 +90,8 @@ class StatusCard extends StatelessWidget {
       doors.controller.revoked && _troubleLine(context) == null;
 
   /// "just now", "5 min ago": how long since the last sync.
-  String _ago(BuildContext context, DateTime at) {
-    final d = DateTime.now().difference(at);
-    if (d.inMinutes < 1) return context.tr('app.abs_gateway.just_now');
-    if (d.inHours < 1) {
-      return context.tr('app.abs_gateway.minutes_ago', {'n': d.inMinutes});
-    }
-    if (d.inDays < 1) {
-      return context.tr('app.abs_gateway.hours_ago', {'n': d.inHours});
-    }
-    return context.tr('app.abs_gateway.days_ago', {'n': d.inDays});
-  }
+  String _ago(BuildContext context, DateTime at) =>
+      agoWords(context, DateTime.now().difference(at));
 
   /// The server: its address and how it is. A failure (the server does not answer, is too old or too new, refused the
   /// question, or fails the reads) is said in a sentence in the danger colour with the warning mark and a Try again, in

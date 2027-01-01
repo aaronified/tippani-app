@@ -513,15 +513,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   String _when(String iso) {
     final at = DateTime.tryParse(iso);
     if (at == null) return iso;
-    final d = (widget.now ?? DateTime.now)().difference(at);
-    if (d.inMinutes < 1) return context.tr('app.grimmory_gateway.just_now');
-    if (d.inHours < 1) {
-      return context.tr('app.grimmory_gateway.minutes_ago', {'n': d.inMinutes});
-    }
-    if (d.inDays < 1) {
-      return context.tr('app.grimmory_gateway.hours_ago', {'n': d.inHours});
-    }
-    return context.tr('app.grimmory_gateway.days_ago', {'n': d.inDays});
+    return agoWords(context, (widget.now ?? DateTime.now)().difference(at));
   }
 
   /// The host of an address, with no scheme, port or path: the database is not on the web port, and a host name that
