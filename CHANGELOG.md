@@ -26,6 +26,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Server log: when the log cannot be read the page shows the app's usual problem state with Try again, where it had one red line and no way to read again.
 - Home: "All caught up" and the Favourites count are marked with the app's own tick and heart, where a tick and a star were typed into the words and drawn in the phone's font.
 - Sign-in forms: on Audiobookshelf, Grimmory and the Pushover keys, the box beside a password box carries its label above it as the password box does, where one label lay inside its box and the next stood above.
+- Work page: the quotes tile beside the status lies flat, since it only says the quotes are on this phone, while the tiles that download or open something stay raised as buttons.
 
 ## [0.31.0] - 2026-12-30
 
