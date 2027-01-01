@@ -22,6 +22,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Bengali headings and quiz: the quiz asks about a বই, সিনেমা or গেম and no longer an English "BOOK". Headings written in Bengali are set larger, since they have no capitals to mark them, and a name such as KOReader inside one is no longer put in capitals. "No author (1)" on Missing details reads the Bengali way round.
 - Pushover Save waits for a change: on Account and alerts the Save button under the Pushover keys is off until a switch or a key differs from what is saved, and goes off again once it is saved.
 - Grimmory, Turn off faster reading: the sheet has the handle, the large title and Cancel before Turn off, as other sheets do, and Turn off is red while it would also remove the database login.
+- Pending import with quotes ticked: Edit fields, Locations and Move to come first in the bar, where they were off the edge behind the colours. The six operations of Locations start with a capital and are in Bengali too, and the list of works under Move to fades where it goes on.
 
 ## [0.31.0] - 2026-12-30
 
