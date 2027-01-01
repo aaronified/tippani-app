@@ -15,7 +15,9 @@ and, of every place a date is entered:
 **Decided.** One template per kind of field or control; differences are parameters. For dates:
 
 1. `lib/widgets/date_field.dart` is the only place a date or a year is taken. `InlineDate` is its form on a page (pencil, tick and cross, as
-   `InlineText`), `DateBox` its form inside a form or a dialog. A work's Year is inline like the rest, and the Year dialog is gone.
+   `InlineText`), `DateBox` its form inside a form or a dialog. A work's date is inline like the rest, and the Year dialog is gone.
+   A box with no name of its own (a birth has "Born") is named by its `DateSpec`: "Date" where a month or a day can be given, "Year" where
+   only a year can (a catalogue search, a year set on many works). The work's box was "Year" over a hint asking for DD/MM/YYYY.
 2. A `DateSpec` says how one differs: the coarsest and finest it takes, whether it may be before the common era, whether "about" can be kept,
    the range, and whether it must be past.
 
@@ -29,7 +31,9 @@ and, of every place a date is entered:
 | Fill an anthology by the dates saved (From, To) | a whole day | no | no | 1000 to 3000, not after tomorrow |
 | The year a catalogue is searched with | year | no | no | 1 to 3000 |
 
-3. Only figures and `/ - .` can be typed: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and YYYY-MM-DD. A date that never was is refused with
+3. Only figures and `/ - .` can be typed, and a space after a figure is a divider. When anything else typed or pasted is left out, the box
+   says so in its error line ("Only figures and the dividers / - . can be typed here.") until the reader next types something it takes
+   whole; "May 1897" pasted used to become 1897 with nothing said. The shapes: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and YYYY-MM-DD. A date that never was is refused with
    a sentence and the field stays open.
 4. The picker beside the box is wheels: Day, Month, Century, Decade and Year. "—" on Day or Month stops at a month or a year (a field that
    takes a whole date offers none), and a field that takes a year alone has the last three. Each wheel offers only what the field can hold.
@@ -88,7 +92,7 @@ sentence saying one section of a page has nothing, and a button that reads one r
 The owner, 26 December 2026: *"A work may also have a date (e.g. a first publication date)."* and *"yes, fill day and month from lookups too."*
 
 A work keeps `monthDay` ("", "MM" or "MM-DD") beside its year, as the server does (`published_md`, `release_md`, the server's ADR-0993), and
-whether it is the reader's own (library schema 15). The Year field on the work's form and page takes the whole date and says it in words;
+whether it is the reader's own (library schema 15). The Date field on the work's form and page (called Year until 1 January 2027) takes the whole date and says it in words;
 lists, cards and headers go on showing the year. Setting a year on several works sets a year, and a changed year drops the month and day.
 
 - **Lookups on the phone** fill them by the server's table: only where the supplier's year is the one kept, as far as the supplier states

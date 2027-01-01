@@ -339,7 +339,7 @@ void main() {
   ) async {
     await _show(t, WorkFormScreen(store: MemoryLibrary()));
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'Walden');
-    await t.enterText(find.widgetWithText(TextField, 'Year'), '13/1854');
+    await t.enterText(find.widgetWithText(TextField, 'Date'), '13/1854');
     await t.pump();
     await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();

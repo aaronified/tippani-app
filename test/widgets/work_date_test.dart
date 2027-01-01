@@ -106,7 +106,7 @@ void main() {
     await settle(t);
   }
 
-  Finder year() => find.widgetWithText(TextField, 'Year');
+  Finder year() => find.widgetWithText(TextField, 'Date');
 
   /// The box the work's page opens under its Year.
   Finder pageYear() => find.descendant(
@@ -181,11 +181,11 @@ void main() {
     await open(t);
     final w = await add(t, monthDay: '11-10');
     await show(t, page(w));
-    await press(t, find.byTooltip('Edit Year'));
+    await press(t, find.byTooltip('Edit Date'));
     expect(t.widget<TextField>(pageYear()).controller!.text, '10/11/1938');
     await t.enterText(pageYear(), '11/1938');
     await t.pump();
-    await press(t, find.byTooltip('Save Year'));
+    await press(t, find.byTooltip('Save Date'));
     expect(find.text('November 1938'), findsOneWidget);
     final now = await only(t);
     expect((now.year, now.monthDay, now.monthDayMine), (1938, '11', true));
@@ -196,8 +196,8 @@ void main() {
     await open(t);
     final w = await add(t);
     await show(t, page(w));
-    await press(t, find.byTooltip('Edit Year'));
-    await press(t, find.byTooltip('Pick Year'));
+    await press(t, find.byTooltip('Edit Date'));
+    await press(t, find.byTooltip('Pick Date'));
     // Day and Month each stand on "—"
     expect(
       find.descendant(of: find.byType(Dialog), matching: find.text('—')),
@@ -225,7 +225,7 @@ void main() {
     await spin('Month', 11);
     await spin('Day', 10);
     await press(t, find.byTooltip('Use 10 November 1938'));
-    await press(t, find.byTooltip('Save Year'));
+    await press(t, find.byTooltip('Save Date'));
     expect(find.text('10 November 1938'), findsOneWidget);
     expect((await only(t)).monthDay, '11-10');
   });

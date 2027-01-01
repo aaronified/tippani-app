@@ -479,7 +479,7 @@ class _WorkScreenState extends State<WorkScreen> {
       InlineDate(
         key: const ValueKey('work-year'),
         limitedWhy: w.details.limitedWhy('published_year'),
-        label: context.tr('common.field.year.label'),
+        label: DateSpec.workDate.name,
         value: PartialDate.ofWork(w.year, w.monthDay)?.stored ?? '',
         circa: w.yearCirca,
         spec: DateSpec.workDate,

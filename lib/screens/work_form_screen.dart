@@ -225,7 +225,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
         _year.put(PartialDate.ofWork(found, md, circa: _year.circa)!);
       }
       if (_year.date != before) {
-        filled.add(context.tr('common.field.year.label'));
+        filled.add(_year.spec.name);
       }
     });
     sayOutcome(ScaffoldMessenger.of(context), fetchedWords(filled));
@@ -385,11 +385,7 @@ class _WorkFormScreenState extends State<WorkFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            DateBox(
-              controller: _year,
-              label: context.tr('common.field.year.label'),
-              action: TextInputAction.next,
-            ),
+            DateBox(controller: _year, action: TextInputAction.next),
             const SizedBox(height: 12),
             ComboField(
               controller: _language,

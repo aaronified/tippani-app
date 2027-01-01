@@ -14,7 +14,7 @@ void main() {
   testWidgets('a year of 400 BCE can be set and is shown as such', (t) async {
     final rig = await WorkPageRig.open(t);
     await WorkPageRig.showEmptyFields(t);
-    final year = find.byTooltip('Edit Year');
+    final year = find.byTooltip('Edit Date');
     await t.scrollUntilVisible(
       year,
       200,
@@ -25,7 +25,7 @@ void main() {
     await t.enterText(inYear(find.byType(TextField)), '400');
     await t.tap(inYear(find.text('BCE')));
     await t.pump();
-    await t.tap(find.byTooltip('Save Year'));
+    await t.tap(find.byTooltip('Save Date'));
     await t.pumpAndSettle();
     expect(find.text('400 BCE'), findsOneWidget);
     expect(
@@ -39,7 +39,7 @@ void main() {
   testWidgets('a year of 0 is refused with a sentence', (t) async {
     final rig = await WorkPageRig.open(t);
     await WorkPageRig.showEmptyFields(t);
-    final year = find.byTooltip('Edit Year');
+    final year = find.byTooltip('Edit Date');
     await t.scrollUntilVisible(
       year,
       200,
@@ -50,9 +50,9 @@ void main() {
     await t.enterText(inYear(find.byType(TextField)), '0');
     await t.pumpAndSettle();
     expect(find.textContaining('A year from 1 to 3000 CE'), findsOneWidget);
-    await t.tap(find.byTooltip('Save Year'));
+    await t.tap(find.byTooltip('Save Date'));
     await t.pumpAndSettle();
-    expect(find.byTooltip('Save Year'), findsOneWidget, reason: 'stays open');
+    expect(find.byTooltip('Save Date'), findsOneWidget, reason: 'stays open');
     expect((await rig.library.works()).single.year, isNull);
   });
 
@@ -64,7 +64,7 @@ void main() {
     bool circa = false,
     bool clear = false,
   }) async {
-    final year = find.byTooltip('Edit Year');
+    final year = find.byTooltip('Edit Date');
     await t.scrollUntilVisible(
       year,
       200,
@@ -76,7 +76,7 @@ void main() {
     if (bce) await t.tap(inYear(find.text('BCE')));
     if (circa) await t.tap(inYear(find.text('Circa')));
     await t.pump();
-    await t.tap(find.byTooltip('Save Year'));
+    await t.tap(find.byTooltip('Save Date'));
     await t.pumpAndSettle();
   }
 
@@ -92,7 +92,7 @@ void main() {
       expect((w.year, w.yearCirca), (-300, true));
 
       // the flag alone is an edit: same year, Circa off
-      final year = find.byTooltip('Edit Year');
+      final year = find.byTooltip('Edit Date');
       await t.tap(year);
       await t.pumpAndSettle();
       expect(
@@ -106,7 +106,7 @@ void main() {
       );
       await t.tap(inYear(find.text('Circa')));
       await t.pump();
-      await t.tap(find.byTooltip('Save Year'));
+      await t.tap(find.byTooltip('Save Date'));
       await t.pumpAndSettle();
       expect(find.text('300 BCE'), findsOneWidget);
       expect(find.textContaining('c. 300'), findsNothing);

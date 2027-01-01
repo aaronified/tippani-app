@@ -477,7 +477,7 @@ void main() {
       await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'Walden');
       await tester.enterText(field('Author'), 'Thoreau');
-      await tester.enterText(field('Year'), '1854');
+      await tester.enterText(field('Date'), '1854');
       await tapTick(tester, 'Save');
       expect(find.text('Walden'), findsOneWidget);
       expect(find.text('Thoreau · 1854'), findsOneWidget);
@@ -497,13 +497,13 @@ void main() {
       await tapText(tester, 'Works 0');
       await tapAdd(tester, 'Add a work');
       await tester.enterText(field('Title'), 'X');
-      await tester.enterText(field('Year'), 'nineteen');
+      await tester.enterText(field('Date'), 'nineteen');
       expect(
-        tester.widget<TextField>(field('Year')).controller!.text,
+        tester.widget<TextField>(field('Date')).controller!.text,
         isEmpty,
         reason: 'words cannot be typed',
       );
-      await tester.enterText(field('Year'), '13/1854');
+      await tester.enterText(field('Date'), '13/1854');
       await tapTick(tester, 'Save');
       expect(
         find.widgetWithText(ProblemNote, 'There is no month 13.'),

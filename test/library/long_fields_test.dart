@@ -27,7 +27,7 @@ void main() {
       'the edge of its field', (tester) async {
     await open(tester);
     expect(find.text(long), findsOneWidget);
-    expect(heightOf(tester, 'Title'), greaterThan(heightOf(tester, 'Year')));
+    expect(heightOf(tester, 'Title'), greaterThan(heightOf(tester, 'Date')));
   });
 
   testWidgets('a long name typed as the author wraps in its field too', (

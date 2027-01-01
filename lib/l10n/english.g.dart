@@ -1110,6 +1110,8 @@ const Map<String, String> englishTokens = {
   'app.date.wheel.month': 'Month',
   'app.date.wheel.year': 'Year',
   'app.date.why.day': '{month} has no day {day}.',
+  'app.date.why.figures': 'Only figures and the dividers / - . can be typed here.',
+  'app.date.why.figures_year': 'Only figures can be typed here.',
   'app.date.why.future': 'That day has not come yet.',
   'app.date.why.month': 'There is no month {month}.',
   'app.date.why.range': 'A year from {from} to {to}.',
