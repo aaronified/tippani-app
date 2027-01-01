@@ -131,6 +131,18 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  /// Whether what is on the page differs from what the server keeps, so Save has something to save.
+  bool get _notifyChanged {
+    final s = _notify;
+    return s != null &&
+        (_pushUser.text.trim() != s.pushoverUser ||
+            _appToken.text.trim().isNotEmpty ||
+            _onDaily != s.onDaily ||
+            _onImport != s.onImport ||
+            _onFetch != s.onFetch ||
+            _onBackup != s.onBackup);
+  }
+
   Future<void> _saveNotify() async {
     final patch = <String, Object?>{
       'pushover_user': _pushUser.text.trim(),
@@ -261,6 +273,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
                   label: context.tr('account.notify.user.label'),
+                  onChanged: (_) => setState(() {}),
                 ),
               ),
               if (!_notify!.serverAppToken)
@@ -275,6 +288,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: PasswordField(
                     controller: _appToken,
                     label: context.tr('app.account.pushover_app_token'),
+                    onChanged: (_) => setState(() {}),
                     helperText: _notify!.hasAppToken
                         ? context.tr('app.account.one_is_saved_type_a_new')
                         : null,
@@ -289,8 +303,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    // off until something differs from what is saved: a button that looks ready with nothing
+                    // to save teaches the reader to stop reading it
                     FilledButton(
-                      onPressed: _busy ? null : _saveNotify,
+                      onPressed: _busy || !_notifyChanged ? null : _saveNotify,
                       child: Text(context.tr('common.action.save.label')),
                     ),
                     OutlinedButton(
