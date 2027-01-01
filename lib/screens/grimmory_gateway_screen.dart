@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/server_too_old.dart';
 import '../widgets/problem_note.dart';
 
 import '../settings/address_parts.dart';
@@ -20,7 +21,6 @@ import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
-import 'connect_screen.dart' show serverNeedsWords;
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/above_keyboard.dart';
@@ -560,7 +560,10 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.grimmory, widget.capabilities)),
+    ServerTooOld(
+      feature: ServerFeature.grimmory,
+      capabilities: widget.capabilities,
+    ),
   ];
 
   List<Widget> _body(BuildContext context) {

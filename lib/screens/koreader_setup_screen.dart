@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/server_too_old.dart';
 import '../api/koreader_gateway.dart';
 import '../api/server_call.dart';
 import '../koreader/koreader_folder_sync.dart';
@@ -15,7 +16,6 @@ import '../tools/koreader_service.dart';
 import '../api/server_standing.dart';
 import '../api/capabilities.dart';
 import '../theme/app_theme.dart' show flushTextButton;
-import 'connect_screen.dart' show serverNeedsWords;
 import 'prefs_widgets.dart';
 import '../widgets/problem_note.dart';
 
@@ -126,11 +126,9 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
                       horizontal: 28,
                       vertical: 8,
                     ),
-                    child: Text(
-                      serverNeedsWords(
-                        ServerFeature.koreader,
-                        widget.capabilities,
-                      ),
+                    child: ServerTooOld(
+                      feature: ServerFeature.koreader,
+                      capabilities: widget.capabilities,
                     ),
                   ),
                   if (widget.sync != null)

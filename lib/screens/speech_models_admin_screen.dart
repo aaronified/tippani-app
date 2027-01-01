@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/server_too_old.dart';
 import '../widgets/problem_note.dart';
 
 import '../api/api_client.dart';
@@ -15,7 +16,6 @@ import '../widgets/page_foot.dart';
 import '../theme/material_surface.dart';
 import '../theme/success.dart';
 import '../api/server_standing.dart';
-import 'connect_screen.dart' show serverNeedsWords;
 
 /// Runs one call on the server's speech model routes. The screen asks through this so a test can answer without a
 /// network.
@@ -265,7 +265,10 @@ class _SpeechModelsAdminScreenState extends State<SpeechModelsAdminScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.speechModels, widget.capabilities)),
+    ServerTooOld(
+      feature: ServerFeature.speechModels,
+      capabilities: widget.capabilities,
+    ),
   ];
 
   List<Widget> _body(BuildContext context) {

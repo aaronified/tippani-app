@@ -1,3 +1,4 @@
+import '../widgets/server_too_old.dart';
 import '../listen/listen_kit.dart';
 import '../listen/listen_scope.dart';
 import 'listen/mirror_section.dart';
@@ -24,7 +25,6 @@ import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
 import 'background_queue.dart';
 import '../api/server_standing.dart';
-import 'connect_screen.dart' show serverNeedsWords;
 import 'pair_screen.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
@@ -426,7 +426,10 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   }
 
   List<Widget> _tooOld(BuildContext context) => [
-    Text(serverNeedsWords(ServerFeature.audiobookshelf, widget.capabilities)),
+    ServerTooOld(
+      feature: ServerFeature.audiobookshelf,
+      capabilities: widget.capabilities,
+    ),
   ];
 
   List<Widget> _body(BuildContext context) {

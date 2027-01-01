@@ -13,6 +13,8 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - About and licences is the app's own page: it opens in the app's bar, paper and type, with each package on a card that opens on its licence. Before, it was a plain white page titled "Licenses".
 - Keys look the same everywhere: on Book and film lookups and on Metadata sources a key is one row with Add, or Replace and Clear, at its end. The empty band in each card is gone, the server's keys can be cleared with a button that asks first, and a library folder's Remove is on its row, in red.
 - Choosing a person starts with the people: the bar asks "Choose who", the name is written once and in full on the page, and your own works that name the person are short rows on one card, so the first person to choose is on the first screen.
+- A page that needs a newer server shows the way on: where KOReader setup, Audiobookshelf, Grimmory or the speech models need a newer Tippani server, an admin now gets a Server updates button under the sentence. Everyone else reads the sentence as before.
+
 
 ### Fixed
 
