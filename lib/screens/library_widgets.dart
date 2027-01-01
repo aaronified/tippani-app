@@ -293,8 +293,10 @@ class QuoteTile extends StatelessWidget {
                                                     'app.quote_card.note',
                                                   )),
                                         highlight,
-                                        // what the quote is from, and the line under it, are read here: both
-                                        // are said whole, however long
+                                        // the work is what the quote is from and is read here: a second line
+                                        // before it is cut, as the line under it has
+                                        maxLines: nameLines(context, 2),
+                                        overflow: nameOverflow(context),
                                         style: text.titleSmall,
                                       ),
                                       if (where.isNotEmpty)
@@ -302,6 +304,8 @@ class QuoteTile extends StatelessWidget {
                                           context,
                                           where,
                                           highlight,
+                                          maxLines: nameLines(context, 2),
+                                          overflow: nameOverflow(context),
                                           style: text.bodySmall?.copyWith(
                                             color: scheme.onSurfaceVariant,
                                           ),
