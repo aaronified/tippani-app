@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tippani/detail/year_dialog.dart';
 import 'package:tippani/harness/backup_screen.dart';
 import 'package:tippani/harness/changelog_screen.dart';
 import 'package:tippani/harness/log_screen.dart';
@@ -176,8 +175,8 @@ final pressScenarios = <Scenario>[
     'Server administration',
     (r) => AdminScreen(
       service: r.harness.admin!,
-      files: FakeServerFiles(),
       myName: 'reviewer',
+      controller: r.controller,
     ),
     depth: 0,
   ),
@@ -277,16 +276,10 @@ final pressScenarios = <Scenario>[
       work: r.seeded.works['dracula-1897']!,
     ),
   ),
-  _screen('Reading settings', (r) => const ReadingScreen()),
   _screen('Colour settings', (r) => const ColoursScreen()),
   _screen('Section settings', (r) => const SectionsScreen()),
   _screen('Review settings', (r) => const ReviewPrefsScreen()),
   Scenario('press dialogs', (r) async {
-    r.screen = 'Year dialog';
-    askYear(r.nav, 1847, circa: true);
-    await r.settle();
-    await r.shot('open', data: 'asking for a year', matrix: true);
-    await r.home();
     r.screen = 'Frame a picture';
     showFrame(
       r.nav,

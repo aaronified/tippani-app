@@ -14,7 +14,6 @@ import 'package:tippani/screens/adjust_screen.dart';
 import 'package:tippani/screens/anthologies_screen.dart';
 import 'package:tippani/screens/anthology_tools.dart';
 import 'package:tippani/screens/board_screen.dart';
-import 'package:tippani/screens/boards_tab.dart';
 import 'package:tippani/screens/capture_screen.dart';
 import 'package:tippani/screens/checks_screen.dart';
 import 'package:tippani/screens/dictionaries_screen.dart';
@@ -22,7 +21,6 @@ import 'package:tippani/screens/filtered_quotes_screen.dart';
 import 'package:tippani/screens/listen/abs_book_screen.dart';
 import 'package:tippani/screens/listen/abs_browse_screen.dart';
 import 'package:tippani/screens/listen/bookmark_portion_screen.dart';
-import 'package:tippani/screens/listen/downloads_screen.dart';
 import 'package:tippani/screens/listen/history_screen.dart';
 import 'package:tippani/screens/listen/listen_settings_screen.dart';
 import 'package:tippani/screens/listen/player_screen.dart';
@@ -1293,7 +1291,6 @@ final scenarios = <Scenario>[
       ('Audiobookshelf browser', AbsBrowseScreen(kit: r.kit)),
       ('Audiobook page', AbsBookScreen(kit: r.kit, itemId: 'li-1')),
       ('Audiobook page (Bengali)', AbsBookScreen(kit: r.kit, itemId: 'li-2')),
-      ('Downloads list', DownloadsScreen(kit: r.kit)),
       ('Listening history', HistoryScreen(kit: r.kit)),
       ('Listening settings', ListenSettingsScreen(kit: r.kit)),
       ('Speech check', SpeechCheckScreen(kit: r.kit)),

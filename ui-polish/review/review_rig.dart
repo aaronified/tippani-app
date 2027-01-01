@@ -10,6 +10,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tippani/dictionary/dictionary_service.dart';
+import 'package:tippani/dictionary/pack_downloads.dart';
 import 'package:tippani/account/account_service.dart';
 import 'package:tippani/account/preferences.dart';
 import 'package:tippani/app.dart';
@@ -34,7 +36,12 @@ import 'package:tippani/tools/work_edit_service.dart';
 import 'package:tippani/tools/work_lookup.dart';
 import 'package:tippani/tour/tour_store.dart';
 
+import 'package:tippani/metadata/supplier_keys.dart';
+import 'package:tippani/people/choices.dart';
+
 import '../support/fake_abs.dart';
+import '../support/fake_admin.dart';
+import '../support/fake_koreader.dart';
 import '../support/fake_checks.dart';
 import '../support/fake_listen.dart';
 import '../support/fake_server.dart';
@@ -118,7 +125,8 @@ class Shot {
 
 final shots = <Shot>[];
 final findings = <String>[];
-var counter = 0;
+/// TIPPANI_REVIEW_FROM numbers a later run after an earlier one, so both can be kept.
+var counter = int.tryParse(Platform.environment['TIPPANI_REVIEW_FROM'] ?? '') ?? 0;
 
 /// Every font the app draws with, each with the scripts it lacks merged in (make_fonts.py), so a Bengali or Arabic
 /// name is drawn as letters rather than boxes; and the icon fonts as they are.
@@ -224,6 +232,63 @@ class Rig {
           ? 'alexandria.the.librarian.with.a.very.long.username@example.org'
           : 'reviewer';
       seedServer(server, variant.bn, world);
+      if (!world.oldServer) {
+        final savedKeys = <String, String>{
+          'tmdb_key': '0123456789abcdef0123456789abcdef',
+          'google_books_key': 'AIzaSy-a-key-saved-on-the-server',
+          'amazon_domain': 'amazon.co.uk',
+          'amazon_cookie': 'session-id=131-0000000-0000000; a cookie long enough to run off any phone there is',
+        };
+        server.extra = (req, path) async {
+          if (path == '/admin/metadata-keys/values') {
+            return server.json({
+              for (final f in SupplierField.texts) f: savedKeys[f] ?? '',
+              'google_scrape': false,
+              'default': {'tvdb_key': 'built-in'},
+            });
+          }
+          if (path == '/admin/metadata-keys') return server.json({'ok': true});
+          // a book's own details, for the form that edits them (work 77 is the scenario's)
+          if (path == '/books/77') {
+            return server.json({
+              'id': 77,
+              'title': 'Dracula',
+              'description': 'Jonathan Harker travels to Transylvania to help a count buy a house in London. ' * 4,
+              'genres': ['Gothic', 'Horror', 'Epistolary novel'],
+              'series': 'A series with a long name that runs to the edge',
+              'series_index': 2.5,
+              'publisher': 'Archibald Constable and Company',
+              'subtitle': 'Or, the Un-Dead',
+              'pages': 418,
+              'isbn': '9780141439846',
+              'links': 'https://en.wikipedia.org/wiki/Dracula\nhttps://openlibrary.org/works/OL85892W',
+            });
+          }
+          return null;
+        };
+        server.keepsChoices();
+        for (final (id, name, kind) in [
+          (40, 'Bhagat Singh', 'speaker'),
+          (41, hundredCharName, 'author'),
+          (42, 'Mercury', 'studio'),
+        ]) {
+          server.choices[id] = {
+            'id': id,
+            'name': name,
+            'kind': kind,
+            'state': 'waiting',
+            'person_id': 0,
+            'works': [
+              {'kind': 'quote', 'id': 1, 'title': '', 'media_type': '', 'role': kind, 'cover': '', 'quotes': 1, 'quote': 'They may kill me, but they cannot kill my ideas.'},
+            ],
+            'options': [
+              for (var o = 1; o <= 3; o++)
+                {'id': o, 'name': name, 'born': '19${o}7', 'died': '', 'founded': '', 'about': 'Namesake number $o', 'image': '', 'signature': '', 'works': ['A work'], 'works_total': o, 'sources': ['wikidata']},
+            ],
+            'link_kinds': ['wikipedia', 'wikidata'],
+          };
+        }
+      }
       controller = AppController(store, clientFactory: server.factory);
       await controller.load();
       if (world.paired) {
@@ -261,6 +326,11 @@ class Rig {
       final l10n = L10n(deviceLanguage: variant.bn ? 'bn' : 'en')
         ..use(variant.bn ? 'bn' : 'en');
       Tr.current = l10n;
+      // the app's own dictionary, as main() sets it: Settings' doors open Dictionaries with no service of their own
+      DictionaryService.instance ??= DictionaryService(
+        downloads: PackDownloads(folder: () async => Directory('${Directory.systemTemp.path}/review-packs')),
+        allowLive: false,
+      );
       harness = Harness.fake(
         store,
         controller: controller,
@@ -290,6 +360,16 @@ class Rig {
         boards: ServerBoards(controller, lib),
         tour: const TourStore(),
         listen: kit,
+        choices: ServerChoices(controller),
+        keys: SupplierKeys(
+          controller,
+          MemoryKeyVault()
+            ..text = world.fresh
+                ? ''
+                : '{"own":{"google_books_key":"AIzaSy-a-key-typed-on-this-phone","tmdb_key":"0123456789abcdef0123456789abcdef","amazon_domain":"amazon.co.uk"}}',
+        ),
+        koreaderOpener: FakeKoreaderOpener(),
+        serverFiles: FakeServerFiles(),
         changelog: hostileChangelog,
         freshInstall: world.fresh,
       );
@@ -530,7 +610,7 @@ class Rig {
     final n = ++counter;
     final slug = '${_slug(screen)}-${_slug(state)}';
     final name =
-        '${n.toString().padLeft(3, '0')}-$slug-${variant.id}-${variant.sizeTag}.png';
+        '${n.toString().padLeft(4, '0')}-$slug-${variant.id}-${variant.sizeTag}.png';
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(key));
     Uint8List? bytes;
     for (final ratio in [2.0, 1.6, 1.3, 1.0]) {
@@ -562,6 +642,7 @@ class Rig {
 
 /// Every feature a newest server names.
 const allFeatures = [
+  'metadata-key-values',
   'anthology-entry-display',
   'anthology-poster',
   'cover-thumbnails',
@@ -586,7 +667,7 @@ const allFeatures = [
 void _manifestLine(Shot s) {
   final f = File('build/review/manifest.tsv')..createSync(recursive: true);
   f.writeAsStringSync(
-    '${s.n.toString().padLeft(3, '0')}\t${s.screen}\t${s.state}\t${s.variant.label}\t${s.variant.size.width.toInt()}×${s.variant.size.height.toInt()}\t${s.data}\n',
+    '${s.n.toString().padLeft(4, '0')}\t${s.screen}\t${s.state}\t${s.variant.label}\t${s.variant.size.width.toInt()}×${s.variant.size.height.toInt()}\t${s.data}\n',
     mode: FileMode.append,
   );
 }

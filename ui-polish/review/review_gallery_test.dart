@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'review_data.dart';
+import 'review_new.dart';
 import 'review_presses.dart';
 import 'review_rig.dart';
 import 'review_scenarios.dart';
@@ -25,7 +26,7 @@ void main() {
     await loadFonts();
     await makeCovers();
     final f = File('build/review/manifest.tsv');
-    if (f.existsSync()) f.deleteSync();
+    if (f.existsSync() && only == null) f.deleteSync();
     final d = Directory(outDir);
     if (d.existsSync() && only == null) d.deleteSync(recursive: true);
   });
@@ -37,7 +38,7 @@ void main() {
       ..writeAsStringSync('${findings.join('\n')}\n');
   });
 
-  for (final s in [...scenarios, ...pressScenarios]) {
+  for (final s in [...scenarios, ...pressScenarios, ...newScenarios]) {
     if (only != null && !RegExp(only!).hasMatch(s.name)) continue;
     for (final v in [...baseVariants, if (s.hard) ...hardVariants]) {
       testWidgets('${s.name} [${v.id}]', (t) async {
