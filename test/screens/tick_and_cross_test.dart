@@ -3,11 +3,54 @@
 // something to keep. This knows the buttons by the names a screen reader says.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tippani/library/models.dart';
+import 'package:tippani/screens/quote_form_screen.dart';
+import 'package:tippani/screens/work_details_form_screen.dart';
 import 'package:tippani/screens/work_form_screen.dart';
+import 'package:tippani/tools/work_edit_service.dart';
 import 'package:tippani/widgets/text_prompt.dart';
 
 import '../support/memory_library.dart';
 import '../support/tick.dart';
+
+/// A server that holds one work's details and remembers what was saved to it.
+class _Edit implements WorkEditService {
+  final saved = <WorkDetailsEdit>[];
+
+  @override
+  Future<Map<String, Object?>> record(Work work) async => {
+    'description': 'A book about a pond.',
+    'genres': ['Essay'],
+  };
+
+  @override
+  Future<void> saveDetails(Work work, WorkDetailsEdit edit) async =>
+      saved.add(edit);
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+/// A page with one button that opens [form], so that leaving the form is seen.
+Future<void> _open(WidgetTester t, Widget form) async {
+  await t.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => form)),
+            child: const Text('Open the form'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await t.tap(find.text('Open the form'));
+  await t.pumpAndSettle();
+}
 
 void main() {
   testWidgets(
@@ -73,5 +116,62 @@ void main() {
     await t.tap(tick);
     await t.pumpAndSettle();
     expect((await library.works()).single.title, 'Walden');
+  });
+
+  testWidgets('the cross leaves the work form and keeps nothing', (t) async {
+    final library = MemoryLibrary();
+    await _open(t, WorkFormScreen(store: library));
+    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Walden');
+    await t.pump();
+    await t.tap(find.byTooltip('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.text('Open the form'), findsOneWidget);
+    expect(await library.works(), isEmpty);
+  });
+
+  testWidgets('the cross leaves the quote form and keeps nothing', (t) async {
+    final library = MemoryLibrary();
+    await _open(t, QuoteFormScreen(store: library));
+    await t.enterText(find.widgetWithText(TextField, 'The words'), 'Simplify.');
+    await t.pump();
+    expect(tickLit(t, find.byTooltip('Save')), isTrue);
+    await t.tap(find.byTooltip('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.text('Open the form'), findsOneWidget);
+    expect(await library.quotes(), isEmpty);
+  });
+
+  testWidgets('a work\'s details: the tick lights only once something differs '
+      'from what was read, and the cross keeps nothing', (t) async {
+    final library = MemoryLibrary();
+    final work = await library.addWork(const WorkDraft(title: 'Walden'));
+    final edit = _Edit();
+    await _open(t, WorkDetailsFormScreen(work: work, service: edit));
+    final tick = find.byTooltip('Save');
+    final description = find.widgetWithText(TextField, 'Description');
+    expect(tickLit(t, tick), isFalse, reason: 'nothing has changed yet');
+    await t.tap(tick);
+    await t.pumpAndSettle();
+    expect(edit.saved, isEmpty, reason: 'a plain tick sends nothing');
+    await t.enterText(description, 'A book about a lake.');
+    await t.pump();
+    expect(tickLit(t, tick), isTrue);
+    await t.enterText(description, 'A book about a pond.');
+    await t.pump();
+    expect(tickLit(t, tick), isFalse, reason: 'the same value again');
+    await t.enterText(description, 'A book about a lake.');
+    await t.pump();
+    await t.tap(find.byTooltip('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.text('Open the form'), findsOneWidget);
+    expect(edit.saved, isEmpty);
+
+    await t.tap(find.text('Open the form'));
+    await t.pumpAndSettle();
+    await t.enterText(description, 'A book about a lake.');
+    await t.pump();
+    await t.tap(tick);
+    await t.pumpAndSettle();
+    expect(edit.saved.single.description, 'A book about a lake.');
   });
 }

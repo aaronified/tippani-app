@@ -14,7 +14,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Keys look the same everywhere: on Book and film lookups and on Metadata sources a key is one row with Add, or Replace and Clear, at its end. The empty band in each card is gone, the server's keys can be cleared with a button that asks first, and a library folder's Remove is on its row, in red.
 - Choosing a person starts with the people: the bar asks "Choose who", the name is written once and in full on the page, and your own works that name the person are short rows on one card, so the first person to choose is on the first screen.
 - A page that needs a newer server shows the way on: where KOReader setup, Audiobookshelf, Grimmory or the speech models need a newer Tippani server, an admin now gets a Server updates button under the sentence. Everyone else reads the sentence as before.
-- One way to confirm: a box that asks for a value (a name, a key, a link) and the forms for a quote, a work and a work's details end in the tick and the red cross that inline edits have. The tick lights when there is something to keep. Yes-or-no questions keep their worded buttons.
+- Tick and cross on forms: the forms for a quote, a work and a work's details, and the small boxes that ask for one typed value (a name, a key), end in the tick and the red cross that inline edits have. The tick lights when there is something to keep. Other boxes, such as a board, a password or a cast member, keep their worded buttons, as yes-or-no questions do.
 
 
 ### Fixed
