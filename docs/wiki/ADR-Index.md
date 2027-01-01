@@ -198,3 +198,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md): A standalone quote can be attached to a work, and the phone maps it as the server does
 - [ADR-0166](ADR-0166-A-Settings-Row-And-The-Page-It-Opens-Have-One-Name.md): A Settings row and the page it opens have one name
 - [ADR-0167](ADR-0167-A-Row-With-Worded-Actions-Is-One-Widget-And-A-Key-Is-One-Row.md): A row with worded actions is one widget, and a key is one row
+- [ADR-0168](ADR-0168-A-Message-That-Takes-The-Place-Of-The-Last-Is-Raised-In-One-Place.md): A message that takes the place of the last is raised in one place

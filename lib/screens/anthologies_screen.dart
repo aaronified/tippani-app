@@ -27,6 +27,7 @@ import '../widgets/token_search.dart' show parseSearch;
 import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/problem_note.dart';
+import '../widgets/message_bar.dart';
 
 /// Asks for a title and an introduction. Null if the reader backs out.
 Future<({String title, String intro})?> askAnthologyText(
@@ -222,9 +223,7 @@ class _AnthologiesScreenState extends State<AnthologiesScreen> {
       if (_all == null) {
         setState(() => _problem = e.message);
       } else {
-        final m = ScaffoldMessenger.of(context);
-        m.clearSnackBars();
-        m.showSnackBar(SnackBar(content: Text(e.message)));
+        sayMessage(ScaffoldMessenger.of(context), e.message);
       }
     }
   }
@@ -509,9 +508,7 @@ class _AnthologyScreenState extends State<AnthologyScreen> {
   }
 
   void _say(String message) {
-    final m = ScaffoldMessenger.of(context);
-    m.clearSnackBars();
-    m.showSnackBar(SnackBar(content: Text(message)));
+    sayMessage(ScaffoldMessenger.of(context), message);
   }
 
   /// Runs a change on the server, reads the anthology again, and says what went wrong in words.
@@ -1250,27 +1247,22 @@ Future<void> addToAnthologyDialog(
       target = chosen as Anthology;
     }
     final added = await service.add(target.id, kind, itemId);
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          added
-              ? tr('app.anthologies.added_to_title', {
-                  'title': target.title.trim().isEmpty
-                      ? tr('app.anthologies.untitled')
-                      : target.title,
-                })
-              : tr('app.anthologies.already_in_title', {
-                  'title': target.title.trim().isEmpty
-                      ? tr('app.anthologies.untitled')
-                      : target.title,
-                }),
-        ),
-      ),
+    sayMessage(
+      messenger,
+      added
+          ? tr('app.anthologies.added_to_title', {
+              'title': target.title.trim().isEmpty
+                  ? tr('app.anthologies.untitled')
+                  : target.title,
+            })
+          : tr('app.anthologies.already_in_title', {
+              'title': target.title.trim().isEmpty
+                  ? tr('app.anthologies.untitled')
+                  : target.title,
+            }),
     );
   } on AnthologyException catch (e) {
-    messenger.clearSnackBars();
-    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    sayMessage(messenger, e.message);
   }
 }
 

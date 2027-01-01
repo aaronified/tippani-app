@@ -27,6 +27,7 @@ import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/message_bar.dart';
 
 String _kindWord(String kind) => switch (kind) {
   'book' => tx('unit.book.one'),
@@ -144,9 +145,7 @@ class _StagingScreenState extends State<StagingScreen> {
   }
 
   void _say(String m) {
-    final s = ScaffoldMessenger.of(context);
-    s.clearSnackBars();
-    s.showSnackBar(SnackBar(content: Text(m)));
+    sayMessage(ScaffoldMessenger.of(context), m);
   }
 
   /// Sends a change in the background, in the order it was asked for. Nothing waits for it: the rows it concerns are

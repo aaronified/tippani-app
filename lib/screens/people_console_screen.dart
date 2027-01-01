@@ -192,17 +192,10 @@ class _PeopleConsoleScreenState extends State<PeopleConsoleScreen>
           fetching: true,
         ) &&
         mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              context.tr(
-                'app.people_console.the_server_is_fetching_photos_and',
-              ),
-            ),
-          ),
-        );
+      sayMessage(
+        ScaffoldMessenger.of(context),
+        context.tr('app.people_console.the_server_is_fetching_photos_and'),
+      );
       await _sayWhatWaits();
     }
   }

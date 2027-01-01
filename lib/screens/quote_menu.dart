@@ -27,6 +27,7 @@ import 'share_screen.dart';
 import 'work_screen.dart';
 import '../theme/icon_sizes.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/message_bar.dart';
 
 /// Everything a quote can be made to do, from anywhere it is drawn. The card shows [quoteCardButtons] as buttons;
 /// the rest are in its menu.
@@ -273,11 +274,10 @@ class QuoteMenu {
     final text = buildShareText(quote, source, on, ShareFormat.plain);
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(context.tr('account.widget.copied'))),
-      );
+    sayMessage(
+      ScaffoldMessenger.of(context),
+      context.tr('account.widget.copied'),
+    );
   }
 
   Future<void> _speak(BuildContext context) async {
@@ -290,17 +290,12 @@ class QuoteMenu {
       language,
     );
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              context.tr('app.quote_card.no_voice', {
-                'language': languageName(language),
-              }),
-            ),
-          ),
-        );
+      sayMessage(
+        ScaffoldMessenger.of(context),
+        context.tr('app.quote_card.no_voice', {
+          'language': languageName(language),
+        }),
+      );
     }
   }
 
@@ -369,25 +364,20 @@ Future<bool> deleteQuoteWithUndo(
   );
   if (sure != true) return false;
   await store.deleteQuote(gone.id);
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(deleted),
-        action: SnackBarAction(
-          label: undo,
-          onPressed: () async {
-            // The same quote comes back when the server has not been told of the delete; otherwise the original is in
-            // the server's bin and this is a new quote, which the note says plainly.
-            final same = await store.undeleteQuote(gone);
-            if (!same) {
-              messenger
-                ..clearSnackBars()
-                ..showSnackBar(SnackBar(content: Text(restoredAsNew)));
-            }
-          },
-        ),
-      ),
-    );
+  sayMessage(
+    messenger,
+    deleted,
+    action: SnackBarAction(
+      label: undo,
+      onPressed: () async {
+        // The same quote comes back when the server has not been told of the delete; otherwise the original is in
+        // the server's bin and this is a new quote, which the note says plainly.
+        final same = await store.undeleteQuote(gone);
+        if (!same) {
+          sayMessage(messenger, restoredAsNew);
+        }
+      },
+    ),
+  );
   return true;
 }

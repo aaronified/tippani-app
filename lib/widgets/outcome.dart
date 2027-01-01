@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../l10n/server_words.dart';
 import '../library/models.dart';
 import '../people/people_service.dart';
+import 'message_bar.dart';
 
 /// `Fetched: Born, About`, or "Nothing new found" when nothing was filled.
 String fetchedWords(Iterable<String> filled) => filled.isEmpty
@@ -58,14 +59,11 @@ void sayOutcome(
   String words, {
   List<String> notes = const [],
   SnackBarAction? action,
-}) => messenger
-  ..clearSnackBars()
-  ..showSnackBar(
-    SnackBar(
-      content: Text([words, ...notes.where((n) => n.isNotEmpty)].join('\n')),
-      action: action,
-    ),
-  );
+}) => sayMessage(
+  messenger,
+  [words, ...notes.where((n) => n.isNotEmpty)].join('\n'),
+  action: action,
+);
 
 /// The names of what a fetch filled on a person: what [after] has that [before] had not, or had otherwise. With
 /// [newPicturesOnly] a picture counts only where there was none (this phone keeps each download under a new name, so

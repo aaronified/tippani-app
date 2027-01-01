@@ -80,6 +80,7 @@ import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../theme/icon_sizes.dart';
 import '../theme/elevation.dart';
+import '../widgets/message_bar.dart';
 
 /// The name a work page's route carries, so the player can tell that the page under it is already this work.
 String workRouteName(int workId) => 'work/$workId';
@@ -442,9 +443,7 @@ class _WorkScreenState extends State<WorkScreen> {
         await auto?.syncNow();
         if (mounted) await _load();
       } on ServerException catch (e) {
-        messenger
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        sayMessage(messenger, e.message);
         if (mounted) await _refetchDetails();
       }
     }());
@@ -526,13 +525,10 @@ class _WorkScreenState extends State<WorkScreen> {
         onSave: (v) async {
           final n = v.isEmpty ? 0.0 : double.tryParse(v);
           if (n == null) {
-            ScaffoldMessenger.of(context)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.details_number_needed')),
-                ),
-              );
+            sayMessage(
+              ScaffoldMessenger.of(context),
+              context.tr('app.work.details_number_needed'),
+            );
             throw const KeepOpen();
           }
           await _saveDetail(seriesNo: n);
@@ -559,13 +555,10 @@ class _WorkScreenState extends State<WorkScreen> {
           onSave: (v) async {
             final n = v.isEmpty ? 0 : int.tryParse(v);
             if (n == null) {
-              ScaffoldMessenger.of(context)
-                ..clearSnackBars()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text(context.tr('app.work.details_number_needed')),
-                  ),
-                );
+              sayMessage(
+                ScaffoldMessenger.of(context),
+                context.tr('app.work.details_number_needed'),
+              );
               throw const KeepOpen();
             }
             await _saveDetail(pages: n);
@@ -820,9 +813,7 @@ class _WorkScreenState extends State<WorkScreen> {
         w.details.copyWith(favorite: !on),
       );
       await _load();
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     }
   }
 
@@ -852,9 +843,7 @@ class _WorkScreenState extends State<WorkScreen> {
     try {
       await svc.setRatings(w, book: book, audio: audio);
     } on ServerException catch (e) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      sayMessage(messenger, e.message);
     }
   }
 
@@ -1304,13 +1293,10 @@ class _WorkScreenState extends State<WorkScreen> {
           if (usable) {
             offerKoreaderShelf(anchor, k, bookId: id);
           } else {
-            ScaffoldMessenger.of(anchor)
-              ..clearSnackBars()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(context.tr('app.work.not_on_server_yet')),
-                ),
-              );
+            sayMessage(
+              ScaffoldMessenger.of(anchor),
+              context.tr('app.work.not_on_server_yet'),
+            );
           }
         },
         icon: Icon(Ti.bookmark, size: IconSizes.inline),

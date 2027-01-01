@@ -24,6 +24,7 @@ import '../widgets/chip_wrap.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/message_bar.dart';
 
 /// What the server knows about a work, laid out under its title: description, genres, the small facts (publisher,
 /// pages, ISBN, series) and the cast or characters. Draws nothing for a work with nothing to show.
@@ -182,11 +183,7 @@ class _WorkDetailsSectionState extends State<WorkDetailsSection> {
         if (raw == null) return;
         final id = int.tryParse(raw);
         if (id == null || id <= 0) {
-          messenger
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(content: Text(tr('app.cast.tvdb_id_not_a_number'))),
-            );
+          sayMessage(messenger, tr('app.cast.tvdb_id_not_a_number'));
           return;
         }
         await service.fetchCastFromTvdb(widget.work, tvdbId: id);

@@ -288,9 +288,7 @@ class _ImportsTabState extends State<ImportsTab> {
   bool get _server => widget.imports?.available == true;
 
   void _say(String m) {
-    final s = ScaffoldMessenger.of(context);
-    s.clearSnackBars();
-    s.showSnackBar(SnackBar(content: Text(m)));
+    sayMessage(ScaffoldMessenger.of(context), m);
   }
 
   Future<ImportFile?> _pick({List<String>? extensions}) async {

@@ -8,6 +8,7 @@ import '../theme/tabler.dart';
 import '../tools/koreader_service.dart';
 import '../widgets/chip_wrap.dart';
 import '../widgets/app_chip.dart';
+import '../widgets/message_bar.dart';
 
 /// "Shelf" on a book's page (ADR-0098, ADR-0105): the reader's shelves, one per paired KOReader or Readest and named for
 /// it, each a chip that is lit while the book is on it. Pressing a chip puts the book on that shelf or takes it off at
@@ -21,9 +22,7 @@ Future<void> offerKoreaderShelf(
   required int bookId,
 }) async {
   final messenger = ScaffoldMessenger.of(anchor);
-  void say(String words) => messenger
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(words)));
+  void say(String words) => sayMessage(messenger, words);
 
   final List<KoreaderDevice> devices;
   final Map<int, bool> onShelf = {};

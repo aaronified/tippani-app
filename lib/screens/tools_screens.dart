@@ -69,9 +69,7 @@ class _BinScreenState extends State<BinScreen> {
   );
 
   void _say(String message) {
-    final m = ScaffoldMessenger.of(context);
-    m.clearSnackBars();
-    m.showSnackBar(SnackBar(content: Text(message)));
+    sayMessage(ScaffoldMessenger.of(context), message);
   }
 
   Future<bool> _confirm(String title, String body, String action) async {

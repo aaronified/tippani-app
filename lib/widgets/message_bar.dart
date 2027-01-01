@@ -21,6 +21,16 @@ const actionMessageLife = Duration(seconds: 10);
 /// Between the message and the screen's foot, and between the page's end and the message.
 const double _under = 16, _over = 8;
 
+/// Says [words] in the message bar, over whatever stood there, so the same press says it again rather than queueing
+/// behind the last answer (ADR-0168). Every message that takes the place of the last is raised here.
+void sayMessage(
+  ScaffoldMessengerState messenger,
+  String words, {
+  SnackBarAction? action,
+}) => messenger
+  ..clearSnackBars()
+  ..showSnackBar(SnackBar(content: Text(words), action: action));
+
 /// The app's [ScaffoldMessenger].
 class AppMessenger extends ScaffoldMessenger {
   const AppMessenger({super.key, required super.child});

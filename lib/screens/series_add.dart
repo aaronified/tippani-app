@@ -11,6 +11,7 @@ import '../tools/work_lookup.dart';
 import 'work_form_screen.dart';
 import '../widgets/app_field.dart';
 import '../widgets/above_keyboard.dart';
+import '../widgets/message_bar.dart';
 
 /// "+" on a series (ADR-0107): one box that searches the library first. A book found there is put in the series by
 /// pressing it. When the library has nothing that matches, the same box offers to search online, which opens the add-a-book
@@ -117,13 +118,9 @@ class _SeriesAddState extends State<_SeriesAdd> {
         widget.series,
         nextInSeries(_all, widget.series),
       );
-      widget.messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(said)));
+      sayMessage(widget.messenger, said);
     } on Object catch (e) {
-      widget.messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text('$e')));
+      sayMessage(widget.messenger, '$e');
     }
     await _read();
   }
@@ -228,12 +225,8 @@ Future<void> offerSeriesMerge(
     final n = await mergeSeries(store, service, series, into);
     if (!context.mounted) return;
     final said = trn('app.series.merged', n, {'series': into});
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(said)));
+    sayMessage(messenger, said);
   } on Object catch (e) {
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text('$e')));
+    sayMessage(messenger, '$e');
   }
 }

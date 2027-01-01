@@ -23,6 +23,7 @@ import '../widgets/app_field.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/dialogs.dart';
 import 'library_widgets.dart';
+import '../widgets/message_bar.dart';
 
 /// The picture of a board, or [fallback] while there is none (and while it loads).
 class BoardPicture extends StatelessWidget {
@@ -115,9 +116,7 @@ class _BoardsScreenState extends State<BoardsScreen> {
   }
 
   void _say(String message) {
-    final m = ScaffoldMessenger.of(context);
-    m.clearSnackBars();
-    m.showSnackBar(SnackBar(content: Text(message)));
+    sayMessage(ScaffoldMessenger.of(context), message);
   }
 
   Future<void> _guard(Future<void> Function() run) async {
