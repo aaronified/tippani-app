@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../account/preferences.dart';
-import '../l10n/l10n.dart';
 import '../theme/tabler.dart';
 import '../theme/material_surface.dart';
 import '../widgets/section_heading.dart';
@@ -359,12 +358,4 @@ class _RevealedState extends State<Revealed> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// How a language switch reads in the pickers ("English", "বাংলা").
-String languageLabel(BuildContext context, String code) {
-  final l = L10nScope.of(context);
-  if (code.isEmpty) return context.tr('app.prefs.the_phone_s_own_language');
-  final hit = l?.choices.where((c) => c.code == code).firstOrNull;
-  return hit?.name ?? code;
 }

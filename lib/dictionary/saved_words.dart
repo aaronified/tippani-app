@@ -135,8 +135,6 @@ class SavedWords extends ChangeNotifier {
     return null;
   }
 
-  bool isSaved(String language, String word) => find(language, word) != null;
-
   /// Saves a word (or finds it already saved) with the entry the reader was looking at.
   Future<SavedWord> save(
     String language,
