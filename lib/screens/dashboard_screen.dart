@@ -407,12 +407,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
             child: Text(
-              dateLine(now).toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
+              inCapitals(dateLine(now)),
+              style: headingStyle(context, dateLine(now)),
             ),
           ),
           Padding(
@@ -881,7 +877,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           children: [
             Icon(icon, color: scheme.primary, size: IconSizes.dense),
             const SizedBox(width: 6),
-            Flexible(child: Text(title, style: headingStyle(context))),
+            Flexible(child: Text(title, style: headingStyle(context, title))),
           ],
         ),
         ?trailing,
@@ -991,7 +987,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(
                 context.tr('app.dashboard.where_you_stand'),
-                style: headingStyle(context),
+                style: headingStyle(
+                  context,
+                  context.tr('app.dashboard.where_you_stand'),
+                ),
               ),
               const SizedBox(height: 12),
               ClipRRect(

@@ -3051,3 +3051,4 @@ app.choices.need.one = {n} needs you to choose
 app.choices.need.other = {n} need you to choose
 app.licences.count.one = {n} licence
 app.licences.count.other = {n} licences
+app.quiz.noun_game = game

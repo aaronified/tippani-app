@@ -210,10 +210,12 @@ class QuizCard {
 
   /// What the source of this card is called: a book, a film, a show, an occasion.
   String get noun => switch (mediaType) {
-    'movie' => 'film',
-    'show' => 'show',
-    'game' => 'game',
-    _ => kind == 'utterance' ? 'occasion' : 'book',
+    'movie' => tx('quiz.noun.film.label'),
+    'show' => tx('quiz.noun.show.label'),
+    'game' => tx('app.quiz.noun_game'),
+    _ => tx(
+      kind == 'utterance' ? 'quiz.noun.occasion.label' : 'quiz.noun.book.label',
+    ),
   };
 
   /// The line under the question: who made the work, and when.

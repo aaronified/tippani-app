@@ -90,7 +90,10 @@ class PrefGroup extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
               // spaced capitals, as the headings on Home are: one heading style (#332)
-              child: Text(title!.toUpperCase(), style: headingStyle(context)),
+              child: Text(
+                inCapitals(title!),
+                style: headingStyle(context, title!),
+              ),
             ),
           SurfaceCard(
             margin: const EdgeInsets.symmetric(horizontal: 16),

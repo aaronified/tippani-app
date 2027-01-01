@@ -112,7 +112,7 @@ class AdminHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
-    child: Text(text.toUpperCase(), style: headingStyle(context)),
+    child: Text(inCapitals(text), style: headingStyle(context, text)),
   );
 }
 

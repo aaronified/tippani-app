@@ -17,6 +17,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 ### Fixed
 
 - Statistics, a long name beside a face: the name of the person you favourited most no longer runs down its tile a word to a line. The face goes above a name that would take more than three lines beside it.
+- Bengali headings and quiz: the quiz asks about a বই, সিনেমা or গেম and no longer an English "BOOK". Headings written in Bengali are set larger, since they have no capitals to mark them, and a name such as KOReader inside one is no longer put in capitals. "No author (1)" on Missing details reads the Bengali way round.
 
 ## [0.31.0] - 2026-12-30
 

@@ -1,3 +1,5 @@
+import '../widgets/section_heading.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -559,10 +561,13 @@ class DetailLabel extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              text.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                letterSpacing: 0.8,
-                color: theme.colorScheme.onSurfaceVariant,
+              inCapitals(text),
+              style: capitalsStyle(
+                theme.textTheme.labelSmall?.copyWith(
+                  letterSpacing: 0.8,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                text,
               ),
             ),
           ),

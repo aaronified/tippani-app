@@ -1,13 +1,33 @@
 import 'package:flutter/material.dart';
 
+/// Whether [text] is written in a script that has no capital letters (Bengali, Devanagari and the scripts after
+/// them), so "in capitals" cannot be how it is marked as a heading.
+bool hasNoCapitals(String text) =>
+    text.runes.any((r) => (r >= 0x0900 && r < 0x1E00) || r >= 0x2E80);
+
+/// [text] as a heading says it: in capitals where its script has them, and as written where it has none. A Latin
+/// name inside Bengali words ("KOReader সেটআপ") is left as written too, or it alone would shout.
+String inCapitals(String text) =>
+    hasNoCapitals(text) ? text : text.toUpperCase();
+
+/// [base], the style of small spaced capitals, for [text]: a script with no capitals is set two sizes larger and
+/// unspaced, since small print was only readable as a heading because it was in capitals.
+TextStyle? capitalsStyle(TextStyle? base, String text) =>
+    base == null || !hasNoCapitals(text)
+    ? base
+    : base.copyWith(fontSize: (base.fontSize ?? 12) + 2, letterSpacing: 0);
+
 /// The one style of a heading on Home: small, bold, spaced letters in the accent colour. The page's own sections and
-/// the parts of its cards all wear it.
-TextStyle? headingStyle(BuildContext context) {
+/// the parts of its cards all wear it. Given the heading's [text], it answers a script with no capitals.
+TextStyle? headingStyle(BuildContext context, [String text = '']) {
   final theme = Theme.of(context);
-  return theme.textTheme.labelMedium?.copyWith(
-    color: theme.colorScheme.primary,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.8,
+  return capitalsStyle(
+    theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.primary,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+    ),
+    text,
   );
 }
 
@@ -27,7 +47,7 @@ class SectionHeading extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title.toUpperCase(), style: headingStyle(context)),
+            child: Text(inCapitals(title), style: headingStyle(context, title)),
           ),
           if (count != null)
             Text(

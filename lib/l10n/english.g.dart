@@ -2231,6 +2231,7 @@ const Map<String, String> englishTokens = {
   'app.quiz.no_quotes_here_to_practise': 'No quotes here to practise.',
   'app.quiz.nothing_due_today': 'Nothing due today.',
   'app.quiz.nothing_was_marked': 'Nothing was marked.',
+  'app.quiz.noun_game': 'game',
   'app.quiz.recalled_n': '{n} recalled',
   'app.quiz.round_finished': 'Round finished.',
   'app.quiz.save_a_highlight_a_line_or': 'Save a highlight, a line or a quote first.',

@@ -1,3 +1,5 @@
+import '../widgets/section_heading.dart';
+
 import 'package:tippani/theme/icon_sizes.dart';
 import 'package:flutter/material.dart';
 
@@ -140,10 +142,13 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
     child: Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        letterSpacing: 0.8,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      inCapitals(text),
+      style: capitalsStyle(
+        Theme.of(context).textTheme.labelSmall?.copyWith(
+          letterSpacing: 0.8,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        text,
       ),
     ),
   );

@@ -1,3 +1,5 @@
+import '../widgets/section_heading.dart';
+
 import 'dart:math' as math;
 
 import '../text/text_direction.dart';
@@ -755,10 +757,13 @@ class WorkTile extends StatelessWidget {
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  workKindLabel(work.kind).toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.primary,
-                    letterSpacing: 1.2,
+                  inCapitals(workKindLabel(work.kind)),
+                  style: capitalsStyle(
+                    theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      letterSpacing: 1.2,
+                    ),
+                    workKindLabel(work.kind),
                   ),
                 ),
                 if (work.details.status.isNotEmpty) ...[
