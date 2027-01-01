@@ -8,6 +8,7 @@ import 'casts.dart' show commonsFileUrl;
 import 'lookup_http.dart';
 import 'lookups.dart';
 import 'text.dart';
+import 'json_read.dart';
 
 class FoundPerson {
   const FoundPerson({
@@ -37,14 +38,6 @@ class FoundPerson {
 }
 
 String _str(Object? v) => v is String ? v.trim() : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 
 final _fourDigits = RegExp(r'[0-9]{4}');
 String _year(String s) => _fourDigits.firstMatch(s)?.group(0) ?? s.trim();
@@ -57,7 +50,7 @@ Future<Map<Object?, Object?>> _ask(LookupHttp web, String url) async {
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  return _map(answer.json);
+  return jsonMap(answer.json);
 }
 
 /// [_ask] for a step the lookup can do without: nothing where it fails.
@@ -79,8 +72,8 @@ Future<String> _wikipediaOf(LookupHttp web, String qid) async {
     '$_wikidata/wiki/Special:EntityData/${Uri.encodeComponent(qid)}.json',
   );
   final title = _str(
-    _map(
-      _map(_map(_map(body['entities'])[qid])['sitelinks'])['enwiki'],
+    jsonMap(
+      jsonMap(jsonMap(jsonMap(body['entities'])[qid])['sitelinks'])['enwiki'],
     )['title'],
   );
   return title.isEmpty
@@ -98,11 +91,11 @@ Future<List<Map<Object?, Object?>>> _claims(
     web,
     '$_wikidata/w/api.php?${_query({'action': 'wbgetclaims', 'property': property, 'entity': qid, 'format': 'json'})}',
   );
-  return _maps(_map(body['claims'])[property]);
+  return jsonMaps(jsonMap(body['claims'])[property]);
 }
 
 Object? _value(Map<Object?, Object?> statement) =>
-    _map(_map(statement['mainsnak'])['datavalue'])['value'];
+    jsonMap(jsonMap(statement['mainsnak'])['datavalue'])['value'];
 
 /// The file an item's picture property names, served resized by Commons.
 Future<String> _file(LookupHttp web, String qid, String property) async {
@@ -125,8 +118,8 @@ Future<String> _leadImage(LookupHttp web, String page) async {
     'https://${u.host}/w/api.php?${_query({'action': 'query', 'prop': 'pageimages', 'piprop': 'original', 'titles': Uri.decodeComponent(u.path.substring(6)), 'format': 'json', 'formatversion': '2', 'redirects': '1'})}',
   );
   return _str(
-    _map(
-      _maps(_map(body['query'])['pages']).firstOrNull?['original'],
+    jsonMap(
+      jsonMaps(jsonMap(body['query'])['pages']).firstOrNull?['original'],
     )['source'],
   );
 }
@@ -144,7 +137,7 @@ Future<String> _authorKey(
     '$_openLibrary/search/authors.json?${_query({'q': name, 'limit': '10'})}',
   );
   final found = [
-    for (final d in _maps(body['docs']))
+    for (final d in jsonMaps(body['docs']))
       if (_str(d['key']).isNotEmpty)
         (
           key: _str(d['key']).replaceFirst('/authors/', ''),
@@ -168,7 +161,7 @@ Future<String> _authorKey(
         web,
         '$_openLibrary/authors/${Uri.encodeComponent(c.key)}/works.json?limit=50',
       );
-      if (_maps(works['entries'])
+      if (jsonMaps(works['entries'])
           .any((w) => mine.contains(normalizeWork(_str(w['title']))))) {
         return c.key;
       }
@@ -190,17 +183,17 @@ Future<String> _itemByBook(
       web,
       '$_wikidata/w/api.php?${_query({'action': 'wbsearchentities', 'search': title, 'language': 'en', 'type': 'item', 'limit': '5', 'format': 'json'})}',
     );
-    for (final hit in _maps(hits['search']).take(4)) {
+    for (final hit in jsonMaps(hits['search']).take(4)) {
       final by = await _claims(web, _str(hit['id']), 'P50');
-      final author = by.isEmpty ? '' : _str(_map(_value(by.first))['id']);
+      final author = by.isEmpty ? '' : _str(jsonMap(_value(by.first))['id']);
       if (author.isEmpty) continue;
       final body = await _try(
         web,
         '$_wikidata/wiki/Special:EntityData/${Uri.encodeComponent(author)}.json',
       );
       final label = _str(
-        _map(
-          _map(_map(_map(body['entities'])[author])['labels'])['en'],
+        jsonMap(
+          jsonMap(jsonMap(jsonMap(body['entities'])[author])['labels'])['en'],
         )['value'],
       );
       if (surname.isNotEmpty && normalizeWork(label).contains(surname)) {
@@ -224,12 +217,12 @@ Future<FoundPerson> _author(
   final page = '$_openLibrary/authors/${Uri.encodeComponent(key)}';
   final a = await _try(web, '$page.json');
   final links = <String, String>{'openlibrary': page};
-  var qid = _str(_map(a['remote_ids'])['wikidata']);
+  var qid = _str(jsonMap(a['remote_ids'])['wikidata']);
   var wikipedia = _str(a['wikipedia']);
   if (wikipedia.isEmpty) {
     wikipedia =
         [
-          for (final l in _maps(a['links']))
+          for (final l in jsonMaps(a['links']))
             if (_str(l['url']).contains('wikipedia.org/wiki/')) _str(l['url']),
         ].firstOrNull ??
         '';
@@ -238,7 +231,7 @@ Future<FoundPerson> _author(
   final photo = [
     if (a['photos'] is List)
       for (final p in a['photos'] as List)
-        if (_num(p) > 0) _num(p),
+        if (jsonInt(p) > 0) jsonInt(p),
   ].firstOrNull;
   var portrait = photo == null
       ? ''
@@ -288,11 +281,11 @@ Future<FoundPerson> _tmdbPerson(LookupHttp web, String key, String name) async {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    return _map(answer.json);
+    return jsonMap(answer.json);
   }
 
   final hits = await ask('/search/person', {'query': name});
-  final id = _num(_maps(hits['results']).firstOrNull?['id']);
+  final id = jsonInt(jsonMaps(hits['results']).firstOrNull?['id']);
   if (id == 0) return const FoundPerson();
   final links = <String, String>{
     'tmdb': 'https://www.themoviedb.org/person/$id',
@@ -303,8 +296,8 @@ Future<FoundPerson> _tmdbPerson(LookupHttp web, String key, String name) async {
     if (imdb.isNotEmpty) {
       links['imdb'] = 'https://www.imdb.com/name/${Uri.encodeComponent(imdb)}/';
     }
-    if (_num(ids['tvdb_id']) != 0) {
-      links['tvdb'] = 'https://thetvdb.com/people/${_num(ids['tvdb_id'])}';
+    if (jsonInt(ids['tvdb_id']) != 0) {
+      links['tvdb'] = 'https://thetvdb.com/people/${jsonInt(ids['tvdb_id'])}';
     }
     final wikipedia = await _wikipediaOf(web, _str(ids['wikidata_id']));
     if (wikipedia.isNotEmpty) links['wikipedia'] = wikipedia;

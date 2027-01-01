@@ -5,16 +5,9 @@ import '../text/partial_date.dart';
 import 'films.dart';
 import 'lookup_http.dart';
 import 'text.dart';
+import 'json_read.dart';
 
 String _str(Object? v) => v is String ? v : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 
 const _igdbImages = 'https://images.igdb.com/igdb/image/upload';
 
@@ -25,7 +18,7 @@ String _igdbThumb(String imageId) =>
     imageId.isEmpty ? '' : '$_igdbImages/t_cover_small/$imageId.jpg';
 
 int _igdbYear(Object? ts) {
-  final s = _num(ts);
+  final s = jsonInt(ts);
   return s <= 0
       ? 0
       : DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true).year;
@@ -34,14 +27,14 @@ int _igdbYear(Object? ts) {
 /// The month and day of an IGDB game's first release, to the precision that release date's own format states. The
 /// timestamp alone says nothing: a game of which only the year is known has a whole one too.
 String _igdbMonthDay(Map<Object?, Object?> g) {
-  final first = _num(g['first_release_date']);
+  final first = jsonInt(g['first_release_date']);
   var md = '';
-  for (final rd in _maps(g['release_dates'])) {
-    if (first <= 0 || _num(rd['date']) != first) continue;
+  for (final rd in jsonMaps(g['release_dates'])) {
+    if (first <= 0 || jsonInt(rd['date']) != first) continue;
     final at = DateTime.fromMillisecondsSinceEpoch(first * 1000, isUtc: true);
     final full = PartialDate(at.year, month: at.month, day: at.day).monthDay;
     md = PartialDate.fuller(md, switch (_str(
-      _map(rd['date_format'])['format'],
+      jsonMap(rd['date_format'])['format'],
     )) {
       'YYYYMMMMDD' => full,
       'YYYYMMMM' => full.substring(0, 2),
@@ -83,10 +76,10 @@ class Igdb {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    final r = _map(answer.json);
+    final r = jsonMap(answer.json);
     _token = _str(r['access_token']);
     if (_token.isEmpty) throw const LookupError(LookupFailure.auth);
-    final life = _num(r['expires_in']);
+    final life = jsonInt(r['expires_in']);
     _until = life > 0 ? DateTime.now().add(Duration(seconds: life - 60)) : null;
   }
 
@@ -119,7 +112,7 @@ class Igdb {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    return _maps(answer.json);
+    return jsonMaps(answer.json);
   }
 
   Future<List<FilmHit>> search(String title, int year) async {
@@ -130,19 +123,21 @@ class Igdb {
       for (final g
           in games
               .where((g) {
-                if (_num(g['id']) == 0 || _str(g['name']).isEmpty) return false;
+                if (jsonInt(g['id']) == 0 || _str(g['name']).isEmpty) {
+                  return false;
+                }
                 final y = _igdbYear(g['first_release_date']);
                 return !(year > 0 && y != 0 && y != year);
               })
               .take(maxFilmHits))
         FilmHit(
           source: 'igdb',
-          sourceId: '${_num(g['id'])}',
+          sourceId: '${jsonInt(g['id'])}',
           mediaType: 'game',
           title: _str(g['name']),
           year: _igdbYear(g['first_release_date']),
           overview: _str(g['summary']).trim(),
-          poster: _igdbThumb(_str(_map(g['cover'])['image_id'])),
+          poster: _igdbThumb(_str(jsonMap(g['cover'])['image_id'])),
         ),
     ];
   }
@@ -176,8 +171,8 @@ class Igdb {
         if (_str(c['url']).isNotEmpty) 'igdb': _str(c['url']),
       };
       // 1 is the company's own site and 4 is Wikipedia; the rest are shops and social accounts
-      for (final w in _maps(c['websites'])) {
-        final slot = switch (_num(w['category'])) {
+      for (final w in jsonMaps(c['websites'])) {
+        final slot = switch (jsonInt(w['category'])) {
           1 => 'official',
           4 => 'wikipedia',
           _ => '',
@@ -188,7 +183,7 @@ class Igdb {
       }
       return (
         links: links,
-        logo: igdbCoverUrl(_str(_map(c['logo'])['image_id'])),
+        logo: igdbCoverUrl(_str(jsonMap(c['logo'])['image_id'])),
       );
     }
     return null;
@@ -208,8 +203,8 @@ class Igdb {
     }
     final g = games.first;
     var anyDev = '', soleDev = '', publisher = '';
-    for (final c in _maps(g['involved_companies'])) {
-      final name = _str(_map(c['company'])['name']);
+    for (final c in jsonMaps(g['involved_companies'])) {
+      final name = _str(jsonMap(c['company'])['name']);
       if (name.isEmpty) continue;
       if (c['developer'] == true) {
         if (anyDev.isEmpty) anyDev = name;
@@ -217,17 +212,17 @@ class Igdb {
       }
       if (c['publisher'] == true && publisher.isEmpty) publisher = name;
     }
-    var series = _str(_map(g['collection'])['name']);
-    final franchises = _maps(g['franchises']);
+    var series = _str(jsonMap(g['collection'])['name']);
+    final franchises = jsonMaps(g['franchises']);
     if (series.isEmpty && franchises.isNotEmpty) {
       series = _str(franchises.first['name']);
     }
-    final cover = _str(_map(g['cover'])['image_id']);
+    final cover = _str(jsonMap(g['cover'])['image_id']);
     return FilmRecord(
       source: 'igdb',
-      sourceId: '${_num(g['id'])}',
+      sourceId: '${jsonInt(g['id'])}',
       mediaType: 'game',
-      igdbId: _num(g['id']),
+      igdbId: jsonInt(g['id']),
       slug: _str(g['slug']),
       title: _str(g['name']),
       overview: _str(g['summary']).trim(),
@@ -236,7 +231,7 @@ class Igdb {
       poster: igdbCoverUrl(cover),
       thumb: _igdbThumb(cover),
       genres: [
-        for (final x in _maps(g['genres']))
+        for (final x in jsonMaps(g['genres']))
           if (_str(x['name']).isNotEmpty) _str(x['name']),
       ],
       series: series,
@@ -262,7 +257,7 @@ class WikidataGames {
     if (answer.status != 200) {
       throw LookupError(LookupFailure.status, status: answer.status);
     }
-    return _map(answer.json);
+    return jsonMap(answer.json);
   }
 
   Future<Map<String, Map<Object?, Object?>>> _entities(
@@ -278,7 +273,7 @@ class WikidataGames {
             .join('|'),
         ...what,
       });
-      _map(r['entities']).forEach((k, v) => out['$k'] = _map(v));
+      jsonMap(r['entities']).forEach((k, v) => out['$k'] = jsonMap(v));
     }
     return out;
   }
@@ -290,20 +285,20 @@ class WikidataGames {
     });
     return {
       for (final e in all.entries)
-        if (_str(_map(_map(e.value['labels'])['en'])['value']).trim()
+        if (_str(jsonMap(jsonMap(e.value['labels'])['en'])['value']).trim()
             case final l when l.isNotEmpty)
           e.key: l,
     };
   }
 
   static Iterable<Object?> _values(Map<Object?, Object?> claims, String p) => [
-    for (final st in _maps(claims[p]))
-      _map(_map(st['mainsnak'])['datavalue'])['value'],
+    for (final st in jsonMaps(claims[p]))
+      jsonMap(jsonMap(st['mainsnak'])['datavalue'])['value'],
   ];
 
   static List<String> _refs(Map<Object?, Object?> claims, String p) => [
     for (final v in _values(claims, p))
-      if (_str(_map(v)['id']).isNotEmpty) _str(_map(v)['id']),
+      if (_str(jsonMap(v)['id']).isNotEmpty) _str(jsonMap(v)['id']),
   ];
 
   /// The month and day of the earliest P577 date in [year], to the precision Wikidata states: 11 is a day, 10 a
@@ -312,9 +307,9 @@ class WikidataGames {
     var best = '';
     var bestAt = '99-99';
     for (final v in _values(claims, 'P577')) {
-      final precision = _num(_map(v)['precision']);
+      final precision = jsonInt(jsonMap(v)['precision']);
       if (precision < 10) continue;
-      var t = _str(_map(v)['time']);
+      var t = _str(jsonMap(v)['time']);
       if (t.startsWith('+')) t = t.substring(1);
       var md = PartialDate.monthDayIn(t, year);
       if (precision == 10 && md.length > 2) md = md.substring(0, 2);
@@ -333,7 +328,7 @@ class WikidataGames {
   static int _year(Map<Object?, Object?> claims) {
     var best = 0;
     for (final v in _values(claims, 'P577')) {
-      var t = _str(_map(v)['time']);
+      var t = _str(jsonMap(v)['time']);
       if (t.startsWith('+')) t = t.substring(1);
       final y = leadingYear(t);
       if (y > 0 && (best == 0 || y < best)) best = y;
@@ -365,7 +360,7 @@ class WikidataGames {
       'srlimit': '${maxFilmHits * 2}',
     });
     final hits = <(String, String)>[
-      for (final h in _maps(_map(found['query'])['search']))
+      for (final h in jsonMaps(jsonMap(found['query'])['search']))
         if (_str(h['title']).startsWith('Q'))
           (_str(h['title']), stripHtml(_str(h['snippet']))),
     ];
@@ -377,7 +372,7 @@ class WikidataGames {
     for (final (qid, about) in hits) {
       final label = labels[qid];
       if (label == null) continue;
-      final c = _map(claims[qid]?['claims']);
+      final c = jsonMap(claims[qid]?['claims']);
       if (!_refs(c, 'P31').contains(_game)) continue;
       final y = _year(c);
       if (year > 0 && y != 0 && y != year) continue;
@@ -402,7 +397,7 @@ class WikidataGames {
   Future<FilmRecord?> details(String qid) async {
     if (!qid.startsWith('Q')) return null;
     final all = await _entities([qid], const {'props': 'claims'});
-    final c = _map(all[qid]?['claims']);
+    final c = jsonMap(all[qid]?['claims']);
     if (c.isEmpty) return null;
     final developers = _refs(c, 'P178'), publishers = _refs(c, 'P123');
     var labels = <String, String>{};

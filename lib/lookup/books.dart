@@ -5,6 +5,7 @@ import '../text/partial_date.dart';
 import 'isbn.dart';
 import 'lookup_http.dart';
 import 'text.dart';
+import 'json_read.dart';
 
 const _googleBase = 'https://www.googleapis.com';
 const _openLibraryBase = 'https://openlibrary.org';
@@ -100,14 +101,11 @@ String googleHiRes(String raw) {
 }
 
 String _str(Object? v) => v is String ? v : '';
-int _num(Object? v) => v is num ? v.toInt() : 0;
 List<String> _strings(Object? v) => [
   if (v is List)
     for (final x in v)
       if (x is String) x,
 ];
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
 
 String _bestGoogleCover(Map<Object?, Object?> links) {
   for (final size in const [
@@ -127,14 +125,14 @@ String _bestGoogleCover(Map<Object?, Object?> links) {
 }
 
 BookHit _googleHit(Object? item) {
-  final it = _map(item);
-  final vi = _map(it['volumeInfo']);
+  final it = jsonMap(item);
+  final vi = jsonMap(it['volumeInfo']);
   var isbn13 = '', isbn10 = '';
   for (final x
       in vi['industryIdentifiers'] is List
           ? vi['industryIdentifiers'] as List
           : const []) {
-    final id = _map(x);
+    final id = jsonMap(x);
     if (id['type'] == 'ISBN_13') isbn13 = _str(id['identifier']);
     if (id['type'] == 'ISBN_10') isbn10 = _str(id['identifier']);
   }
@@ -157,9 +155,9 @@ BookHit _googleHit(Object? item) {
     ),
     subtitle: subtitle,
     publisher: _str(vi['publisher']),
-    pages: _num(vi['pageCount']),
+    pages: jsonInt(vi['pageCount']),
     genres: _strings(vi['categories']),
-    coverUrl: _bestGoogleCover(_map(vi['imageLinks'])),
+    coverUrl: _bestGoogleCover(jsonMap(vi['imageLinks'])),
     series: series,
     seriesIndex: at,
   );
@@ -182,7 +180,7 @@ Future<List<BookHit>> searchGoogle(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  final items = _map(answer.json)['items'];
+  final items = jsonMap(answer.json)['items'];
   return [
     if (items is List)
       for (final i in items) _googleHit(i),
@@ -233,14 +231,14 @@ Future<List<BookHit>> searchOpenLibrary(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  final docs = _map(answer.json)['docs'];
+  final docs = jsonMap(answer.json)['docs'];
   return [
     if (docs is List)
       for (final x in docs)
         () {
-          final d = _map(x);
+          final d = jsonMap(x);
           final subjects = _strings(d['subject']);
-          final cover = _num(d['cover_i']);
+          final cover = jsonInt(d['cover_i']);
           final series = _strings(d['series']);
           final (name, at) = series.isEmpty
               ? ('', 0.0)
@@ -254,10 +252,10 @@ Future<List<BookHit>> searchOpenLibrary(
             publisher: _strings(d['publisher'])
                 .map((p) => p.trim())
                 .firstWhere((p) => p.isNotEmpty, orElse: () => ''),
-            pages: _num(d['number_of_pages_median']),
+            pages: jsonInt(d['number_of_pages_median']),
             author: _strings(d['author_name']).join(', '),
             isbn13: isbnEcho,
-            publishedYear: _num(d['first_publish_year']),
+            publishedYear: jsonInt(d['first_publish_year']),
             genres: subjects.length > 6 ? subjects.sublist(0, 6) : subjects,
             coverUrl: cover == 0
                 ? ''

@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import '../library/models.dart';
 import 'lookup_http.dart';
 import 'pictures.dart';
+import 'json_read.dart';
 
 /// The server's own cap on a fetched cast (maxCast).
 const maxFoundCast = 20;
@@ -26,7 +27,7 @@ class FoundCast {
   final String character, actor, personId, image, characterImage;
 
   static FoundCast fromJson(Object? j) {
-    final m = _map(j);
+    final m = jsonMap(j);
     return FoundCast(
       character: _str(m['character']),
       actor: _str(m['actor']),
@@ -47,13 +48,6 @@ class FoundCast {
 }
 
 String _str(Object? v) => v is String ? v.trim() : '';
-Map<Object?, Object?> _map(Object? v) =>
-    v is Map ? v.cast<Object?, Object?>() : const {};
-List<Map<Object?, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final x in v)
-      if (x is Map) x.cast<Object?, Object?>(),
-];
 String _id(Object? v) => v is num && v > 0 ? '${v.toInt()}' : '';
 
 /// The first [maxFoundCast] rows that name anybody.
@@ -66,14 +60,14 @@ const _tmdbImages = 'https://image.tmdb.org/t/p/original';
 
 /// TMDB's credits: a film's `credits`, a show's `aggregate_credits` (the first role each actor played).
 List<FoundCast> tmdbCast(Map<Object?, Object?> record, {required bool show}) {
-  final list = _maps(
-    _map(record[show ? 'aggregate_credits' : 'credits'])['cast'],
+  final list = jsonMaps(
+    jsonMap(record[show ? 'aggregate_credits' : 'credits'])['cast'],
   );
   return _capped([
     for (final c in list)
       FoundCast(
         character: show
-            ? _str(_maps(c['roles']).firstOrNull?['character'])
+            ? _str(jsonMaps(c['roles']).firstOrNull?['character'])
             : _str(c['character']),
         actor: _str(c['name']),
         personId: _id(c['id']),
@@ -86,7 +80,7 @@ List<FoundCast> tmdbCast(Map<Object?, Object?> record, {required bool show}) {
 
 /// The actors among a TheTVDB record's characters, with the role's own art where it has some.
 List<FoundCast> tvdbCast(Object? characters) => _capped([
-  for (final c in _maps(characters))
+  for (final c in jsonMaps(characters))
     if (c['peopleType'] == 'Actor')
       FoundCast(
         character: _str(c['name']),
@@ -110,7 +104,7 @@ Future<Map<Object?, Object?>> _askJson(
   if (answer.status != 200) {
     throw LookupError(LookupFailure.status, status: answer.status);
   }
-  return _map(answer.json);
+  return jsonMap(answer.json);
 }
 
 /// Where Commons serves a file from, resized (the server's form).
@@ -119,7 +113,7 @@ String commonsFileUrl(String file) => file.isEmpty
     : 'https://commons.wikimedia.org/wiki/Special:FilePath/${Uri.encodeComponent(file)}?width=600';
 
 Object? _claimValue(Map<Object?, Object?> statement) =>
-    _map(_map(statement['mainsnak'])['datavalue'])['value'];
+    jsonMap(jsonMap(statement['mainsnak'])['datavalue'])['value'];
 
 /// A game's voice cast from Wikidata, pinned by the IGDB [slug] it claims (P5794). Empty is an ordinary answer.
 Future<List<FoundCast>> gameVoiceCast(LookupHttp http, String slug) async {
@@ -131,7 +125,9 @@ Future<List<FoundCast>> gameVoiceCast(LookupHttp http, String slug) async {
     'srlimit': '1',
     'format': 'json',
   });
-  final hit = _str(_maps(_map(found['query'])['search']).firstOrNull?['title']);
+  final hit = _str(
+    jsonMaps(jsonMap(found['query'])['search']).firstOrNull?['title'],
+  );
   if (!hit.startsWith('Q')) return const [];
 
   Future<Map<Object?, Object?>> entities(List<String> ids, String props) async {
@@ -144,13 +140,15 @@ Future<List<FoundCast>> gameVoiceCast(LookupHttp http, String slug) async {
         if (props.contains('labels')) 'languages': 'en',
         'format': 'json',
       });
-      out.addAll(_map(body['entities']));
+      out.addAll(jsonMap(body['entities']));
     }
     return out;
   }
 
-  final game = _map(_map((await entities([hit], 'claims'))[hit])['claims']);
-  String entity(Map<Object?, Object?> s) => _str(_map(_claimValue(s))['id']);
+  final game = jsonMap(
+    jsonMap((await entities([hit], 'claims'))[hit])['claims'],
+  );
+  String entity(Map<Object?, Object?> s) => _str(jsonMap(_claimValue(s))['id']);
   final rows = <({String actor, String character, String role})>[];
   final seen = <String>{};
   void add(String actor, {String character = '', String role = ''}) {
@@ -159,18 +157,20 @@ Future<List<FoundCast>> gameVoiceCast(LookupHttp http, String slug) async {
   }
 
   // the game's own voice actors, the character in a qualifier; then each of its characters' voice actors
-  for (final s in _maps(game['P725'])) {
-    final named = _maps(_map(s['qualifiers'])['P4633']).firstOrNull;
-    add(entity(s), character: _str(_map(named?['datavalue'])['value']));
+  for (final s in jsonMaps(game['P725'])) {
+    final named = jsonMaps(jsonMap(s['qualifiers'])['P4633']).firstOrNull;
+    add(entity(s), character: _str(jsonMap(named?['datavalue'])['value']));
   }
   final roles = [
-    for (final s in _maps(game['P674']))
+    for (final s in jsonMaps(game['P674']))
       if (entity(s).isNotEmpty) entity(s),
   ];
   if (roles.isNotEmpty) {
     final claims = await entities(roles, 'claims');
     for (final role in roles) {
-      for (final s in _maps(_map(_map(claims[role])['claims'])['P725'])) {
+      for (final s in jsonMaps(
+        jsonMap(jsonMap(claims[role])['claims'])['P725'],
+      )) {
         add(entity(s), role: role);
       }
     }
@@ -183,9 +183,10 @@ Future<List<FoundCast>> gameVoiceCast(LookupHttp http, String slug) async {
     'labels|claims',
   );
   String label(String id) =>
-      _str(_map(_map(_map(named[id])['labels'])['en'])['value']);
+      _str(jsonMap(jsonMap(jsonMap(named[id])['labels'])['en'])['value']);
   String portrait(String id) {
-    final p = _maps(_map(_map(named[id])['claims'])['P18']).firstOrNull;
+    final p = jsonMaps(jsonMap(jsonMap(named[id])['claims'])['P18'])
+        .firstOrNull;
     return p == null ? '' : commonsFileUrl(_str(_claimValue(p)));
   }
 
@@ -220,7 +221,7 @@ Future<List<FoundCast>> fandomCharacters(LookupHttp http, String wiki) async {
         'formatversion': '2',
       });
       names = [
-        for (final m in _maps(_map(body['query'])['categorymembers']))
+        for (final m in jsonMaps(jsonMap(body['query'])['categorymembers']))
           if (_str(m['title']).isNotEmpty) _str(m['title']),
       ];
     } on LookupError {
@@ -241,8 +242,8 @@ Future<List<FoundCast>> fandomCharacters(LookupHttp http, String wiki) async {
       'formatversion': '2',
       'redirects': '1',
     });
-    for (final p in _maps(_map(body['query'])['pages'])) {
-      pictures[_str(p['title'])] = _str(_map(p['original'])['source']);
+    for (final p in jsonMaps(jsonMap(body['query'])['pages'])) {
+      pictures[_str(p['title'])] = _str(jsonMap(p['original'])['source']);
     }
   } on LookupError {
     // the names still count without their pictures
@@ -281,18 +282,22 @@ Future<List<FoundCast>?> imdbCast(LookupHttp http, String id) async {
   } on FormatException {
     throw const LookupError(LookupFailure.unreadable);
   }
-  final main = _map(
-    _map(_map(_map(doc)['props'])['pageProps'])['mainColumnData'],
+  final main = jsonMap(
+    jsonMap(jsonMap(jsonMap(doc)['props'])['pageProps'])['mainColumnData'],
   );
   final seen = <String>{};
   return _capped([
-    for (final edge in _maps(_map(main['cast'])['edges']))
-      if (_map(edge['node']) case final node)
+    for (final edge in jsonMaps(jsonMap(main['cast'])['edges']))
+      if (jsonMap(edge['node']) case final node)
         if (FoundCast(
-              character: _str(_maps(node['characters']).firstOrNull?['name']),
-              actor: _str(_map(_map(node['name'])['nameText'])['text']),
-              personId: _str(_map(node['name'])['id']),
-              image: _str(_map(_map(node['name'])['primaryImage'])['url']),
+              character: _str(
+                jsonMaps(node['characters']).firstOrNull?['name'],
+              ),
+              actor: _str(jsonMap(jsonMap(node['name'])['nameText'])['text']),
+              personId: _str(jsonMap(node['name'])['id']),
+              image: _str(
+                jsonMap(jsonMap(node['name'])['primaryImage'])['url'],
+              ),
             )
             case final row)
           if (seen.add('${row.character}\u001f${row.actor}'.toLowerCase())) row,
