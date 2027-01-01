@@ -358,6 +358,9 @@ List<TextInputFormatter> _dateInput(
     // a date pasted with a space after it is that date: only a space typed by hand after a figure starts the next part
     final pasted = next.text.length - old.text.length > 1;
     final text = pasted ? next.text.trimRight() : next.text;
+    // with a word among them, the figures either side of a space are not parts of one date: "10 November 1938" is
+    // left as 101938, which the save refuses, where 10/1938 would be kept as October
+    final worded = !RegExp(r'^[0-9\u09e6-\u09ef/.\- ]*$').hasMatch(text);
     for (var i = 0; i < text.length; i++) {
       var c = text.codeUnitAt(i);
       if (c >= 0x09e6 && c <= 0x09ef) c = 0x30 + c - 0x09e6;
@@ -366,7 +369,9 @@ List<TextInputFormatter> _dateInput(
       // it ran together as 7111897 with nothing said
       if (c == 0x20) {
         final s = out.toString();
-        if (s.isEmpty || !RegExp(r'\d$').hasMatch(s)) continue;
+        if (worded || s.isEmpty || !RegExp(r'\d$').hasMatch(s)) {
+          continue;
+        }
         c = 0x2f;
       }
       final divider = c == 0x2f || c == 0x2d || c == 0x2e;

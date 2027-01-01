@@ -69,6 +69,18 @@ void main() {
     expect(c.fault, isNull);
   });
 
+  testWidgets('a month written as a word is not run into another date', (
+    t,
+  ) async {
+    final c = await box(t);
+    await t.enterText(find.byType(TextField), '10 November 1938');
+    await t.pump();
+    // as 10/1938 this was October 1938, and a save kept it
+    expect(shown(t), '101938');
+    expect(c.check(), isFalse);
+    expect(find.text(_figures), findsOneWidget);
+  });
+
   testWidgets('figures, dividers and spaces alone are not refused', (t) async {
     await box(t);
     for (final typed in ['7 11 1897', '1897 ', '7-11-1897', '7.11.1897']) {
