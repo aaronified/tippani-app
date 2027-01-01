@@ -242,7 +242,7 @@ library or on a work's page opens here, not in the editor; Edit is in its app ba
 
 ## The two logs
 
-**App log** is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
+**This phone's log** (the app log) is this phone's own record (`lib/harness/app_log.dart`). **Server log** is the Tippani server's, read from
 `GET /admin/logs` by an admin (`server_log.dart`, `server_log_screen.dart`): levels, a window set by the server's clock, a keyword,
 paging with the first answer's window sent back so lines logged meanwhile are in neither page. They are never mixed on a screen,
 in Copy or in Share, and the server's lines are redacted on the way out like the app's. On the screen a line is stamped with the

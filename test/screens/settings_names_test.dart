@@ -43,12 +43,8 @@ const _parts = {
 };
 
 /// Rows whose page still has another name, because a line of an older test holds each name where it is: the owner is
-/// asked about those lines (ADR-0166).
-const _waiting = {
-  'Waiting for approval': 'Pending import',
-  'E-readers': 'KOReader and Readest',
-  'This phone’s log': 'App log',
-};
+/// asked about those lines (ADR-0166). None wait now.
+const _waiting = <String, String>{};
 
 const _pages = [
   <String>[],

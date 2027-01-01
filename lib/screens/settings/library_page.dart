@@ -46,7 +46,7 @@ class LibraryToolsPage extends StatelessWidget {
                       imports: h.imports,
                       builder: (context, pending, refresh) => SettingsRow(
                         icon: Ti.listCheck,
-                        title: context.tr('app.hub.waiting'),
+                        title: context.tr('staging.title'),
                         subtitle: pending > 0
                             ? trn('app.checks_entry.waiting', pending)
                             : context.tr('app.hub.waiting_note'),

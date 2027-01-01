@@ -63,7 +63,7 @@ void main() {
     await _open(tester, imports: imports, checks: FakeChecks());
 
     expect(find.text('Import a file'), findsOneWidget);
-    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Pending import'), findsOneWidget);
     expect(find.text('Quotes to approve'), findsOneWidget);
     expect(find.widgetWithText(Badge, '5'), findsOneWidget);
   });

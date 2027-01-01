@@ -94,7 +94,7 @@ List<SettingsEntry> settingsCatalogue(
       if (doors.hasImport)
         ('import', 'app.hub.import_file', ['import'], ['app.hub.import_note']),
       if (h.imports != null)
-        ('approve', 'app.hub.waiting', ['approve'], ['app.hub.waiting_note']),
+        ('approve', 'staging.title', ['approve'], ['app.hub.waiting_note']),
       if (h.admin != null)
         (
           'jobs',

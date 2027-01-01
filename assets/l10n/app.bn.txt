@@ -1268,7 +1268,6 @@ app.server_log.admins_only = সার্ভারের লগ শুধু অ
 
 # --- settings ---
 app.settings.adds_what_is_only_on_this = শুধু এই ফোনে যা আছে তা যোগ করে
-app.settings.app_log = অ্যাপের লগ
 app.settings.authors_actors_speakers_and_characters_spellings = বানান, ছবি, এক করা
 app.settings.forget = ভুলে যান
 app.settings.forget_this_server = এই সার্ভার ভুলে যাবেন?
@@ -2599,7 +2598,6 @@ app.dictionary.credit_wikipedia = উইকিপিডিয়া থেকে
 app.dictionary.credit_fandom = ফ্যানডম থেকে, CC BY-SA। পাতাটা খুলুন
 
 # --- KOReader (Settings > Server > KOReader, and a book's page) ---
-app.koreader.setup_title = KOReader ও Readest
 app.koreader.setup_card = KOReader সেটআপ
 app.koreader.intro = ই-রিডারের KOReader, Tippani প্লাগইনের মাধ্যমে আপনার সার্ভারের সঙ্গে কথা বলে।
 app.koreader.address_label = সার্ভারের ঠিকানা
@@ -2938,7 +2936,6 @@ app.hub.fix = ঠিক করুন
 app.hub.organise = গুছিয়ে রাখুন
 app.hub.import_file = ফাইল ইমপোর্ট
 app.hub.import_note = Kindle, Goodreads, IMDb, Markdown থেকে…
-app.hub.waiting = অনুমোদনের অপেক্ষায়
 app.hub.waiting_note = ইমপোর্ট করা উদ্ধৃতি
 app.hub.jobs_note = সার্ভার এখন কী করছে
 app.hub.missing_note = কভার, তারিখ, অভিনেতা · তারিখ খুঁজুন

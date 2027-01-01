@@ -28,6 +28,11 @@ and the pages kept the titles they had before it.
 "KOReader and Readest", and "This phone's log" opens "App log". For each, a line of an existing test holds the row's name and another
 holds the page's, so neither can move without a test line changing; the test lists them as waiting, and the owner is asked.
 
+**Done since.** The owner approved those three lines changing on 1 January 2027. The KOReader setup page is titled "E-readers" and
+the phone's log "This phone's log", each by its row's token. The third went the other way, as the two rows of rule 1 did: the row
+is "Pending import", the name of the page and of its tab in Import and checks, and it says what is there where "Waiting for
+approval" did not say of what. The test's waiting list is empty.
+
 **Rejected.** Renaming the rows to the pages' older titles: the rows are the newer words, the ones the Settings search and its
 synonyms were written for. A title passed in by whoever opens the page: two doors to one page could then name it twice.
 Keeping `showLicensePage` with a theme around it: its bar, its two-level layout and its "Licenses" title are the framework's and

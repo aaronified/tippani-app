@@ -1268,7 +1268,6 @@ app.server_log.admins_only = Only an admin can read the server's log. This phone
 
 # --- settings ---
 app.settings.adds_what_is_only_on_this = Adds what is only on this phone
-app.settings.app_log = App log
 app.settings.authors_actors_speakers_and_characters_spellings = Spellings, photos and merging
 app.settings.forget = Forget
 app.settings.forget_this_server = Forget this server?
@@ -2599,7 +2598,6 @@ app.dictionary.credit_wikipedia = From Wikipedia, CC BY-SA. Open the page
 app.dictionary.credit_fandom = From Fandom, CC BY-SA. Open the page
 
 # --- KOReader (Settings > Server > KOReader, and a book's page) ---
-app.koreader.setup_title = KOReader and Readest
 app.koreader.setup_card = KOReader setup
 app.koreader.intro = KOReader on an e-reader talks to your server through the Tippani plugin.
 app.koreader.address_label = Server address
@@ -2938,7 +2936,6 @@ app.hub.fix = Fix
 app.hub.organise = Organise
 app.hub.import_file = Import a file
 app.hub.import_note = Kindle, Goodreads, IMDb, Markdown…
-app.hub.waiting = Waiting for approval
 app.hub.waiting_note = Imported quotes
 app.hub.jobs_note = What the server is doing
 app.hub.missing_note = Covers, dates, cast · Find dates

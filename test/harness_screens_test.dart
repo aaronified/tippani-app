@@ -496,7 +496,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ShellAppBar),
-          matching: find.text('App log'),
+          matching: find.text('This phone’s log'),
         ),
         findsOneWidget,
       );

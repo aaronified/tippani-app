@@ -114,7 +114,7 @@ class _KoreaderSetupScreenState extends State<KoreaderSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(title: Text(context.tr('app.koreader.setup_title'))),
+      appBar: ShellAppBar(title: Text(context.tr('app.hub.ereaders'))),
       body: UnderTheBar(
         builder: (context) => !widget.service.setupAvailable
             ? ListView(
