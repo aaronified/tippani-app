@@ -14,9 +14,6 @@ analyzer:
     - build/**
     - android/**
     - packages/**
-    # the screenshot gallery's sources, which compile only once copied into test/review (ui-polish/README.md)
-    - ui-polish/**
-    - test/review/**
 
 linter:
   # The lint rules applied to this project can be customized in the
