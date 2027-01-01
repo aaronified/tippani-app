@@ -174,4 +174,28 @@ void main() {
     await t.pumpAndSettle();
     expect(edit.saved.single.description, 'A book about a lake.');
   });
+
+  testWidgets('a book\'s details: a change in any one field lights the tick', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(412, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final library = MemoryLibrary();
+    final work = await library.addWork(const WorkDraft(title: 'Walden'));
+    await _open(t, WorkDetailsFormScreen(work: work, service: _Edit()));
+    final tick = find.byTooltip('Save');
+    final fields = find.byType(TextField);
+    // description, genres, subtitle, series and its number, publisher, pages, ISBN, links
+    expect(fields, findsNWidgets(9));
+    for (var i = 0; i < 9; i++) {
+      final was = t.widget<TextField>(fields.at(i)).controller!.text;
+      await t.enterText(fields.at(i), '${was}7');
+      await t.pump();
+      expect(tickLit(t, tick), isTrue, reason: 'field $i changed');
+      await t.enterText(fields.at(i), was);
+      await t.pump();
+      expect(tickLit(t, tick), isFalse, reason: 'field $i put back');
+    }
+  });
 }

@@ -16,7 +16,8 @@ editing in place and given every dialog words.
    from what the box opened with. A value that cannot be kept (empty where one is needed, over its limit) leaves it plain and
    pressing it does nothing; the field still says why in words.
 2. **The quote form, the work form and the work details form end their bar in the pair** (`FormKeys`,
-   `lib/widgets/form_keys.dart`): the tick is lit while the form can be saved, and the cross leaves as the back arrow does, through
+   `lib/widgets/form_keys.dart`): the tick is lit once something differs from what the form
+   opened with and it can be saved, and the cross leaves as the back arrow does, through
    whatever the page asks before it closes.
 3. **Both are `EditKeys`**, the pair an inline edit wears, so its size, its colours and how it grows with the text are one
    widget's.
@@ -24,8 +25,8 @@ editing in place and given every dialog words.
    ([ADR-0060](ADR-0060-Anything-That-Deletes-Is-Red-And-Asks-First.md)) end as ADR-0132 says: the pair confirms a change to a value, and
    "Delete" has to be read.
 
-**Not done.** Dialogs that are not `askText` still end in words: a cast row, the IMDb link, a board, a password
-and the date wheel's "Use". Each is its own layout with tests of its own, and this decision did not reach them.
+**Not done.** Dialogs that are not `askText` still end in words: a cast row, the IMDb link, a board, changing a
+password, a backup's password and the date wheel's "Use". Each is its own layout with tests of its own, and this decision did not reach them.
 
 **Why.** One act looked like three, and the forms had no way to discard beside the way to keep. The pair also says something the
 worded button could not: whether there is anything to keep.
