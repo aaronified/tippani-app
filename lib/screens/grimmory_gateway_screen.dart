@@ -19,9 +19,8 @@ import '../widgets/address_fields.dart';
 import '../widgets/account_line.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/group_card.dart';
-import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
-import 'background_queue.dart';
+import 'gateway_page.dart';
 import '../api/server_standing.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
@@ -79,12 +78,8 @@ class GrimmoryGatewayScreen extends StatefulWidget {
   State<GrimmoryGatewayScreen> createState() => _GrimmoryGatewayScreenState();
 }
 
-class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
-  // Host, Port (optional), Use HTTPS and the URL base, as the arr apps ask (ADR-0078). What is sent is the same address as before.
-  final _address = AddressFieldsController();
-  final _user = TextEditingController();
-  final _password = TextEditingController();
-
+class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen>
+    with GatewayPage<GrimmoryGatewayScreen, GrimmoryConnection> {
   // The database setup (ADR-0077): the same questions an arr app asks for a database, all in sight. The address starts as the
   // host of the Grimmory address (a guess to edit), the port and the name as the usual 3306 and grimmory; the administrator
   // login goes to the server once and is cleared from the field the moment it is pressed.
@@ -93,16 +88,6 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   final _dbName = TextEditingController(text: grimmoryDatabaseName);
   final _dbAdminUser = TextEditingController();
   final _dbAdminPassword = TextEditingController();
-  late final BackgroundQueue _queue;
-
-  GrimmoryConnection? _status;
-  List<GrimmoryLibraryChoice> _libraries = const [];
-  Set<String> _chosen = {};
-  bool _loading = true;
-  bool _connecting = false;
-
-  /// A press of Sync now that the server has not answered yet.
-  bool _starting = false;
   bool _disconnecting = false;
 
   /// A request to turn the database reading off is running.
@@ -118,82 +103,56 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   /// One sentence on what the last turn-off did to the read-only login, kept until the next action.
   String? _dbNote;
 
-  /// The server's words when the connection could not be read.
-  String? _loadProblem;
-
-  /// The server's own words behind [_loadProblem], shown only on asking.
-  String _loadDetail = '';
-
-  /// Under the password: why the server turned the sign-in down.
-  String? _formProblem;
-
-  /// One line under the buttons that stays until the next action: how a sync went, or why an action failed.
-  String? _message;
-  bool _messageIsProblem = false;
-
-  /// The press of Sync now being followed, so only the latest says how it went.
-  int _press = 0;
-
-  /// How a followed run failed, as said under the buttons: the card's line about the last run says nothing twice.
-  String? _runSaid;
-
-  bool get _supported => serverHasGrimmory(widget.capabilities);
+  @override
+  bool get supported => serverHasGrimmory(widget.capabilities);
 
   @override
-  void initState() {
-    super.initState();
-    _queue = BackgroundQueue(resync: _refresh);
-    if (_supported) {
-      _load();
-    } else {
-      _loading = false;
-    }
-  }
+  DateTime Function()? get clock => widget.now;
+
+  @override
+  String get refusedWords => context.tr('app.grimmory_gateway.refused');
+
+  @override
+  String get syncStartedWords =>
+      context.tr('app.grimmory_gateway.sync_started');
+
+  @override
+  Future<GrimmoryConnection> readStatus() => widget.call((a) => a.status());
+
+  @override
+  Future<List<GrimmoryLibraryChoice>> readLibraryChoices() =>
+      widget.call((a) => a.libraries());
+
+  @override
+  Future<GrimmoryConnection> sendConnect({
+    required String address,
+    required String username,
+    required String password,
+  }) => widget.call(
+    (a) => a.connect(address: address, username: username, password: password),
+  );
+
+  @override
+  Future<void> sendLibraries(List<String> ids) =>
+      widget.call((a) => a.chooseLibraries(ids));
+
+  @override
+  Future<void> sendSyncNow() => widget.call((a) => a.syncNow());
+
+  @override
+  void statusRead(GrimmoryConnection s) => _guessDatabaseHost(s);
+
+  @override
+  void connected(GrimmoryConnection s) => _guessDatabaseHost(s);
 
   @override
   void dispose() {
-    _queue.dispose();
-    _address.dispose();
-    _user.dispose();
-    _password.dispose();
     _dbHost.dispose();
     _dbPort.dispose();
     _dbName.dispose();
     _dbAdminUser.dispose();
     _dbAdminPassword.dispose();
     super.dispose();
-  }
-
-  String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) {
-      return serverWords(e.detail.trim());
-    }
-    return context.tr('app.grimmory_gateway.refused');
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _loadProblem = null;
-    });
-    try {
-      final s = await widget.call((a) => a.status());
-      if (!mounted) return;
-      _fillForm(s);
-      _guessDatabaseHost(s);
-      setState(() => _status = s);
-      await _readLibraries(s);
-      if (!mounted) return;
-      setState(() => _loading = false);
-    } on Object catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = causeWords(context, e);
-        _loadDetail = serverWordsOf(e);
-      });
-    }
   }
 
   /// The database address starts as the host of the Grimmory address the reader connected with: a guess, in the field to be
@@ -204,115 +163,32 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     }
   }
 
-  /// Fills the address and username from the server's note of the connection.
-  void _fillForm(GrimmoryConnection s) {
-    if (s.connected && !s.needsLogin) return;
-    if (_address.isEmpty && s.address.isNotEmpty) {
-      _address.fill(s.address);
-    }
-    if (_user.text.isEmpty && s.username.isNotEmpty) _user.text = s.username;
-  }
-
-  Future<void> _readLibraries(GrimmoryConnection s) async {
-    if (!s.connected || s.needsLogin || s.offline) return;
-    try {
-      final libs = await widget.call((a) => a.libraries());
-      if (!mounted) return;
-      setState(() {
-        _libraries = libs;
-        _chosen = {
-          for (final l in libs)
-            if (l.chosen) l.id,
-        };
-      });
-    } on Object catch (e) {
-      if (!mounted) return;
-      setState(() => _flag(_words(e)));
-    }
-  }
-
-  void _flag(String words) {
-    _message = words;
-    _messageIsProblem = true;
-  }
-
-  /// The quiet read after a change: the screen stays as it is until the answer lands.
-  Future<void> _refresh() async {
-    try {
-      final s = await widget.call((a) => a.status());
-      if (!mounted) return;
-      setState(() => _status = s);
-      await _readLibraries(s);
-    } on Object {
-      // keep what is shown; the next action or a reopen reads it again
-    }
-  }
-
-  Future<void> _connect() async {
-    if (_connecting) return;
-    final address = _address.address;
-    if (address == null) {
-      // said on the form and kept there; nothing is sent
-      setState(
-        () => _formProblem = context.tr(
-          _address.parts.portIsValid
-              ? 'app.address.bad_host'
-              : 'app.address.bad_port',
-        ),
-      );
-      return;
-    }
-    setState(() => _connecting = true);
-    final user = _user.text.trim();
-    final password = _password.text;
-    setState(() {
-      _formProblem = null;
-      _message = null;
-    });
-    try {
-      final s = await widget.call(
-        (a) => a.connect(address: address, username: user, password: password),
-      );
-      if (!mounted) return;
-      _password.clear();
-      _guessDatabaseHost(s);
-      setState(() => _status = s);
-      await _readLibraries(s);
-    } on Object catch (e) {
-      if (!mounted) return;
-      _password.clear();
-      setState(() => _formProblem = _words(e));
-    } finally {
-      if (mounted) setState(() => _connecting = false);
-    }
-  }
-
   Future<void> _disconnect() async {
     if (_disconnecting) return;
     setState(() => _disconnecting = true);
-    final was = _status;
-    setState(() => _message = null);
+    final was = connection;
+    setState(() => message = null);
     try {
       // the server's words about the read-only login it leaves in Grimmory's database, when there is one
       final left = await widget.call((a) => a.disconnect());
       if (!mounted) return;
       if (was != null) {
-        _address.fill(was.address);
-        _user.text = was.username;
+        addressBox.fill(was.address);
+        userBox.text = was.username;
       }
       setState(() {
-        _status = GrimmoryConnection.fromJson({'connected': false});
-        _libraries = const [];
-        _chosen = {};
+        connection = GrimmoryConnection.fromJson({'connected': false});
+        libraries = const [];
+        chosen = {};
         _dbNote = null;
         if (left.isNotEmpty) {
-          _message = serverWords(left);
-          _messageIsProblem = false;
+          message = serverWords(left);
+          messageIsProblem = false;
         }
       });
     } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _flag(_words(e)));
+      setState(() => flag(wordsOf(e)));
     } finally {
       if (mounted) setState(() => _disconnecting = false);
     }
@@ -347,15 +223,15 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         ),
       );
       if (!mounted) return;
-      setState(() => _status = s);
+      setState(() => connection = s);
     } on Object catch (e) {
       if (!mounted) return;
       // A setup the server tried and could not do is on the status in its words (db_state failed): read it back. A request
       // it refused before trying, or could not be asked at all, is said under the form.
-      await _refresh();
+      await refresh();
       if (!mounted) return;
-      if (_status?.dbState != grimmoryDbFailed) {
-        setState(() => _dbProblem = _words(e));
+      if (connection?.dbState != grimmoryDbFailed) {
+        setState(() => _dbProblem = wordsOf(e));
       }
     } finally {
       if (mounted) setState(() => _dbBusy = false);
@@ -383,13 +259,13 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       );
       if (!mounted) return;
       setState(() {
-        if (s != null) _status = s;
+        if (s != null) connection = s;
         if (s != null && s.words.isNotEmpty) _dbNote = serverWords(s.words);
       });
-      if (s == null) await _refresh();
+      if (s == null) await refresh();
     } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _dbProblem = _words(e));
+      setState(() => _dbProblem = wordsOf(e));
     } finally {
       if (mounted) setState(() => _turningOff = false);
     }
@@ -414,106 +290,23 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     );
   }
 
-  void _toggle(GrimmoryLibraryChoice l, bool on) {
-    setState(() {
-      on ? _chosen.add(l.id) : _chosen.remove(l.id);
-      _message = null;
-    });
-    _queue.add(() async {
-      final ids = [
-        for (final x in _libraries)
-          if (_chosen.contains(x.id)) x.id,
-      ];
-      try {
-        await widget.call((a) => a.chooseLibraries(ids));
-      } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
-      }
-    });
-  }
-
-  void _syncNow() {
-    setState(() {
-      _message = null;
-      _starting = true;
-    });
-    final press = ++_press;
-    _queue.add(() async {
-      var before = _status?.lastRunAt ?? '';
-      try {
-        // a run since this one is what the press asked for
-        before = (await widget.call((a) => a.status())).lastRunAt;
-      } on Object {
-        // the one on the screen will do
-      }
-      try {
-        await widget.call((a) => a.syncNow());
-        if (!mounted) return;
-        setState(() {
-          _message = context.tr('app.grimmory_gateway.sync_started');
-          _messageIsProblem = false;
-        });
-        unawaited(_follow(press, before));
-      } on Object catch (e) {
-        if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
-      } finally {
-        if (mounted && press == _press) setState(() => _starting = false);
-      }
-    });
-  }
-
-  /// Says how the sync just asked for went, once the server has run it.
-  Future<void> _follow(int press, String before) async {
-    bool wanted() => mounted && press == _press;
-    final end = await syncOutcome(
-      before: before,
-      alive: wanted,
-      read: () async {
-        final s = await widget.call((a) => a.status());
-        // a change still going out is drawn from the screen's own state until it lands
-        if (!s.syncing && wanted() && !_queue.working) {
-          setState(() => _status = s);
-        }
-        return (
-          running: s.syncing,
-          ranAt: s.lastRunAt,
-          failed: s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok',
-          why: s.lastMessage,
-        );
-      },
-    );
-    // nothing else has been done on the screen in the meantime
-    if (end == null || !wanted()) return;
-    setState(() {
-      _message = end.words;
-      _messageIsProblem = end.failed;
-      _runSaid = end.failed ? end.words : null;
-    });
-  }
-
   /// A ratings setting changes on the screen at once and goes to the server in the background; the server's own words
   /// for it replace the local ones when its answer lands, and a refusal stays on the screen in the server's words.
   void _save({bool? push}) {
-    final was = _status;
+    final was = connection;
     if (was == null) return;
     setState(() {
-      _status = was.withSettings(push: push);
-      _message = null;
+      connection = was.withSettings(push: push);
+      message = null;
     });
-    _queue.add(() async {
+    queue.add(() async {
       try {
         final s = await widget.call((a) => a.saveSettings(push: push));
-        if (mounted) setState(() => _status = s);
+        if (mounted) setState(() => connection = s);
       } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
+        if (mounted) setState(() => flag(wordsOf(e)));
       }
     });
-  }
-
-  String _when(String iso) {
-    final at = DateTime.tryParse(iso);
-    if (at == null) return iso;
-    return agoWords(context, (widget.now ?? DateTime.now)().difference(at));
   }
 
   /// The host of an address, with no scheme, port or path: the database is not on the web port, and a host name that
@@ -531,12 +324,12 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         title: Text(context.tr('app.grimmory_gateway.title')),
       ),
       body: UnderTheBar(
-        builder: (context) => _supported && !_loading && _loadProblem != null
+        builder: (context) => supported && !loading && loadProblem != null
             ? ProblemState(
                 title: context.tr('app.grimmory_gateway.cannot_read'),
-                cause: _loadProblem!,
-                detail: _loadDetail,
-                onRetry: _load,
+                cause: loadProblem!,
+                detail: loadDetail,
+                onRetry: load,
                 retryLabel: context.tr('app.grimmory_gateway.try_again'),
               )
             : ListView(
@@ -546,7 +339,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
                   EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
                 ),
                 children: [
-                  if (!_supported) ..._tooOld(context) else ..._body(context),
+                  if (!supported) ..._tooOld(context) else ..._body(context),
                 ],
               ),
       ),
@@ -561,8 +354,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   ];
 
   List<Widget> _body(BuildContext context) {
-    final s = _status;
-    if (_loading || s == null) return const [LinearProgressIndicator()];
+    final s = connection;
+    if (loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.grimmory_gateway.offline')),
@@ -584,29 +377,29 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
-      AddressFields(controller: _address),
+      AddressFields(controller: addressBox),
       const SizedBox(height: 8),
       AppTextField(
         // beside a password field, whose label always stands above: one form, one label style
         floatingLabel: FloatingLabelBehavior.always,
-        controller: _user,
+        controller: userBox,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
         label: context.tr('app.grimmory_gateway.username'),
       ),
       const SizedBox(height: 16),
       PasswordField(
-        controller: _password,
+        controller: passwordBox,
         label: context.tr('app.grimmory_gateway.password'),
-        errorText: _formProblem,
-        onSubmitted: (_) => _connect(),
+        errorText: formProblem,
+        onSubmitted: (_) => connect(),
       ),
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
         child: BusyButton(
-          busy: _connecting,
-          onPressed: _connect,
+          busy: connecting,
+          onPressed: connect,
           label: context.tr(
             s.needsLogin
                 ? 'app.grimmory_gateway.sign_in'
@@ -616,9 +409,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         ),
       ),
       // what a disconnect left behind in Grimmory's database, in the server's words
-      if (_message != null) ...[
+      if (message != null) ...[
         const SizedBox(height: 12),
-        ErrorLine(_message!, failed: _messageIsProblem),
+        ErrorLine(message!, failed: messageIsProblem),
       ],
     ];
   }
@@ -629,7 +422,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
     final last = s.lastRunAt.isEmpty
         ? context.tr('app.grimmory_gateway.never_synced')
         : context.tr('app.grimmory_gateway.last_sync', {
-            'when': _when(s.lastRunAt),
+            'when': when(s.lastRunAt),
             'linked': countText(s.linked),
             'missing': countText(s.missing),
           });
@@ -667,7 +460,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           if (s.syncing) Text(context.tr('app.grimmory_gateway.syncing')),
           // the last sync's own words, in the reader's language: what it did, or why it stopped or stopped sending
           if (s.lastMessage.isNotEmpty &&
-              (_message == null || _message != _runSaid))
+              (message == null || message != runSaid))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: failed
@@ -692,8 +485,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             runSpacing: 8,
             children: [
               BusyButton(
-                busy: _starting,
-                onPressed: _syncNow,
+                busy: starting,
+                onPressed: syncNow,
                 label: context.tr('app.grimmory_gateway.sync_now'),
                 busyLabel: context.tr('app.gateway.starting_sync'),
               ),
@@ -717,9 +510,9 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
                 }),
               ),
             ),
-          if (_message != null) ...[
+          if (message != null) ...[
             const SizedBox(height: 12),
-            ErrorLine(_message!, failed: _messageIsProblem),
+            ErrorLine(message!, failed: messageIsProblem),
           ],
         ],
       ),
@@ -730,17 +523,17 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
             context.tr('app.grimmory_gateway.libraries'),
             style: theme.textTheme.titleSmall,
           ),
-          if (_libraries.isEmpty)
+          if (libraries.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(context.tr('app.grimmory_gateway.no_libraries')),
             ),
-          for (final l in _libraries)
+          for (final l in libraries)
             AppCheckRow(
               contentPadding: EdgeInsets.zero,
               title: Text(l.name),
-              value: _chosen.contains(l.id),
-              onChanged: (v) => _toggle(l, v ?? false),
+              value: chosen.contains(l.id),
+              onChanged: (v) => toggle(l, v ?? false),
             ),
         ],
       ),
@@ -833,7 +626,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
         runSpacing: 8,
         children: [
           FilledButton(onPressed: _setUpDatabase, child: Text(button)),
-          if (_status?.dbState == grimmoryDbFailed)
+          if (connection?.dbState == grimmoryDbFailed)
             BusyButton(
               outlined: true,
               busy: _turningOff,

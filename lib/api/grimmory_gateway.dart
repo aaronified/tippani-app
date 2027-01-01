@@ -8,6 +8,7 @@ library;
 import 'abs_gateway.dart' show AbsLibraryChoice;
 import 'api_client.dart';
 import 'capabilities.dart';
+import 'gateway_connection.dart';
 
 /// The server feature that says the Grimmory routes exist.
 const String grimmoryFeature = 'grimmory-sync';
@@ -41,7 +42,7 @@ const String grimmoryDbFailed = 'failed';
 typedef GrimmoryLibraryChoice = AbsLibraryChoice;
 
 /// `GET /integrations/grimmory`: what is connected, what the last sync did, and the two ratings settings.
-class GrimmoryConnection {
+class GrimmoryConnection implements GatewayConnection {
   const GrimmoryConnection({
     required this.connected,
     required this.offline,
@@ -68,25 +69,34 @@ class GrimmoryConnection {
     this.words = '',
   });
 
+  @override
   final bool connected;
 
   /// The server is in offline mode and will not contact Grimmory.
+  @override
   final bool offline;
+  @override
   final String address;
+  @override
   final String username;
 
   /// Grimmory stopped accepting the saved sign-in: the password is needed again.
+  @override
   final bool needsLogin;
 
   /// The ids of the libraries chosen.
   final List<String> libraries;
+  @override
   final String lastRunAt;
+  @override
   final String lastOutcome;
 
   /// The last sync's own words: what it did, or why it stopped, or why sending was switched off.
+  @override
   final String lastMessage;
   final int linked;
   final int missing;
+  @override
   final bool syncing;
 
   /// How many stars Grimmory's own rating counts to: 0 (not said), 5 or 10.

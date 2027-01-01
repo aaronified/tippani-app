@@ -21,9 +21,8 @@ import '../widgets/address_fields.dart';
 import '../widgets/account_line.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/group_card.dart';
-import '../widgets/outcome.dart';
 import '../widgets/page_foot.dart';
-import 'background_queue.dart';
+import 'gateway_page.dart';
 import '../api/server_standing.dart';
 import 'pair_screen.dart';
 import '../widgets/app_field.dart';
@@ -91,286 +90,73 @@ class AbsGatewayScreen extends StatefulWidget {
   State<AbsGatewayScreen> createState() => _AbsGatewayScreenState();
 }
 
-class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
-  // Host, Port (optional), Use HTTPS and the URL base, as the arr apps ask (ADR-0078). What is sent is the same address as before.
-  final _address = AddressFieldsController();
-  final _user = TextEditingController();
-  final _password = TextEditingController();
-  late final BackgroundQueue _queue;
-
-  AbsConnection? _status;
-  List<AbsLibraryChoice> _libraries = const [];
-  Set<String> _chosen = {};
-  bool _loading = true;
-  bool _connecting = false;
-
-  /// A press of Sync now that the server has not answered yet.
-  bool _starting = false;
+class _AbsGatewayScreenState extends State<AbsGatewayScreen>
+    with GatewayPage<AbsGatewayScreen, AbsConnection> {
   bool _disconnecting = false;
 
-  /// The server's words when the connection could not be read.
-  String? _loadProblem;
-
-  /// The server's own words behind [_loadProblem], shown only on asking.
-  String _loadDetail = '';
-
-  /// Under the password: why the server turned the sign-in down.
-  String? _formProblem;
-
-  /// One line under the buttons that stays until the next action: how a sync went, or why an action failed.
-  String? _message;
-  bool _messageIsProblem = false;
-
-  /// The press of Sync now being followed, so only the latest says how it went.
-  int _press = 0;
-
-  /// How a followed run failed, as said under the buttons: the card's line about the last run says nothing twice.
-  String? _runSaid;
-
-  bool get _gateway => serverHasAbsGateway(widget.capabilities);
+  @override
+  bool get supported => serverHasAbsGateway(widget.capabilities);
 
   @override
-  void initState() {
-    super.initState();
-    _queue = BackgroundQueue(resync: _refresh);
-    if (_gateway) {
-      _load();
-    } else {
-      _loading = false;
-    }
-  }
+  DateTime Function()? get clock => widget.now;
 
   @override
-  void dispose() {
-    _queue.dispose();
-    _address.dispose();
-    _user.dispose();
-    _password.dispose();
-    super.dispose();
-  }
+  String get refusedWords => context.tr('app.abs_gateway.refused');
 
-  String _words(Object e) {
-    if (e is ApiException && e.detail.trim().isNotEmpty) {
-      return serverWords(e.detail.trim());
-    }
-    return context.tr('app.abs_gateway.refused');
-  }
+  @override
+  String get syncStartedWords => context.tr('app.abs_gateway.sync_started');
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _loadProblem = null;
-    });
-    try {
-      final s = await widget.call((a) => a.status());
-      if (!mounted) return;
-      _fillForm(s);
-      setState(() => _status = s);
-      await _readLibraries(s);
-      if (!mounted) return;
-      setState(() => _loading = false);
-    } on Object catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        // a plain sentence; the server's raw words wait behind Details
-        _loadProblem = causeWords(context, e);
-        _loadDetail = serverWordsOf(e);
-      });
-    }
-  }
+  @override
+  Future<AbsConnection> readStatus() => widget.call((a) => a.status());
 
-  /// Fills the address and username from the server's note of the connection.
-  void _fillForm(AbsConnection s) {
-    if (s.connected && !s.needsLogin) return;
-    if (_address.isEmpty && s.address.isNotEmpty) {
-      _address.fill(s.address);
-    }
-    if (_user.text.isEmpty && s.username.isNotEmpty) _user.text = s.username;
-  }
+  @override
+  Future<List<AbsLibraryChoice>> readLibraryChoices() =>
+      widget.call((a) => a.libraries());
 
-  Future<void> _readLibraries(AbsConnection s) async {
-    if (!s.connected || s.needsLogin || s.offline) return;
-    try {
-      final libs = await widget.call((a) => a.libraries());
-      if (!mounted) return;
-      setState(() {
-        _libraries = libs;
-        _chosen = {
-          for (final l in libs)
-            if (l.chosen) l.id,
-        };
-      });
-    } on Object catch (e) {
-      if (!mounted) return;
-      setState(() => _flag(_words(e)));
-    }
-  }
+  @override
+  Future<AbsConnection> sendConnect({
+    required String address,
+    required String username,
+    required String password,
+  }) => widget.call(
+    (a) => a.connect(address: address, username: username, password: password),
+  );
 
-  void _flag(String words) {
-    _message = words;
-    _messageIsProblem = true;
-  }
+  @override
+  Future<void> sendLibraries(List<String> ids) =>
+      widget.call((a) => a.chooseLibraries(ids));
 
-  /// The quiet read after a change: the screen stays as it is until the answer lands.
-  Future<void> _refresh() async {
-    try {
-      final s = await widget.call((a) => a.status());
-      if (!mounted) return;
-      setState(() => _status = s);
-      await _readLibraries(s);
-    } on Object {
-      // keep what is shown; the next action or a reopen reads it again
-    }
-  }
+  @override
+  Future<void> sendSyncNow() => widget.call((a) => a.syncNow());
 
-  Future<void> _connect() async {
-    if (_connecting) return;
-    final address = _address.address;
-    if (address == null) {
-      // said on the form and kept there; nothing is sent
-      setState(
-        () => _formProblem = context.tr(
-          _address.parts.portIsValid
-              ? 'app.address.bad_host'
-              : 'app.address.bad_port',
-        ),
-      );
-      return;
-    }
-    setState(() => _connecting = true);
-    final user = _user.text.trim();
-    final password = _password.text;
-    setState(() {
-      _formProblem = null;
-      _message = null;
-    });
-    try {
-      final s = await widget.call(
-        (a) => a.connect(address: address, username: user, password: password),
-      );
-      if (!mounted) return;
-      _password.clear();
-      // calls to Audiobookshelf go through the server from now on, without restarting the app (ADR-0053)
-      widget.phone?.gatewayChanged().ignore();
-      setState(() => _status = s);
-      await _readLibraries(s);
-    } on Object catch (e) {
-      if (!mounted) return;
-      _password.clear();
-      setState(() => _formProblem = _words(e));
-    } finally {
-      if (mounted) setState(() => _connecting = false);
-    }
-  }
+  // calls to Audiobookshelf go through the server from now on, without restarting the app (ADR-0053)
+  @override
+  void connected(AbsConnection s) => widget.phone?.gatewayChanged().ignore();
 
   Future<void> _disconnect() async {
     if (_disconnecting) return;
     setState(() => _disconnecting = true);
-    final was = _status;
-    setState(() => _message = null);
+    final was = connection;
+    setState(() => message = null);
     try {
       await widget.call((a) => a.disconnect());
       widget.phone?.gatewayChanged().ignore();
       if (!mounted) return;
       if (was != null) {
-        _address.fill(was.address);
-        _user.text = was.username;
+        addressBox.fill(was.address);
+        userBox.text = was.username;
       }
       setState(() {
-        _status = AbsConnection.fromJson({'connected': false});
-        _libraries = const [];
-        _chosen = {};
+        connection = AbsConnection.fromJson({'connected': false});
+        libraries = const [];
+        chosen = {};
       });
     } on Object catch (e) {
       if (!mounted) return;
-      setState(() => _flag(_words(e)));
+      setState(() => flag(wordsOf(e)));
     } finally {
       if (mounted) setState(() => _disconnecting = false);
     }
-  }
-
-  void _toggle(AbsLibraryChoice l, bool on) {
-    setState(() {
-      on ? _chosen.add(l.id) : _chosen.remove(l.id);
-      _message = null;
-    });
-    _queue.add(() async {
-      final ids = [
-        for (final x in _libraries)
-          if (_chosen.contains(x.id)) x.id,
-      ];
-      try {
-        await widget.call((a) => a.chooseLibraries(ids));
-      } on Object catch (e) {
-        if (mounted) setState(() => _flag(_words(e)));
-      }
-    });
-  }
-
-  void _syncNow() {
-    setState(() {
-      _message = null;
-      _starting = true;
-    });
-    final press = ++_press;
-    _queue.add(() async {
-      var before = _status?.lastRunAt ?? '';
-      try {
-        // a run since this one is what the press asked for
-        before = (await widget.call((a) => a.status())).lastRunAt;
-      } on Object {
-        // the one on the screen will do
-      }
-      try {
-        await widget.call((a) => a.syncNow());
-        if (!mounted) return;
-        setState(() {
-          _message = context.tr('app.abs_gateway.sync_started');
-          _messageIsProblem = false;
-        });
-        unawaited(_follow(press, before));
-      } on Object catch (e) {
-        if (mounted) setState(() => _flag(syncedWords(why: _words(e))));
-      } finally {
-        if (mounted && press == _press) setState(() => _starting = false);
-      }
-    });
-  }
-
-  /// Says how the sync just asked for went, once the server has run it.
-  Future<void> _follow(int press, String before) async {
-    bool wanted() => mounted && press == _press;
-    final end = await syncOutcome(
-      before: before,
-      alive: wanted,
-      read: () async {
-        final s = await widget.call((a) => a.status());
-        // a change still going out is drawn from the screen's own state until it lands
-        if (!s.syncing && wanted() && !_queue.working) {
-          setState(() => _status = s);
-        }
-        return (
-          running: s.syncing,
-          ranAt: s.lastRunAt,
-          failed: s.lastOutcome.isNotEmpty && s.lastOutcome != 'ok',
-          why: s.lastMessage,
-        );
-      },
-    );
-    // nothing else has been done on the screen in the meantime
-    if (end == null || !wanted()) return;
-    setState(() {
-      _message = end.words;
-      _messageIsProblem = end.failed;
-      _runSaid = end.failed ? end.words : null;
-    });
-  }
-
-  String _when(String iso) {
-    final at = DateTime.tryParse(iso);
-    if (at == null) return iso;
-    return agoWords(context, (widget.now ?? DateTime.now)().difference(at));
   }
 
   String _host(String address) {
@@ -384,12 +170,12 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       extendBodyBehindAppBar: true,
       appBar: ShellAppBar(title: Text(context.tr('app.abs_gateway.title'))),
       body: UnderTheBar(
-        builder: (context) => _gateway && !_loading && _loadProblem != null
+        builder: (context) => supported && !loading && loadProblem != null
             ? ProblemState(
                 title: context.tr('app.abs_gateway.cannot_read'),
-                cause: _loadProblem!,
-                detail: _loadDetail,
-                onRetry: _load,
+                cause: loadProblem!,
+                detail: loadDetail,
+                onRetry: load,
                 retryLabel: context.tr('app.abs_gateway.try_again'),
               )
             : ListView(
@@ -399,7 +185,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
                   EdgeInsets.fromLTRB(16, 16, 16, PageFoot.of(context)),
                 ),
                 children: [
-                  if (!_gateway) ..._tooOld(context) else ..._body(context),
+                  if (!supported) ..._tooOld(context) else ..._body(context),
                   if (_mirrored(context) case final kit?)
                     MirrorSection(kit: kit),
                 ],
@@ -411,7 +197,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   /// The kit whose libraries can be shown in the library from here: the server's Audiobookshelf is connected and
   /// signed in, and this phone has a library to mirror into.
   ListenKit? _mirrored(BuildContext context) {
-    final s = _status;
+    final s = connection;
     if (s == null || !s.connected || s.needsLogin) return null;
     final kit = ListenScope.of(context)?.kit;
     return kit?.mirror != null && kit!.abs.available ? kit : null;
@@ -425,8 +211,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
   ];
 
   List<Widget> _body(BuildContext context) {
-    final s = _status;
-    if (_loading || s == null) return const [LinearProgressIndicator()];
+    final s = connection;
+    if (loading || s == null) return const [LinearProgressIndicator()];
     return [
       if (s.offline) ...[
         Text(context.tr('app.abs_gateway.offline')),
@@ -448,29 +234,29 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
         failed: s.needsLogin,
       ),
       const SizedBox(height: 16),
-      AddressFields(controller: _address),
+      AddressFields(controller: addressBox),
       const SizedBox(height: 8),
       AppTextField(
         // beside a password field, whose label always stands above: one form, one label style
         floatingLabel: FloatingLabelBehavior.always,
-        controller: _user,
+        controller: userBox,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
         label: context.tr('app.abs_gateway.username'),
       ),
       const SizedBox(height: 16),
       PasswordField(
-        controller: _password,
+        controller: passwordBox,
         label: context.tr('app.abs_gateway.password'),
-        errorText: _formProblem,
-        onSubmitted: (_) => _connect(),
+        errorText: formProblem,
+        onSubmitted: (_) => connect(),
       ),
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerLeft,
         child: BusyButton(
-          busy: _connecting,
-          onPressed: _connect,
+          busy: connecting,
+          onPressed: connect,
           label: context.tr(
             s.needsLogin
                 ? 'app.abs_gateway.sign_in'
@@ -488,7 +274,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
     final last = s.lastRunAt.isEmpty
         ? context.tr('app.abs_gateway.never_synced')
         : context.tr('app.abs_gateway.last_sync', {
-            'when': _when(s.lastRunAt),
+            'when': when(s.lastRunAt),
             'linked': countText(s.linked),
             'missing': countText(s.missing),
           });
@@ -526,7 +312,7 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           if (s.syncing) Text(context.tr('app.abs_gateway.syncing')),
           if (failed &&
               s.lastMessage.isNotEmpty &&
-              (_message == null || _message != _runSaid))
+              (message == null || message != runSaid))
             ErrorLine(
               context.tr('app.abs_gateway.last_failed', {
                 'why': serverWords(s.lastMessage),
@@ -538,8 +324,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
             runSpacing: 8,
             children: [
               BusyButton(
-                busy: _starting,
-                onPressed: _syncNow,
+                busy: starting,
+                onPressed: syncNow,
                 label: context.tr('app.abs_gateway.sync_now'),
                 busyLabel: context.tr('app.gateway.starting_sync'),
               ),
@@ -554,9 +340,9 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
           ),
           const SizedBox(height: 8),
           Text(context.tr('app.abs_gateway.disconnect_note')),
-          if (_message != null) ...[
+          if (message != null) ...[
             const SizedBox(height: 12),
-            ErrorLine(_message!, failed: _messageIsProblem),
+            ErrorLine(message!, failed: messageIsProblem),
           ],
         ],
       ),
@@ -567,17 +353,17 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
             context.tr('app.abs_gateway.libraries'),
             style: theme.textTheme.titleSmall,
           ),
-          if (_libraries.isEmpty)
+          if (libraries.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(context.tr('app.abs_gateway.no_libraries')),
             ),
-          for (final l in _libraries)
+          for (final l in libraries)
             AppCheckRow(
               contentPadding: EdgeInsets.zero,
               title: Text(l.name),
-              value: _chosen.contains(l.id),
-              onChanged: (v) => _toggle(l, v ?? false),
+              value: chosen.contains(l.id),
+              onChanged: (v) => toggle(l, v ?? false),
             ),
         ],
       ),

@@ -8,6 +8,7 @@ library;
 
 import 'api_client.dart';
 import 'capabilities.dart';
+import 'gateway_connection.dart';
 
 /// The server feature that says the gateway routes exist (API revision 15).
 const String absGatewayFeature = 'abs-gateway';
@@ -17,7 +18,7 @@ bool serverHasAbsGateway(Capabilities? capabilities) =>
     capabilities?.has(absGatewayFeature) ?? false;
 
 /// `GET /integrations/abs`: what is connected and what the last sync did.
-class AbsConnection {
+class AbsConnection implements GatewayConnection {
   const AbsConnection({
     required this.connected,
     required this.offline,
@@ -33,23 +34,32 @@ class AbsConnection {
     required this.syncing,
   });
 
+  @override
   final bool connected;
 
   /// The server is in offline mode and will not contact Audiobookshelf.
+  @override
   final bool offline;
+  @override
   final String address;
+  @override
   final String username;
 
   /// Audiobookshelf stopped accepting the saved sign-in: the password is needed again.
+  @override
   final bool needsLogin;
 
   /// The ids of the libraries chosen.
   final List<String> libraries;
+  @override
   final String lastRunAt;
+  @override
   final String lastOutcome;
+  @override
   final String lastMessage;
   final int linked;
   final int missing;
+  @override
   final bool syncing;
 
   static AbsConnection? fromJson(Object? json) {
