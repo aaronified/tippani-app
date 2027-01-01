@@ -270,6 +270,8 @@ class _AccountScreenState extends State<AccountScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(prefInset, 12, prefInset, 4),
                 child: AppTextField(
+                  // beside a password field, whose label always stands above: one form, one label style
+                  floatingLabel: FloatingLabelBehavior.always,
                   textCapitalization: TextCapitalization.none,
                   controller: _pushUser,
                   label: context.tr('account.notify.user.label'),

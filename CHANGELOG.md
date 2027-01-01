@@ -25,6 +25,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Pending import with quotes ticked: Edit fields, Locations and Move to come first in the bar, where they were off the edge behind the colours. The six operations of Locations start with a capital and are in Bengali too, and the list of works under Move to fades where it goes on.
 - Server log: when the log cannot be read the page shows the app's usual problem state with Try again, where it had one red line and no way to read again.
 - Home: "All caught up" and the Favourites count are marked with the app's own tick and heart, where a tick and a star were typed into the words and drawn in the phone's font.
+- Sign-in forms: on Audiobookshelf, Grimmory and the Pushover keys, the box beside a password box carries its label above it as the password box does, where one label lay inside its box and the next stood above.
 
 ## [0.31.0] - 2026-12-30
 

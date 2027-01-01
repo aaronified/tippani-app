@@ -459,6 +459,8 @@ class _AbsGatewayScreenState extends State<AbsGatewayScreen> {
       AddressFields(controller: _address),
       const SizedBox(height: 8),
       AppTextField(
+        // beside a password field, whose label always stands above: one form, one label style
+        floatingLabel: FloatingLabelBehavior.always,
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,

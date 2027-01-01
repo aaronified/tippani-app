@@ -595,6 +595,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       AddressFields(controller: _address),
       const SizedBox(height: 8),
       AppTextField(
+        // beside a password field, whose label always stands above: one form, one label style
+        floatingLabel: FloatingLabelBehavior.always,
         controller: _user,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
@@ -781,6 +783,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   List<Widget> _dbForm(BuildContext context, {required String button}) {
     return [
       AppTextField(
+        // beside a password field, whose label always stands above: one form, one label style
+        floatingLabel: FloatingLabelBehavior.always,
         controller: _dbHost,
         keyboardType: TextInputType.url,
         textCapitalization: TextCapitalization.none,
@@ -794,6 +798,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           SizedBox(
             width: 110,
             child: AppTextField(
+              // beside a password field, whose label always stands above: one form, one label style
+              floatingLabel: FloatingLabelBehavior.always,
               controller: _dbPort,
               keyboardType: TextInputType.number,
               textCapitalization: TextCapitalization.none,
@@ -803,6 +809,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: AppTextField(
+              // beside a password field, whose label always stands above: one form, one label style
+              floatingLabel: FloatingLabelBehavior.always,
               controller: _dbName,
               textCapitalization: TextCapitalization.none,
               autocorrect: false,
@@ -813,6 +821,8 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
       ),
       const SizedBox(height: 8),
       AppTextField(
+        // beside a password field, whose label always stands above: one form, one label style
+        floatingLabel: FloatingLabelBehavior.always,
         controller: _dbAdminUser,
         textCapitalization: TextCapitalization.none,
         autocorrect: false,
@@ -1000,6 +1010,8 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
         ),
         if (_remove) ...[
           AppTextField(
+            // beside a password field, whose label always stands above: one form, one label style
+            floatingLabel: FloatingLabelBehavior.always,
             controller: _user,
             textCapitalization: TextCapitalization.none,
             autocorrect: false,
