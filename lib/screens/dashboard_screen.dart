@@ -480,7 +480,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (_favourites.isNotEmpty) ...[
             SectionHeading(
               context.tr('stats.overview.favourites.label'),
-              count: '★ ${countText(_favouriteCount)}',
+              count: countText(_favouriteCount),
+              countIcon: Ti.heartFilled,
             ),
             for (final q in shownFavourites) _quoteTile(q),
             if (_favouriteCount > _favouritesShown)
@@ -798,7 +799,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(headline, style: theme.textTheme.titleLarge),
+          // done for the day is said with the app's own tick, not a character typed after the words
+          if (due == 0 && done > 0)
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$headline '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      Ti.circleCheck,
+                      size: 22,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              style: theme.textTheme.titleLarge,
+            )
+          else
+            Text(headline, style: theme.textTheme.titleLarge),
           const SizedBox(height: 2),
           Text(
             sub,

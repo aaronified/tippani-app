@@ -34,10 +34,13 @@ TextStyle? headingStyle(BuildContext context, [String text = '']) {
 /// The heading over one section of Home (Continue listening, On this day, Favourites): the title in capitals, how many
 /// at the far end where there is a count, and the same room above and below wherever it stands.
 class SectionHeading extends StatelessWidget {
-  const SectionHeading(this.title, {super.key, this.count});
+  const SectionHeading(this.title, {super.key, this.count, this.countIcon});
 
   final String title;
   final String? count;
+
+  /// The app's glyph for what [count] counts, drawn before the figure; never a character typed into the count.
+  final IconData? countIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +52,16 @@ class SectionHeading extends StatelessWidget {
           Expanded(
             child: Text(inCapitals(title), style: headingStyle(context, title)),
           ),
+          if (count != null && countIcon != null) ...[
+            ExcludeSemantics(
+              child: Icon(
+                countIcon,
+                size: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
           if (count != null)
             Text(
               count!,

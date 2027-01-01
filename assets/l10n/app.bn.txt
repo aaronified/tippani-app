@@ -695,7 +695,7 @@ app.cover_search.not_a_picture_address = এটা কোনও ছবির ঠ
 # --- dashboard ---
 app.dashboard.a_few_minutes = কয়েক মিনিট, এর বেশি নয়।
 app.dashboard.add_or_review_more_quotes_to = রুটিন গড়তে আরও উদ্ধৃতি যোগ করুন বা ঝালিয়ে নিন।
-app.dashboard.all_caught_up = সব দেখা শেষ ✓
+app.dashboard.all_caught_up = সব দেখা শেষ
 app.dashboard.answered_so_far = এ পর্যন্ত {n}টার উত্তর দেওয়া হয়েছে
 app.dashboard.answers_waiting.one = 1টা উত্তর পাঠানো বাকি
 app.dashboard.answers_waiting.other = {n}টা উত্তর পাঠানো বাকি

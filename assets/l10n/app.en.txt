@@ -695,7 +695,7 @@ app.cover_search.not_a_picture_address = That is not a picture address.
 # --- dashboard ---
 app.dashboard.a_few_minutes = A few minutes, no more.
 app.dashboard.add_or_review_more_quotes_to = Add or review more quotes to build your schedule.
-app.dashboard.all_caught_up = All caught up ✓
+app.dashboard.all_caught_up = All caught up
 app.dashboard.answered_so_far = {n} answered so far
 app.dashboard.answers_waiting.one = 1 answer waiting to be sent
 app.dashboard.answers_waiting.other = {n} answers waiting to be sent
