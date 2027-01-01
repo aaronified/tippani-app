@@ -6,8 +6,9 @@
 
 On a phone 360 wide and 640 tall the Quotes board's top held the board's name, the search, the row of filters (Favourites, Tag,
 Board, Group by board) and, while words were typed, what they found. It left room for about one quote, and for less at large text.
-ADR-0121 read the owner's words of December 2026 as asking for the filters to stay with the name and the search on Quotes, and a
-test held them there.
+The owner, December 2026: *"Only the board name slider and search will remain hovering. In quotes, the pills are hovering as
+well."* The second sentence reports a fault. ADR-0121 read it as asking for the filters to stay with the name and the search on
+Quotes, and a test held them there.
 
 **Decided.**
 

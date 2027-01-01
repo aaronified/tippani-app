@@ -14,9 +14,10 @@ import 'package:tippani/theme/top_bar.dart';
 import '../support/fake_anthologies.dart';
 import '../support/memory_library.dart';
 
-// THE TOP OF A PAGE IS ONE SURFACE (ADR-0121): the boards' name, the search every board shares and a board's filters
-// float together, the search stays put while the boards are swiped and searches whichever board is showing, the
-// Anthologies board has it too, and a bar's back button, title and actions are one surface rather than three.
+// THE TOP OF A PAGE IS ONE SURFACE (ADR-0121): the boards' name and the search every board shares float together (on
+// Quotes the filters leave with the list, ADR-0171), the search stays put while the boards are swiped and searches
+// whichever board is showing, the Anthologies board has it too, and a bar's back button, title and actions are one
+// surface rather than three.
 //
 // This knows the screen (the words, the hints, where things are drawn, what a press at a point lands on) and, beyond
 // it, three things nothing on the screen can name: a list's viewport in a hit test (to ask whether a press at a point
