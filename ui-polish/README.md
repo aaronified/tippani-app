@@ -20,6 +20,10 @@ TIPPANI_REVIEW=1 TIPPANI_REVIEW_ONLY='^which person' TIPPANI_REVIEW_FROM=6000 TI
   flutter test test/review/review_gallery_test.dart
 ```
 
-Not reached yet: `ThemeColoursScreen`, the staging sheets (`_TrimSheet`, `_FieldsSheet`, `_ShiftSheet`, `_MoveSheet`),
-`_CharacterSheet`, `_CastRowDialog`, `_ImdbDialog`, `_BrowseScreen`, Grimmory's `_TurnOffSheet`, a picture viewer with a
-loaded picture, and any screen with the keyboard up (the test binding draws none).
+`review_more.dart` holds the screens the second review had not reached (run with `TIPPANI_REVIEW_ONLY='^more:'`): App
+colours, the import queue's Edit fields, Locations and Move sheets, a character's sheet over a passage, the cast row
+and IMDb dialogs, the server's folder browser and the picture viewer with a local picture. Grimmory's Turn off sheet is
+in `review_missing_test.dart`, alone, with `TIPPANI_REVIEW_TURNOFF=1`.
+
+Not reached yet: the staged quote's `_TrimSheet` (the fixture quote on screen has one sentence), and any screen with the
+keyboard up (the test binding draws none).

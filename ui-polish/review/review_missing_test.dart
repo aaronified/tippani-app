@@ -220,6 +220,21 @@ void main() {
       try {
         await r.boot();
         final work = r.seeded.works['dracula-1897']!;
+        if (Platform.environment.containsKey('TIPPANI_REVIEW_TURNOFF')) {
+          // Grimmory's "Turn off" sheet alone: one press from the connected screen
+          final c = _client(connected: true);
+          r.screen = 'Grimmory: turn off';
+          await r.push(GrimmoryGatewayScreen(call: <T>(run) => run(GrimmoryGatewayApi(c)), capabilities: _caps));
+          await r.real(600);
+          if (await r.tap('Turn off')) {
+            await r.real(300);
+            await r.shot('the sheet', data: 'two ways to turn faster reading off', matrix: true);
+            if (await r.tap('Turn off and remove the login', quiet: true)) {
+              await r.shot('removing the login', data: 'the administrator login asked for', matrix: true);
+            }
+          }
+          return;
+        }
         await _screen(r, 'Find a cover', CoverSearchScreen(search: _Covers(), work: work), scrolls: 1);
         await _screen(r, 'Which one is it', WorkSourceScreen(work: work, service: _Sources()), scrolls: 1);
         await _screen(r, 'What the web says', ReverifyReviewScreen(service: r.harness.metadata!, note: '1 work has changes, 1 could not be checked', items: _items), scrolls: 2);

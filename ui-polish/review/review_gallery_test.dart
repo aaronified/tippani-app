@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'review_data.dart';
+import 'review_more.dart';
 import 'review_new.dart';
 import 'review_presses.dart';
 import 'review_rig.dart';
@@ -38,7 +39,7 @@ void main() {
       ..writeAsStringSync('${findings.join('\n')}\n');
   });
 
-  for (final s in [...scenarios, ...pressScenarios, ...newScenarios]) {
+  for (final s in [...scenarios, ...pressScenarios, ...newScenarios, ...moreScenarios]) {
     if (only != null && !RegExp(only!).hasMatch(s.name)) continue;
     for (final v in [...baseVariants, if (s.hard) ...hardVariants]) {
       testWidgets('${s.name} [${v.id}]', (t) async {
