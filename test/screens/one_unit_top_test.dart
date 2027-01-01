@@ -153,8 +153,8 @@ void main() {
     },
   );
 
-  testWidgets('on Quotes the name, the search and the filters are one surface: no quote can be pressed between them, '
-      'and scrolling the quotes moves none of them', (t) async {
+  testWidgets('on Quotes the name and the search are one surface: no quote can be pressed between them, and scrolling '
+      'moves neither; the filters leave with the quotes', (t) async {
     await open(t);
     await next(t);
     await next(t);
@@ -162,13 +162,14 @@ void main() {
     final search = t.getRect(find.text('Search words and names'));
     await t.dragFrom(const Offset(200, 600), const Offset(0, -400));
     await t.pumpAndSettle();
-    expect(t.getRect(find.text('Favourites')), favourites);
+    expect(find.text('Favourites').hitTestable(), findsNothing);
+    expect(favourites.top, greaterThan(search.bottom));
     expect(t.getRect(find.text('Search words and names')), search);
-    // the quotes now run under the top; from the board's name to the foot of the filters, across the width less
+    // the quotes now run under the top; from the board's name to the foot of the search, across the width less
     // the surface's round ends, every press lands on the top
     final name = t.getRect(find.text('Quotes').first);
     final width = t.view.physicalSize.width;
-    for (var y = name.top; y <= favourites.bottom; y += 4) {
+    for (var y = name.top; y <= search.bottom; y += 4) {
       for (var x = 40.0; x <= width - 40; x += 12) {
         expect(
           reachesPage(t, Offset(x, y)),

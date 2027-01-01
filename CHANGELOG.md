@@ -31,6 +31,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Home, Continue listening: with one book in the row, a long title is set beside the cover and uses the width of the row, where it ran down a column as narrow as the cover.
 - Quote cards and the player: a long work title on a quote card takes a second line before it is cut, and a long author line on the player scrolls as the title over it does. Both ended in "…" after one line.
 - Date boxes: a space typed between the parts of a date is taken as a divider, so "7 11 1897" is 7/11/1897. The spaces were dropped and the figures ran together.
+- Quotes, the filters scroll away: Favourites, Tag, Board and Group by board are now the first row of the list of quotes and leave with it, so a small phone shows quotes. Only the board's name and the search stay put. While a filter finds nothing, the filters stay in reach so it can be taken off.
 
 ## [0.31.0] - 2026-12-30
 

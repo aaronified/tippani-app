@@ -1,6 +1,7 @@
 # ADR-0121: The top of a page is one floating surface, and the boards share one search
 
-- **Status:** Accepted and built. Supersedes decision 1 of [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md),
+- **Status:** Accepted and built. Refined by [ADR-0171](ADR-0171-On-Quotes-The-Filters-Are-The-Lists-First-Row-And-Only-The-Name-And-The-Search-Stay.md):
+  over a list of quotes the filters are the list's first row and scroll away with it. Supersedes decision 1 of [ADR-0119](ADR-0119-The-Top-Bar-Floats-Over-The-Page-As-Lexodles-Does-And-Every-Add-Button-Stands-On-The-Floating-Shadow.md),
   where a bar's back button, title, actions and tab row each floated on a `FloatingControl` pill of its own, and the part of decision 3 that
   floated the shelf's search and filters on a top of their own under the boards' header. The rest of ADR-0119 stands: the bar is not a slab,
   the page runs under it, `TopEdgeShadow` falls from the top of the screen, `PageHead` is the one inset, every add button is a
