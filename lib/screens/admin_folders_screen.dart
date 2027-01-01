@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+import '../widgets/action_row.dart';
 import '../widgets/problem_note.dart';
 
 import '../admin/admin_service.dart';
@@ -119,6 +121,7 @@ class _Folders extends StatelessWidget {
       }),
       body: context.tr('app.admin_folders.the_folder_itself_is_not_touched'),
       yes: context.tr('common.action.remove.label'),
+      danger: true,
     );
     if (!ok || !context.mounted) return;
     final done = await attempt(
@@ -171,56 +174,42 @@ class _Folders extends StatelessWidget {
               ),
             ),
           for (final m in folders.mounts)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              child: SurfaceCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ListTile(
-                      leading: Icon(
-                        m.ok ? Ti.folder : Ti.folderOff,
-                        color: m.ok ? scheme.primary : scheme.error,
-                      ),
-                      title: Text(m.label),
-                      // a folder the server cannot read says so in a sentence; the system's own words ("permission
-                      // denied") wait behind Details for whoever fixes the mount
-                      subtitle: m.ok
-                          ? Text(m.path)
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m.path),
-                                const SizedBox(height: 4),
-                                ProblemNote(
-                                  message: context.tr(
-                                    'app.admin_folders.cannot_read_folder',
-                                  ),
-                                  detail: m.error,
-                                ),
-                              ],
-                            ),
-                    ),
-                    // in words: a bare cross took a folder off without saying it would. Under the row, so large
-                    // text does not squeeze the path into a column
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Tooltip(
-                          message: context.tr('common.action.remove.label'),
-                          child: TextButton(
-                            onPressed: () => _remove(context, m),
-                            child: Text(
-                              context.tr('common.action.remove.label'),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            ActionRowCard(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              leading: Icon(
+                m.ok ? Ti.folder : Ti.folderOff,
+                color: m.ok ? scheme.primary : scheme.error,
               ),
+              title: Text(m.label),
+              // a folder the server cannot read says so in a sentence; the system's own words ("permission
+              // denied") wait behind Details for whoever fixes the mount
+              subtitle: m.ok
+                  ? Text(m.path)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(m.path),
+                        const SizedBox(height: 4),
+                        ProblemNote(
+                          message: context.tr(
+                            'app.admin_folders.cannot_read_folder',
+                          ),
+                          detail: m.error,
+                        ),
+                      ],
+                    ),
+              // in words: a bare cross took a folder off without saying it would; in the danger colour, as every
+              // press that takes something away is
+              actions: [
+                Tooltip(
+                  message: context.tr('common.action.remove.label'),
+                  child: TextButton(
+                    style: dangerTextStyle(context),
+                    onPressed: () => _remove(context, m),
+                    child: Text(context.tr('common.action.remove.label')),
+                  ),
+                ),
+              ],
             ),
           AdminHeading(context.tr('account.notify.event.backup.title')),
           SurfaceCard(

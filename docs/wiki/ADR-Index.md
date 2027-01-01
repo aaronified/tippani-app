@@ -197,3 +197,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0164](ADR-0164-The-Reader-Says-Which-Person-A-Shared-Name-Means.md): The reader says which person a shared name means
 - [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md): A standalone quote can be attached to a work, and the phone maps it as the server does
 - [ADR-0166](ADR-0166-A-Settings-Row-And-The-Page-It-Opens-Have-One-Name.md): A Settings row and the page it opens have one name
+- [ADR-0167](ADR-0167-A-Row-With-Worded-Actions-Is-One-Widget-And-A-Key-Is-One-Row.md): A row with worded actions is one widget, and a key is one row

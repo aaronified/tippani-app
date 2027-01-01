@@ -11,6 +11,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 - A Settings row and its page share a name: pressing "Bottom tabs", "Missing details", "What it asks and when", "Quote colours", "Conflicts", "Send what is only on this phone" or "Server address" now opens a page with that same name at the top. Under Backup, updates and help, "The server" is now "Server backup" and "Server" is "Server updates", as their pages are called.
 - About and licences is the app's own page: it opens in the app's bar, paper and type, with each package on a card that opens on its licence. Before, it was a plain white page titled "Licenses".
+- Keys look the same everywhere: on Book and film lookups and on Metadata sources a key is one row with Add, or Replace and Clear, at its end. The empty band in each card is gone, the server's keys can be cleared with a button that asks first, and a library folder's Remove is on its row, in red.
 
 ## [0.31.0] - 2026-12-30
 
