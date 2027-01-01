@@ -21,7 +21,7 @@ import '../support/memory_library.dart';
 import '../support/text_ink.dart';
 
 // THE BOARDS' CARDS (issue #357): no button floats over a quote card's own buttons, a filter off the row's edge is
-// hinted at, an occasion has two lines, names start in one line down the list and a search's hint is whole.
+// hinted at, an occasion is written whole, names start in one line down the list and a search's hint is whole.
 
 const _occasion = 'At the opening of a very long occasion name';
 
@@ -167,13 +167,15 @@ void main() {
     expect(faded, greaterThan(16));
   });
 
-  testWidgets('a quote card gives the occasion two lines at normal text', (
+  testWidgets('a quote card writes the occasion whole at normal text', (
     t,
   ) async {
     await quotes();
     await open(t, size: const Size(360, 640));
     final where = find.textContaining(_occasion);
-    expect(linesOf(t, where), hasLength(2));
+    // every letter of it is drawn, on however many lines that takes: two lines cut it at "occasion"
+    expect(drawnLines(t, where).join(), contains(_occasion));
+    expect(linesOf(t, where).length, greaterThan(2));
   });
 
   testWidgets('names start in one line down the quote cards', (t) async {
