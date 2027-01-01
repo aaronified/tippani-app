@@ -10,6 +10,7 @@ import '../../harness/version.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tabler.dart';
 import '../admin_update_screen.dart';
+import '../licences_screen.dart';
 import '../prefs_widgets.dart';
 import 'settings_doors.dart';
 import 'settings_rows.dart';
@@ -53,7 +54,7 @@ class BackupHelpPage extends StatelessWidget {
                     'backup_server',
                     child: SettingsRow(
                       icon: Ti.databaseExport,
-                      title: context.tr('app.hub.the_server'),
+                      title: context.tr('app.admin_backup.server_backup'),
                       subtitle: context.tr('app.hub.the_server_note'),
                       onTap: () => doors.serverBackup(context),
                     ),
@@ -78,7 +79,7 @@ class BackupHelpPage extends StatelessWidget {
                     'server_update',
                     child: SettingsRow(
                       icon: Ti.reload,
-                      title: context.tr('app.settings.server'),
+                      title: context.tr('app.admin_update.server_updates'),
                       subtitle: server == null
                           ? context.tr(
                               'app.admin.the_version_it_runs_and_updating',
@@ -126,14 +127,8 @@ class BackupHelpPage extends StatelessWidget {
                       'app.settings.tippani_for_android_app_version',
                       {'app_version': appVersion},
                     ),
-                    onTap: () => showLicensePage(
-                      context: context,
-                      applicationName: 'Tippani',
-                      applicationVersion: appVersion,
-                      // the licence, where the source is and whose the icons are, said on the page the row opens
-                      applicationLegalese:
-                          '${context.tr('app.settings.free_software_gpl_3_0_source')}\n${context.tr('app.settings.icons_by_tabler')}',
-                    ),
+                    onTap: () =>
+                        SettingsDoors.push(context, const LicencesScreen()),
                   ),
                 ),
               ],

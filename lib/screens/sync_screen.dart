@@ -110,9 +110,7 @@ class _SyncScreenState extends State<SyncScreen> {
     final nothing = p != null && p.works == 0 && p.quotes == 0;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(
-        title: Text(context.tr('app.settings.send_library_to_server')),
-      ),
+      appBar: ShellAppBar(title: Text(context.tr('app.hub.send'))),
       body: UnderTheBar(
         builder: (context) => ListView(
           padding: PageHead.under(context, const EdgeInsets.all(16)),

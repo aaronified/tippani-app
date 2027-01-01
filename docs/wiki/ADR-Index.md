@@ -196,3 +196,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0163](ADR-0163-Wallpaper-Colours-Are-Given-Their-Surface-Roles-And-Hints-Are-Greyer.md): Wallpaper colours are given their surface roles, and hints are greyer
 - [ADR-0164](ADR-0164-The-Reader-Says-Which-Person-A-Shared-Name-Means.md): The reader says which person a shared name means
 - [ADR-0165](ADR-0165-A-Standalone-Quote-Can-Be-Attached-To-A-Work-And-The-Phone-Maps-It-As-The-Server-Does.md): A standalone quote can be attached to a work, and the phone maps it as the server does
+- [ADR-0166](ADR-0166-A-Settings-Row-And-The-Page-It-Opens-Have-One-Name.md): A Settings row and the page it opens have one name

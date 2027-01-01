@@ -64,9 +64,7 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: ShellAppBar(
-        title: Text(context.tr('app.conflicts.sync_conflicts')),
-      ),
+      appBar: ShellAppBar(title: Text(context.tr('app.hub.conflicts'))),
       body: UnderTheBar(
         builder: (context) => ListenableBuilder(
           listenable: widget.auto,

@@ -7,6 +7,11 @@ version. Write each entry for the person using the app, in plain words. **Start 
 
 ## [Unreleased]
 
+### Changed
+
+- A Settings row and its page share a name: pressing "Bottom tabs", "Missing details", "What it asks and when", "Quote colours", "Conflicts", "Send what is only on this phone" or "Server address" now opens a page with that same name at the top. Under Backup, updates and help, "The server" is now "Server backup" and "Server" is "Server updates", as their pages are called.
+- About and licences is the app's own page: it opens in the app's bar, paper and type, with each package on a card that opens on its licence. Before, it was a plain white page titled "Licenses".
+
 ## [0.31.0] - 2026-12-30
 
 ### Added
