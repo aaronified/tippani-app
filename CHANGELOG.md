@@ -25,6 +25,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Grimmory, Turn off faster reading: the sheet has the handle, the large title and Cancel before Turn off, as other sheets do, and Turn off is red while it would also remove the database login.
 - Pending import with quotes ticked: Edit fields, Locations and Move to come first in the bar, where they were off the edge behind the colours. The six operations of Locations start with a capital and are in Bengali too, and the list of works under Move to fades where it goes on.
 - Server log: when the log cannot be read the page shows the app's usual problem state with Try again, where it had one red line and no way to read again.
+- Paired devices: when the devices cannot be read the page shows the app's usual problem state with Try again, where it had one red line at the top of an empty page. With the devices already on screen a failure is still a line above them.
 - Home: "All caught up" and the Favourites count are marked with the app's own tick and heart, where a tick and a star were typed into the words and drawn in the phone's font.
 - Sign-in forms: on Audiobookshelf, Grimmory and the Pushover keys, the box beside a password box carries its label above it as the password box does, where one label lay inside its box and the next stood above.
 - Work page: the quotes tile beside the status lies flat, since it only says the quotes are on this phone, while the tiles that download or open something stay raised as buttons.
