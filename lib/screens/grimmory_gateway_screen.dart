@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../theme/danger.dart';
+import '../widgets/sheet_frame.dart';
 import '../widgets/server_too_old.dart';
 import '../widgets/problem_note.dart';
 
@@ -23,7 +25,6 @@ import 'background_queue.dart';
 import '../api/server_standing.dart';
 import '../widgets/app_field.dart';
 import '../widgets/toggles.dart';
-import '../widgets/above_keyboard.dart';
 import '../widgets/busy_button.dart';
 
 /// Runs one call on the Tippani server's Grimmory routes. The screen asks through this so a test can answer without a
@@ -400,6 +401,7 @@ class _GrimmoryGatewayScreenState extends State<GrimmoryGatewayScreen> {
   Future<void> _askTurnOff(GrimmoryConnection s) async {
     final r = await showModalBottomSheet<_TurnOffResult>(
       context: context,
+      showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) =>
@@ -962,90 +964,59 @@ class _TurnOffSheetState extends State<_TurnOffSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AboveKeyboard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(
+    // the frame every sheet wears: the handle, the large name, Cancel and then the press that does it. Removing the
+    // login deletes it from the database, so that press is in the danger colour
+    return sheetFrame(
+      context,
+      context.tr('app.grimmory_gateway.db_off_title'),
+      [
+        RadioGroup<bool>(
+          groupValue: _remove,
+          onChanged: (v) => setState(() => _remove = v ?? true),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                context.tr('app.grimmory_gateway.db_off_title'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              RadioGroup<bool>(
-                groupValue: _remove,
-                onChanged: (v) => setState(() => _remove = v ?? true),
-                child: Column(
-                  children: [
-                    AppRadioRow<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: true,
-                      title: Text(
-                        context.tr('app.grimmory_gateway.db_off_remove'),
-                      ),
-                      subtitle: Text(
-                        context.tr('app.grimmory_gateway.db_off_remove_note', {
-                          'user': widget.dbUser,
-                        }),
-                      ),
-                    ),
-                    AppRadioRow<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: false,
-                      title: Text(
-                        context.tr('app.grimmory_gateway.db_off_only'),
-                      ),
-                      subtitle: Text(
-                        context.tr('app.grimmory_gateway.db_off_only_note', {
-                          'user': widget.dbUser,
-                        }),
-                      ),
-                    ),
-                  ],
+              AppRadioRow<bool>(
+                contentPadding: EdgeInsets.zero,
+                value: true,
+                title: Text(context.tr('app.grimmory_gateway.db_off_remove')),
+                subtitle: Text(
+                  context.tr('app.grimmory_gateway.db_off_remove_note', {
+                    'user': widget.dbUser,
+                  }),
                 ),
               ),
-              if (_remove) ...[
-                AppTextField(
-                  controller: _user,
-                  textCapitalization: TextCapitalization.none,
-                  autocorrect: false,
-                  label: context.tr('app.grimmory_gateway.db_admin_user'),
+              AppRadioRow<bool>(
+                contentPadding: EdgeInsets.zero,
+                value: false,
+                title: Text(context.tr('app.grimmory_gateway.db_off_only')),
+                subtitle: Text(
+                  context.tr('app.grimmory_gateway.db_off_only_note', {
+                    'user': widget.dbUser,
+                  }),
                 ),
-                const SizedBox(height: 16),
-                PasswordField(
-                  controller: _password,
-                  label: context.tr('app.grimmory_gateway.db_admin_password'),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                children: [
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(
-                      _TurnOffResult(
-                        _remove,
-                        _user.text.trim(),
-                        _password.text,
-                      ),
-                    ),
-                    child: Text(
-                      context.tr('app.grimmory_gateway.db_off_confirm'),
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      context.tr('app.grimmory_gateway.db_off_cancel'),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
         ),
+        if (_remove) ...[
+          AppTextField(
+            controller: _user,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            label: context.tr('app.grimmory_gateway.db_admin_user'),
+          ),
+          const SizedBox(height: 16),
+          PasswordField(
+            controller: _password,
+            label: context.tr('app.grimmory_gateway.db_admin_password'),
+          ),
+        ],
+      ],
+      action: FilledButton(
+        style: _remove ? dangerFilledStyle(context) : null,
+        onPressed: () => Navigator.of(context)
+            .pop(_TurnOffResult(_remove, _user.text.trim(), _password.text)),
+        child: Text(context.tr('app.grimmory_gateway.db_off_confirm')),
       ),
     );
   }
