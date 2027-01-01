@@ -3,7 +3,9 @@
 Source of truth: this wiki page.
 
 - **Area:** [Later decisions, in the order they were made](ADR-Index.md#later-decisions)
-- **Status:** Accepted and built. **Not verified on a phone.** Comes from the screenshot review in issue #323.
+- **Status:** Accepted and built. **Not verified on a phone.** Comes from the screenshot review in issue #323. Refined by
+  [ADR-0170](ADR-0170-A-Box-That-Asks-For-One-Value-And-A-Form-End-In-The-Tick-And-The-Cross.md): a dialog that asks for one typed value, and the
+  quote, work and work details forms, end in the tick and the cross.
 
 **What was decided.**
 

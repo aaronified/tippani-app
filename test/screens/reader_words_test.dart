@@ -85,7 +85,7 @@ void main() {
       );
       await t.enterText(find.byType(TextField).first, 'Walden Pond');
       await t.pump();
-      await t.tap(find.widgetWithText(TextButton, 'সেভ'));
+      await t.tap(find.byTooltip('সেভ'));
       await t.pumpAndSettle();
       expect(find.text('এই উৎসটা আর নেই।'), findsOneWidget);
       expect(find.textContaining('No such work'), findsNothing);
@@ -105,7 +105,7 @@ void main() {
         'Simplify, simplify.',
       );
       await t.pump();
-      await t.tap(find.widgetWithText(TextButton, 'সেভ'));
+      await t.tap(find.byTooltip('সেভ'));
       await t.pumpAndSettle();
       expect(find.text('এই উদ্ধৃতিটা আর নেই।'), findsOneWidget);
       expect(find.textContaining('No such quote'), findsNothing);

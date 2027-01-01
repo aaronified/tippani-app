@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tippani/screens/work_form_screen.dart';
 
 import '../support/memory_library.dart';
+import '../support/tick.dart';
 import '../support/work_page_rig.dart';
 
 void main() {
@@ -15,10 +16,7 @@ void main() {
   }
 
   bool saveIsLive(WidgetTester tester) =>
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
-          .onPressed !=
-      null;
+      tickLit(tester, find.byTooltip('Save'));
 
   testWidgets('an empty Add a work form cannot be saved until it has a title', (
     tester,

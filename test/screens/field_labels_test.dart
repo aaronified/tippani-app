@@ -155,10 +155,16 @@ void main() {
       await t.pumpAndSettle();
       final save = find.descendant(
         of: find.byType(AppBar),
-        matching: find.text('Save'),
+        matching: find.byTooltip('Save'),
       );
       expect(save, findsOneWidget);
+      // Save is the tick; the cross after it is what stands nearest the edge, and keeps the margin too
+      final last = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Cancel'),
+      );
       expect(412 - t.getRect(save).right, greaterThanOrEqualTo(16));
+      expect(412 - t.getRect(last).right, greaterThanOrEqualTo(16));
     },
   );
 }

@@ -103,7 +103,7 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).last, 'abc123');
     await t.pump();
-    await t.tap(find.text('Save').last);
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     expect(admin.calls, contains('key tmdb_key=abc123'));
     expect(on('TMDB key', 'Replace'), findsOneWidget);

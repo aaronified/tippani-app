@@ -117,6 +117,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Presses the tick a box that asks for one value ends in, by the name it is read out with.
+  Future<void> pressTick(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip(label));
+    await tester.pumpAndSettle();
+  }
+
   const rick = {'id': 50, 'character': 'Rick', 'actor': 'Humphrey Bogart'};
 
   testWidgets('adding a row writes it to the server and shows it', (
@@ -216,7 +222,7 @@ void main() {
     ];
     await pressMenu(tester, 'Cast actions', 'Fetch cast from TheTVDB');
     await fill(tester, "TheTVDB id (the number on the title's page)", '78901');
-    await press(tester, 'Fetch');
+    await pressTick(tester, 'Fetch');
     expect(server.castWrites.map((w) => w.call), [
       'POST /movies/4/cast/tvdb',
       'POST /movies/4/cast/tvdb',
@@ -236,7 +242,7 @@ void main() {
       "TheTVDB id (the number on the title's page)",
       'thetvdb.com/series/casablanca',
     );
-    await press(tester, 'Fetch');
+    await pressTick(tester, 'Fetch');
     expect(find.textContaining('That is not a TheTVDB id'), findsOneWidget);
     expect(server.castWrites, hasLength(1));
   });
@@ -247,7 +253,7 @@ void main() {
     await open(tester);
     server.tvdbPinned = false;
     await pressMenu(tester, 'Cast actions', 'Fetch cast from TheTVDB');
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();
     expect(server.castWrites, hasLength(1));
   });

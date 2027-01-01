@@ -200,3 +200,4 @@ See also: [Home](Home.md) · [Plan](Plan.md) · [Developing](Developing.md) · [
 - [ADR-0167](ADR-0167-A-Row-With-Worded-Actions-Is-One-Widget-And-A-Key-Is-One-Row.md): A row with worded actions is one widget, and a key is one row
 - [ADR-0168](ADR-0168-A-Message-That-Takes-The-Place-Of-The-Last-Is-Raised-In-One-Place.md): A message that takes the place of the last is raised in one place
 - [ADR-0169](ADR-0169-The-Audiobookshelf-Page-And-The-Grimmory-Page-Share-How-A-Connection-Is-Run.md): The Audiobookshelf page and the Grimmory page share how a connection is run
+- [ADR-0170](ADR-0170-A-Box-That-Asks-For-One-Value-And-A-Form-End-In-The-Tick-And-The-Cross.md): A box that asks for one value, and a form, end in the tick and the cross

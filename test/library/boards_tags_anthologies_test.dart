@@ -77,7 +77,7 @@ void main() {
           'Salt last.',
         );
         await t.pump();
-        await t.tap(find.text('Save'));
+        await t.tap(find.byTooltip('Save'));
         await t.pumpAndSettle();
 
         expect(find.text('Salt last.'), findsOneWidget);

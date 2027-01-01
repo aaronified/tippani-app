@@ -551,7 +551,7 @@ void main() {
     await t.tap(find.text('BCE'));
     await t.tap(find.text('Circa'));
     await t.pump();
-    await t.tap(find.text('Save'));
+    await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     final said = (await lib.quotes()).single.kindFields;
     expect((said.occasionDate, said.occasionCirca), ('-0150', true));

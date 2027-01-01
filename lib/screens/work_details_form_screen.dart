@@ -6,6 +6,7 @@ import '../library/models.dart';
 import '../theme/material_surface.dart';
 import '../tools/work_edit_service.dart';
 import '../widgets/app_field.dart';
+import '../widgets/form_keys.dart';
 import '../widgets/problem_note.dart';
 
 /// Edits what the server holds about a work beyond its title: description, genres, series, publisher, pages, ISBN
@@ -162,9 +163,10 @@ class _WorkDetailsFormScreenState extends State<WorkDetailsFormScreen> {
       appBar: ShellAppBar(
         title: Text(context.tr('app.work.edit_details')),
         actions: [
-          TextButton(
-            onPressed: _saving || !_loaded ? null : _save,
-            child: Text(context.tr('common.action.save.label')),
+          FormKeys(
+            label: context.tr('common.action.save.label'),
+            armed: !_saving && _loaded,
+            onSave: _saving || !_loaded ? null : _save,
           ),
         ],
       ),

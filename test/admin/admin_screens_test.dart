@@ -34,6 +34,12 @@ Future<void> tapButton(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Presses the tick a box that asks for a value ends in, by the name it is read out with.
+Future<void> tapTick(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip(label).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('users', () {
     testWidgets(
@@ -62,9 +68,9 @@ void main() {
       await tester.tap(find.byTooltip('Add a user'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, 'carol');
-      await tapButton(tester, 'Next');
+      await tapTick(tester, 'Next');
       await typeInDialog(tester, 'a-temporary-pass');
-      await tapButton(tester, 'Add');
+      await tapTick(tester, 'Add');
       expect(admin.calls, contains('addUser carol'));
       expect(find.text('carol'), findsOneWidget);
 
@@ -390,8 +396,8 @@ void main() {
       await tester.tap(find.byTooltip('Add a folder'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, '/data/My Books');
-      await tapButton(tester, 'Next');
-      await tapButton(tester, 'Add');
+      await tapTick(tester, 'Next');
+      await tapTick(tester, 'Add');
       expect(admin.mounts.single.id, 'my-books');
       expect(admin.mounts.single.path, '/data/My Books');
       expect(find.text('My Books'), findsOneWidget);
@@ -469,7 +475,7 @@ void main() {
       await tester.tap(find.text('TMDB key'));
       await tester.pumpAndSettle();
       await typeInDialog(tester, 'abc123');
-      await tapButton(tester, 'Save');
+      await tapTick(tester, 'Save');
       expect(admin.calls, contains('key tmdb_key=abc123'));
       expect(find.text('Saved'), findsWidgets);
 

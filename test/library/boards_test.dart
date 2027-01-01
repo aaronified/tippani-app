@@ -267,7 +267,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Proverbs').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Save'));
+        await tester.tap(find.byTooltip('Save'));
         await tester.pumpAndSettle();
         expect((await lib.quotes()).single.boardId, board.id);
       },
