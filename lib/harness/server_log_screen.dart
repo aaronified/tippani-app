@@ -247,13 +247,21 @@ class _ServerLogScreenState extends State<ServerLogScreen> {
               ),
             ),
             const Divider(height: 8),
-            if (_problem != null)
+            if (_problem != null && _lines.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: ErrorLine(_problem!),
               ),
             Expanded(
-              child: _lines.isEmpty && !_loading && _problem == null
+              child: _lines.isEmpty && !_loading && _problem != null
+                  // no lines and the read failed: the app's problem state, with the way to read again
+                  ? SingleChildScrollView(
+                      child: ProblemState(
+                        cause: _problem!,
+                        onRetry: () => _load(reset: true),
+                      ),
+                    )
+                  : _lines.isEmpty && !_loading
                   ? EmptyState(
                       icon: Ti.listSearch,
                       title: context.tr('settings.logs.empty'),
