@@ -25,7 +25,7 @@ editing in place and given every dialog words.
    ([ADR-0060](ADR-0060-Anything-That-Deletes-Is-Red-And-Asks-First.md)) end as ADR-0132 says: the pair confirms a change to a value, and
    "Delete" has to be read.
 
-5. **Five more dialogs end in the pair** (`DialogKeys`, `lib/widgets/form_keys.dart`, which `askText` and `FormKeys` are built
+5. **Six more dialogs end in the pair** (`DialogKeys`, `lib/widgets/form_keys.dart`, which `askText` and `FormKeys` are built
    on; the owner approved their test lines changing on 1 January 2027). The tick keeps the words the button had as its name.
 
    | Dialog | The tick's name | Lit once |

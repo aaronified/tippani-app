@@ -31,8 +31,9 @@ and, of every place a date is entered:
 | Fill an anthology by the dates saved (From, To) | a whole day | no | no | 1000 to 3000, not after tomorrow |
 | The year a catalogue is searched with | year | no | no | 1 to 3000 |
 
-3. Only figures and `/ - .` can be typed, and a space after a figure is a divider, except where something is
-   left out with it: "10 November 1938" pasted stays 101938, which a save refuses, and is not run into October 1938. When anything else typed or pasted is left out, the box
+3. Only figures and `/ - .` can be typed, and a space after a figure is a divider, except after a word. A text with a
+   word in it and two groups of figures ("10 November 1938" pasted) is not taken at all, so that it is not run into October 1938; typed key
+   by key, the word takes the divider before it. When anything else typed or pasted is left out, the box
    says so in its error line ("Only figures and the dividers / - . can be typed here.") until the reader next types something it takes
    whole; "May 1897" pasted used to become 1897 with nothing said. The shapes: YYYY, MM/YYYY, DD/MM/YYYY (day first), YYYY-MM and YYYY-MM-DD. A date that never was is refused with
    a sentence and the field stays open.

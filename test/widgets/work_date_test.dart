@@ -108,7 +108,7 @@ void main() {
 
   Finder year() => find.widgetWithText(TextField, 'Date');
 
-  /// The box the work's page opens under its Year.
+  /// The box the work's page opens under its Date.
   Finder pageYear() => find.descendant(
     of: find.byKey(const ValueKey('work-year')),
     matching: find.byType(TextField),

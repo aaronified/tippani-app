@@ -69,16 +69,40 @@ void main() {
     expect(c.fault, isNull);
   });
 
-  testWidgets('a month written as a word is not run into another date', (
-    t,
-  ) async {
+  testWidgets('a pasted date with its month as a word is not taken as another '
+      'date', (t) async {
     final c = await box(t);
+    for (final typed in [
+      '10 November 1938',
+      '5 May 18',
+      '10. November 1938',
+      'Nov 10, 1938',
+    ]) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump();
+      expect(shown(t), isEmpty, reason: typed);
+      expect(find.text(_figures), findsOneWidget, reason: typed);
+      expect(c.changed, isFalse, reason: typed);
+    }
+    // what the box already held stays as it was
+    await t.enterText(find.byType(TextField), '26/05/1897');
+    await t.pump();
     await t.enterText(find.byType(TextField), '10 November 1938');
     await t.pump();
+    expect(shown(t), '26/05/1897');
+  });
+
+  testWidgets('a month typed as a word, key by key, is not run into another '
+      'date', (t) async {
+    final c = await box(t);
+    await t.showKeyboard(find.byType(TextField));
+    for (final key in '10 November  1938'.split('')) {
+      t.testTextInput.enterText(shown(t) + key);
+      await t.pump();
+    }
     // as 10/1938 this was October 1938, and a save kept it
     expect(shown(t), '101938');
     expect(c.check(), isFalse);
-    expect(find.text(_figures), findsOneWidget);
   });
 
   testWidgets('figures, dividers and spaces alone are not refused', (t) async {

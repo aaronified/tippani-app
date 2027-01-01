@@ -346,21 +346,27 @@ class DateController extends ChangeNotifier {
 }
 
 /// Digits and the dividers of a date, nothing else; a Bengali keyboard's digits are taken as figures, and a space
-/// after a figure as a divider. Anything else is left out, and [heard] is told whether anything was, so that the box
-/// can say so: "May 1897" pasted would otherwise become 1897 with nothing said.
-List<TextInputFormatter> _dateInput(
-  void Function({required bool refused}) heard,
-) => [
+/// after a figure as a divider. Anything else is left out, and [DateController.refused] says so, so that the box can:
+/// "May 1897" pasted would otherwise become 1897 with nothing said.
+///
+/// A word can also make a date that is wrong rather than short: "10 November 1938" run together is 101938, and with
+/// its spaces as dividers it was October 1938. So a text with a word in it and two groups of figures is not taken at
+/// all, and typed key by key the word takes the divider before it and the spaces after it part nothing.
+List<TextInputFormatter> _dateInput(DateController box) => [
   TextInputFormatter.withFunction((old, next) {
-    final out = StringBuffer();
-    var before = 0;
-    var refused = false;
     // a date pasted with a space after it is that date: only a space typed by hand after a figure starts the next part
     final pasted = next.text.length - old.text.length > 1;
     final text = pasted ? next.text.trimRight() : next.text;
-    // with a word among them, the figures either side of a space are not parts of one date: "10 November 1938" is
-    // left as 101938, which the save refuses, where 10/1938 would be kept as October
     final worded = !RegExp(r'^[0-9\u09e6-\u09ef/.\- ]*$').hasMatch(text);
+    if (worded && _figureGroups.allMatches(text).length > 1) {
+      box._heard(refused: true);
+      return old;
+    }
+    // a word was the last thing typed: the line under the box still stands
+    final afterWord = !pasted && box.refused;
+    final out = StringBuffer();
+    var before = 0;
+    var refused = false;
     for (var i = 0; i < text.length; i++) {
       var c = text.codeUnitAt(i);
       if (c >= 0x09e6 && c <= 0x09ef) c = 0x30 + c - 0x09e6;
@@ -368,21 +374,29 @@ List<TextInputFormatter> _dateInput(
       // a space between two figures is a divider too: "7 11 1897" is a date as typed, and with the space dropped
       // it ran together as 7111897 with nothing said
       if (c == 0x20) {
-        final s = out.toString();
-        if (worded || s.isEmpty || !RegExp(r'\d$').hasMatch(s)) {
-          continue;
-        }
+        if (afterWord) refused = true;
+        if (afterWord || worded || !_endsInFigure.hasMatch('$out')) continue;
         c = 0x2f;
       }
       final divider = c == 0x2f || c == 0x2d || c == 0x2e;
       // a divider with no figure before it is dropped as a space is; a letter or another sign is refused aloud
-      if (!digit && !divider) refused = true;
-      if (!digit && !(divider && out.isNotEmpty)) continue;
+      if (!digit && !divider) {
+        refused = true;
+        final s = '$out';
+        if (s.isNotEmpty && !_endsInFigure.hasMatch(s)) {
+          out
+            ..clear()
+            ..write(s.substring(0, s.length - 1));
+          before = min(before, out.length);
+        }
+        continue;
+      }
+      if (!digit && out.isEmpty) continue;
       out.writeCharCode(c);
       if (i < next.selection.end) before++;
     }
-    final s = out.toString();
-    heard(refused: refused);
+    final s = '$out';
+    box._heard(refused: refused);
     return TextEditingValue(
       text: s,
       selection: TextSelection.collapsed(offset: min(before, s.length)),
@@ -390,6 +404,12 @@ List<TextInputFormatter> _dateInput(
   }),
   LengthLimitingTextInputFormatter(10),
 ];
+
+/// A run of figures with its dividers, before anything is taken out: one of them is one date.
+final _figureGroups = RegExp(
+  r'[0-9\u09e6-\u09ef]+([/.\-][0-9\u09e6-\u09ef]+)*',
+);
+final _endsInFigure = RegExp(r'[0-9]$');
 
 /// The date box: digits and dividers, the picker, and the CE/BCE and Circa switches the field allows. Forms use it
 /// as it is; [InlineDate] puts it in a page's row with the tick and cross.
@@ -460,7 +480,7 @@ class DateBox extends StatelessWidget {
             keyboardType: TextInputType.datetime,
             textInputAction: action,
             textCapitalization: TextCapitalization.none,
-            inputFormatters: _dateInput(controller._heard),
+            inputFormatters: _dateInput(controller),
             style: style,
             // room under the box for the switches when the keyboard is up
             scrollPadding: const EdgeInsets.fromLTRB(20, 80, 20, 160),

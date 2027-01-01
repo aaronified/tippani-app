@@ -641,6 +641,13 @@ void main() {
       );
       await tester.pump();
       expect(tickLit(tester, find.byTooltip('Change')), isFalse);
+      // two of the three is not enough: the current password is still empty
+      await tester.enterText(
+        find.byKey(const ValueKey('password-again')),
+        'brandnewpass',
+      );
+      await tester.pump();
+      expect(tickLit(tester, find.byTooltip('Change')), isFalse);
       await tester.tap(find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('password-new')), findsNothing);
