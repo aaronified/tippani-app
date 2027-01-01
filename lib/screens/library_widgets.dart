@@ -293,7 +293,9 @@ class QuoteTile extends StatelessWidget {
                                                     'app.quote_card.note',
                                                   )),
                                         highlight,
-                                        maxLines: nameLines(context, 1),
+                                        // the work is what the quote is from and is read here: a second line
+                                        // before it is cut, as the line under it has
+                                        maxLines: nameLines(context, 2),
                                         overflow: nameOverflow(context),
                                         style: text.titleSmall,
                                       ),

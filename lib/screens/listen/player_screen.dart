@@ -523,19 +523,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ),
   );
 
+  /// The author, under the title, in the line the title is in: several authors and narrators are longer than the
+  /// screen, and scroll as the title does where they were cut with an ellipsis.
   Widget _author(PlayerState s, double size) => s.author.isEmpty
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            s.author,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: absFg.withValues(alpha: 0.75),
-              fontSize: size,
-              height: 1.2,
+          child: Builder(
+            builder: (context) => SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(size) * 1.2,
+              child: AbsMarquee(
+                key: const ValueKey('player-author'),
+                text: s.author,
+                style: TextStyle(
+                  color: absFg.withValues(alpha: 0.75),
+                  fontSize: size,
+                  height: 1.2,
+                ),
+              ),
             ),
           ),
         );
