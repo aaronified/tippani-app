@@ -316,15 +316,26 @@ class DateController extends ChangeNotifier {
   }
 }
 
-/// Digits and the dividers of a date, nothing else; a Bengali keyboard's digits are taken as figures.
+/// Digits and the dividers of a date, nothing else; a Bengali keyboard's digits are taken as figures, and a space
+/// after a figure as a divider.
 final _dateInput = [
   TextInputFormatter.withFunction((old, next) {
     final out = StringBuffer();
     var before = 0;
-    for (var i = 0; i < next.text.length; i++) {
-      var c = next.text.codeUnitAt(i);
+    // a date pasted with a space after it is that date: only a space typed by hand after a figure starts the next part
+    final pasted = next.text.length - old.text.length > 1;
+    final text = pasted ? next.text.trimRight() : next.text;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.codeUnitAt(i);
       if (c >= 0x09e6 && c <= 0x09ef) c = 0x30 + c - 0x09e6;
       final digit = c >= 0x30 && c <= 0x39;
+      // a space between two figures is a divider too: "7 11 1897" is a date as typed, and with the space dropped
+      // it ran together as 7111897 with nothing said
+      if (c == 0x20) {
+        final s = out.toString();
+        if (s.isEmpty || !RegExp(r'\d$').hasMatch(s)) continue;
+        c = 0x2f;
+      }
       final divider = c == 0x2f || c == 0x2d || c == 0x2e;
       if (!digit && !(divider && out.isNotEmpty)) continue;
       out.writeCharCode(c);

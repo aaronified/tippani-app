@@ -29,6 +29,7 @@ version. Write each entry for the person using the app, in plain words. **Start 
 - Work page: the quotes tile beside the status lies flat, since it only says the quotes are on this phone, while the tiles that download or open something stay raised as buttons.
 - Home, Continue listening: with one book in the row, a long title is set beside the cover and uses the width of the row, where it ran down a column as narrow as the cover.
 - Quote cards and the player: a long work title on a quote card takes a second line before it is cut, and a long author line on the player scrolls as the title over it does. Both ended in "…" after one line.
+- Date boxes: a space typed between the parts of a date is taken as a divider, so "7 11 1897" is 7/11/1897. The spaces were dropped and the figures ran together.
 
 ## [0.31.0] - 2026-12-30
 
